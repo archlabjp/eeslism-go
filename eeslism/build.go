@@ -248,16 +248,6 @@ type WELM struct {
 	Cro  float64 // <材料定義リストから読み取り> 容積比熱  [J/m3K]
 }
 
-func NewWelm() *WELM {
-	return &WELM{
-		Code: "",
-		L:    FNAN,
-		ND:   0,
-		Cond: FNAN,
-		Cro:  FNAN,
-	}
-}
-
 type CHARTABLE struct {
 	filename             string        // テーブル形式ファイルのファイル名
 	fp                   io.ReadCloser // `filename`の読み込みファイルポインタ
@@ -684,31 +674,6 @@ type RMLOAD struct {
 	Qdyl                QDAY
 	Qdyt                QDAY
 	mQdys, mQdyl, mQdyt QDAY
-}
-
-// ゾーン集計
-type RZONE struct {
-	name   string  // ゾーン名
-	Nroom  int     // ゾーンに属する室の数
-	rm     []*ROOM //ゾーンに属する室のポインター
-	Afloor float64
-	Tr     float64
-	xr     float64
-	RH     float64
-	Tsav   float64
-	Qhs    float64
-	Qhl    float64
-	Qht    float64
-	Qcs    float64
-	Qcl    float64
-	Qct    float64
-	Trdy   SVDAY
-	xrdy   SVDAY
-	RHdy   SVDAY
-	Tsavdy SVDAY
-	Qsdy   QDAY
-	Qldy   QDAY
-	Qtdy   QDAY
 }
 
 /* ---------------------------------------------------------- */

@@ -202,10 +202,10 @@ func Exsfdata(section *EeTokens, dsn string, Exsf *EXSFS, Schdl *SCHDL, Simc *SI
 			const rad = PI / 180.
 			wa = ex.Wa * rad          // 方位角	[rad]
 			wb = ex.Wb * rad          // 傾斜角	[rad]
-			cwa = mathCos(wa)        // 方位角の余弦
-			swa = mathSin(wa)        // 方位角の正弦
-			cwb = mathCos(wb)        // 傾斜角の余弦
-			swb = mathSin(wb)        // 傾斜角の正弦
+			cwa = mathCos(wa)         // 方位角の余弦
+			swa = mathSin(wa)         // 方位角の正弦
+			cwb = mathCos(wb)         // 傾斜角の余弦
+			swb = mathSin(wb)         // 傾斜角の正弦
 			ex.Cwa = cwa              // = 方位角の余弦
 			ex.Swa = swa              // = 方位角の正弦
 			ex.Swb = swb              // = 傾斜角の正弦
@@ -256,16 +256,19 @@ func (exsf *EXSFS) Exsfsol(Wd *WDAT) {
 
 // ガラス日射熱取得の計算
 // 入力:
-//   面積 Ag [m2]
-//   日射総合取得率 tgtn [-]
-//   吸収日射取得率 Bn [-]
-//   入射角のcos cinc [-]
-//   ********** Fsdw
-//   直逹日射 Idr [W/m2]
-//   拡散日射 Idf [W/m2]
+//
+//	面積 Ag [m2]
+//	日射総合取得率 tgtn [-]
+//	吸収日射取得率 Bn [-]
+//	入射角のcos cinc [-]
+//	********** Fsdw
+//	直逹日射 Idr [W/m2]
+//	拡散日射 Idf [W/m2]
+//
 // 出力:
-//   透過日射熱取得 Qgt [W]
-//   吸収日射熱取得 Qga [W]
+//
+//	透過日射熱取得 Qgt [W]
+//	吸収日射熱取得 Qga [W]
 func Glasstga(Ag, tgtn, Bn, cinc, Fsdw, Idr, Idf float64, Cidtype string, Profile, Gamma float64) (Qgt, Qga float64) {
 	var Cid, Cidf, Bid, Bidf float64
 
@@ -299,30 +302,12 @@ func Glasstga(Ag, tgtn, Bn, cinc, Fsdw, Idr, Idf float64, Cidtype string, Profil
 
 // ガラスの直達日射透過率標準特性
 // 入力:
-//   入射角のcos cinc [-]
+//
+//	入射角のcos cinc [-]
+//
 // 出力:
-//   ガラスの直達日射透過率標準特性 Cid [-]
+//
+//	ガラスの直達日射透過率標準特性 Cid [-]
 func Glscid(cinc float64) float64 {
 	return math.Max(0, cinc*(3.4167+cinc*(-4.389+cinc*(2.4948-0.5224*cinc))))
-}
-
-// ガラスの直達日射透過率標準特性(普通複層ガラス用)
-// 入力:
-//   入射角のcos cinc [-]
-// 出力:
-//   ガラスの直達日射透過率標準特性 Cid [-]
-func GlscidDG(cinc float64) float64 {
-	return math.Max(0, cinc*(0.341819+cinc*(6.070709+cinc*(-9.899236+4.495774*cinc))))
-}
-
-func ExsfCount(section *EeTokens) int {
-	var N int
-	for section.IsEnd() == false {
-		if section.GetToken() == ";" {
-			N++
-			break
-		}
-	}
-	section.Reset()
-	return N
 }

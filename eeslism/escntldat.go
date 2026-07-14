@@ -198,38 +198,6 @@ func Contrldata(fi *EeTokens, Ct *[]*CONTL, Ci *[]*CTLIF,
 	}
 }
 
-func ContrlCount(fi *EeTokens) (Nif, N int) {
-	ad := fi.GetPos()
-	var N1, N2 int
-
-	Nif, N = 0, 0
-
-	for fi.IsEnd() == false {
-		s := fi.GetToken()
-		if s[0] == '*' {
-			break
-		}
-
-		switch s {
-		case "if", "AND", "OR":
-			N1++
-		case "TVALV":
-			N2++
-		}
-
-		if strings.Contains(s, "=") {
-			N2++
-		}
-	}
-
-	N = N2
-	Nif = N1
-
-	fi.RestorePos(ad)
-
-	return Nif, N
-}
-
 /* ------------------------------------------------------ */
 
 /*  制御条件式 (lft1 - lft2 ? rgt ) に関するポインター */

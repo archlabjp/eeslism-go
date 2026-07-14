@@ -107,8 +107,6 @@ func Walldata(section *EeTokens, fbmlist string, Wall *[]*WALL, dfwl *DFWL, pcm 
 	// No need to increment again unlike C version which starts k at -1
 	Nbm = k
 
-	//N = Wallcount(fi)
-
 	s = "Walldata --"
 
 	i = 0
@@ -121,10 +119,6 @@ func Walldata(section *EeTokens, fbmlist string, Wall *[]*WALL, dfwl *DFWL, pcm 
 		Wa := NewWall()
 
 		s = line[0]
-
-		// for jj = 0; jj < len(Wa.welm); jj++ {
-		// 	w = NewWelm()
-		// }
 
 		// for jj = 0; jj < len(Wa.PCM); jj++ {
 		// 	Wa.PCM[jj] = nil
@@ -807,58 +801,6 @@ func wbmlistcount(fi string) []string {
 
 	reader := strings.NewReader(fi)
 	scanner := bufio.NewScanner(reader)
-
-	for scanner.Scan() {
-		s := scanner.Text()
-
-		if strings.HasPrefix(s, "*") {
-			break
-		}
-
-		//コメントを読み飛ばす
-		st := strings.IndexRune(s, '!')
-		if st != -1 {
-			s = s[:st]
-		}
-
-		//ゴミ除去
-		s = strings.TrimSpace(s)
-
-		if s != "" {
-			N = append(N, s)
-		}
-	}
-
-	return N
-}
-
-/************************************************************/
-
-/*
-Wallcount (Wall Count)
-
-この関数は、壁体データが記述された入力ストリームから、
-コメント行や空行を除外した有効なデータ行を抽出し、その数をカウントします。
-これは、壁体の熱的特性を定義するためのデータを準備する際に用いられます。
-
-建築環境工学的な観点:
-  - **壁体データの準備**: 建物の壁体は、様々な材料（コンクリート、断熱材、石膏ボードなど）で構成されます。
-    これらの材料の熱伝導率や比熱などの物性値は、
-    壁体全体の熱貫流率や熱容量を計算する上で不可欠です。
-    この関数は、これらの材料データを効率的に読み込むための前処理を行います。
-  - **入力ファイルの解析**: `scanner`からデータを読み込む際、
-    コメント行（`*`で始まる行）や、
-    データ以外の情報（`!`で始まるコメント）を除外することで、
-    正確なデータのみを抽出します。
-    `strings.TrimSpace(s)`は、行頭・行末の空白を除去し、
-    データの整形を行います。
-
-この関数は、建物の壁体の熱的挙動を詳細にモデル化し、
-熱負荷計算、エネルギー消費量予測、
-省エネルギー対策の検討、および快適性評価を行うための重要なデータ準備機能を提供します。
-*/
-func Wallcount(scanner *bufio.Scanner) []string {
-	N := make([]string, 0)
 
 	for scanner.Scan() {
 		s := scanner.Text()

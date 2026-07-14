@@ -47,7 +47,7 @@ Entry (Main Entry Point for Building Energy Simulation)
 省エネルギー設計、快適性評価、
 および最適な設備システム設計を行うための中心的な役割を果たします。
 */
-func Entry(InFile string, efl_path string) {
+func Entry(InFile string, efl_path string) error {
 	var s string
 
 	var Daytm DAYTM
@@ -231,23 +231,19 @@ func Entry(InFile string, efl_path string) {
 
 		var err error
 		if fp1, err = os.Create(RET); err != nil {
-			fmt.Println("File not open _shadow.gchi")
-			os.Exit(1)
+			return fmt.Errorf("File not open _shadow.gchi")
 		}
 
 		if fp2, err = os.Create(RET1); err != nil {
-			fmt.Println("File not open _I.gchi")
-			os.Exit(1)
+			return fmt.Errorf("File not open _I.gchi")
 		}
 
 		if fp3, err = os.Create(RET14); err != nil {
-			fmt.Println("File not open _lwr.gchi")
-			os.Exit(1)
+			return fmt.Errorf("File not open _lwr.gchi")
 		}
 
 		if fp4, err = os.Create(RET3); err != nil {
-			fmt.Println("File not open _ffactor.gchi")
-			os.Exit(1)
+			return fmt.Errorf("File not open _ffactor.gchi")
 		}
 
 		// 座標の変換
@@ -1115,6 +1111,8 @@ func Entry(InFile string, efl_path string) {
 	}
 
 	/*---------------------higuchi 1999.7.21-----------end*/
+
+	return nil
 }
 
 /*

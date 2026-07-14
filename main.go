@@ -62,5 +62,8 @@ func main() {
 	// 	os.Chdir(*efl_path)
 	// }
 
-	eeslism.Entry(*filename, *efl_path)
+	if err := eeslism.Entry(*filename, *efl_path); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 }

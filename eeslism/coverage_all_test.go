@@ -15,7 +15,9 @@ func runSingleTest(t *testing.T, testFile, eflPath string) {
 		}
 	}()
 	ResetGlobalState()
-	Entry(testFile, eflPath)
+	if err := Entry(testFile, eflPath); err != nil {
+		t.Logf("Entry returned error: %v", err)
+	}
 }
 
 // TestCoverage_AllComparisonCases runs all comparison test cases to measure coverage

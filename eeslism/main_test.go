@@ -10,7 +10,7 @@ import (
 
 func Test_StandardPlan(t *testing.T) {
 	t.Skip("Skipping complex test - PCM sample requires additional setup")
-	Entry("../samples/standard-plan-no-hcap-PCM-CM-fsolm.txt", "../Base")
+	_ = Entry("../samples/standard-plan-no-hcap-PCM-CM-fsolm.txt", "../Base")
 }
 
 func Test_Sample(t *testing.T) {
@@ -24,14 +24,16 @@ func Test_Sample(t *testing.T) {
 	// （入力ファイルの修正は別タスク。testdata の radiant_floor.txt と同一の欠陥）
 	t.Skip("sample radiant_floor_heating.txt has unresolved interior-wall area (A=-999) causing os.Exit — input fix tracked separately")
 	resetPrintStates()
-	Entry("../samples/radiant_floor_heating.txt", "../Base")
+	_ = Entry("../samples/radiant_floor_heating.txt", "../Base")
 }
 
 // Test_PCMWall_Summer は夏季のPCM壁体シミュレーションをテストする
 // PCMは常に液体状態（室温 > 25°C）
 func Test_PCMWall_Summer(t *testing.T) {
 	resetPrintStates()
-	Entry("../tests/comparison/testdata/L3_system/pcm_wall/pcm_wall_test.txt", "../Base")
+	if err := Entry("../tests/comparison/testdata/L3_system/pcm_wall/pcm_wall_test.txt", "../Base"); err != nil {
+		t.Fatalf("Entry failed: %v", err)
+	}
 
 	// 出力ファイルの存在確認
 	outputFile := "../tests/comparison/testdata/L3_system/pcm_wall/pcm_wall_test_rm.es"
@@ -68,7 +70,9 @@ func Test_PCMWall_Summer(t *testing.T) {
 // PCMは固体↔液体の遷移を繰り返す（室温: 21-25°C）
 func Test_PCMWall_PhaseChange(t *testing.T) {
 	resetPrintStates()
-	Entry("../tests/comparison/testdata/L3_system/pcm_wall/pcm_wall_phase_change_test.txt", "../Base")
+	if err := Entry("../tests/comparison/testdata/L3_system/pcm_wall/pcm_wall_phase_change_test.txt", "../Base"); err != nil {
+		t.Fatalf("Entry failed: %v", err)
+	}
 
 	// 出力ファイルの存在確認
 	outputFile := "../tests/comparison/testdata/L3_system/pcm_wall/pcm_wall_phase_change_test_rm.es"

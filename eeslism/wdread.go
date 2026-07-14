@@ -60,9 +60,21 @@ func monthday(mo int, dayo int) (int, int) {
 }
 
 /*  気象デ－タの入力     */
-var (
-	Lat, Slat, Clat, Tlat, Lon, Ls, Isc float64
-)
+
+// locStateT は地点・太陽定数のキャッシュをまとめた構造体。
+// 元は個別のパッケージ変数（Lat, Slat, Clat, Tlat, Lon, Ls, Isc）。
+// Weatherdt が Lat/Lon/Ls を、Sunint が Slat/Clat/Tlat/Isc を設定する。
+type locStateT struct {
+	Lat  float64 // 緯度[deg]
+	Slat float64 // sin(緯度)
+	Clat float64 // cos(緯度)
+	Tlat float64 // tan(緯度)
+	Lon  float64 // 経度[deg]
+	Ls   float64 // 標準子午線[deg]
+	Isc  float64 // 太陽定数
+}
+
+var locState locStateT
 
 type weatherdtStateT struct {
 	ptt    int
@@ -131,9 +143,9 @@ func Weatherdt(Simc *SIMCONTL, Daytm *DAYTM, Loc *LOCAT, Wd *WDAT, Exs []*EXSF, 
 		}
 
 		if weatherdtState.nc == 0 {
-			Lat = Loc.Lat
-			Lon = Loc.Lon
-			Ls = Loc.Ls
+			locState.Lat = Loc.Lat
+			locState.Lon = Loc.Lon
+			locState.Ls = Loc.Ls
 			Sunint()
 			Psyint()
 			if Simc.Wdtype == 'H' {
@@ -162,7 +174,7 @@ func Weatherdt(Simc *SIMCONTL, Daytm *DAYTM, Loc *LOCAT, Wd *WDAT, Exs []*EXSF, 
 	Exsfter(Daytm.DayOfYear, Loc.Daymxert, Loc.Tgrav, Loc.DTgr, Exs, Wd, tt)
 	weatherdtState.timedg = float64(Daytm.Tt) + math.Mod(float64(Daytm.Ttmm), 100.0)/60.0
 
-	weatherdtState.tas = FNTtas(weatherdtState.timedg, weatherdtState.E, Lon, Ls)
+	weatherdtState.tas = FNTtas(weatherdtState.timedg, weatherdtState.E, locState.Lon, locState.Ls)
 	Wd.Sh, Wd.Sw, Wd.Ss, Wd.Solh, Wd.SolA = Solpos(weatherdtState.tas, weatherdtState.decl)
 
 	if Simc.Wdtype == 'H' {
@@ -177,7 +189,7 @@ func Weatherdt(Simc *SIMCONTL, Daytm *DAYTM, Loc *LOCAT, Wd *WDAT, Exs []*EXSF, 
 		Wdflinput(&Simc.Wdpt, Wd)
 	}
 
-	if DEBUG {
+	if simRuntimeState.Debug {
 		fmt.Println("\n\n<Weatherdt>  ***** Wdata *****\n\n=================")
 		fmt.Printf("\tT=%.1f\n\tx=%.4f\n\tRH=%.0f\n", Wd.T, Wd.X, Wd.RH)
 		fmt.Printf("\tIdn=%.0f\n\tIsky=%.0f\n\tIhor=%.0f\n", Wd.Idn, Wd.Isky, Wd.Ihor)
@@ -185,7 +197,7 @@ func Weatherdt(Simc *SIMCONTL, Daytm *DAYTM, Loc *LOCAT, Wd *WDAT, Exs []*EXSF, 
 		fmt.Printf("\th=%.0f\n==================\n", Wd.H)
 	}
 
-	if dayprn && Ferr != nil {
+	if simRuntimeState.Dayprn && Ferr != nil {
 		fmt.Fprintln(Ferr, "\n\n<Weatherdt>  ***** Wdata *****\n\n=================")
 		fmt.Fprintf(Ferr, "\tT=%.1f\n\tx=%.4f\n\tRH=%.0f\n", Wd.T, Wd.X, Wd.RH)
 		fmt.Fprintf(Ferr, "\tIdn=%.0f\n\tIsky=%.0f\n\tIhor=%.0f\n", Wd.Idn, Wd.Isky, Wd.Ihor)
@@ -403,7 +415,7 @@ func hspwdread(fp io.ReadSeeker, nday int, Loc *LOCAT, dt *[7][25]float64) (year
 	}
 	hspwdreadState.ic = nday + 1
 
-	if DEBUG {
+	if simRuntimeState.Debug {
 		for t = 0; t < 25; t++ {
 			fmt.Printf("%2d %5.1f %6.4f %5.0f %5.0f %2.0f %2.0f %5.1f\n", t, dt[0][t], dt[1][t], dt[2][t], dt[3][t], dt[4][t], dt[5][t], dt[6][t])
 		}
@@ -643,7 +655,7 @@ func EarthSrfTempInit(Simc *SIMCONTL, Loc *LOCAT, Wd *WDAT) {
 			for tt = 1; tt <= 24; tt++ {
 				matinit(T, 20)
 
-				tas = FNTtas(float64(tt), E, Lon, Ls)
+				tas = FNTtas(float64(tt), E, locState.Lon, locState.Ls)
 				var Sh float64
 				Sh, _, _, Wd.Solh, Wd.Solh = Solpos(tas, decl)
 				dt2wdata(Wd, tt, dt)

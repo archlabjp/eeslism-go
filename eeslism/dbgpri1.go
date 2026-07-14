@@ -51,7 +51,7 @@ func xprtwallinit(Nmwall int, M []*MWALL) {
 		}
 	}
 
-	if DEBUG {
+	if simRuntimeState.Debug {
 		fmt.Println("--- xprtwallinit")
 		for j := 0; j < Nmwall; j++ {
 			fmt.Printf("Told  j=%2d", j)
@@ -108,7 +108,7 @@ xprsolrd (Export Solar Radiation Data for Debugging)
 シミュレーションの信頼性を確保するための重要なデバッグ機能を提供します。
 */
 func xprsolrd(E []*EXSF) {
-	if DEBUG {
+	if simRuntimeState.Debug {
 		fmt.Println("--- xprsolrd")
 		for i, Exs := range E {
 			fmt.Printf("EXSF[%2d]=%s  Id=%5.0f  Idif=%5.0f  Iw=%5.0f RN=%5.0f cinc=%5.3f\n",
@@ -208,7 +208,7 @@ xprxas (Export Room Surface Coefficients for Debugging)
 シミュレーションの信頼性を確保するための重要なデバッグ機能を提供します。
 */
 func xprxas(R []*ROOM, S []*RMSRF) {
-	if DEBUG {
+	if simRuntimeState.Debug {
 		fmt.Printf("--- xprxas\n")
 
 		for _, Room := range R {

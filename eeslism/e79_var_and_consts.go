@@ -67,21 +67,26 @@ var (
 	Row = 1000.0
 	Ro  = 2501000.0
 
-	G           = 9.8
-	DTM         = 0.0 // Assign the value of dTM here
-	Cff_kWh     = 0.0 // Assign the value of cff_kWh here
-	VAVCountMAX = 0   // Assign the value of VAV_Count_MAX here
+	G = 9.8
 
-	Fbmlist = "" // 壁材料リストファイル名 ref: wbmlist.md
-
-	DEBUG   = false
-	dayprn  = false
 	DAYweek = [8]string{"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun", "Hol"}
 
 	Ferr = os.Stderr // Assuming you want to write errors to standard error
-	//DISPLAY_DELAY = 0 // Assign the value of DISPLAY_DELAY here
-	SETprint = false //  SET(体感温度)を出力する場合は true
 )
+
+// simRuntimeStateT はシミュレーション制御・デバッグ用のグローバル状態をまとめた構造体。
+// 元は個別のパッケージ変数（DTM, Cff_kWh, VAVCountMAX, Fbmlist, DEBUG, dayprn, SETprint）。
+type simRuntimeStateT struct {
+	DTM         float64 // 時間ステップの長さ [秒]
+	CffKWh      float64 // エネルギー単位変換係数（J→kWh）
+	Fbmlist     string  // 壁材料リストファイル名 ref: wbmlist.md
+	Debug       bool    // デバッグモード
+	Dayprn      bool    // 日ごとの詳細出力
+	VAVCountMAX int     // VAV収束計算の最大反復回数（C版 VAV_Count_MAX 相当、未移植のため常に0）
+	SETprint    bool    // SET(体感温度)を出力する場合は true
+}
+
+var simRuntimeState simRuntimeStateT
 
 // 月の末日かどうかをチェックする
 func IsEndDay(Mon, Day, Dayend, SimDayend int) bool {
@@ -100,14 +105,20 @@ func IsEndDay(Mon, Day, Dayend, SimDayend int) bool {
 // ResetGlobalState はグローバル変数を初期状態にリセットします。
 // テスト間での状態分離を確保するためにテストで使用されます。
 func ResetGlobalState() {
-	// シミュレーション制御パラメータ
-	DTM = 0.0
-	Cff_kWh = 0.0
-	VAVCountMAX = 0
-	Fbmlist = ""
-	DEBUG = false
-	dayprn = false
-	SETprint = false
+	// シミュレーション制御・デバッグ状態
+	simRuntimeState = simRuntimeStateT{}
+
+	// ログファイルハンドル: 開いていれば閉じて標準エラーに戻す
+	if Ferr != nil && Ferr != os.Stderr {
+		Ferr.Close()
+	}
+	Ferr = os.Stderr
+
+	// 地点・太陽定数キャッシュ
+	locState = locStateT{}
+
+	// 乱数生成器（C版と同じ seed=1 の初期状態に戻す）
+	cRand = newGlibcRand()
 
 	// 印刷・日集計状態変数
 	resetPrintStates()

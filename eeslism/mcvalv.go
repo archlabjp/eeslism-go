@@ -100,7 +100,7 @@ func Valvene(Valv []*VALV, Valvreset *int) {
 					Vcb.Plist.Gcalc = (1.0 - r) * *v.MGo
 					(*Valvreset)++
 
-					if DEBUG {
+					if simRuntimeState.Debug {
 						fmt.Printf("<Valvene> Valvname=%s G=%f\n", v.Name, v.Plist.G)
 						fmt.Printf("    T1=%.1f T2=%.1f Tset=%.1f\n", T1, T2, *v.Tset)
 					}

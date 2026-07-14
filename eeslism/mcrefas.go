@@ -596,7 +596,7 @@ func refamtprt(fo io.Writer, id int, Refa []*REFA, Mo int, tt int) {
 		}
 	default:
 		for _, refa := range Refa {
-			fmt.Fprintf(fo, " %.2f %.2f\n", refa.mtEdy[Mo-1][tt-1].D*Cff_kWh, refa.mtPhdy[Mo-1][tt-1].D*Cff_kWh)
+			fmt.Fprintf(fo, " %.2f %.2f\n", refa.mtEdy[Mo-1][tt-1].D*simRuntimeState.CffKWh, refa.mtPhdy[Mo-1][tt-1].D*simRuntimeState.CffKWh)
 		}
 	}
 }

@@ -743,43 +743,43 @@ func helmrmdyprint(fo io.Writer, id int, _Room []*ROOM, Qetotal *QETOTAL) {
 				q = &Room.rmqe.qelmdy.qe
 				qh = &Room.rmqe.qelmdy
 				fmt.Fprintf(fo, "%3.1f %3.1f ",
-					qh.loadh*Cff_kWh, qh.loadc*Cff_kWh)
+					qh.loadh*simRuntimeState.CffKWh, qh.loadc*simRuntimeState.CffKWh)
 				fmt.Fprintf(fo, "%3.1f %3.1f %3.1f %3.1f %3.1f  ",
-					qh.slo*Cff_kWh, qh.slw*Cff_kWh, qh.asl*Cff_kWh,
-					qh.tsol*Cff_kWh, qh.hins*Cff_kWh)
+					qh.slo*simRuntimeState.CffKWh, qh.slw*simRuntimeState.CffKWh, qh.asl*simRuntimeState.CffKWh,
+					qh.tsol*simRuntimeState.CffKWh, qh.hins*simRuntimeState.CffKWh)
 				fmt.Fprintf(fo, "%3.1f %3.1f %3.1f %3.1f %3.1f  ",
-					q.so*Cff_kWh, q.sg*Cff_kWh, q.rn*Cff_kWh,
-					q.in*Cff_kWh, q.pnl*Cff_kWh)
+					q.so*simRuntimeState.CffKWh, q.sg*simRuntimeState.CffKWh, q.rn*simRuntimeState.CffKWh,
+					q.in*simRuntimeState.CffKWh, q.pnl*simRuntimeState.CffKWh)
 				fmt.Fprintf(fo, "%3.1f %3.1f %3.1f %3.1f %3.1f ",
-					q.trs*Cff_kWh, qh.ew*Cff_kWh,
-					qh.wn*Cff_kWh, qh.gd*Cff_kWh, qh.nx*Cff_kWh)
+					q.trs*simRuntimeState.CffKWh, qh.ew*simRuntimeState.CffKWh,
+					qh.wn*simRuntimeState.CffKWh, qh.gd*simRuntimeState.CffKWh, qh.nx*simRuntimeState.CffKWh)
 				fmt.Fprintf(fo, "%3.1f %3.1f %3.1f %3.1f %3.1f %3.1f ",
-					qh.i*Cff_kWh, qh.c*Cff_kWh, qh.f*Cff_kWh,
-					qh.vo*Cff_kWh, qh.vr*Cff_kWh, qh.sto*Cff_kWh)
+					qh.i*simRuntimeState.CffKWh, qh.c*simRuntimeState.CffKWh, qh.f*simRuntimeState.CffKWh,
+					qh.vo*simRuntimeState.CffKWh, qh.vr*simRuntimeState.CffKWh, qh.sto*simRuntimeState.CffKWh)
 				fmt.Fprintf(fo, "%3.1f %3.1f %3.1f %3.1f %3.1f %3.1f\n",
-					qh.loadhl*Cff_kWh, qh.loadcl*Cff_kWh, qh.hinl*Cff_kWh,
-					qh.vol*Cff_kWh, qh.vrl*Cff_kWh, qh.stol*Cff_kWh)
+					qh.loadhl*simRuntimeState.CffKWh, qh.loadcl*simRuntimeState.CffKWh, qh.hinl*simRuntimeState.CffKWh,
+					qh.vol*simRuntimeState.CffKWh, qh.vrl*simRuntimeState.CffKWh, qh.stol*simRuntimeState.CffKWh)
 			} else {
 				q = &Qetotal.Qelmdy.qe
 				qh = &Qetotal.Qelmdy
 				fmt.Fprintf(fo, "%3.1f %3.1f ",
-					qh.loadh*Cff_kWh, qh.loadc*Cff_kWh)
+					qh.loadh*simRuntimeState.CffKWh, qh.loadc*simRuntimeState.CffKWh)
 				fmt.Fprintf(fo, "%3.1f %3.1f %3.1f %3.1f %3.1f  ",
-					qh.slo*Cff_kWh, qh.slw*Cff_kWh, qh.asl*Cff_kWh,
-					qh.tsol*Cff_kWh, qh.hins*Cff_kWh)
+					qh.slo*simRuntimeState.CffKWh, qh.slw*simRuntimeState.CffKWh, qh.asl*simRuntimeState.CffKWh,
+					qh.tsol*simRuntimeState.CffKWh, qh.hins*simRuntimeState.CffKWh)
 
 				fmt.Fprintf(fo, "%3.1f %3.1f %3.1f %3.1f %3.1f  ",
-					q.so*Cff_kWh, q.sg*Cff_kWh, q.rn*Cff_kWh,
-					q.in*Cff_kWh, q.pnl*Cff_kWh)
+					q.so*simRuntimeState.CffKWh, q.sg*simRuntimeState.CffKWh, q.rn*simRuntimeState.CffKWh,
+					q.in*simRuntimeState.CffKWh, q.pnl*simRuntimeState.CffKWh)
 				fmt.Fprintf(fo, "%3.1f %3.1f %3.1f %3.1f %3.1f ",
-					q.trs*Cff_kWh, qh.ew*Cff_kWh,
-					qh.wn*Cff_kWh, qh.gd*Cff_kWh, qh.nx*Cff_kWh)
+					q.trs*simRuntimeState.CffKWh, qh.ew*simRuntimeState.CffKWh,
+					qh.wn*simRuntimeState.CffKWh, qh.gd*simRuntimeState.CffKWh, qh.nx*simRuntimeState.CffKWh)
 				fmt.Fprintf(fo, "%3.1f %3.1f %3.1f %3.1f %3.1f %3.1f ",
-					qh.i*Cff_kWh, qh.c*Cff_kWh, qh.f*Cff_kWh,
-					qh.vo*Cff_kWh, qh.vr*Cff_kWh, qh.sto*Cff_kWh)
+					qh.i*simRuntimeState.CffKWh, qh.c*simRuntimeState.CffKWh, qh.f*simRuntimeState.CffKWh,
+					qh.vo*simRuntimeState.CffKWh, qh.vr*simRuntimeState.CffKWh, qh.sto*simRuntimeState.CffKWh)
 				fmt.Fprintf(fo, "%3.1f %3.1f %3.1f %3.1f %3.1f %3.1f\n",
-					qh.loadhl*Cff_kWh, qh.loadcl*Cff_kWh, qh.hinl*Cff_kWh,
-					qh.vol*Cff_kWh, qh.vrl*Cff_kWh, qh.stol*Cff_kWh)
+					qh.loadhl*simRuntimeState.CffKWh, qh.loadcl*simRuntimeState.CffKWh, qh.hinl*simRuntimeState.CffKWh,
+					qh.vol*simRuntimeState.CffKWh, qh.vrl*simRuntimeState.CffKWh, qh.stol*simRuntimeState.CffKWh)
 			}
 		}
 	}

@@ -56,7 +56,7 @@ func stoint(N int, Vol float64, KAside float64, KAtop float64, KAbtm float64,
 
 	for i := 0; i < N; i++ {
 		dvol[i] = Vol / float64(N)
-		Mdt[i] = (Cw * Row * Vol / float64(N)) / DTM
+		Mdt[i] = (Cw * Row * Vol / float64(N)) / simRuntimeState.DTM
 		KS[i] = KAside / float64(N)
 
 		Tss[i] = Tssold[i]

@@ -371,13 +371,13 @@ func PCMfunchk(Room []*ROOM, Wd *WDAT, LDreset *int) {
 				FunCoeff(Room[intI])
 
 				if Room[intI].FunHcap > 0.0 {
-					dblTemp := DTM / Room[intI].FunHcap
+					dblTemp := simRuntimeState.DTM / Room[intI].FunHcap
 					Room[intI].FMC = 1.0 / (dblTemp**Room[intI].CM + 1.0) * (Room[intI].oldTM + dblTemp*Room[intI].Qsolm)
 				} else {
 					Room[intI].FMC = 0.0
 				}
 
-				Room[intI].RMC = Room[intI].MRM/DTM*Room[intI].Trold + Room[intI].HGc + Room[intI].CA
+				Room[intI].RMC = Room[intI].MRM/simRuntimeState.DTM*Room[intI].Trold + Room[intI].HGc + Room[intI].CA
 				if Room[intI].FunHcap > 0.0 {
 					Room[intI].RMC += *Room[intI].CM * Room[intI].FMC
 				}

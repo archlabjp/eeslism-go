@@ -55,13 +55,13 @@ func Eeprinth(Daytm *DAYTM, Simc *SIMCONTL, flout []*FLOUT, Rmvls *RMVLS, Exsfst
 
 		for i, flo := range flout {
 
-			if DEBUG {
+			if simRuntimeState.Debug {
 				fmt.Printf("Eeprinth MAX=%d flo[%d]=%s\n", len(flout), i, flo.Idn)
 			}
 
 			switch flo.Idn {
 			case PRTHWD:
-				if DEBUG {
+				if simRuntimeState.Debug {
 					fmt.Println("<Eeprinth> xprsolrd")
 				}
 				// 気象データの出力

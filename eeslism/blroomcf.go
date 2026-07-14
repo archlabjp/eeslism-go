@@ -58,7 +58,7 @@ func eeroomcf(Wd *WDAT, Exs *EXSFS, Rmvls *RMVLS, nday int, mt int) {
 	// 表面熱伝達率（対流・放射））の計算
 	Rmhtrcf(Exs, Rmvls.Emrk, Rmvls.Room, Rmvls.Sd, Wd)
 
-	if DEBUG {
+	if simRuntimeState.Debug {
 		// 表面熱伝達率の表示
 		xpralph(Rmvls.Room, Rmvls.Sd)
 	}
@@ -74,7 +74,7 @@ func eeroomcf(Wd *WDAT, Exs *EXSFS, Rmvls *RMVLS, nday int, mt int) {
 
 	// C版 blroomcf.c では xprroom/xprxas はコメントアウトされている（デバッグ用出力）。
 	// C版に合わせて DEBUG 時のみ呼び出す（xpralph と同様の扱い）。
-	if DEBUG {
+	if simRuntimeState.Debug {
 		xprroom(Rmvls.Room)
 		xprxas(Rmvls.Room, Rmvls.Sd)
 	}

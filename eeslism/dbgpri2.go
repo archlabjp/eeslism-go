@@ -61,7 +61,7 @@ func xprroom(R []*ROOM) {
 	if len(R) > 0 {
 		Room = R[0]
 	}
-	if DEBUG {
+	if simRuntimeState.Debug {
 		fmt.Println("--- xprroom")
 		for i := range R {
 			Room = R[i]
@@ -228,7 +228,7 @@ func xprvent(R []*ROOM) {
 	var A *ACHIR
 	var Room *ROOM
 
-	if DEBUG {
+	if simRuntimeState.Debug {
 		fmt.Println("--- xprvent")
 
 		for i := range R {

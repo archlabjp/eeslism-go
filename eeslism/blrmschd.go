@@ -86,7 +86,7 @@ func (Room *ROOM) Qischdlr() {
 	Room.Ar = 0.0
 	Room.AL = 0.0
 
-	if DEBUG {
+	if simRuntimeState.Debug {
 		fmt.Printf("<Qischdlr> Name=%s\n", Room.Name)
 	}
 
@@ -101,7 +101,7 @@ func (Room *ROOM) Qischdlr() {
 				Eprint("<Qischdlr>", s)
 			}
 
-			if DEBUG {
+			if simRuntimeState.Debug {
 				fmt.Printf("wk=%d\n", wk)
 			}
 
@@ -117,7 +117,7 @@ func (Room *ROOM) Qischdlr() {
 			Room.Hr = Q * 0.5
 			Room.HL = Ht[wk]*N - Q
 
-			if DEBUG {
+			if simRuntimeState.Debug {
 				fmt.Printf("Hc=%f Hr=%f HL=%f\n", Room.Hc, Room.Hr, Room.HL)
 			}
 		}

@@ -682,7 +682,7 @@ func boimtprt(fo io.Writer, id int, Boi []*BOI, Mo int, tt int) {
 	default:
 		for _, boi := range Boi {
 			fmt.Fprintf(fo, " %.2f %.2f\n",
-				boi.MtEdy[Mo-1][tt-1].D*Cff_kWh, boi.MtPhdy[Mo-1][tt-1].D*Cff_kWh)
+				boi.MtEdy[Mo-1][tt-1].D*simRuntimeState.CffKWh, boi.MtPhdy[Mo-1][tt-1].D*simRuntimeState.CffKWh)
 		}
 	}
 }

@@ -198,7 +198,7 @@ func Eespre(bdata0 string, Ipath string, key *int) (string, string, string, stri
 				fmt.Fscanf(fi, "%*s")
 			}
 
-			Fbmlist = s[8:]
+			simRuntimeState.Fbmlist = s[8:]
 		} else if s == "WEEK" {
 			*key = 1
 			line := tokens.GetLogicalLine()

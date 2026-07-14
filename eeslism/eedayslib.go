@@ -181,8 +181,8 @@ func qdaysum(time int64, control ControlSWType, Q float64, Qd *QDAY) {
 	}
 
 	if time == 2400 {
-		Qd.H *= Cff_kWh
-		Qd.C *= Cff_kWh
+		Qd.H *= simRuntimeState.CffKWh
+		Qd.C *= simRuntimeState.CffKWh
 	}
 }
 
@@ -226,8 +226,8 @@ func qmonsum(Mon int, Day int, time int, control ControlSWType, Q float64, Qd *Q
 	}
 
 	if IsEndDay(Mon, Day, Dayend, SimDayend) && time == 2400 {
-		Qd.H *= Cff_kWh
-		Qd.C *= Cff_kWh
+		Qd.H *= simRuntimeState.CffKWh
+		Qd.C *= simRuntimeState.CffKWh
 	}
 }
 
@@ -269,8 +269,8 @@ func qdaysumNotOpe(time int64, Q float64, Qd *QDAY) {
 	}
 
 	if time == 2400 {
-		Qd.H *= Cff_kWh
-		Qd.C *= Cff_kWh
+		Qd.H *= simRuntimeState.CffKWh
+		Qd.C *= simRuntimeState.CffKWh
 	}
 }
 
@@ -314,8 +314,8 @@ func qmonsumNotOpe(Mon int, Day int, time int, Q float64, Qd *QDAY, Dayend int, 
 	}
 
 	if IsEndDay(Mon, Day, Dayend, SimDayend) && time == 2400 {
-		Qd.H *= Cff_kWh
-		Qd.C *= Cff_kWh
+		Qd.H *= simRuntimeState.CffKWh
+		Qd.C *= simRuntimeState.CffKWh
 	}
 }
 
@@ -378,7 +378,7 @@ func edaysum(time int, control ControlSWType, E float64, Ed *EDAY) {
 	}
 
 	if time == 2400 {
-		Ed.D *= Cff_kWh
+		Ed.D *= simRuntimeState.CffKWh
 	}
 }
 
@@ -416,7 +416,7 @@ func emonsum(Mon, Day, time int, control ControlSWType, E float64, Ed *EDAY, Day
 	}
 
 	if IsEndDay(Mon, Day, Dayend, SimDayend) && time == 2400 {
-		Ed.D *= Cff_kWh
+		Ed.D *= simRuntimeState.CffKWh
 	}
 }
 

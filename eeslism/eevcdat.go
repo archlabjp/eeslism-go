@@ -300,7 +300,7 @@ func Vcfinput(Daytm *DAYTM, Nvcfile int, Vcfile []VCFILE, perio rune) {
 /********************************************************************/
 
 func Flinprt(Fl []*FLIN) {
-	if DEBUG {
+	if simRuntimeState.Debug {
 		for i, f := range Fl {
 			fmt.Printf("<< Flinprt >> Flin i=%d  %s %s = %.2g\n", i, f.Name, f.Namet, *f.Vart)
 		}

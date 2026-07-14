@@ -103,7 +103,7 @@ func (Schdl *SCHDL) dprschtable() {
 	Nsc := len(Dh)
 	Nsw := len(Dw)
 
-	if DEBUG {
+	if simRuntimeState.Debug {
 		fmt.Printf("\n*** dprschtable  ***\n")
 		fmt.Printf("\n=== Schtable end  is=%d  iw=%d  sc=%d  sw=%d\n", Ns, Nw, Nsc, Nsw)
 
@@ -250,7 +250,7 @@ func dprschdata(Sh []SCH, Sw []SCH) {
 	Nsc := len(Sh)
 	Nsw := len(Sw)
 
-	if DEBUG {
+	if simRuntimeState.Debug {
 		fmt.Printf("\n*** dprschdata  ***\n")
 		fmt.Printf("\n== len(Sch)=%d   len(Scw)=%d\n", Nsc, Nsw)
 
@@ -367,7 +367,7 @@ func dprachv(Room []ROOM) {
 		}
 	}
 
-	if DEBUG {
+	if simRuntimeState.Debug {
 		f(os.Stdout)
 	}
 
@@ -409,7 +409,7 @@ func (exsfs *EXSFS) dprexsf() {
 		return
 	}
 
-	if DEBUG {
+	if simRuntimeState.Debug {
 		fmt.Println("\n*** dprexsf ***")
 		for i, Exs := range exsfs.Exs {
 			fmt.Printf("%2d  %-11s  typ=%c Wa=%6.2f Wb=%5.2f Rg=%4.2f  z=%5.2f edf=%6.2e\n",
@@ -458,7 +458,7 @@ dprwwdata (Display Wall and Window Data for Debugging)
 シミュレーションの信頼性を確保するための重要なデバッグ機能を提供します。
 */
 func (Rmvls *RMVLS) dprwwdata() {
-	if DEBUG {
+	if simRuntimeState.Debug {
 		fmt.Printf("\n*** dprwwdata ***\nWALLdata\n")
 
 		for i, Wall := range Rmvls.Wall {
@@ -533,7 +533,7 @@ dprroomdata (Display Room Data for Debugging)
 シミュレーションの信頼性を確保するための重要なデバッグ機能を提供します。
 */
 func (Rmvls *RMVLS) dprroomdata() {
-	if DEBUG {
+	if simRuntimeState.Debug {
 		fmt.Printf("\n*** dprroomdata ***\n")
 
 		for i, Room := range Rmvls.Room {
@@ -615,7 +615,7 @@ dprballoc (Display Wall Allocation Data for Debugging)
 シミュレーションの信頼性を確保するための重要なデバッグ機能を提供します。
 */
 func (Rmvls *RMVLS) dprballoc() {
-	if DEBUG {
+	if simRuntimeState.Debug {
 		fmt.Println("\n*** dprballoc ***")
 
 		for mw, Mw := range Rmvls.Mw {

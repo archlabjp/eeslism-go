@@ -235,7 +235,7 @@ sectionLoop:
 				case "*log":
 					logprn = 1
 				case "*debug":
-					DEBUG = true
+					simRuntimeState.Debug = true
 				default:
 					if !strings.ContainsRune(s, '-') {
 						var Ms, Ds int

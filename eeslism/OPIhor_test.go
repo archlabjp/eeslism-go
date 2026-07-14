@@ -109,7 +109,7 @@ func TestOPIhor(t *testing.T) {
 
 			// dayprnの値を設定 (グローバル変数または引数として渡す必要がある)
 			// 現状、dayprnはグローバル変数として扱われているため、テスト前に設定
-			dayprn = tt.dayprn
+			simRuntimeState.Dayprn = tt.dayprn
 
 			// OPIhor関数を呼び出し
 			OPIhor(&bufFp, &bufFp1, len(lp), len(mp), mp, lp, tt.wd, ullp, ulmp, gp, 1, tt.monten)

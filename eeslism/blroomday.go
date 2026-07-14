@@ -850,7 +850,7 @@ func panelmtprt(fo io.Writer, id int, Rdpnl []*RDPNL, Mo int, tt int) {
 	default:
 		for i := range Rdpnl {
 			Rdpnl := Rdpnl[i]
-			fmt.Fprintf(fo, " %.2f \n", Rdpnl.mtPVdy[Mo-1][tt-1].D*Cff_kWh)
+			fmt.Fprintf(fo, " %.2f \n", Rdpnl.mtPVdy[Mo-1][tt-1].D*simRuntimeState.CffKWh)
 		}
 	}
 }

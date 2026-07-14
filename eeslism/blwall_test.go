@@ -100,9 +100,9 @@ func TestWalli_WithPCM(t *testing.T) {
 
 func TestWallfdc(t *testing.T) {
 	// Set global DTM for time step (seconds)
-	oldDTM := DTM
-	DTM = 3600.0 // 1 hour
-	defer func() { DTM = oldDTM }()
+	oldDTM := simRuntimeState.DTM
+	simRuntimeState.DTM = 3600.0 // 1 hour
+	defer func() { simRuntimeState.DTM = oldDTM }()
 
 	t.Run("Basic wall without PCM", func(t *testing.T) {
 		M := 3 // 3 internal nodes

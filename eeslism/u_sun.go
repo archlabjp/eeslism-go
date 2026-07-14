@@ -43,13 +43,13 @@ Sunint (Sun Initialization)
 */
 func Sunint() {
 	var Rd float64 = math.Pi / 180.0
-	Slat = mathSin(Lat * Rd)
-	Clat = mathCos(Lat * Rd)
-	Tlat = mathTan(Lat * Rd)
+	locState.Slat = mathSin(locState.Lat * Rd)
+	locState.Clat = mathCos(locState.Lat * Rd)
+	locState.Tlat = mathTan(locState.Lat * Rd)
 	if UNIT == "SI" {
-		Isc = 1370.0
+		locState.Isc = 1370.0
 	} else {
-		Isc = 1178.0
+		locState.Isc = 1178.0
 	}
 }
 
@@ -145,7 +145,7 @@ FNSro (Function for Extraterrestrial Solar Radiation)
 そして太陽光発電システムの発電量予測を行うための基礎的な役割を果たします。
 */
 func FNSro(N int) float64 {
-	return Isc * (1.0 + 0.033*mathCos(2.0*math.Pi*float64(N)/365.0))
+	return locState.Isc * (1.0 + 0.033*mathCos(2.0*math.Pi*float64(N)/365.0))
 }
 
 /*
@@ -233,7 +233,7 @@ FNTtd (Function for Day Length)
 */
 func FNTtd(Decl float64) float64 {
 	var Cws, Ttd float64
-	Cws = -Tlat * mathTan(Decl)
+	Cws = -locState.Tlat * mathTan(Decl)
 	if 1.0 > Cws && Cws > -1.0 {
 		Ttd = 7.6394 * mathAcos(Cws)
 	} else {
@@ -292,8 +292,8 @@ func Solpos(Ttas float64, Decl float64) (Sh float64, Sw float64, Ss float64, sol
 
 	if Ttas < solposState.Ttprev {
 		solposState.Sdecl = mathSin(Decl)
-		solposState.Sld = Slat * solposState.Sdecl
-		solposState.Cld = Clat * mathCos(Decl)
+		solposState.Sld = locState.Slat * solposState.Sdecl
+		solposState.Cld = locState.Clat * mathCos(Decl)
 	}
 
 	W = (Ttas - 12.0) * 0.2618
@@ -302,7 +302,7 @@ func Solpos(Ttas float64, Decl float64) (Sh float64, Sw float64, Ss float64, sol
 
 	if Sh > 0.0 {
 		Ch = mathSqrt(1.0 - Sh*Sh)
-		Ca = (Sh*Slat - solposState.Sdecl) / (Ch * Clat)
+		Ca = (Sh*locState.Slat - solposState.Sdecl) / (Ch * locState.Clat)
 		var fW0 float64
 		if W > 0.0 {
 			fW0 = 1.0

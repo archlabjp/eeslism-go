@@ -243,12 +243,12 @@ func FunCoeff(Room *ROOM) {
 		}
 	}
 	if Room.FunHcap > 0.0 {
-		Room.FMT = 1.0 / (Room.FunHcap/DTM/(*Room.CM) + 1.0)
+		Room.FMT = 1.0 / (Room.FunHcap/simRuntimeState.DTM/(*Room.CM) + 1.0)
 	} else {
 		Room.FMT = 1.0
 	}
 
-	Room.RMt = Room.MRM/DTM + Room.AR
+	Room.RMt = Room.MRM/simRuntimeState.DTM + Room.AR
 
 	if Room.FunHcap > 0.0 {
 		Room.RMt -= *Room.CM * (Room.FMT - 1.0)
@@ -344,13 +344,13 @@ func RMrc(Room *ROOM) {
 	// 室空気の熱収支の係数計算
 	// 家具の影響項の追加
 	if Room.FunHcap > 0.0 {
-		dblTemp := DTM / Room.FunHcap
+		dblTemp := simRuntimeState.DTM / Room.FunHcap
 		Room.FMC = 1.0 / (dblTemp**Room.CM + 1.0) * (Room.oldTM + dblTemp*Room.Qsolm)
 	} else {
 		Room.FMC = 0.0
 	}
 
-	Room.RMC = Room.MRM/DTM*Room.Trold + Room.HGc + Room.CA
+	Room.RMC = Room.MRM/simRuntimeState.DTM*Room.Trold + Room.HGc + Room.CA
 	if Room.FunHcap > 0.0 {
 		Room.RMC += *Room.CM * Room.FMC
 	}
@@ -541,7 +541,7 @@ func RMwlt(Mw []*MWALL) {
 		Room := Sd.room
 		Tie := (Sd.alic*Room.Tr + Sd.alir*Sd.Tmrt + Sd.RS) / Sd.ali
 
-		if DEBUG {
+		if simRuntimeState.Debug {
 			fmt.Printf("----- RMwlt i=%d room=%s ble=%c %s  Tie=%f Tee=%f\n", i, Sd.room.Name, Sd.ble, get_string_or_null(Sd.Name), Tie, Tee)
 		}
 
@@ -612,7 +612,7 @@ func RMwltd(Mw []*MWALL) {
 			// Tie
 			Tie := (Sd.alic*Room.Tr + Sd.alir*Sd.Tmrt + Sd.RS) / Sd.ali
 
-			if DEBUG {
+			if simRuntimeState.Debug {
 				fmt.Printf("----- RMwlt i=%d room=%s ble=%c %s  Tie=%f Tee=%f\n",
 					i, Sd.room.Name, Sd.ble, get_string_or_null(Sd.Name), Tie, Tee)
 			}

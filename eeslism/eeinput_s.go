@@ -659,7 +659,7 @@ func Eeinput(Ipath string, efl_path string, bdata, week, schtba, schnma string, 
 	}
 	Dayweek(string(fi_dayweek), week, Simc.Daywk, key)
 
-	if DEBUG {
+	if simRuntimeState.Debug {
 		dprdayweek(Simc.Daywk)
 	}
 
@@ -745,10 +745,10 @@ func Eeinput(Ipath string, efl_path string, bdata, week, schtba, schnma string, 
 			PCMdata(section, Ipath, &Rmvls.PCM, &Rmvls.Pcmiterate)
 
 		case "WALL":
-			if Fbmlist == "" {
+			if simRuntimeState.Fbmlist == "" {
 				File = "wbmlist.efl"
 			} else {
-				File = Fbmlist
+				File = simRuntimeState.Fbmlist
 			}
 
 			var fullpath string

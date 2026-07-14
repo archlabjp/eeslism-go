@@ -925,7 +925,7 @@ func stankdyprt(fo io.Writer, id int, Stank []*STANK) {
 				fmt.Fprintf(fo, "%1d %2.0f ", S.Qdy.Cmxtime, S.Qdy.Cmx)
 			}
 			fmt.Fprintf(fo, " %3.1f %3.1f\n",
-				stank.Qlossdy*Cff_kWh, stank.Qstody*Cff_kWh)
+				stank.Qlossdy*simRuntimeState.CffKWh, stank.Qstody*simRuntimeState.CffKWh)
 		}
 	}
 }
@@ -984,7 +984,7 @@ func stankmonprt(fo io.Writer, id int, Stank []*STANK) {
 				fmt.Fprintf(fo, "%1d %2.0f ", S.Qdy.Cmxtime, S.Qdy.Cmx)
 			}
 			fmt.Fprintf(fo, " %3.1f %3.1f\n",
-				stank.MQlossdy*Cff_kWh, stank.MQstody*Cff_kWh)
+				stank.MQlossdy*simRuntimeState.CffKWh, stank.MQstody*simRuntimeState.CffKWh)
 		}
 	}
 }

@@ -7,7 +7,7 @@ import (
 
 func TestQrmsum(t *testing.T) {
 	// Setup
-	DTM = 3600 // 1 hour
+	simRuntimeState.DTM = 3600 // 1 hour
 	qrmsumState.oldday = 0
 	Day1 := 1
 	Day2 := 2

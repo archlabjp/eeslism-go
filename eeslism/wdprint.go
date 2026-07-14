@@ -47,7 +47,7 @@ func Wdtsum(Mon int, Day int, Nday int, ttmm int, Wd *WDAT, Exs []*EXSF,
 
 	// 日集計の初期化
 	if Nday != wdtsumState.oldday {
-		wdtsumState.cffWh = Cff_kWh * 1000.0
+		wdtsumState.cffWh = simRuntimeState.CffKWh * 1000.0
 		wdtsumState.hrs = 0
 		Wdd.T = 0.0
 		Wdd.X = 0.0
@@ -65,7 +65,7 @@ func Wdtsum(Mon int, Day int, Nday int, ttmm int, Wd *WDAT, Exs []*EXSF,
 
 	// 月集計の初期化
 	if Mon != wdtsumState.oldMon {
-		wdtsumState.cffWh = Cff_kWh * 1000.0
+		wdtsumState.cffWh = simRuntimeState.CffKWh * 1000.0
 		wdtsumState.hrsm = 0
 		Wdm.T = 0.0
 		Wdm.X = 0.0
@@ -254,7 +254,7 @@ func Wdtprint(fo io.Writer, title string, Mon, Day int, time float64, Wd *WDAT, 
 	var Nexs, i int
 	Nexs = len(Exsfst.Exs)
 
-	if DEBUG {
+	if simRuntimeState.Debug {
 		fmt.Printf("N=%d\t%d/%d\t%.2f\n", Nexs, Mon, Day, time)
 		fmt.Printf("%s;\n %d\n", title, Nexs)
 	}
@@ -268,7 +268,7 @@ func Wdtprint(fo io.Writer, title string, Mon, Day int, time float64, Wd *WDAT, 
 
 		for i = 0; i < Nexs; i++ {
 			e := Exsfst.Exs[i]
-			if DEBUG {
+			if simRuntimeState.Debug {
 				fmt.Printf("%s[%c]\t", e.Name, e.Typ)
 			}
 

@@ -228,7 +228,7 @@ func (eqsys *EQSYS) Pumpflow() {
 		if p.Cat.Type == "P" {
 			S := p.Sol.Iw
 
-			if DEBUG {
+			if simRuntimeState.Debug {
 				fmt.Printf("<Pumpflow> i=%d S=%f Ic=%f a0=%f a1=%e a2=%e\n",
 					i, S, p.Cat.val[3], p.Cat.val[0],
 					p.Cat.val[1], p.Cat.val[2])
@@ -250,7 +250,7 @@ func (eqsys *EQSYS) Pumpflow() {
 				p.E = 0.0
 			}
 
-			if DEBUG {
+			if simRuntimeState.Debug {
 				fmt.Printf("<Pumpflow>  control=%c G=%f E=%f\n",
 					p.Cmp.Control, p.G, p.E)
 			}
@@ -633,7 +633,7 @@ func pumpmtprt(fo io.Writer, id int, Pump []*PUMP, Mo, tt int) {
 		}
 	default:
 		for _, p := range Pump {
-			fmt.Fprintf(fo, " %.2f \n", p.MtEdy[Mo-1][tt-1].D*Cff_kWh)
+			fmt.Fprintf(fo, " %.2f \n", p.MtEdy[Mo-1][tt-1].D*simRuntimeState.CffKWh)
 		}
 	}
 }

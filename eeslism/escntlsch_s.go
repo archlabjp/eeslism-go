@@ -323,7 +323,7 @@ func (Plist *PLIST) lpathschbat() {
 
 		switch Stank.Batchop {
 		case BTFILL:
-			Plist.G = Gbat * Row / DTM
+			Plist.G = Gbat * Row / simRuntimeState.DTM
 			lpathschd(OFF_SW, Plist.Pelm[jt:])
 			Plist.Pelm[jt].Out.Control = BATCH_SW
 		case BTDRAW:
@@ -336,7 +336,7 @@ func (Plist *PLIST) lpathschbat() {
 				Gbat += Stank.Dvol[j]
 			}
 			Tsout /= float64(Stank.Jout[k] + 1)
-			Plist.G = Gbat * Row / DTM
+			Plist.G = Gbat * Row / simRuntimeState.DTM
 
 			Plist.Pelm[jt].Out.Sysv = Tsout
 		}
@@ -353,7 +353,7 @@ func contlxprint(Ncontl int, C *CONTL, out io.Writer) {
 	var Contl *CONTL
 
 	Contl = C
-	if DEBUG {
+	if simRuntimeState.Debug {
 		fmt.Fprintln(out, "contlxprint --- Contlschdlr")
 
 		for i = 0; i < Ncontl; i++ {

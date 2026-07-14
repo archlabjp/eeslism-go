@@ -1076,7 +1076,7 @@ func hcldmtprt(fo io.Writer, id, Mo, tt int, _Hcload []*HCLOAD) {
 
 	default:
 		for _, Hcload := range _Hcload {
-			fmt.Fprintf(fo, " %.2f \n", Hcload.mtEdy[Mo-1][tt-1].D*Cff_kWh)
+			fmt.Fprintf(fo, " %.2f \n", Hcload.mtEdy[Mo-1][tt-1].D*simRuntimeState.CffKWh)
 		}
 	}
 }

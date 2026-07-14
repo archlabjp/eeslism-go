@@ -384,8 +384,8 @@ func helmq(_Room []*ROOM, Ta, xa float64) {
 
 	qh.hinl = Room.AL + Room.HL
 
-	qh.sto = Room.MRM * (Room.Trold - Room.Tr) / DTM
-	qh.stol = Room.GRM * Ro * (Room.xrold - Room.xr) / DTM
+	qh.sto = Room.MRM * (Room.Trold - Room.Tr) / simRuntimeState.DTM
+	qh.stol = Room.GRM * Ro * (Room.xrold - Room.xr) / simRuntimeState.DTM
 	qh.vo = Ca * Room.Gvent * (Ta - Room.Tr)
 	qh.vol = Ro * Room.Gvent * (xa - Room.xr)
 

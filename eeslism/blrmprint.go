@@ -578,7 +578,7 @@ func Qrmsum(Day int, _Room []*ROOM, Qrm []*QRM, Trdav []float64, Qrmd []*QRM) {
 		T := &Trdav[i]
 		Room := _Room[i]
 
-		scale := DTM / 3600.0
+		scale := simRuntimeState.DTM / 3600.0
 
 		*T += Room.Tr * scale / 24.0
 		Q.Tsol += Qr.Tsol * scale

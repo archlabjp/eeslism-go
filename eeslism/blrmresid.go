@@ -122,7 +122,7 @@ func Residata(fi *EeTokens, schdl *SCHDL, rooms []*ROOM, pmvpri *int, simc *SIMC
 					}
 
 					*pmvpri = 1
-					if SETprint {
+					if simRuntimeState.SETprint {
 						rm.setpri = true
 					}
 				} else {

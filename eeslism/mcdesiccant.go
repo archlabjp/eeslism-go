@@ -318,13 +318,13 @@ func Desicfv(Desi []*DESI) {
 
 		// 定数行列Cの作成
 		Cmat = C
-		Cmat[0] = Desica.ms * Desica.cps / DTM * desi.Tsold
+		Cmat[0] = Desica.ms * Desica.cps / simRuntimeState.DTM * desi.Tsold
 		Cmat[1] = desi.UA * Te
-		Cmat[3] = Desica.ms / DTM * desi.Pold
+		Cmat[3] = Desica.ms / simRuntimeState.DTM * desi.Pold
 		Cmat[4] = -j
 
 		// 係数行列の作成
-		U[0*N+0] = Desica.ms*Desica.cps/DTM + hAsa
+		U[0*N+0] = Desica.ms*Desica.cps/simRuntimeState.DTM + hAsa
 		U[0*N+1] = -hAsa
 		U[0*N+2] = -hdAsa * Ro
 		U[0*N+3] = hdAsa * Ro
@@ -334,7 +334,7 @@ func Desicfv(Desi []*DESI) {
 		U[2*N+3] = -hdAsa
 		U[3*N+2] = -hdAsa
 		U[3*N+3] = hdAsa
-		U[3*N+4] = Desica.ms / DTM
+		U[3*N+4] = Desica.ms / simRuntimeState.DTM
 		U[4*N+0] = h
 		U[4*N+3] = -1.0
 		U[4*N+4] = i

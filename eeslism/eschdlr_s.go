@@ -31,7 +31,7 @@ func Eeschdlr(day, ttmm int, Schdl *SCHDL, Rmvls *RMVLS) {
 	}
 
 	if SIMUL_BUILDG {
-		if DEBUG {
+		if simRuntimeState.Debug {
 			xprschval(Schdl.Val, Schdl.Isw)
 		}
 
@@ -39,7 +39,7 @@ func Eeschdlr(day, ttmm int, Schdl *SCHDL, Rmvls *RMVLS) {
 		Vtschdlr(Rmvls.Room)
 		Aichschdlr(Schdl.Val, Rmvls.Room)
 
-		if DEBUG {
+		if simRuntimeState.Debug {
 			xprqin(Rmvls.Room)
 			xprvent(Rmvls.Room)
 		}

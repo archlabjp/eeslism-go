@@ -297,7 +297,7 @@ func Thexcfv(Thex []*THEX) {
 			thex.Ge = Eoet.G
 			thex.Go = Eoot.G
 
-			if DEBUG {
+			if simRuntimeState.Debug {
 				fmt.Printf("<Thexcfv>  %s Ge=%f Go=%f\n", thex.Cmp.Name, thex.Ge, thex.Go)
 			}
 

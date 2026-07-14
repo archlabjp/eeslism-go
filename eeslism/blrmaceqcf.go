@@ -361,7 +361,7 @@ func Roomcf(mw []*MWALL, rooms []*ROOM, rdpnl []*RDPNL, wd *WDAT, exsf *EXSFS) {
 		RMcf(room)
 		RMrc(room) // 室の定数項の計算
 
-		room.RMx = room.GRM / DTM
+		room.RMx = room.GRM / simRuntimeState.DTM
 		room.RMXC = room.RMx*room.xrold + (room.HL+room.AL)/Ro
 
 		room.RMt += Ca * room.Gvent
@@ -474,8 +474,8 @@ func Qrmsim(Room []*ROOM, Wd *WDAT, Qrm []*QRM) {
 		Q.Qinfs = Ca * rm.Gvent * (Wd.T - rm.Tr)
 		Q.Qinfl = Ro * rm.Gvent * (Wd.X - rm.xr)
 		Q.Qeqp = rm.Qeqp
-		Q.Qsto = rm.MRM * (rm.Trold - rm.Tr) / DTM
-		Q.Qstol = rm.GRM * Ro * (rm.xrold - rm.xr) / DTM
+		Q.Qsto = rm.MRM * (rm.Trold - rm.Tr) / simRuntimeState.DTM
+		Q.Qstol = rm.GRM * Ro * (rm.xrold - rm.xr) / simRuntimeState.DTM
 
 		// 電力の消費量 [W]
 		if rm.AEsch != nil {

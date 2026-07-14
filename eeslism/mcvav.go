@@ -186,14 +186,14 @@ func VAVene(vav []*VAV, VAVrest *int) {
 					v.G = v.Cat.Gmin
 				}
 			} else {
-				if v.Mon == 'c' && v.Count < VAVCountMAX-1 {
+				if v.Mon == 'c' && v.Count < simRuntimeState.VAVCountMAX-1 {
 					if v.Hcc == nil {
 						fmt.Printf("VAVene: v.Hcc is nil for VWV %s (Mon=%c, Hccname=%s)\n",
 							v.Name, v.Mon, v.Cmp.Hccname)
 						continue
 					}
 					v.Qrld = -v.Hcc.Qt
-				} else if v.Mon == 'f' && v.Count < VAVCountMAX-1 {
+				} else if v.Mon == 'f' && v.Count < simRuntimeState.VAVCountMAX-1 {
 					if v.Rdpnl == nil {
 						continue
 					}

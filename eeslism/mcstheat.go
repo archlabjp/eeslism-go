@@ -251,7 +251,7 @@ func Stheatcfv(_stheat []*STHEAT) {
 		}
 		cG := stheat.CG
 
-		d := stheat.Hcap/DTM + eff*cG + KA
+		d := stheat.Hcap/simRuntimeState.DTM + eff*cG + KA
 		if stheat.Cmp.Control != OFF_SW {
 			stheat.E = stheat.Cat.Q
 		} else {
@@ -261,7 +261,7 @@ func Stheatcfv(_stheat []*STHEAT) {
 		//  空気が流れていれば出入口温度の関係式係数を作成する
 		if Eo1.Control != OFF_SW {
 			Eo1.Coeffo = 1.0
-			Eo1.Co = eff * (stheat.Hcap/DTM*Tsold + KA*Te + stheat.E) / d
+			Eo1.Co = eff * (stheat.Hcap/simRuntimeState.DTM*Tsold + KA*Te + stheat.E) / d
 			Eo1.Coeffin[0] = eff - 1.0 - eff*eff*cG/d
 
 			Eo2 := stheat.Cmp.Elouts[1]
@@ -340,16 +340,16 @@ func Stheatene(_stheat []*STHEAT) {
 		}
 
 		stheat.Tout = elo.Sysv
-		stheat.Ts = (stheat.Hcap/DTM*stheat.Tsold +
+		stheat.Ts = (stheat.Hcap/simRuntimeState.DTM*stheat.Tsold +
 			cat.Eff*stheat.CG*stheat.Tin +
 			cat.KA*Te + stheat.E) /
-			(stheat.Hcap/DTM + cat.Eff*stheat.CG + cat.KA)
+			(stheat.Hcap/simRuntimeState.DTM + cat.Eff*stheat.CG + cat.KA)
 
 		stheat.Q = stheat.CG * (stheat.Tout - stheat.Tin)
 
 		stheat.Qls = stheat.Cat.KA * (Te - stheat.Ts)
 
-		stheat.Qsto = stheat.Hcap / DTM * (stheat.Ts - stheat.Tsold)
+		stheat.Qsto = stheat.Hcap / simRuntimeState.DTM * (stheat.Ts - stheat.Tsold)
 
 		stheat.Tsold = stheat.Ts
 
@@ -637,7 +637,7 @@ func stheatdyprt(fo io.Writer, id int, stheat []*STHEAT) {
 			fmt.Fprintf(fo, "%1d %3.1f ", stheat[i].Edy.Hrs, stheat[i].Edy.D)
 			fmt.Fprintf(fo, "%1d %2.0f ", stheat[i].Edy.Mxtime, stheat[i].Edy.Mx)
 			fmt.Fprintf(fo, " %3.1f %3.1f\n",
-				stheat[i].Qlossdy*Cff_kWh, stheat[i].Qstody*Cff_kWh)
+				stheat[i].Qlossdy*simRuntimeState.CffKWh, stheat[i].Qstody*simRuntimeState.CffKWh)
 		}
 	}
 }
@@ -692,7 +692,7 @@ func stheatmonprt(fo io.Writer, id int, stheat []*STHEAT) {
 			fmt.Fprintf(fo, "%1d %3.1f ", stheat[i].MEdy.Hrs, stheat[i].MEdy.D)
 			fmt.Fprintf(fo, "%1d %2.0f ", stheat[i].MEdy.Mxtime, stheat[i].MEdy.Mx)
 			fmt.Fprintf(fo, " %3.1f %3.1f\n",
-				stheat[i].MQlossdy*Cff_kWh, stheat[i].MQstody*Cff_kWh)
+				stheat[i].MQlossdy*simRuntimeState.CffKWh, stheat[i].MQstody*simRuntimeState.CffKWh)
 		}
 	}
 }
@@ -712,7 +712,7 @@ func stheatmtprt(fo io.Writer, id int, stheat []*STHEAT, Mo, tt int) {
 		}
 	default:
 		for i := range stheat {
-			fmt.Fprintf(fo, " %.2f\n", stheat[i].MtEdy[Mo-1][tt-1].D*Cff_kWh)
+			fmt.Fprintf(fo, " %.2f\n", stheat[i].MtEdy[Mo-1][tt-1].D*simRuntimeState.CffKWh)
 		}
 	}
 }

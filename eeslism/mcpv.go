@@ -353,7 +353,7 @@ func PVmtprt(fo io.Writer, id int, PV []*PV, Mo int, tt int) {
 		}
 	default:
 		for i := range PV {
-			fmt.Fprintf(fo, " %.2f\n", PV[i].mtEdy[Mo-1][tt-1].D*Cff_kWh)
+			fmt.Fprintf(fo, " %.2f\n", PV[i].mtEdy[Mo-1][tt-1].D*simRuntimeState.CffKWh)
 		}
 	}
 }

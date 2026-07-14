@@ -7,24 +7,24 @@ import (
 
 func TestSunint(t *testing.T) {
 	// Store original values
-	origLat := Lat
-	origSlat := Slat
-	origClat := Clat
-	origTlat := Tlat
-	origIsc := Isc
+	origLat := locState.Lat
+	origSlat := locState.Slat
+	origClat := locState.Clat
+	origTlat := locState.Tlat
+	origIsc := locState.Isc
 
 	// Restore original values after test
 	defer func() {
-		Lat = origLat
-		Slat = origSlat
-		Clat = origClat
-		Tlat = origTlat
-		Isc = origIsc
+		locState.Lat = origLat
+		locState.Slat = origSlat
+		locState.Clat = origClat
+		locState.Tlat = origTlat
+		locState.Isc = origIsc
 	}()
 
 	t.Run("SI unit initialization", func(t *testing.T) {
 		// Set test latitude (Tokyo: approximately 35.7°N)
-		Lat = 35.7
+		locState.Lat = 35.7
 
 		Sunint()
 
@@ -35,17 +35,17 @@ func TestSunint(t *testing.T) {
 		expectedIsc := 1370.0 // SI unit
 
 		tolerance := 1e-6
-		if math.Abs(Slat-expectedSlat) > tolerance {
-			t.Errorf("Sunint() Slat = %v, want %v", Slat, expectedSlat)
+		if math.Abs(locState.Slat-expectedSlat) > tolerance {
+			t.Errorf("Sunint() Slat = %v, want %v", locState.Slat, expectedSlat)
 		}
-		if math.Abs(Clat-expectedClat) > tolerance {
-			t.Errorf("Sunint() Clat = %v, want %v", Clat, expectedClat)
+		if math.Abs(locState.Clat-expectedClat) > tolerance {
+			t.Errorf("Sunint() Clat = %v, want %v", locState.Clat, expectedClat)
 		}
-		if math.Abs(Tlat-expectedTlat) > tolerance {
-			t.Errorf("Sunint() Tlat = %v, want %v", Tlat, expectedTlat)
+		if math.Abs(locState.Tlat-expectedTlat) > tolerance {
+			t.Errorf("Sunint() Tlat = %v, want %v", locState.Tlat, expectedTlat)
 		}
-		if math.Abs(Isc-expectedIsc) > tolerance {
-			t.Errorf("Sunint() Isc = %v, want %v", Isc, expectedIsc)
+		if math.Abs(locState.Isc-expectedIsc) > tolerance {
+			t.Errorf("Sunint() Isc = %v, want %v", locState.Isc, expectedIsc)
 		}
 	})
 }
@@ -325,15 +325,15 @@ func TestSolarCalculationConsistency(t *testing.T) {
 func TestFNTtd(t *testing.T) {
 	// FNTtd uses the global Tlat set by Sunint().
 	// Save and restore globals so this test does not affect others.
-	origLat := Lat
-	origTlat := Tlat
+	origLat := locState.Lat
+	origTlat := locState.Tlat
 	defer func() {
-		Lat = origLat
-		Tlat = origTlat
+		locState.Lat = origLat
+		locState.Tlat = origTlat
 	}()
 
 	t.Run("Tokyo latitude spring equinox 12h", func(t *testing.T) {
-		Lat = 35.7
+		locState.Lat = 35.7
 		Sunint()
 		// Decl=0 → Cws=0 → Ttd = 7.6394 * acos(0) ≈ 12.0
 		Ttd := FNTtd(0.0)
@@ -343,7 +343,7 @@ func TestFNTtd(t *testing.T) {
 	})
 
 	t.Run("Tokyo latitude summer solstice ~14.42h", func(t *testing.T) {
-		Lat = 35.7
+		locState.Lat = 35.7
 		Sunint()
 		Decl := 23.45 * math.Pi / 180.0
 		Ttd := FNTtd(Decl)
@@ -354,7 +354,7 @@ func TestFNTtd(t *testing.T) {
 	})
 
 	t.Run("Tokyo latitude winter solstice ~9.58h", func(t *testing.T) {
-		Lat = 35.7
+		locState.Lat = 35.7
 		Sunint()
 		Decl := -23.45 * math.Pi / 180.0
 		Ttd := FNTtd(Decl)
@@ -365,7 +365,7 @@ func TestFNTtd(t *testing.T) {
 	})
 
 	t.Run("Polar day Lat=80 Decl=20deg returns 24h", func(t *testing.T) {
-		Lat = 80.0
+		locState.Lat = 80.0
 		Sunint()
 		Decl := 20.0 * math.Pi / 180.0
 		Ttd := FNTtd(Decl)
@@ -376,7 +376,7 @@ func TestFNTtd(t *testing.T) {
 	})
 
 	t.Run("Polar night Lat=80 Decl=-20deg returns 0h", func(t *testing.T) {
-		Lat = 80.0
+		locState.Lat = 80.0
 		Sunint()
 		Decl := -20.0 * math.Pi / 180.0
 		Ttd := FNTtd(Decl)
@@ -387,7 +387,7 @@ func TestFNTtd(t *testing.T) {
 	})
 
 	t.Run("summer > winter day length", func(t *testing.T) {
-		Lat = 35.7
+		locState.Lat = 35.7
 		Sunint()
 		summer := FNTtd(23.45 * math.Pi / 180.0)
 		winter := FNTtd(-23.45 * math.Pi / 180.0)

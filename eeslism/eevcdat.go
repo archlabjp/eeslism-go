@@ -237,7 +237,13 @@ func vcfptr(key []string, Simc *SIMCONTL) (VPTR, error) {
 
 /* 境界条件・負荷仮想機器のデータファイル入力 */
 
-var __Vcfinput_Mon, __Vcfinput_Day, __Vcfinput_Time int
+type vcfinputStateT struct {
+	Mon  int
+	Day  int
+	Time int
+}
+
+var vcfinputState = vcfinputStateT{Mon: 0, Day: 0, Time: 0}
 
 func Vcfinput(Daytm *DAYTM, Nvcfile int, Vcfile []VCFILE, perio rune) {
 	var Tmdt TMDT
@@ -248,7 +254,7 @@ func Vcfinput(Daytm *DAYTM, Nvcfile int, Vcfile []VCFILE, perio rune) {
 		iderr := 0
 		vcfile := &Vcfile[i]
 
-		if vcfile.Estl.Tid == 'M' && __Vcfinput_Mon != Daytm.Mon {
+		if vcfile.Estl.Tid == 'M' && vcfinputState.Mon != Daytm.Mon {
 			idend = tmdata(vcfile, &Tmdt, Daytm, perio)
 			if idend != 0 {
 				if Daytm.Mon == Tmdt.Mon {
@@ -257,7 +263,7 @@ func Vcfinput(Daytm *DAYTM, Nvcfile int, Vcfile []VCFILE, perio rune) {
 					iderr = 1
 				}
 			}
-		} else if vcfile.Estl.Tid == 'd' && __Vcfinput_Day != Daytm.Day {
+		} else if vcfile.Estl.Tid == 'd' && vcfinputState.Day != Daytm.Day {
 			idend = tmdata(vcfile, &Tmdt, Daytm, perio)
 			if idend != 0 {
 				if Daytm.Day == Tmdt.Day {
@@ -266,7 +272,7 @@ func Vcfinput(Daytm *DAYTM, Nvcfile int, Vcfile []VCFILE, perio rune) {
 					iderr = 1
 				}
 			}
-		} else if vcfile.Estl.Tid == 'h' && __Vcfinput_Time != Daytm.Ttmm {
+		} else if vcfile.Estl.Tid == 'h' && vcfinputState.Time != Daytm.Ttmm {
 			idend = tmdata(vcfile, &Tmdt, Daytm, perio)
 			if idend != 0 {
 				if Daytm.Mon == Tmdt.Mon && Daytm.Day == Tmdt.Day && Daytm.Ttmm == Tmdt.Time {
@@ -288,7 +294,7 @@ func Vcfinput(Daytm *DAYTM, Nvcfile int, Vcfile []VCFILE, perio rune) {
 		}
 	}
 
-	__Vcfinput_Mon, __Vcfinput_Day, __Vcfinput_Time = Daytm.Mon, Daytm.Day, Daytm.Ttmm
+	vcfinputState.Mon, vcfinputState.Day, vcfinputState.Time = Daytm.Mon, Daytm.Day, Daytm.Ttmm
 }
 
 /********************************************************************/

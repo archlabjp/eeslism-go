@@ -64,11 +64,18 @@ var (
 	Lat, Slat, Clat, Tlat, Lon, Ls, Isc float64
 )
 
-var __Weatherdt_ptt int = 25
-var __Weatherdt_nc int = 0
-var __Weatherdt_decl, __Weatherdt_E, __Weatherdt_tas, __Weatherdt_timedg float64
-var __Weatherdt_dt [7][25]float64
-var __Weatherdt_dtL [7][25]float64
+type weatherdtStateT struct {
+	ptt    int
+	nc     int
+	decl   float64
+	E      float64
+	tas    float64
+	timedg float64
+	dt     [7][25]float64
+	dtL    [7][25]float64
+}
+
+var weatherdtState = weatherdtStateT{ptt: 25, nc: 0}
 
 /*
 Weatherdt (Weather Data Processing)
@@ -107,14 +114,14 @@ func Weatherdt(Simc *SIMCONTL, Daytm *DAYTM, Loc *LOCAT, Wd *WDAT, Exs []*EXSF, 
 
 	tt = Daytm.Tt
 
-	if tt < __Weatherdt_ptt {
+	if tt < weatherdtState.ptt {
 		if Simc.Wdtype == 'H' {
 			if Simc.DTm < 3600 {
-				_, Mon, Day, _ = hspwdread(Simc.Fwdata, Daytm.DayOfYear-1, Loc, &__Weatherdt_dtL)
+				_, Mon, Day, _ = hspwdread(Simc.Fwdata, Daytm.DayOfYear-1, Loc, &weatherdtState.dtL)
 				fmt.Printf("Mon=%d  Day=%d\n", Mon, Day)
 			}
 
-			_, Mon, Day, _ = hspwdread(Simc.Fwdata, Daytm.DayOfYear, Loc, &__Weatherdt_dt)
+			_, Mon, Day, _ = hspwdread(Simc.Fwdata, Daytm.DayOfYear, Loc, &weatherdtState.dt)
 			if Daytm.Mon != Mon || Daytm.Day != Day {
 				s := fmt.Sprintf("loop Mon/Day=%d/%d - data Mon/Day=%d/%d", Daytm.Mon, Daytm.Day, Mon, Day)
 				Eprint("<Weatherdt>", s)
@@ -123,7 +130,7 @@ func Weatherdt(Simc *SIMCONTL, Daytm *DAYTM, Loc *LOCAT, Wd *WDAT, Exs []*EXSF, 
 			}
 		}
 
-		if __Weatherdt_nc == 0 {
+		if weatherdtState.nc == 0 {
 			Lat = Loc.Lat
 			Lon = Loc.Lon
 			Ls = Loc.Ls
@@ -139,11 +146,11 @@ func Weatherdt(Simc *SIMCONTL, Daytm *DAYTM, Loc *LOCAT, Wd *WDAT, Exs []*EXSF, 
 				Wd.EarthSurface = make([]float64, 366*25)
 				EarthSrfTempInit(Simc, Loc, Wd)
 			}
-			__Weatherdt_nc = 1
+			weatherdtState.nc = 1
 		}
 
-		__Weatherdt_decl = FNDecl(Daytm.DayOfYear)
-		__Weatherdt_E = FNE(Daytm.DayOfYear)
+		weatherdtState.decl = FNDecl(Daytm.DayOfYear)
+		weatherdtState.E = FNE(Daytm.DayOfYear)
 
 		if Wd.Intgtsupw == 'N' {
 			Wd.Twsup = Loc.Twsup[Daytm.Mon-1]
@@ -153,17 +160,17 @@ func Weatherdt(Simc *SIMCONTL, Daytm *DAYTM, Loc *LOCAT, Wd *WDAT, Exs []*EXSF, 
 	}
 
 	Exsfter(Daytm.DayOfYear, Loc.Daymxert, Loc.Tgrav, Loc.DTgr, Exs, Wd, tt)
-	__Weatherdt_timedg = float64(Daytm.Tt) + math.Mod(float64(Daytm.Ttmm), 100.0)/60.0
+	weatherdtState.timedg = float64(Daytm.Tt) + math.Mod(float64(Daytm.Ttmm), 100.0)/60.0
 
-	__Weatherdt_tas = FNTtas(__Weatherdt_timedg, __Weatherdt_E, Lon, Ls)
-	Wd.Sh, Wd.Sw, Wd.Ss, Wd.Solh, Wd.SolA = Solpos(__Weatherdt_tas, __Weatherdt_decl)
+	weatherdtState.tas = FNTtas(weatherdtState.timedg, weatherdtState.E, Lon, Ls)
+	Wd.Sh, Wd.Sw, Wd.Ss, Wd.Solh, Wd.SolA = Solpos(weatherdtState.tas, weatherdtState.decl)
 
 	if Simc.Wdtype == 'H' {
 		// 計算時間間隔が1時間未満の場合には直線補完する
 		if Simc.DTm < 3600 {
-			wdatadiv(Daytm, Wd, __Weatherdt_dt, __Weatherdt_dtL)
+			wdatadiv(Daytm, Wd, weatherdtState.dt, weatherdtState.dtL)
 		} else {
-			dt2wdata(Wd, tt, __Weatherdt_dt)
+			dt2wdata(Wd, tt, weatherdtState.dt)
 		}
 	} else {
 		// VCFILE形式の気象データの読み込み
@@ -186,10 +193,14 @@ func Weatherdt(Simc *SIMCONTL, Daytm *DAYTM, Loc *LOCAT, Wd *WDAT, Exs []*EXSF, 
 		fmt.Fprintf(Ferr, "\th=%.0f\n==================\n", Wd.H)
 	}
 
-	__Weatherdt_ptt = tt
+	weatherdtState.ptt = tt
 }
 
-var __gtsupw_ic int
+type gtsupwStateT struct {
+	ic int
+}
+
+var gtsupwState = gtsupwStateT{}
 
 /*
 gtsupw (Ground Temperature for Supply Water)
@@ -206,7 +217,7 @@ gtsupw (Ground Temperature for Supply Water)
   - **地盤温度の考慮**: `Tgrav`（地盤温度）や`DTgr`（地盤温度の時定数）は、
     地盤からの熱伝達をモデル化する際に用いられます。
     これは、地下室や基礎からの熱損失・熱取得を評価する上で重要です。
-  - **データ読み込みの効率化**: `__gtsupw_ic == 0` の条件は、
+  - **データ読み込みの効率化**: `gtsupwState.ic == 0` の条件は、
     ファイルからのデータ読み込みを一度だけ行うことを意味します。
     これにより、計算効率を向上させます。
   - **エラーハンドリング**: 指定された地域名が見つからない場合、
@@ -223,7 +234,7 @@ func gtsupw(fp []byte, loc string, nmx *int, Tgrav, DTgr *float64, Tsupw *[12]fl
 	var flg int
 	var s string
 
-	if __gtsupw_ic == 0 {
+	if gtsupwState.ic == 0 {
 		reader := strings.NewReader(string(fp))
 		scanner := bufio.NewScanner(reader)
 		scanner.Split(bufio.ScanWords)
@@ -259,7 +270,7 @@ func gtsupw(fp []byte, loc string, nmx *int, Tgrav, DTgr *float64, Tsupw *[12]fl
 		*Tgrav = values[13]
 		*DTgr = values[14]
 
-		__gtsupw_ic = 1
+		gtsupwState.ic = 1
 
 		if flg == 0 {
 			E := fmt.Sprintf("supw.eflに%sが登録されていません。\n", s)
@@ -270,8 +281,12 @@ func gtsupw(fp []byte, loc string, nmx *int, Tgrav, DTgr *float64, Tsupw *[12]fl
 }
 
 /*   HASP標準気象デ－タファイルからの入力   */
-var __hspwdread_ic int
-var __hspwdread_recl int
+type hspwdreadStateT struct {
+	ic   int
+	recl int
+}
+
+var hspwdreadState = hspwdreadStateT{}
 
 /*
 hspwdread (HASP Weather Data Read)
@@ -315,7 +330,7 @@ func hspwdread(fp io.ReadSeeker, nday int, Loc *LOCAT, dt *[7][25]float64) (year
 		nday = nday + 365
 	}
 
-	if __hspwdread_ic == 0 {
+	if hspwdreadState.ic == 0 {
 		// NOTE: 独自のHASPフォーマットになっている
 		fmt.Fscanf(fp, "%s %f %f %f %f %f %f ", &s, &Loc.Lat, &Loc.Lon, &Loc.Ls, &a, &b, &c)
 		Loc.Name = s
@@ -329,16 +344,16 @@ func hspwdread(fp io.ReadSeeker, nday int, Loc *LOCAT, dt *[7][25]float64) (year
 		//改行コードの判定
 		fp.Seek(0, io.SeekEnd)
 		fsize, _ := fp.Seek(0, io.SeekCurrent)
-		__hspwdread_recl = int(fsize / 2556)
+		hspwdreadState.recl = int(fsize / 2556)
 		//recl=82 -> Windows (CRLF)
 		//recl=81 -> Linux/Mac(CR or LF)
 	}
 
-	if __hspwdread_ic != nday {
-		fp.Seek(int64(__hspwdread_recl*7*(nday-1)+__hspwdread_recl), 0)
+	if hspwdreadState.ic != nday {
+		fp.Seek(int64(hspwdreadState.recl*7*(nday-1)+hspwdreadState.recl), 0)
 	}
 
-	if __hspwdread_ic > 0 {
+	if hspwdreadState.ic > 0 {
 		for k = 0; k < 7; k++ {
 			dt[k][0] = dt[k][24]
 		}
@@ -381,12 +396,12 @@ func hspwdread(fp io.ReadSeeker, nday int, Loc *LOCAT, dt *[7][25]float64) (year
 	day, _ = strconv.Atoi(strings.TrimSpace(string(Day[:])))
 	wkdy, _ = strconv.Atoi(strings.TrimSpace(string(Wk[:])))
 
-	if __hspwdread_ic == 0 {
+	if hspwdreadState.ic == 0 {
 		for k = 0; k < 7; k++ {
 			dt[k][0] = dt[k][1]
 		}
 	}
-	__hspwdread_ic = nday + 1
+	hspwdreadState.ic = nday + 1
 
 	if DEBUG {
 		for t = 0; t < 25; t++ {

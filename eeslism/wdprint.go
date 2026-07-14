@@ -5,10 +5,15 @@ import (
 	"io"
 )
 
-var __Wdtsum_oldday, __Wdtsum_oldMon int
-var __Wdtsum_hrs int  // 日累計回数
-var __Wdtsum_hrsm int // 月累計回数
-var __Wdtsum_cffWh float64
+type wdtsumStateT struct {
+	oldday int
+	oldMon int
+	hrs    int // 日累計回数
+	hrsm   int // 月累計回数
+	cffWh  float64
+}
+
+var wdtsumState = wdtsumStateT{}
 
 /*
 Wdtsum (Weather Data Time Series Summation)
@@ -17,20 +22,20 @@ Wdtsum (Weather Data Time Series Summation)
 日単位および月単位で集計します。
 
 建築環境工学的な観点:
-- **気象データの集計**: 建物のエネルギーシミュレーションでは、
-  年間を通じて変化する気象データを扱います。
-  この関数は、各時間ステップの気象データを日単位（`Wdd`）および月単位（`Wdm`）で集計します。
+  - **気象データの集計**: 建物のエネルギーシミュレーションでは、
+    年間を通じて変化する気象データを扱います。
+    この関数は、各時間ステップの気象データを日単位（`Wdd`）および月単位（`Wdm`）で集計します。
   - `Wdd.T`, `Wdd.X`, `Wdd.Wv`: 日平均気温、日平均絶対湿度、日平均風速。
   - `Wdd.Idn`, `Wdd.Isky`, `Wdd.RN`: 日積算直達日射量、日積算天空日射量、日積算夜間放射量。
   - `Soldy`, `Solmon`: 外表面ごとの日積算日射量または地中温度。
-- **単位変換**: 日射量や夜間放射量などの積算値は、
-  `__Wdtsum_cffWh`（kWhへの変換係数）で乗じることで、
-  最終的な出力単位をkWhに変換します。
-- **日・月の終わりの処理**: `ttmm == 2400`（一日の終わり）や`IsEndDay`（月末）の条件で、
-  平均値の計算や単位変換などの最終処理を行います。
-- **外表面種別の考慮**: `e.Typ != EXSFType_E && e.Typ != EXSFType_e` の条件で、
-  一般外表面と地下・地表面を区別し、
-  それぞれに応じた集計処理を行います。
+  - **単位変換**: 日射量や夜間放射量などの積算値は、
+    `wdtsumState.cffWh`（kWhへの変換係数）で乗じることで、
+    最終的な出力単位をkWhに変換します。
+  - **日・月の終わりの処理**: `ttmm == 2400`（一日の終わり）や`IsEndDay`（月末）の条件で、
+    平均値の計算や単位変換などの最終処理を行います。
+  - **外表面種別の考慮**: `e.Typ != EXSFType_E && e.Typ != EXSFType_e` の条件で、
+    一般外表面と地下・地表面を区別し、
+    それぞれに応じた集計処理を行います。
 
 この関数は、建物のエネルギーシミュレーションにおいて、
 気象データを詳細に分析し、
@@ -41,9 +46,9 @@ func Wdtsum(Mon int, Day int, Nday int, ttmm int, Wd *WDAT, Exs []*EXSF,
 	Wdd *WDAT, Wdm *WDAT, Soldy []float64, Solmon []float64, Simc *SIMCONTL) {
 
 	// 日集計の初期化
-	if Nday != __Wdtsum_oldday {
-		__Wdtsum_cffWh = Cff_kWh * 1000.0
-		__Wdtsum_hrs = 0
+	if Nday != wdtsumState.oldday {
+		wdtsumState.cffWh = Cff_kWh * 1000.0
+		wdtsumState.hrs = 0
 		Wdd.T = 0.0
 		Wdd.X = 0.0
 		Wdd.Wv = 0.0
@@ -56,12 +61,12 @@ func Wdtsum(Mon int, Day int, Nday int, ttmm int, Wd *WDAT, Exs []*EXSF,
 		}
 
 	}
-	__Wdtsum_oldday = Nday
+	wdtsumState.oldday = Nday
 
 	// 月集計の初期化
-	if Mon != __Wdtsum_oldMon {
-		__Wdtsum_cffWh = Cff_kWh * 1000.0
-		__Wdtsum_hrsm = 0
+	if Mon != wdtsumState.oldMon {
+		wdtsumState.cffWh = Cff_kWh * 1000.0
+		wdtsumState.hrsm = 0
 		Wdm.T = 0.0
 		Wdm.X = 0.0
 		Wdm.Wv = 0.0
@@ -73,11 +78,11 @@ func Wdtsum(Mon int, Day int, Nday int, ttmm int, Wd *WDAT, Exs []*EXSF,
 			Solmon[i] = 0.0
 		}
 
-		__Wdtsum_oldMon = Mon
+		wdtsumState.oldMon = Mon
 	}
 
 	// 日集計
-	__Wdtsum_hrs++
+	wdtsumState.hrs++
 	Wdd.T += Wd.T
 	Wdd.X += Wd.X
 	Wdd.Wv += Wd.Wv
@@ -94,7 +99,7 @@ func Wdtsum(Mon int, Day int, Nday int, ttmm int, Wd *WDAT, Exs []*EXSF,
 	}
 
 	// 月集計
-	__Wdtsum_hrsm++
+	wdtsumState.hrsm++
 	Wdm.T += Wd.T
 	Wdm.X += Wd.X
 	Wdm.Wv += Wd.Wv
@@ -113,51 +118,57 @@ func Wdtsum(Mon int, Day int, Nday int, ttmm int, Wd *WDAT, Exs []*EXSF,
 	// 日の終わりの処理
 	if ttmm == 2400 {
 		// 気温、絶対湿度、風速を平均値に変換
-		Wdd.T /= float64(__Wdtsum_hrs)
-		Wdd.X /= float64(__Wdtsum_hrs)
-		Wdd.Wv /= float64(__Wdtsum_hrs)
+		Wdd.T /= float64(wdtsumState.hrs)
+		Wdd.X /= float64(wdtsumState.hrs)
+		Wdd.Wv /= float64(wdtsumState.hrs)
 
 		// 日射、ふく射を単位変換
-		Wdd.Idn *= __Wdtsum_cffWh
-		Wdd.Isky *= __Wdtsum_cffWh
-		Wdd.RN *= __Wdtsum_cffWh
+		Wdd.Idn *= wdtsumState.cffWh
+		Wdd.Isky *= wdtsumState.cffWh
+		Wdd.RN *= wdtsumState.cffWh
 
 		// 外表面ごとの日射量または温度
 		for i, e := range Exs {
 			if e.Typ != EXSFType_E && e.Typ != EXSFType_e {
 				// 日射量の単位変換
-				Soldy[i] *= __Wdtsum_cffWh
+				Soldy[i] *= wdtsumState.cffWh
 			} else {
 				// 温度を平均化
-				Soldy[i] /= float64(__Wdtsum_hrs)
+				Soldy[i] /= float64(wdtsumState.hrs)
 			}
 		}
 	}
 
 	// 月の終わりの処理
-	if IsEndDay(Mon, Day, Nday, Simc.Dayend) && __Wdtsum_hrsm > 0 && ttmm == 2400 {
+	if IsEndDay(Mon, Day, Nday, Simc.Dayend) && wdtsumState.hrsm > 0 && ttmm == 2400 {
 		// 気温、絶対湿度、風速を平均値に変換
-		Wdm.T /= float64(__Wdtsum_hrsm)
-		Wdm.X /= float64(__Wdtsum_hrsm)
-		Wdm.Wv /= float64(__Wdtsum_hrsm)
+		Wdm.T /= float64(wdtsumState.hrsm)
+		Wdm.X /= float64(wdtsumState.hrsm)
+		Wdm.Wv /= float64(wdtsumState.hrsm)
 
 		// 日射、ふく射を単位変換
-		Wdm.Idn *= __Wdtsum_cffWh
-		Wdm.Isky *= __Wdtsum_cffWh
-		Wdm.RN *= __Wdtsum_cffWh
+		Wdm.Idn *= wdtsumState.cffWh
+		Wdm.Isky *= wdtsumState.cffWh
+		Wdm.RN *= wdtsumState.cffWh
 
 		// 外表面ごとの日射量または温度
 		for i, e := range Exs {
 			if e.Typ != EXSFType_E && e.Typ != EXSFType_e {
 				// 日射量の単位変換
-				Solmon[i] *= __Wdtsum_cffWh
+				Solmon[i] *= wdtsumState.cffWh
 			} else {
 				// 温度を平均化
-				Solmon[i] /= float64(__Wdtsum_hrsm)
+				Solmon[i] /= float64(wdtsumState.hrsm)
 			}
 		}
 	}
 }
+
+type wdtdprintStateT struct {
+	ic int
+}
+
+var wdtdprintState = wdtdprintStateT{ic: 0}
 
 /*
 Wdtdprint (Weather Data Daily Print)
@@ -166,16 +177,16 @@ Wdtdprint (Weather Data Daily Print)
 日積算日射量、日積算夜間放射量など）を整形して出力します。
 
 建築環境工学的な観点:
-- **気象データの日単位分析**: 日集計値を出力することで、
-  日ごとの気象条件の変動を把握できます。
-  これにより、特定の日の熱負荷特性や、
-  空調システムの運転状況を評価する際の気象条件を分析できます。
-- **出力形式の制御**: `__Wdtdprint_ic`によって出力形式を制御し、
-  ヘッダー情報や各気象要素の名称、単位などを出力します。
-  これにより、出力データを解析ツールなどで利用しやすくなります。
-- **外表面種別の考慮**: `e.Typ != EXSFType_E && e.Typ != EXSFType_e` の条件で、
-  一般外表面と地下・地表面を区別し、
-  それぞれに応じた出力形式（日射量または温度）を適用します。
+  - **気象データの日単位分析**: 日集計値を出力することで、
+    日ごとの気象条件の変動を把握できます。
+    これにより、特定の日の熱負荷特性や、
+    空調システムの運転状況を評価する際の気象条件を分析できます。
+  - **出力形式の制御**: `wdtdprintState.ic`によって出力形式を制御し、
+    ヘッダー情報や各気象要素の名称、単位などを出力します。
+    これにより、出力データを解析ツールなどで利用しやすくなります。
+  - **外表面種別の考慮**: `e.Typ != EXSFType_E && e.Typ != EXSFType_e` の条件で、
+    一般外表面と地下・地表面を区別し、
+    それぞれに応じた出力形式（日射量または温度）を適用します。
 
 この関数は、建物のエネルギーシミュレーションにおいて、
 気象データを詳細に分析し、
@@ -183,8 +194,8 @@ Wdtdprint (Weather Data Daily Print)
 および省エネルギー対策の検討を行うための重要なデータ出力機能を提供します。
 */
 func Wdtdprint(fo io.Writer, title string, Mon int, Day int, Wdd *WDAT, Exs []*EXSF, Soldy []float64) {
-	if __Wdtdprint_ic == 0 {
-		__Wdtdprint_ic++
+	if wdtdprintState.ic == 0 {
+		wdtdprintState.ic++
 		fmt.Fprintf(fo, "%s;\n %d\n", title, len(Exs))
 
 		fmt.Fprintf(fo, "Mo\tNd\tWd_T\tWd_x\tWd_Wv\tWd_RN\tWd_Idn\tWd_Isky\t")
@@ -207,6 +218,12 @@ func Wdtdprint(fo io.Writer, title string, Mon int, Day int, Wdd *WDAT, Exs []*E
 	fmt.Fprintf(fo, "\n")
 }
 
+type wdtprintStateT struct {
+	ic int
+}
+
+var wdtprintState = wdtprintStateT{ic: 0}
+
 /*
 Wdtprint (Weather Data Time Series Print)
 
@@ -221,12 +238,12 @@ Wdtprint (Weather Data Time Series Print)
   - **運用改善の検討**: 実際の運用におけるエネルギー消費量と、
     シミュレーション結果を比較することで、
     運用改善のためのヒントを得ることができます。
-- **出力形式の制御**: `__Wdtprint_ic`によって出力形式を制御し、
-  ヘッダー情報や各気象要素の名称、単位などを出力します。
-  これにより、出力データを解析ツールなどで利用しやすくなります。
-- **外表面の全日射・地中温度の出力**: 各外表面が受ける全日射量や、
-  地下・地表面の地中温度も出力されます。
-  これにより、建物の熱負荷に影響を与える外部環境条件を詳細に分析できます。
+  - **出力形式の制御**: `wdtprintState.ic`によって出力形式を制御し、
+    ヘッダー情報や各気象要素の名称、単位などを出力します。
+    これにより、出力データを解析ツールなどで利用しやすくなります。
+  - **外表面の全日射・地中温度の出力**: 各外表面が受ける全日射量や、
+    地下・地表面の地中温度も出力されます。
+    これにより、建物の熱負荷に影響を与える外部環境条件を詳細に分析できます。
 
 この関数は、建物のエネルギーシミュレーションにおいて、
 気象データを詳細に分析し、
@@ -243,8 +260,8 @@ func Wdtprint(fo io.Writer, title string, Mon, Day int, time float64, Wd *WDAT, 
 	}
 
 	// ヘッダー部の出力
-	if __Wdtprint_ic == 0 {
-		__Wdtprint_ic++
+	if wdtprintState.ic == 0 {
+		wdtprintState.ic++
 		fmt.Fprintf(fo, "%s;\n %d\n", title, Nexs)
 		fmt.Fprintf(fo, "Mon\tDay\tTime\tWd_T\tWd_x\tWd_RH\tWd_Wv\t")
 		fmt.Fprintf(fo, "Wd_Wdre\tWd_RN\tWd_Idn\tWd_Isky\tsolh\tsolA\t")
@@ -281,6 +298,12 @@ func Wdtprint(fo io.Writer, title string, Mon, Day int, time float64, Wd *WDAT, 
 	fmt.Fprintf(fo, "\n")
 }
 
+type wdtmprintStateT struct {
+	ic int
+}
+
+var wdtmprintState = wdtmprintStateT{ic: 0}
+
 /*
 Wdtmprint (Weather Data Monthly Print)
 
@@ -288,16 +311,16 @@ Wdtmprint (Weather Data Monthly Print)
 月積算日射量、月積算夜間放射量など）を整形して出力します。
 
 建築環境工学的な観点:
-- **気象データの月単位分析**: 月集計値を出力することで、
-  月ごとの気象条件の変動を把握できます。
-  これにより、季節ごとの熱負荷特性や、
-  空調システムの運転状況を評価する際の気象条件を分析できます。
-- **出力形式の制御**: `__Wdtmprint_ic`によって出力形式を制御し、
-  ヘッダー情報や各気象要素の名称、単位などを出力します。
-  これにより、出力データを解析ツールなどで利用しやすくなります。
-- **外表面種別の考慮**: `e.Typ != 'E' && e.Typ != 'e'` の条件で、
-  一般外表面と地下・地表面を区別し、
-  それぞれに応じた出力形式（日射量または温度）を適用します。
+  - **気象データの月単位分析**: 月集計値を出力することで、
+    月ごとの気象条件の変動を把握できます。
+    これにより、季節ごとの熱負荷特性や、
+    空調システムの運転状況を評価する際の気象条件を分析できます。
+  - **出力形式の制御**: `wdtmprintState.ic`によって出力形式を制御し、
+    ヘッダー情報や各気象要素の名称、単位などを出力します。
+    これにより、出力データを解析ツールなどで利用しやすくなります。
+  - **外表面種別の考慮**: `e.Typ != 'E' && e.Typ != 'e'` の条件で、
+    一般外表面と地下・地表面を区別し、
+    それぞれに応じた出力形式（日射量または温度）を適用します。
 
 この関数は、建物のエネルギーシミュレーションにおいて、
 気象データを詳細に分析し、
@@ -305,8 +328,8 @@ Wdtmprint (Weather Data Monthly Print)
 および省エネルギー対策の検討を行うための重要なデータ出力機能を提供します。
 */
 func Wdtmprint(fo io.Writer, title string, Mon, Day int, Wdm *WDAT, Exs []*EXSF, Solmon []float64) {
-	if __Wdtmprint_ic == 0 {
-		__Wdtmprint_ic++
+	if wdtmprintState.ic == 0 {
+		wdtmprintState.ic++
 		fmt.Fprintf(fo, "%s;\n%d\n", title, len(Exs))
 
 		fmt.Fprintf(fo, "Mo\tNd\tWd_T\tWd_x\tWd_Wv\tWd_RN\tWd_Idn\tWd_Isky\t")

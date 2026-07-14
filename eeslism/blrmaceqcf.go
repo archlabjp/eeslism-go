@@ -17,7 +17,11 @@ package eeslism
 
 /* -------------------------------------- */
 
-var __Rmhtrcf_count int
+type rmhtrcfStateT struct {
+	count int
+}
+
+var rmhtrcfState = rmhtrcfStateT{}
 
 func Rmhtrcf(exs *EXSFS, emrk []rune, rooms []*ROOM, sds []*RMSRF, wd *WDAT) {
 	if rooms != nil {
@@ -28,7 +32,7 @@ func Rmhtrcf(exs *EXSFS, emrk []rune, rooms []*ROOM, sds []*RMSRF, wd *WDAT) {
 			sds := sds[brs : brs+n]
 
 			// 放射熱交換係数の計算
-			if __Rmhtrcf_count == 0 || emrk[0] == '*' {
+			if rmhtrcfState.count == 0 || emrk[0] == '*' {
 				radex(n, sds, room.F, room.Wradx)
 			}
 
@@ -38,7 +42,7 @@ func Rmhtrcf(exs *EXSFS, emrk []rune, rooms []*ROOM, sds []*RMSRF, wd *WDAT) {
 			Htrcf(room.alc, exs.Alosch, exs.Alotype, exs.Exs, room.Tr, n, room.alr, sds, &room.mrk, wd)
 		}
 
-		__Rmhtrcf_count++
+		rmhtrcfState.count++
 	}
 
 	for _, sd := range sds {
@@ -163,8 +167,8 @@ func Rmexct(Room []*ROOM, Sd []*RMSRF, Wd *WDAT, Exs []*EXSF, Snbk []*SNBK, Qrm 
 				}
 				Sdn.TeEsol = 0.0
 				Sdn.TeErn = 0.0
-				Sdn.Qrn = 0.0  // 内部表面は夜間放射なし
-				Sdn.Qga = 0.0  // 内部表面は吸収日射なし
+				Sdn.Qrn = 0.0 // 内部表面は夜間放射なし
+				Sdn.Qga = 0.0 // 内部表面は吸収日射なし
 				continue
 			}
 
@@ -256,7 +260,7 @@ func Rmexct(Room []*ROOM, Sd []*RMSRF, Wd *WDAT, Exs []*EXSF, Snbk []*SNBK, Qrm 
 					Sdn.Qga = 0.0
 				}
 
-			// NOTE: BLE_InnerWall, BLE_InnerFloor, BLE_Ceil, BLE_d はループの最初で処理済み
+				// NOTE: BLE_InnerWall, BLE_InnerFloor, BLE_Ceil, BLE_d はループの最初で処理済み
 			}
 		} // 表面ループ
 

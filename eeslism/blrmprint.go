@@ -25,11 +25,15 @@ import (
 /* ---------------------------------------------------------------- */
 /* 室内表面温度の出力 */
 
-var __Rmsfprint_ic int
+type rmsfprintStateT struct {
+	ic int
+}
+
+var rmsfprintState = rmsfprintStateT{}
 
 func Rmsfprint(fo io.Writer, title string, Mon, Day int, time float64, Room []*ROOM, Sd []*RMSRF) {
-	if __Rmsfprint_ic == 0 {
-		__Rmsfprint_ic++
+	if rmsfprintState.ic == 0 {
+		rmsfprintState.ic++
 
 		var n int
 		for i := range Room {
@@ -78,11 +82,15 @@ func Rmsfprint(fo io.Writer, title string, Mon, Day int, time float64, Room []*R
 /* ---------------------------------------------------------------- */
 /* 室内表面熱流の出力 */
 
-var __Rmsfqprint_ic int
+type rmsfqprintStateT struct {
+	ic int
+}
+
+var rmsfqprintState = rmsfqprintStateT{}
 
 func Rmsfqprint(fo io.Writer, title string, Mon, Day int, time float64, Room []*ROOM, Sd []*RMSRF) {
-	if __Rmsfqprint_ic == 0 {
-		__Rmsfqprint_ic++
+	if rmsfqprintState.ic == 0 {
+		rmsfqprintState.ic++
 
 		var n int
 		for i := range Room {
@@ -136,11 +144,15 @@ func Rmsfqprint(fo io.Writer, title string, Mon, Day int, time float64, Room []*
 /* ---------------------------------------------------------------- */
 /* 室内表面熱伝達率の出力 */
 
-var __Rmsfaprint_ic int
+type rmsfaprintStateT struct {
+	ic int
+}
+
+var rmsfaprintState = rmsfaprintStateT{}
 
 func Rmsfaprint(fo io.Writer, title string, Mon, Day int, time float64, Room []*ROOM, Sd []*RMSRF) {
-	if __Rmsfaprint_ic == 0 {
-		__Rmsfaprint_ic++
+	if rmsfaprintState.ic == 0 {
+		rmsfaprintState.ic++
 
 		var n int
 		for i := range Room {
@@ -189,11 +201,15 @@ func Rmsfaprint(fo io.Writer, title string, Mon, Day int, time float64, Room []*
 }
 
 /* 日積算壁体貫流熱取得の出力 */
-var __Dysfprint_ic int
+type dysfprintStateT struct {
+	ic int
+}
+
+var dysfprintState = dysfprintStateT{}
 
 func Dysfprint(fo io.Writer, title string, Mon, Day int, Room []*ROOM) {
-	if __Dysfprint_ic == 0 {
-		__Dysfprint_ic++
+	if dysfprintState.ic == 0 {
+		dysfprintState.ic++
 
 		var n int
 		for i := range Room {
@@ -248,11 +264,15 @@ func Dysfprint(fo io.Writer, title string, Mon, Day int, Room []*ROOM) {
 
 /* 日よけの影面積の出力 */
 
-var __Shdprint_ic int
+type shdprintStateT struct {
+	ic int
+}
+
+var shdprintState = shdprintStateT{}
 
 func Shdprint(fo io.Writer, title string, Mon, Day int, time float64, Sd []*RMSRF) {
-	if __Shdprint_ic == 0 {
-		__Shdprint_ic++
+	if shdprintState.ic == 0 {
+		shdprintState.ic++
 
 		var m int
 		for i := range Sd {
@@ -288,11 +308,15 @@ func Shdprint(fo io.Writer, title string, Mon, Day int, time float64, Sd []*RMSR
 
 /* 壁体内部温度の出力 */
 
-var __Wallprint_ic int
+type wallprintStateT struct {
+	ic int
+}
+
+var wallprintState = wallprintStateT{}
 
 func Wallprint(fo io.Writer, title string, Mon, Day int, time float64, Sd []*RMSRF) {
-	if __Wallprint_ic == 0 {
-		__Wallprint_ic++
+	if wallprintState.ic == 0 {
+		wallprintState.ic++
 		var m int
 		for i := range Sd {
 			Sdd := Sd[i]
@@ -339,14 +363,18 @@ func Wallprint(fo io.Writer, title string, Mon, Day int, time float64, Sd []*RMS
 /* ---------------------------------------------------------------- */
 
 /* 潜熱蓄熱材の状態値の出力 */
-var __PCMprint_ic int
+type pcmprintStateT struct {
+	ic int
+}
+
+var pcmprintState = pcmprintStateT{}
 
 func PCMprint(fo io.Writer, title string, Mon, Day int, time float64, Sd []*RMSRF) {
 	var Sdd *RMSRF
 	var pcmstate *PCMSTATE
 
-	if __PCMprint_ic == 0 {
-		__PCMprint_ic++
+	if pcmprintState.ic == 0 {
+		pcmprintState.ic++
 
 		Sdd = Sd[0]
 		m := 0
@@ -403,11 +431,15 @@ func PCMprint(fo io.Writer, title string, Mon, Day int, time float64, Sd []*RMSR
 
 /* 日射、室内熱取得の出力 */
 
-var __Qrmprint_ic int
+type qrmprintStateT struct {
+	ic int
+}
+
+var qrmprintState = qrmprintStateT{}
 
 func Qrmprint(fo io.Writer, title string, Mon, Day int, time float64, Room []*ROOM, Qrm []*QRM) {
-	if __Qrmprint_ic == 0 {
-		__Qrmprint_ic++
+	if qrmprintState.ic == 0 {
+		qrmprintState.ic++
 
 		// 日射、室内発熱取得出力指定の部屋数を数える
 		var n int
@@ -454,11 +486,15 @@ func Qrmprint(fo io.Writer, title string, Mon, Day int, time float64, Room []*RO
 
 /* 日射、室内熱取得の出力 */
 
-var __Dyqrmprint_ic int
+type dyqrmprintStateT struct {
+	ic int
+}
+
+var dyqrmprintState = dyqrmprintStateT{}
 
 func Dyqrmprint(fo io.Writer, title string, Mon int, Day int, Room []*ROOM, Trdav []float64, Qrmd []*QRM) {
-	if __Dyqrmprint_ic == 0 {
-		__Dyqrmprint_ic++
+	if dyqrmprintState.ic == 0 {
+		dyqrmprintState.ic++
 
 		var n int
 
@@ -504,10 +540,14 @@ func Dyqrmprint(fo io.Writer, title string, Mon int, Day int, Room []*ROOM, Trda
 
 /* ---------------------------------------------------------------- */
 
-var __Qrmsum_oldday int
+type qrmsumStateT struct {
+	oldday int
+}
+
+var qrmsumState = qrmsumStateT{}
 
 func Qrmsum(Day int, _Room []*ROOM, Qrm []*QRM, Trdav []float64, Qrmd []*QRM) {
-	if Day != __Qrmsum_oldday {
+	if Day != qrmsumState.oldday {
 		for i := range _Room {
 			Q := Qrmd[i]
 			T := &Trdav[i]
@@ -529,7 +569,7 @@ func Qrmsum(Day int, _Room []*ROOM, Qrm []*QRM, Trdav []float64, Qrmd []*QRM) {
 			Q.AE = 0.0
 			Q.AG = 0.0
 		}
-		__Qrmsum_oldday = Day
+		qrmsumState.oldday = Day
 	}
 
 	for i := range _Room {

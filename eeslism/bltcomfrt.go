@@ -21,7 +21,11 @@ import "math"
 
 /*   作用温度制御時の設定室内空気温度  */
 
-var __Rmotset_Pint int
+type rmotsetStateT struct {
+	Pint int
+}
+
+var rmotsetState = rmotsetStateT{}
 
 func Rmotset(_Room []*ROOM) {
 	Fotinit(_Room)
@@ -53,9 +57,9 @@ func Rmotset(_Room []*ROOM) {
 					rmpnl := Room.rmpnl[j]
 
 					var Twi float64
-					if __Rmotset_Pint == 0 {
+					if rmotsetState.Pint == 0 {
 						Twi = rmpnl.sd.mw.Tw[rmpnl.sd.mw.mp]
-						__Rmotset_Pint = 1
+						rmotsetState.Pint = 1
 					} else {
 						Twi = rmpnl.pnl.Tpi
 					}
@@ -80,10 +84,14 @@ func Rmotset(_Room []*ROOM) {
 
 /* -------------------------------------- */
 
-var __Fotinit_init int = 'i'
+type fotinitStateT struct {
+	init int
+}
+
+var fotinitState = fotinitStateT{init: 'i'}
 
 func Fotinit(_Room []*ROOM) {
-	if __Fotinit_init == 'i' {
+	if fotinitState.init == 'i' {
 		for i := range _Room {
 			Room := _Room[i]
 			if Room.rmld != nil {
@@ -94,7 +102,7 @@ func Fotinit(_Room []*ROOM) {
 				Room.rmld.FOPL = make([]float64, Room.Nrp)
 			}
 		}
-		__Fotinit_init = 'x'
+		fotinitState.init = 'x'
 	}
 }
 

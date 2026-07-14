@@ -8,7 +8,7 @@ import (
 func TestQrmsum(t *testing.T) {
 	// Setup
 	DTM = 3600 // 1 hour
-	__Qrmsum_oldday = 0
+	qrmsumState.oldday = 0
 	Day1 := 1
 	Day2 := 2
 	_Room := []*ROOM{

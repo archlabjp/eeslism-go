@@ -1,4 +1,3 @@
-
 package eeslism
 
 import (
@@ -8,7 +7,7 @@ import (
 
 func TestFotinit(t *testing.T) {
 	// Setup
-	__Fotinit_init = 'i'
+	fotinitState.init = 'i'
 	Room := []*ROOM{
 		{
 			rmld: &RMLOAD{},

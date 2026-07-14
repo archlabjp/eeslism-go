@@ -246,8 +246,14 @@ func FNTtd(Decl float64) float64 {
 	return Ttd
 }
 
-var __Solpos_Sdecl, __Solpos_Sld, __Solpos_Cld float64
-var __Solpos_Ttprev float64 = 25.0
+type solposStateT struct {
+	Sdecl  float64
+	Sld    float64
+	Cld    float64
+	Ttprev float64
+}
+
+var solposState = solposStateT{Ttprev: 25.0}
 
 /*
 Solpos (Solar Position Calculation)
@@ -284,19 +290,19 @@ func Solpos(Ttas float64, Decl float64) (Sh float64, Sw float64, Ss float64, sol
 	const PI float64 = math.Pi
 	var Ch, Ca, Sa, W float64
 
-	if Ttas < __Solpos_Ttprev {
-		__Solpos_Sdecl = mathSin(Decl)
-		__Solpos_Sld = Slat * __Solpos_Sdecl
-		__Solpos_Cld = Clat * mathCos(Decl)
+	if Ttas < solposState.Ttprev {
+		solposState.Sdecl = mathSin(Decl)
+		solposState.Sld = Slat * solposState.Sdecl
+		solposState.Cld = Clat * mathCos(Decl)
 	}
 
 	W = (Ttas - 12.0) * 0.2618
-	Sh = __Solpos_Sld + __Solpos_Cld*mathCos(W)
+	Sh = solposState.Sld + solposState.Cld*mathCos(W)
 	solh = mathAsin(Sh) / PI * 180.0
 
 	if Sh > 0.0 {
 		Ch = mathSqrt(1.0 - Sh*Sh)
-		Ca = (Sh*Slat - __Solpos_Sdecl) / (Ch * Clat)
+		Ca = (Sh*Slat - solposState.Sdecl) / (Ch * Clat)
 		var fW0 float64
 		if W > 0.0 {
 			fW0 = 1.0
@@ -315,7 +321,7 @@ func Solpos(Ttas float64, Decl float64) (Sh float64, Sw float64, Ss float64, sol
 		solA = 0.0
 	}
 
-	__Solpos_Ttprev = Ttas
+	solposState.Ttprev = Ttas
 
 	return Sh, Sw, Ss, solh, solA
 }

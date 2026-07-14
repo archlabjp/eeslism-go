@@ -21,25 +21,29 @@ import (
 )
 
 /* 室供給熱量、放射パネルについての出力 */
-var __Rmpnlprint_id int = 0
+type rmpnlprintStateT struct {
+	id int
+}
+
+var rmpnlprintState = rmpnlprintStateT{id: 0}
 
 func Rmpnlprint(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, time float64, Room []*ROOM) {
 
-	if __Rmpnlprint_id == 0 {
+	if rmpnlprintState.id == 0 {
 		ttlprint(fo, mrk, Simc)
 
 		for j := 0; j < 2; j++ {
 			if j == 0 {
 				fmt.Fprintf(fo, "-cat\n")
 			}
-			rmqaprint(fo, __Rmpnlprint_id, Room)
+			rmqaprint(fo, rmpnlprintState.id, Room)
 			if j == 0 {
 				fmt.Fprintf(fo, "*\n#\n")
 			}
-			__Rmpnlprint_id++
+			rmpnlprintState.id++
 		}
 	}
 
 	fmt.Fprintf(fo, "%02d %02d %5.2f\n", mon, day, time)
-	rmqaprint(fo, __Rmpnlprint_id, Room)
+	rmqaprint(fo, rmpnlprintState.id, Room)
 }

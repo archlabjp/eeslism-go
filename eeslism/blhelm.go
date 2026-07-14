@@ -22,10 +22,29 @@ import (
 	"io"
 )
 
-var __Helmprint_id int = 0
-var __Helmsurfprint_id int = 0
-var __Helmdy_oldday int = -1
-var __Helmdyprint_id int = 0
+type helmprintStateT struct {
+	id int
+}
+
+var helmprintState = helmprintStateT{id: 0}
+
+type helmsurfprintStateT struct {
+	id int
+}
+
+var helmsurfprintState = helmsurfprintStateT{id: 0}
+
+type helmdyStateT struct {
+	oldday int
+}
+
+var helmdyState = helmdyStateT{oldday: -1}
+
+type helmdyprintStateT struct {
+	id int
+}
+
+var helmdyprintState = helmdyprintStateT{id: 0}
 
 /*
 Helminit (Building Element Heat Loss/Gain Initialization)
@@ -230,7 +249,7 @@ Helmprint (Building Element Heat Loss/Gain Time-Series Output)
   - **運用改善の検討**: 実際の運用におけるエネルギー消費量と、
     シミュレーション結果を比較することで、
     運用改善のためのヒントを得ることができます。
-- **出力形式の制御**: `__Helmprint_id`によって出力形式を制御し、
+- **出力形式の制御**: `helmprintState.id`によって出力形式を制御し、
   ヘッダー情報（`ttlprint`）やカテゴリ情報（`-cat`）を出力します。
   これにより、出力データを解析ツールなどで利用しやすくなります。
 - **室ごとの詳細データ**: `helmrmprint`関数を呼び出すことで、
@@ -245,23 +264,23 @@ func Helmprint(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, time floa
 	Room []*ROOM, Qetotal *QETOTAL) {
 	var j int
 
-	if __Helmprint_id == 0 {
+	if helmprintState.id == 0 {
 		ttlprint(fo, mrk, Simc)
 
 		for j = 0; j < 2; j++ {
 			if j == 0 {
 				fmt.Fprintf(fo, "-cat\n")
 			}
-			helmrmprint(fo, __Helmprint_id, Room, Qetotal)
+			helmrmprint(fo, helmprintState.id, Room, Qetotal)
 			if j == 0 {
 				fmt.Fprintf(fo, "*\n#\n")
 			}
-			__Helmprint_id++
+			helmprintState.id++
 		}
 	}
 
 	fmt.Fprintf(fo, "%02d %02d %5.2f\n", mon, day, time)
-	helmrmprint(fo, __Helmprint_id, Room, Qetotal)
+	helmrmprint(fo, helmprintState.id, Room, Qetotal)
 }
 
 /* ----------------------------------------------------- */
@@ -400,7 +419,7 @@ Helmsurfprint (Building Element Surface Heat Loss/Gain Time-Series Output)
     結露の発生リスクを評価できます。
   - **快適性評価**: 表面温度は、居住者の放射快適性に直接影響します。
     このデータは、快適性評価の基礎となります。
-- **出力形式の制御**: `__Helmsurfprint_id`によって出力形式を制御し、
+- **出力形式の制御**: `helmsurfprintState.id`によって出力形式を制御し、
   ヘッダー情報（`ttlprint`）やカテゴリ情報（`-cat`）を出力します。
   これにより、出力データを解析ツールなどで利用しやすくなります。
 - **室ごとの詳細データ**: `helmsfprint`関数を呼び出すことで、
@@ -414,23 +433,23 @@ Helmsurfprint (Building Element Surface Heat Loss/Gain Time-Series Output)
 func Helmsurfprint(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, time float64, Room []*ROOM) {
 	var j int
 
-	if __Helmsurfprint_id == 0 {
+	if helmsurfprintState.id == 0 {
 		ttlprint(fo, mrk, Simc)
 
 		for j = 0; j < 2; j++ {
 			if j == 0 {
 				fmt.Fprintf(fo, "-cat\n")
 			}
-			helmsfprint(fo, __Helmsurfprint_id, Room)
+			helmsfprint(fo, helmsurfprintState.id, Room)
 			if j == 0 {
 				fmt.Fprintf(fo, "*\n#\n")
 			}
-			__Helmsurfprint_id++
+			helmsurfprintState.id++
 		}
 	}
 
 	fmt.Fprintf(fo, "%02d %02d %5.2f\n", mon, day, time)
-	helmsfprint(fo, __Helmsurfprint_id, Room)
+	helmsfprint(fo, helmsurfprintState.id, Room)
 }
 
 /* ----------------------------------------------------- */
@@ -540,7 +559,7 @@ Helmdy (Building Element Heat Loss/Gain Daily Aggregation)
   例えば、休日や夜間のエネルギー消費量が過剰でないかを確認したり、
   外気温度や日射量などの気象条件とエネルギー消費量の関係を分析したりすることで、
   より効率的な運用方法を見つけることができます。
-- **データ集計の準備**: `if day != __Helmdy_oldday` の条件は、
+- **データ集計の準備**: `if day != helmdyState.oldday` の条件は、
   新しい日になった場合に日積算値をリセットする（`helmdyint`）ことを意味します。
   これにより、日ごとの正確な集計が可能になります。
 - **建物全体の集計**: 各室で計算された要素別熱損失・熱取得の日積算値は、
@@ -551,9 +570,9 @@ Helmdy (Building Element Heat Loss/Gain Daily Aggregation)
 運用改善や省エネルギー対策の効果評価を行うための基礎的な役割を果たします。
 */
 func Helmdy(day int, Room []*ROOM, Qetotal *QETOTAL) {
-	if day != __Helmdy_oldday {
+	if day != helmdyState.oldday {
 		helmdyint(Room, Qetotal)
-		__Helmdy_oldday = day
+		helmdyState.oldday = day
 	}
 
 	for i := range Room {
@@ -613,7 +632,7 @@ Helmdyprint (Building Element Heat Loss/Gain Daily Output)
   各要素からの熱損失・熱取得の割合を把握できます。
   これにより、特定の日のエネルギー消費が多かった原因を分析したり、
   省エネルギー対策の効果を日単位で評価したりすることが可能になります。
-- **出力形式の制御**: `__Helmdyprint_id`によって出力形式を制御し、
+- **出力形式の制御**: `helmdyprintState.id`によって出力形式を制御し、
   ヘッダー情報（`tttldyprint`）やカテゴリ情報（`-cat`）を出力します。
   これにより、出力データを解析ツールなどで利用しやすくなります。
 - **室ごとの詳細データ**: `helmrmdyprint`関数を呼び出すことで、
@@ -627,23 +646,23 @@ Helmdyprint (Building Element Heat Loss/Gain Daily Output)
 func Helmdyprint(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, Room []*ROOM, Qetotal *QETOTAL) {
 	var j int
 
-	if __Helmdyprint_id == 0 {
+	if helmdyprintState.id == 0 {
 		ttldyprint(fo, mrk, Simc)
 
 		for j = 0; j < 2; j++ {
 			if j == 0 {
 				fmt.Fprintf(fo, "-cat\n")
 			}
-			helmrmdyprint(fo, __Helmdyprint_id, Room, Qetotal)
+			helmrmdyprint(fo, helmdyprintState.id, Room, Qetotal)
 			if j == 0 {
 				fmt.Fprintf(fo, "*\n#\n")
 			}
-			__Helmdyprint_id++
+			helmdyprintState.id++
 		}
 	}
 
 	fmt.Fprintf(fo, "%02d %02d\n", mon, day)
-	helmrmdyprint(fo, __Helmdyprint_id, Room, Qetotal)
+	helmrmdyprint(fo, helmdyprintState.id, Room, Qetotal)
 }
 
 /* ----------------------------------------------------- */

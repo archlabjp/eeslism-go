@@ -4,15 +4,6 @@ import (
 	"testing"
 )
 
-func sblkApproxEqual(a, b float64) bool {
-	const tol = 1e-9
-	d := a - b
-	if d < 0 {
-		d = -d
-	}
-	return d < tol
-}
-
 // HISASHI（庇）: 全パラメータ -xy/-DW/-a/-rgb を読み込むケース
 func TestHISASHI_FullParams(t *testing.T) {
 	fi := NewEeTokens("hs1 -xy 0.5 1.2 -DW 0.9 2.0 -a 15.0 -rgb 0.3 0.4 0.5 ;\n")
@@ -23,16 +14,16 @@ func TestHISASHI_FullParams(t *testing.T) {
 	if sb.snbname != "hs1" {
 		t.Errorf("snbname: want hs1, got %s", sb.snbname)
 	}
-	if !sblkApproxEqual(sb.x, 0.5) || !sblkApproxEqual(sb.y, 1.2) {
+	if !floatApproxEqual(sb.x, 0.5, 1e-9) || !floatApproxEqual(sb.y, 1.2, 1e-9) {
 		t.Errorf("x,y: want 0.5,1.2, got %f,%f", sb.x, sb.y)
 	}
-	if !sblkApproxEqual(sb.D, 0.9) || !sblkApproxEqual(sb.W, 2.0) {
+	if !floatApproxEqual(sb.D, 0.9, 1e-9) || !floatApproxEqual(sb.W, 2.0, 1e-9) {
 		t.Errorf("D,W: want 0.9,2.0, got %f,%f", sb.D, sb.W)
 	}
-	if !sblkApproxEqual(sb.WA, 15.0) {
+	if !floatApproxEqual(sb.WA, 15.0, 1e-9) {
 		t.Errorf("WA: want 15.0, got %f", sb.WA)
 	}
-	if !sblkApproxEqual(sb.rgb[0], 0.3) || !sblkApproxEqual(sb.rgb[1], 0.4) || !sblkApproxEqual(sb.rgb[2], 0.5) {
+	if !floatApproxEqual(sb.rgb[0], 0.3, 1e-9) || !floatApproxEqual(sb.rgb[1], 0.4, 1e-9) || !floatApproxEqual(sb.rgb[2], 0.5, 1e-9) {
 		t.Errorf("rgb: want 0.3,0.4,0.5, got %v", sb.rgb)
 	}
 }
@@ -47,10 +38,10 @@ func TestHISASHI_MinimalDefaults(t *testing.T) {
 	if sb.snbname != "hs2" {
 		t.Errorf("snbname: want hs2, got %s", sb.snbname)
 	}
-	if !sblkApproxEqual(sb.D, 0.0) || !sblkApproxEqual(sb.W, 0.0) || !sblkApproxEqual(sb.WA, 0.0) {
+	if !floatApproxEqual(sb.D, 0.0, 1e-9) || !floatApproxEqual(sb.W, 0.0, 1e-9) || !floatApproxEqual(sb.WA, 0.0, 1e-9) {
 		t.Errorf("default D,W,WA: want 0,0,0, got %f,%f,%f", sb.D, sb.W, sb.WA)
 	}
-	if !sblkApproxEqual(sb.rgb[0], 0.0) || !sblkApproxEqual(sb.rgb[1], 0.2) || !sblkApproxEqual(sb.rgb[2], 0.0) {
+	if !floatApproxEqual(sb.rgb[0], 0.0, 1e-9) || !floatApproxEqual(sb.rgb[1], 0.2, 1e-9) || !floatApproxEqual(sb.rgb[2], 0.0, 1e-9) {
 		t.Errorf("default rgb: want 0,0.2,0, got %v", sb.rgb)
 	}
 }
@@ -65,16 +56,16 @@ func TestBARUKO_FullParams(t *testing.T) {
 	if sb.snbname != "bl1" {
 		t.Errorf("snbname: want bl1, got %s", sb.snbname)
 	}
-	if !sblkApproxEqual(sb.x, 0.1) || !sblkApproxEqual(sb.y, 0.2) {
+	if !floatApproxEqual(sb.x, 0.1, 1e-9) || !floatApproxEqual(sb.y, 0.2, 1e-9) {
 		t.Errorf("x,y: want 0.1,0.2, got %f,%f", sb.x, sb.y)
 	}
-	if !sblkApproxEqual(sb.D, 1.0) || !sblkApproxEqual(sb.H, 1.1) || !sblkApproxEqual(sb.W, 2.2) || !sblkApproxEqual(sb.h, 0.15) {
+	if !floatApproxEqual(sb.D, 1.0, 1e-9) || !floatApproxEqual(sb.H, 1.1, 1e-9) || !floatApproxEqual(sb.W, 2.2, 1e-9) || !floatApproxEqual(sb.h, 0.15, 1e-9) {
 		t.Errorf("D,H,W,h: want 1.0,1.1,2.2,0.15, got %f,%f,%f,%f", sb.D, sb.H, sb.W, sb.h)
 	}
-	if !sblkApproxEqual(sb.ref, 0.35) {
+	if !floatApproxEqual(sb.ref, 0.35, 1e-9) {
 		t.Errorf("ref: want 0.35, got %f", sb.ref)
 	}
-	if !sblkApproxEqual(sb.rgb[0], 0.6) || !sblkApproxEqual(sb.rgb[1], 0.7) || !sblkApproxEqual(sb.rgb[2], 0.8) {
+	if !floatApproxEqual(sb.rgb[0], 0.6, 1e-9) || !floatApproxEqual(sb.rgb[1], 0.7, 1e-9) || !floatApproxEqual(sb.rgb[2], 0.8, 1e-9) {
 		t.Errorf("rgb: want 0.6,0.7,0.8, got %v", sb.rgb)
 	}
 }
@@ -89,10 +80,10 @@ func TestBARUKO_MinimalDefaults(t *testing.T) {
 	if sb.snbname != "bl2" {
 		t.Errorf("snbname: want bl2, got %s", sb.snbname)
 	}
-	if !sblkApproxEqual(sb.ref, 0.0) {
+	if !floatApproxEqual(sb.ref, 0.0, 1e-9) {
 		t.Errorf("default ref: want 0.0, got %f", sb.ref)
 	}
-	if !sblkApproxEqual(sb.rgb[0], 0.0) || !sblkApproxEqual(sb.rgb[1], 0.2) || !sblkApproxEqual(sb.rgb[2], 0.0) {
+	if !floatApproxEqual(sb.rgb[0], 0.0, 1e-9) || !floatApproxEqual(sb.rgb[1], 0.2, 1e-9) || !floatApproxEqual(sb.rgb[2], 0.0, 1e-9) {
 		t.Errorf("default rgb: want 0,0.2,0, got %v", sb.rgb)
 	}
 }
@@ -107,16 +98,16 @@ func TestSODEK_FullParams(t *testing.T) {
 	if sb.snbname != "sd1" {
 		t.Errorf("snbname: want sd1, got %s", sb.snbname)
 	}
-	if !sblkApproxEqual(sb.x, 0.3) || !sblkApproxEqual(sb.y, 0.4) {
+	if !floatApproxEqual(sb.x, 0.3, 1e-9) || !floatApproxEqual(sb.y, 0.4, 1e-9) {
 		t.Errorf("x,y: want 0.3,0.4, got %f,%f", sb.x, sb.y)
 	}
-	if !sblkApproxEqual(sb.D, 0.7) || !sblkApproxEqual(sb.H, 2.5) {
+	if !floatApproxEqual(sb.D, 0.7, 1e-9) || !floatApproxEqual(sb.H, 2.5, 1e-9) {
 		t.Errorf("D,H: want 0.7,2.5, got %f,%f", sb.D, sb.H)
 	}
-	if !sblkApproxEqual(sb.WA, 90.0) {
+	if !floatApproxEqual(sb.WA, 90.0, 1e-9) {
 		t.Errorf("WA: want 90.0, got %f", sb.WA)
 	}
-	if !sblkApproxEqual(sb.rgb[0], 0.1) || !sblkApproxEqual(sb.rgb[1], 0.2) || !sblkApproxEqual(sb.rgb[2], 0.9) {
+	if !floatApproxEqual(sb.rgb[0], 0.1, 1e-9) || !floatApproxEqual(sb.rgb[1], 0.2, 1e-9) || !floatApproxEqual(sb.rgb[2], 0.9, 1e-9) {
 		t.Errorf("rgb: want 0.1,0.2,0.9, got %v", sb.rgb)
 	}
 }
@@ -131,10 +122,10 @@ func TestSODEK_MinimalDefaults(t *testing.T) {
 	if sb.snbname != "sd2" {
 		t.Errorf("snbname: want sd2, got %s", sb.snbname)
 	}
-	if !sblkApproxEqual(sb.D, 0.0) || !sblkApproxEqual(sb.H, 0.0) || !sblkApproxEqual(sb.WA, 0.0) {
+	if !floatApproxEqual(sb.D, 0.0, 1e-9) || !floatApproxEqual(sb.H, 0.0, 1e-9) || !floatApproxEqual(sb.WA, 0.0, 1e-9) {
 		t.Errorf("default D,H,WA: want 0,0,0, got %f,%f,%f", sb.D, sb.H, sb.WA)
 	}
-	if !sblkApproxEqual(sb.rgb[0], 0.0) || !sblkApproxEqual(sb.rgb[1], 0.2) || !sblkApproxEqual(sb.rgb[2], 0.0) {
+	if !floatApproxEqual(sb.rgb[0], 0.0, 1e-9) || !floatApproxEqual(sb.rgb[1], 0.2, 1e-9) || !floatApproxEqual(sb.rgb[2], 0.0, 1e-9) {
 		t.Errorf("default rgb: want 0,0.2,0, got %v", sb.rgb)
 	}
 }
@@ -149,13 +140,13 @@ func TestSCREEN_FullParams(t *testing.T) {
 	if sb.snbname != "sc1" {
 		t.Errorf("snbname: want sc1, got %s", sb.snbname)
 	}
-	if !sblkApproxEqual(sb.x, 0.05) || !sblkApproxEqual(sb.y, 0.06) {
+	if !floatApproxEqual(sb.x, 0.05, 1e-9) || !floatApproxEqual(sb.y, 0.06, 1e-9) {
 		t.Errorf("x,y: want 0.05,0.06, got %f,%f", sb.x, sb.y)
 	}
-	if !sblkApproxEqual(sb.D, 0.4) || !sblkApproxEqual(sb.H, 1.8) || !sblkApproxEqual(sb.W, 1.6) {
+	if !floatApproxEqual(sb.D, 0.4, 1e-9) || !floatApproxEqual(sb.H, 1.8, 1e-9) || !floatApproxEqual(sb.W, 1.6, 1e-9) {
 		t.Errorf("D,H,W: want 0.4,1.8,1.6, got %f,%f,%f", sb.D, sb.H, sb.W)
 	}
-	if !sblkApproxEqual(sb.rgb[0], 0.9) || !sblkApproxEqual(sb.rgb[1], 0.8) || !sblkApproxEqual(sb.rgb[2], 0.7) {
+	if !floatApproxEqual(sb.rgb[0], 0.9, 1e-9) || !floatApproxEqual(sb.rgb[1], 0.8, 1e-9) || !floatApproxEqual(sb.rgb[2], 0.7, 1e-9) {
 		t.Errorf("rgb: want 0.9,0.8,0.7, got %v", sb.rgb)
 	}
 }
@@ -170,10 +161,10 @@ func TestSCREEN_MinimalDefaults(t *testing.T) {
 	if sb.snbname != "sc2" {
 		t.Errorf("snbname: want sc2, got %s", sb.snbname)
 	}
-	if !sblkApproxEqual(sb.D, 0.0) || !sblkApproxEqual(sb.H, 0.0) || !sblkApproxEqual(sb.W, 0.0) {
+	if !floatApproxEqual(sb.D, 0.0, 1e-9) || !floatApproxEqual(sb.H, 0.0, 1e-9) || !floatApproxEqual(sb.W, 0.0, 1e-9) {
 		t.Errorf("default D,H,W: want 0,0,0, got %f,%f,%f", sb.D, sb.H, sb.W)
 	}
-	if !sblkApproxEqual(sb.rgb[0], 0.0) || !sblkApproxEqual(sb.rgb[1], 0.2) || !sblkApproxEqual(sb.rgb[2], 0.0) {
+	if !floatApproxEqual(sb.rgb[0], 0.0, 1e-9) || !floatApproxEqual(sb.rgb[1], 0.2, 1e-9) || !floatApproxEqual(sb.rgb[2], 0.0, 1e-9) {
 		t.Errorf("default rgb: want 0,0.2,0, got %v", sb.rgb)
 	}
 }

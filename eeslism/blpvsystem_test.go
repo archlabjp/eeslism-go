@@ -1,13 +1,8 @@
 package eeslism
 
 import (
-	"math"
 	"testing"
 )
-
-func pvClose(a, b, tol float64) bool {
-	return math.Abs(a-b) <= tol
-}
 
 // newPVTestSurface は FNTPV / CalcPowerOutput 検証用の RMSRF と EXSFS を組み立てる。
 // alo は EXSF.Alo が *float64 のため呼び出し側で確保した値を渡す。
@@ -54,7 +49,7 @@ func TestFNTPV(t *testing.T) {
 		// TPV = (20*30 + 23*25 + 350)/(20+23) = 1525/43
 		want := 1525.0 / 43.0
 		got := FNTPV(sd, wd, exsfs)
-		if !pvClose(got, want, tol) {
+		if !floatApproxEqual(got, want, tol) {
 			t.Errorf("TPV = %.7f, want %.7f", got, want)
 		}
 	})
@@ -67,7 +62,7 @@ func TestFNTPV(t *testing.T) {
 		// TPV = (10*28 + 23*25 + 350)/(10+23) = 1205/33
 		want := 1205.0 / 33.0
 		got := FNTPV(sd, wd, exsfs)
-		if !pvClose(got, want, tol) {
+		if !floatApproxEqual(got, want, tol) {
 			t.Errorf("TPV = %.7f, want %.7f", got, want)
 		}
 	})
@@ -80,7 +75,7 @@ func TestFNTPV(t *testing.T) {
 		// cG が正でないため Kcoloff/oldTx 分岐となり fan-off と同値
 		want := 1525.0 / 43.0
 		got := FNTPV(sd, wd, exsfs)
-		if !pvClose(got, want, tol) {
+		if !floatApproxEqual(got, want, tol) {
 			t.Errorf("TPV = %.7f, want %.7f", got, want)
 		}
 	})
@@ -93,7 +88,7 @@ func TestFNTPV(t *testing.T) {
 		// Ipv=0 -> TPV = (20*30 + 23*25)/43 = 1175/43
 		want := 1175.0 / 43.0
 		got := FNTPV(sd, wd, exsfs)
-		if !pvClose(got, want, tol) {
+		if !floatApproxEqual(got, want, tol) {
 			t.Errorf("TPV = %.7f, want %.7f", got, want)
 		}
 		// 物理的に oldTx(30) と T(25) の間に収まること
@@ -125,19 +120,19 @@ func TestCalcPowerOutput(t *testing.T) {
 		// KTotal = 0.779589*KPT = 0.7041411
 		// Power = 5000*KTotal*800/1000 = 2816.5644
 		// Eff = Power/(800*10) = 0.3520706
-		if !pvClose(sd.PVwall.TPV, 48.6046512, 1e-3) {
+		if !floatApproxEqual(sd.PVwall.TPV, 48.6046512, 1e-3) {
 			t.Errorf("TPV = %.7f, want ~48.6046512", sd.PVwall.TPV)
 		}
-		if !pvClose(sd.PVwall.KPT, 0.9032209, 1e-4) {
+		if !floatApproxEqual(sd.PVwall.KPT, 0.9032209, 1e-4) {
 			t.Errorf("KPT = %.7f, want ~0.9032209", sd.PVwall.KPT)
 		}
-		if !pvClose(sd.PVwall.KTotal, 0.7041411, 1e-4) {
+		if !floatApproxEqual(sd.PVwall.KTotal, 0.7041411, 1e-4) {
 			t.Errorf("KTotal = %.7f, want ~0.7041411", sd.PVwall.KTotal)
 		}
-		if !pvClose(sd.PVwall.Power, 2816.5644, 0.5) {
+		if !floatApproxEqual(sd.PVwall.Power, 2816.5644, 0.5) {
 			t.Errorf("Power = %.4f, want ~2816.5644", sd.PVwall.Power)
 		}
-		if !pvClose(sd.PVwall.Eff, 0.3520706, 1e-4) {
+		if !floatApproxEqual(sd.PVwall.Eff, 0.3520706, 1e-4) {
 			t.Errorf("Eff = %.7f, want ~0.3520706", sd.PVwall.Eff)
 		}
 	})

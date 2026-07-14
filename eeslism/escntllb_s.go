@@ -69,8 +69,7 @@ func kynameptr(s string, Simc *SIMCONTL, _Compnt []*COMPNT,
 	var err error
 	var vptr, vpath VPTR
 
-	key := strings.Split(s, "_")
-	nk := len(key)
+	key, nk := strkey(s)
 
 	if nk > 0 {
 		switch key[0] {
@@ -335,8 +334,7 @@ func loadptr(loadcmp *COMPNT, load *ControlSWType, s string, _Compnt []*COMPNT) 
 	var err error
 	var vptr VPTR
 
-	key = strings.Split(s, "_")
-	nk := len(key)
+	key, nk := strkey(s)
 
 	if nk != 0 {
 		for i := range _Compnt {
@@ -375,7 +373,7 @@ func loadptr(loadcmp *COMPNT, load *ControlSWType, s string, _Compnt []*COMPNT) 
 								Ercalloc(1, "roomldptr")
 							}
 
-							key = strings.Split(s, "_")
+							key, _ = strkey(s)
 
 							R := Room.rmld
 							R.loadt = nil

@@ -253,3 +253,97 @@ func TestVCFILEIntegration(t *testing.T) {
 		}
 	})
 }
+
+// TestNewWDPT tests that NewWDPT maps TLIST weather items to WDPT pointers.
+func TestNewWDPT(t *testing.T) {
+	ta := []float64{20.0}
+	xa := []float64{0.01}
+	idn := []float64{500.0}
+
+	estl := &ESTL{Ndata: 3}
+	tlist := []TLIST{
+		{Name: "Wd", Id: "T", Fval: ta},
+		{Name: "Wd", Id: "x", Fval: xa},
+		{Name: "Wd", Id: "Idn", Fval: idn},
+	}
+
+	wp := NewWDPT(estl, tlist)
+
+	if wp.Ta == nil || wp.Ta[0] != 20.0 {
+		t.Errorf("Expected Ta[0]=20.0, got %v", wp.Ta)
+	}
+	if wp.Xa == nil || wp.Xa[0] != 0.01 {
+		t.Errorf("Expected Xa[0]=0.01, got %v", wp.Xa)
+	}
+	if wp.Idn == nil || wp.Idn[0] != 500.0 {
+		t.Errorf("Expected Idn[0]=500.0, got %v", wp.Idn)
+	}
+	// 未設定の要素は nil のまま
+	if wp.Rh != nil {
+		t.Errorf("Expected Rh to remain nil, got %v", wp.Rh)
+	}
+}
+
+// TestFofmt tests the output format string selection by data type.
+func TestFofmt(t *testing.T) {
+	cases := []struct {
+		vtype rune
+		want  string
+	}{
+		{'t', "%8.1f"},
+		{'x', "%8.4f"},
+		{'r', "%8.0f"},
+		{'H', "%8d"},
+		{'c', "%c"},
+	}
+
+	estl := &ESTL{} // Unit は空なので単位ループはスキップされる
+	for _, c := range cases {
+		tlist := &TLIST{Vtype: c.vtype}
+		fofmt(estl, tlist)
+		if tlist.Fmt != c.want {
+			t.Errorf("Vtype=%c: expected Fmt %q, got %q", c.vtype, c.want, tlist.Fmt)
+		}
+	}
+}
+
+// TestVcfptr tests that vcfptr resolves a key [file, name, id] to the TLIST value pointer.
+func TestVcfptr(t *testing.T) {
+	fval := []float64{12.3}
+	simc := &SIMCONTL{
+		Nvcfile: 1,
+		Vcfile: []VCFILE{
+			{
+				Name: "wd",
+				Estl: ESTL{Ndata: 2},
+				Tlist: []TLIST{
+					{Name: "Wd", Id: "T", Fval: []float64{5.0}},
+					{Name: "Wd", Id: "x", Fval: fval},
+				},
+			},
+		},
+	}
+
+	t.Run("match returns value pointer", func(t *testing.T) {
+		vp, err := vcfptr([]string{"wd", "Wd", "x"}, simc)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if vp.Type != VAL_CTYPE {
+			t.Errorf("expected Type=VAL_CTYPE, got %c", vp.Type)
+		}
+		got, ok := vp.Ptr.([]float64)
+		if !ok || len(got) == 0 || got[0] != 12.3 {
+			t.Errorf("expected Ptr to be fval slice (12.3), got %v", vp.Ptr)
+		}
+	})
+
+	t.Run("no match returns error", func(t *testing.T) {
+		if _, err := vcfptr([]string{"wd", "Wd", "nope"}, simc); err == nil {
+			t.Errorf("expected error for unknown id, got nil")
+		}
+		if _, err := vcfptr([]string{"other", "Wd", "T"}, simc); err == nil {
+			t.Errorf("expected error for unknown file, got nil")
+		}
+	})
+}

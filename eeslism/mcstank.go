@@ -546,13 +546,14 @@ func stankvptr(key []string, Stank *STANK) (VPTR, error) {
 	if key[1] == "Ts" {
 		s = key[2]
 		if unicode.IsLetter(rune(s[0])) {
-			if s[0] == 't' {
+			switch s[0] {
+			case 't':
 				vptr.Ptr = &Stank.Tssold[0]
 				vptr.Type = VAL_CTYPE
-			} else if s[0] == 'b' {
+			case 'b':
 				vptr.Ptr = &Stank.Tssold[Stank.Ndiv-1]
 				vptr.Type = VAL_CTYPE
-			} else {
+			default:
 				err = errors.New("'t' or 'b' is expected")
 			}
 		} else {

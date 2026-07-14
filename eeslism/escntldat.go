@@ -245,19 +245,20 @@ func ctifdecode(_s string, ctlif *CTLIF, Simc *SIMCONTL, Compnt []*COMPNT,
 
 	// 比較演算子 Op の設定
 	err = 0
-	if op == ">" {
+	switch op {
+	case ">":
 		ctlif.Op = 'g'
-	} else if op == ">=" {
+	case ">=":
 		ctlif.Op = 'G'
-	} else if op == "<" {
+	case "<":
 		ctlif.Op = 'l'
-	} else if op == "<=" {
+	case "<=":
 		ctlif.Op = 'L'
-	} else if op == "==" {
+	case "==":
 		ctlif.Op = 'E'
-	} else if op == "!=" {
+	case "!=":
 		ctlif.Op = 'N'
-	} else {
+	default:
 		err = 1
 	}
 

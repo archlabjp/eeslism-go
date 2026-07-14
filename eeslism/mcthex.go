@@ -70,11 +70,12 @@ func Thexdata(s string, Thexca *THEXCA) int {
 		key := s[:eqpos]
 		dt, _ = strconv.ParseFloat(s[eqpos+1:], 64)
 
-		if key == "et" {
+		switch key {
+		case "et":
 			Thexca.et = dt
-		} else if key == "eh" {
+		case "eh":
 			Thexca.eh = dt
-		} else {
+		default:
 			id = 1
 		}
 	}

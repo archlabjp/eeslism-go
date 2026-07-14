@@ -526,14 +526,15 @@ func RMwlt(Mw []*MWALL) {
 
 		// 壁体の反対側の表面温度 ?
 		var Tee float64
-		if Sd.mwtype == RMSRFMwType_C {
+		switch Sd.mwtype {
+		case RMSRFMwType_C:
 			// 共用壁の場合
 			nxsd := Sd.nxsd
 			Tee = (nxsd.alic*nxsd.room.Tr + nxsd.alir*nxsd.Tmrt + nxsd.RS) / nxsd.ali
-		} else if Sd.mwtype == RMSRFMwType_I {
+		case RMSRFMwType_I:
 			// 専用壁の場合 => 外表面の相当外気温度
 			Tee = Sd.Te
-		} else {
+		default:
 			panic(Sd.mwtype)
 		}
 
@@ -599,11 +600,12 @@ func RMwltd(Mw []*MWALL) {
 		if Sd.PCMflg {
 			// Tee
 			var Tee float64
-			if Sd.mwtype == RMSRFMwType_C {
+			switch Sd.mwtype {
+			case RMSRFMwType_C:
 				Tee = (nxsd.alic*nxsd.room.Tr + nxsd.alir*nxsd.Tmrt + nxsd.RS) / nxsd.ali
-			} else if Sd.mwtype == RMSRFMwType_I {
+			case RMSRFMwType_I:
 				Tee = Sd.Te
-			} else {
+			default:
 				panic(Sd.mwtype)
 			}
 

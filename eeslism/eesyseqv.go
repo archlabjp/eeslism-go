@@ -147,16 +147,15 @@ func Syseqv(_Elout []*ELOUT, Syseq *SYSEQ) {
 						elov.Cmp.Name, elov.Control, elov.Sysv)
 				}
 
-				if elov.Control == ON_SW {
+				switch elov.Control {
+				case ON_SW:
 					n = elin.Upv.Sv
 					// DEBUG: RDPNLの係数加算を詳細出力
 					if DEBUG_RDPNL_COEFF && elout.Cmp != nil && elout.Cmp.Eqptype == RDPANEL_TYPE {
 						fmt.Printf("DEBUG Go Syseqv RDPNL input j=%d: n=%d cfin=%.10f elov=%s\n", j, n, cfin, elov.Cmp.Name)
 					}
 					a[n] += cfin
-				} else if elov.Control == LOAD_SW ||
-					elov.Control == FLWIN_SW ||
-					elov.Control == BATCH_SW {
+				case LOAD_SW, FLWIN_SW, BATCH_SW:
 					if DEBUG {
 						fmt.Printf("xxx syseqv elov=%s  control=%c sys=%f\n",
 							elov.Cmp.Name, elov.Control, elov.Sysv)
@@ -206,9 +205,10 @@ func Syseqv(_Elout []*ELOUT, Syseq *SYSEQ) {
 	}
 
 	for i = 0; i < Nsv; i++ {
-		if mrk[i] == SYSV_EQV {
+		switch mrk[i] {
+		case SYSV_EQV:
 			elosv[i].Sysv = Y[i]
-		} else if mrk[i] == LOAD_EQV {
+		case LOAD_EQV:
 			elosv[i].Load = Y[i]
 		}
 		if DEBUG {

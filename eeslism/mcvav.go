@@ -37,9 +37,10 @@ func VAVdata(cattype EqpType, s string, vavca *VAVCA) int {
 	var dt float64
 	var id int
 
-	if cattype == VAV_TYPE {
+	switch cattype {
+	case VAV_TYPE:
 		vavca.Type = VAV_PDT
-	} else if cattype == VWV_TYPE {
+	case VWV_TYPE:
 		vavca.Type = VWV_PDT
 	}
 
@@ -216,9 +217,10 @@ func VAVene(vav []*VAV, VAVrest *int) {
 					dTset = -dTset
 				}
 
-				if v.Mon == 'h' || v.Mon == 'f' {
+				switch v.Mon {
+				case 'h', 'f':
 					v.G = v.Q / (Spcheat(elo.Fluid) * dTset)
-				} else if v.Mon == 'c' {
+				case 'c':
 					v.G = FNVWVG(v)
 				}
 			}
@@ -260,17 +262,17 @@ func (eqsys *EQSYS) VAVcountinc() {
 
 // VAVスイッチのポインターを作成します
 func vavswptr(key []string, VAV *VAV) (VPTR, error) {
-	if key[1] == "chmode" {
+	switch key[1] {
+	case "chmode":
 		return VPTR{
 			Ptr:  &VAV.Chmode,
 			Type: SW_CTYPE,
 		}, nil
-	} else if key[1] == "control" {
+	case "control":
 		return VPTR{
 			Ptr:  &VAV.Cmp.Elouts[0].Control,
 			Type: SW_CTYPE,
 		}, nil
-
 	}
 	return VPTR{}, errors.New("vavswptr error")
 }

@@ -138,53 +138,57 @@ func roomldptr(load *ControlSWType, key []string, Room *ROOM, idmrk *byte) (VPTR
 	var Sd *RMSRF
 	var vptr VPTR
 
-	if key[1] == "Tr" {
+	switch key[1] {
+	case "Tr":
 		vptr.Ptr = &Room.rmld.Tset
 		vptr.Type = VAL_CTYPE
 		Room.rmld.loadt = load
 		Room.rmld.tropt = 'a'
 		*idmrk = 't'
-	} else if key[1] == "Tot" {
+	case "Tot":
 		vptr.Ptr = &Room.rmld.Tset
 		vptr.Type = VAL_CTYPE
 		Room.rmld.loadt = load
 		Room.rmld.tropt = 'o'
 		*idmrk = 't'
-	} else if key[1] == "RH" {
+	case "RH":
 		vptr.Ptr = &Room.rmld.Xset
 		vptr.Type = VAL_CTYPE
 		Room.rmld.loadx = load
 		Room.rmld.hmopt = 'r'
 		*idmrk = 'x'
-	} else if key[1] == "Tdp" {
+	case "Tdp":
 		vptr.Ptr = &Room.rmld.Xset
 		vptr.Type = VAL_CTYPE
 		Room.rmld.loadx = load
 		Room.rmld.hmopt = 'd'
 		*idmrk = 'x'
-	} else if key[1] == "xr" {
+	case "xr":
 		vptr.Ptr = &Room.rmld.Xset
 		vptr.Type = VAL_CTYPE
 		Room.rmld.loadx = load
 		Room.rmld.hmopt = 'x'
 		*idmrk = 'x'
-	} else if len(key) > 2 && key[2] == "Ts" {
+	default:
+		// key[2] == "Ts" のように key[1] 以外を参照する条件が混在するため default 内で処理
+		if len(key) > 2 && key[2] == "Ts" {
 
-		for i = 0; i < Room.N; i++ {
-			Sd = Room.rsrf[i]
+			for i = 0; i < Room.N; i++ {
+				Sd = Room.rsrf[i]
 
-			if Sd.Name == key[1] {
-				vptr.Ptr = &Sd.Ts
-				vptr.Type = VAL_CTYPE
-				Room.rmld.loadt = load
-				*idmrk = 't'
-				err = nil
-				break
+				if Sd.Name == key[1] {
+					vptr.Ptr = &Sd.Ts
+					vptr.Type = VAL_CTYPE
+					Room.rmld.loadt = load
+					*idmrk = 't'
+					err = nil
+					break
+				}
+				err = errors.New("Surface not found: " + Sd.Name)
 			}
-			err = errors.New("Surface not found: " + Sd.Name)
+		} else {
+			err = errors.New("'Tr', 'Tot', 'RH', 'Tdp', 'xr' or '<roomname> Ts' are expected")
 		}
-	} else {
-		err = errors.New("'Tr', 'Tot', 'RH', 'Tdp', 'xr' or '<roomname> Ts' are expected")
 	}
 
 	return vptr, err

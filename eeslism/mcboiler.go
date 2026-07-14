@@ -91,13 +91,14 @@ func Boidata(s string, boica *BOICA) int {
 				boica.ene = rune(s2[0])
 			case "blwQmin":
 
-				if s2 == "ON" {
+				switch s2 {
+				case "ON":
 					// 負荷が最小出力以下のときに最小出力でONとする
 					boica.belowmin = ON_SW
-				} else if s2 == "OFF" {
+				case "OFF":
 					// 負荷が最小出力以下のときにOFFとする
 					boica.belowmin = OFF_SW
-				} else {
+				default:
 					id = 1
 				}
 			case "Qo":

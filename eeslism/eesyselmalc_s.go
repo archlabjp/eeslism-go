@@ -478,12 +478,13 @@ func Elmalloc(
 			Hcload[hcloadIdx].Name = name
 
 			// ルームエアコンの場合
-			if c == RMAC_TYPE {
+			switch c {
+			case RMAC_TYPE:
 				Hcload[hcloadIdx].RMACFlg = 'Y'
 
 				// エアコンの機器スペックを読み込む
 				rmacdat(Hcload[hcloadIdx])
-			} else if c == RMACD_TYPE {
+			case RMACD_TYPE:
 				Hcload[hcloadIdx].RMACFlg = 'y'
 
 				// エアコンの機器スペックを読み込む

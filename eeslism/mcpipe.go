@@ -31,11 +31,12 @@ import (
 func Pipedata(cattype EqpType, s string, Pipeca *PIPECA) int {
 	var id int
 
-	if cattype == DUCT_TYPE {
+	switch cattype {
+	case DUCT_TYPE:
 		Pipeca.Type = DUCT_PDT
-	} else if cattype == PIPEDUCT_TYPE {
+	case PIPEDUCT_TYPE:
 		Pipeca.Type = PIPE_PDT
-	} else {
+	default:
 		panic(cattype)
 	}
 

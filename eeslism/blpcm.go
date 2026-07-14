@@ -442,13 +442,14 @@ func FNPCMState(Ctype int, Ss, Sl, Ql, Ts, Tl, Tp, T float64, PCMp *PCMPARAM) fl
 	// Qlを0にすると潜熱計算が無効化されてしまうバグだった
 
 	// 熱伝導率計算の場合は潜熱ゼロ
-	if Ctype == 0 {
+	switch Ctype {
+	case 0:
 		Qla = 0.0
-	} else if Ctype == 1 { // 潜熱変化域潜熱比熱一定
+	case 1: // 潜熱変化域潜熱比熱一定
 		if T > Ts && T < Tl {
 			Qla = Ql / (Tl - Ts)
 		}
-	} else if Ctype == 2 { // 二等辺三角形
+	case 2: // 二等辺三角形
 		if T > Ts && T < Tl {
 			if T < (Tl+Ts)/2.0 {
 				Qla = 4.0 * Ql / (Tls * Tls) * (T - Ts)
@@ -456,13 +457,13 @@ func FNPCMState(Ctype int, Ss, Sl, Ql, Ts, Tl, Tp, T float64, PCMp *PCMPARAM) fl
 				Qla = 4.0 * Ql / (Tls * Tls) * (Tl - T)
 			}
 		}
-	} else if Ctype == 3 { // 双曲線関数
+	case 3: // 双曲線関数
 		Temp := math.Cosh((2.0 * PCMp.B / PCMp.T) * (T - Tp))
 		Qla = 0.5 * Ql * (2.0 * PCMp.B / PCMp.T) / (Temp * Temp)
-	} else if Ctype == 4 { // ガウス関数（対象）
+	case 4: // ガウス関数（対象）
 		Temp := (T - Tp) / PCMp.b
 		Qla = PCMp.a * mathExp(-0.5*Temp*Temp)
-	} else if Ctype == 5 { // ガウス関数（非対称）
+	case 5: // ガウス関数（非対称）
 		Temp := (T - Tp) / PCMp.B
 		if T <= Tp {
 			Temp = PCMp.bs
@@ -470,10 +471,10 @@ func FNPCMState(Ctype int, Ss, Sl, Ql, Ts, Tl, Tp, T float64, PCMp *PCMPARAM) fl
 			Temp = PCMp.bl
 		}
 		Qla = PCMp.a * mathExp(-((T-Tp)/Temp)*((T-Tp)/Temp))
-	} else if Ctype == 6 { // 誤差関数歪度
+	case 6: // 誤差関数歪度
 		//Temp := mathExp(-(T - Tp) * (T - Tp) / ((2.0 * PCMp.omega) * PCMp.omega))
 		Qla = Ql / mathSqrt(2.0*math.Pi) * mathExp(-(T-Tp)*(T-Tp)/((2.0*PCMp.omega)*PCMp.omega)) * (1.0 + math.Erf(PCMp.skew*(T-Tp)/(mathSqrt(2.0)*PCMp.omega)))
-	} else if Ctype == 7 { // 有理関数
+	case 7: // 有理関数
 		if T < 0 {
 			Qla = 0.0
 		} else {

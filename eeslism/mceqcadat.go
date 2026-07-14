@@ -102,7 +102,8 @@ func Eqcadata(f *EeTokens, Eqcat *EQCAT, efl_path string) {
 
 		eqpType := EqpType(s)
 
-		if eqpType == HCCOIL_TYPE {
+		switch eqpType {
+		case HCCOIL_TYPE:
 			Hccca := new(HCCCA)
 			Hccca.name = ""
 			for f.IsEnd() == false {
@@ -122,7 +123,7 @@ func Eqcadata(f *EeTokens, Eqcat *EQCAT, efl_path string) {
 			}
 
 			Eqcat.Hccca = append(Eqcat.Hccca, Hccca)
-		} else if eqpType == BOILER_TYPE {
+		case BOILER_TYPE:
 			Boica := new(BOICA)
 			Boica.name = ""
 			for f.IsEnd() == false {
@@ -141,38 +142,38 @@ func Eqcadata(f *EeTokens, Eqcat *EQCAT, efl_path string) {
 				}
 			}
 			Eqcat.Boica = append(Eqcat.Boica, Boica)
-		} else if eqpType == COLLECTOR_TYPE || eqpType == ACOLLECTOR_TYPE {
+		case COLLECTOR_TYPE, ACOLLECTOR_TYPE:
 			Collca := new(COLLCA)
 			Collca.name = ""
 			Collca.Fd = 0.9
 			ReadCatalogData(f, func(ss string) int { return Colldata(eqpType, ss, Collca) }, s, E)
 			Eqcat.Collca = append(Eqcat.Collca, Collca)
-		} else if eqpType == PV_TYPE {
+		case PV_TYPE:
 			PVca := new(PVCA)
 			PVca.Name = ""
 			ReadCatalogData(f, func(ss string) int { return PVcadata(ss, PVca) }, s, E)
 			Eqcat.PVca = append(Eqcat.PVca, PVca)
-		} else if eqpType == REFACOMP_TYPE {
+		case REFACOMP_TYPE:
 			Refaca := new(REFACA)
 			Refaca.name = ""
 			ReadCatalogData(f, func(ss string) int { return Refadata(ss, Refaca, Eqcat.Rfcmp) }, s, E)
 			Eqcat.Refaca = append(Eqcat.Refaca, Refaca)
-		} else if eqpType == PIPEDUCT_TYPE || eqpType == DUCT_TYPE {
+		case PIPEDUCT_TYPE, DUCT_TYPE:
 			Pipeca := new(PIPECA)
 			Pipeca.name = ""
 			ReadCatalogData(f, func(ss string) int { return Pipedata(eqpType, ss, Pipeca) }, s, E)
 			Eqcat.Pipeca = append(Eqcat.Pipeca, Pipeca)
-		} else if eqpType == STANK_TYPE {
+		case STANK_TYPE:
 			Stankca := new(STANKCA)
 			Stankca.name = ""
 			ReadCatalogData(f, func(ss string) int { return Stankdata(f, ss, Stankca) }, s, E)
 			Eqcat.Stankca = append(Eqcat.Stankca, Stankca)
-		} else if eqpType == HEXCHANGR_TYPE {
+		case HEXCHANGR_TYPE:
 			Hexca := new(HEXCA)
 			Hexca.Name = ""
 			ReadCatalogData(f, func(ss string) int { return Hexdata(ss, Hexca) }, s, E)
 			Eqcat.Hexca = append(Eqcat.Hexca, Hexca)
-		} else if eqpType == PUMP_TYPE || eqpType == FAN_TYPE {
+		case PUMP_TYPE, FAN_TYPE:
 			Pumpca := new(PUMPCA)
 			Pumpca.name = ""
 			Pumpca.Type = ""
@@ -180,42 +181,42 @@ func Eqcadata(f *EeTokens, Eqcat *EQCAT, efl_path string) {
 			Pumpca.pfcmp = nil
 			ReadCatalogData(f, func(ss string) int { return Pumpdata(eqpType, ss, Pumpca, Eqcat.Pfcmp) }, s, E)
 			Eqcat.Pumpca = append(Eqcat.Pumpca, Pumpca)
-		} else if eqpType == VAV_TYPE || eqpType == VWV_TYPE {
+		case VAV_TYPE, VWV_TYPE:
 			vavca := new(VAVCA)
 			vavca.dTset = FNAN
 			vavca.Name = ""
 			ReadCatalogData(f, func(ss string) int { return VAVdata(eqpType, ss, vavca) }, s, E)
 			Eqcat.Vavca = append(Eqcat.Vavca, vavca)
-		} else if eqpType == OMVAV_TYPE || eqpType == OAVAV_TYPE {
+		case OMVAV_TYPE, OAVAV_TYPE:
 			OMvavca := new(OMVAVCA)
 			OMvavca.Name = ""
 			OMvavca.Gmax = FNAN
 			OMvavca.Gmin = FNAN
 			ReadCatalogData(f, func(ss string) int { return OMVAVdata(ss, OMvavca) }, s, E)
 			Eqcat.OMvavca = append(Eqcat.OMvavca, OMvavca)
-		} else if eqpType == STHEAT_TYPE {
+		case STHEAT_TYPE:
 			stheatca := new(STHEATCA)
 			stheatca.Name = ""
 			stheatca.PCMName = ""
 			ReadCatalogData(f, func(ss string) int { return Stheatdata(ss, stheatca) }, s, E)
 			Eqcat.Stheatca = append(Eqcat.Stheatca, stheatca)
-		} else if eqpType == THEX_TYPE {
+		case THEX_TYPE:
 			Thexca := new(THEXCA)
 			Thexca.Name = ""
 			Thexca.et = FNAN
 			ReadCatalogData(f, func(ss string) int { return Thexdata(ss, Thexca) }, s, E)
 			Eqcat.Thexca = append(Eqcat.Thexca, Thexca)
-		} else if eqpType == DESI_TYPE {
+		case DESI_TYPE:
 			Desica := new(DESICA)
 			Desica.name = ""
 			ReadCatalogData(f, func(ss string) int { return Desiccantdata(ss, Desica) }, s, E)
 			Eqcat.Desica = append(Eqcat.Desica, Desica)
-		} else if eqpType == EVAC_TYPE {
+		case EVAC_TYPE:
 			Evacca := new(EVACCA)
 			Evacca.Name = ""
 			ReadCatalogData(f, func(ss string) int { return Evacdata(ss, Evacca) }, s, E)
 			Eqcat.Evacca = append(Eqcat.Evacca, Evacca)
-		} else {
+		default:
 			fmt.Printf("%s %s\n", E, s)
 		}
 	}

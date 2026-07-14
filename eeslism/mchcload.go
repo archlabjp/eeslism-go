@@ -541,7 +541,8 @@ func Hcldene(_Hcload []*HCLOAD, LDrest *int, Wd *WDAT) {
 
 			Hcload.Qt = Hcload.Qs + Hcload.Ql
 
-			if Hcload.RMACFlg == 'Y' {
+			switch Hcload.RMACFlg {
+			case 'Y':
 				if Hcload.Qt > 0.0 {
 					var qrhmax, qrhd, Temp float64
 					var To_7 float64
@@ -615,7 +616,7 @@ func Hcldene(_Hcload []*HCLOAD, LDrest *int, Wd *WDAT) {
 
 					Hcload.Ele = -Hcload.Qt / Hcload.COP
 				}
-			} else if Hcload.RMACFlg == 'y' {
+			case 'y':
 				if Hcload.Qt < 0.0 {
 					var effth, Tevp, Tcnd, cai, cao, COP, COPd, R float64
 					Qc := make([]float64, 3)
@@ -693,7 +694,7 @@ func Hcldene(_Hcload []*HCLOAD, LDrest *int, Wd *WDAT) {
 						}
 					}
 				}
-			} else {
+			default:
 				Hcload.Qs = 0.0
 				Hcload.Ql = 0.0
 				Hcload.Qt = 0.0
@@ -752,17 +753,18 @@ func fhtlb(T, x float64) float64 {
 func hcldptr(load *ControlSWType, key []string, Hcload *HCLOAD, idmrk *byte) (VPTR, error) {
 	var err error
 	var vptr VPTR
-	if key[1] == "Tout" || key[1] == "Tr" || key[1] == "Tot" {
+	switch key[1] {
+	case "Tout", "Tr", "Tot":
 		vptr.Ptr = &Hcload.Toset
 		vptr.Type = VAL_CTYPE
 		Hcload.Loadt = load
 		*idmrk = 't'
-	} else if key[1] == "xout" {
+	case "xout":
 		vptr.Ptr = &Hcload.Xoset
 		vptr.Type = VAL_CTYPE
 		Hcload.Loadx = load
 		*idmrk = 'x'
-	} else {
+	default:
 		err = errors.New("Tout, Tr, Tot or xout are expected")
 	}
 	return vptr, err

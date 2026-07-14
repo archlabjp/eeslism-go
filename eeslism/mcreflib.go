@@ -160,11 +160,12 @@ func Compha(e, d *[4]float64, EGex float64, Tco [2]float64, Ta float64, Ho, He *
 func Refpow(Rf *REFA, QP float64) float64 {
 	var W, Te, Tc float64
 	if mathAbs(QP) > 1.0 {
-		if Rf.Chmode == COOLING_SW {
+		switch Rf.Chmode {
+		case COOLING_SW:
 			Te = QP/(Rf.Cat.cool.eo*Rf.cG) + Rf.Tin
 			Tc = (QP - Rf.c_e[0] - Rf.c_e[1]*Te) / (Rf.c_e[2] + Rf.c_e[3]*Te)
 			W = Rf.c_w[0] + Rf.c_w[1]*Te + Rf.c_w[2]*Tc + Rf.c_w[3]*Te*Tc
-		} else if Rf.Chmode == HEATING_SW {
+		case HEATING_SW:
 			Tc = QP/(Rf.Cat.heat.eo*Rf.cG) + Rf.Tin
 			Te = (QP - Rf.h_d[0] - Rf.h_d[2]*Tc) / (Rf.h_d[1] + Rf.h_d[3]*Tc)
 			W = Rf.h_w[0] + Rf.h_w[1]*Te + Rf.h_w[2]*Tc + Rf.h_w[3]*Te*Tc

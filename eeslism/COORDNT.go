@@ -83,7 +83,8 @@ func LP_COORDNT(
 		if len(BDP[i].SBLK) != 0 {
 			for _, sblk := range BDP[i].SBLK {
 
-				if sblk.sbfname == "HISASI" {
+				switch sblk.sbfname {
+				case "HISASI":
 					a = 0.0
 					b = 0.0
 					c = 0.0
@@ -144,7 +145,7 @@ func LP_COORDNT(
 					//HOUSEN2(&lp_k.P[0],&lp_k.P[1],&lp_k.P[2],&lp_k.e)
 
 					lp = append(lp, lp_k)
-				} else if sblk.sbfname == "BARUKONI" {
+				case "BARUKONI":
 
 					a = 0.0
 					b = 0.0
@@ -373,7 +374,7 @@ func LP_COORDNT(
 					lp = append(lp, lp_3)
 					lp = append(lp, lp_4)
 					lp = append(lp, lp_5)
-				} else if sblk.sbfname == "SODEKABE" {
+				case "SODEKABE":
 
 					a = 0.0
 					b = 0.0
@@ -438,7 +439,7 @@ func LP_COORDNT(
 
 					lp = append(lp, lp_k)
 
-				} else if sblk.sbfname == "MADOHIYOKE" {
+				case "MADOHIYOKE":
 
 					a = 0.0
 					b = 0.0
@@ -510,7 +511,8 @@ func LP_COORDNT(
 	/*-----------------------------------------------------*/
 
 	for i := range obs {
-		if obs[i].fname == "rect" {
+		switch obs[i].fname {
+		case "rect":
 			caWb = 0.0
 			saWa = 0.0
 			caWa = 0.0
@@ -562,7 +564,7 @@ func LP_COORDNT(
 			//HOUSEN2(&lp_k.P[0],&lp_k.P[1],&lp_k.P[2],&lp_k.e)
 
 			lp = append(lp, lp_k)
-		} else if obs[i].fname == "cube" {
+		case "cube":
 			cbWa = 0.0
 			sbWa = 0.0
 
@@ -725,7 +727,7 @@ func LP_COORDNT(
 			lp = append(lp, lp_2)
 			lp = append(lp, lp_3)
 			lp = append(lp, lp_4)
-		} else if obs[i].fname == "r_tri" {
+		case "r_tri":
 
 			caWb = 0.0
 			saWa = 0.0
@@ -775,7 +777,7 @@ func LP_COORDNT(
 			//HOUSEN2(&lp_k.P[0],&lp_k.P[1],&lp_k.P[2],&lp_k.e)
 
 			lp = append(lp, lp_k)
-		} else if obs[i].fname == "i_tri" {
+		case "i_tri":
 
 			caWb = 0.0
 			saWa = 0.0
@@ -825,7 +827,7 @@ func LP_COORDNT(
 			//HOUSEN2(&lp_k.P[0],&lp_k.P[1],&lp_k.P[2],&lp_k.e)
 
 			lp = append(lp, lp_k)
-		} else {
+		default:
 			fmt.Printf("error--**COORDNT-lp\n")
 			os.Exit(1)
 		}

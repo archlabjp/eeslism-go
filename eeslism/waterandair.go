@@ -414,11 +414,12 @@ FNPr (Function for Prandtl Number)
 func FNPr(strF byte, dblT float64) float64 {
 	var dblTemp float64
 
-	if strF == 'A' || strF == 'a' {
+	switch strF {
+	case 'A', 'a':
 		dblTemp = FNanew(dblT) / FNaa(dblT)
-	} else if strF == 'W' || strF == 'w' {
+	case 'W', 'w':
 		dblTemp = FNwnew(dblT) / FNwa(dblT)
-	} else {
+	default:
 		dblTemp = FNAN
 	}
 
@@ -456,13 +457,14 @@ func FNGr(strF byte, dblTs, dblTa, dblx float64) float64 {
 	dbldT := math.Max(mathAbs(dblTs-dblTa), 0.1)
 
 	var dblBeta, n float64
-	if strF == 'A' || strF == 'a' {
+	switch strF {
+	case 'A', 'a':
 		dblBeta = FNabeta(dblT)
 		n = FNanew(dblT)
-	} else if strF == 'W' || strF == 'w' {
+	case 'W', 'w':
 		dblBeta = FNwbeta(dblT)
 		n = FNwnew(dblT)
-	} else {
+	default:
 		// 無効な流体タイプの場合、NAN0を返す
 		return FNAN
 	}

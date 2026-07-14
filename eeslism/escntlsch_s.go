@@ -89,11 +89,12 @@ func Contlschdlr(_Contl []*CONTL, Mpath []*MPATH, _Compnt []*COMPNT) {
 						continue
 					}
 
-					if Contl.Cst.PathType == MAIN_CPTYPE {
+					switch Contl.Cst.PathType {
+					case MAIN_CPTYPE:
 						Mp := Contl.Cst.Path.(*MPATH)
 						Mp.Control = *Contl.Cst.Lft.S
 						Mp.mpathschd(Mp.Control)
-					} else if Contl.Cst.PathType == LOCAL_CPTYPE {
+					case LOCAL_CPTYPE:
 						Pli := Contl.Cst.Path.(*PLIST)
 						Pli.lpathscdd(*Contl.Cst.Lft.S)
 					}
@@ -320,11 +321,12 @@ func (Plist *PLIST) lpathschbat() {
 
 		lpathschd(ON_SW, Plist.Pelm[peiIdx:])
 
-		if Stank.Batchop == BTFILL {
+		switch Stank.Batchop {
+		case BTFILL:
 			Plist.G = Gbat * Row / DTM
 			lpathschd(OFF_SW, Plist.Pelm[jt:])
 			Plist.Pelm[jt].Out.Control = BATCH_SW
-		} else if Stank.Batchop == BTDRAW {
+		case BTDRAW:
 			lpathschd(OFF_SW, Plist.Pelm[:jt])
 			Plist.Pelm[jt].Out.Control = BATCH_SW
 

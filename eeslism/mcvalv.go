@@ -148,7 +148,8 @@ func ValvControl(fi *EeTokens, Compnt []*COMPNT, Schdl *SCHDL, Simc *SIMCONTL, W
 			break
 		}
 
-		if s == "-init" {
+		switch s {
+		case "-init":
 			s = fi.GetToken()
 			ad = fi.GetPos()
 
@@ -157,7 +158,7 @@ func ValvControl(fi *EeTokens, Compnt []*COMPNT, Schdl *SCHDL, Simc *SIMCONTL, W
 			} else {
 				Valv.Xinit = envptr(s, Simc, Compnt, Wd, nil)
 			}
-		} else if s == "-Tout" {
+		case "-Tout":
 			s = fi.GetToken()
 			ad = fi.GetPos()
 			if k, err = idsch(s, Schdl.Sch, ""); err == nil {

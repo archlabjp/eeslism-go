@@ -391,12 +391,13 @@ func stheatvptr(key []string, Stheat *STHEAT) (VPTR, VPTR, error) {
 	var err error
 	var vptr, vpath VPTR
 
-	if key[1] == "Ts" {
+	switch key[1] {
+	case "Ts":
 		vptr = VPTR{
 			Ptr:  &Stheat.Tsold,
 			Type: VAL_CTYPE,
 		}
-	} else if key[1] == "control" {
+	case "control":
 		vpath = VPTR{
 			Type: 's',
 			Ptr:  Stheat,
@@ -405,7 +406,7 @@ func stheatvptr(key []string, Stheat *STHEAT) (VPTR, VPTR, error) {
 			Ptr:  &Stheat.Cmp.Control,
 			Type: SW_CTYPE,
 		}
-	} else {
+	default:
 		err = errors.New("'Ts' or 'control' is expected")
 	}
 

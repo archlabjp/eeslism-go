@@ -15,9 +15,9 @@ Gdata (General Data Input for Simulation Control)
 入力ファイルから読み込み、対応する構造体に格納します。
 
 建築環境工学的な観点:
-- **シミュレーションの基本設定**: 建物のエネルギーシミュレーションは、
-  特定の期間（年間など）にわたる建物の熱的挙動を予測するために行われます。
-  この関数は、以下の基本設定を読み込みます。
+  - **シミュレーションの基本設定**: 建物のエネルギーシミュレーションは、
+    特定の期間（年間など）にわたる建物の熱的挙動を予測するために行われます。
+    この関数は、以下の基本設定を読み込みます。
   - `wfname`: 気象データファイル名。シミュレーションの外部環境条件を定義します。
   - `ofname`: 出力ファイル名。シミュレーション結果の保存先を定義します。
   - `dtm`: 計算時間間隔 [s]。シミュレーションの細かさを決定し、計算精度と計算時間に影響します。
@@ -26,23 +26,23 @@ Gdata (General Data Input for Simulation Control)
   - `Tini`: 初期温度。シミュレーション開始時の建物の初期状態を定義します。
   - `MaxIterate`: 最大収束計算回数。非線形な熱的挙動を持つシステムにおいて、
     計算の収束を確保するための反復回数を定義します。
-- **気象データ処理のオプション**: `skyrd`（夜間放射量で定義された気象データ）、
-  `intgtsupw`（給水温度の補間）などのオプションは、
-  気象データの特性や、特定の熱負荷計算に必要な補助データを処理する方法を定義します。
-- **出力設定の制御**: `PRINT`セクションでは、
+  - **気象データ処理のオプション**: `skyrd`（夜間放射量で定義された気象データ）、
+    `intgtsupw`（給水温度の補間）などのオプションは、
+    気象データの特性や、特定の熱負荷計算に必要な補助データを処理する方法を定義します。
+  - **出力設定の制御**: `PRINT`セクションでは、
   - `*wd`: 気象データの出力。
   - `*rev`: 熱損失係数の出力。
   - `*pmv`: PMV（予測平均申告）の出力。
   - `*helm`: 要素別熱損失・熱取得の出力。
   - `*log`: ログファイルの出力。
   - `*debug`: デバッグモードのON/OFF。
-  など、シミュレーション結果の出力内容を詳細に制御できます。
-  これにより、必要な情報を効率的に取得し、
-  分析や検証を容易にします。
-- **周期定常計算 (periodic)**:
-  `periodic`オプションは、周期定常計算を行うかどうかを定義します。
-  周期定常計算は、建物の熱的挙動が日単位で繰り返されると仮定し、
-  短期間のシミュレーションで年間を通じた熱的挙動を推定する際に用いられます。
+    など、シミュレーション結果の出力内容を詳細に制御できます。
+    これにより、必要な情報を効率的に取得し、
+    分析や検証を容易にします。
+  - **周期定常計算 (periodic)**:
+    `periodic`オプションは、周期定常計算を行うかどうかを定義します。
+    周期定常計算は、建物の熱的挙動が日単位で繰り返されると仮定し、
+    短期間のシミュレーションで年間を通じた熱的挙動を推定する際に用いられます。
 
 この関数は、建物のエネルギーシミュレーションの実行を制御し、
 シミュレーションの正確性、効率性、および出力内容を決定するための重要な役割を果たします。
@@ -73,10 +73,12 @@ func Gdata(section *EeTokens, File string, wfname *string,
 		*ofname = (*ofname)[:st]
 	}
 
+sectionLoop:
 	for section.IsEnd() == false {
 		line := section.GetLogicalLine()
 
-		if line[0] == "FILE" {
+		switch line[0] {
+		case "FILE":
 			for _, s := range line[1 : len(line)-1] {
 				if s == "-skyrd" { // 気象データは夜間放射量で定義されている
 					Wd.RNtype = 'R'
@@ -87,13 +89,14 @@ func Gdata(section *EeTokens, File string, wfname *string,
 						s1, s2 := s[:st], s[st+1:]
 
 						var err error
-						if s1 == "w" {
+						switch s1 {
+						case "w":
 							_, err = fmt.Sscanf(s2, "%s", &dd)
 							if err != nil {
 								panic(err)
 							}
 							*wfname = dd
-						} else if s1 == "out" {
+						case "out":
 							_, err = fmt.Sscanf(s2, "%s", &ss)
 							if err != nil {
 								panic(err)
@@ -110,7 +113,7 @@ func Gdata(section *EeTokens, File string, wfname *string,
 							} else {
 								*ofname = ss
 							}
-						} else {
+						default:
 							Eprint("<Gdata>", s)
 						}
 					}
@@ -120,7 +123,7 @@ func Gdata(section *EeTokens, File string, wfname *string,
 					break
 				}
 			}
-		} else if line[0] == "RUN" {
+		case "RUN":
 			*Tini = 15.0
 
 			var err error
@@ -136,26 +139,27 @@ func Gdata(section *EeTokens, File string, wfname *string,
 					key := s[:st]
 					value := s[st+1:]
 
-					if key == "dTime" {
+					switch key {
+					case "dTime":
 						// For `dTime=3600`
 						*dtm, err = strconv.Atoi(value)
 						if err != nil {
 							panic(err)
 						}
-					} else if key == "Stime" {
+					case "Stime":
 						// For `Stime=0`
 						*sttmm, err = strconv.Atoi(value)
 						if err != nil {
 							panic(err)
 						}
 						*sttmm *= 100
-					} else if key == "MaxIterate" {
+					case "MaxIterate":
 						// For `MaxIterate=100`
 						*MaxIterate, err = strconv.Atoi(value)
 						if err != nil {
 							panic(err)
 						}
-					} else if key == "RepeatDays" { // 周期定常計算の繰り返し日数の取得
+					case "RepeatDays": // 周期定常計算の繰り返し日数の取得
 						// For `RepeatDays=365`
 						var Ndays int
 						Ndays, err = strconv.Atoi(value)
@@ -168,7 +172,7 @@ func Gdata(section *EeTokens, File string, wfname *string,
 						}
 
 						*daye = *days + Ndays - 1
-					} else {
+					default:
 						panic(s)
 					}
 				} else if s[0] == '(' {
@@ -217,7 +221,7 @@ func Gdata(section *EeTokens, File string, wfname *string,
 				}
 			}
 			fmt.Printf("<<Gdata>> dtm=%d\n", *dtm)
-		} else if line[0] == "PRINT" {
+		case "PRINT":
 			for _, s := range line[1 : len(line)-1] {
 				switch s {
 				case "*wd":
@@ -257,9 +261,9 @@ func Gdata(section *EeTokens, File string, wfname *string,
 					}
 				}
 			}
-		} else if line[0] == "*" {
-			break
-		} else {
+		case "*":
+			break sectionLoop
+		default:
 			Eprint("<Gdata>", s)
 		}
 	}

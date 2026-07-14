@@ -242,10 +242,11 @@ func Compodata(f *EeTokens, Rmvls *RMVLS, Eqcat *EQCAT, Cmp *[]*COMPNT, Eqsys *E
 			}
 			if strings.HasPrefix(s, "-") {
 				/********************************/
-				if cio == 'i' {
+				switch cio {
+				case 'i':
 					comp.Nin = Ni
 					comp.Idi = make([]ELIOType, Ni)
-				} else if cio == 'o' {
+				case 'o':
 					comp.Nout = No
 					comp.Ido = make([]ELIOType, No)
 					if comp.Eqptype == DIVERG_TYPE {
@@ -557,14 +558,15 @@ func Compodata(f *EeTokens, Rmvls *RMVLS, Eqcat *EQCAT, Cmp *[]*COMPNT, Eqsys *E
 	n := len(*Cmp)
 	for i := 0; i < n; i++ {
 		cm := (*Cmp)[i]
-		if cm.Eqptype == DIVGAIR_TYPE {
+		switch cm.Eqptype {
+		case DIVGAIR_TYPE:
 			c := NewCOMPNT()
 			c.Name = cm.Name + ".x"
 			c.Eqptype = cm.Eqptype
 			c.Nout = cm.Nout
 			c.Ido = cm.Ido
 			*Cmp = append(*Cmp, c)
-		} else if cm.Eqptype == CVRGAIR_TYPE {
+		case CVRGAIR_TYPE:
 			c := NewCOMPNT()
 			c.Name = cm.Name + ".x"
 			c.Eqptype = cm.Eqptype

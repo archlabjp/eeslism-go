@@ -75,11 +75,12 @@ func Pumpdata(cattype EqpType, s string, Pumpca *PUMPCA, pfcmp []*PFCMP) int {
 		Pumpca.qef = FNAN
 		Pumpca.val = [4]float64{FNAN, FNAN, FNAN, FNAN}
 
-		if cattype == PUMP_TYPE {
+		switch cattype {
+		case PUMP_TYPE:
 			Pumpca.pftype = PUMP_PF
-		} else if cattype == FAN_TYPE {
+		case FAN_TYPE:
 			Pumpca.pftype = FAN_PF
-		} else {
+		default:
 			Pumpca.pftype = rune(OFF_SW)
 		}
 	} else {
@@ -718,11 +719,12 @@ func _PFcmpdata(fl *os.File) []*PFCMP {
 		} else {
 			pfcmp := NewPFCMP()
 
-			if s == string(PUMP_TYPE) {
+			switch s {
+			case string(PUMP_TYPE):
 				pfcmp.pftype = PUMP_PF
-			} else if s == string(FAN_TYPE) {
+			case string(FAN_TYPE):
 				pfcmp.pftype = FAN_PF
-			} else {
+			default:
 				Eprint("<pumpfanlst.efl>", s)
 			}
 

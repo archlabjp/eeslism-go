@@ -136,14 +136,15 @@ func Pathdata(
 				//
 				ss = f.GetToken()
 
-				if s[1:] == "sys" {
+				switch s[1:] {
+				case "sys":
 					// システムの分類（A：空調・暖房システム、D：給湯システム）
 					Mpath.Sys = ss[0]
-				} else if s[1:] == "f" {
+				case "f":
 					// 循環、通過流体の種類（水系統、空気系統の別）
 					//（W：水系統、A：空気系統で温・湿度とも計算、a：空気系統で温度のみ計算。
 					Mpath.Fluid = FliudType(ss[0])
-				} else {
+				default:
 					Errprint(1, errkey, s)
 				}
 			} else if s == ">" {
@@ -319,17 +320,18 @@ func Pathdata(
 							// カロリーメータが見つかったので、後の処理のために経路と機器に相互参照を付与する
 							// ただし、単一のカロリーメータは、3種類の値を同時に参照できるため注意する。
 							Qmeas = cmp.Eqp.(*QMEAS)
-							if co == ELIO_G {
+							switch co {
+							case ELIO_G:
 								Qmeas.G = &Plist.G
 								Qmeas.PlistG = Plist
 								Qmeas.Fluid = Mpath.Fluid
-							} else if co == ELIO_H {
+							case ELIO_H:
 								Qmeas.PlistTh = Plist
 								Qmeas.Nelmh = id
-							} else if co == ELIO_C {
+							case ELIO_C:
 								Qmeas.PlistTc = Plist
 								Qmeas.Nelmc = id
-							} else {
+							default:
 								// NOTE: オリジナルコードではこのelseはない。念のため導入してみた。
 								panic(co)
 							}

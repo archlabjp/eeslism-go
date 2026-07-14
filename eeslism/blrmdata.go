@@ -398,13 +398,14 @@ func Roomdata(tokens *EeTokens, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SC
 					if !compnameStart {
 						// -- 室への設定 --
 
-						if key == "Vol" {
+						switch key {
+						case "Vol":
 							// 室容積
 							Rm.VRM, err = readRoomVol(value)
 							if err != nil {
 								panic(err)
 							}
-						} else if key == "flrsr" {
+						case "flrsr":
 							// 床の日射吸収比率
 							Rm.flrsr = nil
 							k, err = idsch(value, Schdl.Sch, "")
@@ -413,7 +414,7 @@ func Roomdata(tokens *EeTokens, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SC
 							} else {
 								Rm.flrsr = envptr(value, Simc, nil, nil, nil)
 							}
-						} else if key == "alc" {
+						case "alc":
 							// alc 室内表面熱伝達率[W/m2K]。
 							k, err = idsch(value, Schdl.Sch, "")
 							if err == nil {
@@ -421,19 +422,19 @@ func Roomdata(tokens *EeTokens, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SC
 							} else {
 								Rm.alc = envptr(s[st+1:], Simc, nil, nil, nil)
 							}
-						} else if key == "Hcap" {
+						case "Hcap":
 							// 室内空気に付加する熱容量 [J/K]
 							Rm.Hcap, err = readFloat(value)
 							if err != nil {
 								panic(err)
 							}
-						} else if key == "Mxcap" {
+						case "Mxcap":
 							// 室内空気に付加する湿気容量 [kg/(kg/Kg)]
 							Rm.Mxcap, err = readFloat(value)
 							if err != nil {
 								panic(err)
 							}
-						} else if key == "MCAP" {
+						case "MCAP":
 							// 室内に置かれた物体の熱容量 [J/K]
 							k, err := idsch(value, Schdl.Sch, "")
 							if err == nil {
@@ -441,7 +442,7 @@ func Roomdata(tokens *EeTokens, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SC
 							} else {
 								Rm.MCAP = envptr(value, Simc, nil, nil, nil)
 							}
-						} else if key == "CM" {
+						case "CM":
 							// 室内に置かれた物体と室内空気との間の熱コンダクタンス [W/K]
 							k, err = idsch(value, Schdl.Sch, "")
 							if err == nil {
@@ -449,14 +450,14 @@ func Roomdata(tokens *EeTokens, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SC
 							} else {
 								Rm.CM = envptr(value, Simc, nil, nil, nil)
 							}
-						} else if key == "fsolm" { // 家具への日射吸収割合
+						case "fsolm": // 家具への日射吸収割合
 							k, err = idsch(value, Schdl.Sch, "")
 							if err == nil {
 								Rm.fsolm = &Schdl.Val[k]
 							} else {
 								Rm.fsolm = envptr(value, Simc, nil, nil, nil)
 							}
-						} else if key == "PCMFurn" {
+						case "PCMFurn":
 							// PCM内臓家具の場合　(PCMname,mPCM)
 							var PCMname, stbuf string
 							s1 := s[:st]
@@ -487,14 +488,14 @@ func Roomdata(tokens *EeTokens, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SC
 								Eprint(Er, "<Roomdata>")
 								os.Exit(1)
 							}
-						} else if key == "OTc" {
+						case "OTc":
 							// 作用温度設定時の対流成分重み係数の設定
 							if k, err = idsch(value, Schdl.Sch, ""); err == nil {
 								Rm.OTsetCwgt = &Schdl.Val[k]
 							} else {
 								Rm.OTsetCwgt = envptr(value, Simc, nil, nil, nil)
 							}
-						} else {
+						default:
 							Err := fmt.Sprintf("Room=%s s=%s", Rm.Name, s)
 							Eprint("<Roomdata>", Err)
 						}
@@ -850,11 +851,12 @@ func Roomdata(tokens *EeTokens, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SC
 				rsd.nextroom = nxsd.room
 				rsd.nxsd = nxsd
 
-				if rsd.ble == BLE_InnerWall {
+				switch rsd.ble {
+				case BLE_InnerWall:
 					nxsd.ble = BLE_InnerWall
-				} else if rsd.ble == BLE_InnerFloor {
+				case BLE_InnerFloor:
 					nxsd.ble = BLE_Ceil
-				} else if rsd.ble == BLE_Ceil {
+				case BLE_Ceil:
 					nxsd.ble = BLE_InnerFloor
 				}
 

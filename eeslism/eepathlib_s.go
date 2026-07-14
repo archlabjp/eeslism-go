@@ -213,12 +213,13 @@ func pelmci(pflow FliudType, Pelm *PELM, errkey string) {
 
 	if err != 0 {
 
-		if cmp.Eqptype == HCLOADW_TYPE {
+		switch cmp.Eqptype {
+		case HCLOADW_TYPE:
 			Hcload := cmp.Eqp.(*HCLOAD)
 			if Hcload.Wet {
 				Nin = 4
 			}
-		} else if cmp.Eqptype == DESI_TYPE {
+		case DESI_TYPE:
 			Nin = 4
 		}
 
@@ -356,7 +357,8 @@ func plistcpy(mpath_t *MPATH, _Pelm *[]*PELM, _Plist *[]*PLIST, Compnt []*COMPNT
 			*_Pelm = append(*_Pelm, Pelm)
 			Plist.Pelm = append(Plist.Pelm, Pelm)
 
-			if peli.Cmp.Eqptype == CVRGAIR_TYPE || peli.Cmp.Eqptype == DIVGAIR_TYPE {
+			switch peli.Cmp.Eqptype {
+			case CVRGAIR_TYPE, DIVGAIR_TYPE:
 				// ** 合流要素の場合 **
 
 				// Find index
@@ -381,7 +383,7 @@ func plistcpy(mpath_t *MPATH, _Pelm *[]*PELM, _Plist *[]*PLIST, Compnt []*COMPNT
 					}
 				}
 				Pelm.Cmp = cmp // 検索で見つけた機器参照
-			} else if peli.Cmp.Eqptype == THEX_TYPE {
+			case THEX_TYPE:
 				// ** 全熱交換器の場合 **
 				Pelm.Cmp = peli.Cmp
 				if peli.Ci == ELIO_E {
@@ -391,7 +393,7 @@ func plistcpy(mpath_t *MPATH, _Pelm *[]*PELM, _Plist *[]*PLIST, Compnt []*COMPNT
 					Pelm.Ci = ELIO_o
 					Pelm.Co = ELIO_o
 				}
-			} else if peli.Cmp.Eqptype == EVAC_TYPE {
+			case EVAC_TYPE:
 				// Satoh追加　気化冷却器　2013/10/31
 				Pelm.Cmp = peli.Cmp
 				if peli.Ci == ELIO_D {
@@ -401,7 +403,7 @@ func plistcpy(mpath_t *MPATH, _Pelm *[]*PELM, _Plist *[]*PLIST, Compnt []*COMPNT
 					Pelm.Ci = ELIO_w
 					Pelm.Co = ELIO_w
 				}
-			} else {
+			default:
 				Pelm.Cmp = peli.Cmp
 				Pelm.Ci = peli.Ci
 				Pelm.Co = peli.Co

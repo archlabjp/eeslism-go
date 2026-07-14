@@ -192,9 +192,10 @@ func scolte(rtgko, cinc, Idre, Idf, Ta float64) float64 {
 
 // 集熱器内部変数のポインターの作成
 func collvptr(key []string, Coll *COLL) (VPTR, error) {
-	if key[1] == "Te" {
+	switch key[1] {
+	case "Te":
 		return VPTR{Ptr: &Coll.Te, Type: VAL_CTYPE}, nil
-	} else if key[1] == "Tcb" {
+	case "Tcb":
 		return VPTR{Ptr: &Coll.Tcb, Type: VAL_CTYPE}, nil
 	}
 

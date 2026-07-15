@@ -6,74 +6,47 @@ import (
 )
 
 func TestPsyint(t *testing.T) {
-	// Store original values
-	origP := _P
-	origR0 := _R0
-	origCa := _Ca
-	origCv := _Cv
-	origRc := _Rc
-	origCc := _Cc
-	origCw := _Cw
-	origPcnv := _Pcnv
-	
-	// Restore original values after test
-	defer func() {
-		_P = origP
-		_R0 = origR0
-		_Ca = origCa
-		_Cv = origCv
-		_Rc = origRc
-		_Cc = origCc
-		_Cw = origCw
-		_Pcnv = origPcnv
-	}()
+	// 物性定数は SI 単位系の const として確定済み。
+	// Psyint() は呼び出し互換のための no-op であり、const が SI 値であることを検証する。
+	Psyint()
 
-	t.Run("SI unit initialization", func(t *testing.T) {
-		// Test SI unit initialization
-		Psyint()
-		
+	t.Run("SI unit constants", func(t *testing.T) {
 		expectedValues := map[string]float64{
-			"_P":    101.325,
-			"_R0":   2501000.0,
-			"_Ca":   1005.0,
-			"_Cv":   1846.0,
-			"_Rc":   333600.0,
-			"_Cc":   2093.0,
-			"_Cw":   4186.0,
-			"_Pcnv": 1.0,
+			"psyP":    101.325,
+			"psyR0":   2501000.0,
+			"psyCa":   1005.0,
+			"psyCv":   1846.0,
+			"psyRc":   333600.0,
+			"psyCc":   2093.0,
+			"psyCw":   4186.0,
+			"psyPcnv": 1.0,
 		}
-		
+
 		actualValues := map[string]float64{
-			"_P":    _P,
-			"_R0":   _R0,
-			"_Ca":   _Ca,
-			"_Cv":   _Cv,
-			"_Rc":   _Rc,
-			"_Cc":   _Cc,
-			"_Cw":   _Cw,
-			"_Pcnv": _Pcnv,
+			"psyP":    psyP,
+			"psyR0":   psyR0,
+			"psyCa":   psyCa,
+			"psyCv":   psyCv,
+			"psyRc":   psyRc,
+			"psyCc":   psyCc,
+			"psyCw":   psyCw,
+			"psyPcnv": psyPcnv,
 		}
-		
+
 		for name, expected := range expectedValues {
 			actual := actualValues[name]
 			if math.Abs(actual-expected) > 1e-6 {
-				t.Errorf("Psyint() %s = %v, want %v", name, actual, expected)
+				t.Errorf("%s = %v, want %v", name, actual, expected)
 			}
 		}
 	})
 }
 
-func TestPosetAndFNPo(t *testing.T) {
-	// Store original value
-	origP := _P
-	defer func() { _P = origP }()
-
-	testPressure := 95.0
-	Poset(testPressure)
-	
+func TestFNPo(t *testing.T) {
+	// FNPo() は標準大気圧 psyP を返す。
 	result := FNPo()
-	if result != testPressure {
-		t.Errorf("After Poset(%v), FNPo() = %v, want %v", testPressure, result, testPressure)
+	if math.Abs(result-psyP) > 1e-9 {
+		t.Errorf("FNPo() = %v, want %v", result, psyP)
 	}
 }
 

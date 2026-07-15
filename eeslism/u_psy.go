@@ -14,86 +14,45 @@ import (
 	"math"
 )
 
-var _R0, _Ca, _Cv, _Rc, _Cc, _Cw, _Pcnv, _P float64 = 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0
+// 湿り空気の状態値計算に用いる物性定数（すべて SI 単位系）。
+//
+// 従来はパッケージ変数として Psyint() で実行時に代入していたが、
+// UNIT は常に "SI"（e79_var_and_consts.go で一度だけ設定）であり、値は不変であることが
+// 確定しているため、再入可能性（並行実行時のデータ競合回避）のため const 化した。
+// const は本質的にスレッドセーフである。
+const (
+	psyR0   = 2501000.0 // 0℃の水の蒸発潜熱 [J/kg]
+	psyCa   = 1005.0    // 乾き空気の定圧比熱 [J/(kg・K)]
+	psyCv   = 1846.0    // 水蒸気の定圧比熱 [J/(kg・K)]
+	psyRc   = 333600.0  // 0℃の氷の融解潜熱 [J/kg]
+	psyCc   = 2093.0    // 氷の比熱 [J/(kg・K)]
+	psyCw   = 4186.0    // 水の比熱 [J/(kg・K)]
+	psyPcnv = 1.0       // 圧力単位変換係数（SI では 1.0）
+	psyP    = 101.325   // 標準大気圧 [kPa]
+)
 
 /*
 Psyint (Psychrometric Initialization)
 
-この関数は、湿り空気の状態値計算に必要な物理定数を初期化します。
-これらの定数は、空気の温度、湿度、エンタルピーなどの関係を定義するために用いられます。
-
-建築環境工学的な観点:
-- **湿り空気の状態値計算の基礎**: 湿り空気の状態値（乾球温度、湿球温度、露点温度、絶対湿度、相対湿度、エンタルピーなど）は、
-  空調システムの設計、熱負荷計算、室内快適性評価に不可欠です。
-  この関数は、これらの状態値を計算するための基礎となる物理定数を設定します。
-  - `_P`: 標準大気圧 [kPa] または [mmHg]。
-  - `_R0`: 0℃の水の蒸発潜熱 [J/kg] または [kcal/kg]。
-  - `_Ca`: 乾き空気の定圧比熱 [J/(kg・K)] または [kcal/(kg・℃)]。
-  - `_Cv`: 水蒸気の定圧比熱 [J/(kg・K)] または [kcal/(kg・℃)]。
-  - `_Rc`: 0℃の氷の融解潜熱 [J/kg] または [kcal/kg]。
-  - `_Cc`: 氷の比熱 [J/(kg・K)] または [kcal/(kg・℃)]。
-  - `_Cw`: 水の比熱 [J/(kg・K)] または [kcal/(kg・℃)]。
-  - `_Pcnv`: 圧力単位変換係数。
-- **単位系の考慮**: `UNIT`が`SI`（国際単位系）かどうかに応じて値が設定されるのは、
-  単位系によって物理定数の値が異なるためです。
-  これにより、異なる単位系での計算に対応できます。
-
-この関数は、建物の温湿度環境を正確にモデル化し、
-空調システムの設計、熱負荷計算、
-および室内快適性評価を行うための基礎的な役割を果たします。
+湿り空気の状態値計算に用いる物性定数はすべて SI 単位系の const
+（psyR0, psyCa, ... psyP）としてコンパイル時に確定しているため、
+本関数は実行時の初期化処理を持たない no-op である。
+C 版および既存呼出元（Weatherdt, Entry, 各テスト）との互換のため、
+シグネチャのみ残している。
 */
 func Psyint() {
-	if UNIT == "SI" {
-		_P = 101.325
-		_R0 = 2501000.0
-		_Ca = 1005.0
-		_Cv = 1846.0
-		_Rc = 333600.0
-		_Cc = 2093.0
-		_Cw = 4186.0
-		_Pcnv = 1.0
-	} else {
-		_P = 760.0
-		_R0 = 597.5
-		_Ca = 0.24
-		_Cv = 0.441
-		_Rc = 79.7
-		_Cc = 0.5
-		_Cw = 1.0
-		_Pcnv = 7.50062
-	}
-}
-
-/*
-Poset (Set Atmospheric Pressure)
-
-この関数は、湿り空気の状態値計算に使用される大気圧（`_P`）を設定します。
-
-建築環境工学的な観点:
-- **大気圧の影響**: 湿り空気の状態値は、
-  大気圧によって変化します。
-  例えば、標高の高い場所では大気圧が低くなり、
-  水の沸点や飽和水蒸気圧が変化します。
-  この関数は、特定の場所の標高や気象条件に応じた大気圧を設定することで、
-  より正確な湿り空気の状態値計算を可能にします。
-
-この関数は、建物の温湿度環境を正確にモデル化し、
-空調システムの設計、熱負荷計算、
-および室内快適性評価を行うための重要な役割を果たします。
-*/
-func Poset(Po float64) {
-	_P = Po
+	// 物性定数は const 化済み。実行時初期化は不要。
 }
 
 /*
 FNPo (Function for Atmospheric Pressure)
 
-この関数は、湿り空気の状態値計算に使用される現在の大気圧（`_P`）を返します。
+この関数は、湿り空気の状態値計算に使用される標準大気圧（`psyP`）を返します。
 
 建築環境工学的な観点:
 - **大気圧の参照**: 湿り空気の状態値計算において、
   大気圧は重要なパラメータです。
-  この関数は、設定された大気圧を他の関数に提供することで、
+  この関数は、標準大気圧を他の関数に提供することで、
   湿り空気の状態値計算を正確に行うことを可能にします。
 
 この関数は、建物の温湿度環境を正確にモデル化し、
@@ -101,7 +60,7 @@ FNPo (Function for Atmospheric Pressure)
 および室内快適性評価を行うための重要な役割を果たします。
 */
 func FNPo() float64 {
-	return _P
+	return psyP
 }
 
 // ---- 露点温度 ----
@@ -135,7 +94,7 @@ FNPws (Function for Saturated Water Vapor Pressure)
   この式は、0℃以上（水と接する場合）と0℃以下（氷と接する場合）で異なる形式を持ち、
   広い温度範囲で正確な飽和水蒸気圧を推定できます。
 - **単位変換**: 計算された飽和水蒸気圧は、
-  `_Pcnv`を用いて適切な単位に変換されます。
+  `psyPcnv`を用いて適切な単位に変換されます。
 
 この関数は、建物の温湿度環境を正確にモデル化し、
 空調システムの設計、熱負荷計算、
@@ -162,7 +121,7 @@ func FNPws(T float64) float64 {
 	}
 
 	// 単位変換
-	return _Pcnv * Pws
+	return psyPcnv * Pws
 }
 
 
@@ -199,7 +158,7 @@ FNDp (Function for Dew Point Temperature)
 */
 func FNDp(Pw float64) float64 {
 	// 水蒸気分圧の単位をPaに変換
-	Pwx := Pw * 1000.0 / _Pcnv
+	Pwx := Pw * 1000.0 / psyPcnv
 
 	Y := mathLog(Pwx)
 
@@ -257,7 +216,7 @@ FNDbxh (Function for Dry Bulb Temperature from Absolute Humidity and Enthalpy)
 および室内快適性評価を行うための基礎的な役割を果たします。
 */
 func FNDbxh(X, H float64) float64 {
-	return (H - _R0*X) / (_Ca + _Cv*X)
+	return (H - psyR0*X) / (psyCa + psyCv*X)
 }
 /*
 FNDbxw (Function for Dry Bulb Temperature from Absolute Humidity and Wet Bulb Temperature)
@@ -280,7 +239,7 @@ FNDbxw (Function for Dry Bulb Temperature from Absolute Humidity and Wet Bulb Te
 */
 func FNDbxw(X, Twb float64) float64 {
 	Hc := FNHc(Twb)
-	return ((_Ca*Twb + (_Cv*Twb+_R0-Hc)*FNXp(FNPws(Twb)) - (_R0-Hc)*X) / (_Ca + _Cv*X))
+	return ((psyCa*Twb + (psyCv*Twb+psyR0-Hc)*FNXp(FNPws(Twb)) - (psyR0-Hc)*X) / (psyCa + psyCv*X))
 }
 
 /*
@@ -448,7 +407,7 @@ FNXtw (Function for Absolute Humidity from Dry Bulb Temperature and Wet Bulb Tem
 */
 func FNXtw(T, Twb float64) float64 {
 	Hc := FNHc(Twb)
-	return ((_R0+_Cv*Twb-Hc)*FNXp(FNPws(Twb)) - _Ca*(T-Twb)) / (_Cv*T + _R0 - Hc)
+	return ((psyR0+psyCv*Twb-Hc)*FNXp(FNPws(Twb)) - psyCa*(T-Twb)) / (psyCv*T + psyR0 - Hc)
 }
 // 絶対湿度 x [kg/kg] から 水蒸気分圧 Pw [kPa] を求める。
 // See: パソコンによる空気調和計算法 P.29
@@ -715,7 +674,7 @@ FNHc (Function for Enthalpy of Water/Ice)
 - **水の相変化の考慮**: `Twb >= 0.0` の条件は、
   湿球温度が0℃以上の場合（水）と、
   0℃以下の場合（氷）で異なるエンタルピー計算を適用することを示唆します。
-  `_Cw`は水の比熱、`_Rc`は氷の融解潜熱、`_Cc`は氷の比熱です。
+  `psyCw`は水の比熱、`psyRc`は氷の融解潜熱、`psyCc`は氷の比熱です。
 
 この関数は、建物の温湿度環境を正確にモデル化し、
 空調システムの設計、熱負荷計算、
@@ -724,9 +683,9 @@ FNHc (Function for Enthalpy of Water/Ice)
 func FNHc(Twb float64) float64 {
 	var Hc float64 // declare and initialize Hc variable
 	if Twb >= 0.0 {
-		Hc = _Cw * Twb
+		Hc = psyCw * Twb
 	} else {
-		Hc = -_Rc + _Cc*Twb
+		Hc = -psyRc + psyCc*Twb
 	}
 	return Hc
 }

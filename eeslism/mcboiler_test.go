@@ -703,6 +703,7 @@ func TestBoimonprt(t *testing.T) {
 
 // TestBoiday tests the boiday aggregation function
 func TestBoiday(t *testing.T) {
+	Simc := NewSIMCONTL()
 	t.Run("DailyAggregation", func(t *testing.T) {
 		// Create a boiler with operational state
 		boi := &BOI{
@@ -727,7 +728,7 @@ func TestBoiday(t *testing.T) {
 		// Simulate aggregation at several time steps
 		times := []int{900, 1000, 1100, 1200, 1300, 1400}
 		for _, ttmm := range times {
-			boiday(1, 15, ttmm, bois, 31, 365)
+			boiday(Simc, 1, 15, ttmm, bois, 31, 365)
 		}
 
 		// Verify daily aggregation was performed
@@ -764,11 +765,11 @@ func TestBoiday(t *testing.T) {
 		boidyint(bois)
 
 		// Simulate some time steps
-		boiday(1, 15, 1000, bois, 31, 365)
-		boiday(1, 15, 1100, bois, 31, 365)
+		boiday(Simc, 1, 15, 1000, bois, 31, 365)
+		boiday(Simc, 1, 15, 1100, bois, 31, 365)
 
 		// End of day (ttmm = 2400 triggers average calculation for SVDAY)
-		boiday(1, 15, 2400, bois, 31, 365)
+		boiday(Simc, 1, 15, 2400, bois, 31, 365)
 
 		// Verify end-of-day processing
 		// At 2400, svdaysum divides M by Hrs to get average
@@ -799,7 +800,7 @@ func TestBoiday(t *testing.T) {
 		boimonint(bois)
 
 		// Simulate aggregation
-		boiday(1, 15, 1200, bois, 31, 365)
+		boiday(Simc, 1, 15, 1200, bois, 31, 365)
 
 		// Verify monthly aggregation was performed
 		if boi.mTidy.Hrs != 1 {
@@ -829,7 +830,7 @@ func TestBoiday(t *testing.T) {
 		boidyint(bois)
 
 		// Simulate aggregation
-		boiday(1, 15, 1200, bois, 31, 365)
+		boiday(Simc, 1, 15, 1200, bois, 31, 365)
 
 		// Verify no aggregation when control is OFF
 		if boi.Tidy.Hrs != 0 {
@@ -842,7 +843,7 @@ func TestBoiday(t *testing.T) {
 
 	t.Run("EmptyList", func(t *testing.T) {
 		// Should not panic with empty list
-		boiday(1, 15, 1200, []*BOI{}, 31, 365)
+		boiday(Simc, 1, 15, 1200, []*BOI{}, 31, 365)
 	})
 
 	t.Run("MultipleBoilers", func(t *testing.T) {
@@ -861,7 +862,7 @@ func TestBoiday(t *testing.T) {
 		bois := []*BOI{boi1, boi2}
 
 		boidyint(bois)
-		boiday(1, 15, 1200, bois, 31, 365)
+		boiday(Simc, 1, 15, 1200, bois, 31, 365)
 
 		// Verify both boilers were aggregated
 		for i, boi := range bois {

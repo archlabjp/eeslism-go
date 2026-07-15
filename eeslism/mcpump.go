@@ -539,20 +539,20 @@ pumpday (Pump/Fan Daily and Monthly Data Aggregation)
 この関数は、ポンプやファンの運転状況とエネルギー消費量を多角的に分析し、
 熱搬送システムの運用改善や省エネルギー対策の効果評価を行うための重要なデータ集計機能を提供します。
 */
-func pumpday(Mon, Day, ttmm int, Pump []*PUMP, Nday, SimDayend int) {
+func pumpday(Simc *SIMCONTL, Mon, Day, ttmm int, Pump []*PUMP, Nday, SimDayend int) {
 	Mo := Mon - 1
 	tt := ConvertHour(ttmm)
 
 	for _, p := range Pump {
 		// 日集計
-		edaysum(ttmm, p.Cmp.Elouts[0].Control, p.Q, &p.Qdy)
-		edaysum(ttmm, p.Cmp.Elouts[0].Control, p.E, &p.Edy)
-		edaysum(ttmm, p.Cmp.Elouts[0].Control, p.G, &p.Gdy)
+		edaysum(Simc, ttmm, p.Cmp.Elouts[0].Control, p.Q, &p.Qdy)
+		edaysum(Simc, ttmm, p.Cmp.Elouts[0].Control, p.E, &p.Edy)
+		edaysum(Simc, ttmm, p.Cmp.Elouts[0].Control, p.G, &p.Gdy)
 
 		// 月集計
-		emonsum(Mon, Day, ttmm, p.Cmp.Elouts[0].Control, p.Q, &p.MQdy, Nday, SimDayend)
-		emonsum(Mon, Day, ttmm, p.Cmp.Elouts[0].Control, p.E, &p.MEdy, Nday, SimDayend)
-		emonsum(Mon, Day, ttmm, p.Cmp.Elouts[0].Control, p.G, &p.MGdy, Nday, SimDayend)
+		emonsum(Simc, Mon, Day, ttmm, p.Cmp.Elouts[0].Control, p.Q, &p.MQdy, Nday, SimDayend)
+		emonsum(Simc, Mon, Day, ttmm, p.Cmp.Elouts[0].Control, p.E, &p.MEdy, Nday, SimDayend)
+		emonsum(Simc, Mon, Day, ttmm, p.Cmp.Elouts[0].Control, p.G, &p.MGdy, Nday, SimDayend)
 
 		// 月・時刻のクロス集計
 		emtsum(Mon, Day, ttmm, p.Cmp.Elouts[0].Control, p.E, &p.MtEdy[Mo][tt])
@@ -618,7 +618,7 @@ func pumpmonprt(fo io.Writer, id int, Pump []*PUMP) {
 		}
 	}
 }
-func pumpmtprt(fo io.Writer, id int, Pump []*PUMP, Mo, tt int) {
+func pumpmtprt(Simc *SIMCONTL, fo io.Writer, id int, Pump []*PUMP, Mo, tt int) {
 	switch id {
 	case 0:
 		if len(Pump) > 0 {
@@ -633,7 +633,7 @@ func pumpmtprt(fo io.Writer, id int, Pump []*PUMP, Mo, tt int) {
 		}
 	default:
 		for _, p := range Pump {
-			fmt.Fprintf(fo, " %.2f \n", p.MtEdy[Mo-1][tt-1].D*simRuntimeState.CffKWh)
+			fmt.Fprintf(fo, " %.2f \n", p.MtEdy[Mo-1][tt-1].D*Simc.CffKWh)
 		}
 	}
 }

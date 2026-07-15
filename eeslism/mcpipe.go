@@ -271,15 +271,15 @@ func pipemonint(Pipe []*PIPE) {
 	}
 }
 
-func pipeday(Mon int, Day int, ttmm int, Pipe []*PIPE, Nday int, SimDayend int) {
+func pipeday(Simc *SIMCONTL, Mon int, Day int, ttmm int, Pipe []*PIPE, Nday int, SimDayend int) {
 	for _, pipe := range Pipe {
 		// 日集計
 		svdaysum(int64(ttmm), pipe.Cmp.Elouts[0].Control, pipe.Tin, &pipe.Tidy)
-		qdaysum(int64(ttmm), pipe.Cmp.Elouts[0].Control, pipe.Q, &pipe.Qdy)
+		qdaysum(Simc, int64(ttmm), pipe.Cmp.Elouts[0].Control, pipe.Q, &pipe.Qdy)
 
 		// 月集計
 		svmonsum(Mon, Day, ttmm, pipe.Cmp.Elouts[0].Control, pipe.Tin, &pipe.MTidy, Nday, SimDayend)
-		qmonsum(Mon, Day, ttmm, pipe.Cmp.Elouts[0].Control, pipe.Q, &pipe.MQdy, Nday, SimDayend)
+		qmonsum(Simc, Mon, Day, ttmm, pipe.Cmp.Elouts[0].Control, pipe.Q, &pipe.MQdy, Nday, SimDayend)
 	}
 }
 

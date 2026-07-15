@@ -1014,6 +1014,7 @@ func TestPumpmonint(t *testing.T) {
 
 // TestPumpday tests the pumpday aggregation function
 func TestPumpday(t *testing.T) {
+	Simc := NewSIMCONTL()
 	t.Run("DailyAggregation", func(t *testing.T) {
 		pfcmp := &PFCMP{
 			pftype:   PUMP_PF,
@@ -1056,7 +1057,7 @@ func TestPumpday(t *testing.T) {
 		// Simulate multiple time steps
 		times := []int{900, 1000, 1100, 1200}
 		for _, ttmm := range times {
-			pumpday(7, 15, ttmm, pumps, 31, 365)
+			pumpday(Simc, 7, 15, ttmm, pumps, 31, 365)
 		}
 
 		// After 4 time steps, verify aggregation
@@ -1107,7 +1108,7 @@ func TestPumpday(t *testing.T) {
 		pumps := []*PUMP{pump}
 
 		pumpdyint(pumps)
-		pumpday(7, 15, 1200, pumps, 31, 365)
+		pumpday(Simc, 7, 15, 1200, pumps, 31, 365)
 
 		// OFF control should not aggregate
 		if pump.Qdy.Hrs != 0 {
@@ -1154,7 +1155,7 @@ func TestPumpday(t *testing.T) {
 		pumpmonint(pumps)
 
 		// Simulate calls at end of day to trigger monthly aggregation
-		pumpday(7, 31, 2400, pumps, 31, 365)
+		pumpday(Simc, 7, 31, 2400, pumps, 31, 365)
 
 		// Monthly aggregation should happen at end of day
 		// After single call, Hrs should be 1 for daily
@@ -1165,7 +1166,7 @@ func TestPumpday(t *testing.T) {
 
 	t.Run("EmptyList", func(t *testing.T) {
 		// Should not panic with empty list
-		pumpday(7, 15, 1200, []*PUMP{}, 31, 365)
+		pumpday(Simc, 7, 15, 1200, []*PUMP{}, 31, 365)
 	})
 
 	t.Run("MultiplePumps", func(t *testing.T) {
@@ -1205,7 +1206,7 @@ func TestPumpday(t *testing.T) {
 		pumpdyint(pumps)
 
 		// Call pumpday
-		pumpday(7, 15, 1200, pumps, 31, 365)
+		pumpday(Simc, 7, 15, 1200, pumps, 31, 365)
 
 		// Verify each pump aggregates independently
 		for i, pump := range pumps {
@@ -1257,7 +1258,7 @@ func TestPumpday(t *testing.T) {
 		// Test cross-tabulation: MtEdy[Mo][tt]
 		// Mo = Month - 1, tt = ConvertHour(ttmm)
 		// For July (Mon=7), Mo=6, For 12:00, tt depends on ConvertHour
-		pumpday(7, 15, 1200, pumps, 31, 365)
+		pumpday(Simc, 7, 15, 1200, pumps, 31, 365)
 
 		// Cross-tabulation array should have values
 		// MtEdy[6][xx] where xx = ConvertHour(1200)

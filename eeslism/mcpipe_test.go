@@ -673,6 +673,7 @@ func TestPipemonprt(t *testing.T) {
 
 // TestPipeday tests the daily aggregation function
 func TestPipeday(t *testing.T) {
+	Simc := NewSIMCONTL()
 	t.Run("DailyAggregation", func(t *testing.T) {
 		pipe := createBasicPIPE()
 		pipe.Tin = 50.0
@@ -687,7 +688,7 @@ func TestPipeday(t *testing.T) {
 		for ttmm := 100; ttmm <= 2300; ttmm += 100 {
 			pipe.Tin = 45.0 + float64(ttmm)/1000.0
 			pipe.Q = 400.0 + float64(ttmm)/10.0
-			pipeday(1, 1, ttmm, pipes, 1, 365)
+			pipeday(Simc, 1, 1, ttmm, pipes, 1, 365)
 		}
 
 		// Verify aggregation results
@@ -711,7 +712,7 @@ func TestPipeday(t *testing.T) {
 		pipemonint(pipes)
 
 		// Simulate end of day (Nday=1, SimDayend=365, day end ttmm=2400)
-		pipeday(1, 1, 2400, pipes, 1, 365)
+		pipeday(Simc, 1, 1, 2400, pipes, 1, 365)
 
 		// Monthly aggregation should have been triggered
 		t.Log("Monthly aggregation test completed")
@@ -721,6 +722,6 @@ func TestPipeday(t *testing.T) {
 		var pipes []*PIPE
 
 		// Should not panic with empty list
-		pipeday(1, 1, 100, pipes, 1, 365)
+		pipeday(Simc, 1, 1, 100, pipes, 1, 365)
 	})
 }

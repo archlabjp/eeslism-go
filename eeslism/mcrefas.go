@@ -468,22 +468,22 @@ func refamonint(Refa []*REFA) {
 	}
 }
 
-func refaday(Mon int, Day int, ttmm int, Refa []*REFA, Nday int, SimDayend int) {
+func refaday(Simc *SIMCONTL, Mon int, Day int, ttmm int, Refa []*REFA, Nday int, SimDayend int) {
 	Mo := Mon - 1
 	tt := ConvertHour(ttmm)
 	for _, refa := range Refa {
 
 		// 日集計
 		svdaysum(int64(ttmm), refa.Cmp.Control, refa.Tin, &refa.Tidy)
-		qdaysum(int64(ttmm), refa.Cmp.Control, refa.Q, &refa.Qdy)
-		edaysum(ttmm, refa.Cmp.Control, refa.E, &refa.Edy)
-		edaysum(ttmm, refa.Cmp.Control, refa.Ph, &refa.Phdy)
+		qdaysum(Simc, int64(ttmm), refa.Cmp.Control, refa.Q, &refa.Qdy)
+		edaysum(Simc, ttmm, refa.Cmp.Control, refa.E, &refa.Edy)
+		edaysum(Simc, ttmm, refa.Cmp.Control, refa.Ph, &refa.Phdy)
 
 		// 月集計
 		svmonsum(Mon, Day, ttmm, refa.Cmp.Control, refa.Tin, &refa.mTidy, Nday, SimDayend)
-		qmonsum(Mon, Day, ttmm, refa.Cmp.Control, refa.Q, &refa.mQdy, Nday, SimDayend)
-		emonsum(Mon, Day, ttmm, refa.Cmp.Control, refa.E, &refa.mEdy, Nday, SimDayend)
-		emonsum(Mon, Day, ttmm, refa.Cmp.Control, refa.Ph, &refa.mPhdy, Nday, SimDayend)
+		qmonsum(Simc, Mon, Day, ttmm, refa.Cmp.Control, refa.Q, &refa.mQdy, Nday, SimDayend)
+		emonsum(Simc, Mon, Day, ttmm, refa.Cmp.Control, refa.E, &refa.mEdy, Nday, SimDayend)
+		emonsum(Simc, Mon, Day, ttmm, refa.Cmp.Control, refa.Ph, &refa.mPhdy, Nday, SimDayend)
 
 		// 月・時刻のクロス集計
 		emtsum(Mon, Day, ttmm, refa.Cmp.Control, refa.E, &refa.mtEdy[Mo][tt])
@@ -579,7 +579,7 @@ func refamonprt(fo io.Writer, id int, Refa []*REFA) {
 	}
 }
 
-func refamtprt(fo io.Writer, id int, Refa []*REFA, Mo int, tt int) {
+func refamtprt(Simc *SIMCONTL, fo io.Writer, id int, Refa []*REFA, Mo int, tt int) {
 	switch id {
 	case 0:
 		if len(Refa) > 0 {
@@ -594,7 +594,7 @@ func refamtprt(fo io.Writer, id int, Refa []*REFA, Mo int, tt int) {
 		}
 	default:
 		for _, refa := range Refa {
-			fmt.Fprintf(fo, " %.2f %.2f\n", refa.mtEdy[Mo-1][tt-1].D*simRuntimeState.CffKWh, refa.mtPhdy[Mo-1][tt-1].D*simRuntimeState.CffKWh)
+			fmt.Fprintf(fo, " %.2f %.2f\n", refa.mtEdy[Mo-1][tt-1].D*Simc.CffKWh, refa.mtPhdy[Mo-1][tt-1].D*Simc.CffKWh)
 		}
 	}
 }

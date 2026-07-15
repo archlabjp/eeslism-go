@@ -520,23 +520,23 @@ hccday (Heating/Cooling Coil Daily and Monthly Data Aggregation)
 この関数は、冷温水コイルの運転状況と熱交換量を多角的に分析し、
 空調システムの運用改善や省エネルギー対策の効果評価を行うための重要なデータ集計機能を提供します。
 */
-func hccday(Mon, Day, ttmm int, Hcc []*HCC, Nday, SimDayend int) {
+func hccday(Simc *SIMCONTL, Mon, Day, ttmm int, Hcc []*HCC, Nday, SimDayend int) {
 	for _, hcc := range Hcc {
 		// 日集計
 		svdaysum(int64(ttmm), hcc.Cmp.Control, hcc.Tain, &hcc.Taidy)
 		svdaysum(int64(ttmm), hcc.Cmp.Control, hcc.Xain, &hcc.xaidy)
 		svdaysum(int64(ttmm), hcc.Cmp.Control, hcc.Twin, &hcc.Twidy)
-		qdaysum(int64(ttmm), hcc.Cmp.Control, hcc.Qs, &hcc.Qdys)
-		qdaysum(int64(ttmm), hcc.Cmp.Control, hcc.Ql, &hcc.Qdyl)
-		qdaysum(int64(ttmm), hcc.Cmp.Control, hcc.Qt, &hcc.Qdyt)
+		qdaysum(Simc, int64(ttmm), hcc.Cmp.Control, hcc.Qs, &hcc.Qdys)
+		qdaysum(Simc, int64(ttmm), hcc.Cmp.Control, hcc.Ql, &hcc.Qdyl)
+		qdaysum(Simc, int64(ttmm), hcc.Cmp.Control, hcc.Qt, &hcc.Qdyt)
 
 		// 月集計
 		svmonsum(Mon, Day, ttmm, hcc.Cmp.Control, hcc.Tain, &hcc.mTaidy, Nday, SimDayend)
 		svmonsum(Mon, Day, ttmm, hcc.Cmp.Control, hcc.Xain, &hcc.mxaidy, Nday, SimDayend)
 		svmonsum(Mon, Day, ttmm, hcc.Cmp.Control, hcc.Twin, &hcc.mTwidy, Nday, SimDayend)
-		qmonsum(Mon, Day, ttmm, hcc.Cmp.Control, hcc.Qs, &hcc.mQdys, Nday, SimDayend)
-		qmonsum(Mon, Day, ttmm, hcc.Cmp.Control, hcc.Ql, &hcc.mQdyl, Nday, SimDayend)
-		qmonsum(Mon, Day, ttmm, hcc.Cmp.Control, hcc.Qt, &hcc.mQdyt, Nday, SimDayend)
+		qmonsum(Simc, Mon, Day, ttmm, hcc.Cmp.Control, hcc.Qs, &hcc.mQdys, Nday, SimDayend)
+		qmonsum(Simc, Mon, Day, ttmm, hcc.Cmp.Control, hcc.Ql, &hcc.mQdyl, Nday, SimDayend)
+		qmonsum(Simc, Mon, Day, ttmm, hcc.Cmp.Control, hcc.Qt, &hcc.mQdyt, Nday, SimDayend)
 	}
 }
 

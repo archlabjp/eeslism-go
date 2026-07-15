@@ -592,7 +592,7 @@ Desiday (Desiccant Daily Data Aggregation)
 この関数は、デシカント空調機の運転状況と熱湿気交換量を日単位で詳細に分析し、
 空調システムの運用改善や省エネルギー対策の効果評価を行うための重要なデータ集計機能を提供します。
 */
-func Desiday(Mon, Day, ttmm int, Desi []*DESI, Nday, SimDayend int) {
+func Desiday(Simc *SIMCONTL, Mon, Day, ttmm int, Desi []*DESI, Nday, SimDayend int) {
 	// Mo := Mon - 1
 	// tt := ConvertHour(ttmm)
 
@@ -604,10 +604,10 @@ func Desiday(Mon, Day, ttmm int, Desi []*DESI, Nday, SimDayend int) {
 		svdaysum(int64(ttmm), desi.Cmp.Control, desi.Xain, &desi.xidy)
 		svdaysum(int64(ttmm), desi.Cmp.Control, desi.Xaout, &desi.xody)
 		svdaysum(int64(ttmm), desi.Cmp.Control, desi.Xsold, &desi.xsdy)
-		qdaysum(int64(ttmm), desi.Cmp.Control, desi.Qs, &desi.Qsdy)
-		qdaysum(int64(ttmm), desi.Cmp.Control, desi.Ql, &desi.Qldy)
-		qdaysum(int64(ttmm), desi.Cmp.Control, desi.Qt, &desi.Qtdy)
-		qdaysum(int64(ttmm), desi.Cmp.Control, desi.Qloss, &desi.Qlsdy)
+		qdaysum(Simc, int64(ttmm), desi.Cmp.Control, desi.Qs, &desi.Qsdy)
+		qdaysum(Simc, int64(ttmm), desi.Cmp.Control, desi.Ql, &desi.Qldy)
+		qdaysum(Simc, int64(ttmm), desi.Cmp.Control, desi.Qt, &desi.Qtdy)
+		qdaysum(Simc, int64(ttmm), desi.Cmp.Control, desi.Qloss, &desi.Qlsdy)
 	}
 }
 

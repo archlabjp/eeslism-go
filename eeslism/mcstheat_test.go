@@ -662,6 +662,7 @@ func TestStheatprint(t *testing.T) {
 
 // TestStheatday tests the daily aggregation function
 func TestStheatday(t *testing.T) {
+	Simc := NewSIMCONTL()
 	t.Run("DailyAggregation", func(t *testing.T) {
 		stheat := createBasicSTHEAT()
 		stheat.Tin = 20.0
@@ -686,7 +687,7 @@ func TestStheatday(t *testing.T) {
 			stheat.E = 2500.0 + float64(ttmm)/5.0
 			stheat.Qls = 80.0 + float64(ttmm)/100.0
 			stheat.Qsto = 400.0 + float64(ttmm)/20.0
-			stheatday(1, 1, ttmm, stheats, 1, 365)
+			stheatday(Simc, 1, 1, ttmm, stheats, 1, 365)
 		}
 
 		// Verify aggregation results
@@ -718,7 +719,7 @@ func TestStheatday(t *testing.T) {
 		stheatmonint(stheats)
 
 		// Simulate end of day
-		stheatday(1, 1, 2400, stheats, 1, 365)
+		stheatday(Simc, 1, 1, 2400, stheats, 1, 365)
 
 		t.Log("Monthly aggregation test completed")
 	})
@@ -727,18 +728,19 @@ func TestStheatday(t *testing.T) {
 		var stheats []*STHEAT
 
 		// Should not panic with empty list
-		stheatday(1, 1, 100, stheats, 1, 365)
+		stheatday(Simc, 1, 1, 100, stheats, 1, 365)
 	})
 }
 
 // TestStheatdyprt tests the daily output function
 func TestStheatdyprt(t *testing.T) {
+	Simc := NewSIMCONTL()
 	t.Run("Header1_id0", func(t *testing.T) {
 		stheat := createBasicSTHEAT()
 		stheats := []*STHEAT{stheat}
 
 		var buf bytes.Buffer
-		stheatdyprt(&buf, 0, stheats)
+		stheatdyprt(Simc, &buf, 0, stheats)
 		output := buf.String()
 
 		if !strings.Contains(output, string(STHEAT_TYPE)) {
@@ -758,7 +760,7 @@ func TestStheatdyprt(t *testing.T) {
 		stheats := []*STHEAT{stheat}
 
 		var buf bytes.Buffer
-		stheatdyprt(&buf, 99, stheats)
+		stheatdyprt(Simc, &buf, 99, stheats)
 		output := buf.String()
 
 		if len(output) == 0 {
@@ -769,12 +771,13 @@ func TestStheatdyprt(t *testing.T) {
 
 // TestStheatmonprt tests the monthly output function
 func TestStheatmonprt(t *testing.T) {
+	Simc := NewSIMCONTL()
 	t.Run("Header1_id0", func(t *testing.T) {
 		stheat := createBasicSTHEAT()
 		stheats := []*STHEAT{stheat}
 
 		var buf bytes.Buffer
-		stheatmonprt(&buf, 0, stheats)
+		stheatmonprt(Simc, &buf, 0, stheats)
 		output := buf.String()
 
 		if !strings.Contains(output, string(STHEAT_TYPE)) {
@@ -794,7 +797,7 @@ func TestStheatmonprt(t *testing.T) {
 		stheats := []*STHEAT{stheat}
 
 		var buf bytes.Buffer
-		stheatmonprt(&buf, 99, stheats)
+		stheatmonprt(Simc, &buf, 99, stheats)
 		output := buf.String()
 
 		if len(output) == 0 {

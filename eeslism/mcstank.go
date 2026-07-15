@@ -833,7 +833,7 @@ func stankmonint(Stank []*STANK) {
 }
 
 // 日集計、月集計
-func stankday(Mon, Day, ttmm int, Stank []*STANK, Nday, SimDayend int) {
+func stankday(Simc *SIMCONTL, Mon, Day, ttmm int, Stank []*STANK, Nday, SimDayend int) {
 	for _, stank := range Stank {
 
 		// 日集計
@@ -852,7 +852,7 @@ func stankday(Mon, Day, ttmm int, Stank []*STANK, Nday, SimDayend int) {
 			Ei := stank.Cmp.Elins[j]
 			S := &stank.Stkdy[j]
 			svdaysum(int64(ttmm), Ei.Lpath.Control, stank.Twin[j], &S.Tidy)
-			qdaysum(int64(ttmm), Ei.Lpath.Control, stank.Q[j], &S.Qdy)
+			qdaysum(Simc, int64(ttmm), Ei.Lpath.Control, stank.Q[j], &S.Qdy)
 		}
 
 		// 月集計
@@ -866,13 +866,13 @@ func stankday(Mon, Day, ttmm int, Stank []*STANK, Nday, SimDayend int) {
 			Ei := stank.Cmp.Elins[j]
 			S := &stank.Mstkdy[j]
 			svmonsum(Mon, Day, ttmm, Ei.Lpath.Control, stank.Twin[j], &S.Tidy, Nday, SimDayend)
-			qmonsum(Mon, Day, ttmm, Ei.Lpath.Control, stank.Q[j], &S.Qdy, Nday, SimDayend)
+			qmonsum(Simc, Mon, Day, ttmm, Ei.Lpath.Control, stank.Q[j], &S.Qdy, Nday, SimDayend)
 		}
 	}
 }
 
 // 日集計の出力
-func stankdyprt(fo io.Writer, id int, Stank []*STANK) {
+func stankdyprt(Simc *SIMCONTL, fo io.Writer, id int, Stank []*STANK) {
 	switch id {
 	case 0:
 		if len(Stank) > 0 {
@@ -925,13 +925,13 @@ func stankdyprt(fo io.Writer, id int, Stank []*STANK) {
 				fmt.Fprintf(fo, "%1d %2.0f ", S.Qdy.Cmxtime, S.Qdy.Cmx)
 			}
 			fmt.Fprintf(fo, " %3.1f %3.1f\n",
-				stank.Qlossdy*simRuntimeState.CffKWh, stank.Qstody*simRuntimeState.CffKWh)
+				stank.Qlossdy*Simc.CffKWh, stank.Qstody*Simc.CffKWh)
 		}
 	}
 }
 
 // 月集計の出力
-func stankmonprt(fo io.Writer, id int, Stank []*STANK) {
+func stankmonprt(Simc *SIMCONTL, fo io.Writer, id int, Stank []*STANK) {
 	switch id {
 	case 0:
 		if len(Stank) > 0 {
@@ -984,7 +984,7 @@ func stankmonprt(fo io.Writer, id int, Stank []*STANK) {
 				fmt.Fprintf(fo, "%1d %2.0f ", S.Qdy.Cmxtime, S.Qdy.Cmx)
 			}
 			fmt.Fprintf(fo, " %3.1f %3.1f\n",
-				stank.MQlossdy*simRuntimeState.CffKWh, stank.MQstody*simRuntimeState.CffKWh)
+				stank.MQlossdy*Simc.CffKWh, stank.MQstody*Simc.CffKWh)
 		}
 	}
 }

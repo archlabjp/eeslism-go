@@ -559,7 +559,7 @@ stheatday (Sensible Heat Storage Daily and Monthly Data Aggregation)
 この関数は、顕熱蓄熱式暖房器の運転状況と熱交換量を多角的に分析し、
 蓄熱システムの運用改善や省エネルギー対策の効果評価を行うための重要なデータ集計機能を提供します。
 */
-func stheatday(Mon, Day, ttmm int, stheat []*STHEAT, Nday, SimDayend int) {
+func stheatday(Simc *SIMCONTL, Mon, Day, ttmm int, stheat []*STHEAT, Nday, SimDayend int) {
 	Mo := Mon - 1
 	tt := ConvertHour(ttmm)
 
@@ -570,8 +570,8 @@ func stheatday(Mon, Day, ttmm int, stheat []*STHEAT, Nday, SimDayend int) {
 		svdaysum(int64(ttmm), stheat[i].Cmp.Control, stheat[i].Tin, &stheat[i].Tidy)
 		svdaysum(int64(ttmm), stheat[i].Cmp.Control, stheat[i].Tout, &stheat[i].Tody)
 		svdaysum(int64(ttmm), stheat[i].Cmp.Control, stheat[i].Ts, &stheat[i].Tsdy)
-		qdaysum(int64(ttmm), stheat[i].Cmp.Control, stheat[i].Q, &stheat[i].Qdy)
-		edaysum(ttmm, stheat[i].Cmp.Control, stheat[i].E, &stheat[i].Edy)
+		qdaysum(Simc, int64(ttmm), stheat[i].Cmp.Control, stheat[i].Q, &stheat[i].Qdy)
+		edaysum(Simc, ttmm, stheat[i].Cmp.Control, stheat[i].E, &stheat[i].Edy)
 
 		// 月集計
 		stheat[i].MQlossdy += stheat[i].Qls
@@ -579,15 +579,15 @@ func stheatday(Mon, Day, ttmm int, stheat []*STHEAT, Nday, SimDayend int) {
 		svmonsum(Mon, Day, ttmm, stheat[i].Cmp.Control, stheat[i].Tin, &stheat[i].MTidy, Nday, SimDayend)
 		svmonsum(Mon, Day, ttmm, stheat[i].Cmp.Control, stheat[i].Tout, &stheat[i].MTody, Nday, SimDayend)
 		svmonsum(Mon, Day, ttmm, stheat[i].Cmp.Control, stheat[i].Ts, &stheat[i].MTsdy, Nday, SimDayend)
-		qmonsum(Mon, Day, ttmm, stheat[i].Cmp.Control, stheat[i].Q, &stheat[i].MQdy, Nday, SimDayend)
-		emonsum(Mon, Day, ttmm, stheat[i].Cmp.Control, stheat[i].E, &stheat[i].MEdy, Nday, SimDayend)
+		qmonsum(Simc, Mon, Day, ttmm, stheat[i].Cmp.Control, stheat[i].Q, &stheat[i].MQdy, Nday, SimDayend)
+		emonsum(Simc, Mon, Day, ttmm, stheat[i].Cmp.Control, stheat[i].E, &stheat[i].MEdy, Nday, SimDayend)
 
 		// 月・時刻のクロス集計
 		emtsum(Mon, Day, ttmm, stheat[i].Cmp.Control, stheat[i].E, &stheat[i].MtEdy[Mo][tt])
 	}
 }
 
-func stheatdyprt(fo io.Writer, id int, stheat []*STHEAT) {
+func stheatdyprt(Simc *SIMCONTL, fo io.Writer, id int, stheat []*STHEAT) {
 	switch id {
 	case 0:
 		if len(stheat) > 0 {
@@ -637,12 +637,12 @@ func stheatdyprt(fo io.Writer, id int, stheat []*STHEAT) {
 			fmt.Fprintf(fo, "%1d %3.1f ", stheat[i].Edy.Hrs, stheat[i].Edy.D)
 			fmt.Fprintf(fo, "%1d %2.0f ", stheat[i].Edy.Mxtime, stheat[i].Edy.Mx)
 			fmt.Fprintf(fo, " %3.1f %3.1f\n",
-				stheat[i].Qlossdy*simRuntimeState.CffKWh, stheat[i].Qstody*simRuntimeState.CffKWh)
+				stheat[i].Qlossdy*Simc.CffKWh, stheat[i].Qstody*Simc.CffKWh)
 		}
 	}
 }
 
-func stheatmonprt(fo io.Writer, id int, stheat []*STHEAT) {
+func stheatmonprt(Simc *SIMCONTL, fo io.Writer, id int, stheat []*STHEAT) {
 	switch id {
 	case 0:
 		if len(stheat) > 0 {
@@ -692,12 +692,12 @@ func stheatmonprt(fo io.Writer, id int, stheat []*STHEAT) {
 			fmt.Fprintf(fo, "%1d %3.1f ", stheat[i].MEdy.Hrs, stheat[i].MEdy.D)
 			fmt.Fprintf(fo, "%1d %2.0f ", stheat[i].MEdy.Mxtime, stheat[i].MEdy.Mx)
 			fmt.Fprintf(fo, " %3.1f %3.1f\n",
-				stheat[i].MQlossdy*simRuntimeState.CffKWh, stheat[i].MQstody*simRuntimeState.CffKWh)
+				stheat[i].MQlossdy*Simc.CffKWh, stheat[i].MQstody*Simc.CffKWh)
 		}
 	}
 }
 
-func stheatmtprt(fo io.Writer, id int, stheat []*STHEAT, Mo, tt int) {
+func stheatmtprt(Simc *SIMCONTL, fo io.Writer, id int, stheat []*STHEAT, Mo, tt int) {
 	switch id {
 	case 0:
 		if len(stheat) > 0 {
@@ -712,7 +712,7 @@ func stheatmtprt(fo io.Writer, id int, stheat []*STHEAT, Mo, tt int) {
 		}
 	default:
 		for i := range stheat {
-			fmt.Fprintf(fo, " %.2f\n", stheat[i].MtEdy[Mo-1][tt-1].D*simRuntimeState.CffKWh)
+			fmt.Fprintf(fo, " %.2f\n", stheat[i].MtEdy[Mo-1][tt-1].D*Simc.CffKWh)
 		}
 	}
 }

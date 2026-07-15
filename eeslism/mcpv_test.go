@@ -756,6 +756,7 @@ func TestPVmonint(t *testing.T) {
 
 // TestPVday tests the PVday aggregation function
 func TestPVday(t *testing.T) {
+	Simc := NewSIMCONTL()
 	t.Run("DailyAggregation_WithPower", func(t *testing.T) {
 		Ta := 25.0
 		V := 3.0
@@ -791,7 +792,7 @@ func TestPVday(t *testing.T) {
 		// Simulate multiple time steps
 		times := []int{900, 1000, 1100, 1200}
 		for _, ttmm := range times {
-			PVday(7, 15, ttmm, pvs, 31, 365)
+			PVday(Simc, 7, 15, ttmm, pvs, 31, 365)
 		}
 
 		// After 4 time steps with positive power, Edy.Hhr should be 4
@@ -835,7 +836,7 @@ func TestPVday(t *testing.T) {
 		pvs := []*PV{pv}
 
 		PVdyint(pvs)
-		PVday(7, 15, 1200, pvs, 31, 365)
+		PVday(Simc, 7, 15, 1200, pvs, 31, 365)
 
 		// No power = no aggregation
 		if pv.Edy.Hhr != 0 {
@@ -877,7 +878,7 @@ func TestPVday(t *testing.T) {
 		pvs := []*PV{pv}
 
 		PVdyint(pvs)
-		PVday(7, 15, 1200, pvs, 31, 365)
+		PVday(Simc, 7, 15, 1200, pvs, 31, 365)
 
 		// No power = no power aggregation
 		if pv.Edy.Hhr != 0 {
@@ -891,7 +892,7 @@ func TestPVday(t *testing.T) {
 
 	t.Run("EmptyList", func(t *testing.T) {
 		// Should not panic with empty list
-		PVday(7, 15, 1200, []*PV{}, 31, 365)
+		PVday(Simc, 7, 15, 1200, []*PV{}, 31, 365)
 	})
 
 	t.Run("MultiplePV", func(t *testing.T) {
@@ -926,7 +927,7 @@ func TestPVday(t *testing.T) {
 		}
 
 		PVdyint(pvs)
-		PVday(7, 15, 1200, pvs, 31, 365)
+		PVday(Simc, 7, 15, 1200, pvs, 31, 365)
 
 		// Verify each PV has independent aggregation
 		for i, pv := range pvs {
@@ -969,7 +970,7 @@ func TestPVday(t *testing.T) {
 		PVmonint(pvs)
 
 		// Call at end of month
-		PVday(7, 31, 2400, pvs, 31, 365)
+		PVday(Simc, 7, 31, 2400, pvs, 31, 365)
 
 		// Daily values should be aggregated
 		if pv.Edy.Hhr != 1 {
@@ -1010,7 +1011,7 @@ func TestPVday(t *testing.T) {
 		PVmonint(pvs)
 
 		// Test cross-tabulation: mtEdy[Mo][tt]
-		PVday(7, 15, 1200, pvs, 31, 365)
+		PVday(Simc, 7, 15, 1200, pvs, 31, 365)
 
 		// Cross-tabulation should have values at Mo=6, tt=ConvertHour(1200)
 		tt := ConvertHour(1200)

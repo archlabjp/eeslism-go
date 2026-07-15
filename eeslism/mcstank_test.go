@@ -473,7 +473,7 @@ func createBasicSTANK() *STANK {
 			G:       1.0,  // 1 kg/s
 		}
 	}
-	
+
 	elins := make([]*ELIN, 2) // Basic STANK has 2 inputs
 	for i := range elins {
 		elins[i] = &ELIN{
@@ -492,8 +492,8 @@ func createBasicSTANK() *STANK {
 			Elouts:  elouts,
 			Elins:   elins,
 		},
-		Ndiv: 1,           // Single layer
-		Nin:  1,           // One inlet/outlet
+		Ndiv: 1, // Single layer
+		Nin:  1, // One inlet/outlet
 	}
 }
 
@@ -766,6 +766,7 @@ func TestStankivprt(t *testing.T) {
 }
 
 func TestStankdyprt(t *testing.T) {
+	Simc := NewSIMCONTL()
 	stank := createOutputTestSTANK()
 	// Initialize daily aggregation data
 	stank.Stkdy = make([]STKDAY, stank.Nin)
@@ -782,7 +783,7 @@ func TestStankdyprt(t *testing.T) {
 
 	t.Run("Header1_id0", func(t *testing.T) {
 		var buf bytes.Buffer
-		stankdyprt(&buf, 0, stanks)
+		stankdyprt(Simc, &buf, 0, stanks)
 		output := buf.String()
 
 		if !strings.Contains(output, string(STANK_TYPE)) {
@@ -792,7 +793,7 @@ func TestStankdyprt(t *testing.T) {
 
 	t.Run("Header2_id1", func(t *testing.T) {
 		var buf bytes.Buffer
-		stankdyprt(&buf, 1, stanks)
+		stankdyprt(Simc, &buf, 1, stanks)
 		output := buf.String()
 
 		// Check for daily aggregation item names
@@ -806,7 +807,7 @@ func TestStankdyprt(t *testing.T) {
 
 	t.Run("Data_default", func(t *testing.T) {
 		var buf bytes.Buffer
-		stankdyprt(&buf, 99, stanks)
+		stankdyprt(Simc, &buf, 99, stanks)
 		output := buf.String()
 
 		if output == "" {
@@ -816,6 +817,7 @@ func TestStankdyprt(t *testing.T) {
 }
 
 func TestStankmonprt(t *testing.T) {
+	Simc := NewSIMCONTL()
 	stank := createOutputTestSTANK()
 	// Initialize monthly aggregation data
 	stank.Mstkdy = make([]STKDAY, stank.Nin)
@@ -832,7 +834,7 @@ func TestStankmonprt(t *testing.T) {
 
 	t.Run("Header1_id0", func(t *testing.T) {
 		var buf bytes.Buffer
-		stankmonprt(&buf, 0, stanks)
+		stankmonprt(Simc, &buf, 0, stanks)
 		output := buf.String()
 
 		if !strings.Contains(output, string(STANK_TYPE)) {
@@ -842,7 +844,7 @@ func TestStankmonprt(t *testing.T) {
 
 	t.Run("Data_default", func(t *testing.T) {
 		var buf bytes.Buffer
-		stankmonprt(&buf, 99, stanks)
+		stankmonprt(Simc, &buf, 99, stanks)
 		output := buf.String()
 
 		if output == "" {
@@ -911,6 +913,7 @@ func TestStankmonint(t *testing.T) {
 
 // TestStankday tests the stankday aggregation function
 func TestStankday(t *testing.T) {
+	Simc := NewSIMCONTL()
 	t.Run("DailyAggregation", func(t *testing.T) {
 		ndiv := 3
 		nin := 2
@@ -952,7 +955,7 @@ func TestStankday(t *testing.T) {
 		// Simulate multiple time steps
 		times := []int{900, 1000, 1100, 1200}
 		for _, ttmm := range times {
-			stankday(7, 15, ttmm, stanks, 31, 365)
+			stankday(Simc, 7, 15, ttmm, stanks, 31, 365)
 		}
 
 		// After 4 time steps, verify aggregation values
@@ -1019,7 +1022,7 @@ func TestStankday(t *testing.T) {
 
 		// Call stankday at end of day (ttmm=2400 equivalent, Day=Nday)
 		// Nday=31 means 31 days in the month
-		stankday(7, 31, 2400, stanks, 31, 365)
+		stankday(Simc, 7, 31, 2400, stanks, 31, 365)
 
 		// Monthly values should be copied at end of day
 		if stank.MQlossdy == 0.0 && stank.Qlossdy > 0.0 {
@@ -1061,7 +1064,7 @@ func TestStankday(t *testing.T) {
 		stankdyint(stanks)
 
 		// Call stankday
-		stankday(1, 15, 1200, stanks, 31, 365)
+		stankday(Simc, 1, 15, 1200, stanks, 31, 365)
 
 		// Tank temperature should still be aggregated (uses ON_SW always)
 		if stank.Stkdy[0].Tsdy.Hrs != 1 {
@@ -1076,7 +1079,7 @@ func TestStankday(t *testing.T) {
 
 	t.Run("EmptyList", func(t *testing.T) {
 		// Should not panic with empty list
-		stankday(1, 15, 1200, []*STANK{}, 31, 365)
+		stankday(Simc, 1, 15, 1200, []*STANK{}, 31, 365)
 	})
 
 	t.Run("MultipleStanks", func(t *testing.T) {
@@ -1111,7 +1114,7 @@ func TestStankday(t *testing.T) {
 		stankdyint(stanks)
 
 		// Call stankday for all
-		stankday(7, 15, 1200, stanks, 31, 365)
+		stankday(Simc, 7, 15, 1200, stanks, 31, 365)
 
 		// Verify each stank has independent aggregation
 		for i, stank := range stanks {

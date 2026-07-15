@@ -170,21 +170,21 @@ func Roomday(Simc *SIMCONTL, Mon int, Day int, Nday int, ttmm int, Rm []*ROOM, R
 
 		R := Room.rmld
 		if R != nil {
-			qdaysum(int64(ttmm), ON_SW, R.Qs, &R.Qdys)
-			qdaysum(int64(ttmm), ON_SW, R.Ql, &R.Qdyl)
-			qdaysum(int64(ttmm), ON_SW, R.Qt, &R.Qdyt)
+			qdaysum(Simc, int64(ttmm), ON_SW, R.Qs, &R.Qdys)
+			qdaysum(Simc, int64(ttmm), ON_SW, R.Ql, &R.Qdyl)
+			qdaysum(Simc, int64(ttmm), ON_SW, R.Qt, &R.Qdyt)
 		}
 		for j := 0; j < Room.Nasup; j++ {
 			A := Room.Arsp[j]
-			qdaysum(int64(ttmm), ON_SW, A.Qs, &A.Qdys)
-			qdaysum(int64(ttmm), ON_SW, A.Ql, &A.Qdyl)
-			qdaysum(int64(ttmm), ON_SW, A.Qt, &A.Qdyt)
+			qdaysum(Simc, int64(ttmm), ON_SW, A.Qs, &A.Qdys)
+			qdaysum(Simc, int64(ttmm), ON_SW, A.Ql, &A.Qdyl)
+			qdaysum(Simc, int64(ttmm), ON_SW, A.Qt, &A.Qdyt)
 		}
 
 		for j := 0; j < Room.N; j++ {
 			Sd := Room.rsrf[j]
 			svdaysum(int64(ttmm), ON_SW, Sd.Ts, &Sd.Tsdy)
-			qdaysum(int64(ttmm), ON_SW, Sd.Qi, &Sd.SQi)
+			qdaysum(Simc, int64(ttmm), ON_SW, Sd.Qi, &Sd.SQi)
 		}
 	}
 
@@ -193,8 +193,8 @@ func Roomday(Simc *SIMCONTL, Mon int, Day int, Nday int, ttmm int, Rm []*ROOM, R
 
 		svdaysum(int64(ttmm), Rdpnl.cmp.Control, Rdpnl.Tpo, &Rdpnl.Tpody)
 		svdaysum(int64(ttmm), Rdpnl.cmp.Control, Rdpnl.Tpi, &Rdpnl.Tpidy)
-		qdaysum(int64(ttmm), Rdpnl.cmp.Control, Rdpnl.Q, &Rdpnl.Qdy)
-		qdaysumNotOpe(int64(ttmm), Rdpnl.sd[0].Iwall*Rdpnl.sd[0].A, &Rdpnl.Scoldy)
+		qdaysum(Simc, int64(ttmm), Rdpnl.cmp.Control, Rdpnl.Q, &Rdpnl.Qdy)
+		qdaysumNotOpe(Simc, int64(ttmm), Rdpnl.sd[0].Iwall*Rdpnl.sd[0].A, &Rdpnl.Scoldy)
 
 		control := OFF_SW
 		if Rdpnl.sd[0].PVwall.Power > 0. {
@@ -202,7 +202,7 @@ func Roomday(Simc *SIMCONTL, Mon int, Day int, Nday int, ttmm int, Rm []*ROOM, R
 		}
 
 		svdaysum(int64(ttmm), control, Rdpnl.sd[0].PVwall.TPV, &Rdpnl.TPVdy)
-		qdaysumNotOpe(int64(ttmm), Rdpnl.sd[0].PVwall.Power, &Rdpnl.PVdy)
+		qdaysumNotOpe(Simc, int64(ttmm), Rdpnl.sd[0].PVwall.Power, &Rdpnl.PVdy)
 	}
 
 	// 月集計
@@ -217,21 +217,21 @@ func Roomday(Simc *SIMCONTL, Mon int, Day int, Nday int, ttmm int, Rm []*ROOM, R
 
 		R := Room.rmld
 		if R != nil {
-			qmonsum(Mon, Day, ttmm, ON_SW, R.Qs, &R.mQdys, Nday, Simdayend)
-			qmonsum(Mon, Day, ttmm, ON_SW, R.Ql, &R.mQdyl, Nday, Simdayend)
-			qmonsum(Mon, Day, ttmm, ON_SW, R.Qt, &R.mQdyt, Nday, Simdayend)
+			qmonsum(Simc, Mon, Day, ttmm, ON_SW, R.Qs, &R.mQdys, Nday, Simdayend)
+			qmonsum(Simc, Mon, Day, ttmm, ON_SW, R.Ql, &R.mQdyl, Nday, Simdayend)
+			qmonsum(Simc, Mon, Day, ttmm, ON_SW, R.Qt, &R.mQdyt, Nday, Simdayend)
 		}
 		for j := 0; j < Room.Nasup; j++ {
 			A := Room.Arsp[j]
-			qmonsum(Mon, Day, ttmm, ON_SW, A.Qs, &A.mQdys, Nday, Simdayend)
-			qmonsum(Mon, Day, ttmm, ON_SW, A.Ql, &A.mQdyl, Nday, Simdayend)
-			qmonsum(Mon, Day, ttmm, ON_SW, A.Qt, &A.mQdyt, Nday, Simdayend)
+			qmonsum(Simc, Mon, Day, ttmm, ON_SW, A.Qs, &A.mQdys, Nday, Simdayend)
+			qmonsum(Simc, Mon, Day, ttmm, ON_SW, A.Ql, &A.mQdyl, Nday, Simdayend)
+			qmonsum(Simc, Mon, Day, ttmm, ON_SW, A.Qt, &A.mQdyt, Nday, Simdayend)
 		}
 
 		for j := 0; j < Room.N; j++ {
 			Sd := Room.rsrf[j]
 			svmonsum(Mon, Day, ttmm, ON_SW, Sd.Ts, &Sd.mTsdy, Nday, Simdayend)
-			qmonsum(Mon, Day, ttmm, ON_SW, Sd.Qi, &Sd.mSQi, Nday, Simdayend)
+			qmonsum(Simc, Mon, Day, ttmm, ON_SW, Sd.Qi, &Sd.mSQi, Nday, Simdayend)
 		}
 	}
 
@@ -240,8 +240,8 @@ func Roomday(Simc *SIMCONTL, Mon int, Day int, Nday int, ttmm int, Rm []*ROOM, R
 
 		svmonsum(Mon, Day, ttmm, Rdpnl.cmp.Control, Rdpnl.Tpo, &Rdpnl.mTpody, Nday, Simdayend)
 		svmonsum(Mon, Day, ttmm, Rdpnl.cmp.Control, Rdpnl.Tpi, &Rdpnl.mTpidy, Nday, Simdayend)
-		qmonsum(Mon, Day, ttmm, Rdpnl.cmp.Control, Rdpnl.Q, &Rdpnl.mQdy, Nday, Simdayend)
-		qmonsumNotOpe(Mon, Day, ttmm, Rdpnl.sd[0].Iwall*Rdpnl.sd[0].A, &Rdpnl.mScoldy, Nday, Simdayend)
+		qmonsum(Simc, Mon, Day, ttmm, Rdpnl.cmp.Control, Rdpnl.Q, &Rdpnl.mQdy, Nday, Simdayend)
+		qmonsumNotOpe(Simc, Mon, Day, ttmm, Rdpnl.sd[0].Iwall*Rdpnl.sd[0].A, &Rdpnl.mScoldy, Nday, Simdayend)
 
 		control := OFF_SW
 		if Rdpnl.sd[0].PVwall.Power > 0. {
@@ -249,7 +249,7 @@ func Roomday(Simc *SIMCONTL, Mon int, Day int, Nday int, ttmm int, Rm []*ROOM, R
 		}
 
 		svmonsum(Mon, Day, ttmm, control, Rdpnl.sd[0].PVwall.TPV, &Rdpnl.mTPVdy, Nday, Simdayend)
-		qmonsumNotOpe(Mon, Day, ttmm, Rdpnl.sd[0].PVwall.Power, &Rdpnl.mPVdy, Nday, Simdayend)
+		qmonsumNotOpe(Simc, Mon, Day, ttmm, Rdpnl.sd[0].PVwall.Power, &Rdpnl.mPVdy, Nday, Simdayend)
 
 		// 月・時刻のクロス集計
 		emtsum(Mon, Day, ttmm, control, Rdpnl.sd[0].PVwall.Power, &Rdpnl.mtPVdy[Mo][tt])
@@ -826,7 +826,7 @@ func panelmonprt(fo io.Writer, id int, _Rdpnl []*RDPNL) {
 	}
 }
 
-func panelmtprt(fo io.Writer, id int, Rdpnl []*RDPNL, Mo int, tt int) {
+func panelmtprt(Simc *SIMCONTL, fo io.Writer, id int, Rdpnl []*RDPNL, Mo int, tt int) {
 	switch id {
 	case 0:
 		if len(Rdpnl) > 0 {
@@ -844,7 +844,7 @@ func panelmtprt(fo io.Writer, id int, Rdpnl []*RDPNL, Mo int, tt int) {
 	default:
 		for i := range Rdpnl {
 			Rdpnl := Rdpnl[i]
-			fmt.Fprintf(fo, " %.2f \n", Rdpnl.mtPVdy[Mo-1][tt-1].D*simRuntimeState.CffKWh)
+			fmt.Fprintf(fo, " %.2f \n", Rdpnl.mtPVdy[Mo-1][tt-1].D*Simc.CffKWh)
 		}
 	}
 }

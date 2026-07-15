@@ -906,7 +906,7 @@ func hcldmonint(_Hcload []*HCLOAD) {
 	}
 }
 
-func hcldday(Mon, Day, ttmm, Nday, SimDayend int, _Hcload []*HCLOAD) {
+func hcldday(Simc *SIMCONTL, Mon, Day, ttmm, Nday, SimDayend int, _Hcload []*HCLOAD) {
 	Mo := Mon - 1
 	tt := ConvertHour(ttmm)
 
@@ -916,23 +916,23 @@ func hcldday(Mon, Day, ttmm, Nday, SimDayend int, _Hcload []*HCLOAD) {
 		svdaysum(int64(ttmm), Hcload.Cmp.Control, Hcload.Tain, &Hcload.Taidy)
 		svdaysum(int64(ttmm), Hcload.Cmp.Control, Hcload.Xain, &Hcload.xaidy)
 
-		qdaysum(int64(ttmm), Hcload.Cmp.Control, Hcload.Qs, &Hcload.Qdys)
-		qdaysum(int64(ttmm), Hcload.Cmp.Control, Hcload.Ql, &Hcload.Qdyl)
-		qdaysum(int64(ttmm), Hcload.Cmp.Control, Hcload.Qt, &Hcload.Qdyt)
+		qdaysum(Simc, int64(ttmm), Hcload.Cmp.Control, Hcload.Qs, &Hcload.Qdys)
+		qdaysum(Simc, int64(ttmm), Hcload.Cmp.Control, Hcload.Ql, &Hcload.Qdyl)
+		qdaysum(Simc, int64(ttmm), Hcload.Cmp.Control, Hcload.Qt, &Hcload.Qdyt)
 
-		qdaysum(int64(ttmm), Hcload.Cmp.Control, Hcload.Qfusoku, &Hcload.Qdyfusoku)
-		qdaysum(int64(ttmm), Hcload.Cmp.Control, Hcload.Ele, &Hcload.Edy)
+		qdaysum(Simc, int64(ttmm), Hcload.Cmp.Control, Hcload.Qfusoku, &Hcload.Qdyfusoku)
+		qdaysum(Simc, int64(ttmm), Hcload.Cmp.Control, Hcload.Ele, &Hcload.Edy)
 
 		// 月集計
 		svmonsum(Mon, Day, ttmm, Hcload.Cmp.Control, Hcload.Tain, &Hcload.mTaidy, Nday, SimDayend)
 		svmonsum(Mon, Day, ttmm, Hcload.Cmp.Control, Hcload.Xain, &Hcload.mxaidy, Nday, SimDayend)
 
-		qmonsum(Mon, Day, ttmm, Hcload.Cmp.Control, Hcload.Qs, &Hcload.mQdys, Nday, SimDayend)
-		qmonsum(Mon, Day, ttmm, Hcload.Cmp.Control, Hcload.Ql, &Hcload.mQdyl, Nday, SimDayend)
-		qmonsum(Mon, Day, ttmm, Hcload.Cmp.Control, Hcload.Qt, &Hcload.mQdyt, Nday, SimDayend)
+		qmonsum(Simc, Mon, Day, ttmm, Hcload.Cmp.Control, Hcload.Qs, &Hcload.mQdys, Nday, SimDayend)
+		qmonsum(Simc, Mon, Day, ttmm, Hcload.Cmp.Control, Hcload.Ql, &Hcload.mQdyl, Nday, SimDayend)
+		qmonsum(Simc, Mon, Day, ttmm, Hcload.Cmp.Control, Hcload.Qt, &Hcload.mQdyt, Nday, SimDayend)
 
-		qmonsum(Mon, Day, ttmm, Hcload.Cmp.Control, Hcload.Qfusoku, &Hcload.mQdyfusoku, Nday, SimDayend)
-		qmonsum(Mon, Day, ttmm, Hcload.Cmp.Control, Hcload.Ele, &Hcload.mEdy, Nday, SimDayend)
+		qmonsum(Simc, Mon, Day, ttmm, Hcload.Cmp.Control, Hcload.Qfusoku, &Hcload.mQdyfusoku, Nday, SimDayend)
+		qmonsum(Simc, Mon, Day, ttmm, Hcload.Cmp.Control, Hcload.Ele, &Hcload.mEdy, Nday, SimDayend)
 
 		// 月・時刻のクロス集計
 		emtsum(Mon, Day, ttmm, Hcload.Cmp.Control, Hcload.Ele, &Hcload.mtEdy[Mo][tt])
@@ -1059,7 +1059,7 @@ func hcldmonprt(fo io.Writer, id int, _Hcload []*HCLOAD) {
 	}
 }
 
-func hcldmtprt(fo io.Writer, id, Mo, tt int, _Hcload []*HCLOAD) {
+func hcldmtprt(Simc *SIMCONTL, fo io.Writer, id, Mo, tt int, _Hcload []*HCLOAD) {
 	switch id {
 	case 0:
 		if len(_Hcload) > 0 {
@@ -1076,7 +1076,7 @@ func hcldmtprt(fo io.Writer, id, Mo, tt int, _Hcload []*HCLOAD) {
 
 	default:
 		for _, Hcload := range _Hcload {
-			fmt.Fprintf(fo, " %.2f \n", Hcload.mtEdy[Mo-1][tt-1].D*simRuntimeState.CffKWh)
+			fmt.Fprintf(fo, " %.2f \n", Hcload.mtEdy[Mo-1][tt-1].D*Simc.CffKWh)
 		}
 	}
 }

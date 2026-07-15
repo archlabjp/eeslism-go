@@ -983,6 +983,7 @@ func TestRefamonint(t *testing.T) {
 
 // TestRefaday tests the refaday aggregation function
 func TestRefaday(t *testing.T) {
+	Simc := NewSIMCONTL()
 	t.Run("DailyAggregation", func(t *testing.T) {
 		refa := createBasicREFAForRefasTest()
 		refa.Cmp.Control = ON_SW
@@ -999,7 +1000,7 @@ func TestRefaday(t *testing.T) {
 		// Simulate multiple time steps
 		times := []int{900, 1000, 1100, 1200}
 		for _, ttmm := range times {
-			refaday(7, 15, ttmm, refas, 31, 365)
+			refaday(Simc, 7, 15, ttmm, refas, 31, 365)
 		}
 
 		// After 4 time steps, verify aggregation
@@ -1028,7 +1029,7 @@ func TestRefaday(t *testing.T) {
 		refas := []*REFA{refa}
 
 		refadyint(refas)
-		refaday(7, 15, 1200, refas, 31, 365)
+		refaday(Simc, 7, 15, 1200, refas, 31, 365)
 
 		// Heating should aggregate to Hhr
 		if refa.Qdy.Hhr != 1 {
@@ -1047,7 +1048,7 @@ func TestRefaday(t *testing.T) {
 		refas := []*REFA{refa}
 
 		refadyint(refas)
-		refaday(7, 15, 1200, refas, 31, 365)
+		refaday(Simc, 7, 15, 1200, refas, 31, 365)
 
 		// OFF control should not aggregate
 		if refa.Tidy.Hrs != 0 {
@@ -1072,7 +1073,7 @@ func TestRefaday(t *testing.T) {
 		refamonint(refas)
 
 		// Call at end of month
-		refaday(7, 31, 2400, refas, 31, 365)
+		refaday(Simc, 7, 31, 2400, refas, 31, 365)
 
 		// Daily values should be aggregated
 		if refa.Tidy.Hrs != 1 {
@@ -1082,7 +1083,7 @@ func TestRefaday(t *testing.T) {
 
 	t.Run("EmptyList", func(t *testing.T) {
 		// Should not panic with empty list
-		refaday(7, 15, 1200, []*REFA{}, 31, 365)
+		refaday(Simc, 7, 15, 1200, []*REFA{}, 31, 365)
 	})
 
 	t.Run("MultipleRefa", func(t *testing.T) {
@@ -1098,7 +1099,7 @@ func TestRefaday(t *testing.T) {
 		}
 
 		refadyint(refas)
-		refaday(7, 15, 1200, refas, 31, 365)
+		refaday(Simc, 7, 15, 1200, refas, 31, 365)
 
 		// Verify each refa has independent aggregation
 		for i, refa := range refas {
@@ -1126,7 +1127,7 @@ func TestRefaday(t *testing.T) {
 
 		// Test cross-tabulation: mtEdy[Mo][tt] and mtPhdy[Mo][tt]
 		// Mo = Month - 1, tt = ConvertHour(ttmm)
-		refaday(7, 15, 1200, refas, 31, 365)
+		refaday(Simc, 7, 15, 1200, refas, 31, 365)
 
 		// Cross-tabulation should have values at Mo=6, tt=ConvertHour(1200)
 		tt := ConvertHour(1200)

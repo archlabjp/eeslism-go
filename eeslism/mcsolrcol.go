@@ -247,31 +247,31 @@ func collmonint(Coll []*COLL) {
 	}
 }
 
-func collday(Mon, Day, ttmm int, Coll []*COLL, Nday, SimDayend int) {
+func collday(Simc *SIMCONTL, Mon, Day, ttmm int, Coll []*COLL, Nday, SimDayend int) {
 	var sw ControlSWType
 
 	for _, coll := range Coll {
 		// 日次集計
-		svdaysum(int64(ttmm), coll.Cmp.Control, coll.Tin, &coll.Tidy) // 温度の日次集計
-		qdaysum(int64(ttmm), coll.Cmp.Control, coll.Q, &coll.Qdy)     // 熱量の日次集計
+		svdaysum(int64(ttmm), coll.Cmp.Control, coll.Tin, &coll.Tidy)   // 温度の日次集計
+		qdaysum(Simc, int64(ttmm), coll.Cmp.Control, coll.Q, &coll.Qdy) // 熱量の日次集計
 
 		if coll.Sol > 0.0 {
 			sw = ON_SW
 		} else {
 			sw = OFF_SW
 		}
-		edaysum(ttmm, sw, coll.Sol, &coll.Soldy)
+		edaysum(Simc, ttmm, sw, coll.Sol, &coll.Soldy)
 
 		// 月次集計
-		svmonsum(Mon, Day, ttmm, coll.Cmp.Control, coll.Tin, &coll.mTidy, Nday, SimDayend) // 温度の月次集計
-		qmonsum(Mon, Day, ttmm, coll.Cmp.Control, coll.Q, &coll.mQdy, Nday, SimDayend)     // 熱量の月次集計
+		svmonsum(Mon, Day, ttmm, coll.Cmp.Control, coll.Tin, &coll.mTidy, Nday, SimDayend)   // 温度の月次集計
+		qmonsum(Simc, Mon, Day, ttmm, coll.Cmp.Control, coll.Q, &coll.mQdy, Nday, SimDayend) // 熱量の月次集計
 
 		if coll.Sol > 0.0 {
 			sw = ON_SW
 		} else {
 			sw = OFF_SW
 		}
-		emonsum(Mon, Day, ttmm, sw, coll.Sol, &coll.mSoldy, Nday, SimDayend)
+		emonsum(Simc, Mon, Day, ttmm, sw, coll.Sol, &coll.mSoldy, Nday, SimDayend)
 	}
 }
 

@@ -1042,6 +1042,7 @@ func TestThexdata(t *testing.T) {
 
 // TestThexday tests the Thexday aggregation function
 func TestThexday(t *testing.T) {
+	Simc := NewSIMCONTL()
 	t.Run("DailyAggregation", func(t *testing.T) {
 		thex := createBasicTHEX()
 		thex.Cmp.Control = ON_SW
@@ -1069,7 +1070,7 @@ func TestThexday(t *testing.T) {
 		// Simulate multiple time steps
 		times := []int{900, 1000, 1100, 1200}
 		for _, ttmm := range times {
-			Thexday(7, 15, ttmm, thexs, 31, 365)
+			Thexday(Simc, 7, 15, ttmm, thexs, 31, 365)
 		}
 
 		// After 4 time steps, verify aggregation
@@ -1104,7 +1105,7 @@ func TestThexday(t *testing.T) {
 		thexs := []*THEX{thex}
 
 		Thexdyint(thexs)
-		Thexday(7, 15, 1200, thexs, 31, 365)
+		Thexday(Simc, 7, 15, 1200, thexs, 31, 365)
 
 		// OFF control should not aggregate
 		if thex.Teidy.Hrs != 0 {
@@ -1125,7 +1126,7 @@ func TestThexday(t *testing.T) {
 		Thexmonint(thexs)
 
 		// Call at end of month (Day=Nday)
-		Thexday(7, 31, 2400, thexs, 31, 365)
+		Thexday(Simc, 7, 31, 2400, thexs, 31, 365)
 
 		// Daily values should be aggregated
 		if thex.Teidy.Hrs != 1 {
@@ -1135,7 +1136,7 @@ func TestThexday(t *testing.T) {
 
 	t.Run("EmptyList", func(t *testing.T) {
 		// Should not panic with empty list
-		Thexday(7, 15, 1200, []*THEX{}, 31, 365)
+		Thexday(Simc, 7, 15, 1200, []*THEX{}, 31, 365)
 	})
 
 	t.Run("MultipleThex", func(t *testing.T) {
@@ -1149,7 +1150,7 @@ func TestThexday(t *testing.T) {
 		}
 
 		Thexdyint(thexs)
-		Thexday(7, 15, 1200, thexs, 31, 365)
+		Thexday(Simc, 7, 15, 1200, thexs, 31, 365)
 
 		// Verify each thex has independent aggregation
 		for i, thex := range thexs {
@@ -1181,7 +1182,7 @@ func TestThexday(t *testing.T) {
 		thexs := []*THEX{thex}
 
 		Thexdyint(thexs)
-		Thexday(7, 15, 1200, thexs, 31, 365)
+		Thexday(Simc, 7, 15, 1200, thexs, 31, 365)
 
 		// Verify all temperature fields aggregated
 		if thex.Teidy.Hrs != 1 {

@@ -554,7 +554,7 @@ boiday (Boiler Daily and Monthly Data Aggregation)
 この関数は、建物のエネルギー消費量を多角的に分析し、
 運用改善や省エネルギー対策の効果評価を行うための重要なデータ集計機能を提供します。
 */
-func boiday(Mon, Day, ttmm int, Boi []*BOI, Nday, SimDayend int) {
+func boiday(Simc *SIMCONTL, Mon, Day, ttmm int, Boi []*BOI, Nday, SimDayend int) {
 	var Mo, tt int
 
 	Mo = Mon - 1
@@ -562,15 +562,15 @@ func boiday(Mon, Day, ttmm int, Boi []*BOI, Nday, SimDayend int) {
 	for _, boi := range Boi {
 		// 日集計
 		svdaysum(int64(ttmm), boi.Cmp.Control, boi.Tin, &boi.Tidy)
-		qdaysum(int64(ttmm), boi.Cmp.Control, boi.Q, &boi.Qdy)
-		edaysum(ttmm, boi.Cmp.Control, boi.E, &boi.Edy)
-		edaysum(ttmm, boi.Cmp.Control, boi.Ph, &boi.Phdy)
+		qdaysum(Simc, int64(ttmm), boi.Cmp.Control, boi.Q, &boi.Qdy)
+		edaysum(Simc, ttmm, boi.Cmp.Control, boi.E, &boi.Edy)
+		edaysum(Simc, ttmm, boi.Cmp.Control, boi.Ph, &boi.Phdy)
 
 		// 月集計
 		svmonsum(Mon, Day, ttmm, boi.Cmp.Control, boi.Tin, &boi.mTidy, Nday, SimDayend)
-		qmonsum(Mon, Day, ttmm, boi.Cmp.Control, boi.Q, &boi.mQdy, Nday, SimDayend)
-		emonsum(Mon, Day, ttmm, boi.Cmp.Control, boi.E, &boi.mEdy, Nday, SimDayend)
-		emonsum(Mon, Day, ttmm, boi.Cmp.Control, boi.Ph, &boi.mPhdy, Nday, SimDayend)
+		qmonsum(Simc, Mon, Day, ttmm, boi.Cmp.Control, boi.Q, &boi.mQdy, Nday, SimDayend)
+		emonsum(Simc, Mon, Day, ttmm, boi.Cmp.Control, boi.E, &boi.mEdy, Nday, SimDayend)
+		emonsum(Simc, Mon, Day, ttmm, boi.Cmp.Control, boi.Ph, &boi.mPhdy, Nday, SimDayend)
 
 		// 月・時刻のクロス集計
 		emtsum(Mon, Day, ttmm, boi.Cmp.Control, boi.E, &boi.MtEdy[Mo][tt])
@@ -666,7 +666,7 @@ func boimonprt(fo io.Writer, id int, Boi []*BOI) {
 	}
 }
 
-func boimtprt(fo io.Writer, id int, Boi []*BOI, Mo int, tt int) {
+func boimtprt(Simc *SIMCONTL, fo io.Writer, id int, Boi []*BOI, Mo int, tt int) {
 	switch id {
 	case 0:
 		if len(Boi) > 0 {
@@ -682,7 +682,7 @@ func boimtprt(fo io.Writer, id int, Boi []*BOI, Mo int, tt int) {
 	default:
 		for _, boi := range Boi {
 			fmt.Fprintf(fo, " %.2f %.2f\n",
-				boi.MtEdy[Mo-1][tt-1].D*simRuntimeState.CffKWh, boi.MtPhdy[Mo-1][tt-1].D*simRuntimeState.CffKWh)
+				boi.MtEdy[Mo-1][tt-1].D*Simc.CffKWh, boi.MtPhdy[Mo-1][tt-1].D*Simc.CffKWh)
 		}
 	}
 }

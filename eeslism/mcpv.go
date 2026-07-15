@@ -243,7 +243,7 @@ func PVmonint(PV []*PV) {
 	}
 }
 
-func PVday(Mon int, Day int, ttmm int, PV []*PV, Nday int, SimDayend int) {
+func PVday(Simc *SIMCONTL, Mon int, Day int, ttmm int, PV []*PV, Nday int, SimDayend int) {
 	Mo := Mon - 1
 	tt := ConvertHour(ttmm)
 
@@ -256,7 +256,7 @@ func PVday(Mon int, Day int, ttmm int, PV []*PV, Nday int, SimDayend int) {
 		}
 
 		// 日間集計
-		qdaysum(int64(ttmm), sw, PV[i].Power, &PV[i].Edy)
+		qdaysum(Simc, int64(ttmm), sw, PV[i].Power, &PV[i].Edy)
 
 		if *PV[i].I > 0.0 {
 			sw = ON_SW
@@ -264,14 +264,14 @@ func PVday(Mon int, Day int, ttmm int, PV []*PV, Nday int, SimDayend int) {
 			sw = OFF_SW
 		}
 		// 時間集計
-		edaysum(ttmm, sw, *PV[i].I, &PV[i].Soldy)
+		edaysum(Simc, ttmm, sw, *PV[i].I, &PV[i].Soldy)
 
 		// 月間集計
 		sw = OFF_SW
 		if PV[i].Power > 0.0 {
 			sw = ON_SW
 		}
-		qmonsum(Mon, Day, ttmm, sw, PV[i].Power, &PV[i].mEdy, Nday, SimDayend)
+		qmonsum(Simc, Mon, Day, ttmm, sw, PV[i].Power, &PV[i].mEdy, Nday, SimDayend)
 
 		if *PV[i].I > 0.0 {
 			sw = ON_SW
@@ -279,7 +279,7 @@ func PVday(Mon int, Day int, ttmm int, PV []*PV, Nday int, SimDayend int) {
 			sw = OFF_SW
 		}
 		// 時間集計
-		emonsum(Mon, Day, ttmm, sw, *PV[i].I, &PV[i].mSoldy, Nday, SimDayend)
+		emonsum(Simc, Mon, Day, ttmm, sw, *PV[i].I, &PV[i].mSoldy, Nday, SimDayend)
 
 		// 月・時刻のクロス集計
 		emtsum(Mon, Day, ttmm, sw, PV[i].Power, &PV[i].mtEdy[Mo][tt])
@@ -338,7 +338,7 @@ func PVmonprt(fo io.Writer, id int, PV []*PV) {
 	}
 }
 
-func PVmtprt(fo io.Writer, id int, PV []*PV, Mo int, tt int) {
+func PVmtprt(Simc *SIMCONTL, fo io.Writer, id int, PV []*PV, Mo int, tt int) {
 	switch id {
 	case 0:
 		if len(PV) > 0 {
@@ -353,7 +353,7 @@ func PVmtprt(fo io.Writer, id int, PV []*PV, Mo int, tt int) {
 		}
 	default:
 		for i := range PV {
-			fmt.Fprintf(fo, " %.2f\n", PV[i].mtEdy[Mo-1][tt-1].D*simRuntimeState.CffKWh)
+			fmt.Fprintf(fo, " %.2f\n", PV[i].mtEdy[Mo-1][tt-1].D*Simc.CffKWh)
 		}
 	}
 }

@@ -345,19 +345,19 @@ hexday (Heat Exchanger Daily and Monthly Data Aggregation)
 この関数は、熱交換器の運転状況と熱交換量を多角的に分析し、
 熱回収システムの運用改善や省エネルギー対策の効果評価を行うための重要なデータ集計機能を提供します。
 */
-func hexday(Mon, Day, ttmm int, Hex []*HEX, Nday, SimDayend int) {
+func hexday(Simc *SIMCONTL, Mon, Day, ttmm int, Hex []*HEX, Nday, SimDayend int) {
 	for _, hex := range Hex {
 		// 日集計
 		svdaysum(int64(ttmm), hex.Cmp.Control, hex.Tcin, &hex.Tcidy)
 		svdaysum(int64(ttmm), hex.Cmp.Control, hex.Thin, &hex.Thidy)
-		qdaysum(int64(ttmm), hex.Cmp.Control, hex.Qci, &hex.Qcidy)
-		qdaysum(int64(ttmm), hex.Cmp.Control, hex.Qhi, &hex.Qhidy)
+		qdaysum(Simc, int64(ttmm), hex.Cmp.Control, hex.Qci, &hex.Qcidy)
+		qdaysum(Simc, int64(ttmm), hex.Cmp.Control, hex.Qhi, &hex.Qhidy)
 
 		// 月集計
 		svmonsum(Mon, Day, ttmm, hex.Cmp.Control, hex.Tcin, &hex.MTcidy, Nday, SimDayend)
 		svmonsum(Mon, Day, ttmm, hex.Cmp.Control, hex.Thin, &hex.MThidy, Nday, SimDayend)
-		qmonsum(Mon, Day, ttmm, hex.Cmp.Control, hex.Qci, &hex.MQcidy, Nday, SimDayend)
-		qmonsum(Mon, Day, ttmm, hex.Cmp.Control, hex.Qhi, &hex.MQhidy, Nday, SimDayend)
+		qmonsum(Simc, Mon, Day, ttmm, hex.Cmp.Control, hex.Qci, &hex.MQcidy, Nday, SimDayend)
+		qmonsum(Simc, Mon, Day, ttmm, hex.Cmp.Control, hex.Qhi, &hex.MQhidy, Nday, SimDayend)
 	}
 }
 

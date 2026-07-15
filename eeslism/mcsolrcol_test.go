@@ -491,9 +491,9 @@ func createTestCOLL() *COLL {
 				},
 			},
 		},
-		Tin: 40.0,  // Inlet temperature
-		Te:  80.0,  // Equivalent temperature
-		Tcb: 75.0,  // Collector plate temperature
+		Tin: 40.0,   // Inlet temperature
+		Te:  80.0,   // Equivalent temperature
+		Tcb: 75.0,   // Collector plate temperature
 		Q:   3000.0, // Heat collection [W]
 		Sol: 8000.0, // Solar radiation [W]
 	}
@@ -681,6 +681,7 @@ func TestCollmonint(t *testing.T) {
 
 // TestCollday tests the collday aggregation function
 func TestCollday(t *testing.T) {
+	Simc := NewSIMCONTL()
 	t.Run("DailyAggregation", func(t *testing.T) {
 		coll := createTestCOLL()
 		coll.Cmp.Control = ON_SW
@@ -694,7 +695,7 @@ func TestCollday(t *testing.T) {
 		// Simulate aggregation at several time steps
 		times := []int{900, 1000, 1100, 1200}
 		for _, ttmm := range times {
-			collday(7, 15, ttmm, colls, 31, 365)
+			collday(Simc, 7, 15, ttmm, colls, 31, 365)
 		}
 
 		// Verify daily aggregation was performed
@@ -718,7 +719,7 @@ func TestCollday(t *testing.T) {
 		colls := []*COLL{coll}
 
 		colldyint(colls)
-		collday(7, 15, 1200, colls, 31, 365)
+		collday(Simc, 7, 15, 1200, colls, 31, 365)
 
 		// Solar should not be aggregated when Sol = 0
 		if coll.Soldy.Hrs != 0 {
@@ -735,7 +736,7 @@ func TestCollday(t *testing.T) {
 		colls := []*COLL{coll}
 
 		colldyint(colls)
-		collday(7, 15, 1200, colls, 31, 365)
+		collday(Simc, 7, 15, 1200, colls, 31, 365)
 
 		// Temperature and heat should not be aggregated when OFF
 		if coll.Tidy.Hrs != 0 {
@@ -748,6 +749,6 @@ func TestCollday(t *testing.T) {
 	})
 
 	t.Run("EmptyList", func(t *testing.T) {
-		collday(7, 15, 1200, []*COLL{}, 31, 365)
+		collday(Simc, 7, 15, 1200, []*COLL{}, 31, 365)
 	})
 }

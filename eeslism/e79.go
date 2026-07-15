@@ -409,7 +409,7 @@ func Entry(InFile string, efl_path string) error {
 
 	simRuntimeState.DTM = float64(Simc.DTm)
 	dminute = int(float64(Simc.DTm) / 60.0)
-	simRuntimeState.CffKWh = simRuntimeState.DTM / 3600.0 / 1000.0
+	Simc.CffKWh = simRuntimeState.DTM / 3600.0 / 1000.0
 
 	for rm := range Rmvls.Room {
 		Rm := Rmvls.Room[rm]

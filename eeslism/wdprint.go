@@ -47,7 +47,7 @@ func Wdtsum(Mon int, Day int, Nday int, ttmm int, Wd *WDAT, Exs []*EXSF,
 
 	// 日集計の初期化
 	if Nday != wdtsumState.oldday {
-		wdtsumState.cffWh = simRuntimeState.CffKWh * 1000.0
+		wdtsumState.cffWh = Simc.CffKWh * 1000.0
 		wdtsumState.hrs = 0
 		Wdd.T = 0.0
 		Wdd.X = 0.0
@@ -65,7 +65,7 @@ func Wdtsum(Mon int, Day int, Nday int, ttmm int, Wd *WDAT, Exs []*EXSF,
 
 	// 月集計の初期化
 	if Mon != wdtsumState.oldMon {
-		wdtsumState.cffWh = simRuntimeState.CffKWh * 1000.0
+		wdtsumState.cffWh = Simc.CffKWh * 1000.0
 		wdtsumState.hrsm = 0
 		Wdm.T = 0.0
 		Wdm.X = 0.0

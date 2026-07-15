@@ -460,6 +460,7 @@ func TestHexprint(t *testing.T) {
 
 // TestHexday tests the daily aggregation function
 func TestHexday(t *testing.T) {
+	Simc := NewSIMCONTL()
 	t.Run("DailyAggregation", func(t *testing.T) {
 		hex := createBasicHEX()
 		hex.Tcin = 10.0
@@ -478,7 +479,7 @@ func TestHexday(t *testing.T) {
 			hex.Thin = 45.0 + float64(ttmm)/500.0
 			hex.Qci = 4000.0 + float64(ttmm)
 			hex.Qhi = -4000.0 - float64(ttmm)
-			hexday(1, 1, ttmm, hexs, 1, 365)
+			hexday(Simc, 1, 1, ttmm, hexs, 1, 365)
 		}
 
 		// Verify aggregation results
@@ -504,7 +505,7 @@ func TestHexday(t *testing.T) {
 		hexmonint(hexs)
 
 		// Simulate end of day
-		hexday(1, 1, 2400, hexs, 1, 365)
+		hexday(Simc, 1, 1, 2400, hexs, 1, 365)
 
 		t.Log("Monthly aggregation test completed")
 	})
@@ -513,7 +514,7 @@ func TestHexday(t *testing.T) {
 		var hexs []*HEX
 
 		// Should not panic with empty list
-		hexday(1, 1, 100, hexs, 1, 365)
+		hexday(Simc, 1, 1, 100, hexs, 1, 365)
 	})
 }
 

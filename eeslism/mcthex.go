@@ -613,7 +613,7 @@ Thexday (Total Heat Exchanger Daily and Monthly Data Aggregation)
 この関数は、全熱交換器の運転状況と熱湿気交換量を多角的に分析し、
 換気システムの運用改善や省エネルギー対策の効果評価を行うための重要なデータ集計機能を提供します。
 */
-func Thexday(Mon, Day, ttmm int, Thex []*THEX, Nday, SimDayend int) {
+func Thexday(Simc *SIMCONTL, Mon, Day, ttmm int, Thex []*THEX, Nday, SimDayend int) {
 	for _, thex := range Thex {
 		// 日集計
 		svdaysum(int64(ttmm), thex.Cmp.Control, thex.Tein, &thex.Teidy)
@@ -626,13 +626,13 @@ func Thexday(Mon, Day, ttmm int, Thex []*THEX, Nday, SimDayend int) {
 		svdaysum(int64(ttmm), thex.Cmp.Control, thex.Xoin, &thex.Xoidy)
 		svdaysum(int64(ttmm), thex.Cmp.Control, thex.Xoout, &thex.Xoody)
 
-		qdaysum(int64(ttmm), thex.Cmp.Control, thex.Qes, &thex.Qdyes)
-		qdaysum(int64(ttmm), thex.Cmp.Control, thex.Qel, &thex.Qdyel)
-		qdaysum(int64(ttmm), thex.Cmp.Control, thex.Qet, &thex.Qdyet)
+		qdaysum(Simc, int64(ttmm), thex.Cmp.Control, thex.Qes, &thex.Qdyes)
+		qdaysum(Simc, int64(ttmm), thex.Cmp.Control, thex.Qel, &thex.Qdyel)
+		qdaysum(Simc, int64(ttmm), thex.Cmp.Control, thex.Qet, &thex.Qdyet)
 
-		qdaysum(int64(ttmm), thex.Cmp.Control, thex.Qos, &thex.Qdyos)
-		qdaysum(int64(ttmm), thex.Cmp.Control, thex.Qol, &thex.Qdyol)
-		qdaysum(int64(ttmm), thex.Cmp.Control, thex.Qot, &thex.Qdyot)
+		qdaysum(Simc, int64(ttmm), thex.Cmp.Control, thex.Qos, &thex.Qdyos)
+		qdaysum(Simc, int64(ttmm), thex.Cmp.Control, thex.Qol, &thex.Qdyol)
+		qdaysum(Simc, int64(ttmm), thex.Cmp.Control, thex.Qot, &thex.Qdyot)
 
 		// 月集計
 		svmonsum(Mon, Day, ttmm, thex.Cmp.Control, thex.Tein, &thex.MTeidy, Nday, SimDayend)
@@ -645,13 +645,13 @@ func Thexday(Mon, Day, ttmm int, Thex []*THEX, Nday, SimDayend int) {
 		svmonsum(Mon, Day, ttmm, thex.Cmp.Control, thex.Xoin, &thex.MXoidy, Nday, SimDayend)
 		svmonsum(Mon, Day, ttmm, thex.Cmp.Control, thex.Xoout, &thex.MXoody, Nday, SimDayend)
 
-		qmonsum(Mon, Day, ttmm, thex.Cmp.Control, thex.Qes, &thex.MQdyes, Nday, SimDayend)
-		qmonsum(Mon, Day, ttmm, thex.Cmp.Control, thex.Qel, &thex.MQdyel, Nday, SimDayend)
-		qmonsum(Mon, Day, ttmm, thex.Cmp.Control, thex.Qet, &thex.MQdyet, Nday, SimDayend)
+		qmonsum(Simc, Mon, Day, ttmm, thex.Cmp.Control, thex.Qes, &thex.MQdyes, Nday, SimDayend)
+		qmonsum(Simc, Mon, Day, ttmm, thex.Cmp.Control, thex.Qel, &thex.MQdyel, Nday, SimDayend)
+		qmonsum(Simc, Mon, Day, ttmm, thex.Cmp.Control, thex.Qet, &thex.MQdyet, Nday, SimDayend)
 
-		qmonsum(Mon, Day, ttmm, thex.Cmp.Control, thex.Qos, &thex.MQdyos, Nday, SimDayend)
-		qmonsum(Mon, Day, ttmm, thex.Cmp.Control, thex.Qol, &thex.MQdyol, Nday, SimDayend)
-		qmonsum(Mon, Day, ttmm, thex.Cmp.Control, thex.Qot, &thex.MQdyot, Nday, SimDayend)
+		qmonsum(Simc, Mon, Day, ttmm, thex.Cmp.Control, thex.Qos, &thex.MQdyos, Nday, SimDayend)
+		qmonsum(Simc, Mon, Day, ttmm, thex.Cmp.Control, thex.Qol, &thex.MQdyol, Nday, SimDayend)
+		qmonsum(Simc, Mon, Day, ttmm, thex.Cmp.Control, thex.Qot, &thex.MQdyot, Nday, SimDayend)
 	}
 }
 

@@ -75,15 +75,14 @@ var (
 )
 
 // simRuntimeStateT はシミュレーション制御・デバッグ用のグローバル状態をまとめた構造体。
-// 元は個別のパッケージ変数（DTM, Cff_kWh, VAVCountMAX, Fbmlist, DEBUG, dayprn, SETprint）。
+// 元は個別のパッケージ変数（DTM, Cff_kWh, VAVCountMAX, DEBUG, dayprn）。
+// Fbmlist・SETprint は SIMCONTL(Simc) 側へ移設済み。
 type simRuntimeStateT struct {
 	DTM         float64 // 時間ステップの長さ [秒]
 	CffKWh      float64 // エネルギー単位変換係数（J→kWh）
-	Fbmlist     string  // 壁材料リストファイル名 ref: wbmlist.md
 	Debug       bool    // デバッグモード
 	Dayprn      bool    // 日ごとの詳細出力
 	VAVCountMAX int     // VAV収束計算の最大反復回数（C版 VAV_Count_MAX 相当、未移植のため常に0）
-	SETprint    bool    // SET(体感温度)を出力する場合は true
 }
 
 var simRuntimeState simRuntimeStateT
@@ -113,12 +112,6 @@ func ResetGlobalState() {
 		Ferr.Close()
 	}
 	Ferr = os.Stderr
-
-	// 地点・太陽定数キャッシュ
-	locState = locStateT{}
-
-	// 乱数生成器（C版と同じ seed=1 の初期状態に戻す）
-	cRand = newGlibcRand()
 
 	// 印刷・日集計状態変数
 	resetPrintStates()

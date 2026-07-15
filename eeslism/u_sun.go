@@ -41,15 +41,15 @@ Sunint (Sun Initialization)
 パッシブソーラー設計や日射遮蔽計画、
 そして再生可能エネルギーシステムの導入検討を行うための基礎的な役割を果たします。
 */
-func Sunint() {
+func Sunint(Simc *SIMCONTL) {
 	var Rd float64 = math.Pi / 180.0
-	locState.Slat = mathSin(locState.Lat * Rd)
-	locState.Clat = mathCos(locState.Lat * Rd)
-	locState.Tlat = mathTan(locState.Lat * Rd)
+	Simc.LocState.Slat = mathSin(Simc.LocState.Lat * Rd)
+	Simc.LocState.Clat = mathCos(Simc.LocState.Lat * Rd)
+	Simc.LocState.Tlat = mathTan(Simc.LocState.Lat * Rd)
 	if UNIT == "SI" {
-		locState.Isc = 1370.0
+		Simc.LocState.Isc = 1370.0
 	} else {
-		locState.Isc = 1178.0
+		Simc.LocState.Isc = 1178.0
 	}
 }
 
@@ -144,8 +144,8 @@ FNSro (Function for Extraterrestrial Solar Radiation)
 パッシブソーラー設計、日射遮蔽計画、
 そして太陽光発電システムの発電量予測を行うための基礎的な役割を果たします。
 */
-func FNSro(N int) float64 {
-	return locState.Isc * (1.0 + 0.033*mathCos(2.0*math.Pi*float64(N)/365.0))
+func FNSro(Simc *SIMCONTL, N int) float64 {
+	return Simc.LocState.Isc * (1.0 + 0.033*mathCos(2.0*math.Pi*float64(N)/365.0))
 }
 
 /*
@@ -231,9 +231,9 @@ FNTtd (Function for Day Length)
 パッシブソーラー設計、日射遮蔽計画、
 そして日影計算を行うための基礎的な役割を果たします。
 */
-func FNTtd(Decl float64) float64 {
+func FNTtd(Simc *SIMCONTL, Decl float64) float64 {
 	var Cws, Ttd float64
-	Cws = -locState.Tlat * mathTan(Decl)
+	Cws = -Simc.LocState.Tlat * mathTan(Decl)
 	if 1.0 > Cws && Cws > -1.0 {
 		Ttd = 7.6394 * mathAcos(Cws)
 	} else {
@@ -290,8 +290,8 @@ func Solpos(Simc *SIMCONTL, Ttas float64, Decl float64) (Sh float64, Sw float64,
 
 	if Ttas < Simc.SolposState.Ttprev {
 		Simc.SolposState.Sdecl = mathSin(Decl)
-		Simc.SolposState.Sld = locState.Slat * Simc.SolposState.Sdecl
-		Simc.SolposState.Cld = locState.Clat * mathCos(Decl)
+		Simc.SolposState.Sld = Simc.LocState.Slat * Simc.SolposState.Sdecl
+		Simc.SolposState.Cld = Simc.LocState.Clat * mathCos(Decl)
 	}
 
 	W = (Ttas - 12.0) * 0.2618
@@ -300,7 +300,7 @@ func Solpos(Simc *SIMCONTL, Ttas float64, Decl float64) (Sh float64, Sw float64,
 
 	if Sh > 0.0 {
 		Ch = mathSqrt(1.0 - Sh*Sh)
-		Ca = (Sh*locState.Slat - Simc.SolposState.Sdecl) / (Ch * locState.Clat)
+		Ca = (Sh*Simc.LocState.Slat - Simc.SolposState.Sdecl) / (Ch * Simc.LocState.Clat)
 		var fW0 float64
 		if W > 0.0 {
 			fW0 = 1.0

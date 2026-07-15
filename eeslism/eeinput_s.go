@@ -745,10 +745,10 @@ func Eeinput(Ipath string, efl_path string, bdata, week, schtba, schnma string, 
 			PCMdata(section, Ipath, &Rmvls.PCM, &Rmvls.Pcmiterate)
 
 		case "WALL":
-			if simRuntimeState.Fbmlist == "" {
+			if Simc.Fbmlist == "" {
 				File = "wbmlist.efl"
 			} else {
-				File = simRuntimeState.Fbmlist
+				File = Simc.Fbmlist
 			}
 
 			var fullpath string

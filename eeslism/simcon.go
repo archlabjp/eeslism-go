@@ -160,6 +160,11 @@ type SIMCONTL struct {
 	RefadataState   refadataStateT   // Refadata の状態
 	IntgtsupState   intgtsupStateT   // Intgtsup の状態
 	GtsupwState     gtsupwStateT     // gtsupw の状態
+	LocState        locStateT        // 緯度経度キャッシュ(旧locState)
+	CRand           *glibcRand       // glibc互換乱数生成器(旧cRand)
+	Fbmlist         string           // 部材リスト出力対象(旧simRuntimeState.Fbmlist)
+	SETprint        bool             // SET*出力フラグ(旧simRuntimeState.SETprint、死コード常にfalse)
+	CffKWh          float64          // J→kWh変換係数(旧simRuntimeState.CffKWh)
 }
 
 // 出力ファイルの設定情報

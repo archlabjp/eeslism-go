@@ -115,7 +115,7 @@ func processLine(line string) string {
 //   (2) %sから始まる論理行のみを収録したテキスト -> schtba.ewk
 //   (3) %snから始まる論理行のみを収録したテキスト -> schenma.ewk
 //   (4) WEEKデータセット -> week.ewk
-func Eespre(bdata0 string, Ipath string, key *int) (string, string, string, string) {
+func Eespre(Simc *SIMCONTL, bdata0 string, Ipath string, key *int) (string, string, string, string) {
 	fi := strings.NewReader(bdata0) //bdata0.ewk 相当
 
 	syspth := 0
@@ -198,7 +198,7 @@ func Eespre(bdata0 string, Ipath string, key *int) (string, string, string, stri
 				fmt.Fscanf(fi, "%*s")
 			}
 
-			simRuntimeState.Fbmlist = s[8:]
+			Simc.Fbmlist = s[8:]
 		} else if s == "WEEK" {
 			*key = 1
 			line := tokens.GetLogicalLine()

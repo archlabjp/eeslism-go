@@ -151,7 +151,6 @@ func Entry(InFile string, efl_path string) error {
 	Exsf.EarthSrfFlg = false
 	Exsf.Exs = nil
 	Soldy = nil
-	simRuntimeState.Fbmlist = ""
 
 	Rmvls = NewRMVLS()
 	Simc = NewSIMCONTL()
@@ -180,7 +179,7 @@ func Entry(InFile string, efl_path string) error {
 
 	// スケジュ－ルデ－タの作成
 	EWKFile := strings.TrimSuffix(s, filepath.Ext(s))
-	bdata, schtba, schnma, week := Eespre(bdata0, EWKFile, &key) //key=`WEEK`が含まれているかどうか
+	bdata, schtba, schnma, week := Eespre(Simc, bdata0, EWKFile, &key) //key=`WEEK`が含まれているかどうか
 
 	Simc.File = InFile
 	Simc.Loc = Loc
@@ -343,7 +342,7 @@ func Entry(InFile string, efl_path string) error {
 		// 20170426 higuchi add 条件追加　形態係数を計算しないパターンを組み込んだ
 		if monten > 0 {
 			//---LPから見た天空に対する形態係数faia算出------
-			FFACTOR_LP(monten, lp, mp)
+			FFACTOR_LP(Simc, monten, lp, mp)
 		}
 
 		// 各MP面に方位、日射吸収率等を壁体情報から取得
@@ -597,8 +596,8 @@ func Entry(InFile string, efl_path string) error {
 				if len(BDP) != 0 && monten > 0 {
 					if nday == Simc.Daystartx {
 						fmt.Printf("form_factor calcuration start (monten=%d, lpn=%d, mpn=%d)\n", monten, lpn, mpn)
-						GR_MONTE_CARLO(mp, mpn, lp, lpn, monten, day)
-						MONTE_CARLO(mpn, lpn, monten, mp, lp, gp, gpn, day, Simc.Daystartx)
+						GR_MONTE_CARLO(Simc, mp, mpn, lp, lpn, monten, day)
+						MONTE_CARLO(Simc, mpn, lpn, monten, mp, lp, gp, gpn, day, Simc.Daystartx)
 						ffactor_printf(fp4, mpn, lpn, mp, lp, Daytm.Mon, Daytm.Day)
 						fmt.Printf("form_factor calcuration end\n")
 					} else {
@@ -609,8 +608,8 @@ func Entry(InFile string, efl_path string) error {
 							}
 							if lp[i].shad[day] != lp[i].shad[k] {
 								fmt.Printf("form_factor calcuration start:shad[%d]=%f,shad[%d]=%f\n", nday, lp[i].shad[day], k, lp[i].shad[k])
-								GR_MONTE_CARLO(mp, mpn, lp, lpn, monten, day)
-								MONTE_CARLO(mpn, lpn, monten, mp, lp, gp, gpn, day, Simc.Daystartx)
+								GR_MONTE_CARLO(Simc, mp, mpn, lp, lpn, monten, day)
+								MONTE_CARLO(Simc, mpn, lpn, monten, mp, lp, gp, gpn, day, Simc.Daystartx)
 								ffactor_printf(fp4, mpn, lpn, mp, lp, Daytm.Mon, Daytm.Day)
 								fmt.Printf("form_factor calcuration end\n")
 								break

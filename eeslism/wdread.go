@@ -74,8 +74,6 @@ type locStateT struct {
 	Isc  float64 // 太陽定数
 }
 
-var locState locStateT
-
 type weatherdtStateT struct {
 	ptt    int
 	nc     int
@@ -143,10 +141,10 @@ func Weatherdt(Simc *SIMCONTL, Daytm *DAYTM, Loc *LOCAT, Wd *WDAT, Exs []*EXSF, 
 		}
 
 		if weatherdtState.nc == 0 {
-			locState.Lat = Loc.Lat
-			locState.Lon = Loc.Lon
-			locState.Ls = Loc.Ls
-			Sunint()
+			Simc.LocState.Lat = Loc.Lat
+			Simc.LocState.Lon = Loc.Lon
+			Simc.LocState.Ls = Loc.Ls
+			Sunint(Simc)
 			Psyint()
 			if Simc.Wdtype == 'H' {
 				gtsupw(Simc, Simc.Ftsupw, Loc.Name, &(Loc.Daymxert), &(Loc.Tgrav), &(Loc.DTgr), &Loc.Twsup)
@@ -174,7 +172,7 @@ func Weatherdt(Simc *SIMCONTL, Daytm *DAYTM, Loc *LOCAT, Wd *WDAT, Exs []*EXSF, 
 	Exsfter(Daytm.DayOfYear, Loc.Daymxert, Loc.Tgrav, Loc.DTgr, Exs, Wd, tt)
 	weatherdtState.timedg = float64(Daytm.Tt) + math.Mod(float64(Daytm.Ttmm), 100.0)/60.0
 
-	weatherdtState.tas = FNTtas(weatherdtState.timedg, weatherdtState.E, locState.Lon, locState.Ls)
+	weatherdtState.tas = FNTtas(weatherdtState.timedg, weatherdtState.E, Simc.LocState.Lon, Simc.LocState.Ls)
 	Wd.Sh, Wd.Sw, Wd.Ss, Wd.Solh, Wd.SolA = Solpos(Simc, weatherdtState.tas, weatherdtState.decl)
 
 	if Simc.Wdtype == 'H' {
@@ -653,7 +651,7 @@ func EarthSrfTempInit(Simc *SIMCONTL, Loc *LOCAT, Wd *WDAT) {
 			for tt = 1; tt <= 24; tt++ {
 				matinit(T, 20)
 
-				tas = FNTtas(float64(tt), E, locState.Lon, locState.Ls)
+				tas = FNTtas(float64(tt), E, Simc.LocState.Lon, Simc.LocState.Ls)
 				var Sh float64
 				Sh, _, _, Wd.Solh, Wd.Solh = Solpos(Simc, tas, decl)
 				dt2wdata(Wd, tt, dt)

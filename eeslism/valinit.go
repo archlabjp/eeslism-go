@@ -106,6 +106,11 @@ func NewSIMCONTL() *SIMCONTL {
 	S.RefadataState = refadataStateT{}
 	S.IntgtsupState = intgtsupStateT{}
 	S.GtsupwState = gtsupwStateT{}
+	S.LocState = locStateT{}
+	S.CRand = newGlibcRand()
+	S.Fbmlist = ""
+	S.SETprint = false
+	S.CffKWh = 0
 
 	return S
 }

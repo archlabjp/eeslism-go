@@ -955,7 +955,7 @@ func Entry(InFile string, efl_path string) error {
 				Hccene(Eqsys.Hcc)
 
 				// 風量の計算
-				VAVene(Eqsys.Vav, &VAVreset)
+				VAVene(Simc, Eqsys.Vav, &VAVreset)
 				Valvene(Simc, Eqsys.Valv, &Valvreset)
 
 				if VAVreset == 0 && Valvreset == 0 {

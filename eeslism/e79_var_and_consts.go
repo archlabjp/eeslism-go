@@ -74,15 +74,6 @@ var (
 	Ferr = os.Stderr // Assuming you want to write errors to standard error
 )
 
-// simRuntimeStateT はシミュレーション制御・デバッグ用のグローバル状態をまとめた構造体。
-// 元は個別のパッケージ変数（DTM, Cff_kWh, VAVCountMAX, DEBUG, dayprn）。
-// Fbmlist・SETprint・CffKWh・DTM(→DTm)・Debug・Dayprn(→DayprnNow) は SIMCONTL(Simc) 側へ移設済み。
-type simRuntimeStateT struct {
-	VAVCountMAX int // VAV収束計算の最大反復回数（C版 VAV_Count_MAX 相当、未移植のため常に0）
-}
-
-var simRuntimeState simRuntimeStateT
-
 // 月の末日かどうかをチェックする
 func IsEndDay(Mon, Day, Dayend, SimDayend int) bool {
 	Nde := []int{31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31}
@@ -100,9 +91,6 @@ func IsEndDay(Mon, Day, Dayend, SimDayend int) bool {
 // ResetGlobalState はグローバル変数を初期状態にリセットします。
 // テスト間での状態分離を確保するためにテストで使用されます。
 func ResetGlobalState() {
-	// シミュレーション制御・デバッグ状態
-	simRuntimeState = simRuntimeStateT{}
-
 	// ログファイルハンドル: 開いていれば閉じて標準エラーに戻す
 	if Ferr != nil && Ferr != os.Stderr {
 		Ferr.Close()

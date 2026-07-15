@@ -160,7 +160,7 @@ func VAVcfv(vav []*VAV) {
 /* VAVコントローラ再熱部分の計算 */
 /*---- Satoh Debug VAV  2000/11/27 ----*/
 /*******************/
-func VAVene(vav []*VAV, VAVrest *int) {
+func VAVene(Simc *SIMCONTL, vav []*VAV, VAVrest *int) {
 	var rest int
 	var elo *ELOUT
 	var Tr, Go, dTset float64
@@ -186,14 +186,14 @@ func VAVene(vav []*VAV, VAVrest *int) {
 					v.G = v.Cat.Gmin
 				}
 			} else {
-				if v.Mon == 'c' && v.Count < simRuntimeState.VAVCountMAX-1 {
+				if v.Mon == 'c' && v.Count < Simc.MaxIterate-1 {
 					if v.Hcc == nil {
 						fmt.Printf("VAVene: v.Hcc is nil for VWV %s (Mon=%c, Hccname=%s)\n",
 							v.Name, v.Mon, v.Cmp.Hccname)
 						continue
 					}
 					v.Qrld = -v.Hcc.Qt
-				} else if v.Mon == 'f' && v.Count < simRuntimeState.VAVCountMAX-1 {
+				} else if v.Mon == 'f' && v.Count < Simc.MaxIterate-1 {
 					if v.Rdpnl == nil {
 						continue
 					}

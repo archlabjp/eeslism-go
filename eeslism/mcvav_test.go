@@ -250,6 +250,8 @@ func TestVAVcfv(t *testing.T) {
 
 // TestVAVene tests the VAV energy calculation function
 func TestVAVene(t *testing.T) {
+	Simc := NewSIMCONTL() // MaxIterate=5（既定）で初期化される
+
 	t.Run("BasicEnergyCalculation", func(t *testing.T) {
 		// Create VAV for energy calculation
 		vav := createEnergyTestVAV()
@@ -262,7 +264,7 @@ func TestVAVene(t *testing.T) {
 		}()
 
 		var VAVrest int
-		VAVene(vavs, &VAVrest)
+		VAVene(Simc, vavs, &VAVrest)
 
 		// Verify energy calculations
 		t.Logf("Energy calculation results - Heat: Q=%.1f", vav.Q)
@@ -283,7 +285,7 @@ func TestVAVene(t *testing.T) {
 		}()
 
 		var VAVrest int
-		VAVene(vavs, &VAVrest)
+		VAVene(Simc, vavs, &VAVrest)
 
 		// Verify cooling energy calculations
 		if vav.Q < 0 { // Cooling should be negative
@@ -305,7 +307,7 @@ func TestVAVene(t *testing.T) {
 		}()
 
 		var VAVrest int
-		VAVene(vavs, &VAVrest)
+		VAVene(Simc, vavs, &VAVrest)
 
 		// Verify heating energy calculations
 		if vav.Q > 0 { // Heating should be positive
@@ -327,7 +329,7 @@ func TestVAVene(t *testing.T) {
 		}()
 
 		var VAVrest int
-		VAVene(vavs, &VAVrest)
+		VAVene(Simc, vavs, &VAVrest)
 
 		// Verify reheat energy calculations
 		t.Log("Reheat energy calculation verified")
@@ -347,7 +349,7 @@ func TestVAVene(t *testing.T) {
 		}()
 
 		var VAVrest int
-		VAVene(vavs, &VAVrest)
+		VAVene(Simc, vavs, &VAVrest)
 
 		// Verify variable flow energy calculations
 		t.Log("Variable flow energy calculation verified")
@@ -367,11 +369,11 @@ func TestVAVene(t *testing.T) {
 		}()
 
 		var VAVrest int
-		VAVene(vavs, &VAVrest)
+		VAVene(Simc, vavs, &VAVrest)
 
 		// Verify energy balance
 		if vav.Cmp.Control == ON_SW {
-			t.Logf("Energy balance - Heat: %.1f W, Flow: %.1f kg/s", 
+			t.Logf("Energy balance - Heat: %.1f W, Flow: %.1f kg/s",
 				vav.Q, vav.G)
 		}
 
@@ -390,7 +392,7 @@ func TestVAVene(t *testing.T) {
 		}()
 
 		var VAVrest int
-		VAVene(vavs, &VAVrest)
+		VAVene(Simc, vavs, &VAVrest)
 
 		// Verify all energy values are zero when OFF
 		if vav.Q == 0.0 && vav.G == 0.0 {
@@ -401,8 +403,107 @@ func TestVAVene(t *testing.T) {
 	})
 }
 
+// TestVAVene_ReheatBranch は VWV(温水コイル)再熱制御分岐(Mon='c')を検証する。
+//
+// この分岐は VAVene 内の条件 `v.Count < Simc.MaxIterate-1` が真のときのみ実行される。
+// 従来 VAV収束回数の上限(C版 VAV_Count_MAX 相当)が未移植で常に 0 だったため条件は
+// `v.Count < -1` となり恒偽で、この再熱分岐は一度も実行されず水量が Gmin 固定になっていた。
+// 本テストは Simc.MaxIterate(=5) を渡すことで分岐が正しく実行されることをロックする。
+func TestVAVene_ReheatBranch(t *testing.T) {
+	// 期待値の根拠(VAVene mcvav.go:189-195):
+	//   条件 `v.Mon == 'c' && v.Count < Simc.MaxIterate-1` が真 →  v.Qrld = -v.Hcc.Qt
+	//   直後(mcvav.go:208): v.Q = v.Qrld
+	// Hcc.Qt = 2000.0 なので v.Qrld == v.Q == -2000.0 になるはず。
+	const hccQt = 2000.0
+
+	t.Run("BranchExecuted_MaxIterate5", func(t *testing.T) {
+		// MaxIterate=5 → v.Count(0) < 4 で条件成立、再熱分岐が実行される。
+		Simc := NewSIMCONTL() // MaxIterate=5
+		vav := createReheatBranchVAV(hccQt)
+		vavs := []*VAV{vav}
+
+		var VAVrest int
+		VAVene(Simc, vavs, &VAVrest)
+
+		// 再熱分岐が実行され Qrld がコイル実熱量 -Hcc.Qt から更新されること
+		if vav.Qrld != -hccQt {
+			t.Errorf("Qrld = %.1f, want %.1f (=-Hcc.Qt, 再熱分岐が実行されていない)", vav.Qrld, -hccQt)
+		}
+		if vav.Q != -hccQt {
+			t.Errorf("Q = %.1f, want %.1f (v.Q = v.Qrld)", vav.Q, -hccQt)
+		}
+		// FNVWVG により水量が計算され、初期値(Go=0)から変化するため未収束フラグが立つ
+		if VAVrest != 1 {
+			t.Errorf("VAVrest = %d, want 1 (水量が変化したので未収束)", VAVrest)
+		}
+	})
+
+	t.Run("BranchSkipped_MaxIterate1_BugBehavior", func(t *testing.T) {
+		// MaxIterate=1 → v.Count(0) < 0 で条件不成立、再熱分岐はスキップされる。
+		// これは修正前バグ(VAVCountMAX 常に 0 で条件恒偽)に相当する挙動をロックする。
+		Simc := NewSIMCONTL()
+		Simc.MaxIterate = 1
+		vav := createReheatBranchVAV(hccQt)
+		vavs := []*VAV{vav}
+
+		var VAVrest int
+		VAVene(Simc, vavs, &VAVrest)
+
+		// 分岐がスキップされ Qrld は初期値 0 のまま(コイル熱量が反映されない)
+		if vav.Qrld != 0.0 {
+			t.Errorf("Qrld = %.1f, want 0.0 (分岐スキップ時は未更新)", vav.Qrld)
+		}
+		if vav.Q != 0.0 {
+			t.Errorf("Q = %.1f, want 0.0 (v.Q = v.Qrld = 0)", vav.Q)
+		}
+	})
+}
+
+// createReheatBranchVAV は VWV(温水コイル)再熱制御用の VAV を構成する。
+// Mon='c'(制御対象=冷温水コイル)、Cat.Type=VWV_PDT で VAVene の再熱分岐に入る。
+// hccQt はコイル供給熱量 Hcc.Qt [W]。
+func createReheatBranchVAV(hccQt float64) *VAV {
+	// elo.Elins[0] は VAVene(mcvav.go:172) の v.Tin = elo.Elins[0].Sysvin で参照される。
+	elin := &ELIN{Sysvin: 7.0} // 冷水入口温度 [℃] → FNVWVG の Twin
+	elo := &ELOUT{
+		Control: ON_SW,
+		Sysv:    12.0, // コイル出口温度 [℃]
+		G:       1.0,
+		Fluid:   WATER_FLD,
+		Coeffin: make([]float64, 1),
+		Elins:   []*ELIN{elin},
+	}
+	return &VAV{
+		Name:   "ReheatVWV",
+		Mon:    'c',        // 制御対象=冷温水コイル
+		Chmode: COOLING_SW, // 冷房モード
+		Cat: &VAVCA{
+			Name:  "ReheatVWVCA",
+			Type:  VWV_PDT, // 温水(else 分岐に入るため VAV_PDT にしない)
+			Gmax:  2.0,
+			Gmin:  0.5,
+			dTset: 5.0,
+		},
+		Hcc: &HCC{ // VWV の制御対象コイル
+			Name: "TestHCC",
+			Cat:  &HCCCA{KA: 500.0},
+			cGa:  1000.0, // 空気側熱容量流量 [W/K] → FNVWVG の Wa
+			Tain: 15.0,   // コイル空気入口温度 [℃]
+			Qt:   hccQt,  // 温水温度としての供給熱量 [W]
+		},
+		Count: 0,
+		Cmp: &COMPNT{
+			Name:    "ReheatVWVComponent",
+			Control: ON_SW,
+			Elouts:  []*ELOUT{elo},
+		},
+	}
+}
+
 // TestVAV_PhysicalValidation tests physical validation of VAV calculations
 func TestVAV_PhysicalValidation(t *testing.T) {
+	Simc := NewSIMCONTL() // MaxIterate=5（既定）で初期化される
+
 	t.Run("FlowRateValidation", func(t *testing.T) {
 		// Test flow rate validation in VAV system
 		vav := createFlowRateValidationVAV()
@@ -416,7 +517,7 @@ func TestVAV_PhysicalValidation(t *testing.T) {
 
 		VAVcfv(vavs)
 		var VAVrest int
-		VAVene(vavs, &VAVrest)
+		VAVene(Simc, vavs, &VAVrest)
 
 		// Verify flow rate ranges are physically reasonable
 		t.Log("Flow rate validation completed - variable flow rates checked")
@@ -437,7 +538,7 @@ func TestVAV_PhysicalValidation(t *testing.T) {
 
 		VAVcfv(vavs)
 		var VAVrest int
-		VAVene(vavs, &VAVrest)
+		VAVene(Simc, vavs, &VAVrest)
 
 		// Verify temperature ranges are physically reasonable
 		t.Log("Temperature validation completed - supply and room temperatures checked")
@@ -458,7 +559,7 @@ func TestVAV_PhysicalValidation(t *testing.T) {
 
 		VAVcfv(vavs)
 		var VAVrest int
-		VAVene(vavs, &VAVrest)
+		VAVene(Simc, vavs, &VAVrest)
 
 		// Verify control logic is working properly
 		t.Log("Control validation completed - VAV control logic checked")
@@ -469,6 +570,8 @@ func TestVAV_PhysicalValidation(t *testing.T) {
 
 // TestVAV_PerformanceCharacteristics tests performance characteristics
 func TestVAV_PerformanceCharacteristics(t *testing.T) {
+	Simc := NewSIMCONTL() // MaxIterate=5（既定）で初期化される
+
 	t.Run("PartLoadPerformance", func(t *testing.T) {
 		// Test part-load performance
 		vav := createPartLoadVAV()
@@ -487,12 +590,12 @@ func TestVAV_PerformanceCharacteristics(t *testing.T) {
 			if vav.Cmp != nil && len(vav.Cmp.Elouts) > 0 {
 				vav.Cmp.Elouts[0].G = factor * 2.0 // Assume 2.0 kg/s full load
 			}
-			
+
 			VAVcfv(vavs)
 			var VAVrest int
-		VAVene(vavs, &VAVrest)
-			
-			t.Logf("Load factor: %.1f, Flow: %.2f kg/s, Energy: %.1f W", 
+			VAVene(Simc, vavs, &VAVrest)
+
+			t.Logf("Load factor: %.1f, Flow: %.2f kg/s, Energy: %.1f W",
 				factor, factor*2.0, vav.Q)
 		}
 
@@ -515,8 +618,8 @@ func TestVAV_PerformanceCharacteristics(t *testing.T) {
 		for _, step := range controlSteps {
 			VAVcfv(vavs)
 			var VAVrest int
-		VAVene(vavs, &VAVrest)
-			
+			VAVene(Simc, vavs, &VAVrest)
+
 			t.Logf("Control step: %s, Energy: %.1f W", step, vav.Q)
 		}
 
@@ -550,8 +653,8 @@ func createBasicVAV() *VAV {
 		Name: "TestVAV",
 		Cat: &VAVCA{
 			Name: "TestVAVCA",
-			Gmax: 2.0,  // Max flow rate
-			Gmin: 0.5,  // Min flow rate
+			Gmax: 2.0, // Max flow rate
+			Gmin: 0.5, // Min flow rate
 		},
 		Cmp: &COMPNT{
 			Name:    "TestVAVComponent",
@@ -629,8 +732,8 @@ func createOffControlVAV() *VAV {
 func createEnergyTestVAV() *VAV {
 	vav := createBasicVAV()
 	// Set up for energy calculation with realistic values
-	vav.Tin = 24.0   // Room air temperature
-	vav.Tout = 18.0  // Supply air temperature
+	vav.Tin = 24.0  // Room air temperature
+	vav.Tout = 18.0 // Supply air temperature
 	return vav
 }
 
@@ -644,9 +747,9 @@ func createCoolingEnergyVAV() *VAV {
 func createHeatingEnergyVAV() *VAV {
 	vav := createEnergyTestVAV()
 	// Focus on heating mode
-	vav.Tin = 20.0   // Cool room air
-	vav.Tout = 35.0  // Hot supply air
-	vav.Q = 2500.0   // 2.5kW heating
+	vav.Tin = 20.0  // Cool room air
+	vav.Tout = 35.0 // Hot supply air
+	vav.Q = 2500.0  // 2.5kW heating
 	return vav
 }
 
@@ -686,8 +789,8 @@ func createFlowRateValidationVAV() *VAV {
 func createTemperatureValidationVAV() *VAV {
 	vav := createBasicVAV()
 	// Set up realistic temperature conditions
-	vav.Tin = 24.0   // 24°C room temperature
-	vav.Tout = 16.0  // 16°C supply temperature
+	vav.Tin = 24.0  // 24°C room temperature
+	vav.Tout = 16.0 // 16°C supply temperature
 	return vav
 }
 

@@ -162,11 +162,11 @@ type SIMCONTL struct {
 	GtsupwState     gtsupwStateT     // gtsupw の状態
 	LocState        locStateT        // 緯度経度キャッシュ(旧locState)
 	CRand           *glibcRand       // glibc互換乱数生成器(旧cRand)
-	Fbmlist         string           // 部材リスト出力対象(旧simRuntimeState.Fbmlist)
-	SETprint        bool             // SET*出力フラグ(旧simRuntimeState.SETprint、死コード常にfalse)
-	CffKWh          float64          // J→kWh変換係数(旧simRuntimeState.CffKWh)
-	Debug           bool             // デバッグモード(旧simRuntimeState.Debug)
-	DayprnNow       bool             // 当日が詳細出力日か(旧simRuntimeState.Dayprn、Simc.Dayprn[day]!=0のキャッシュ)
+	Fbmlist         string           // 部材リスト出力対象(旧グローバル変数Fbmlist)
+	SETprint        bool             // SET*出力フラグ(旧グローバル変数SETprint、死コード常にfalse)
+	CffKWh          float64          // J→kWh変換係数(旧グローバル変数CffKWh)
+	Debug           bool             // デバッグモード(旧グローバル変数Debug)
+	DayprnNow       bool             // 当日が詳細出力日か(旧グローバル変数Dayprn、Simc.Dayprn[day]!=0のキャッシュ)
 }
 
 // 出力ファイルの設定情報

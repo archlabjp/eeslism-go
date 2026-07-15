@@ -1047,12 +1047,12 @@ func Entry(InFile string, efl_path string) error {
 
 			if Daytm.Ddpri != 0 {
 				// 室の日集計、月集計
-				Roomday(Daytm.Mon, Daytm.Day, day, Daytm.Ttmm, Rmvls.Room, Rmvls.Rdpnl, Simc.Dayend)
+				Roomday(Simc, Daytm.Mon, Daytm.Day, day, Daytm.Ttmm, Rmvls.Room, Rmvls.Rdpnl, Simc.Dayend)
 				if Simc.Helmkey == 'y' {
-					Helmdy(day, Rmvls.Room, &Rmvls.Qetotal)
+					Helmdy(Simc, day, Rmvls.Room, &Rmvls.Qetotal)
 				}
 
-				Compoday(Daytm.Mon, Daytm.Day, day, Daytm.Ttmm, Eqsys, Simc.Dayend)
+				Compoday(Simc, Daytm.Mon, Daytm.Day, day, Daytm.Ttmm, Eqsys, Simc.Dayend)
 				/**   if (Nqrmpri > 0)  **/
 				Qrmsum(Daytm.Day, Rmvls.Room, Rmvls.Qrm, Rmvls.Trdav, Rmvls.Qrmd)
 

@@ -120,6 +120,12 @@ type SIMCONTL struct {
 	DTm        int           // 計算時間間隔 [s] (GDAT.RUN.dTime)
 	Sttmm      int           // 計算開始時刻 (GDAT.RUN.Stime)
 	MaxIterate int           // 最大収束回数 (GDAT.RUN.MaxIterate)
+
+	RoomdayState   roomdayStateT   // Roomday の日集計状態（旧パッケージ変数から移設）
+	HelmdyState    helmdyStateT    // Helmdy の日集計状態
+	CompodayState  compodayStateT  // Compoday の日集計状態
+	RmsfprintState rmsfprintStateT // Rmsfprint の出力状態
+	SolposState    solposStateT    // Solpos の太陽位置計算状態
 }
 
 // 出力ファイルの設定情報

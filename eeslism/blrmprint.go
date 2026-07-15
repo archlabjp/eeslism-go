@@ -29,11 +29,9 @@ type rmsfprintStateT struct {
 	ic int
 }
 
-var rmsfprintState = rmsfprintStateT{}
-
-func Rmsfprint(fo io.Writer, title string, Mon, Day int, time float64, Room []*ROOM, Sd []*RMSRF) {
-	if rmsfprintState.ic == 0 {
-		rmsfprintState.ic++
+func Rmsfprint(Simc *SIMCONTL, fo io.Writer, title string, Mon, Day int, time float64, Room []*ROOM, Sd []*RMSRF) {
+	if Simc.RmsfprintState.ic == 0 {
+		Simc.RmsfprintState.ic++
 
 		var n int
 		for i := range Room {

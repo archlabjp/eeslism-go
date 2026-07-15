@@ -27,8 +27,6 @@ type roomdayStateT struct {
 	oldMon int
 }
 
-var roomdayState = roomdayStateT{oldday: INAN, oldMon: INAN}
-
 type rmdyprintStateT struct {
 	id int
 }
@@ -73,12 +71,12 @@ Roomday (Room Daily and Monthly Data Aggregation)
 この関数は、室の熱的挙動とエネルギー消費量を多角的に分析し、
 快適性向上や省エネルギー対策の効果評価を行うための重要なデータ集計機能を提供します。
 */
-func Roomday(Mon int, Day int, Nday int, ttmm int, Rm []*ROOM, Rdp []*RDPNL, Simdayend int) {
+func Roomday(Simc *SIMCONTL, Mon int, Day int, Nday int, ttmm int, Rm []*ROOM, Rdp []*RDPNL, Simdayend int) {
 	Mo := Mon - 1
 	tt := ConvertHour(ttmm)
 
 	// 日集計
-	if Nday != roomdayState.oldday {
+	if Nday != Simc.RoomdayState.oldday {
 		for i := range Rm {
 			Room := Rm[i]
 
@@ -118,11 +116,11 @@ func Roomday(Mon int, Day int, Nday int, ttmm int, Rm []*ROOM, Rdp []*RDPNL, Sim
 			qdyint(&Rdpnl.PVdy)
 		}
 
-		roomdayState.oldday = Nday
+		Simc.RoomdayState.oldday = Nday
 	}
 
 	// 月集計
-	if Mon != roomdayState.oldMon {
+	if Mon != Simc.RoomdayState.oldMon {
 		//printf("リセット\n") ;
 		for i := range Rm {
 			Room := Rm[i]
@@ -163,7 +161,7 @@ func Roomday(Mon int, Day int, Nday int, ttmm int, Rm []*ROOM, Rdp []*RDPNL, Sim
 			qdyint(&Rdpnl.mPVdy)
 		}
 
-		roomdayState.oldMon = Mon
+		Simc.RoomdayState.oldMon = Mon
 	}
 
 	// 日集計

@@ -38,7 +38,6 @@ type helmdyStateT struct {
 	oldday int
 }
 
-var helmdyState = helmdyStateT{oldday: -1}
 
 type helmdyprintStateT struct {
 	id int
@@ -559,7 +558,7 @@ Helmdy (Building Element Heat Loss/Gain Daily Aggregation)
   例えば、休日や夜間のエネルギー消費量が過剰でないかを確認したり、
   外気温度や日射量などの気象条件とエネルギー消費量の関係を分析したりすることで、
   より効率的な運用方法を見つけることができます。
-- **データ集計の準備**: `if day != helmdyState.oldday` の条件は、
+- **データ集計の準備**: `if day != Simc.HelmdyState.oldday` の条件は、
   新しい日になった場合に日積算値をリセットする（`helmdyint`）ことを意味します。
   これにより、日ごとの正確な集計が可能になります。
 - **建物全体の集計**: 各室で計算された要素別熱損失・熱取得の日積算値は、
@@ -569,10 +568,10 @@ Helmdy (Building Element Heat Loss/Gain Daily Aggregation)
 この関数は、建物のエネルギー消費量を日単位で詳細に分析し、
 運用改善や省エネルギー対策の効果評価を行うための基礎的な役割を果たします。
 */
-func Helmdy(day int, Room []*ROOM, Qetotal *QETOTAL) {
-	if day != helmdyState.oldday {
+func Helmdy(Simc *SIMCONTL, day int, Room []*ROOM, Qetotal *QETOTAL) {
+	if day != Simc.HelmdyState.oldday {
 		helmdyint(Room, Qetotal)
-		helmdyState.oldday = day
+		Simc.HelmdyState.oldday = day
 	}
 
 	for i := range Room {

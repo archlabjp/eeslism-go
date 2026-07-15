@@ -175,7 +175,7 @@ func Weatherdt(Simc *SIMCONTL, Daytm *DAYTM, Loc *LOCAT, Wd *WDAT, Exs []*EXSF, 
 	weatherdtState.timedg = float64(Daytm.Tt) + math.Mod(float64(Daytm.Ttmm), 100.0)/60.0
 
 	weatherdtState.tas = FNTtas(weatherdtState.timedg, weatherdtState.E, locState.Lon, locState.Ls)
-	Wd.Sh, Wd.Sw, Wd.Ss, Wd.Solh, Wd.SolA = Solpos(weatherdtState.tas, weatherdtState.decl)
+	Wd.Sh, Wd.Sw, Wd.Ss, Wd.Solh, Wd.SolA = Solpos(Simc, weatherdtState.tas, weatherdtState.decl)
 
 	if Simc.Wdtype == 'H' {
 		// 計算時間間隔が1時間未満の場合には直線補完する
@@ -657,7 +657,7 @@ func EarthSrfTempInit(Simc *SIMCONTL, Loc *LOCAT, Wd *WDAT) {
 
 				tas = FNTtas(float64(tt), E, locState.Lon, locState.Ls)
 				var Sh float64
-				Sh, _, _, Wd.Solh, Wd.Solh = Solpos(tas, decl)
+				Sh, _, _, Wd.Solh, Wd.Solh = Solpos(Simc, tas, decl)
 				dt2wdata(Wd, tt, dt)
 
 				Ihol = Wd.Idn*Sh + Wd.Isky

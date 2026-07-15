@@ -95,7 +95,7 @@ func Eeprinth(Daytm *DAYTM, Simc *SIMCONTL, flout []*FLOUT, Rmvls *RMVLS, Exsfst
 						Qrmprint(flo.F, title, Mon, Day, time, Rmvls.Room, Rmvls.Qrm)
 					case PRTRSF:
 						// 室内表面温度の出力
-						Rmsfprint(flo.F, title, Mon, Day, time, Rmvls.Room, Rmvls.Sd)
+						Rmsfprint(Simc, flo.F, title, Mon, Day, time, Rmvls.Room, Rmvls.Sd)
 					case PRTSHD:
 						// 日よけの影面積の出力
 						Shdprint(flo.F, title, Mon, Day, time, Rmvls.Sd)

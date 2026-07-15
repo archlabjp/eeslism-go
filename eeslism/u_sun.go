@@ -253,8 +253,6 @@ type solposStateT struct {
 	Ttprev float64
 }
 
-var solposState = solposStateT{Ttprev: 25.0}
-
 /*
 Solpos (Solar Position Calculation)
 
@@ -286,23 +284,23 @@ Solpos (Solar Position Calculation)
 パッシブソーラー設計、日射遮蔽計画、
 昼光利用、そして太陽光発電システムの発電量予測を行うための基礎的な役割を果たします。
 */
-func Solpos(Ttas float64, Decl float64) (Sh float64, Sw float64, Ss float64, solh float64, solA float64) {
+func Solpos(Simc *SIMCONTL, Ttas float64, Decl float64) (Sh float64, Sw float64, Ss float64, solh float64, solA float64) {
 	const PI float64 = math.Pi
 	var Ch, Ca, Sa, W float64
 
-	if Ttas < solposState.Ttprev {
-		solposState.Sdecl = mathSin(Decl)
-		solposState.Sld = locState.Slat * solposState.Sdecl
-		solposState.Cld = locState.Clat * mathCos(Decl)
+	if Ttas < Simc.SolposState.Ttprev {
+		Simc.SolposState.Sdecl = mathSin(Decl)
+		Simc.SolposState.Sld = locState.Slat * Simc.SolposState.Sdecl
+		Simc.SolposState.Cld = locState.Clat * mathCos(Decl)
 	}
 
 	W = (Ttas - 12.0) * 0.2618
-	Sh = solposState.Sld + solposState.Cld*mathCos(W)
+	Sh = Simc.SolposState.Sld + Simc.SolposState.Cld*mathCos(W)
 	solh = mathAsin(Sh) / PI * 180.0
 
 	if Sh > 0.0 {
 		Ch = mathSqrt(1.0 - Sh*Sh)
-		Ca = (Sh*locState.Slat - solposState.Sdecl) / (Ch * locState.Clat)
+		Ca = (Sh*locState.Slat - Simc.SolposState.Sdecl) / (Ch * locState.Clat)
 		var fW0 float64
 		if W > 0.0 {
 			fW0 = 1.0
@@ -321,7 +319,7 @@ func Solpos(Ttas float64, Decl float64) (Sh float64, Sw float64, Ss float64, sol
 		solA = 0.0
 	}
 
-	solposState.Ttprev = Ttas
+	Simc.SolposState.Ttprev = Ttas
 
 	return Sh, Sw, Ss, solh, solA
 }

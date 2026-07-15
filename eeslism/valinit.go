@@ -67,6 +67,12 @@ func NewSIMCONTL() *SIMCONTL {
 		S.Dayprn[i] = 0
 	}
 
+	S.RoomdayState = roomdayStateT{oldday: INAN, oldMon: INAN}
+	S.HelmdyState = helmdyStateT{oldday: -1}
+	S.CompodayState = compodayStateT{OldDay: 0, OldMon: 0}
+	S.RmsfprintState = rmsfprintStateT{}
+	S.SolposState = solposStateT{Ttprev: 25.0}
+
 	return S
 }
 

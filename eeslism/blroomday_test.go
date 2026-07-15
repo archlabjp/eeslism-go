@@ -6,6 +6,7 @@ import (
 
 // TestRoomday tests the main Roomday function for daily room calculations
 func TestRoomday(t *testing.T) {
+	Simc := NewSIMCONTL()
 	t.Run("Basic Roomday execution", func(t *testing.T) {
 		// 基本的なRoomday関数の実行テスト
 		
@@ -36,8 +37,8 @@ func TestRoomday(t *testing.T) {
 			}
 		}()
 		
-		Roomday(Mon, Day, Nday, ttmm, rooms, rdpnls, Simdayend)
-		
+		Roomday(Simc, Mon, Day, Nday, ttmm, rooms, rdpnls, Simdayend)
+
 		// 実行後の基本確認（関数が正常終了したことを確認）
 		t.Logf("Roomday function completed without panic")
 		t.Logf("Roomday executed successfully for %d rooms on %d/%d", len(rooms), Mon, Day)
@@ -76,7 +77,7 @@ func TestRoomday(t *testing.T) {
 					}
 				}()
 				
-				Roomday(6, 15, 166, tt.ttmm, rooms, rdpnls, 0)
+				Roomday(Simc, 6, 15, 166, tt.ttmm, rooms, rdpnls, 0)
 				t.Logf("Roomday executed at %s (%02d:%02d)", tt.desc, tt.hour, tt.minute)
 			})
 		}
@@ -114,7 +115,7 @@ func TestRoomday(t *testing.T) {
 					}
 				}()
 				
-				Roomday(season.mon, season.day, season.nday, 1200, rooms, rdpnls, 0)
+				Roomday(Simc, season.mon, season.day, season.nday, 1200, rooms, rdpnls, 0)
 				t.Logf("Roomday executed for %s (%d/%d)", season.desc, season.mon, season.day)
 			})
 		}
@@ -123,6 +124,7 @@ func TestRoomday(t *testing.T) {
 
 // TestRoomdayEdgeCases tests edge cases for Roomday function
 func TestRoomdayEdgeCases(t *testing.T) {
+	Simc := NewSIMCONTL()
 	t.Run("Empty room list", func(t *testing.T) {
 		// 空の室リストでのテスト
 		rooms := []*ROOM{}
@@ -134,7 +136,7 @@ func TestRoomdayEdgeCases(t *testing.T) {
 			}
 		}()
 		
-		Roomday(6, 15, 166, 1200, rooms, rdpnls, 0)
+		Roomday(Simc, 6, 15, 166, 1200, rooms, rdpnls, 0)
 		t.Logf("Roomday handled empty room list successfully")
 	})
 
@@ -155,7 +157,7 @@ func TestRoomdayEdgeCases(t *testing.T) {
 			}
 		}()
 		
-		Roomday(8, 20, 232, 1500, rooms, rdpnls, 0)
+		Roomday(Simc, 8, 20, 232, 1500, rooms, rdpnls, 0)
 		t.Logf("Roomday handled single room successfully")
 	})
 
@@ -178,7 +180,7 @@ func TestRoomdayEdgeCases(t *testing.T) {
 			}
 		}()
 		
-		Roomday(9, 10, 253, 1000, rooms, rdpnls, 0)
+		Roomday(Simc, 9, 10, 253, 1000, rooms, rdpnls, 0)
 		t.Logf("Roomday handled %d rooms successfully", len(rooms))
 	})
 
@@ -196,7 +198,7 @@ func TestRoomdayEdgeCases(t *testing.T) {
 			}
 		}()
 		
-		Roomday(2, 28, 59, 1200, rooms, rdpnls, 0)
+		Roomday(Simc, 2, 28, 59, 1200, rooms, rdpnls, 0)
 		t.Logf("Roomday handled extreme temperature values successfully")
 	})
 
@@ -218,13 +220,14 @@ func TestRoomdayEdgeCases(t *testing.T) {
 		}()
 		
 		// 日終了フラグを立ててテスト
-		Roomday(12, 31, 365, 2359, rooms, rdpnls, 1)
+		Roomday(Simc, 12, 31, 365, 2359, rooms, rdpnls, 1)
 		t.Logf("Roomday handled day end simulation successfully")
 	})
 }
 
 // TestRoomdayBoundaryValues tests boundary values
 func TestRoomdayBoundaryValues(t *testing.T) {
+	Simc := NewSIMCONTL()
 	t.Run("Boundary time values", func(t *testing.T) {
 		// 境界時刻値でのテスト
 		room := &ROOM{
@@ -253,7 +256,7 @@ func TestRoomdayBoundaryValues(t *testing.T) {
 					}
 				}()
 				
-				Roomday(6, 15, 166, bt.ttmm, rooms, rdpnls, 0)
+				Roomday(Simc, 6, 15, 166, bt.ttmm, rooms, rdpnls, 0)
 				t.Logf("Roomday handled %s (%d) successfully", bt.desc, bt.ttmm)
 			})
 		}
@@ -289,7 +292,7 @@ func TestRoomdayBoundaryValues(t *testing.T) {
 					}
 				}()
 				
-				Roomday(bd.mon, bd.day, bd.nday, 1200, rooms, rdpnls, 0)
+				Roomday(Simc, bd.mon, bd.day, bd.nday, 1200, rooms, rdpnls, 0)
 				t.Logf("Roomday handled %s (%d/%d) successfully", bd.desc, bd.mon, bd.day)
 			})
 		}
@@ -298,6 +301,7 @@ func TestRoomdayBoundaryValues(t *testing.T) {
 
 // TestRoomdayIntegration tests integration scenarios
 func TestRoomdayIntegration(t *testing.T) {
+	Simc := NewSIMCONTL()
 	t.Run("Multi-room multi-panel scenario", func(t *testing.T) {
 		// 複数室・複数パネルのシナリオテスト
 		rooms := []*ROOM{
@@ -313,7 +317,7 @@ func TestRoomdayIntegration(t *testing.T) {
 		}()
 		
 		// 複数室・複数パネルでのRoomday実行
-		Roomday(8, 15, 227, 1400, rooms, rdpnls, 0)
+		Roomday(Simc, 8, 15, 227, 1400, rooms, rdpnls, 0)
 		
 		t.Logf("Multi-room multi-panel scenario completed: %d rooms, %d panels", 
 			len(rooms), len(rdpnls))
@@ -349,7 +353,7 @@ func TestRoomdayIntegration(t *testing.T) {
 				}
 			}(i, ttmm)
 			
-			Roomday(Mon, Day, Nday, ttmm, rooms, rdpnls, simdayend)
+			Roomday(Simc, Mon, Day, Nday, ttmm, rooms, rdpnls, simdayend)
 		}
 		
 		t.Logf("Complete daily cycle executed for room: %s", room.Name)

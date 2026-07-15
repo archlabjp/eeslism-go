@@ -11,12 +11,10 @@ type compodayStateT struct {
 	OldMon int
 }
 
-var compodayState = compodayStateT{OldDay: 0, OldMon: 0}
-
-func Compoday(Mon, Day, Nday, ttmm int, Eqsys *EQSYS, SimDayend int) {
+func Compoday(Simc *SIMCONTL, Mon, Day, Nday, ttmm int, Eqsys *EQSYS, SimDayend int) {
 
 	// 日集計
-	if Nday != compodayState.OldDay {
+	if Nday != Simc.CompodayState.OldDay {
 		boidyint(Eqsys.Boi)
 		refadyint(Eqsys.Refa)
 		colldyint(Eqsys.Coll)
@@ -32,10 +30,10 @@ func Compoday(Mon, Day, Nday, ttmm int, Eqsys *EQSYS, SimDayend int) {
 		PVdyint(Eqsys.PVcmp)
 		Desidyint(Eqsys.Desi)
 
-		compodayState.OldDay = Nday
+		Simc.CompodayState.OldDay = Nday
 	}
 
-	if Mon != compodayState.OldMon {
+	if Mon != Simc.CompodayState.OldMon {
 		boimonint(Eqsys.Boi)
 		refamonint(Eqsys.Refa)
 		collmonint(Eqsys.Coll)
@@ -50,7 +48,7 @@ func Compoday(Mon, Day, Nday, ttmm int, Eqsys *EQSYS, SimDayend int) {
 		Qmeasmonint(Eqsys.Qmeas)
 		PVmonint(Eqsys.PVcmp)
 
-		compodayState.OldMon = Mon
+		Simc.CompodayState.OldMon = Mon
 	}
 
 	// 日集計

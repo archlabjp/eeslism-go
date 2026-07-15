@@ -400,7 +400,7 @@ func Stankint(Stank []*STANK, Simc *SIMCONTL, Compnt []*COMPNT, Wd *WDAT) {
 		}
 
 		stank.Tenv = envptr(stank.Cmp.Envname, Simc, Compnt, Wd, nil)
-		stoint(stank.Ndiv, stank.Cat.Vol, stank.Cat.KAside, stank.Cat.KAtop, stank.Cat.KAbtm,
+		stoint(Simc, stank.Ndiv, stank.Cat.Vol, stank.Cat.KAside, stank.Cat.KAtop, stank.Cat.KAbtm,
 			stank.Dvol, stank.Mdt, stank.KS, stank.Tss, stank.Tssold, &stank.Jva, &stank.Jvb)
 
 		if stank.Cat.Vol < 0.0 {

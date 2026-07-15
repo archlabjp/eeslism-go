@@ -72,7 +72,7 @@ func Windowschdlr(isw []ControlSWType, windows []*WINDOW, ds []*RMSRF) {
 /* --------------------------------------------- */
 
 // 室内発熱の計算
-func (Room *ROOM) Qischdlr() {
+func (Room *ROOM) Qischdlr(Simc *SIMCONTL) {
 	Ht := [9]float64{92, 106, 119, 131, 145, 198, 226, 264, 383}
 	Hs24 := [9]float64{58, 62, 63, 64, 69, 76, 83, 99, 137}
 	d := [9]float64{3.5, 3.6, 4.0, 4.2, 4.4, 6.5, 7.0, 7.3, 6.3}
@@ -86,7 +86,7 @@ func (Room *ROOM) Qischdlr() {
 	Room.Ar = 0.0
 	Room.AL = 0.0
 
-	if simRuntimeState.Debug {
+	if Simc.Debug {
 		fmt.Printf("<Qischdlr> Name=%s\n", Room.Name)
 	}
 
@@ -101,7 +101,7 @@ func (Room *ROOM) Qischdlr() {
 				Eprint("<Qischdlr>", s)
 			}
 
-			if simRuntimeState.Debug {
+			if Simc.Debug {
 				fmt.Printf("wk=%d\n", wk)
 			}
 
@@ -117,7 +117,7 @@ func (Room *ROOM) Qischdlr() {
 			Room.Hr = Q * 0.5
 			Room.HL = Ht[wk]*N - Q
 
-			if simRuntimeState.Debug {
+			if Simc.Debug {
 				fmt.Printf("Hc=%f Hr=%f HL=%f\n", Room.Hc, Room.Hr, Room.HL)
 			}
 		}

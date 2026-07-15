@@ -199,7 +199,7 @@ PCMの相変化は非線形な熱的挙動を示すため、
 熱負荷平準化、エネルギー消費量予測、
 および省エネルギー対策の検討を行うための重要な役割を果たします。
 */
-func PCMwlchk(counter int, Rmvls *RMVLS, Exsfs *EXSFS, Wd *WDAT, LDreset *int) {
+func PCMwlchk(Simc *SIMCONTL, counter int, Rmvls *RMVLS, Exsfs *EXSFS, Wd *WDAT, LDreset *int) {
 	var Rmwlcreset int
 
 	Rmwlcreset = 0
@@ -214,7 +214,7 @@ func PCMwlchk(counter int, Rmvls *RMVLS, Exsfs *EXSFS, Wd *WDAT, LDreset *int) {
 	Rmsurftd(Rmvls.Room, Rmvls.Sd)
 
 	// 壁体内部温度の仮計算
-	RMwltd(Rmvls.Mw)
+	RMwltd(Simc, Rmvls.Mw)
 
 	// PCM温度の収束判定
 	for i := range Rmvls.Room {
@@ -320,7 +320,7 @@ func PCMwlchk(counter int, Rmvls *RMVLS, Exsfs *EXSFS, Wd *WDAT, LDreset *int) {
 	}
 
 	if Rmwlcreset > 0 {
-		Roomcf(Rmvls.Mw, Rmvls.Room, Rmvls.Rdpnl, Wd, Exsfs)
+		Roomcf(Simc, Rmvls.Mw, Rmvls.Room, Rmvls.Rdpnl, Wd, Exsfs)
 	}
 }
 
@@ -353,7 +353,8 @@ PCMの相変化は非線形な熱的挙動を示すため、
 熱負荷平準化、エネルギー消費量予測、
 および省エネルギー対策の検討を行うための重要な役割を果たします。
 */
-func PCMfunchk(Room []*ROOM, Wd *WDAT, LDreset *int) {
+func PCMfunchk(Simc *SIMCONTL, Room []*ROOM, Wd *WDAT, LDreset *int) {
+	DTM := float64(Simc.DTm)
 	//var intI int
 	var tempTM float64
 
@@ -368,16 +369,16 @@ func PCMfunchk(Room []*ROOM, Wd *WDAT, LDreset *int) {
 				} else {
 					Room[intI].TM = (tempTM + Room[intI].TM) / 2.0
 				}
-				FunCoeff(Room[intI])
+				FunCoeff(Simc, Room[intI])
 
 				if Room[intI].FunHcap > 0.0 {
-					dblTemp := simRuntimeState.DTM / Room[intI].FunHcap
+					dblTemp := DTM / Room[intI].FunHcap
 					Room[intI].FMC = 1.0 / (dblTemp**Room[intI].CM + 1.0) * (Room[intI].oldTM + dblTemp*Room[intI].Qsolm)
 				} else {
 					Room[intI].FMC = 0.0
 				}
 
-				Room[intI].RMC = Room[intI].MRM/simRuntimeState.DTM*Room[intI].Trold + Room[intI].HGc + Room[intI].CA
+				Room[intI].RMC = Room[intI].MRM/DTM*Room[intI].Trold + Room[intI].HGc + Room[intI].CA
 				if Room[intI].FunHcap > 0.0 {
 					Room[intI].RMC += *Room[intI].CM * Room[intI].FMC
 				}

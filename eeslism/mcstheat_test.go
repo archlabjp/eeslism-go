@@ -425,7 +425,7 @@ func TestStheatcfv(t *testing.T) {
 		stheat.Cmp.Envname = "" // No environment name
 
 		stheats := []*STHEAT{stheat}
-		Stheatcfv(stheats)
+		Stheatcfv(createBasicSIMCONTL(), stheats)
 
 		// Check CG is calculated
 		expectedCG := Spcheat(AIRa_FLD) * 0.1
@@ -458,7 +458,7 @@ func TestStheatcfv(t *testing.T) {
 		stheat.Room = nil
 
 		stheats := []*STHEAT{stheat}
-		Stheatcfv(stheats)
+		Stheatcfv(createBasicSIMCONTL(), stheats)
 
 		// Check Hcap is set from Cat (no PCM)
 		if stheat.Hcap != 50000.0 {
@@ -475,7 +475,7 @@ func TestStheatcfv(t *testing.T) {
 		}
 
 		stheats := []*STHEAT{stheat}
-		Stheatcfv(stheats)
+		Stheatcfv(createBasicSIMCONTL(), stheats)
 
 		// E should be 0 when Control is OFF_SW
 		if stheat.E != 0.0 {
@@ -492,7 +492,7 @@ func TestStheatcfv(t *testing.T) {
 		}
 
 		stheats := []*STHEAT{stheat}
-		Stheatcfv(stheats)
+		Stheatcfv(createBasicSIMCONTL(), stheats)
 
 		// When Elout Control is OFF_SW, coefficients should be set differently
 		elout := stheat.Cmp.Elouts[0]
@@ -510,7 +510,7 @@ func TestStheatcfv(t *testing.T) {
 	t.Run("EmptyList", func(t *testing.T) {
 		var stheats []*STHEAT
 		// Should not panic with empty list
-		Stheatcfv(stheats)
+		Stheatcfv(createBasicSIMCONTL(), stheats)
 	})
 }
 
@@ -530,7 +530,7 @@ func TestStheatene(t *testing.T) {
 		stheat.Tsold = 30.0
 
 		stheats := []*STHEAT{stheat}
-		Stheatene(stheats)
+		Stheatene(createBasicSIMCONTL(), stheats)
 
 		// Check Tin is set from input
 		if stheat.Tin != 20.0 {
@@ -573,7 +573,7 @@ func TestStheatene(t *testing.T) {
 
 		initialQeqp := stheat.Room.Qeqp
 		stheats := []*STHEAT{stheat}
-		Stheatene(stheats)
+		Stheatene(createBasicSIMCONTL(), stheats)
 
 		// Room.Qeqp should be updated with -Qls
 		if stheat.Room.Qeqp == initialQeqp && stheat.Qls != 0.0 {
@@ -584,7 +584,7 @@ func TestStheatene(t *testing.T) {
 	t.Run("EmptyList", func(t *testing.T) {
 		var stheats []*STHEAT
 		// Should not panic with empty list
-		Stheatene(stheats)
+		Stheatene(createBasicSIMCONTL(), stheats)
 	})
 }
 

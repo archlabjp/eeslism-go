@@ -113,7 +113,7 @@ func Roomdata(tokens *EeTokens, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SC
 
 		/*****************************/
 
-		if simRuntimeState.Debug {
+		if Simc.Debug {
 			fmt.Printf("%s\n", s)
 		}
 
@@ -161,14 +161,14 @@ func Roomdata(tokens *EeTokens, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SC
 
 			for i := 0; i < len(line)-1; i++ {
 				s := line[i]
-				if simRuntimeState.Debug {
+				if Simc.Debug {
 					fmt.Printf("Roomdata1  s=%s\n", s)
 				}
 
 				var st int
 				st = strings.IndexRune(s, '=')
 				if st == -1 {
-					if simRuntimeState.Debug {
+					if Simc.Debug {
 						fmt.Printf("Roomdata2  s=%s\n", s)
 					}
 					/*******************/
@@ -321,7 +321,7 @@ func Roomdata(tokens *EeTokens, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SC
 						Sd.ble = BLEType(c)
 					} else if compnameStart {
 						c := Sd.ble
-						if simRuntimeState.Debug {
+						if Simc.Debug {
 							fmt.Printf("Roomdata3  s=%s  c=%c\n", s, c)
 						}
 
@@ -361,7 +361,7 @@ func Roomdata(tokens *EeTokens, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SC
 							for j := range Rmvls.Wall {
 								w := Rmvls.Wall[j]
 
-								if simRuntimeState.Debug {
+								if Simc.Debug {
 									fmt.Printf("!!!!Wall.name=%s  s=%s!!!!\n", get_string_or_null(w.name), s)
 								}
 
@@ -371,7 +371,7 @@ func Roomdata(tokens *EeTokens, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SC
 									(w.ble == BLE_Ceil && Sd.ble == BLE_InnerFloor)
 
 								if w.name == s && bleMatch {
-									if simRuntimeState.Debug {
+									if Simc.Debug {
 										fmt.Printf("---- j=%d Wallname=%s n=%d\n", j, get_string_or_null(w.name), n)
 									}
 

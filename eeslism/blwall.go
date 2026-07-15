@@ -241,11 +241,12 @@ Wallfdc (Wall Finite Difference Coefficient Calculation)
 熱負荷計算、エネルギー消費量予測、
 省エネルギー対策の検討、および快適性評価を行うための重要な役割を果たします。
 */
-func Wallfdc(M int, mp int, res []float64, cap []float64,
+func Wallfdc(Simc *SIMCONTL, M int, mp int, res []float64, cap []float64,
 	Wp float64, UX []float64,
 	uo *float64, um *float64, Pc *float64, WallType WALLType,
 	Sd *RMSRF, Wd *WDAT,
 	Exsf *EXSFS, Wall *WALL, Told []float64, Twd []float64, _pcmstate []*PCMSTATE) {
+	DTM := float64(Simc.DTm)
 	var PCMf = 0
 	// double	Croa;				// 見かけの比熱
 	var ToldPCMave, ToldPCMNodeL, ToldPCMNodeR float64
@@ -282,8 +283,8 @@ func Wallfdc(M int, mp int, res []float64, cap []float64,
 		if PCM == nil && PCM1 == nil {
 			// PCMなしの層
 			C := 0.5 * (cap[m] + cap[m+1])
-			Ul[m] = simRuntimeState.DTM / (C * res[m])
-			Ur[m] = simRuntimeState.DTM / (C * res[m+1])
+			Ul[m] = DTM / (C * res[m])
+			Ur[m] = DTM / (C * res[m+1])
 		} else {
 			// どちらかにPCMがある場合
 			PCMf = 1
@@ -428,8 +429,8 @@ func Wallfdc(M int, mp int, res []float64, cap []float64,
 			captempL[m] = cap[m]*(1.-PCMrate) + capm*PCMrate
 			captempR[m] = cap[m+1]*(1.-PCMrate1) + capm1*PCMrate1
 			C := 0.5 * (captempL[m] + captempR[m])
-			Ul[m] = simRuntimeState.DTM / (C * (res[m]*(1.-PCMrate) + resm*PCMrate))
-			Ur[m] = simRuntimeState.DTM / (C * (res[m+1]*(1.-PCMrate1) + resm1*PCMrate1))
+			Ul[m] = DTM / (C * (res[m]*(1.-PCMrate) + resm*PCMrate))
+			Ur[m] = DTM / (C * (res[m+1]*(1.-PCMrate1) + resm1*PCMrate1))
 		}
 	}
 
@@ -449,7 +450,7 @@ func Wallfdc(M int, mp int, res []float64, cap []float64,
 	if Wp > 0.0 {
 		if WallType == 'P' {
 			// 床暖房等放射パネル
-			*Pc = simRuntimeState.DTM / (0.5 * (captempL[mp] + captempR[mp]))
+			*Pc = DTM / (0.5 * (captempL[mp] + captempR[mp]))
 			UX[mp*M+mp] += Wp * *Pc
 		} else {
 			// 建材一体型空気集熱器の場合
@@ -457,7 +458,7 @@ func Wallfdc(M int, mp int, res []float64, cap []float64,
 			//WALL   *Wall;
 			//Wall := Sd.mw.wall
 
-			*Pc = simRuntimeState.DTM / (0.5 * captempL[mp])
+			*Pc = DTM / (0.5 * captempL[mp])
 
 			// 境界条件の計算
 			ECG, ECt, CFc := 0.0, 0.0, 0.0
@@ -473,7 +474,7 @@ func Wallfdc(M int, mp int, res []float64, cap []float64,
 			// WALL   *Wall;
 
 			//Wall := Sd.mw.wall
-			*Pc = simRuntimeState.DTM / (0.5 * captempL[mp])
+			*Pc = DTM / (0.5 * captempL[mp])
 
 			// 境界条件の計算
 			ECG, ECt, CFc := 0.0, 0.0, 0.0
@@ -489,7 +490,7 @@ func Wallfdc(M int, mp int, res []float64, cap []float64,
 	*um = Ur[M-1]
 
 	if DEBUG_PANEL && WallType == WallType_P && Wp > 0.0 {
-		fmt.Printf("DEBUG Go Wallfdc: M=%d mp=%d DTM=%.17g\n", M, mp, simRuntimeState.DTM)
+		fmt.Printf("DEBUG Go Wallfdc: M=%d mp=%d DTM=%.17g\n", M, mp, DTM)
 		fmt.Printf("DEBUG Go Wallfdc cap: ")
 		for m := 0; m <= M; m++ {
 			fmt.Printf("%.17g ", cap[m])
@@ -503,7 +504,7 @@ func Wallfdc(M int, mp int, res []float64, cap []float64,
 		// 計算過程の詳細
 		C0 := 0.5 * (cap[0] + cap[1])
 		fmt.Printf("DEBUG Go Wallfdc calc: cap[0]+cap[1]=%.17g C0=%.17g res[0]=%.17g\n", cap[0]+cap[1], C0, res[0])
-		fmt.Printf("DEBUG Go Wallfdc calc: C0*res[0]=%.17g DTM/(C0*res[0])=%.17g\n", C0*res[0], simRuntimeState.DTM/(C0*res[0]))
+		fmt.Printf("DEBUG Go Wallfdc calc: C0*res[0]=%.17g DTM/(C0*res[0])=%.17g\n", C0*res[0], DTM/(C0*res[0]))
 		fmt.Printf("DEBUG Go Wallfdc Ul: ")
 		for m := 0; m < M; m++ {
 			fmt.Printf("%.17g ", Ul[m])

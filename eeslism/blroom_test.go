@@ -77,7 +77,9 @@ func TestRMcf(t *testing.T) {
 	room.alr[3] = 0.8 // alr[1][1]
 
 	// Execute
-	RMcf(room)
+	Simc := NewSIMCONTL()
+	Simc.DTm = 3600
+	RMcf(Simc, room)
 
 	// Verify basic calculations
 	if room.rsrf[0].FI == 0.0 {
@@ -123,9 +125,11 @@ func TestFunCoeff(t *testing.T) {
 		},
 	}
 
+	Simc := NewSIMCONTL()
+	Simc.DTm = 3600
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			FunCoeff(tt.room)
+			FunCoeff(Simc, tt.room)
 
 			if math.Abs(tt.room.FMT-tt.expected) > 1e-6 {
 				t.Errorf("FMT = %f, want %f", tt.room.FMT, tt.expected)
@@ -184,7 +188,9 @@ func TestRMrc(t *testing.T) {
 	room.XA[3] = 1.0
 
 	// Execute
-	RMrc(room)
+	Simc := NewSIMCONTL()
+	Simc.DTm = 3600
+	RMrc(Simc, room)
 
 	// Verify calculations
 	expectedHGc := room.Hc + room.Lc + room.Ac + room.Qeqp*room.eqcv

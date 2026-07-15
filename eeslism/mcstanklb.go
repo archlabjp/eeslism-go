@@ -51,12 +51,14 @@ stoint (Storage Tank Initialization for Layers)
 熱負荷平準化、エネルギー消費量予測、
 および省エネルギー対策の検討を行うための重要な初期設定機能を提供します。
 */
-func stoint(N int, Vol float64, KAside float64, KAtop float64, KAbtm float64,
+func stoint(Simc *SIMCONTL, N int, Vol float64, KAside float64, KAtop float64, KAbtm float64,
 	dvol, Mdt, KS, Tss, Tssold []float64, Jva, Jvb *int) {
+
+	DTM := float64(Simc.DTm)
 
 	for i := 0; i < N; i++ {
 		dvol[i] = Vol / float64(N)
-		Mdt[i] = (Cw * Row * Vol / float64(N)) / simRuntimeState.DTM
+		Mdt[i] = (Cw * Row * Vol / float64(N)) / DTM
 		KS[i] = KAside / float64(N)
 
 		Tss[i] = Tssold[i]

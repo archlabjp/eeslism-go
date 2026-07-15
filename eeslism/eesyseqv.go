@@ -5,7 +5,7 @@ import (
 )
 
 // システム方程式の作成およびシステム変数の計算
-func Syseqv(_Elout []*ELOUT, Syseq *SYSEQ) {
+func Syseqv(Simc *SIMCONTL, _Elout []*ELOUT, Syseq *SYSEQ) {
 	var eleq, elosv []*ELOUT
 	var sysmcf, syscv, Y []float64
 	var i, m, n, Nsv int
@@ -40,12 +40,12 @@ func Syseqv(_Elout []*ELOUT, Syseq *SYSEQ) {
 
 	for i, Elout := range _Elout {
 
-		if simRuntimeState.Debug {
+		if Simc.Debug {
 			fmt.Printf("xxx syseqv  Eo name=%s control=%c sysld=%c i=%d MAX=%d\n",
 				Elout.Cmp.Name, Elout.Control, Elout.Sysld, i, Nelout)
 		}
 
-		if simRuntimeState.Dayprn && Ferr != nil {
+		if Simc.DayprnNow && Ferr != nil {
 			fmt.Fprintf(Ferr, "xxx syseqv  Eo name=%s control=%c sysld=%c i=%d MAX=%d\n",
 				Elout.Cmp.Name, Elout.Control, Elout.Sysld, i, Nelout)
 		}
@@ -58,7 +58,7 @@ func Syseqv(_Elout []*ELOUT, Syseq *SYSEQ) {
 		}
 
 		if Elout.Control == ON_SW {
-			if simRuntimeState.Debug {
+			if Simc.Debug {
 				fmt.Printf("ON_SW = [i=%d m=%d n=%d] %s  G=%f\n", i, m, n, Elout.Cmp.Name, Elout.G)
 			}
 
@@ -94,12 +94,12 @@ func Syseqv(_Elout []*ELOUT, Syseq *SYSEQ) {
 		a := sysmcf[Nsv*i : Nsv*i+Nsv]
 		b := syscv[i : i+1]
 
-		if simRuntimeState.Debug {
+		if Simc.Debug {
 			fmt.Printf("xxx syseqv Elout=%d %s Ni=%d cfo=%f\n",
 				i, elout.Cmp.Name, elout.Ni, elout.Coeffo)
 		}
 
-		if simRuntimeState.Dayprn && Ferr != nil {
+		if Simc.DayprnNow && Ferr != nil {
 			fmt.Fprintf(Ferr, "xxx syseqv Elout=%d %s Ni=%d cfo=%f\n",
 				i, elout.Cmp.Name, elout.Ni, elout.Coeffo)
 		}
@@ -135,13 +135,13 @@ func Syseqv(_Elout []*ELOUT, Syseq *SYSEQ) {
 			}
 
 			if elov != nil {
-				if simRuntimeState.Debug {
+				if Simc.Debug {
 					fmt.Printf("xxx syseqv Elout=%d %s  in=%d elov=%s  control=%c sys=%f\n",
 						i, elout.Cmp.Name, j,
 						elov.Cmp.Name, elov.Control, elov.Sysv)
 				}
 
-				if simRuntimeState.Dayprn && Ferr != nil {
+				if Simc.DayprnNow && Ferr != nil {
 					fmt.Fprintf(Ferr, "xxx syseqv Elout=%d %s  in=%d elov=%s  control=%c sys=%f\n",
 						i, elout.Cmp.Name, j,
 						elov.Cmp.Name, elov.Control, elov.Sysv)
@@ -156,12 +156,12 @@ func Syseqv(_Elout []*ELOUT, Syseq *SYSEQ) {
 					}
 					a[n] += cfin
 				case LOAD_SW, FLWIN_SW, BATCH_SW:
-					if simRuntimeState.Debug {
+					if Simc.Debug {
 						fmt.Printf("xxx syseqv elov=%s  control=%c sys=%f\n",
 							elov.Cmp.Name, elov.Control, elov.Sysv)
 					}
 
-					if simRuntimeState.Dayprn && Ferr != nil {
+					if Simc.DayprnNow && Ferr != nil {
 						fmt.Fprintf(Ferr, "xxx syseqv elov=%s  control=%c sys=%f\n",
 							elov.Cmp.Name, elov.Control, elov.Sysv)
 					}
@@ -170,14 +170,14 @@ func Syseqv(_Elout []*ELOUT, Syseq *SYSEQ) {
 				}
 			}
 		}
-		if simRuntimeState.Debug {
+		if Simc.Debug {
 			fmt.Printf("xx syseqv  i=%d  b=%f\n", i, b[0])
 		}
 	}
 
 	/********* 連立方程式 ***********/
 
-	if simRuntimeState.Debug {
+	if Simc.Debug {
 		Seqprint("%.6g\t", Nsv, sysmcf, "%.6g", syscv)
 
 		//for ( i = 0; i < Nsv; i++ )
@@ -211,12 +211,12 @@ func Syseqv(_Elout []*ELOUT, Syseq *SYSEQ) {
 		case LOAD_EQV:
 			elosv[i].Load = Y[i]
 		}
-		if simRuntimeState.Debug {
+		if Simc.Debug {
 			fmt.Printf("%d: %s = %f\n", i, elosv[i].Cmp.Name, Y[i])
 		}
 	}
 
-	if simRuntimeState.Debug {
+	if Simc.Debug {
 		for i = 0; i < Nsv; i++ {
 			fmt.Printf("Y[%d]=%.5f  mrk=%c  Elo=%s\n",
 				i, Y[i], mrk[i], elosv[i].Cmp.Name)
@@ -224,7 +224,7 @@ func Syseqv(_Elout []*ELOUT, Syseq *SYSEQ) {
 		fmt.Printf("\n")
 	}
 
-	if simRuntimeState.Dayprn && Ferr != nil {
+	if Simc.DayprnNow && Ferr != nil {
 		for i = 0; i < Nsv; i++ {
 			fmt.Fprintf(Ferr, "Y[%d]=%6.3f  mrk=%c  Elo=%s\n",
 				i, Y[i], mrk[i], elosv[i].Cmp.Name)

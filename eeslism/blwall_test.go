@@ -99,10 +99,9 @@ func TestWalli_WithPCM(t *testing.T) {
 }
 
 func TestWallfdc(t *testing.T) {
-	// Set global DTM for time step (seconds)
-	oldDTM := simRuntimeState.DTM
-	simRuntimeState.DTM = 3600.0 // 1 hour
-	defer func() { simRuntimeState.DTM = oldDTM }()
+	// Set DTM for time step (seconds)
+	Simc := NewSIMCONTL()
+	Simc.DTm = 3600 // 1 hour
 
 	t.Run("Basic wall without PCM", func(t *testing.T) {
 		M := 3 // 3 internal nodes
@@ -143,7 +142,7 @@ func TestWallfdc(t *testing.T) {
 		}
 
 		// Execute
-		Wallfdc(M, mp, res, cap, Wp, UX, &uo, &um, &Pc, wall.WallType, nil, nil, nil, wall, Told, Twd, pcmstate)
+		Wallfdc(Simc, M, mp, res, cap, Wp, UX, &uo, &um, &Pc, wall.WallType, nil, nil, nil, wall, Told, Twd, pcmstate)
 
 		// Verify outputs
 		if uo <= 0 {
@@ -198,7 +197,7 @@ func TestWallfdc(t *testing.T) {
 			Twd[i] = 20.0
 		}
 
-		Wallfdc(M, mp, res, cap, Wp, UX, &uo, &um, &Pc, wall.WallType, nil, nil, nil, wall, Told, Twd, pcmstate)
+		Wallfdc(Simc, M, mp, res, cap, Wp, UX, &uo, &um, &Pc, wall.WallType, nil, nil, nil, wall, Told, Twd, pcmstate)
 
 		// For panel wall, Pc should be positive
 		if Pc <= 0 {
@@ -254,7 +253,7 @@ func TestWallfdc(t *testing.T) {
 		Told := []float64{18.0, 20.0, 22.0, 24.0}
 		Twd := []float64{19.0, 21.0, 23.0, 25.0}
 
-		Wallfdc(M, mp, res, cap, Wp, UX, &uo, &um, &Pc, wall.WallType, nil, nil, nil, wall, Told, Twd, pcmstate)
+		Wallfdc(Simc, M, mp, res, cap, Wp, UX, &uo, &um, &Pc, wall.WallType, nil, nil, nil, wall, Told, Twd, pcmstate)
 
 		if uo <= 0 {
 			t.Errorf("uo should be positive for PCM wall, got %f", uo)
@@ -306,7 +305,7 @@ func TestWallfdc(t *testing.T) {
 			Twd[i] = 20.0
 		}
 
-		Wallfdc(M, mp, res, cap, Wp, UX, &uo, &um, &Pc, wall.WallType, nil, nil, nil, wall, Told, Twd, pcmstate)
+		Wallfdc(Simc, M, mp, res, cap, Wp, UX, &uo, &um, &Pc, wall.WallType, nil, nil, nil, wall, Told, Twd, pcmstate)
 
 		if uo <= 0 {
 			t.Errorf("uo should be positive for 5-layer wall, got %f", uo)

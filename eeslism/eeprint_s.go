@@ -53,17 +53,17 @@ func Eeprinth(Daytm *DAYTM, Simc *SIMCONTL, flout []*FLOUT, Rmvls *RMVLS, Exsfst
 
 		for i, flo := range flout {
 
-			if simRuntimeState.Debug {
+			if Simc.Debug {
 				fmt.Printf("Eeprinth MAX=%d flo[%d]=%s\n", len(flout), i, flo.Idn)
 			}
 
 			switch flo.Idn {
 			case PRTHWD:
-				if simRuntimeState.Debug {
+				if Simc.Debug {
 					fmt.Println("<Eeprinth> xprsolrd")
 				}
 				// 気象データの出力
-				Wdtprint(flo.F, title, Mon, Day, time, Wd, Exsfst)
+				Wdtprint(Simc, flo.F, title, Mon, Day, time, Wd, Exsfst)
 			case PRTCOMP: // 毎時機器の出力
 				Hcmpprint(flo.F, string(PRTCOMP), Simc, Mon, Day, time, Eqsys, Rmvls.Rdpnl)
 			case PRTPATH: // システム経路の温湿度出力

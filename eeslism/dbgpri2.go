@@ -49,7 +49,7 @@ xprroom (Export Room Coefficients for Debugging)
 この関数は、建物の熱的挙動を詳細に分析し、
 シミュレーションの信頼性を確保するための重要なデバッグ機能を提供します。
 */
-func xprroom(R []*ROOM) {
+func xprroom(Simc *SIMCONTL, R []*ROOM) {
 	var j int
 	var ARN []float64
 	var RMP []float64
@@ -61,7 +61,7 @@ func xprroom(R []*ROOM) {
 	if len(R) > 0 {
 		Room = R[0]
 	}
-	if simRuntimeState.Debug {
+	if Simc.Debug {
 		fmt.Println("--- xprroom")
 		for i := range R {
 			Room = R[i]
@@ -223,12 +223,12 @@ xprvent (Export Room Ventilation Data for Debugging)
 この関数は、建物の熱的挙動を詳細に分析し、
 シミュレーションの信頼性を確保するための重要なデバッグ機能を提供します。
 */
-func xprvent(R []*ROOM) {
+func xprvent(Simc *SIMCONTL, R []*ROOM) {
 	var j int
 	var A *ACHIR
 	var Room *ROOM
 
-	if simRuntimeState.Debug {
+	if Simc.Debug {
 		fmt.Println("--- xprvent")
 
 		for i := range R {

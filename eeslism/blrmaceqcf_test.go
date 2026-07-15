@@ -230,7 +230,9 @@ func TestRmexct(t *testing.T) {
 		}
 
 		// Execute
-		Rmexct([]*ROOM{room}, []*RMSRF{surface}, wd, []*EXSF{exs}, []*SNBK{}, []*QRM{qrm}, 1, 1)
+		Simc := NewSIMCONTL()
+		Simc.DTm = 3600
+		Rmexct(Simc, []*ROOM{room}, []*RMSRF{surface}, wd, []*EXSF{exs}, []*SNBK{}, []*QRM{qrm}, 1, 1)
 
 		// Verify calculations
 		if surface.Te == 0.0 {
@@ -274,7 +276,9 @@ func TestRoomcf(t *testing.T) {
 		}
 
 		// Execute
-		Roomcf([]*MWALL{}, []*ROOM{room}, []*RDPNL{}, wd, exsf)
+		Simc := NewSIMCONTL()
+		Simc.DTm = 3600
+		Roomcf(Simc, []*MWALL{}, []*ROOM{room}, []*RDPNL{}, wd, exsf)
 
 		// Verify calculations
 		if room.RMx == 0.0 {
@@ -550,7 +554,9 @@ func TestQrmsim(t *testing.T) {
 		qrm := &QRM{}
 
 		// Execute
-		Qrmsim([]*ROOM{room}, wd, []*QRM{qrm})
+		Simc := NewSIMCONTL()
+		Simc.DTm = 3600
+		Qrmsim(Simc, []*ROOM{room}, wd, []*QRM{qrm})
 
 		// Verify calculations
 		expectedHums := room.Hc + room.Hr

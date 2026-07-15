@@ -16,12 +16,7 @@
 /*  es_cntlsch_s.c */
 package eeslism
 
-import (
-	"fmt"
-	"io"
-)
-
-func Contlschdlr(_Contl []*CONTL, Mpath []*MPATH, _Compnt []*COMPNT) {
+func Contlschdlr(Simc *SIMCONTL, _Contl []*CONTL, Mpath []*MPATH, _Compnt []*COMPNT) {
 
 	// 全ての経路、機器を停止で初期化
 	for _, Mp := range Mpath {
@@ -157,7 +152,7 @@ func Contlschdlr(_Contl []*CONTL, Mpath []*MPATH, _Compnt []*COMPNT) {
 	for _, Mp := range Mpath {
 		for _, Pli := range Mp.Plist {
 			if Pli.Batch {
-				Pli.lpathschbat()
+				Pli.lpathschbat(Simc)
 			}
 		}
 	}
@@ -261,11 +256,13 @@ func lpathschd(control ControlSWType, pelm []*PELM) {
 
 /* 蓄熱槽のバッチ給水、排水時の設定  */
 
-func (Plist *PLIST) lpathschbat() {
+func (Plist *PLIST) lpathschbat(Simc *SIMCONTL) {
 	var j, k, i, jt, ifl int
 	var batop ControlSWType
 	var Tsout, Gbat float64
 	var Stank *STANK
+
+	DTM := float64(Simc.DTm)
 
 	// 修正: Pelmを配列の先頭に初期化（C版と同様）
 	if len(Plist.Pelm) == 0 {
@@ -323,7 +320,7 @@ func (Plist *PLIST) lpathschbat() {
 
 		switch Stank.Batchop {
 		case BTFILL:
-			Plist.G = Gbat * Row / simRuntimeState.DTM
+			Plist.G = Gbat * Row / DTM
 			lpathschd(OFF_SW, Plist.Pelm[jt:])
 			Plist.Pelm[jt].Out.Control = BATCH_SW
 		case BTDRAW:
@@ -336,86 +333,9 @@ func (Plist *PLIST) lpathschbat() {
 				Gbat += Stank.Dvol[j]
 			}
 			Tsout /= float64(Stank.Jout[k] + 1)
-			Plist.G = Gbat * Row / simRuntimeState.DTM
+			Plist.G = Gbat * Row / DTM
 
 			Plist.Pelm[jt].Out.Sysv = Tsout
-		}
-	}
-}
-
-/* --------------------------------------------------- */
-
-func contlxprint(Ncontl int, C *CONTL, out io.Writer) {
-	var i int
-	var cif *CTLIF
-	var cst *CTLST
-	var V float64
-	var Contl *CONTL
-
-	Contl = C
-	if simRuntimeState.Debug {
-		fmt.Fprintln(out, "contlxprint --- Contlschdlr")
-
-		for i = 0; i < Ncontl; i++ {
-			fmt.Fprintf(out, "[%d]  type=%c  lgv=%d\n",
-				i, Contl.Type, Contl.Lgv)
-			cif = Contl.Cif
-			cst = Contl.Cst
-
-			if cif != nil {
-				fmt.Fprintf(out, "  iftype=%c [ %c ]", cif.Type, cif.Op)
-				if cif.Type == VAL_CTYPE {
-					if cif.Nlft > 1 {
-						V = *cif.Lft2.V
-					} else {
-						V = 0.0
-					}
-
-					fmt.Fprintf(out, "  lft1=%.2f  lft2=%.2f  rgt=%.2f\n", *cif.Lft1.V, V, *cif.Rgt.V)
-				} else {
-					fmt.Fprintf(out, "  lft1=%s  lft2=%s  rgt=%s\n", string(*cif.Lft1.S), string(*cif.Lft2.S), string(*cif.Rgt.S))
-				}
-			}
-
-			fmt.Fprintf(out, "  sttype=%c  pathtype=%c", cst.Type, cst.PathType)
-			if cst.Type == VAL_CTYPE {
-				fmt.Fprintf(out, "  lft=%.2f    rgt=%.2f\n", *cst.Lft.V, *cst.Rgt.V)
-			} else {
-				fmt.Fprintf(out, "  lft=%s    rgt=%s\n", string(*cst.Lft.S), string(*cst.Rgt.S))
-			}
-		}
-	}
-
-	Contl = C
-	if Ferr != nil {
-		fmt.Fprintln(out, "contlxprint --- Contlschdlr")
-
-		for i = 0; i < Ncontl; i++ {
-			fmt.Fprintf(out, "[%d]\ttype=%c\tlgv=%d\n", i, Contl.Type, Contl.Lgv)
-			cif = Contl.Cif
-			cst = Contl.Cst
-
-			if cif != nil {
-				fmt.Fprintf(out, "\tiftype=%c\t[%c]", cif.Type, cif.Op)
-				if cif.Type == VAL_CTYPE {
-					if cif.Nlft > 1 {
-						V = *cif.Lft2.V
-					} else {
-						V = 0.0
-					}
-
-					fmt.Fprintf(out, "\tlft1=%.2f\tlft2=%.2f\trgt=%.2f\n", *cif.Lft1.V, V, *cif.Rgt.V)
-				} else {
-					fmt.Fprintf(out, "\tlft1=%s\tlft2=%s\trgt=%s\n", string(*cif.Lft1.S), string(*cif.Lft2.S), string(*cif.Rgt.S))
-				}
-			}
-
-			fmt.Fprintf(out, "\tsttype=%c\tpathtype=%c", cst.Type, cst.PathType)
-			if cst.Type == VAL_CTYPE {
-				fmt.Fprintf(out, "\tlft=%.2f\trgt=%.2f\n", *cst.Lft.V, *cst.Rgt.V)
-			} else {
-				fmt.Fprintf(out, "\tlft=%s\trgt=%s\n", string(*cst.Lft.S), string(*cst.Rgt.S))
-			}
 		}
 	}
 }

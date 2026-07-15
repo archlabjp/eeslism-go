@@ -97,14 +97,14 @@ func TestMecscf(t *testing.T) {
 			}
 		}()
 
-		eqsys.Mecscf()
+		eqsys.Mecscf(createBasicSIMCONTL())
 	})
 
 	t.Run("BasicSystem", func(t *testing.T) {
 		eqsys := createBasicEQSYS()
 
 		// Execute coefficient calculation
-		eqsys.Mecscf()
+		eqsys.Mecscf(createBasicSIMCONTL())
 
 		// Verify coefficients were calculated
 		// (Add specific verification based on expected behavior)
@@ -121,7 +121,7 @@ func TestMecscf(t *testing.T) {
 			}
 		}()
 		
-		eqsys.Mecscf()
+		eqsys.Mecscf(createBasicSIMCONTL())
 
 		// Verify all component coefficients were calculated
 		t.Log("System coefficient calculation completed")
@@ -140,14 +140,14 @@ func TestMecsene(t *testing.T) {
 			}
 		}()
 
-		eqsys.Mecsene()
+		eqsys.Mecsene(createBasicSIMCONTL())
 	})
 
 	t.Run("BasicSystem", func(t *testing.T) {
 		eqsys := createBasicEQSYS()
 
 		// Execute energy calculation
-		eqsys.Mecsene()
+		eqsys.Mecsene(createBasicSIMCONTL())
 
 		// Verify energy calculations were performed
 		// (Add specific verification based on expected behavior)
@@ -164,7 +164,7 @@ func TestMecsene(t *testing.T) {
 			}
 		}()
 		
-		eqsys.Mecsene()
+		eqsys.Mecsene(createBasicSIMCONTL())
 
 		// Verify energy balance
 		// (Add energy balance verification)
@@ -191,8 +191,8 @@ func TestMecsys_EnergyBalance(t *testing.T) {
 		}()
 
 		eqsys.Mecsinit(simc, compnt, exsf, wd, rmvls)
-		eqsys.Mecscf()
-		eqsys.Mecsene()
+		eqsys.Mecscf(simc)
+		eqsys.Mecsene(simc)
 
 		// Basic energy conservation checks (conceptual verification)
 		// Since we're using empty systems, we verify the functions execute without error
@@ -232,8 +232,8 @@ func TestMecsys_EnergyBalance(t *testing.T) {
 		}()
 
 		eqsys.Mecsinit(simc, compnt, exsf, wd, rmvls)
-		eqsys.Mecscf()
-		eqsys.Mecsene()
+		eqsys.Mecscf(simc)
+		eqsys.Mecsene(simc)
 
 		// Test thermodynamic principles with mock data
 		testTemperatureRelations := func(tIn, tOut, heatLoad float64) bool {
@@ -281,12 +281,12 @@ func TestMecsys_Performance(t *testing.T) {
 
 		// Measure coefficient calculation time
 		startTime = getCurrentTime()
-		eqsys.Mecscf()
+		eqsys.Mecscf(simc)
 		cfvTime := getCurrentTime() - startTime
 
 		// Measure energy calculation time
 		startTime = getCurrentTime()
-		eqsys.Mecsene()
+		eqsys.Mecsene(simc)
 		eneTime := getCurrentTime() - startTime
 
 		t.Logf("Performance benchmark - Init: %.3fms, Cfv: %.3fms, Ene: %.3fms", 
@@ -324,8 +324,8 @@ func TestMecsys_Performance(t *testing.T) {
 		// Initialize system multiple times to test memory patterns
 		for i := 0; i < 5; i++ {
 			eqsys.Mecsinit(simc, compnt, exsf, wd, rmvls)
-			eqsys.Mecscf()
-			eqsys.Mecsene()
+			eqsys.Mecscf(simc)
+			eqsys.Mecsene(simc)
 		}
 
 		// Verify no memory leaks (basic check)
@@ -353,8 +353,8 @@ func TestMecsys_ErrorHandling(t *testing.T) {
 		}()
 
 		eqsys.Mecsinit(simc, compnt, exsf, wd, rmvls)
-		eqsys.Mecscf()
-		eqsys.Mecsene()
+		eqsys.Mecscf(simc)
+		eqsys.Mecsene(simc)
 
 		t.Log("Invalid input handling test completed")
 	})
@@ -375,8 +375,8 @@ func TestMecsys_ErrorHandling(t *testing.T) {
 		}()
 
 		eqsys.Mecsinit(simc, compnt, exsf, wd, rmvls)
-		eqsys.Mecscf()
-		eqsys.Mecsene()
+		eqsys.Mecscf(simc)
+		eqsys.Mecsene(simc)
 
 		t.Log("Extreme boundary conditions test completed")
 	})
@@ -401,8 +401,8 @@ func TestEQSYS_FullCycle(t *testing.T) {
 		}()
 		
 		eqsys.Mecsinit(simc, compnt, exsf, wd, rmvls)
-		eqsys.Mecscf()
-		eqsys.Mecsene()
+		eqsys.Mecscf(simc)
+		eqsys.Mecsene(simc)
 
 		// Verify system state after complete cycle
 		t.Log("Complete system cycle executed successfully")
@@ -422,8 +422,8 @@ func TestEQSYS_FullCycle(t *testing.T) {
 
 		// Multiple coefficient and energy calculations
 		for i := 0; i < 5; i++ {
-			eqsys.Mecscf()
-			eqsys.Mecsene()
+			eqsys.Mecscf(simc)
+			eqsys.Mecsene(simc)
 		}
 
 		t.Log("Multiple iterations completed successfully")

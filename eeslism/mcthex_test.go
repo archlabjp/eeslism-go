@@ -117,7 +117,7 @@ func TestThexcfv(t *testing.T) {
 			}
 		}()
 
-		Thexcfv(thexs)
+		Thexcfv(createBasicSIMCONTL(), thexs)
 
 		// Verify coefficient calculations
 		if thex.ET >= 0 && thex.EH >= 0 {
@@ -138,7 +138,7 @@ func TestThexcfv(t *testing.T) {
 			}
 		}()
 
-		Thexcfv(thexs)
+		Thexcfv(createBasicSIMCONTL(), thexs)
 
 		// Verify sensible-only coefficients
 		if thex.Type == 't' {
@@ -159,7 +159,7 @@ func TestThexcfv(t *testing.T) {
 			}
 		}()
 
-		Thexcfv(thexs)
+		Thexcfv(createBasicSIMCONTL(), thexs)
 
 		// Verify total heat coefficients
 		if thex.Type == 'h' {
@@ -180,7 +180,7 @@ func TestThexcfv(t *testing.T) {
 			}
 		}()
 
-		Thexcfv(thexs)
+		Thexcfv(createBasicSIMCONTL(), thexs)
 		t.Log("Off control coefficient calculation completed successfully")
 	})
 }
@@ -317,7 +317,7 @@ func TestTHEX_PhysicalValidation(t *testing.T) {
 		}()
 
 		Thexint(thexs)
-		Thexcfv(thexs)
+		Thexcfv(createBasicSIMCONTL(), thexs)
 
 		// Verify efficiency ranges are physically reasonable
 		if thex.ET > 0 {
@@ -349,7 +349,7 @@ func TestTHEX_PhysicalValidation(t *testing.T) {
 			}
 		}()
 
-		Thexcfv(thexs)
+		Thexcfv(createBasicSIMCONTL(), thexs)
 		Thexene(thexs)
 
 		// Verify temperature relationships
@@ -374,7 +374,7 @@ func TestTHEX_PhysicalValidation(t *testing.T) {
 		}()
 
 		Thexint(thexs)
-		Thexcfv(thexs)
+		Thexcfv(createBasicSIMCONTL(), thexs)
 		Thexene(thexs)
 
 		// Verify humidity ranges are physically reasonable
@@ -405,7 +405,7 @@ func TestTHEX_PerformanceCharacteristics(t *testing.T) {
 		}()
 
 		Thexint(thexs)
-		Thexcfv(thexs)
+		Thexcfv(createBasicSIMCONTL(), thexs)
 		Thexene(thexs)
 
 		// Calculate and verify heat recovery effectiveness
@@ -431,7 +431,7 @@ func TestTHEX_PerformanceCharacteristics(t *testing.T) {
 			}
 		}()
 
-		Thexcfv(thexs)
+		Thexcfv(createBasicSIMCONTL(), thexs)
 
 		// Verify flow rates
 		if thex.Ge > 0 && thex.Go > 0 {

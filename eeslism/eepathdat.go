@@ -68,7 +68,7 @@ func Pathdata(
 	var i, j, m, ncv, iswc int
 
 	errkey := "Pathdata"
-	if simRuntimeState.Debug {
+	if Simc.Debug {
 		fmt.Printf("\n")
 		for i := range Compnt {
 
@@ -87,7 +87,7 @@ func Pathdata(
 			continue
 		}
 
-		if simRuntimeState.Debug {
+		if Simc.Debug {
 			fmt.Printf("eepathdat.c  ss=%s\n", ss)
 		}
 
@@ -126,7 +126,7 @@ func Pathdata(
 				break
 			}
 
-			if simRuntimeState.Debug {
+			if Simc.Debug {
 				fmt.Printf("eepathdat.c  s=%s\n", s)
 			}
 
@@ -165,7 +165,7 @@ func Pathdata(
 						break
 					}
 
-					if simRuntimeState.Debug {
+					if Simc.Debug {
 						fmt.Printf("eepathdat.c  s=%s\n", s)
 					}
 
@@ -183,11 +183,11 @@ func Pathdata(
 
 							if Go, err := readFloat(ss); err == nil {
 								Plist.Go = CreateConstantValuePointer(Go)
-								if simRuntimeState.Debug {
+								if Simc.Debug {
 									fmt.Printf("Go=%f\n", *Plist.Go)
 								}
 							} else {
-								if simRuntimeState.Debug {
+								if Simc.Debug {
 									fmt.Printf("s=%s ss=%s\n", s, ss)
 								}
 
@@ -197,7 +197,7 @@ func Pathdata(
 									Plist.Go = envptr(ss, Simc, Compnt, Wd, nil)
 								}
 
-								if simRuntimeState.Debug {
+								if Simc.Debug {
 									fmt.Printf("Go=%f\n", *Plist.Go)
 								}
 							}
@@ -218,7 +218,7 @@ func Pathdata(
 						if i == 1 {
 							// 指定されていたのが数値なので、流量比率に入力された固定値を設定する
 							Plist.Rate = CreateConstantValuePointer(Go)
-							if simRuntimeState.Debug {
+							if Simc.Debug {
 								fmt.Printf("rate=%f\n", *Plist.Rate)
 							}
 						} else {
@@ -229,7 +229,7 @@ func Pathdata(
 								panic(err)
 							}
 
-							if simRuntimeState.Debug {
+							if Simc.Debug {
 								fmt.Printf("s=%s ss=%s\n", s, ss)
 							}
 
@@ -241,7 +241,7 @@ func Pathdata(
 								Plist.Rate = envptr(ss, Simc, Compnt, Wd, nil)
 							}
 
-							if simRuntimeState.Debug {
+							if Simc.Debug {
 								fmt.Printf("rate=%f\n", *Plist.Rate)
 							}
 						}
@@ -377,7 +377,7 @@ func Pathdata(
 
 						Errprint(err, errkey, elm)
 
-						if simRuntimeState.Debug {
+						if Simc.Debug {
 							fmt.Printf("<<Pathdata>> Mp=%s  elm=%s Npelm=%d\n", Mpath.Name, elm, len(*Plm))
 						}
 					}
@@ -396,14 +396,14 @@ func Pathdata(
 		}
 		// PLIST読み込み用ループ 終了
 
-		if simRuntimeState.Debug {
+		if Simc.Debug {
 			// 読み取ったMPATHの順番と流体種別を表示
 			fmt.Printf("<<Pathdata>>  Mpath=%d fliud=%c\n", len(*M), Mpath.Fluid)
 		}
 
 		// 流体種別が空気の場合: 空気系統用の絶対湿度経路へのコピーを行う必要がある
 		if Mpath.Fluid == AIR_FLD {
-			if simRuntimeState.Debug {
+			if Simc.Debug {
 				fmt.Printf("<<Pathdata  a>> Mp=%s  Npelm=%d\n", Mpath.Name, len(*Plm))
 			}
 
@@ -433,7 +433,7 @@ func Pathdata(
 	}
 	// 最外ループ: MPATHの読み込み 完了
 
-	if simRuntimeState.Debug {
+	if Simc.Debug {
 		if len(*M) > 0 {
 			plistprint(*M, *Plm, *Elout, *Elin)
 		}
@@ -446,7 +446,7 @@ func Pathdata(
 
 	// すべてのMPATHについてのループ
 	for i, Mpath := range *M {
-		if simRuntimeState.Debug {
+		if Simc.Debug {
 			fmt.Printf("1----- MAX=%d  i=%d\n", len(*M), i)
 		}
 
@@ -457,14 +457,14 @@ func Pathdata(
 		//
 		for j, Plist := range Mpath.Plist {
 
-			if simRuntimeState.Debug {
+			if Simc.Debug {
 				fmt.Printf("eepath.c  Mpath->Nlpath=%d\n", len(Mpath.Plist))
 				fmt.Printf("<<Pathdata>>  i=%d Mpath=%d  j=%d Plist=%d\n", i, i, j, j)
 			}
 
 			for m, Pelm := range Plist.Pelm {
 
-				if simRuntimeState.Debug {
+				if Simc.Debug {
 					fmt.Printf("<<Pathdata>>  m=%d  pelm=%d  %s\n", m, m, Pelm.Cmp.Name)
 					fmt.Printf("MAX=%d  m=%d\n", len(Plist.Pelm), m)
 				}
@@ -518,7 +518,7 @@ func Pathdata(
 			}
 		}
 
-		if simRuntimeState.Debug {
+		if Simc.Debug {
 			plistprint((*M)[i:i+1], *Plm, *Elout, *Elin)
 			fmt.Printf("i=%d\n", i)
 		}
@@ -533,14 +533,14 @@ func Pathdata(
 
 			Plist := Mpath.Plist[0]
 
-			if simRuntimeState.Debug {
+			if Simc.Debug {
 				fmt.Printf("<<Pathdata>>   Plist->type=%c\n", Plist.Type)
 			}
 
 			if Plist.Type == IN_LPTP {
 				Mpath.Type = THR_PTYP
 
-				if simRuntimeState.Debug {
+				if Simc.Debug {
 					fmt.Printf("<<Pathdata>>   Mpath->type=%c\n", Mpath.Type)
 				}
 			} else {
@@ -551,7 +551,7 @@ func Pathdata(
 				}
 			}
 
-			if simRuntimeState.Debug {
+			if Simc.Debug {
 				fmt.Printf("<<Pathdata>> test end\n")
 			}
 
@@ -572,7 +572,7 @@ func Pathdata(
 
 			Mpath.Type = BRC_PTYP
 
-			if simRuntimeState.Debug {
+			if Simc.Debug {
 				fmt.Printf("<<Pathdata>> Mpath i=%d  type=%c\n", i, Mpath.Type)
 			}
 
@@ -582,7 +582,7 @@ func Pathdata(
 				Pelm_0 := Plist.Pelm[0]
 				etyp_0 := Pelm_0.Cmp.Eqptype
 
-				if simRuntimeState.Debug {
+				if Simc.Debug {
 					fmt.Printf("<<Pathdata>> Plist j=%d name=%s eqptype=%s\n", j, Pelm_0.Cmp.Name, etyp_0)
 				}
 
@@ -615,19 +615,19 @@ func Pathdata(
 					Pelm.In.Upo = PelmPrev.Out
 				}
 
-				if simRuntimeState.Debug {
+				if Simc.Debug {
 					fmt.Printf("<<Pathdata>> Plist MAX=%d  j=%d  type=%c\n", len(Mpath.Plist), j, Plist.Type)
 				}
 			}
 		}
 		Mpath.Ncv = ncv
 
-		if simRuntimeState.Debug {
+		if Simc.Debug {
 			fmt.Printf("2----- MAX=%d  i=%d\n", len(*M), i)
 		}
 	}
 
-	if simRuntimeState.Debug {
+	if Simc.Debug {
 		if len(*M) > 0 {
 			mpi := *M
 			plistprint(mpi, *Plm, *Elout, *Elin)
@@ -640,13 +640,13 @@ func Pathdata(
 	// 未知流量等の構造解析
 	pflowstrct(*M)
 
-	if simRuntimeState.Debug {
+	if Simc.Debug {
 		if len(*M) > 0 {
 			plistprint(*M, *Plm, *Elout, *Elin)
 		}
 	}
 
-	if simRuntimeState.Debug {
+	if Simc.Debug {
 		fmt.Printf("\n")
 		for i = range Compnt {
 			C := Compnt[i]

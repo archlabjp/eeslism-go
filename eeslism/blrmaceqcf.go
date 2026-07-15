@@ -31,13 +31,13 @@ func Rmhtrcf(Simc *SIMCONTL, exs *EXSFS, emrk []rune, rooms []*ROOM, sds []*RMSR
 
 			// 放射熱交換係数の計算
 			if Simc.RmhtrcfState.count == 0 || emrk[0] == '*' {
-				radex(n, sds, room.F, room.Wradx)
+				radex(Simc, n, sds, room.F, room.Wradx)
 			}
 
 			// 放射熱伝達率の入れ替え
-			Radcf0(room.Tsav, &room.alrbold, n, sds, room.Wradx, room.alr)
+			Radcf0(Simc, room.Tsav, &room.alrbold, n, sds, room.Wradx, room.alr)
 
-			Htrcf(room.alc, exs.Alosch, exs.Alotype, exs.Exs, room.Tr, n, room.alr, sds, &room.mrk, wd)
+			Htrcf(Simc, room.alc, exs.Alosch, exs.Alotype, exs.Exs, room.Tr, n, room.alr, sds, &room.mrk, wd)
 		}
 
 		Simc.RmhtrcfState.count++
@@ -79,7 +79,7 @@ func Rmhtrsmcf(_Sd []*RMSRF) {
 
 /* ----------------------------------------------------------------- */
 // 透過日射、相当外気温度の計算
-func Rmexct(Room []*ROOM, Sd []*RMSRF, Wd *WDAT, Exs []*EXSF, Snbk []*SNBK, Qrm []*QRM, nday, mt int) {
+func Rmexct(Simc *SIMCONTL, Room []*ROOM, Sd []*RMSRF, Wd *WDAT, Exs []*EXSF, Snbk []*SNBK, Qrm []*QRM, nday, mt int) {
 	if len(Room) == 0 {
 		return
 	}
@@ -183,7 +183,7 @@ func Rmexct(Room []*ROOM, Sd []*RMSRF, Wd *WDAT, Exs []*EXSF, Snbk []*SNBK, Qrm 
 					S := Snbk[sb]
 
 					// 日よけの影面積率 [-]
-					Fsdw = FNFsdw(S.Type, S.Ksi, e.Tazm, e.Tprof, S.D, S.W, S.H, S.W1, S.H1, S.W2, S.H2)
+					Fsdw = FNFsdw(Simc, S.Type, S.Ksi, e.Tazm, e.Tprof, S.D, S.W, S.H, S.W1, S.H1, S.W2, S.H2)
 					Sdn.Fsdworg = Fsdw
 				} else {
 					Fsdw = 0.0
@@ -345,21 +345,22 @@ func Rmexct(Room []*ROOM, Sd []*RMSRF, Wd *WDAT, Exs []*EXSF, Snbk []*SNBK, Qrm 
 /* ----------------------------------------------------------------- */
 
 // 室の係数、定数項の計算
-func Roomcf(mw []*MWALL, rooms []*ROOM, rdpnl []*RDPNL, wd *WDAT, exsf *EXSFS) {
+func Roomcf(Simc *SIMCONTL, mw []*MWALL, rooms []*ROOM, rdpnl []*RDPNL, wd *WDAT, exsf *EXSFS) {
+	DTM := float64(Simc.DTm)
 	for _, rdpnl := range rdpnl {
 		panelwp(rdpnl)
 	}
 
 	// 壁体係数行列の作成（壁体数RMSRF分だけループ）
-	RMwlc(mw, exsf, wd)
+	RMwlc(Simc, mw, exsf, wd)
 
 	for i := range rooms {
 		room := rooms[i]
 
-		RMcf(room)
-		RMrc(room) // 室の定数項の計算
+		RMcf(Simc, room)
+		RMrc(Simc, room) // 室の定数項の計算
 
-		room.RMx = room.GRM / simRuntimeState.DTM
+		room.RMx = room.GRM / DTM
 		room.RMXC = room.RMx*room.xrold + (room.HL+room.AL)/Ro
 
 		room.RMt += Ca * room.Gvent
@@ -453,7 +454,8 @@ func Rmsurftd(_Room []*ROOM, Sd []*RMSRF) {
 /*--------------------------------------------------------------------------------------------*/
 
 // 室の熱取得要素の計算
-func Qrmsim(Room []*ROOM, Wd *WDAT, Qrm []*QRM) {
+func Qrmsim(Simc *SIMCONTL, Room []*ROOM, Wd *WDAT, Qrm []*QRM) {
+	DTM := float64(Simc.DTm)
 	for i := range Room {
 		Q := Qrm[i]
 		rm := Room[i]
@@ -472,8 +474,8 @@ func Qrmsim(Room []*ROOM, Wd *WDAT, Qrm []*QRM) {
 		Q.Qinfs = Ca * rm.Gvent * (Wd.T - rm.Tr)
 		Q.Qinfl = Ro * rm.Gvent * (Wd.X - rm.xr)
 		Q.Qeqp = rm.Qeqp
-		Q.Qsto = rm.MRM * (rm.Trold - rm.Tr) / simRuntimeState.DTM
-		Q.Qstol = rm.GRM * Ro * (rm.xrold - rm.xr) / simRuntimeState.DTM
+		Q.Qsto = rm.MRM * (rm.Trold - rm.Tr) / DTM
+		Q.Qstol = rm.GRM * Ro * (rm.xrold - rm.xr) / DTM
 
 		// 電力の消費量 [W]
 		if rm.AEsch != nil {

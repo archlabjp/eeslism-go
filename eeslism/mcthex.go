@@ -280,7 +280,7 @@ Thexcfv (Total Heat Exchanger Characteristic Function Value Calculation)
 換気システムにおける熱回収の設計、熱負荷計算、
 およびエネルギー消費量予測を行うための重要な役割を果たします。
 */
-func Thexcfv(Thex []*THEX) {
+func Thexcfv(Simc *SIMCONTL, Thex []*THEX) {
 	var Eoet, Eoot, Eoex, Eoox *ELOUT
 	var etCGmin, ehGmin, Aeout, Aein, Aoout, Aoin float64
 
@@ -297,7 +297,7 @@ func Thexcfv(Thex []*THEX) {
 			thex.Ge = Eoet.G
 			thex.Go = Eoot.G
 
-			if simRuntimeState.Debug {
+			if Simc.Debug {
 				fmt.Printf("<Thexcfv>  %s Ge=%f Go=%f\n", thex.Cmp.Name, thex.Ge, thex.Go)
 			}
 

@@ -312,7 +312,8 @@ helmq (Building Element Heat Loss/Gain for Rooms)
 空調システムの設計、運用、省エネルギー対策の検討、
 および快適性評価を行うための重要な役割を果たします。
 */
-func helmq(_Room []*ROOM, Ta, xa float64) {
+func helmq(Simc *SIMCONTL, _Room []*ROOM, Ta, xa float64) {
+	DTM := float64(Simc.DTm)
 	var q, Ts *BHELM
 	var qh *QHELM
 	var Sd *RMSRF
@@ -384,8 +385,8 @@ func helmq(_Room []*ROOM, Ta, xa float64) {
 
 	qh.hinl = Room.AL + Room.HL
 
-	qh.sto = Room.MRM * (Room.Trold - Room.Tr) / simRuntimeState.DTM
-	qh.stol = Room.GRM * Ro * (Room.xrold - Room.xr) / simRuntimeState.DTM
+	qh.sto = Room.MRM * (Room.Trold - Room.Tr) / DTM
+	qh.stol = Room.GRM * Ro * (Room.xrold - Room.xr) / DTM
 	qh.vo = Ca * Room.Gvent * (Ta - Room.Tr)
 	qh.vol = Ro * Room.Gvent * (xa - Room.xr)
 

@@ -659,7 +659,7 @@ func Eeinput(Ipath string, efl_path string, bdata, week, schtba, schnma string, 
 	}
 	Dayweek(string(fi_dayweek), week, Simc.Daywk, key)
 
-	if simRuntimeState.Debug {
+	if Simc.Debug {
 		dprdayweek(Simc.Daywk)
 	}
 
@@ -702,7 +702,7 @@ func Eeinput(Ipath string, efl_path string, bdata, week, schtba, schnma string, 
 			Wd.RNtype = 'C'
 			Wd.Intgtsupw = 'N'
 			Simc.Perio = 'n' // 周期定常計算フラグを'n'に初期化
-			Gdata(section, Simc.File, &Simc.Wfname, &Simc.Ofname, &dtm, &Simc.Sttmm,
+			Gdata(Simc, section, Simc.File, &Simc.Wfname, &Simc.Ofname, &dtm, &Simc.Sttmm,
 				&daystartx, &daystart, &dayend, &Twallinit, Simc.Dayprn,
 				&wdpri, &revpri, &pmvpri, &Simc.Helmkey, &Simc.MaxIterate, Daytm, Wd, &Simc.Perio)
 

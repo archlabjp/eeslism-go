@@ -76,12 +76,9 @@ var (
 
 // simRuntimeStateT はシミュレーション制御・デバッグ用のグローバル状態をまとめた構造体。
 // 元は個別のパッケージ変数（DTM, Cff_kWh, VAVCountMAX, DEBUG, dayprn）。
-// Fbmlist・SETprint・CffKWh は SIMCONTL(Simc) 側へ移設済み。
+// Fbmlist・SETprint・CffKWh・DTM(→DTm)・Debug・Dayprn(→DayprnNow) は SIMCONTL(Simc) 側へ移設済み。
 type simRuntimeStateT struct {
-	DTM         float64 // 時間ステップの長さ [秒]
-	Debug       bool    // デバッグモード
-	Dayprn      bool    // 日ごとの詳細出力
-	VAVCountMAX int     // VAV収束計算の最大反復回数（C版 VAV_Count_MAX 相当、未移植のため常に0）
+	VAVCountMAX int // VAV収束計算の最大反復回数（C版 VAV_Count_MAX 相当、未移植のため常に0）
 }
 
 var simRuntimeState simRuntimeStateT

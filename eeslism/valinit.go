@@ -111,6 +111,8 @@ func NewSIMCONTL() *SIMCONTL {
 	S.Fbmlist = ""
 	S.SETprint = false
 	S.CffKWh = 0
+	S.Debug = false
+	S.DayprnNow = false
 
 	return S
 }

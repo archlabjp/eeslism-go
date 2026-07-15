@@ -47,7 +47,7 @@ Gdata (General Data Input for Simulation Control)
 この関数は、建物のエネルギーシミュレーションの実行を制御し、
 シミュレーションの正確性、効率性、および出力内容を決定するための重要な役割を果たします。
 */
-func Gdata(section *EeTokens, File string, wfname *string,
+func Gdata(Simc *SIMCONTL, section *EeTokens, File string, wfname *string,
 	ofname *string, dtm *int, sttmm *int, dayxs *int, days *int, daye *int,
 	Tini *float64, pday []int, wdpri *int, revpri *int, pmvpri *int,
 	helmkey *rune, MaxIterate *int, Daytm *DAYTM, Wd *WDAT, perio *rune) {
@@ -235,7 +235,7 @@ sectionLoop:
 				case "*log":
 					logprn = 1
 				case "*debug":
-					simRuntimeState.Debug = true
+					Simc.Debug = true
 				default:
 					if !strings.ContainsRune(s, '-') {
 						var Ms, Ds int

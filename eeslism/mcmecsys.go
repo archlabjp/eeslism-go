@@ -57,7 +57,7 @@ func (Eqsys *EQSYS) Mecsinit(Simc *SIMCONTL, Compnt []*COMPNT, Exsf []*EXSF, Wd 
 }
 
 // システム使用機器特性式係数の計算
-func (Eqsys *EQSYS) Mecscf() {
+func (Eqsys *EQSYS) Mecscf(Simc *SIMCONTL) {
 	// 合流要素
 	Cnvrgcfv(Eqsys.Cnvrg)
 
@@ -87,20 +87,20 @@ func (Eqsys *EQSYS) Mecscf() {
 	VAVcfv(Eqsys.Vav)
 
 	// 蓄熱槽
-	Stheatcfv(Eqsys.Stheat)
+	Stheatcfv(Simc, Eqsys.Stheat)
 
 	// 全熱交換器
-	Thexcfv(Eqsys.Thex)
+	Thexcfv(Simc, Eqsys.Thex)
 
 	// デシカント槽
-	Desicfv(Eqsys.Desi)
+	Desicfv(Simc, Eqsys.Desi)
 
 	// 気化冷却器
 	Evaccfv(Eqsys.Evac)
 }
 
 // システム使用機器の供給熱量、エネルギーの計算
-func (Eqsys *EQSYS) Mecsene() {
+func (Eqsys *EQSYS) Mecsene(Simc *SIMCONTL) {
 	// 冷温水コイル
 	Hccene(Eqsys.Hcc)
 
@@ -123,7 +123,7 @@ func (Eqsys *EQSYS) Mecsene() {
 	Pumpene(Eqsys.Pump)
 
 	// 電気蓄熱暖房器
-	Stheatene(Eqsys.Stheat)
+	Stheatene(Simc, Eqsys.Stheat)
 
 	// デシカント槽
 	Desiene(Eqsys.Desi)

@@ -248,11 +248,11 @@ Wdtprint (Weather Data Time Series Print)
 熱負荷計算、エネルギー消費量予測、
 および省エネルギー対策の検討を行うための重要なデータ出力機能を提供します。
 */
-func Wdtprint(fo io.Writer, title string, Mon, Day int, time float64, Wd *WDAT, Exsfst *EXSFS) {
+func Wdtprint(Simc *SIMCONTL, fo io.Writer, title string, Mon, Day int, time float64, Wd *WDAT, Exsfst *EXSFS) {
 	var Nexs, i int
 	Nexs = len(Exsfst.Exs)
 
-	if simRuntimeState.Debug {
+	if Simc.Debug {
 		fmt.Printf("N=%d\t%d/%d\t%.2f\n", Nexs, Mon, Day, time)
 		fmt.Printf("%s;\n %d\n", title, Nexs)
 	}
@@ -266,7 +266,7 @@ func Wdtprint(fo io.Writer, title string, Mon, Day int, time float64, Wd *WDAT, 
 
 		for i = 0; i < Nexs; i++ {
 			e := Exsfst.Exs[i]
-			if simRuntimeState.Debug {
+			if Simc.Debug {
 				fmt.Printf("%s[%c]\t", e.Name, e.Typ)
 			}
 

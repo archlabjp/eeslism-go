@@ -58,7 +58,7 @@ func eeroomcf(Simc *SIMCONTL, Wd *WDAT, Exs *EXSFS, Rmvls *RMVLS, nday int, mt i
 	// 表面熱伝達率（対流・放射））の計算
 	Rmhtrcf(Simc, Exs, Rmvls.Emrk, Rmvls.Room, Rmvls.Sd, Wd)
 
-	if simRuntimeState.Debug {
+	if Simc.Debug {
 		// 表面熱伝達率の表示
 		xpralph(Rmvls.Room, Rmvls.Sd)
 	}
@@ -67,15 +67,15 @@ func eeroomcf(Simc *SIMCONTL, Wd *WDAT, Exs *EXSFS, Rmvls *RMVLS, nday int, mt i
 	Rmhtrsmcf(Rmvls.Sd)
 
 	// 透過日射、相当外気温度の計算
-	Rmexct(Rmvls.Room, Rmvls.Sd, Wd, Exs.Exs, Rmvls.Snbk, Rmvls.Qrm, nday, mt)
+	Rmexct(Simc, Rmvls.Room, Rmvls.Sd, Wd, Exs.Exs, Rmvls.Snbk, Rmvls.Qrm, nday, mt)
 
 	// 室の係数（壁体熱伝導等））、定数項の計算
-	Roomcf(Rmvls.Mw, Rmvls.Room, Rmvls.Rdpnl, Wd, Exs)
+	Roomcf(Simc, Rmvls.Mw, Rmvls.Room, Rmvls.Rdpnl, Wd, Exs)
 
 	// C版 blroomcf.c では xprroom/xprxas はコメントアウトされている（デバッグ用出力）。
 	// C版に合わせて DEBUG 時のみ呼び出す（xpralph と同様の扱い）。
-	if simRuntimeState.Debug {
-		xprroom(Rmvls.Room)
-		xprxas(Rmvls.Room, Rmvls.Sd)
+	if Simc.Debug {
+		xprroom(Simc, Rmvls.Room)
+		xprxas(Simc, Rmvls.Room, Rmvls.Sd)
 	}
 }

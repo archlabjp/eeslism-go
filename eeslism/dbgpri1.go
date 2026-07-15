@@ -20,68 +20,6 @@ import (
 )
 
 /*
-xprtwallinit (Export Wall Temperature Initialization for Debugging)
-
-この関数は、壁体内部温度の初期値や、シミュレーション開始時の壁体温度分布をデバッグ目的で出力します。
-これは、壁体モデルの初期設定が正しいかを確認し、
-シミュレーションの挙動を理解するために用いられます。
-
-建築環境工学的な観点:
-- **壁体温度分布の初期状態**: 壁体は熱容量を持つため、
-  その初期温度分布はシミュレーションの初期段階の熱的挙動に影響を与えます。
-  この関数は、各壁体の各層の初期温度（`M[j].Told[m]`）を出力することで、
-  モデルの初期状態が意図通りに設定されているかを確認できます。
-- **デバッグと検証**: シミュレーションが期待通りの結果を出さない場合、
-  初期条件の誤りが原因であることがあります。
-  このデバッグ出力は、壁体モデルの初期設定が正しいかを確認し、
-  問題の特定に役立ちます。
-- **モデルの理解**: 壁体内部の温度分布は、
-  壁体の熱貫流特性や蓄熱効果を理解する上で重要です。
-  この出力は、壁体モデルの挙動を視覚的に確認し、
-  モデルの理解を深めるのに役立ちます。
-
-この関数は、建物の熱的挙動を詳細に分析し、
-シミュレーションの信頼性を確保するための重要なデバッグ機能を提供します。
-*/
-func xprtwallinit(Nmwall int, M []*MWALL) {
-	Max := 0
-	for j := 0; j < Nmwall; j++ {
-		if M[j].M > Max {
-			Max = M[j].M
-		}
-	}
-
-	if simRuntimeState.Debug {
-		fmt.Println("--- xprtwallinit")
-		for j := 0; j < Nmwall; j++ {
-			fmt.Printf("Told  j=%2d", j)
-			for m := 0; m < M[j].M; m++ {
-				fmt.Printf("  %2d%5.1f", m, M[j].Told[m])
-			}
-			fmt.Println()
-		}
-	}
-
-	if Ferr != nil {
-		fmt.Fprintln(Ferr, "--- xprtwallinit")
-		fmt.Fprint(Ferr, "\tNo.")
-		for j := 0; j < Max; j++ {
-			fmt.Fprintf(Ferr, "\tT[%d]", j)
-		}
-		fmt.Fprintln(Ferr)
-		for j := 0; j < Nmwall; j++ {
-			fmt.Fprintf(Ferr, "\t%d", j)
-			for m := 0; m < M[j].M; m++ {
-				fmt.Fprintf(Ferr, "\t%.3g", M[j].Told[m])
-			}
-			fmt.Fprintln(Ferr)
-		}
-	}
-}
-
-/* -------------------------------------------- */
-
-/*
 xprsolrd (Export Solar Radiation Data for Debugging)
 
 この関数は、外部日射面（`EXSF`）に関する日射量データ（直達日射、拡散日射、全天日射、夜間放射など）を
@@ -107,8 +45,8 @@ xprsolrd (Export Solar Radiation Data for Debugging)
 この関数は、建物の日射環境を詳細に分析し、
 シミュレーションの信頼性を確保するための重要なデバッグ機能を提供します。
 */
-func xprsolrd(E []*EXSF) {
-	if simRuntimeState.Debug {
+func xprsolrd(Simc *SIMCONTL, E []*EXSF) {
+	if Simc.Debug {
 		fmt.Println("--- xprsolrd")
 		for i, Exs := range E {
 			fmt.Printf("EXSF[%2d]=%s  Id=%5.0f  Idif=%5.0f  Iw=%5.0f RN=%5.0f cinc=%5.3f\n",
@@ -207,8 +145,8 @@ xprxas (Export Room Surface Coefficients for Debugging)
 この関数は、建物の熱的挙動を詳細に分析し、
 シミュレーションの信頼性を確保するための重要なデバッグ機能を提供します。
 */
-func xprxas(R []*ROOM, S []*RMSRF) {
-	if simRuntimeState.Debug {
+func xprxas(Simc *SIMCONTL, R []*ROOM, S []*RMSRF) {
+	if Simc.Debug {
 		fmt.Printf("--- xprxas\n")
 
 		for _, Room := range R {

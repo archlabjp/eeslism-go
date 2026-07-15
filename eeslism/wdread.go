@@ -127,11 +127,11 @@ func Weatherdt(Simc *SIMCONTL, Daytm *DAYTM, Loc *LOCAT, Wd *WDAT, Exs []*EXSF, 
 	if tt < weatherdtState.ptt {
 		if Simc.Wdtype == 'H' {
 			if Simc.DTm < 3600 {
-				_, Mon, Day, _ = hspwdread(Simc.Fwdata, Daytm.DayOfYear-1, Loc, &weatherdtState.dtL)
+				_, Mon, Day, _ = hspwdread(Simc, Simc.Fwdata, Daytm.DayOfYear-1, Loc, &weatherdtState.dtL)
 				fmt.Printf("Mon=%d  Day=%d\n", Mon, Day)
 			}
 
-			_, Mon, Day, _ = hspwdread(Simc.Fwdata, Daytm.DayOfYear, Loc, &weatherdtState.dt)
+			_, Mon, Day, _ = hspwdread(Simc, Simc.Fwdata, Daytm.DayOfYear, Loc, &weatherdtState.dt)
 			if Daytm.Mon != Mon || Daytm.Day != Day {
 				s := fmt.Sprintf("loop Mon/Day=%d/%d - data Mon/Day=%d/%d", Daytm.Mon, Daytm.Day, Mon, Day)
 				Eprint("<Weatherdt>", s)
@@ -187,7 +187,7 @@ func Weatherdt(Simc *SIMCONTL, Daytm *DAYTM, Loc *LOCAT, Wd *WDAT, Exs []*EXSF, 
 		Wdflinput(&Simc.Wdpt, Wd)
 	}
 
-	if simRuntimeState.Debug {
+	if Simc.Debug {
 		fmt.Println("\n\n<Weatherdt>  ***** Wdata *****\n\n=================")
 		fmt.Printf("\tT=%.1f\n\tx=%.4f\n\tRH=%.0f\n", Wd.T, Wd.X, Wd.RH)
 		fmt.Printf("\tIdn=%.0f\n\tIsky=%.0f\n\tIhor=%.0f\n", Wd.Idn, Wd.Isky, Wd.Ihor)
@@ -195,7 +195,7 @@ func Weatherdt(Simc *SIMCONTL, Daytm *DAYTM, Loc *LOCAT, Wd *WDAT, Exs []*EXSF, 
 		fmt.Printf("\th=%.0f\n==================\n", Wd.H)
 	}
 
-	if simRuntimeState.Dayprn && Ferr != nil {
+	if Simc.DayprnNow && Ferr != nil {
 		fmt.Fprintln(Ferr, "\n\n<Weatherdt>  ***** Wdata *****\n\n=================")
 		fmt.Fprintf(Ferr, "\tT=%.1f\n\tx=%.4f\n\tRH=%.0f\n", Wd.T, Wd.X, Wd.RH)
 		fmt.Fprintf(Ferr, "\tIdn=%.0f\n\tIsky=%.0f\n\tIhor=%.0f\n", Wd.Idn, Wd.Isky, Wd.Ihor)
@@ -324,7 +324,7 @@ hspwdread (HASP Weather Data Read)
 熱負荷計算、エネルギー消費量予測、
 および省エネルギー対策の検討を行うための重要な役割を果たします。
 */
-func hspwdread(fp io.ReadSeeker, nday int, Loc *LOCAT, dt *[7][25]float64) (year int, mon int, day int, wkdy int) {
+func hspwdread(Simc *SIMCONTL, fp io.ReadSeeker, nday int, Loc *LOCAT, dt *[7][25]float64) (year int, mon int, day int, wkdy int) {
 	var d, a, b, c float64
 	var k, t int
 	Data := [24][3]byte{}
@@ -411,7 +411,7 @@ func hspwdread(fp io.ReadSeeker, nday int, Loc *LOCAT, dt *[7][25]float64) (year
 	}
 	hspwdreadState.ic = nday + 1
 
-	if simRuntimeState.Debug {
+	if Simc.Debug {
 		for t = 0; t < 25; t++ {
 			fmt.Printf("%2d %5.1f %6.4f %5.0f %5.0f %2.0f %2.0f %5.1f\n", t, dt[0][t], dt[1][t], dt[2][t], dt[3][t], dt[4][t], dt[5][t], dt[6][t])
 		}
@@ -646,7 +646,7 @@ func EarthSrfTempInit(Simc *SIMCONTL, Loc *LOCAT, Wd *WDAT) {
 			decl = FNDecl(nday)
 			E = FNE(nday)
 
-			hspwdread(Simc.Fwdata2, nday, Loc, &dt)
+			hspwdread(Simc, Simc.Fwdata2, nday, Loc, &dt)
 
 			for tt = 1; tt <= 24; tt++ {
 				matinit(T, 20)

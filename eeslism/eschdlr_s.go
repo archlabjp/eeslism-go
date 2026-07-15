@@ -19,7 +19,7 @@ package eeslism
 
 /* -------------------------------------------------------------------------- */
 
-func Eeschdlr(day, ttmm int, Schdl *SCHDL, Rmvls *RMVLS) {
+func Eeschdlr(Simc *SIMCONTL, day, ttmm int, Schdl *SCHDL, Rmvls *RMVLS) {
 	//r := Rmvls.Room
 
 	for j := range Schdl.Sch {
@@ -31,7 +31,7 @@ func Eeschdlr(day, ttmm int, Schdl *SCHDL, Rmvls *RMVLS) {
 	}
 
 	if SIMUL_BUILDG {
-		if simRuntimeState.Debug {
+		if Simc.Debug {
 			xprschval(Schdl.Val, Schdl.Isw)
 		}
 
@@ -39,9 +39,9 @@ func Eeschdlr(day, ttmm int, Schdl *SCHDL, Rmvls *RMVLS) {
 		Vtschdlr(Rmvls.Room)
 		Aichschdlr(Schdl.Val, Rmvls.Room)
 
-		if simRuntimeState.Debug {
+		if Simc.Debug {
 			xprqin(Rmvls.Room)
-			xprvent(Rmvls.Room)
+			xprvent(Simc, Rmvls.Room)
 		}
 	}
 }

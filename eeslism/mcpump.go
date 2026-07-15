@@ -223,12 +223,12 @@ Pumpflow (Pump Flow Rate Calculation)
 熱搬送システム全体の熱供給能力、エネルギー消費量、
 および熱負荷への応答をシミュレーションするために不可欠な役割を果たします。
 */
-func (eqsys *EQSYS) Pumpflow() {
+func (eqsys *EQSYS) Pumpflow(Simc *SIMCONTL) {
 	for i, p := range eqsys.Pump {
 		if p.Cat.Type == "P" {
 			S := p.Sol.Iw
 
-			if simRuntimeState.Debug {
+			if Simc.Debug {
 				fmt.Printf("<Pumpflow> i=%d S=%f Ic=%f a0=%f a1=%e a2=%e\n",
 					i, S, p.Cat.val[3], p.Cat.val[0],
 					p.Cat.val[1], p.Cat.val[2])
@@ -250,7 +250,7 @@ func (eqsys *EQSYS) Pumpflow() {
 				p.E = 0.0
 			}
 
-			if simRuntimeState.Debug {
+			if Simc.Debug {
 				fmt.Printf("<Pumpflow>  control=%c G=%f E=%f\n",
 					p.Cmp.Control, p.G, p.E)
 			}

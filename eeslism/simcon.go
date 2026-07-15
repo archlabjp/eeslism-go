@@ -165,6 +165,8 @@ type SIMCONTL struct {
 	Fbmlist         string           // 部材リスト出力対象(旧simRuntimeState.Fbmlist)
 	SETprint        bool             // SET*出力フラグ(旧simRuntimeState.SETprint、死コード常にfalse)
 	CffKWh          float64          // J→kWh変換係数(旧simRuntimeState.CffKWh)
+	Debug           bool             // デバッグモード(旧simRuntimeState.Debug)
+	DayprnNow       bool             // 当日が詳細出力日か(旧simRuntimeState.Dayprn、Simc.Dayprn[day]!=0のキャッシュ)
 }
 
 // 出力ファイルの設定情報

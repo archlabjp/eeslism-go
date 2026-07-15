@@ -53,7 +53,7 @@ RMcf (Room Coefficient Calculation)
 
 /* ----------------------------------------------------------- */
 
-func RMcf(Room *ROOM) {
+func RMcf(Simc *SIMCONTL, Room *ROOM) {
 	N := Room.N
 	for n := 0; n < N; n++ {
 		Sdn := Room.rsrf[n]
@@ -193,7 +193,7 @@ func RMcf(Room *ROOM) {
 
 	// 室温の係数
 	// 家具の熱容量の計算
-	FunCoeff(Room)
+	FunCoeff(Simc, Room)
 }
 
 /*
@@ -224,7 +224,8 @@ FunCoeff (Furniture Coefficient Calculation)
 この関数は、室内の熱的慣性や蓄熱性能を正確に評価するために不可欠であり、
 特に省エネルギー設計や快適性評価において重要な役割を果たします。
 */
-func FunCoeff(Room *ROOM) {
+func FunCoeff(Simc *SIMCONTL, Room *ROOM) {
+	DTM := float64(Simc.DTm)
 	// 室温の係数
 	// 家具の熱容量の計算
 	Room.FunHcap = 0.0
@@ -243,12 +244,12 @@ func FunCoeff(Room *ROOM) {
 		}
 	}
 	if Room.FunHcap > 0.0 {
-		Room.FMT = 1.0 / (Room.FunHcap/simRuntimeState.DTM/(*Room.CM) + 1.0)
+		Room.FMT = 1.0 / (Room.FunHcap/DTM/(*Room.CM) + 1.0)
 	} else {
 		Room.FMT = 1.0
 	}
 
-	Room.RMt = Room.MRM/simRuntimeState.DTM + Room.AR
+	Room.RMt = Room.MRM/DTM + Room.AR
 
 	if Room.FunHcap > 0.0 {
 		Room.RMt -= *Room.CM * (Room.FMT - 1.0)
@@ -293,7 +294,8 @@ RMrc (Room Constant Term Calculation)
 この関数で計算される定数項は、室内の熱収支方程式を解く際に、
 室温の変動を引き起こす外部要因や内部要因を総合的に評価するために不可欠です。
 */
-func RMrc(Room *ROOM) {
+func RMrc(Simc *SIMCONTL, Room *ROOM) {
+	DTM := float64(Simc.DTm)
 	N := Room.N
 	XA := Room.XA
 	CRX := make([]float64, N)
@@ -344,13 +346,13 @@ func RMrc(Room *ROOM) {
 	// 室空気の熱収支の係数計算
 	// 家具の影響項の追加
 	if Room.FunHcap > 0.0 {
-		dblTemp := simRuntimeState.DTM / Room.FunHcap
+		dblTemp := DTM / Room.FunHcap
 		Room.FMC = 1.0 / (dblTemp**Room.CM + 1.0) * (Room.oldTM + dblTemp*Room.Qsolm)
 	} else {
 		Room.FMC = 0.0
 	}
 
-	Room.RMC = Room.MRM/simRuntimeState.DTM*Room.Trold + Room.HGc + Room.CA
+	Room.RMC = Room.MRM/DTM*Room.Trold + Room.HGc + Room.CA
 	if Room.FunHcap > 0.0 {
 		Room.RMC += *Room.CM * Room.FMC
 	}
@@ -461,7 +463,7 @@ RMwlc (Room Wall Coefficient Matrix Creation)
 この関数は、建物の熱的性能を詳細に評価し、特に蓄熱効果を考慮した省エネルギー設計や、
 快適な室内環境の実現に向けた壁体設計の検討に不可欠な役割を果たします。
 */
-func RMwlc(Mw []*MWALL, Exsfs *EXSFS, Wd *WDAT) {
+func RMwlc(Simc *SIMCONTL, Mw []*MWALL, Exsfs *EXSFS, Wd *WDAT) {
 	for i := range Mw {
 		var Mw *MWALL = Mw[i]
 		var Wall *WALL = Mw.wall
@@ -484,7 +486,7 @@ func RMwlc(Mw []*MWALL, Exsfs *EXSFS, Wd *WDAT) {
 		}
 
 		// 行列作成
-		Wallfdc(Mw.M, Mw.mp, Mw.res, Mw.cap, Wp, Mw.UX,
+		Wallfdc(Simc, Mw.M, Mw.mp, Mw.res, Mw.cap, Wp, Mw.UX,
 			&Mw.uo, &Mw.um, &Mw.Pc, Wall.WallType, Sd, Wd, Exsfs, Wall,
 			Mw.Told, Mw.Toldd, Mw.sd.pcmstate)
 	}
@@ -519,7 +521,7 @@ RMwlt (Room Wall Temperature Calculation)
 この関数は、建物の熱的性能評価において、壁体内部の複雑な熱挙動をモデル化するために不可欠であり、
 特に高断熱・高気密住宅や、蓄熱性能を重視した建築物の設計・評価に重要な役割を果たします。
 */
-func RMwlt(Mw []*MWALL) {
+func RMwlt(Simc *SIMCONTL, Mw []*MWALL) {
 	for i := range Mw {
 		Mw := Mw[i]
 		Sd := Mw.sd
@@ -541,7 +543,7 @@ func RMwlt(Mw []*MWALL) {
 		Room := Sd.room
 		Tie := (Sd.alic*Room.Tr + Sd.alir*Sd.Tmrt + Sd.RS) / Sd.ali
 
-		if simRuntimeState.Debug {
+		if Simc.Debug {
 			fmt.Printf("----- RMwlt i=%d room=%s ble=%c %s  Tie=%f Tee=%f\n", i, Sd.room.Name, Sd.ble, get_string_or_null(Sd.Name), Tie, Tee)
 		}
 
@@ -590,7 +592,7 @@ PCMの相変化を考慮した壁体内部温度の収束計算の初期段階�
 特にPCMの潜熱蓄熱効果を最大限に活用した省エネルギー設計や、
 室温の安定化を図るためのシミュレーションにおいて重要な役割を果たします。
 */
-func RMwltd(Mw []*MWALL) {
+func RMwltd(Simc *SIMCONTL, Mw []*MWALL) {
 	for i := range Mw {
 		var Mw *MWALL = Mw[i]
 		var Sd *RMSRF = Mw.sd
@@ -612,7 +614,7 @@ func RMwltd(Mw []*MWALL) {
 			// Tie
 			Tie := (Sd.alic*Room.Tr + Sd.alir*Sd.Tmrt + Sd.RS) / Sd.ali
 
-			if simRuntimeState.Debug {
+			if Simc.Debug {
 				fmt.Printf("----- RMwlt i=%d room=%s ble=%c %s  Tie=%f Tee=%f\n",
 					i, Sd.room.Name, Sd.ble, get_string_or_null(Sd.Name), Tie, Tee)
 			}

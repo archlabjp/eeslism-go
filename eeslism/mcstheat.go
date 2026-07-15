@@ -225,7 +225,9 @@ Stheatcfv (Sensible Heat Storage Characteristic Function Value Calculation)
 熱負荷平準化、エネルギー消費量予測、
 および省エネルギー対策の検討を行うための重要な役割を果たします。
 */
-func Stheatcfv(_stheat []*STHEAT) {
+func Stheatcfv(Simc *SIMCONTL, _stheat []*STHEAT) {
+	DTM := float64(Simc.DTm)
+
 	for i := range _stheat {
 		stheat := _stheat[i]
 
@@ -251,7 +253,7 @@ func Stheatcfv(_stheat []*STHEAT) {
 		}
 		cG := stheat.CG
 
-		d := stheat.Hcap/simRuntimeState.DTM + eff*cG + KA
+		d := stheat.Hcap/DTM + eff*cG + KA
 		if stheat.Cmp.Control != OFF_SW {
 			stheat.E = stheat.Cat.Q
 		} else {
@@ -261,7 +263,7 @@ func Stheatcfv(_stheat []*STHEAT) {
 		//  空気が流れていれば出入口温度の関係式係数を作成する
 		if Eo1.Control != OFF_SW {
 			Eo1.Coeffo = 1.0
-			Eo1.Co = eff * (stheat.Hcap/simRuntimeState.DTM*Tsold + KA*Te + stheat.E) / d
+			Eo1.Co = eff * (stheat.Hcap/DTM*Tsold + KA*Te + stheat.E) / d
 			Eo1.Coeffin[0] = eff - 1.0 - eff*eff*cG/d
 
 			Eo2 := stheat.Cmp.Elouts[1]
@@ -321,10 +323,12 @@ Stheatene (Sensible Heat Storage Energy Calculation)
 熱負荷平準化、エネルギー消費量予測、
 および省エネルギー対策の検討を行うための重要な役割を果たします。
 */
-func Stheatene(_stheat []*STHEAT) {
+func Stheatene(Simc *SIMCONTL, _stheat []*STHEAT) {
 	var elo *ELOUT
 	var cat *STHEATCA
 	var Te float64
+
+	DTM := float64(Simc.DTm)
 
 	for i := range _stheat {
 		stheat := _stheat[i]
@@ -340,16 +344,16 @@ func Stheatene(_stheat []*STHEAT) {
 		}
 
 		stheat.Tout = elo.Sysv
-		stheat.Ts = (stheat.Hcap/simRuntimeState.DTM*stheat.Tsold +
+		stheat.Ts = (stheat.Hcap/DTM*stheat.Tsold +
 			cat.Eff*stheat.CG*stheat.Tin +
 			cat.KA*Te + stheat.E) /
-			(stheat.Hcap/simRuntimeState.DTM + cat.Eff*stheat.CG + cat.KA)
+			(stheat.Hcap/DTM + cat.Eff*stheat.CG + cat.KA)
 
 		stheat.Q = stheat.CG * (stheat.Tout - stheat.Tin)
 
 		stheat.Qls = stheat.Cat.KA * (Te - stheat.Ts)
 
-		stheat.Qsto = stheat.Hcap / simRuntimeState.DTM * (stheat.Ts - stheat.Tsold)
+		stheat.Qsto = stheat.Hcap / DTM * (stheat.Ts - stheat.Tsold)
 
 		stheat.Tsold = stheat.Ts
 

@@ -297,8 +297,8 @@ func Vcfinput(Simc *SIMCONTL, Daytm *DAYTM, Nvcfile int, Vcfile []VCFILE, perio 
 
 /********************************************************************/
 
-func Flinprt(Fl []*FLIN) {
-	if simRuntimeState.Debug {
+func Flinprt(Simc *SIMCONTL, Fl []*FLIN) {
+	if Simc.Debug {
 		for i, f := range Fl {
 			fmt.Printf("<< Flinprt >> Flin i=%d  %s %s = %.2g\n", i, f.Name, f.Namet, *f.Vart)
 		}

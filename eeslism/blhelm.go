@@ -200,7 +200,7 @@ Helmroom (Building Element Heat Loss/Gain Calculation for Rooms)
 空調システムの設計、運用、省エネルギー対策の検討、
 および快適性評価を行うための重要な役割を果たします。
 */
-func Helmroom(Room []*ROOM, Qrm []*QRM, Qetotal *QETOTAL, Ta, xa float64) {
+func Helmroom(Simc *SIMCONTL, Room []*ROOM, Qrm []*QRM, Qetotal *QETOTAL, Ta, xa float64) {
 	qelmclear(&Qetotal.Qelm)
 
 	for i := range Room {
@@ -209,7 +209,7 @@ func Helmroom(Room []*ROOM, Qrm []*QRM, Qetotal *QETOTAL, Ta, xa float64) {
 		qe := &Rm.rmqe.qelm
 
 		helmrmsrt(Rm, Ta)
-		helmq(Room, Ta, xa)
+		helmq(Simc, Room, Ta, xa)
 
 		qe.slo = Qr.Solo
 		qe.slw = Qr.Solw

@@ -528,7 +528,8 @@ type qrmsumStateT struct {
 
 var qrmsumState = qrmsumStateT{}
 
-func Qrmsum(Day int, _Room []*ROOM, Qrm []*QRM, Trdav []float64, Qrmd []*QRM) {
+func Qrmsum(Simc *SIMCONTL, Day int, _Room []*ROOM, Qrm []*QRM, Trdav []float64, Qrmd []*QRM) {
+	DTM := float64(Simc.DTm)
 	if Day != qrmsumState.oldday {
 		for i := range _Room {
 			Q := Qrmd[i]
@@ -560,7 +561,7 @@ func Qrmsum(Day int, _Room []*ROOM, Qrm []*QRM, Trdav []float64, Qrmd []*QRM) {
 		T := &Trdav[i]
 		Room := _Room[i]
 
-		scale := simRuntimeState.DTM / 3600.0
+		scale := DTM / 3600.0
 
 		*T += Room.Tr * scale / 24.0
 		Q.Tsol += Qr.Tsol * scale

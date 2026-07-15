@@ -56,7 +56,8 @@ func TestQischdlr(t *testing.T) {
 	}
 
 	// Execute
-	Room.Qischdlr()
+	Simc := NewSIMCONTL()
+	Room.Qischdlr(Simc)
 
 	// Verify
 	if Room.Hc == 0 {

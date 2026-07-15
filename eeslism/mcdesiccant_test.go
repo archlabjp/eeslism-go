@@ -111,7 +111,7 @@ func TestDesicfv(t *testing.T) {
 			}
 		}()
 
-		Desicfv(desis)
+		Desicfv(createBasicSIMCONTL(), desis)
 
 		// Verify coefficient calculations
 		if desi.Cmp != nil && len(desi.Cmp.Elouts) > 0 {
@@ -132,7 +132,7 @@ func TestDesicfv(t *testing.T) {
 			}
 		}()
 
-		Desicfv(desis)
+		Desicfv(createBasicSIMCONTL(), desis)
 
 		// Verify dehumidification coefficients
 		t.Log("Dehumidification coefficient calculation verified")
@@ -151,7 +151,7 @@ func TestDesicfv(t *testing.T) {
 			}
 		}()
 
-		Desicfv(desis)
+		Desicfv(createBasicSIMCONTL(), desis)
 
 		// Verify regeneration coefficients
 		t.Log("Regeneration coefficient calculation verified")
@@ -170,7 +170,7 @@ func TestDesicfv(t *testing.T) {
 			}
 		}()
 
-		Desicfv(desis)
+		Desicfv(createBasicSIMCONTL(), desis)
 		t.Log("Off control coefficient calculation completed successfully")
 	})
 }
@@ -314,7 +314,7 @@ func TestDESI_PhysicalValidation(t *testing.T) {
 			}
 		}()
 
-		Desicfv(desis)
+		Desicfv(createBasicSIMCONTL(), desis)
 		Desiene(desis)
 
 		// Verify humidity ranges are physically reasonable
@@ -334,7 +334,7 @@ func TestDESI_PhysicalValidation(t *testing.T) {
 			}
 		}()
 
-		Desicfv(desis)
+		Desicfv(createBasicSIMCONTL(), desis)
 		Desiene(desis)
 
 		// Verify temperature ranges are physically reasonable
@@ -354,7 +354,7 @@ func TestDESI_PhysicalValidation(t *testing.T) {
 			}
 		}()
 
-		Desicfv(desis)
+		Desicfv(createBasicSIMCONTL(), desis)
 		Desiene(desis)
 
 		// Verify efficiency values are within reasonable range
@@ -377,7 +377,7 @@ func TestDESI_PerformanceCharacteristics(t *testing.T) {
 			}
 		}()
 
-		Desicfv(desis)
+		Desicfv(createBasicSIMCONTL(), desis)
 		Desiene(desis)
 
 		// Calculate and verify dehumidification effectiveness
@@ -397,7 +397,7 @@ func TestDESI_PerformanceCharacteristics(t *testing.T) {
 			}
 		}()
 
-		Desicfv(desis)
+		Desicfv(createBasicSIMCONTL(), desis)
 		Desiene(desis)
 
 		// Verify regeneration performance

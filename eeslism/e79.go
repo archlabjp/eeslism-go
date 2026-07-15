@@ -389,7 +389,7 @@ func Entry(InFile string, efl_path string) error {
 
 	/*-----------------higuchi add-----------------------------end*/
 
-	if simRuntimeState.Debug {
+	if Simc.Debug {
 		fmt.Println("eeinput end")
 
 		for i, Pe := range Pelm {
@@ -407,9 +407,8 @@ func Entry(InFile string, efl_path string) error {
 	Soldy = make([]float64, len(Exsf.Exs))
 	Solmon = make([]float64, len(Exsf.Exs))
 
-	simRuntimeState.DTM = float64(Simc.DTm)
 	dminute = int(float64(Simc.DTm) / 60.0)
-	Simc.CffKWh = simRuntimeState.DTM / 3600.0 / 1000.0
+	Simc.CffKWh = float64(Simc.DTm) / 3600.0 / 1000.0
 
 	for rm := range Rmvls.Room {
 		Rm := Rmvls.Room[rm]
@@ -417,23 +416,23 @@ func Entry(InFile string, efl_path string) error {
 	}
 
 	// スケジュール設定のデバッグ出力
-	Schdl.dprschtable()
+	Schdl.dprschtable(Simc)
 
 	// 外表面方位データのデバッグ出力
-	Exsf.dprexsf()
+	Exsf.dprexsf(Simc)
 
 	// 壁・窓のデバッグ出力
-	Rmvls.dprwwdata()
+	Rmvls.dprwwdata(Simc)
 
 	// 室のデバッグ出力
-	Rmvls.dprroomdata()
+	Rmvls.dprroomdata(Simc)
 
 	// 重量壁体のデバッグ出力
-	Rmvls.dprballoc()
+	Rmvls.dprballoc(Simc)
 
 	Simc.eeflopen(Flout, efl_path)
 
-	if simRuntimeState.Debug {
+	if Simc.Debug {
 		fmt.Println("<<main>> eeflopen ")
 	}
 
@@ -444,7 +443,7 @@ func Entry(InFile string, efl_path string) error {
 	// 壁体内部温度の初期値設定
 	Rmvls.Tinit()
 
-	if simRuntimeState.Debug {
+	if Simc.Debug {
 		fmt.Println("<<main>> Tinit")
 	}
 
@@ -458,7 +457,7 @@ func Entry(InFile string, efl_path string) error {
 	// システム使用機器の初期設定
 	Eqsys.Mecsinit(Simc, Compnt, Exsf.Exs, &Wd, Rmvls)
 
-	if simRuntimeState.Debug {
+	if Simc.Debug {
 		fmt.Println("<<main>> Mecsinit")
 	}
 
@@ -508,7 +507,7 @@ func Entry(InFile string, efl_path string) error {
 		}
 		dcnt++
 
-		if simRuntimeState.Dayprn && Ferr != nil {
+		if Simc.DayprnNow && Ferr != nil {
 			fmt.Fprintf(Ferr, "\n\n\t===== Dayly Loop =====\n\n")
 		}
 
@@ -518,7 +517,7 @@ func Entry(InFile string, efl_path string) error {
 		}
 		Daytm.DayOfYear = day
 
-		simRuntimeState.Dayprn = Simc.Dayprn[day] != 0
+		Simc.DayprnNow = Simc.Dayprn[day] != 0
 
 		if Simc.Perio != 'y' && nday > Simc.Daystartx {
 			Daytm.Mon, Daytm.Day = monthday(Daytm.Mon, Daytm.Day)
@@ -536,7 +535,7 @@ func Entry(InFile string, efl_path string) error {
 		}
 
 		for mt := mta; mt <= mtb; mt++ {
-			if simRuntimeState.Dayprn && Ferr != nil {
+			if Simc.DayprnNow && Ferr != nil {
 				fmt.Fprintf(Ferr, "\n\n\t===== Timely Loop =====\n\n")
 			}
 
@@ -553,7 +552,7 @@ func Entry(InFile string, efl_path string) error {
 			Daytm.Ttmm = tt*100 + mm
 			Daytm.Time = float64(Daytm.Ttmm) / 100.0
 
-			if simRuntimeState.Debug {
+			if Simc.Debug {
 				fmt.Printf("<< main >> nday=%d mm=%d mt=%d  tt=%d mm=%d\n", nday, mm, mt, tt, mm)
 			}
 
@@ -563,18 +562,18 @@ func Entry(InFile string, efl_path string) error {
 			Vcfinput(Simc, &Daytm, Simc.Nvcfile, Simc.Vcfile, Simc.Perio)
 			Weatherdt(Simc, &Daytm, Loc, &Wd, Exsf.Exs, Exsf.EarthSrfFlg)
 
-			if simRuntimeState.Dayprn && Ferr != nil {
+			if Simc.DayprnNow && Ferr != nil {
 				fmt.Fprintf(Ferr, "\n\n\n---- date=%2d/%2d nday=%d day=%d time=%5.2f ----\n",
 					Daytm.Mon, Daytm.Day, nday, day, Daytm.Time)
 			}
 
-			if simRuntimeState.Debug {
+			if Simc.Debug {
 				fmt.Printf("---- date=%2d %2d nday=%d day=%d time=%5.2f ----\n",
 					Daytm.Mon, Daytm.Day, nday, day, Daytm.Time)
 			}
 
-			if simRuntimeState.Dayprn && Ferr != nil {
-				Flinprt(Eqsys.Flin)
+			if Simc.DayprnNow && Ferr != nil {
+				Flinprt(Simc, Eqsys.Flin)
 			}
 
 			/***   if (Daytm.ttmm == 100 )****/
@@ -620,7 +619,7 @@ func Entry(InFile string, efl_path string) error {
 				}
 				/*------------------------higuchi add-----------------------end*/
 
-				if simRuntimeState.Debug {
+				if Simc.Debug {
 					fmt.Printf(" ** daymx=%d  Tgrav=%f  DT=%f  Tsupw=%f\n",
 						Loc.Daymxert, Loc.Tgrav, Loc.DTgr, Wd.Twsup)
 				}
@@ -665,7 +664,7 @@ func Entry(InFile string, efl_path string) error {
 						DAINYUU_SMO2(opn, mpn, op, mp, Sdstr, dcnt, mt)
 
 						// 20170426 higuchi add 条件追加
-						if simRuntimeState.Dayprn {
+						if Simc.DayprnNow {
 							// 陰面積の出力
 							shadow_printf(fp1, Daytm.Mon, Daytm.Day, Daytm.Time, mpn, mp)
 						}
@@ -674,7 +673,7 @@ func Entry(InFile string, efl_path string) error {
 						//fmt.Printf("dcnt2=%d\n",dcnt) ;
 						DAINYUU_SMO2(opn, mpn, op, mp, Sdstr, dcnt, mt)
 						// 20170426 higuchi add 条件追加
-						if simRuntimeState.Dayprn {
+						if Simc.DayprnNow {
 							// 陰面積の出力
 							shadow_printf(fp1, Daytm.Mon, Daytm.Day, Daytm.Time, mpn, mp)
 						}
@@ -691,13 +690,13 @@ func Entry(InFile string, efl_path string) error {
 				}
 
 				// 20170426 higuchi add 条件追加
-				if simRuntimeState.Dayprn {
+				if Simc.DayprnNow {
 					fmt.Fprintf(fp2, "%d %d %5.2f\n", Daytm.Mon, Daytm.Day, Daytm.Time)
 					fmt.Fprintf(fp3, "%d %d %5.2f\n", Daytm.Mon, Daytm.Day, Daytm.Time)
 				}
 
 				// 20170426 higuchi add 引数追加 dayprn,monten
-				OPIhor(fp2, fp3, lpn, mpn, mp, lp, &Wd, ullp, ulmp, gp, day, monten)
+				OPIhor(Simc, fp2, fp3, lpn, mpn, mp, lp, &Wd, ullp, ulmp, gp, day, monten)
 				// DEBUG: Check mp values after OPIhor
 				if mpn > 0 {
 					fmt.Printf("DEBUG after OPIhor (%d/%d tt=%d): Idre=%f, Idf=%f, Iw=%f, Reff=%f, sum=%f\n",
@@ -722,19 +721,19 @@ func Entry(InFile string, efl_path string) error {
 			}
 
 			/*===============higuchi 070918============================end*/
-			if simRuntimeState.Dayprn && Ferr != nil {
-				xprsolrd(Exsf.Exs)
+			if Simc.DayprnNow && Ferr != nil {
+				xprsolrd(Simc, Exsf.Exs)
 			}
 
-			if simRuntimeState.Debug {
-				xprsolrd(Exsf.Exs)
+			if Simc.Debug {
+				xprsolrd(Simc, Exsf.Exs)
 				fmt.Println("<<main>> Exsfsol")
 			}
 
 			// 現時刻ステップのスケジュール作成
-			Eeschdlr(day, Daytm.Ttmm, Schdl, Rmvls)
+			Eeschdlr(Simc, day, Daytm.Ttmm, Schdl, Rmvls)
 
-			if simRuntimeState.Debug {
+			if Simc.Debug {
 				fmt.Println("<<main>>  Eeschdlr")
 			}
 
@@ -742,14 +741,14 @@ func Entry(InFile string, efl_path string) error {
 			CalcControlStatus(Eqsys, Rmvls, &Wd, &Exsf)
 
 			// 制御情報の更新
-			Contlschdlr(Contl, Mpath, Compnt)
+			Contlschdlr(Simc, Contl, Mpath, Compnt)
 
 			// 空調発停スケジュール設定が完了したら人体発熱を再計算
 			for _, rm := range Rmvls.Room {
-				rm.Qischdlr()
+				rm.Qischdlr(Simc)
 			}
 
-			if simRuntimeState.Debug {
+			if Simc.Debug {
 				fmt.Println("<<main>> Contlschdlr")
 			}
 
@@ -765,10 +764,10 @@ func Entry(InFile string, efl_path string) error {
 			/*---- Satoh Debug VAV  2000/12/6 ----*/
 			// ここから: VAV 計算繰り返しループ
 			for j := 0; j < VAV_Count_MAX; j++ {
-				if simRuntimeState.Debug {
+				if Simc.Debug {
 					fmt.Printf("\n\n====== VAV LOOP Count=%d ======\n\n\n", j)
 				}
-				if simRuntimeState.Dayprn && Ferr != nil {
+				if Simc.DayprnNow && Ferr != nil {
 					fmt.Fprintf(Ferr, "\n\n====== VAV LOOP Count=%d ======\n\n\n", j)
 				}
 
@@ -776,9 +775,9 @@ func Entry(InFile string, efl_path string) error {
 				Valvreset := 0
 
 				// ポンプ流量設定（太陽電池ポンプのみ
-				Eqsys.Pumpflow()
+				Eqsys.Pumpflow(Simc)
 
-				if simRuntimeState.Debug {
+				if Simc.Debug {
 					fmt.Println("<<main>> Pumpflow")
 				}
 
@@ -786,13 +785,13 @@ func Entry(InFile string, efl_path string) error {
 					fmt.Fprintln(Ferr, "<<main>> Pumpflow")
 				}
 
-				Pflow(Mpath, &Wd)
+				Pflow(Simc, Mpath, &Wd)
 
-				if simRuntimeState.Debug {
+				if Simc.Debug {
 					fmt.Println("<<main>> Pflow")
 				}
 
-				if simRuntimeState.Dayprn && Ferr != nil {
+				if Simc.DayprnNow && Ferr != nil {
 					fmt.Fprintln(Ferr, "<<main>> Pflow")
 				}
 
@@ -800,13 +799,13 @@ func Entry(InFile string, efl_path string) error {
 				eloutprint(0, Nelout, Elout, Compnt);
 				***********/
 
-				Sysupv(Mpath, Rmvls)
+				Sysupv(Simc, Mpath, Rmvls)
 
-				if simRuntimeState.Debug {
+				if Simc.Debug {
 					fmt.Println("<<main>> Sysupv")
 				}
 
-				if simRuntimeState.Dayprn && Ferr != nil {
+				if Simc.DayprnNow && Ferr != nil {
 					fmt.Fprintln(Ferr, "<<main>> Sysupv")
 				}
 
@@ -823,9 +822,9 @@ func Entry(InFile string, efl_path string) error {
 				}
 
 				// システム使用機器特性式係数の計算
-				Eqsys.Mecscf()
+				Eqsys.Mecscf(Simc)
 
-				if simRuntimeState.Debug {
+				if Simc.Debug {
 					fmt.Println("<<main>> Mecscf")
 				}
 
@@ -833,26 +832,26 @@ func Entry(InFile string, efl_path string) error {
 				eeroomcf(Simc, &Wd, &Exsf, Rmvls, nday, mt)
 				/*=====================================*/
 
-				if simRuntimeState.Debug {
+				if Simc.Debug {
 					fmt.Println("<<main>> eeroomcf")
 				}
 
 				/*   作用温度制御時の設定室内空気温度  */
 				Rmotset(Simc, Rmvls.Room)
-				if simRuntimeState.Debug {
+				if Simc.Debug {
 					fmt.Println("<<main>> Rmotset End")
 				}
 
 				/* 室、放射パネルのシステム方程式作成 */
 				Roomvar(Rmvls.Room, Rmvls.Rdpnl)
 
-				if simRuntimeState.Debug {
+				if Simc.Debug {
 					fmt.Println("<<main>> Roomvar")
 					eloutprint(1, Elout, Compnt)
 					elinprint(1, Compnt, Elout, Elin)
 				}
 
-				if simRuntimeState.Dayprn && Ferr != nil {
+				if Simc.DayprnNow && Ferr != nil {
 					fmt.Fprintf(Ferr, "<<main>> Roomvar\n")
 					eloutfprint(1, Elout, Compnt)
 					elinfprint(1, Compnt, Elout, Elin)
@@ -867,11 +866,11 @@ func Entry(InFile string, efl_path string) error {
 						hcldwetmdreset(Eqsys)
 					}
 
-					if simRuntimeState.Debug {
+					if Simc.Debug {
 						fmt.Printf("再計算が必要な機器のループ %d\n", i)
 					}
 
-					if simRuntimeState.Dayprn && Ferr != nil {
+					if Simc.DayprnNow && Ferr != nil {
 						fmt.Fprintf(Ferr, "再計算が必要な機器のループ %d\n\n\n", i)
 					}
 
@@ -906,7 +905,7 @@ func Entry(InFile string, efl_path string) error {
 					Hcldcfv(Eqsys.Hcload)
 
 					// システム方程式の作成およびシステム変数の計算
-					Syseqv(Elout, &Syseq)
+					Syseqv(Simc, Elout, &Syseq)
 
 					Sysvar(Compnt)
 
@@ -918,11 +917,11 @@ func Entry(InFile string, efl_path string) error {
 					Roomload(Rmvls.Room, &LDreset)
 
 					// PCM家具の収束判定
-					PCMfunchk(Rmvls.Room, &Wd, &PCMfunreset)
+					PCMfunchk(Simc, Rmvls.Room, &Wd, &PCMfunreset)
 
 					// 壁体内部温度の計算と収束計算のチェック
 					if Rmvls.Pcmiterate == 'y' {
-						PCMwlchk(i, Rmvls, &Exsf, &Wd, &LDreset)
+						PCMwlchk(Simc, i, Rmvls, &Exsf, &Wd, &LDreset)
 					}
 
 					// 供給熱量、エネルギーの計算
@@ -957,7 +956,7 @@ func Entry(InFile string, efl_path string) error {
 
 				// 風量の計算
 				VAVene(Eqsys.Vav, &VAVreset)
-				Valvene(Eqsys.Valv, &Valvreset)
+				Valvene(Simc, Eqsys.Valv, &Valvreset)
 
 				if VAVreset == 0 && Valvreset == 0 {
 					break
@@ -968,7 +967,7 @@ func Entry(InFile string, efl_path string) error {
 				Eqsys.Valvcountinc()
 
 				// 風量が変わったら電気蓄熱暖房器の係数を再計算
-				Stheatcfv(Eqsys.Stheat)
+				Stheatcfv(Simc, Eqsys.Stheat)
 			}
 			// ここまで: VAV 計算繰り返しループ
 
@@ -976,7 +975,7 @@ func Entry(InFile string, efl_path string) error {
 			CalcPowerOutput(Rmvls.Sd, &Wd, &Exsf)
 
 			if Simc.Helmkey == 'y' {
-				Helmroom(Rmvls.Room, Rmvls.Qrm, &Rmvls.Qetotal, Wd.T, Wd.X)
+				Helmroom(Simc, Rmvls.Room, Rmvls.Qrm, &Rmvls.Qetotal, Wd.T, Wd.X)
 			}
 
 			/*************
@@ -985,36 +984,36 @@ func Entry(InFile string, efl_path string) error {
 			************************/
 
 			// 室の熱取得要素の計算
-			Qrmsim(Rmvls.Room, &Wd, Rmvls.Qrm)
+			Qrmsim(Simc, Rmvls.Room, &Wd, Rmvls.Qrm)
 
 			for rm := range Rmvls.Room {
 				Rmvls.Room[rm].Qeqp = 0.0
 			}
 
-			if simRuntimeState.Debug {
+			if Simc.Debug {
 				fmt.Printf("Mecsene st\n")
 			}
 
 			/*  システム使用機器の供給熱量、エネルギーの計算  */
-			Eqsys.Mecsene()
+			Eqsys.Mecsene(Simc)
 
 			/***********************
 			fmt.Printf("Mecsene en\n")
 			/***********************/
 
-			if simRuntimeState.Debug {
+			if Simc.Debug {
 				mecsxprint(Eqsys)
 			}
 
 			/* ------------------------------------------------ */
-			if simRuntimeState.Debug {
+			if Simc.Debug {
 				fmt.Printf("xxxmain 2\n")
 			}
 
 			// 前時刻の室温の入れ替え、OT、MRTの計算
 			Rmsurft(Rmvls.Room, Rmvls.Sd)
 
-			if simRuntimeState.Debug {
+			if Simc.Debug {
 				fmt.Printf("xxxmain 3\n")
 			}
 
@@ -1022,16 +1021,16 @@ func Entry(InFile string, efl_path string) error {
 			//	printf("debug\n");
 
 			// 壁体内部温度の計算（ヒステリシス考慮PCMの状態値もここで設定）
-			RMwlt(Rmvls.Mw)
+			RMwlt(Simc, Rmvls.Mw)
 
-			if simRuntimeState.Debug {
+			if Simc.Debug {
 				fmt.Printf("xxxmain 4\n")
 			}
 
 			// PMV、SET*の計算
 			Rmcomfrt(Rmvls.Room)
 
-			if simRuntimeState.Debug {
+			if Simc.Debug {
 				fmt.Printf("xxxmain 5\n")
 			}
 
@@ -1040,7 +1039,7 @@ func Entry(InFile string, efl_path string) error {
 			// 代表日の毎時計算結果のファイル出力
 			Eeprinth(&Daytm, Simc, Flout, Rmvls, &Exsf, Mpath, Eqsys, &Wd)
 
-			if simRuntimeState.Debug {
+			if Simc.Debug {
 				fmt.Printf("xxxmain 6\n")
 			}
 
@@ -1053,20 +1052,20 @@ func Entry(InFile string, efl_path string) error {
 
 				Compoday(Simc, Daytm.Mon, Daytm.Day, day, Daytm.Ttmm, Eqsys, Simc.Dayend)
 				/**   if (Nqrmpri > 0)  **/
-				Qrmsum(Daytm.Day, Rmvls.Room, Rmvls.Qrm, Rmvls.Trdav, Rmvls.Qrmd)
+				Qrmsum(Simc, Daytm.Day, Rmvls.Room, Rmvls.Qrm, Rmvls.Trdav, Rmvls.Qrmd)
 
-				if simRuntimeState.Debug {
+				if Simc.Debug {
 					fmt.Printf("xxxmain 7\n")
 				}
 
 				// 気象データの日集計、月集計
 				Wdtsum(Daytm.Mon, Daytm.Day, day, Daytm.Ttmm, &Wd, Exsf.Exs, &Wdd, &Wdm, Soldy, Solmon, Simc)
 			}
-			if simRuntimeState.Debug {
+			if Simc.Debug {
 				fmt.Printf("xxxmain 8\n")
 			}
 
-			if simRuntimeState.Debug {
+			if Simc.Debug {
 				Rmvls.xprtwsrf()
 				Rmvls.xprrmsrf()
 				Rmvls.xprtwall()
@@ -1094,7 +1093,7 @@ func Entry(InFile string, efl_path string) error {
 	// 月－時刻別集計値の出力
 	Eeprintmt(Simc, Flout, Eqsys, Rmvls.Rdpnl)
 
-	if simRuntimeState.Debug {
+	if Simc.Debug {
 		fmt.Printf("メモリ領域の解放\n")
 	}
 

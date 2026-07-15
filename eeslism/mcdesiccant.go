@@ -266,12 +266,14 @@ Desicfv (Desiccant Characteristic Function Value Calculation)
 室内温湿度環境の予測、潜熱負荷の処理、
 およびエネルギー消費量予測を行うための重要な役割を果たします。
 */
-func Desicfv(Desi []*DESI) {
+func Desicfv(Simc *SIMCONTL, Desi []*DESI) {
 	var Eo1 *ELOUT
 	var h, i, j float64
 	var Te, hsa, hsad, hAsa, hdAsa float64
 	var Desica *DESICA
 	var U, C, Cmat []float64
+
+	DTM := float64(Simc.DTm)
 
 	N := 5
 	N2 := N * N
@@ -318,13 +320,13 @@ func Desicfv(Desi []*DESI) {
 
 		// 定数行列Cの作成
 		Cmat = C
-		Cmat[0] = Desica.ms * Desica.cps / simRuntimeState.DTM * desi.Tsold
+		Cmat[0] = Desica.ms * Desica.cps / DTM * desi.Tsold
 		Cmat[1] = desi.UA * Te
-		Cmat[3] = Desica.ms / simRuntimeState.DTM * desi.Pold
+		Cmat[3] = Desica.ms / DTM * desi.Pold
 		Cmat[4] = -j
 
 		// 係数行列の作成
-		U[0*N+0] = Desica.ms*Desica.cps/simRuntimeState.DTM + hAsa
+		U[0*N+0] = Desica.ms*Desica.cps/DTM + hAsa
 		U[0*N+1] = -hAsa
 		U[0*N+2] = -hdAsa * Ro
 		U[0*N+3] = hdAsa * Ro
@@ -334,7 +336,7 @@ func Desicfv(Desi []*DESI) {
 		U[2*N+3] = -hdAsa
 		U[3*N+2] = -hdAsa
 		U[3*N+3] = hdAsa
-		U[3*N+4] = Desica.ms / simRuntimeState.DTM
+		U[3*N+4] = Desica.ms / DTM
 		U[4*N+0] = h
 		U[4*N+3] = -1.0
 		U[4*N+4] = i

@@ -17,8 +17,6 @@ package eeslism
 
 import (
 	"fmt"
-	"io"
-	"os"
 )
 
 /*
@@ -94,7 +92,7 @@ dprschtable (Display Schedule Table for Debugging)
 この関数は、建物の熱的挙動を詳細に分析し、
 シミュレーションの信頼性を確保するための重要なデバッグ機能を提供します。
 */
-func (Schdl *SCHDL) dprschtable() {
+func (Schdl *SCHDL) dprschtable(Simc *SIMCONTL) {
 
 	Ssn, Wkd, Dh, Dw := Schdl.Seasn, Schdl.Wkdy, Schdl.Dsch, Schdl.Dscw
 
@@ -103,7 +101,7 @@ func (Schdl *SCHDL) dprschtable() {
 	Nsc := len(Dh)
 	Nsw := len(Dw)
 
-	if simRuntimeState.Debug {
+	if Simc.Debug {
 		fmt.Printf("\n*** dprschtable  ***\n")
 		fmt.Printf("\n=== Schtable end  is=%d  iw=%d  sc=%d  sw=%d\n", Ns, Nw, Nsc, Nsw)
 
@@ -220,165 +218,6 @@ func (Schdl *SCHDL) dprschtable() {
 /* ----------------------------------------------------------------- */
 
 /*
-dprschdata (Display Schedule Data for Debugging)
-
-この関数は、年間を通じたスケジュールデータ（設定値スケジュール、切替スケジュール）を
-デバッグ目的で出力します。
-これは、スケジュール設定が正しいかを確認し、
-シミュレーションの挙動を理解するために用いられます。
-
-建築環境工学的な観点:
-- **年間を通じたスケジュール設定の確認**: 建物の空調システムや換気システムは、
-  年間を通じて運転モードや設定値が変化するスケジュールに基づいて制御されます。
-  この関数は、`Sh`（設定値スケジュール）と`Sw`（切替スケジュール）を出力することで、
-  年間を通じたスケジュール設定が意図通りに設定されているかを確認できます。
-- **デバッグと検証**: シミュレーションが期待通りの結果を出さない場合、
-  スケジュール設定の誤りが原因であることがあります。
-  このデバッグ出力は、スケジュール設定が正しいかを確認し、
-  問題の特定に役立ちます。
-- **モデルの理解**: スケジュール設定は、
-  建物の運用パターンやエネルギー消費量を理解する上で重要です。
-  この出力は、年間を通じたスケジュール設定の挙動を視覚的に確認し、
-  モデルの理解を深めるのに役立ちます。
-
-この関数は、建物の熱的挙動を詳細に分析し、
-シミュレーションの信頼性を確保するための重要なデバッグ機能を提供します。
-*/
-func dprschdata(Sh []SCH, Sw []SCH) {
-	const dmax = 366
-
-	Nsc := len(Sh)
-	Nsw := len(Sw)
-
-	if simRuntimeState.Debug {
-		fmt.Printf("\n*** dprschdata  ***\n")
-		fmt.Printf("\n== len(Sch)=%d   len(Scw)=%d\n", Nsc, Nsw)
-
-		for i := 0; i < Nsc; i++ {
-			Sch := &Sh[i]
-			fmt.Printf("\nSCH= %s (%2d) ", Sch.name, i)
-
-			k := 1
-			for d := 1; d < dmax; d++ {
-				day := Sch.day[d]
-				if FNNday(k, 1) == d {
-					fmt.Printf("\n%2d - ", k)
-					k++
-				}
-				fmt.Printf("%2d", day)
-			}
-		}
-
-		for i := 0; i < Nsw; i++ {
-			Scw := &Sw[i]
-			fmt.Printf("\nSCW= %s (%2d) ", Scw.name, i)
-			k := 1
-			for d := 1; d < dmax; d++ {
-				day := Scw.day[d]
-				if FNNday(k, 1) == d {
-					fmt.Printf("\n%2d - ", k)
-					k++
-				}
-				fmt.Printf("%2d", day)
-			}
-		}
-		fmt.Printf("\n")
-	}
-
-	if Ferr != nil {
-		fmt.Fprintf(Ferr, "\n*** dprschdata  ***\n")
-		fmt.Fprintf(Ferr, "\n== len(Sch)=%d   len(Scw)=%d\n", Nsc, Nsw)
-
-		for i := 0; i < Nsc; i++ {
-			Sch := &Sh[i]
-			fmt.Fprintf(Ferr, "\nSCH=%s\t[%d]\t", Sch.name, i)
-
-			k := 1
-			for d := 1; d < dmax; d++ {
-				day := Sch.day[d]
-				if FNNday(k, 1) == d {
-					fmt.Fprintf(Ferr, "\n%2d - ", k)
-					k++
-				}
-				fmt.Fprintf(Ferr, "%2d", day)
-			}
-		}
-
-		for i := 0; i < Nsw; i++ {
-			Scw := &Sw[i]
-			fmt.Fprintf(Ferr, "\nSCW= %s (%2d) ", Scw.name, i)
-			k := 1
-			for d := 1; d < dmax; d++ {
-				day := Scw.day[d]
-				if FNNday(k, 1) == d {
-					fmt.Fprintf(Ferr, "\n%2d - ", k)
-					k++
-				}
-				fmt.Fprintf(Ferr, "%2d", day)
-			}
-		}
-		fmt.Fprintf(Ferr, "\n")
-	}
-}
-
-/* ----------------------------------------------------------------- */
-
-/*
-dprachv (Display Room-to-Room Air Change for Debugging)
-
-この関数は、室間相互換気（隣接する室間での空気の移動）に関するデータを
-デバッグ目的で出力します。
-これは、室間相互換気モデルの入力が正しいかを確認し、
-シミュレーションの挙動を理解するために用いられます。
-
-建築環境工学的な観点:
-- **室間相互換気モデルの確認**: 建物内では、ドアの開閉、内部の圧力差、
-  あるいは意図的な開口部を通じて、室間で空気が移動します。
-  この室間相互換気は、ある室の熱や汚染物質が隣の室へ移動する経路となり、
-  各室の熱負荷や室内空気質に影響を与えます。
-  この関数は、各室の室間相互換気に関する情報（接続先の室、スケジュールなど）を出力することで、
-  室間相互換気モデルの入力が意図通りに設定されているかを確認できます。
-- **デバッグと検証**: シミュレーションが期待通りの結果を出さない場合、
-  室間相互換気モデルの誤りが原因であることがあります。
-  このデバッグ出力は、室間相互換気モデルの入力が正しいかを確認し、
-  問題の特定に役立ちます。
-- **モデルの理解**: 室間相互換気は、
-  室内の空気質や熱負荷、エネルギー消費量を理解する上で重要です。
-  この出力は、室間相互換気モデルの挙動を視覚的に確認し、
-  モデルの理解を深めるのに役立ちます。
-
-この関数は、建物の熱的挙動を詳細に分析し、
-シミュレーションの信頼性を確保するための重要なデバッグ機能を提供します。
-*/
-func dprachv(Room []ROOM) {
-
-	f := func(s io.Writer) {
-		fmt.Fprintln(Ferr, "\n*** dprachv***")
-
-		for i := range Room {
-			Rm := Room[i]
-			fmt.Fprintf(Ferr, "to rm: %-10s   from rms(sch):", Rm.Name)
-
-			for j := 0; j < Rm.Nachr; j++ {
-				A := Rm.achr[j]
-				fmt.Fprintf(Ferr, "  %-10s (%3d)", Room[A.rm].Name, A.sch)
-			}
-			fmt.Fprintln(Ferr)
-		}
-	}
-
-	if simRuntimeState.Debug {
-		f(os.Stdout)
-	}
-
-	if Ferr != nil {
-		f(Ferr)
-	}
-}
-
-/* ----------------------------------------------------------------- */
-
-/*
 dprexsf (Display External Surface Data for Debugging)
 
 この関数は、外部日射面（`EXSF`）に関するデータ（名称、タイプ、方位角、傾斜角、
@@ -404,12 +243,12 @@ dprexsf (Display External Surface Data for Debugging)
 この関数は、建物の熱的挙動を詳細に分析し、
 シミュレーションの信頼性を確保するための重要なデバッグ機能を提供します。
 */
-func (exsfs *EXSFS) dprexsf() {
+func (exsfs *EXSFS) dprexsf(Simc *SIMCONTL) {
 	if exsfs.Exs == nil {
 		return
 	}
 
-	if simRuntimeState.Debug {
+	if Simc.Debug {
 		fmt.Println("\n*** dprexsf ***")
 		for i, Exs := range exsfs.Exs {
 			fmt.Printf("%2d  %-11s  typ=%c Wa=%6.2f Wb=%5.2f Rg=%4.2f  z=%5.2f edf=%6.2e\n",
@@ -457,8 +296,8 @@ dprwwdata (Display Wall and Window Data for Debugging)
 この関数は、建物の熱的挙動を詳細に分析し、
 シミュレーションの信頼性を確保するための重要なデバッグ機能を提供します。
 */
-func (Rmvls *RMVLS) dprwwdata() {
-	if simRuntimeState.Debug {
+func (Rmvls *RMVLS) dprwwdata(Simc *SIMCONTL) {
+	if Simc.Debug {
 		fmt.Printf("\n*** dprwwdata ***\nWALLdata\n")
 
 		for i, Wall := range Rmvls.Wall {
@@ -532,8 +371,8 @@ dprroomdata (Display Room Data for Debugging)
 この関数は、建物の熱的挙動を詳細に分析し、
 シミュレーションの信頼性を確保するための重要なデバッグ機能を提供します。
 */
-func (Rmvls *RMVLS) dprroomdata() {
-	if simRuntimeState.Debug {
+func (Rmvls *RMVLS) dprroomdata(Simc *SIMCONTL) {
+	if Simc.Debug {
 		fmt.Printf("\n*** dprroomdata ***\n")
 
 		for i, Room := range Rmvls.Room {
@@ -614,8 +453,8 @@ dprballoc (Display Wall Allocation Data for Debugging)
 この関数は、建物の熱的挙動を詳細に分析し、
 シミュレーションの信頼性を確保するための重要なデバッグ機能を提供します。
 */
-func (Rmvls *RMVLS) dprballoc() {
-	if simRuntimeState.Debug {
+func (Rmvls *RMVLS) dprballoc(Simc *SIMCONTL) {
+	if Simc.Debug {
 		fmt.Println("\n*** dprballoc ***")
 
 		for mw, Mw := range Rmvls.Mw {

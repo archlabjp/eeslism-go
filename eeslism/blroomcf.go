@@ -52,11 +52,11 @@ eeroomcf (Room Coefficient Calculation for Energy Simulation)
 この関数は、建物の熱負荷計算、エネルギー消費量予測、
 省エネルギー対策の検討、および快適性評価を行うための重要な役割を果たします。
 */
-func eeroomcf(Wd *WDAT, Exs *EXSFS, Rmvls *RMVLS, nday int, mt int) {
+func eeroomcf(Simc *SIMCONTL, Wd *WDAT, Exs *EXSFS, Rmvls *RMVLS, nday int, mt int) {
 	// 熱伝達率の計算
 
 	// 表面熱伝達率（対流・放射））の計算
-	Rmhtrcf(Exs, Rmvls.Emrk, Rmvls.Room, Rmvls.Sd, Wd)
+	Rmhtrcf(Simc, Exs, Rmvls.Emrk, Rmvls.Room, Rmvls.Sd, Wd)
 
 	if simRuntimeState.Debug {
 		// 表面熱伝達率の表示

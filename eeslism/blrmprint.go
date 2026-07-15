@@ -84,11 +84,9 @@ type rmsfqprintStateT struct {
 	ic int
 }
 
-var rmsfqprintState = rmsfqprintStateT{}
-
-func Rmsfqprint(fo io.Writer, title string, Mon, Day int, time float64, Room []*ROOM, Sd []*RMSRF) {
-	if rmsfqprintState.ic == 0 {
-		rmsfqprintState.ic++
+func Rmsfqprint(Simc *SIMCONTL, fo io.Writer, title string, Mon, Day int, time float64, Room []*ROOM, Sd []*RMSRF) {
+	if Simc.RmsfqprintState.ic == 0 {
+		Simc.RmsfqprintState.ic++
 
 		var n int
 		for i := range Room {
@@ -146,11 +144,9 @@ type rmsfaprintStateT struct {
 	ic int
 }
 
-var rmsfaprintState = rmsfaprintStateT{}
-
-func Rmsfaprint(fo io.Writer, title string, Mon, Day int, time float64, Room []*ROOM, Sd []*RMSRF) {
-	if rmsfaprintState.ic == 0 {
-		rmsfaprintState.ic++
+func Rmsfaprint(Simc *SIMCONTL, fo io.Writer, title string, Mon, Day int, time float64, Room []*ROOM, Sd []*RMSRF) {
+	if Simc.RmsfaprintState.ic == 0 {
+		Simc.RmsfaprintState.ic++
 
 		var n int
 		for i := range Room {
@@ -203,11 +199,9 @@ type dysfprintStateT struct {
 	ic int
 }
 
-var dysfprintState = dysfprintStateT{}
-
-func Dysfprint(fo io.Writer, title string, Mon, Day int, Room []*ROOM) {
-	if dysfprintState.ic == 0 {
-		dysfprintState.ic++
+func Dysfprint(Simc *SIMCONTL, fo io.Writer, title string, Mon, Day int, Room []*ROOM) {
+	if Simc.DysfprintState.ic == 0 {
+		Simc.DysfprintState.ic++
 
 		var n int
 		for i := range Room {
@@ -266,11 +260,9 @@ type shdprintStateT struct {
 	ic int
 }
 
-var shdprintState = shdprintStateT{}
-
-func Shdprint(fo io.Writer, title string, Mon, Day int, time float64, Sd []*RMSRF) {
-	if shdprintState.ic == 0 {
-		shdprintState.ic++
+func Shdprint(Simc *SIMCONTL, fo io.Writer, title string, Mon, Day int, time float64, Sd []*RMSRF) {
+	if Simc.ShdprintState.ic == 0 {
+		Simc.ShdprintState.ic++
 
 		var m int
 		for i := range Sd {
@@ -310,11 +302,9 @@ type wallprintStateT struct {
 	ic int
 }
 
-var wallprintState = wallprintStateT{}
-
-func Wallprint(fo io.Writer, title string, Mon, Day int, time float64, Sd []*RMSRF) {
-	if wallprintState.ic == 0 {
-		wallprintState.ic++
+func Wallprint(Simc *SIMCONTL, fo io.Writer, title string, Mon, Day int, time float64, Sd []*RMSRF) {
+	if Simc.WallprintState.ic == 0 {
+		Simc.WallprintState.ic++
 		var m int
 		for i := range Sd {
 			Sdd := Sd[i]
@@ -365,14 +355,12 @@ type pcmprintStateT struct {
 	ic int
 }
 
-var pcmprintState = pcmprintStateT{}
-
-func PCMprint(fo io.Writer, title string, Mon, Day int, time float64, Sd []*RMSRF) {
+func PCMprint(Simc *SIMCONTL, fo io.Writer, title string, Mon, Day int, time float64, Sd []*RMSRF) {
 	var Sdd *RMSRF
 	var pcmstate *PCMSTATE
 
-	if pcmprintState.ic == 0 {
-		pcmprintState.ic++
+	if Simc.PCMprintState.ic == 0 {
+		Simc.PCMprintState.ic++
 
 		Sdd = Sd[0]
 		m := 0
@@ -433,11 +421,9 @@ type qrmprintStateT struct {
 	ic int
 }
 
-var qrmprintState = qrmprintStateT{}
-
-func Qrmprint(fo io.Writer, title string, Mon, Day int, time float64, Room []*ROOM, Qrm []*QRM) {
-	if qrmprintState.ic == 0 {
-		qrmprintState.ic++
+func Qrmprint(Simc *SIMCONTL, fo io.Writer, title string, Mon, Day int, time float64, Room []*ROOM, Qrm []*QRM) {
+	if Simc.QrmprintState.ic == 0 {
+		Simc.QrmprintState.ic++
 
 		// 日射、室内発熱取得出力指定の部屋数を数える
 		var n int
@@ -488,11 +474,9 @@ type dyqrmprintStateT struct {
 	ic int
 }
 
-var dyqrmprintState = dyqrmprintStateT{}
-
-func Dyqrmprint(fo io.Writer, title string, Mon int, Day int, Room []*ROOM, Trdav []float64, Qrmd []*QRM) {
-	if dyqrmprintState.ic == 0 {
-		dyqrmprintState.ic++
+func Dyqrmprint(Simc *SIMCONTL, fo io.Writer, title string, Mon int, Day int, Room []*ROOM, Trdav []float64, Qrmd []*QRM) {
+	if Simc.DyqrmprintState.ic == 0 {
+		Simc.DyqrmprintState.ic++
 
 		var n int
 

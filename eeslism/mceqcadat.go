@@ -56,7 +56,7 @@ Eqcadata (Equipment Catalog Data Input)
 システム全体のエネルギー消費量予測、省エネルギー対策の検討、
 および最適な設備システム設計を行うための重要な役割を果たします。
 */
-func Eqcadata(f *EeTokens, Eqcat *EQCAT, efl_path string) {
+func Eqcadata(Simc *SIMCONTL, f *EeTokens, Eqcat *EQCAT, efl_path string) {
 	if Eqcat == nil {
 		panic("Eqcat is nil")
 	}
@@ -156,7 +156,7 @@ func Eqcadata(f *EeTokens, Eqcat *EQCAT, efl_path string) {
 		case REFACOMP_TYPE:
 			Refaca := new(REFACA)
 			Refaca.name = ""
-			ReadCatalogData(f, func(ss string) int { return Refadata(ss, Refaca, Eqcat.Rfcmp) }, s, E)
+			ReadCatalogData(f, func(ss string) int { return Refadata(Simc, ss, Refaca, Eqcat.Rfcmp) }, s, E)
 			Eqcat.Refaca = append(Eqcat.Refaca, Refaca)
 		case PIPEDUCT_TYPE, DUCT_TYPE:
 			Pipeca := new(PIPECA)

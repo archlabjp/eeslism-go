@@ -7,7 +7,8 @@ import (
 
 func TestFotinit(t *testing.T) {
 	// Setup
-	fotinitState.init = 'i'
+	Simc := NewSIMCONTL()
+	Simc.FotinitState.init = 'i'
 	Room := []*ROOM{
 		{
 			rmld: &RMLOAD{},
@@ -17,7 +18,7 @@ func TestFotinit(t *testing.T) {
 	}
 
 	// Execute
-	Fotinit(Room)
+	Fotinit(Simc, Room)
 
 	// Verify
 	if len(Room[0].rmld.FOTN) != 2 {

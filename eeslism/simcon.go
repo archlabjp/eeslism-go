@@ -138,6 +138,28 @@ type SIMCONTL struct {
 	CompomtprtState    compomtprtStateT    // Compomtprt の出力状態
 	HcmpprintState     hcmpprintStateT     // Hcmpprint の出力状態
 	EeprintdState      eeprintdStateT      // Eeprintd の出力状態
+
+	RmsfqprintState rmsfqprintStateT // Rmsfqprint の出力状態
+	RmsfaprintState rmsfaprintStateT // Rmsfaprint の出力状態
+	DysfprintState  dysfprintStateT  // Dysfprint の出力状態
+	ShdprintState   shdprintStateT   // Shdprint の出力状態
+	WallprintState  wallprintStateT  // Wallprint の出力状態
+	PCMprintState   pcmprintStateT   // PCMprint の出力状態
+	QrmprintState   qrmprintStateT   // Qrmprint の出力状態
+	DyqrmprintState dyqrmprintStateT // Dyqrmprint の出力状態
+	PmvprintState   pmvprintStateT   // Pmvprint の出力状態
+	RmevprintState  rmevprintStateT  // Rmevprint の出力状態
+	WdtdprintState  wdtdprintStateT  // Wdtdprint の出力状態
+	WdtmprintState  wdtmprintStateT  // Wdtmprint の出力状態
+	RmhtrcfState    rmhtrcfStateT    // Rmhtrcf の計算状態
+	RmotsetState    rmotsetStateT    // Rmotset の計算状態
+	FotinitState    fotinitStateT    // Fotinit の初期化状態
+	HstkprintState  hstkprintStateT  // Hstkprint の出力状態
+	PathprintState  pathprintStateT  // Pathprint の出力状態
+	VcfinputState   vcfinputStateT   // Vcfinput の入力状態
+	RefadataState   refadataStateT   // Refadata の状態
+	IntgtsupState   intgtsupStateT   // Intgtsup の状態
+	GtsupwState     gtsupwStateT     // gtsupw の状態
 }
 
 // 出力ファイルの設定情報

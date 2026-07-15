@@ -55,7 +55,8 @@ func TestRmhtrcf(t *testing.T) {
 		emrk[0] = '*'
 
 		// Execute
-		Rmhtrcf(exs, emrk, []*ROOM{room}, surfaces, wd)
+		Simc := NewSIMCONTL()
+		Rmhtrcf(Simc, exs, emrk, []*ROOM{room}, surfaces, wd)
 
 		// Verify basic execution
 		if room.Name != "TestRoom" {

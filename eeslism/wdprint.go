@@ -168,8 +168,6 @@ type wdtdprintStateT struct {
 	ic int
 }
 
-var wdtdprintState = wdtdprintStateT{ic: 0}
-
 /*
 Wdtdprint (Weather Data Daily Print)
 
@@ -181,7 +179,7 @@ Wdtdprint (Weather Data Daily Print)
     日ごとの気象条件の変動を把握できます。
     これにより、特定の日の熱負荷特性や、
     空調システムの運転状況を評価する際の気象条件を分析できます。
-  - **出力形式の制御**: `wdtdprintState.ic`によって出力形式を制御し、
+  - **出力形式の制御**: `Simc.WdtdprintState.ic`によって出力形式を制御し、
     ヘッダー情報や各気象要素の名称、単位などを出力します。
     これにより、出力データを解析ツールなどで利用しやすくなります。
   - **外表面種別の考慮**: `e.Typ != EXSFType_E && e.Typ != EXSFType_e` の条件で、
@@ -193,9 +191,9 @@ Wdtdprint (Weather Data Daily Print)
 熱負荷計算、エネルギー消費量予測、
 および省エネルギー対策の検討を行うための重要なデータ出力機能を提供します。
 */
-func Wdtdprint(fo io.Writer, title string, Mon int, Day int, Wdd *WDAT, Exs []*EXSF, Soldy []float64) {
-	if wdtdprintState.ic == 0 {
-		wdtdprintState.ic++
+func Wdtdprint(Simc *SIMCONTL, fo io.Writer, title string, Mon int, Day int, Wdd *WDAT, Exs []*EXSF, Soldy []float64) {
+	if Simc.WdtdprintState.ic == 0 {
+		Simc.WdtdprintState.ic++
 		fmt.Fprintf(fo, "%s;\n %d\n", title, len(Exs))
 
 		fmt.Fprintf(fo, "Mo\tNd\tWd_T\tWd_x\tWd_Wv\tWd_RN\tWd_Idn\tWd_Isky\t")
@@ -302,8 +300,6 @@ type wdtmprintStateT struct {
 	ic int
 }
 
-var wdtmprintState = wdtmprintStateT{ic: 0}
-
 /*
 Wdtmprint (Weather Data Monthly Print)
 
@@ -315,7 +311,7 @@ Wdtmprint (Weather Data Monthly Print)
     月ごとの気象条件の変動を把握できます。
     これにより、季節ごとの熱負荷特性や、
     空調システムの運転状況を評価する際の気象条件を分析できます。
-  - **出力形式の制御**: `wdtmprintState.ic`によって出力形式を制御し、
+  - **出力形式の制御**: `Simc.WdtmprintState.ic`によって出力形式を制御し、
     ヘッダー情報や各気象要素の名称、単位などを出力します。
     これにより、出力データを解析ツールなどで利用しやすくなります。
   - **外表面種別の考慮**: `e.Typ != 'E' && e.Typ != 'e'` の条件で、
@@ -327,9 +323,9 @@ Wdtmprint (Weather Data Monthly Print)
 熱負荷計算、エネルギー消費量予測、
 および省エネルギー対策の検討を行うための重要なデータ出力機能を提供します。
 */
-func Wdtmprint(fo io.Writer, title string, Mon, Day int, Wdm *WDAT, Exs []*EXSF, Solmon []float64) {
-	if wdtmprintState.ic == 0 {
-		wdtmprintState.ic++
+func Wdtmprint(Simc *SIMCONTL, fo io.Writer, title string, Mon, Day int, Wdm *WDAT, Exs []*EXSF, Solmon []float64) {
+	if Simc.WdtmprintState.ic == 0 {
+		Simc.WdtmprintState.ic++
 		fmt.Fprintf(fo, "%s;\n%d\n", title, len(Exs))
 
 		fmt.Fprintf(fo, "Mo\tNd\tWd_T\tWd_x\tWd_Wv\tWd_RN\tWd_Idn\tWd_Isky\t")

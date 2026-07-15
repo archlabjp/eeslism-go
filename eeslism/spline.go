@@ -4,8 +4,6 @@ type intgtsupStateT struct {
 	ic int
 }
 
-var intgtsupState = intgtsupStateT{ic: 0}
-
 /*
 Intgtsup (Interpolate Ground Temperature for Supply Water)
 
@@ -25,7 +23,7 @@ Intgtsup (Interpolate Ground Temperature for Supply Water)
     与えられた離散的なデータ点（各月の給水温度）から、
     連続的な給水温度の曲線を作成し、
     任意の日の給水温度を推定します。
-  - **初期化の考慮**: `intgtsupState.ic == 0` の条件は、
+  - **初期化の考慮**: `Simc.IntgtsupState.ic == 0` の条件は、
     スプライン補間のための初期設定（`x`, `y`配列の準備）を一度だけ行うことを意味します。
     これにより、計算効率を向上させます。
 
@@ -33,13 +31,13 @@ Intgtsup (Interpolate Ground Temperature for Supply Water)
 給水温度の季節変動を正確にモデル化し、
 給湯負荷計算や、地中熱利用システムの性能評価を行うための重要な役割を果たします。
 */
-func Intgtsup(Nday int, Tsupw []float64) float64 {
+func Intgtsup(Simc *SIMCONTL, Nday int, Tsupw []float64) float64 {
 	var h, b, d, g, u [13]float64
 	var r, x, y [14]float64
 	var n, Mo int
 	var y1 float64
 
-	if intgtsupState.ic == 0 {
+	if Simc.IntgtsupState.ic == 0 {
 		n = 13
 		x[0], x[13] = -15.0, 380.0
 		for Mo = 1; Mo <= 12; Mo++ {
@@ -48,7 +46,7 @@ func Intgtsup(Nday int, Tsupw []float64) float64 {
 			y[0], y[13] = Tsupw[11], Tsupw[0]
 		}
 
-		intgtsupState.ic = 1
+		Simc.IntgtsupState.ic = 1
 	}
 
 	y1 = spline(n, x[:], y[:], float64(Nday), h[:], b[:], d[:], g[:], u[:], r[:])

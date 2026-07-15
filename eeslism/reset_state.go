@@ -5,9 +5,6 @@ package eeslism
 
 // resetPrintStates は印刷・日集計に関するグローバル状態変数をリセットします。
 func resetPrintStates() {
-	// spline.go
-	intgtsupState.ic = 0
-
 	// wdprint.go
 	wdtsumState.oldday = 0
 	wdtsumState.oldMon = 0
@@ -16,41 +13,10 @@ func resetPrintStates() {
 	wdtsumState.cffWh = 0.0
 
 	// blrmprint.go
-	rmsfqprintState.ic = 0
-	rmsfaprintState.ic = 0
-	dysfprintState.ic = 0
-	shdprintState.ic = 0
-	wallprintState.ic = 0
-	pcmprintState.ic = 0
-	qrmprintState.ic = 0
-	dyqrmprintState.ic = 0
 	qrmsumState.oldday = 0
 
 	// wdprint.go
-	wdtdprintState.ic = 0
 	wdtprintState.ic = 0
-	wdtmprintState.ic = 0
-
-	// blrmaceqcf.go
-	rmhtrcfState.count = 0
-
-	// eevcdat.go
-	vcfinputState.Mon = 0
-	vcfinputState.Day = 0
-	vcfinputState.Time = 0
-
-	// eepthprt.go
-	pathprintState.id = 0
-
-	// mcrefas.go
-	refadataState.hpch = nil
-
-	// eecmpprt_s.go
-	hstkprintState.id = 0
-
-	// bltcomfrt.go
-	rmotsetState.Pint = 0
-	fotinitState.init = 'i'
 
 	// wdread.go
 	weatherdtState.ptt = 25
@@ -66,11 +32,6 @@ func resetPrintStates() {
 			weatherdtState.dtL[i][j] = 0.0
 		}
 	}
-	gtsupwState.ic = 0
 	hspwdreadState.ic = 0
 	hspwdreadState.recl = 0
-
-	// blsrprint.go
-	pmvprintState.count = 0
-	rmevprintState.count = 0
 }

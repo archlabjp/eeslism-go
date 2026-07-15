@@ -9,8 +9,6 @@ type pathprintStateT struct {
 	id int
 }
 
-var pathprintState = pathprintStateT{id: 0}
-
 /*
 Pathprint (Path Print)
 
@@ -43,10 +41,10 @@ Pathprint (Path Print)
 熱搬送システムや空調システムの運転状況とエネルギーフローを詳細に分析し、
 省エネルギー対策の効果評価や、最適な設備システム設計を行うための重要なデータ出力機能を提供します。
 */
-func Pathprint(fo io.Writer, title string, mon int, day int, time float64, _Mpath []*MPATH) {
+func Pathprint(Simc *SIMCONTL, fo io.Writer, title string, mon int, day int, time float64, _Mpath []*MPATH) {
 	// ** ヘッダーの出力 **
-	if pathprintState.id == 0 {
-		pathprintState.id++
+	if Simc.PathprintState.id == 0 {
+		Simc.PathprintState.id++
 		fmt.Fprintf(fo, "%s ;\n", title)
 		fmt.Fprintf(fo, "%d\n", len(_Mpath))
 

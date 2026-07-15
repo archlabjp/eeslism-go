@@ -243,9 +243,7 @@ type vcfinputStateT struct {
 	Time int
 }
 
-var vcfinputState = vcfinputStateT{Mon: 0, Day: 0, Time: 0}
-
-func Vcfinput(Daytm *DAYTM, Nvcfile int, Vcfile []VCFILE, perio rune) {
+func Vcfinput(Simc *SIMCONTL, Daytm *DAYTM, Nvcfile int, Vcfile []VCFILE, perio rune) {
 	var Tmdt TMDT
 	TMDTinit(&Tmdt)
 
@@ -254,7 +252,7 @@ func Vcfinput(Daytm *DAYTM, Nvcfile int, Vcfile []VCFILE, perio rune) {
 		iderr := 0
 		vcfile := &Vcfile[i]
 
-		if vcfile.Estl.Tid == 'M' && vcfinputState.Mon != Daytm.Mon {
+		if vcfile.Estl.Tid == 'M' && Simc.VcfinputState.Mon != Daytm.Mon {
 			idend = tmdata(vcfile, &Tmdt, Daytm, perio)
 			if idend != 0 {
 				if Daytm.Mon == Tmdt.Mon {
@@ -263,7 +261,7 @@ func Vcfinput(Daytm *DAYTM, Nvcfile int, Vcfile []VCFILE, perio rune) {
 					iderr = 1
 				}
 			}
-		} else if vcfile.Estl.Tid == 'd' && vcfinputState.Day != Daytm.Day {
+		} else if vcfile.Estl.Tid == 'd' && Simc.VcfinputState.Day != Daytm.Day {
 			idend = tmdata(vcfile, &Tmdt, Daytm, perio)
 			if idend != 0 {
 				if Daytm.Day == Tmdt.Day {
@@ -272,7 +270,7 @@ func Vcfinput(Daytm *DAYTM, Nvcfile int, Vcfile []VCFILE, perio rune) {
 					iderr = 1
 				}
 			}
-		} else if vcfile.Estl.Tid == 'h' && vcfinputState.Time != Daytm.Ttmm {
+		} else if vcfile.Estl.Tid == 'h' && Simc.VcfinputState.Time != Daytm.Ttmm {
 			idend = tmdata(vcfile, &Tmdt, Daytm, perio)
 			if idend != 0 {
 				if Daytm.Mon == Tmdt.Mon && Daytm.Day == Tmdt.Day && Daytm.Ttmm == Tmdt.Time {
@@ -294,7 +292,7 @@ func Vcfinput(Daytm *DAYTM, Nvcfile int, Vcfile []VCFILE, perio rune) {
 		}
 	}
 
-	vcfinputState.Mon, vcfinputState.Day, vcfinputState.Time = Daytm.Mon, Daytm.Day, Daytm.Ttmm
+	Simc.VcfinputState.Mon, Simc.VcfinputState.Day, Simc.VcfinputState.Time = Daytm.Mon, Daytm.Day, Daytm.Ttmm
 }
 
 /********************************************************************/

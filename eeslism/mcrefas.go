@@ -35,9 +35,7 @@ type refadataStateT struct {
 	hpch *HPCH
 }
 
-var refadataState = refadataStateT{hpch: nil}
-
-func Refadata(s string, Refaca *REFACA, Rfcmp []*RFCMP) int {
+func Refadata(Simc *SIMCONTL, s string, Refaca *REFACA, Rfcmp []*RFCMP) int {
 	var c ControlSWType
 	var dt float64
 	var id int
@@ -96,10 +94,10 @@ func Refadata(s string, Refaca *REFACA, Rfcmp []*RFCMP) int {
 				Refaca.mode[Refaca.Nmode] = c
 				if c == COOLING_SW {
 					Refaca.cool = new(HPCH)
-					refadataState.hpch = Refaca.cool
+					Simc.RefadataState.hpch = Refaca.cool
 				} else if c == HEATING_SW {
 					Refaca.heat = new(HPCH)
-					refadataState.hpch = Refaca.heat
+					Simc.RefadataState.hpch = Refaca.heat
 				}
 				Refaca.Nmode++
 			}
@@ -108,40 +106,40 @@ func Refadata(s string, Refaca *REFACA, Rfcmp []*RFCMP) int {
 			dt, _ = strconv.ParseFloat(valstr, 64)
 			switch {
 			case strings.HasPrefix(s, "Qo"):
-				if refadataState.hpch != nil {
-					refadataState.hpch.Qo = dt
+				if Simc.RefadataState.hpch != nil {
+					Simc.RefadataState.hpch.Qo = dt
 				}
 			case strings.HasPrefix(s, "Go"):
-				if refadataState.hpch != nil {
-					refadataState.hpch.Go = dt
+				if Simc.RefadataState.hpch != nil {
+					Simc.RefadataState.hpch.Go = dt
 				}
 			case strings.HasPrefix(s, "Two"):
-				if refadataState.hpch != nil {
-					refadataState.hpch.Two = dt
+				if Simc.RefadataState.hpch != nil {
+					Simc.RefadataState.hpch.Two = dt
 				}
 			case strings.HasPrefix(s, "eo"):
-				if refadataState.hpch != nil {
-					refadataState.hpch.eo = dt
+				if Simc.RefadataState.hpch != nil {
+					Simc.RefadataState.hpch.eo = dt
 				}
 			case strings.HasPrefix(s, "Qex"):
-				if refadataState.hpch != nil {
-					refadataState.hpch.Qex = dt
+				if Simc.RefadataState.hpch != nil {
+					Simc.RefadataState.hpch.Qex = dt
 				}
 			case strings.HasPrefix(s, "Gex"):
-				if refadataState.hpch != nil {
-					refadataState.hpch.Gex = dt
+				if Simc.RefadataState.hpch != nil {
+					Simc.RefadataState.hpch.Gex = dt
 				}
 			case strings.HasPrefix(s, "Tex"):
-				if refadataState.hpch != nil {
-					refadataState.hpch.Tex = dt
+				if Simc.RefadataState.hpch != nil {
+					Simc.RefadataState.hpch.Tex = dt
 				}
 			case strings.HasPrefix(s, "eex"):
-				if refadataState.hpch != nil {
-					refadataState.hpch.eex = dt
+				if Simc.RefadataState.hpch != nil {
+					Simc.RefadataState.hpch.eex = dt
 				}
 			case s[0] == 'W':
-				if refadataState.hpch != nil {
-					refadataState.hpch.Wo = dt
+				if Simc.RefadataState.hpch != nil {
+					Simc.RefadataState.hpch.Wo = dt
 				}
 			case strings.HasPrefix(s, "Ph"):
 				Refaca.Ph = dt

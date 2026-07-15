@@ -149,9 +149,9 @@ func Weatherdt(Simc *SIMCONTL, Daytm *DAYTM, Loc *LOCAT, Wd *WDAT, Exs []*EXSF, 
 			Sunint()
 			Psyint()
 			if Simc.Wdtype == 'H' {
-				gtsupw(Simc.Ftsupw, Loc.Name, &(Loc.Daymxert), &(Loc.Tgrav), &(Loc.DTgr), &Loc.Twsup)
+				gtsupw(Simc, Simc.Ftsupw, Loc.Name, &(Loc.Daymxert), &(Loc.Tgrav), &(Loc.DTgr), &Loc.Twsup)
 
-				Intgtsup(1, Loc.Twsup[:])
+				Intgtsup(Simc, 1, Loc.Twsup[:])
 			}
 
 			if EarthSrfFlg {
@@ -167,7 +167,7 @@ func Weatherdt(Simc *SIMCONTL, Daytm *DAYTM, Loc *LOCAT, Wd *WDAT, Exs []*EXSF, 
 		if Wd.Intgtsupw == 'N' {
 			Wd.Twsup = Loc.Twsup[Daytm.Mon-1]
 		} else {
-			Wd.Twsup = Intgtsup(Daytm.DayOfYear, Loc.Twsup[:])
+			Wd.Twsup = Intgtsup(Simc, Daytm.DayOfYear, Loc.Twsup[:])
 		}
 	}
 
@@ -212,8 +212,6 @@ type gtsupwStateT struct {
 	ic int
 }
 
-var gtsupwState = gtsupwStateT{}
-
 /*
 gtsupw (Ground Temperature for Supply Water)
 
@@ -229,7 +227,7 @@ gtsupw (Ground Temperature for Supply Water)
   - **地盤温度の考慮**: `Tgrav`（地盤温度）や`DTgr`（地盤温度の時定数）は、
     地盤からの熱伝達をモデル化する際に用いられます。
     これは、地下室や基礎からの熱損失・熱取得を評価する上で重要です。
-  - **データ読み込みの効率化**: `gtsupwState.ic == 0` の条件は、
+  - **データ読み込みの効率化**: `Simc.GtsupwState.ic == 0` の条件は、
     ファイルからのデータ読み込みを一度だけ行うことを意味します。
     これにより、計算効率を向上させます。
   - **エラーハンドリング**: 指定された地域名が見つからない場合、
@@ -242,11 +240,11 @@ gtsupw (Ground Temperature for Supply Water)
 熱負荷計算、エネルギー消費量予測、
 および省エネルギー対策の検討を行うための重要な役割を果たします。
 */
-func gtsupw(fp []byte, loc string, nmx *int, Tgrav, DTgr *float64, Tsupw *[12]float64) {
+func gtsupw(Simc *SIMCONTL, fp []byte, loc string, nmx *int, Tgrav, DTgr *float64, Tsupw *[12]float64) {
 	var flg int
 	var s string
 
-	if gtsupwState.ic == 0 {
+	if Simc.GtsupwState.ic == 0 {
 		reader := strings.NewReader(string(fp))
 		scanner := bufio.NewScanner(reader)
 		scanner.Split(bufio.ScanWords)
@@ -282,7 +280,7 @@ func gtsupw(fp []byte, loc string, nmx *int, Tgrav, DTgr *float64, Tsupw *[12]fl
 		*Tgrav = values[13]
 		*DTgr = values[14]
 
-		gtsupwState.ic = 1
+		Simc.GtsupwState.ic = 1
 
 		if flg == 0 {
 			E := fmt.Sprintf("supw.eflに%sが登録されていません。\n", s)

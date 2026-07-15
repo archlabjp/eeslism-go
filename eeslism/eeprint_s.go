@@ -67,15 +67,15 @@ func Eeprinth(Daytm *DAYTM, Simc *SIMCONTL, flout []*FLOUT, Rmvls *RMVLS, Exsfst
 			case PRTCOMP: // 毎時機器の出力
 				Hcmpprint(flo.F, string(PRTCOMP), Simc, Mon, Day, time, Eqsys, Rmvls.Rdpnl)
 			case PRTPATH: // システム経路の温湿度出力
-				Pathprint(flo.F, title, Mon, Day, time, Mpath)
+				Pathprint(Simc, flo.F, title, Mon, Day, time, Mpath)
 			case PRTHRSTANK: // 蓄熱槽内温度分布の出力
-				Hstkprint(flo.F, title, Mon, Day, time, Eqsys)
+				Hstkprint(Simc, flo.F, title, Mon, Day, time, Eqsys)
 			default:
 				if SIMUL_BUILDG { // these blocks are only compiled in debug builds
 					switch flo.Idn {
 					case PRTREV:
 						// 毎時室温、MRTの出力
-						Rmevprint(flo.F, title, Rmvls.Room, Mon, Day, time)
+						Rmevprint(Simc, flo.F, title, Rmvls.Room, Mon, Day, time)
 					case PRTHROOM:
 						// 放射パネルの出力
 						Rmpnlprint(flo.F, string(PRTHROOM), Simc, Mon, Day, time, Rmvls.Room)
@@ -87,28 +87,28 @@ func Eeprinth(Daytm *DAYTM, Simc *SIMCONTL, flout []*FLOUT, Rmvls *RMVLS, Exsfst
 						Helmsurfprint(flo.F, string(PRTHELMSF), Simc, Mon, Day, time, Rmvls.Room)
 					case PRTPMV:
 						// PMV計算
-						Pmvprint(flo.F, title, Rmvls.Room, Mon, Day, time)
+						Pmvprint(Simc, flo.F, title, Rmvls.Room, Mon, Day, time)
 					case PRTQRM:
 						// 日射、室内熱取得の出力
-						Qrmprint(flo.F, title, Mon, Day, time, Rmvls.Room, Rmvls.Qrm)
+						Qrmprint(Simc, flo.F, title, Mon, Day, time, Rmvls.Room, Rmvls.Qrm)
 					case PRTRSF:
 						// 室内表面温度の出力
 						Rmsfprint(Simc, flo.F, title, Mon, Day, time, Rmvls.Room, Rmvls.Sd)
 					case PRTSHD:
 						// 日よけの影面積の出力
-						Shdprint(flo.F, title, Mon, Day, time, Rmvls.Sd)
+						Shdprint(Simc, flo.F, title, Mon, Day, time, Rmvls.Sd)
 					case PRTWAL:
 						// 壁体内部温度の出力
-						Wallprint(flo.F, title, Mon, Day, time, Rmvls.Sd)
+						Wallprint(Simc, flo.F, title, Mon, Day, time, Rmvls.Sd)
 					case PRTPCM:
 						// 潜熱蓄熱材の状態値の出力
-						PCMprint(flo.F, title, Mon, Day, time, Rmvls.Sd)
+						PCMprint(Simc, flo.F, title, Mon, Day, time, Rmvls.Sd)
 					case PRTSFQ:
 						// 室内表面熱流の出力
-						Rmsfqprint(flo.F, title, Mon, Day, time, Rmvls.Room, Rmvls.Sd)
+						Rmsfqprint(Simc, flo.F, title, Mon, Day, time, Rmvls.Room, Rmvls.Sd)
 					case PRTSFA:
 						// 室内表面熱伝達率の出力
-						Rmsfaprint(flo.F, title, Mon, Day, time, Rmvls.Room, Rmvls.Sd)
+						Rmsfaprint(Simc, flo.F, title, Mon, Day, time, Rmvls.Room, Rmvls.Sd)
 					}
 				}
 			}
@@ -153,7 +153,7 @@ func Eeprintd(Daytm *DAYTM, Simc *SIMCONTL, flout []*FLOUT, Rmvls *RMVLS, Exs []
 			switch flo.Idn {
 			case PRTDWD:
 				// 気象データ日集計値出力
-				Wdtdprint(flo.F, title, Mon, Day, Wdd, Exs, Soldy)
+				Wdtdprint(Simc, flo.F, title, Mon, Day, Wdd, Exs, Soldy)
 			case PRTWK:
 				// 計算年月日出力
 				if Simc.EeprintdState.ic == 0 {
@@ -173,10 +173,10 @@ func Eeprintd(Daytm *DAYTM, Simc *SIMCONTL, flout []*FLOUT, Rmvls *RMVLS, Exs []
 				Helmdyprint(flo.F, string(PRTDYHELM), Simc, Mon, Day, Rmvls.Room, &Rmvls.Qetotal)
 			case PRTDQR:
 				// 日射、室内熱取得の出力
-				Dyqrmprint(flo.F, title, Mon, Day, Rmvls.Room, Rmvls.Trdav, Rmvls.Qrmd)
+				Dyqrmprint(Simc, flo.F, title, Mon, Day, Rmvls.Room, Rmvls.Trdav, Rmvls.Qrmd)
 			case PRTDYSF:
 				// 日積算壁体貫流熱取得の出力
-				Dysfprint(flo.F, title, Mon, Day, Rmvls.Room)
+				Dysfprint(Simc, flo.F, title, Mon, Day, Rmvls.Room)
 			}
 		}
 	}
@@ -216,7 +216,7 @@ func Eeprintm(daytm *DAYTM, simc *SIMCONTL, flout []*FLOUT, rmvls *RMVLS, exs []
 			switch flo.Idn {
 			case PRTMWD:
 				// 気象データ月集計値出力
-				Wdtmprint(flo.F, title, mon, day, wdm, exs, solmon)
+				Wdtmprint(simc, flo.F, title, mon, day, wdm, exs, solmon)
 			case PRTMNCOMP:
 				// システム要素機器の月集計結果出力
 				Compomonprt(flo.F, string(PRTMNCOMP), simc, mon, day, eqsys, rmvls.Rdpnl)

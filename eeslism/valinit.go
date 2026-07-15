@@ -85,6 +85,28 @@ func NewSIMCONTL() *SIMCONTL {
 	S.HcmpprintState = hcmpprintStateT{}
 	S.EeprintdState = eeprintdStateT{}
 
+	S.RmsfqprintState = rmsfqprintStateT{}
+	S.RmsfaprintState = rmsfaprintStateT{}
+	S.DysfprintState = dysfprintStateT{}
+	S.ShdprintState = shdprintStateT{}
+	S.WallprintState = wallprintStateT{}
+	S.PCMprintState = pcmprintStateT{}
+	S.QrmprintState = qrmprintStateT{}
+	S.DyqrmprintState = dyqrmprintStateT{}
+	S.PmvprintState = pmvprintStateT{}
+	S.RmevprintState = rmevprintStateT{}
+	S.WdtdprintState = wdtdprintStateT{}
+	S.WdtmprintState = wdtmprintStateT{}
+	S.RmhtrcfState = rmhtrcfStateT{}
+	S.RmotsetState = rmotsetStateT{}
+	S.FotinitState = fotinitStateT{init: 'i'}
+	S.HstkprintState = hstkprintStateT{}
+	S.PathprintState = pathprintStateT{}
+	S.VcfinputState = vcfinputStateT{}
+	S.RefadataState = refadataStateT{}
+	S.IntgtsupState = intgtsupStateT{}
+	S.GtsupwState = gtsupwStateT{}
+
 	return S
 }
 

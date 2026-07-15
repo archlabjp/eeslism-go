@@ -21,9 +21,7 @@ type rmhtrcfStateT struct {
 	count int
 }
 
-var rmhtrcfState = rmhtrcfStateT{}
-
-func Rmhtrcf(exs *EXSFS, emrk []rune, rooms []*ROOM, sds []*RMSRF, wd *WDAT) {
+func Rmhtrcf(Simc *SIMCONTL, exs *EXSFS, emrk []rune, rooms []*ROOM, sds []*RMSRF, wd *WDAT) {
 	if rooms != nil {
 		for i := range rooms {
 			room := rooms[i]
@@ -32,7 +30,7 @@ func Rmhtrcf(exs *EXSFS, emrk []rune, rooms []*ROOM, sds []*RMSRF, wd *WDAT) {
 			sds := sds[brs : brs+n]
 
 			// 放射熱交換係数の計算
-			if rmhtrcfState.count == 0 || emrk[0] == '*' {
+			if Simc.RmhtrcfState.count == 0 || emrk[0] == '*' {
 				radex(n, sds, room.F, room.Wradx)
 			}
 
@@ -42,7 +40,7 @@ func Rmhtrcf(exs *EXSFS, emrk []rune, rooms []*ROOM, sds []*RMSRF, wd *WDAT) {
 			Htrcf(room.alc, exs.Alosch, exs.Alotype, exs.Exs, room.Tr, n, room.alr, sds, &room.mrk, wd)
 		}
 
-		rmhtrcfState.count++
+		Simc.RmhtrcfState.count++
 	}
 
 	for _, sd := range sds {

@@ -561,7 +561,7 @@ func Entry(InFile string, efl_path string) error {
 			//if (day == 16 && Daytm.ttmm == 800)
 			//  fmt.Printf("xxxxxx\n")
 
-			Vcfinput(&Daytm, Simc.Nvcfile, Simc.Vcfile, Simc.Perio)
+			Vcfinput(Simc, &Daytm, Simc.Nvcfile, Simc.Vcfile, Simc.Perio)
 			Weatherdt(Simc, &Daytm, Loc, &Wd, Exsf.Exs, Exsf.EarthSrfFlg)
 
 			if simRuntimeState.Dayprn && Ferr != nil {
@@ -831,7 +831,7 @@ func Entry(InFile string, efl_path string) error {
 				}
 
 				/*======higuchi update 070918==========*/
-				eeroomcf(&Wd, &Exsf, Rmvls, nday, mt)
+				eeroomcf(Simc, &Wd, &Exsf, Rmvls, nday, mt)
 				/*=====================================*/
 
 				if simRuntimeState.Debug {
@@ -839,7 +839,7 @@ func Entry(InFile string, efl_path string) error {
 				}
 
 				/*   作用温度制御時の設定室内空気温度  */
-				Rmotset(Rmvls.Room)
+				Rmotset(Simc, Rmvls.Room)
 				if simRuntimeState.Debug {
 					fmt.Println("<<main>> Rmotset End")
 				}

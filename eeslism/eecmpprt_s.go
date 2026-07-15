@@ -13,8 +13,6 @@ type hstkprintStateT struct {
 	id int
 }
 
-var hstkprintState = hstkprintStateT{id: 0}
-
 /*
 Hcmpprint (Hourly Component Output)
 
@@ -124,7 +122,7 @@ Hstkprint (Hourly Storage Tank Output)
     熱負荷平準化の効果を評価する上で重要です。
     例えば、夜間に蓄熱された熱が昼間にどのように放熱されているか、
     あるいはピーク負荷時に蓄熱槽がどれだけ熱需要を賄っているかなどを分析できます。
-  - **出力形式の制御**: `hstkprintState.id`によって出力形式を制御し、
+  - **出力形式の制御**: `Simc.HstkprintState.id`によって出力形式を制御し、
     ヘッダー情報（`title`）を出力します。
     これにより、出力データを解析ツールなどで利用しやすくなります。
 
@@ -132,15 +130,15 @@ Hstkprint (Hourly Storage Tank Output)
 熱負荷平準化、エネルギー消費量予測、
 および省エネルギー対策の検討を行うための重要なデータ出力機能を提供します。
 */
-func Hstkprint(fo io.Writer, title string, mon int, day int, time float64, Eqsys *EQSYS) {
-	if hstkprintState.id == 0 {
+func Hstkprint(Simc *SIMCONTL, fo io.Writer, title string, mon int, day int, time float64, Eqsys *EQSYS) {
+	if Simc.HstkprintState.id == 0 {
 		fmt.Fprintf(fo, "%s ;\n", title)
-		stankivprt(fo, hstkprintState.id, Eqsys.Stank)
-		hstkprintState.id++
+		stankivprt(fo, Simc.HstkprintState.id, Eqsys.Stank)
+		Simc.HstkprintState.id++
 	}
 	if len(Eqsys.Stank) > 0 {
 		fmt.Fprintf(fo, "%02d %02d %5.2f  ", mon, day, time)
-		stankivprt(fo, hstkprintState.id, Eqsys.Stank)
+		stankivprt(fo, Simc.HstkprintState.id, Eqsys.Stank)
 	}
 	fmt.Fprintln(fo, " ;")
 }

@@ -794,7 +794,7 @@ func Eeinput(Ipath string, efl_path string, bdata, week, schtba, schnma string, 
 
 		case "EQPCAT":
 			section := tokens.GetSection()
-			Eqcadata(section, Eqcat, efl_path)
+			Eqcadata(Simc, section, Eqcat, efl_path)
 
 		case "SYSCMP": // 接続用のノードを設定している
 			/*****Flwindata(Flwin, Nflwin,  Wd);********/

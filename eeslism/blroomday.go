@@ -31,13 +31,9 @@ type rmdyprintStateT struct {
 	id int
 }
 
-var rmdyprintState = rmdyprintStateT{id: 0}
-
 type rmmonprintStateT struct {
 	id int
 }
-
-var rmmonprintState = rmmonprintStateT{id: 0}
 
 /*
 Roomday (Room Daily and Monthly Data Aggregation)
@@ -274,7 +270,7 @@ Rmdyprint (Room Daily Output)
     日ごとの室温や湿度の変動、暖房・冷房負荷の推移などを把握できます。
     これにより、特定の日の熱負荷特性を分析したり、
     空調システムの運転状況を評価したりすることが可能になります。
-  - **出力形式の制御**: `rmdyprintState.id`によって出力形式を制御し、
+  - **出力形式の制御**: `Simc.RmdyprintState.id`によって出力形式を制御し、
     ヘッダー情報（`tttldyprint`）やカテゴリ情報（`-cat`）を出力します。
     これにより、出力データを解析ツールなどで利用しやすくなります。
   - **熱負荷の分類**: 出力されるデータには、
@@ -291,8 +287,8 @@ Rmdyprint (Room Daily Output)
 快適性向上や省エネルギー対策の効果評価を行うための重要なデータ出力機能を提供します。
 */
 func Rmdyprint(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, Rm []*ROOM) {
-	if rmdyprintState.id == 0 && len(Rm) > 0 {
-		rmdyprintState.id++
+	if Simc.RmdyprintState.id == 0 && len(Rm) > 0 {
+		Simc.RmdyprintState.id++
 
 		ttldyprint(fo, mrk, Simc)
 		fmt.Fprintf(fo, "-cat\n")
@@ -315,8 +311,8 @@ func Rmdyprint(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, Rm []*ROO
 		fmt.Fprintf(fo, "*\n#\n")
 	}
 
-	if rmdyprintState.id == 1 && len(Rm) > 0 {
-		rmdyprintState.id++
+	if Simc.RmdyprintState.id == 1 && len(Rm) > 0 {
+		Simc.RmdyprintState.id++
 
 		for i := range Rm {
 			Room := Rm[i]
@@ -444,7 +440,7 @@ Rmmonprint (Room Monthly Output)
     月ごとの室温や湿度の変動、暖房・冷房負荷の推移などを把握できます。
     これにより、特定の月の熱負荷特性を分析したり、
     空調システムの運転状況を評価したりすることが可能になります。
-  - **出力形式の制御**: `rmmonprintState.id`によって出力形式を制御し、
+  - **出力形式の制御**: `Simc.RmmonprintState.id`によって出力形式を制御し、
     ヘッダー情報（`tttldyprint`）やカテゴリ情報（`-cat`）を出力します。
     これにより、出力データを解析ツールなどで利用しやすくなります。
   - **熱負荷の分類**: 出力されるデータには、
@@ -464,8 +460,8 @@ func Rmmonprint(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, Rm []*RO
 
 	Nroom := len(Rm)
 
-	if rmmonprintState.id == 0 && Nroom > 0 {
-		rmmonprintState.id++
+	if Simc.RmmonprintState.id == 0 && Nroom > 0 {
+		Simc.RmmonprintState.id++
 
 		ttldyprint(fo, mrk, Simc)
 		fmt.Fprintf(fo, "-cat\n")
@@ -487,8 +483,8 @@ func Rmmonprint(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, Rm []*RO
 		fmt.Fprintf(fo, "*\n#\n")
 	}
 
-	if rmmonprintState.id == 1 && Nroom > 0 {
-		rmmonprintState.id++
+	if Simc.RmmonprintState.id == 1 && Nroom > 0 {
+		Simc.RmmonprintState.id++
 
 		for i := 0; i < Nroom; i++ {
 			Room := Rm[i]

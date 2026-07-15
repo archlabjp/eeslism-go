@@ -8,10 +8,6 @@ func resetPrintStates() {
 	// spline.go
 	intgtsupState.ic = 0
 
-	// blroomday.go
-	rmdyprintState.id = 0
-	rmmonprintState.id = 0
-
 	// wdprint.go
 	wdtsumState.oldday = 0
 	wdtsumState.oldMon = 0
@@ -30,9 +26,6 @@ func resetPrintStates() {
 	dyqrmprintState.ic = 0
 	qrmsumState.oldday = 0
 
-	// eeprint_s.go
-	eeprintdState.ic = 0
-
 	// wdprint.go
 	wdtdprintState.ic = 0
 	wdtprintState.ic = 0
@@ -40,14 +33,6 @@ func resetPrintStates() {
 
 	// blrmaceqcf.go
 	rmhtrcfState.count = 0
-
-	// eecmpday_s.go
-	compodyprtState.id = 0
-	compomonprtState.id = 0
-	compomtprtState.id = 0
-
-	// blrmqprt.go
-	rmpnlprintState.id = 0
 
 	// eevcdat.go
 	vcfinputState.Mon = 0
@@ -61,17 +46,11 @@ func resetPrintStates() {
 	refadataState.hpch = nil
 
 	// eecmpprt_s.go
-	hcmpprintState.id = 0
 	hstkprintState.id = 0
 
 	// bltcomfrt.go
 	rmotsetState.Pint = 0
 	fotinitState.init = 'i'
-
-	// blhelm.go
-	helmprintState.id = 0
-	helmsurfprintState.id = 0
-	helmdyprintState.id = 0
 
 	// wdread.go
 	weatherdtState.ptt = 25

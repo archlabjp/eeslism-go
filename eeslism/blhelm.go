@@ -26,13 +26,11 @@ type helmprintStateT struct {
 	id int
 }
 
-var helmprintState = helmprintStateT{id: 0}
 
 type helmsurfprintStateT struct {
 	id int
 }
 
-var helmsurfprintState = helmsurfprintStateT{id: 0}
 
 type helmdyStateT struct {
 	oldday int
@@ -43,7 +41,6 @@ type helmdyprintStateT struct {
 	id int
 }
 
-var helmdyprintState = helmdyprintStateT{id: 0}
 
 /*
 Helminit (Building Element Heat Loss/Gain Initialization)
@@ -248,7 +245,7 @@ Helmprint (Building Element Heat Loss/Gain Time-Series Output)
   - **運用改善の検討**: 実際の運用におけるエネルギー消費量と、
     シミュレーション結果を比較することで、
     運用改善のためのヒントを得ることができます。
-- **出力形式の制御**: `helmprintState.id`によって出力形式を制御し、
+- **出力形式の制御**: `Simc.HelmprintState.id`によって出力形式を制御し、
   ヘッダー情報（`ttlprint`）やカテゴリ情報（`-cat`）を出力します。
   これにより、出力データを解析ツールなどで利用しやすくなります。
 - **室ごとの詳細データ**: `helmrmprint`関数を呼び出すことで、
@@ -263,23 +260,23 @@ func Helmprint(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, time floa
 	Room []*ROOM, Qetotal *QETOTAL) {
 	var j int
 
-	if helmprintState.id == 0 {
+	if Simc.HelmprintState.id == 0 {
 		ttlprint(fo, mrk, Simc)
 
 		for j = 0; j < 2; j++ {
 			if j == 0 {
 				fmt.Fprintf(fo, "-cat\n")
 			}
-			helmrmprint(fo, helmprintState.id, Room, Qetotal)
+			helmrmprint(fo, Simc.HelmprintState.id, Room, Qetotal)
 			if j == 0 {
 				fmt.Fprintf(fo, "*\n#\n")
 			}
-			helmprintState.id++
+			Simc.HelmprintState.id++
 		}
 	}
 
 	fmt.Fprintf(fo, "%02d %02d %5.2f\n", mon, day, time)
-	helmrmprint(fo, helmprintState.id, Room, Qetotal)
+	helmrmprint(fo, Simc.HelmprintState.id, Room, Qetotal)
 }
 
 /* ----------------------------------------------------- */
@@ -418,7 +415,7 @@ Helmsurfprint (Building Element Surface Heat Loss/Gain Time-Series Output)
     結露の発生リスクを評価できます。
   - **快適性評価**: 表面温度は、居住者の放射快適性に直接影響します。
     このデータは、快適性評価の基礎となります。
-- **出力形式の制御**: `helmsurfprintState.id`によって出力形式を制御し、
+- **出力形式の制御**: `Simc.HelmsurfprintState.id`によって出力形式を制御し、
   ヘッダー情報（`ttlprint`）やカテゴリ情報（`-cat`）を出力します。
   これにより、出力データを解析ツールなどで利用しやすくなります。
 - **室ごとの詳細データ**: `helmsfprint`関数を呼び出すことで、
@@ -432,23 +429,23 @@ Helmsurfprint (Building Element Surface Heat Loss/Gain Time-Series Output)
 func Helmsurfprint(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, time float64, Room []*ROOM) {
 	var j int
 
-	if helmsurfprintState.id == 0 {
+	if Simc.HelmsurfprintState.id == 0 {
 		ttlprint(fo, mrk, Simc)
 
 		for j = 0; j < 2; j++ {
 			if j == 0 {
 				fmt.Fprintf(fo, "-cat\n")
 			}
-			helmsfprint(fo, helmsurfprintState.id, Room)
+			helmsfprint(fo, Simc.HelmsurfprintState.id, Room)
 			if j == 0 {
 				fmt.Fprintf(fo, "*\n#\n")
 			}
-			helmsurfprintState.id++
+			Simc.HelmsurfprintState.id++
 		}
 	}
 
 	fmt.Fprintf(fo, "%02d %02d %5.2f\n", mon, day, time)
-	helmsfprint(fo, helmsurfprintState.id, Room)
+	helmsfprint(fo, Simc.HelmsurfprintState.id, Room)
 }
 
 /* ----------------------------------------------------- */
@@ -631,7 +628,7 @@ Helmdyprint (Building Element Heat Loss/Gain Daily Output)
   各要素からの熱損失・熱取得の割合を把握できます。
   これにより、特定の日のエネルギー消費が多かった原因を分析したり、
   省エネルギー対策の効果を日単位で評価したりすることが可能になります。
-- **出力形式の制御**: `helmdyprintState.id`によって出力形式を制御し、
+- **出力形式の制御**: `Simc.HelmdyprintState.id`によって出力形式を制御し、
   ヘッダー情報（`tttldyprint`）やカテゴリ情報（`-cat`）を出力します。
   これにより、出力データを解析ツールなどで利用しやすくなります。
 - **室ごとの詳細データ**: `helmrmdyprint`関数を呼び出すことで、
@@ -645,23 +642,23 @@ Helmdyprint (Building Element Heat Loss/Gain Daily Output)
 func Helmdyprint(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, Room []*ROOM, Qetotal *QETOTAL) {
 	var j int
 
-	if helmdyprintState.id == 0 {
+	if Simc.HelmdyprintState.id == 0 {
 		ttldyprint(fo, mrk, Simc)
 
 		for j = 0; j < 2; j++ {
 			if j == 0 {
 				fmt.Fprintf(fo, "-cat\n")
 			}
-			helmrmdyprint(fo, helmdyprintState.id, Room, Qetotal)
+			helmrmdyprint(fo, Simc.HelmdyprintState.id, Room, Qetotal)
 			if j == 0 {
 				fmt.Fprintf(fo, "*\n#\n")
 			}
-			helmdyprintState.id++
+			Simc.HelmdyprintState.id++
 		}
 	}
 
 	fmt.Fprintf(fo, "%02d %02d\n", mon, day)
-	helmrmdyprint(fo, helmdyprintState.id, Room, Qetotal)
+	helmrmdyprint(fo, Simc.HelmdyprintState.id, Room, Qetotal)
 }
 
 /* ----------------------------------------------------- */

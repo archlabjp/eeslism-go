@@ -126,6 +126,18 @@ type SIMCONTL struct {
 	CompodayState  compodayStateT  // Compoday の日集計状態
 	RmsfprintState rmsfprintStateT // Rmsfprint の出力状態
 	SolposState    solposStateT    // Solpos の太陽位置計算状態
+
+	HelmprintState     helmprintStateT     // Helmprint の出力状態
+	HelmsurfprintState helmsurfprintStateT // Helmsurfprint の出力状態
+	HelmdyprintState   helmdyprintStateT   // Helmdyprint の出力状態
+	RmpnlprintState    rmpnlprintStateT    // Rmpnlprint の出力状態
+	RmdyprintState     rmdyprintStateT     // Rmdyprint の出力状態
+	RmmonprintState    rmmonprintStateT    // Rmmonprint の出力状態
+	CompodyprtState    compodyprtStateT    // Compodyprt の出力状態
+	CompomonprtState   compomonprtStateT   // Compomonprt の出力状態
+	CompomtprtState    compomtprtStateT    // Compomtprt の出力状態
+	HcmpprintState     hcmpprintStateT     // Hcmpprint の出力状態
+	EeprintdState      eeprintdStateT      // Eeprintd の出力状態
 }
 
 // 出力ファイルの設定情報

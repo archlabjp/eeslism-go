@@ -73,6 +73,18 @@ func NewSIMCONTL() *SIMCONTL {
 	S.RmsfprintState = rmsfprintStateT{}
 	S.SolposState = solposStateT{Ttprev: 25.0}
 
+	S.HelmprintState = helmprintStateT{}
+	S.HelmsurfprintState = helmsurfprintStateT{}
+	S.HelmdyprintState = helmdyprintStateT{}
+	S.RmpnlprintState = rmpnlprintStateT{}
+	S.RmdyprintState = rmdyprintStateT{}
+	S.RmmonprintState = rmmonprintStateT{}
+	S.CompodyprtState = compodyprtStateT{}
+	S.CompomonprtState = compomonprtStateT{}
+	S.CompomtprtState = compomtprtStateT{}
+	S.HcmpprintState = hcmpprintStateT{}
+	S.EeprintdState = eeprintdStateT{}
+
 	return S
 }
 

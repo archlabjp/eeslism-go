@@ -89,10 +89,8 @@ type compodyprtStateT struct {
 	id int
 }
 
-var compodyprtState = compodyprtStateT{}
-
 func Compodyprt(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, Eqsys *EQSYS, Rdpnl []*RDPNL) {
-	if compodyprtState.id == 0 {
+	if Simc.CompodyprtState.id == 0 {
 		ttldyprint(fo, mrk, Simc)
 
 		for j := 0; j < 2; j++ {
@@ -100,49 +98,49 @@ func Compodyprt(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, Eqsys *E
 				fmt.Fprintf(fo, "-cat\n")
 			}
 
-			boidyprt(fo, compodyprtState.id, Eqsys.Boi)
-			refadyprt(fo, compodyprtState.id, Eqsys.Refa)
-			colldyprt(fo, compodyprtState.id, Eqsys.Coll)
-			hccdyprt(fo, compodyprtState.id, Eqsys.Hcc)
-			pipedyprt(fo, compodyprtState.id, Eqsys.Pipe)
-			hexdyprt(fo, compodyprtState.id, Eqsys.Hex)
-			stankdyprt(fo, compodyprtState.id, Eqsys.Stank)
-			pumpdyprt(fo, compodyprtState.id, Eqsys.Pump)
-			hclddyprt(fo, compodyprtState.id, Eqsys.Hcload)
-			stheatdyprt(fo, compodyprtState.id, Eqsys.Stheat)
-			Qmeasdyprt(fo, compodyprtState.id, Eqsys.Qmeas)
-			Thexdyprt(fo, compodyprtState.id, Eqsys.Thex)
-			PVdyprt(fo, compodyprtState.id, Eqsys.PVcmp)
-			Desidyprt(fo, compodyprtState.id, Eqsys.Desi)
+			boidyprt(fo, Simc.CompodyprtState.id, Eqsys.Boi)
+			refadyprt(fo, Simc.CompodyprtState.id, Eqsys.Refa)
+			colldyprt(fo, Simc.CompodyprtState.id, Eqsys.Coll)
+			hccdyprt(fo, Simc.CompodyprtState.id, Eqsys.Hcc)
+			pipedyprt(fo, Simc.CompodyprtState.id, Eqsys.Pipe)
+			hexdyprt(fo, Simc.CompodyprtState.id, Eqsys.Hex)
+			stankdyprt(fo, Simc.CompodyprtState.id, Eqsys.Stank)
+			pumpdyprt(fo, Simc.CompodyprtState.id, Eqsys.Pump)
+			hclddyprt(fo, Simc.CompodyprtState.id, Eqsys.Hcload)
+			stheatdyprt(fo, Simc.CompodyprtState.id, Eqsys.Stheat)
+			Qmeasdyprt(fo, Simc.CompodyprtState.id, Eqsys.Qmeas)
+			Thexdyprt(fo, Simc.CompodyprtState.id, Eqsys.Thex)
+			PVdyprt(fo, Simc.CompodyprtState.id, Eqsys.PVcmp)
+			Desidyprt(fo, Simc.CompodyprtState.id, Eqsys.Desi)
 
-			paneldyprt(fo, compodyprtState.id, Rdpnl)
+			paneldyprt(fo, Simc.CompodyprtState.id, Rdpnl)
 
 			if j == 0 {
 				fmt.Fprintf(fo, "*\n#\n")
 			}
 
-			compodyprtState.id++
+			Simc.CompodyprtState.id++
 		}
 	}
 
 	fmt.Fprintf(fo, "%02d %02d\n", mon, day)
 
-	boidyprt(fo, compodyprtState.id, Eqsys.Boi)
-	refadyprt(fo, compodyprtState.id, Eqsys.Refa)
-	colldyprt(fo, compodyprtState.id, Eqsys.Coll)
-	hccdyprt(fo, compodyprtState.id, Eqsys.Hcc)
-	pipedyprt(fo, compodyprtState.id, Eqsys.Pipe)
-	hexdyprt(fo, compodyprtState.id, Eqsys.Hex)
-	stankdyprt(fo, compodyprtState.id, Eqsys.Stank)
-	pumpdyprt(fo, compodyprtState.id, Eqsys.Pump)
-	hclddyprt(fo, compodyprtState.id, Eqsys.Hcload)
-	stheatdyprt(fo, compodyprtState.id, Eqsys.Stheat)
-	Qmeasdyprt(fo, compodyprtState.id, Eqsys.Qmeas)
-	Thexdyprt(fo, compodyprtState.id, Eqsys.Thex)
-	PVdyprt(fo, compodyprtState.id, Eqsys.PVcmp)
-	Desidyprt(fo, compodyprtState.id, Eqsys.Desi)
+	boidyprt(fo, Simc.CompodyprtState.id, Eqsys.Boi)
+	refadyprt(fo, Simc.CompodyprtState.id, Eqsys.Refa)
+	colldyprt(fo, Simc.CompodyprtState.id, Eqsys.Coll)
+	hccdyprt(fo, Simc.CompodyprtState.id, Eqsys.Hcc)
+	pipedyprt(fo, Simc.CompodyprtState.id, Eqsys.Pipe)
+	hexdyprt(fo, Simc.CompodyprtState.id, Eqsys.Hex)
+	stankdyprt(fo, Simc.CompodyprtState.id, Eqsys.Stank)
+	pumpdyprt(fo, Simc.CompodyprtState.id, Eqsys.Pump)
+	hclddyprt(fo, Simc.CompodyprtState.id, Eqsys.Hcload)
+	stheatdyprt(fo, Simc.CompodyprtState.id, Eqsys.Stheat)
+	Qmeasdyprt(fo, Simc.CompodyprtState.id, Eqsys.Qmeas)
+	Thexdyprt(fo, Simc.CompodyprtState.id, Eqsys.Thex)
+	PVdyprt(fo, Simc.CompodyprtState.id, Eqsys.PVcmp)
+	Desidyprt(fo, Simc.CompodyprtState.id, Eqsys.Desi)
 
-	paneldyprt(fo, compodyprtState.id, Rdpnl)
+	paneldyprt(fo, Simc.CompodyprtState.id, Rdpnl)
 
 }
 
@@ -152,10 +150,8 @@ type compomonprtStateT struct {
 	id int
 }
 
-var compomonprtState = compomonprtStateT{}
-
 func Compomonprt(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, Eqsys *EQSYS, Rdpnl []*RDPNL) {
-	if compomonprtState.id == 0 {
+	if Simc.CompomonprtState.id == 0 {
 		ttldyprint(fo, mrk, Simc)
 
 		for j := 0; j < 2; j++ {
@@ -163,47 +159,47 @@ func Compomonprt(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, Eqsys *
 				fmt.Fprintf(fo, "-cat\n")
 			}
 
-			boimonprt(fo, compomonprtState.id, Eqsys.Boi)
-			refamonprt(fo, compomonprtState.id, Eqsys.Refa)
-			collmonprt(fo, compomonprtState.id, Eqsys.Coll)
-			hccmonprt(fo, compomonprtState.id, Eqsys.Hcc)
-			pipemonprt(fo, compomonprtState.id, Eqsys.Pipe)
-			hexmonprt(fo, compomonprtState.id, Eqsys.Hex)
-			stankmonprt(fo, compomonprtState.id, Eqsys.Stank)
-			pumpmonprt(fo, compomonprtState.id, Eqsys.Pump)
-			hcldmonprt(fo, compomonprtState.id, Eqsys.Hcload)
-			stheatmonprt(fo, compomonprtState.id, Eqsys.Stheat)
-			Qmeasmonprt(fo, compomonprtState.id, Eqsys.Qmeas)
-			Thexmonprt(fo, compomonprtState.id, Eqsys.Thex)
-			PVmonprt(fo, compomonprtState.id, Eqsys.PVcmp)
+			boimonprt(fo, Simc.CompomonprtState.id, Eqsys.Boi)
+			refamonprt(fo, Simc.CompomonprtState.id, Eqsys.Refa)
+			collmonprt(fo, Simc.CompomonprtState.id, Eqsys.Coll)
+			hccmonprt(fo, Simc.CompomonprtState.id, Eqsys.Hcc)
+			pipemonprt(fo, Simc.CompomonprtState.id, Eqsys.Pipe)
+			hexmonprt(fo, Simc.CompomonprtState.id, Eqsys.Hex)
+			stankmonprt(fo, Simc.CompomonprtState.id, Eqsys.Stank)
+			pumpmonprt(fo, Simc.CompomonprtState.id, Eqsys.Pump)
+			hcldmonprt(fo, Simc.CompomonprtState.id, Eqsys.Hcload)
+			stheatmonprt(fo, Simc.CompomonprtState.id, Eqsys.Stheat)
+			Qmeasmonprt(fo, Simc.CompomonprtState.id, Eqsys.Qmeas)
+			Thexmonprt(fo, Simc.CompomonprtState.id, Eqsys.Thex)
+			PVmonprt(fo, Simc.CompomonprtState.id, Eqsys.PVcmp)
 
-			panelmonprt(fo, compomonprtState.id, Rdpnl)
+			panelmonprt(fo, Simc.CompomonprtState.id, Rdpnl)
 
 			if j == 0 {
 				fmt.Fprintf(fo, "*\n#\n")
 			}
 
-			compomonprtState.id++
+			Simc.CompomonprtState.id++
 		}
 	}
 
 	fmt.Fprintf(fo, "%02d %02d\n", mon, day)
 
-	boimonprt(fo, compomonprtState.id, Eqsys.Boi)
-	refamonprt(fo, compomonprtState.id, Eqsys.Refa)
-	collmonprt(fo, compomonprtState.id, Eqsys.Coll)
-	hccmonprt(fo, compomonprtState.id, Eqsys.Hcc)
-	pipemonprt(fo, compomonprtState.id, Eqsys.Pipe)
-	hexmonprt(fo, compomonprtState.id, Eqsys.Hex)
-	stankmonprt(fo, compomonprtState.id, Eqsys.Stank)
-	pumpmonprt(fo, compomonprtState.id, Eqsys.Pump)
-	hcldmonprt(fo, compomonprtState.id, Eqsys.Hcload)
-	stheatmonprt(fo, compomonprtState.id, Eqsys.Stheat)
-	Qmeasmonprt(fo, compomonprtState.id, Eqsys.Qmeas)
-	Thexmonprt(fo, compomonprtState.id, Eqsys.Thex)
-	PVmonprt(fo, compomonprtState.id, Eqsys.PVcmp)
+	boimonprt(fo, Simc.CompomonprtState.id, Eqsys.Boi)
+	refamonprt(fo, Simc.CompomonprtState.id, Eqsys.Refa)
+	collmonprt(fo, Simc.CompomonprtState.id, Eqsys.Coll)
+	hccmonprt(fo, Simc.CompomonprtState.id, Eqsys.Hcc)
+	pipemonprt(fo, Simc.CompomonprtState.id, Eqsys.Pipe)
+	hexmonprt(fo, Simc.CompomonprtState.id, Eqsys.Hex)
+	stankmonprt(fo, Simc.CompomonprtState.id, Eqsys.Stank)
+	pumpmonprt(fo, Simc.CompomonprtState.id, Eqsys.Pump)
+	hcldmonprt(fo, Simc.CompomonprtState.id, Eqsys.Hcload)
+	stheatmonprt(fo, Simc.CompomonprtState.id, Eqsys.Stheat)
+	Qmeasmonprt(fo, Simc.CompomonprtState.id, Eqsys.Qmeas)
+	Thexmonprt(fo, Simc.CompomonprtState.id, Eqsys.Thex)
+	PVmonprt(fo, Simc.CompomonprtState.id, Eqsys.PVcmp)
 
-	panelmonprt(fo, compomonprtState.id, Rdpnl)
+	panelmonprt(fo, Simc.CompomonprtState.id, Rdpnl)
 }
 
 /* システム要素機器の年集計結果出力 */
@@ -212,10 +208,8 @@ type compomtprtStateT struct {
 	id int
 }
 
-var compomtprtState = compomtprtStateT{id: 0}
-
 func Compomtprt(fo io.Writer, mrk string, Simc *SIMCONTL, Eqsys *EQSYS, Rdpnl []*RDPNL) {
-	if compomtprtState.id == 0 {
+	if Simc.CompomtprtState.id == 0 {
 		ttlmtprint(fo, mrk, Simc)
 
 		for j := 0; j < 2; j++ {
@@ -223,32 +217,32 @@ func Compomtprt(fo io.Writer, mrk string, Simc *SIMCONTL, Eqsys *EQSYS, Rdpnl []
 				fmt.Fprintf(fo, "-cat\n")
 			}
 
-			stheatmtprt(fo, compomtprtState.id, Eqsys.Stheat, 0, 0)
-			boimtprt(fo, compomtprtState.id, Eqsys.Boi, 0, 0)
-			refamtprt(fo, compomtprtState.id, Eqsys.Refa, 0, 0)
-			pumpmtprt(fo, compomtprtState.id, Eqsys.Pump, 0, 0)
-			PVmtprt(fo, compomtprtState.id, Eqsys.PVcmp, 0, 0)
-			hcldmtprt(fo, compomtprtState.id, 0, 0, Eqsys.Hcload)
-			panelmtprt(fo, compomtprtState.id, Rdpnl, 0, 0)
+			stheatmtprt(fo, Simc.CompomtprtState.id, Eqsys.Stheat, 0, 0)
+			boimtprt(fo, Simc.CompomtprtState.id, Eqsys.Boi, 0, 0)
+			refamtprt(fo, Simc.CompomtprtState.id, Eqsys.Refa, 0, 0)
+			pumpmtprt(fo, Simc.CompomtprtState.id, Eqsys.Pump, 0, 0)
+			PVmtprt(fo, Simc.CompomtprtState.id, Eqsys.PVcmp, 0, 0)
+			hcldmtprt(fo, Simc.CompomtprtState.id, 0, 0, Eqsys.Hcload)
+			panelmtprt(fo, Simc.CompomtprtState.id, Rdpnl, 0, 0)
 
 			if j == 0 {
 				fmt.Fprintf(fo, "*\n#\n")
 			}
 
-			compomtprtState.id++
+			Simc.CompomtprtState.id++
 		}
 	}
 
 	for mo := 1; mo <= 12; mo++ {
 		for tt := 1; tt <= 24; tt++ {
 			fmt.Fprintf(fo, "%02d %02d\n", mo, tt)
-			stheatmtprt(fo, compomtprtState.id, Eqsys.Stheat, mo, tt)
-			boimtprt(fo, compomtprtState.id, Eqsys.Boi, mo, tt)
-			refamtprt(fo, compomtprtState.id, Eqsys.Refa, mo, tt)
-			pumpmtprt(fo, compomtprtState.id, Eqsys.Pump, mo, tt)
-			PVmtprt(fo, compomtprtState.id, Eqsys.PVcmp, mo, tt)
-			hcldmtprt(fo, compomtprtState.id, mo, tt, Eqsys.Hcload)
-			panelmtprt(fo, compomtprtState.id, Rdpnl, mo, tt)
+			stheatmtprt(fo, Simc.CompomtprtState.id, Eqsys.Stheat, mo, tt)
+			boimtprt(fo, Simc.CompomtprtState.id, Eqsys.Boi, mo, tt)
+			refamtprt(fo, Simc.CompomtprtState.id, Eqsys.Refa, mo, tt)
+			pumpmtprt(fo, Simc.CompomtprtState.id, Eqsys.Pump, mo, tt)
+			PVmtprt(fo, Simc.CompomtprtState.id, Eqsys.PVcmp, mo, tt)
+			hcldmtprt(fo, Simc.CompomtprtState.id, mo, tt, Eqsys.Hcload)
+			panelmtprt(fo, Simc.CompomtprtState.id, Rdpnl, mo, tt)
 		}
 	}
 }

@@ -25,25 +25,23 @@ type rmpnlprintStateT struct {
 	id int
 }
 
-var rmpnlprintState = rmpnlprintStateT{id: 0}
-
 func Rmpnlprint(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, time float64, Room []*ROOM) {
 
-	if rmpnlprintState.id == 0 {
+	if Simc.RmpnlprintState.id == 0 {
 		ttlprint(fo, mrk, Simc)
 
 		for j := 0; j < 2; j++ {
 			if j == 0 {
 				fmt.Fprintf(fo, "-cat\n")
 			}
-			rmqaprint(fo, rmpnlprintState.id, Room)
+			rmqaprint(fo, Simc.RmpnlprintState.id, Room)
 			if j == 0 {
 				fmt.Fprintf(fo, "*\n#\n")
 			}
-			rmpnlprintState.id++
+			Simc.RmpnlprintState.id++
 		}
 	}
 
 	fmt.Fprintf(fo, "%02d %02d %5.2f\n", mon, day, time)
-	rmqaprint(fo, rmpnlprintState.id, Room)
+	rmqaprint(fo, Simc.RmpnlprintState.id, Room)
 }

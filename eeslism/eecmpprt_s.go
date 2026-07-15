@@ -9,8 +9,6 @@ type hcmpprintStateT struct {
 	id int
 }
 
-var hcmpprintState = hcmpprintStateT{id: 0}
-
 type hstkprintStateT struct {
 	id int
 }
@@ -30,7 +28,7 @@ Hcmpprint (Hourly Component Output)
     様々な設備機器の運転データを出力します。
     これにより、各機器が熱負荷にどのように応答しているか、
     また、その際のエネルギー消費量がどうなっているかを詳細に把握できます。
-  - **出力形式の制御**: `hcmpprintState.id`によって出力形式を制御し、
+  - **出力形式の制御**: `Simc.HcmpprintState.id`によって出力形式を制御し、
     ヘッダー情報（`ttlprint`）やカテゴリ情報（`-cat`）を出力します。
     これにより、出力データを解析ツールなどで利用しやすくなります。
   - **熱負荷への対応と省エネルギー**: 各機器の供給熱量や消費エネルギーを出力することで、
@@ -47,7 +45,7 @@ Hcmpprint (Hourly Component Output)
 func Hcmpprint(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, time float64, Eqsys *EQSYS, Rdpnl []*RDPNL) {
 	var j int
 
-	if hcmpprintState.id == 0 {
+	if Simc.HcmpprintState.id == 0 {
 		ttlprint(fo, mrk, Simc)
 
 		for j = 0; j < 2; j++ {
@@ -55,25 +53,25 @@ func Hcmpprint(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, time floa
 				fmt.Fprintln(fo, "-cat")
 			}
 
-			boiprint(fo, hcmpprintState.id, Eqsys.Boi)
-			refaprint(fo, hcmpprintState.id, Eqsys.Refa)
-			collprint(fo, hcmpprintState.id, Eqsys.Coll)
-			hccprint(fo, hcmpprintState.id, Eqsys.Hcc)
-			pipeprint(fo, hcmpprintState.id, Eqsys.Pipe)
-			hexprint(fo, hcmpprintState.id, Eqsys.Hex)
-			stankcmpprt(fo, hcmpprintState.id, Eqsys.Stank)
-			pumpprint(fo, hcmpprintState.id, Eqsys.Pump)
-			hcldprint(fo, hcmpprintState.id, Eqsys.Hcload)
-			vavprint(fo, hcmpprintState.id, Eqsys.Vav)
-			stheatprint(fo, hcmpprintState.id, Eqsys.Stheat)
-			Thexprint(fo, hcmpprintState.id, Eqsys.Thex)
-			Qmeasprint(fo, hcmpprintState.id, Eqsys.Qmeas)
-			PVprint(fo, hcmpprintState.id, Eqsys.PVcmp)
-			Desiprint(fo, hcmpprintState.id, Eqsys.Desi)
-			Evacprint(fo, hcmpprintState.id, Eqsys.Evac)
+			boiprint(fo, Simc.HcmpprintState.id, Eqsys.Boi)
+			refaprint(fo, Simc.HcmpprintState.id, Eqsys.Refa)
+			collprint(fo, Simc.HcmpprintState.id, Eqsys.Coll)
+			hccprint(fo, Simc.HcmpprintState.id, Eqsys.Hcc)
+			pipeprint(fo, Simc.HcmpprintState.id, Eqsys.Pipe)
+			hexprint(fo, Simc.HcmpprintState.id, Eqsys.Hex)
+			stankcmpprt(fo, Simc.HcmpprintState.id, Eqsys.Stank)
+			pumpprint(fo, Simc.HcmpprintState.id, Eqsys.Pump)
+			hcldprint(fo, Simc.HcmpprintState.id, Eqsys.Hcload)
+			vavprint(fo, Simc.HcmpprintState.id, Eqsys.Vav)
+			stheatprint(fo, Simc.HcmpprintState.id, Eqsys.Stheat)
+			Thexprint(fo, Simc.HcmpprintState.id, Eqsys.Thex)
+			Qmeasprint(fo, Simc.HcmpprintState.id, Eqsys.Qmeas)
+			PVprint(fo, Simc.HcmpprintState.id, Eqsys.PVcmp)
+			Desiprint(fo, Simc.HcmpprintState.id, Eqsys.Desi)
+			Evacprint(fo, Simc.HcmpprintState.id, Eqsys.Evac)
 
 			if SIMUL_BUILDG {
-				panelprint(fo, hcmpprintState.id, Rdpnl)
+				panelprint(fo, Simc.HcmpprintState.id, Rdpnl)
 			}
 
 			if j == 0 {
@@ -81,30 +79,30 @@ func Hcmpprint(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, time floa
 				fmt.Fprintln(fo, "#")
 			}
 
-			hcmpprintState.id++
+			Simc.HcmpprintState.id++
 		}
 	}
 
 	fmt.Fprintf(fo, "%02d %02d %5.2f\n", mon, day, time)
-	boiprint(fo, hcmpprintState.id, Eqsys.Boi)
-	refaprint(fo, hcmpprintState.id, Eqsys.Refa)
-	collprint(fo, hcmpprintState.id, Eqsys.Coll)
-	hccprint(fo, hcmpprintState.id, Eqsys.Hcc)
-	pipeprint(fo, hcmpprintState.id, Eqsys.Pipe)
-	hexprint(fo, hcmpprintState.id, Eqsys.Hex)
-	stankcmpprt(fo, hcmpprintState.id, Eqsys.Stank)
-	pumpprint(fo, hcmpprintState.id, Eqsys.Pump)
-	hcldprint(fo, hcmpprintState.id, Eqsys.Hcload)
-	vavprint(fo, hcmpprintState.id, Eqsys.Vav)
-	stheatprint(fo, hcmpprintState.id, Eqsys.Stheat)
-	Thexprint(fo, hcmpprintState.id, Eqsys.Thex)
-	Qmeasprint(fo, hcmpprintState.id, Eqsys.Qmeas)
-	PVprint(fo, hcmpprintState.id, Eqsys.PVcmp)
-	Desiprint(fo, hcmpprintState.id, Eqsys.Desi)
-	Evacprint(fo, hcmpprintState.id, Eqsys.Evac)
+	boiprint(fo, Simc.HcmpprintState.id, Eqsys.Boi)
+	refaprint(fo, Simc.HcmpprintState.id, Eqsys.Refa)
+	collprint(fo, Simc.HcmpprintState.id, Eqsys.Coll)
+	hccprint(fo, Simc.HcmpprintState.id, Eqsys.Hcc)
+	pipeprint(fo, Simc.HcmpprintState.id, Eqsys.Pipe)
+	hexprint(fo, Simc.HcmpprintState.id, Eqsys.Hex)
+	stankcmpprt(fo, Simc.HcmpprintState.id, Eqsys.Stank)
+	pumpprint(fo, Simc.HcmpprintState.id, Eqsys.Pump)
+	hcldprint(fo, Simc.HcmpprintState.id, Eqsys.Hcload)
+	vavprint(fo, Simc.HcmpprintState.id, Eqsys.Vav)
+	stheatprint(fo, Simc.HcmpprintState.id, Eqsys.Stheat)
+	Thexprint(fo, Simc.HcmpprintState.id, Eqsys.Thex)
+	Qmeasprint(fo, Simc.HcmpprintState.id, Eqsys.Qmeas)
+	PVprint(fo, Simc.HcmpprintState.id, Eqsys.PVcmp)
+	Desiprint(fo, Simc.HcmpprintState.id, Eqsys.Desi)
+	Evacprint(fo, Simc.HcmpprintState.id, Eqsys.Evac)
 
 	if SIMUL_BUILDG {
-		panelprint(fo, hcmpprintState.id, Rdpnl)
+		panelprint(fo, Simc.HcmpprintState.id, Rdpnl)
 	}
 
 }

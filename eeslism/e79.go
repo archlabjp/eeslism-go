@@ -116,8 +116,8 @@ func Entry(InFile string, efl_path string) error {
 	var mp []*P_MENN     // MP面(OP+OPW)
 	var Noplpmp NOPLPMP  // OP、LP、MPの定義数
 
-	var Datintvl int
-	var dcnt int
+	var Datintvl int = 10 /*--110413 higuchi add 影計算の間隔（日）--*/
+	var dcnt int          /*--110413 higuchi add カウンター--*/
 	//var Sdstr []SHADSTR
 
 	//var st *C.char

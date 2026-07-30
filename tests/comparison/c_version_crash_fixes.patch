@@ -11,6 +11,24 @@ index 0719f88..417e4c4 100644
  					Eprint("<Windowdata>", Err);
  				}
  			}
+diff --git a/Source/bl/blrmdata.c b/Source/bl/blrmdata.c
+index aa92aad..52dca1b 100644
+--- a/Source/bl/blrmdata.c
++++ b/Source/bl/blrmdata.c
+@@ -1688,7 +1688,12 @@ void Balloc (int N, RMSRF *Sd, WALL *Wall, MWALL **Mwall, int *Nmwall)
+ 			ssd->mw = NULL;
+ 
+ 	}
+-	*Nmwall = Mw->end = mw;
++
++	*Nmwall = mw;
++	if (mw > 0 && Mw != NULL) {
++		Mw->end = mw;
++	}
++
+ 
+ 	char	hptest[SCHAR];
+ 	sprintf(hptest, "Main3");
 diff --git a/Source/bl/blwall.c b/Source/bl/blwall.c
 index 4800a6f..f38312e 100644
 --- a/Source/bl/blwall.c
@@ -25,7 +43,7 @@ index 4800a6f..f38312e 100644
  				ToldPCMNodeR = Told[m + 1];
  				// PCM温度
 diff --git a/Source/ee/eeinput_s.c b/Source/ee/eeinput_s.c
-index a660340..8cfcb75 100644
+index a660340..880d3a8 100644
 --- a/Source/ee/eeinput_s.c
 +++ b/Source/ee/eeinput_s.c
 @@ -162,7 +162,7 @@ void Eeinput(char *Ipath, SIMCONTL *Simc, SCHDL *Schdl,
@@ -37,6 +55,51 @@ index a660340..8cfcb75 100644
  	{
  		if (strcmp("TITLE", s) == 0)
  		{
+@@ -456,7 +456,9 @@ void Eeinput(char *Ipath, SIMCONTL *Simc, SCHDL *Schdl,
+ 
+ 		else
+ 		{
+-			strcat(strcat(Err, "  "), s);
++			// Err (SCHAR bytes) のオーバーフロー防止: 収まらない場合は蓄積を打ち切る
++			if (strlen(Err) + strlen(s) + 3 < SCHAR)
++				strcat(strcat(Err, "  "), s);
+ 			Eprint("<Eeinput>", Err);
+ 		}
+ 
+@@ -480,7 +482,10 @@ void Eeinput(char *Ipath, SIMCONTL *Simc, SCHDL *Schdl,
+ 	}
+ 	/*----------------higuchi 7.11,061123------------------end*/
+ 
+-	fclose(fi);
++	// fclose(fi) はここで行わない。SYSCMP/SYSPTH セクションが無い入力では
++	// 下の SYSCMP_ID==0 / SYSPTH_ID==0 の分岐で Compodata/Pathdata が fi を
++	// 参照するため、閉じた FILE* の使用 (use-after-free) となりヒープ破損を
++	// 引き起こす。fclose は両分岐の後へ移動した。
+ 
+ 	// 外部障害物の数を数える
+ 	Noplpmp->Nop = OPcount(*bdpn, *bp, *polyn, *poly);
+@@ -515,6 +520,8 @@ void Eeinput(char *Ipath, SIMCONTL *Simc, SCHDL *Schdl,
+ 		Qmeaselm(Eqsys->Nqmeas, Eqsys->Qmeas);
+ 	}
+ 
++	fclose(fi);
++
+ 	/*****vcfileint(Eqsys->Nvcdata, Eqsys->Vcdata, Simc);********/
+ 
+ #if SIMUL_BUILDG  /******************************/
+@@ -728,8 +735,10 @@ void Eeinput(char *Ipath, SIMCONTL *Simc, SCHDL *Schdl,
+ 
+ 	*Nflout = (int)(Flout - flo);
+ 
+-	if (Fbmlist == NULL)
+-		free(File);
++	// File は WALL セクション未処理時は NULL、Fbmlist 指定時は外部変数を指すため
++	// 安全側で free しない（クラッシュ回避。終了直前のため微小リークは許容）
++	// if (Fbmlist == NULL)
++	//	free(File);
+ 
+ 	//////////////////////////////////////
+ 	//printf("InputEnd\n");
 diff --git a/Source/ee/eepathdat.c b/Source/ee/eepathdat.c
 index 443e9fc..5136047 100644
 --- a/Source/ee/eepathdat.c
@@ -200,6 +263,19 @@ index a698fc1..72ce535 100644
  		Flin->vart = envptr(Flin->namet, Simc, Ncompnt, Compnt, Wd, NULL);
  		if (Flin->awtype == 'A')
  			Flin->varx = envptr(Flin->namex, Simc, Ncompnt, Compnt, Wd, NULL);
+diff --git a/Source/esy/escntllb_s.c b/Source/esy/escntllb_s.c
+index 2cc09d8..e2e7c71 100644
+--- a/Source/esy/escntllb_s.c
++++ b/Source/esy/escntllb_s.c
+@@ -66,7 +66,7 @@ int ctlvptr(char *s, SIMCONTL *Simc, int Ncompnt, COMPNT *Compnt, int Nmpath, MP
+ int strkey(char *s, char **key)
+ {
+ 	char *st;
+-	char ss[SCHAR];
++	static char ss[SCHAR];  // static: 関数戻り後もkey[]経由のポインタを有効に保つ
+ 	int  i, nk;
+ 	
+ 	if ((i = (int)strlen(s)) == 0)
 diff --git a/Source/func/DATAIN.c b/Source/func/DATAIN.c
 index 2487f22..8e82aa7 100644
 --- a/Source/func/DATAIN.c

@@ -1,3 +1,15 @@
+# シミュレーション出力・中間ファイル
 *.es
 *.ewk
-sample.log
+*.log
+*.gchi
+
+# ビルド成果物
+/eeslism-go
+/eeslism-go-cmath
+/eeslism-go-debug
+/eeslism-test-bin
+*.test
+
+# C版リファレンス実装(独立したgitリポジトリ)
+/open_eeslism/

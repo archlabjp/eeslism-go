@@ -594,7 +594,7 @@ func Entry(InFile string, efl_path string) error {
 				// 20170426 higuchi add 形態係数を計算しない処理の追加
 				if len(BDP) != 0 && monten > 0 {
 					if nday == Simc.Daystartx {
-						fmt.Printf("form_factor calcuration start (monten=%d, lpn=%d, mpn=%d)\n", monten, lpn, mpn)
+						fmt.Printf("form_factor calcuration start\n")
 						GR_MONTE_CARLO(Simc, mp, mpn, lp, lpn, monten, day)
 						MONTE_CARLO(Simc, mpn, lpn, monten, mp, lp, gp, gpn, day, Simc.Daystartx)
 						ffactor_printf(fp4, mpn, lpn, mp, lp, Daytm.Mon, Daytm.Day)
@@ -697,11 +697,6 @@ func Entry(InFile string, efl_path string) error {
 
 				// 20170426 higuchi add 引数追加 dayprn,monten
 				OPIhor(Simc, fp2, fp3, lpn, mpn, mp, lp, &Wd, ullp, ulmp, gp, day, monten)
-				// DEBUG: Check mp values after OPIhor
-				if mpn > 0 {
-					fmt.Printf("DEBUG after OPIhor (%d/%d tt=%d): Idre=%f, Idf=%f, Iw=%f, Reff=%f, sum=%f\n",
-						Daytm.Mon, Daytm.Day, tt, mp[0].Idre, mp[0].Idf, mp[0].Iw, mp[0].Reff, mp[0].sum)
-				}
 				for i := range Rmvls.Sd {
 					if Rmvls.Sd[i].Sname != "" {
 						for j := 0; j < mpn; j++ {
@@ -891,17 +886,6 @@ func Entry(InFile string, efl_path string) error {
 					Stankcfv(Eqsys.Stank)
 
 					// 特性式の係数
-					// DEBUG: Hcload スライスの長さを確認（1回だけ出力）
-					if j == 0 && Daytm.Mon == 4 && Daytm.Day == 15 {
-						fmt.Printf("DEBUG e79: Mon=%d Day=%d Time=%.1f len(Eqsys.Hcload)=%d\n", Daytm.Mon, Daytm.Day, Daytm.Time, len(Eqsys.Hcload))
-						for idx, hl := range Eqsys.Hcload {
-							if hl.Cmp != nil {
-								fmt.Printf("DEBUG e79: Hcload[%d] name=%s Wetmode=%v Wet=%v RHout=%.1f\n", idx, hl.Cmp.Name, hl.Wetmode, hl.Wet, hl.RHout)
-							} else {
-								fmt.Printf("DEBUG e79: Hcload[%d] Cmp=nil\n", idx)
-							}
-						}
-					}
 					Hcldcfv(Eqsys.Hcload)
 
 					// システム方程式の作成およびシステム変数の計算

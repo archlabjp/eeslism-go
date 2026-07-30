@@ -823,11 +823,8 @@ func Eeinput(Ipath string, efl_path string, bdata, week, schtba, schnma string, 
 
 		// 20170503 higuchi add
 		case "DIVID":
-			fmt.Printf("DEBUG DIVID: before parse - monten=%d, DE=%f, pos=%d\n", *monten, *DE, tokens.GetPos())
 			section := tokens.GetSection()
-			fmt.Printf("DEBUG DIVID: section tokens=%v\n", section.tokens)
 			dividdata(section, monten, DE)
-			fmt.Printf("DEBUG DIVID: after parse - monten=%d, DE=%f, pos=%d\n", *monten, *DE, tokens.GetPos())
 
 		/*--対象建物データ読み込み--*/
 		case "COORDNT":

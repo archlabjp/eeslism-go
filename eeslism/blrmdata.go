@@ -1610,6 +1610,7 @@ func Rmsrfinit() *RMSRF {
 	S.Qi = 0.0
 	S.Qga = 0
 	S.Qgt = 0.
+	S.Qrn = 0.0
 	S.TeEsol = 0.0
 	S.TeErn = 0.0
 	S.Te = 0.0

@@ -138,6 +138,7 @@ func Rmexct(Simc *SIMCONTL, Room []*ROOM, Sd []*RMSRF, Wd *WDAT, Exs []*EXSF, Sn
 			Qga := 0.0
 			Sdn.Qga = 0.0 // ループの最初でクリア（C版互換）
 			Sdn.Qgt = 0.0
+			Sdn.Qrn = 0.0 // 夜間放射熱取得のリセット（C版はcallocで0初期化）
 			_ = n // n はデバッグ出力で使用される
 
 			// 内壁/内床/天井の場合は、exsが無効なのでTeの計算のみ行う
@@ -234,7 +235,7 @@ func Rmexct(Simc *SIMCONTL, Room []*ROOM, Sd []*RMSRF, Wd *WDAT, Exs []*EXSF, Sn
 
 					Sdn.TeEsol = Sab
 					Sdn.TeErn = -Rab
-					Sdn.Qrn = -Rab // 壁体の夜間放射熱取得 [W/m2]
+					// C版では外壁・床・屋根ではQrnを設定しない（窓のみ）
 
 					// 建材一体型空気集熱器のための相当外気温度修正
 					if Sdn.rpnl != nil && Sdn.rpnl.Type == 'C' {
@@ -254,8 +255,7 @@ func Rmexct(Simc *SIMCONTL, Room []*ROOM, Sd []*RMSRF, Wd *WDAT, Exs []*EXSF, Sn
 					Sdn.Te = e.Tearth
 					Sdn.TeEsol = 0.0
 					Sdn.TeErn = 0.0
-					Sdn.Qrn = 0.0 // 地中は夜間放射なし
-					Sdn.Qga = 0.0
+					// C版ではQrn, Qgaを設定しない（ループ最初の初期化で0）
 				}
 
 				// NOTE: BLE_InnerWall, BLE_InnerFloor, BLE_Ceil, BLE_d はループの最初で処理済み

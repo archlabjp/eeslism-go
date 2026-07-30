@@ -1,0 +1,103 @@
+! ========================================================================
+! L2-SUNBRK-HL: 無限幅日よけ（庇・袖壁）計算テスト
+! Sun Break Type HL/SL (Long Overhang / Long Side Fin) Test
+! ========================================================================
+!
+! 目的：
+! - blsnbklib.go の FNAsdw2 のカバレッジ向上
+! - type=HL（無限幅水平庇）と type=SL（無限幅袖壁）の動作検証
+! - Go版とCオリジナルの日影計算精度比較
+!
+! 構成：
+! - 単室（南・東・西面に窓）
+! - type=HL（無限幅水平庇）: 南面
+! - type=SL（無限幅袖壁）: 東面
+! - 最小限のシステム
+!
+! ========================================================================
+
+TITLE
+	L2-SUNBRK-HL Long Sun Break Test ;
+
+GDAT
+	FILE w=tokyo_3column_SI.has ;
+	RUN (7/15) 7/20-7/26 ;
+	PRINT 7/20-7/26 *wd ;
+*
+
+EXSRF
+	r=0.2 ;
+	south a=0.0 ;
+	north a=180.0 ;
+	east  a=90.0 ;
+	west  a=270.0 ;
+	Hor ;
+	earth Z=1.5 ;
+*
+
+WALL
+	-E:ExtWall  RC-150 FPS-50 GPB-12 ;
+	-R:Roof     FPS-100 GPB-12 ;
+	-F:Floor    GPB-12 FPS-100 RC-150 ;
+*
+
+WINDOW
+	SouthWindow
+		t=0.65 B=0.15 R=0.50
+		sunbrk=SouthShadeHL ;
+
+	EastWindow
+		t=0.65 B=0.15 R=0.50
+		sunbrk=EastShadeSL ;
+*
+
+SUNBRK
+	! 南面: 無限幅水平庇 (type=HL)
+	! FNAsdw2 が呼ばれる (FNFsdw case 5)
+	SouthShadeHL
+		type=HL
+		window=H1.8xW2.0
+		D=0.8 T=0.2 ;
+
+	! 東面: 無限幅袖壁 (type=SL)
+	! FNAsdw2 が呼ばれる (FNFsdw case 6,7,8)
+	EastShadeSL
+		type=SL
+		window=H1.2xW1.5
+		D=0.6 L=0.8 R=0.0 ;
+*
+
+ROOM
+	LivingRoom  Vol=80.0
+		*s
+		alc=4.6
+
+		south: -E ExtWall 12.0 ;
+			-W SouthWindow sb=SouthShadeHL 3.6 ;
+		north: -E ExtWall 16.0 ;
+		east:  -E ExtWall 8.0 ;
+			-W EastWindow sb=EastShadeSL 1.8 ;
+		west:  -E ExtWall 10.0 ;
+		Hor:   -R Roof 32.0 ;
+		earth: -F Floor 32.0 ;
+	*
+*
+
+EQPCAT
+	BOI minboi Qo=100 ;
+*
+
+SYSCMP
+	MinBoiler -c minboi ;
+*
+
+SYSPTH
+	MinPath -sys A -f W
+		> (0.01) MinBoiler > ;
+*
+
+CONTL
+	MinPath=StopSchedule ;
+	%s -s StopSchedule 0-(-)-0 ;
+*
+*

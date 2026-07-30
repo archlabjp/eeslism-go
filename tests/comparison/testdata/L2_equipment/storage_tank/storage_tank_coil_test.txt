@@ -1,0 +1,87 @@
+! ========================================================================
+! L2-03c: 蓄熱槽 内蔵熱交換器（コイル型）テスト
+! Storage Tank with Built-in Coil Heat Exchanger Test
+! ========================================================================
+!
+! 目的：
+! - mcstank.go の KAinput='C' 経路のカバレッジ向上
+! - FNhinpipe, FNhoutpipe による動的KA計算の検証
+! - waterandair.go の管内・管外熱伝達率計算コードをカバー
+!
+! 構成：
+! - ボイラー + 内蔵コイル型熱交換器付き蓄熱槽
+! - 蓄熱槽のコイルポートに _d=<内径>_<管長> 書式を使用
+!   → KAinput[i]='C' になる (mcstank.go 255行)
+!
+! 既存テスト (storage_tank_test.txt) との差分:
+!   C:1-5  →  C:1_d=0.025_3.5
+!   （充填ポートに内径0.025m・管長3.5mのコイル型熱交換器を使用）
+!
+! ========================================================================
+
+TITLE
+	L2-03c Storage Tank Coil HX Test ;
+
+GDAT
+	FILE w=tokyo_3column_SI.has ;
+	RUN (12/25) 1/1-1/3 ;
+	PRINT 1/1-1/3 *wd ;
+*
+
+EXSRF
+	r=0.2 ;
+	south a=0.0 ;
+	north a=180.0 ;
+	east  a=90.0 ;
+	west  a=270.0 ;
+	Hor ;
+	earth Z=1.5 ;
+*
+
+WALL
+	-E:ExtWall  RC-150 FPS-50 GPB-12 ;
+	-R:Roof     FPS-100 GPB-12 ;
+	-F:Floor    GPB-12 FPS-100 RC-150 ;
+*
+
+ROOM
+	TestRoom  Vol=100.0
+		*s
+		alc=4.6
+		south: -E ExtWall 20.0 ;
+		north: -E ExtWall 20.0 ;
+		east:  -E ExtWall 12.5 ;
+		west:  -E ExtWall 12.5 ;
+		Hor:   -R Roof 40.0 ;
+		earth: -F Floor 40.0 ;
+	*
+*
+
+EQPCAT
+	BOI testboi Qo=5000 ;
+	! 内蔵コイル型熱交換器付き蓄熱槽
+	! C:1_d=0.025_3.5: 第1層接続、内径0.025m、管長3.5m
+	!   → KAinput[i]='C', Dbld0=0.025, DblL=3.5, Ncalcihex=1
+	! D:5-1: 放熱ポート（第5層→第1層方向）
+	STANK testtank Vol=0.3 KAside=2.0 KAtop=1.0 KAbtm=1.0
+		-S N=5 C:1_d=0.025_3.5 D:5-1 * ;
+*
+
+SYSCMP
+	Boiler -c testboi ;
+	Tank -c testtank -env Ta -Tinit 20 ;
+*
+
+SYSPTH
+	ChargePath -sys A -f W
+		> (0.05) Boiler Tank[C] > ;
+	DischargePath -sys B -f W
+		> (0.05) Tank[D] > ;
+*
+
+CONTL
+	ChargePath=ChargeSchedule ;
+	LOAD -e Boiler Boiler_Tout=60 ;
+	%s -s ChargeSchedule 100-(-)-600 ;
+*
+*

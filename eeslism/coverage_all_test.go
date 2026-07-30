@@ -9,15 +9,21 @@ import (
 
 // runSingleTest runs a single test file with panic recovery
 func runSingleTest(t *testing.T, testFile, eflPath string) {
-	defer func() {
-		if r := recover(); r != nil {
-			t.Logf("Panic recovered: %v\nStack trace:\n%s", r, debug.Stack())
+	stdout := captureStdout(t, func() {
+		// panic の recover は captureStdout の内側で行い、捕捉した stdout の
+		// 検証まで到達できるようにする
+		defer func() {
+			if r := recover(); r != nil {
+				t.Logf("Panic recovered: %v\nStack trace:\n%s", r, debug.Stack())
+			}
+		}()
+		ResetGlobalState()
+		if err := Entry(testFile, eflPath); err != nil {
+			t.Logf("Entry returned error: %v", err)
 		}
-	}()
-	ResetGlobalState()
-	if err := Entry(testFile, eflPath); err != nil {
-		t.Logf("Entry returned error: %v", err)
-	}
+	})
+	// stdout がデバッグ print 等で汚染されていないことを検証(stdout_guard_test.go)
+	assertStdoutClean(t, stdout)
 }
 
 // TestCoverage_AllComparisonCases runs all comparison test cases to measure coverage

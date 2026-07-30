@@ -649,9 +649,15 @@ func runSimulationAndCompare(t *testing.T, name, baseDir, eflPath string) {
 	// 汚染されるためリセットする
 	ResetGlobalState()
 	t.Logf("Running simulation: %s", testFile)
-	if err := Entry(testFile, absEflPath); err != nil {
-		t.Fatalf("Entry failed: %v", err)
+	var entryErr error
+	stdout := captureStdout(t, func() {
+		entryErr = Entry(testFile, absEflPath)
+	})
+	if entryErr != nil {
+		t.Fatalf("Entry failed: %v", entryErr)
 	}
+	// stdout がデバッグ print 等で汚染されていないことを検証(stdout_guard_test.go)
+	assertStdoutClean(t, stdout)
 
 	// 生成された.esファイルをc_outputと比較
 	refDir := filepath.Join(absBaseDir, "c_output")
@@ -881,9 +887,15 @@ func runSimulationTestWithVariants(t *testing.T, name, baseDir, eflPath string) 
 			// 汚染されるためリセットする
 			ResetGlobalState()
 			t.Logf("Running variant simulation: %s", testFile)
-			if err := Entry(testFile, absEflPath); err != nil {
-				t.Fatalf("Entry failed: %v", err)
+			var entryErr error
+			stdout := captureStdout(t, func() {
+				entryErr = Entry(testFile, absEflPath)
+			})
+			if entryErr != nil {
+				t.Fatalf("Entry failed: %v", entryErr)
 			}
+			// stdout がデバッグ print 等で汚染されていないことを検証(stdout_guard_test.go)
+			assertStdoutClean(t, stdout)
 
 			config := DefaultCompareConfig()
 			results, _ := compareDirectoriesWithGenerated(variantRefDir, ".", config)

@@ -31,8 +31,13 @@ func Test_Sample(t *testing.T) {
 // PCMは常に液体状態（室温 > 25°C）
 func Test_PCMWall_Summer(t *testing.T) {
 	resetPrintStates()
-	if err := Entry("../tests/comparison/testdata/L3_system/pcm_wall/pcm_wall_test.txt", "../Base"); err != nil {
-		t.Fatalf("Entry failed: %v", err)
+	var entryErr error
+	stdout := captureStdout(t, func() {
+		entryErr = Entry("../tests/comparison/testdata/L3_system/pcm_wall/pcm_wall_test.txt", "../Base")
+	})
+	assertStdoutClean(t, stdout)
+	if entryErr != nil {
+		t.Fatalf("Entry failed: %v", entryErr)
 	}
 
 	// 出力ファイルの存在確認
@@ -70,8 +75,13 @@ func Test_PCMWall_Summer(t *testing.T) {
 // PCMは固体↔液体の遷移を繰り返す（室温: 21-25°C）
 func Test_PCMWall_PhaseChange(t *testing.T) {
 	resetPrintStates()
-	if err := Entry("../tests/comparison/testdata/L3_system/pcm_wall/pcm_wall_phase_change_test.txt", "../Base"); err != nil {
-		t.Fatalf("Entry failed: %v", err)
+	var entryErr error
+	stdout := captureStdout(t, func() {
+		entryErr = Entry("../tests/comparison/testdata/L3_system/pcm_wall/pcm_wall_phase_change_test.txt", "../Base")
+	})
+	assertStdoutClean(t, stdout)
+	if entryErr != nil {
+		t.Fatalf("Entry failed: %v", entryErr)
 	}
 
 	// 出力ファイルの存在確認

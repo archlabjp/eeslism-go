@@ -88,6 +88,7 @@ func TestCoverage_AllComparisonCases(t *testing.T) {
 		"L2_equipment/thex/thex_sched_test.txt",
 		"L2_equipment/thex/thex_sensible_test.txt",
 		"L2_equipment/tree_shadow/tree_shadow_test.txt",
+		"L2_equipment/tree_shadow_seasonal/tree_shadow_seasonal_test.txt",
 		"L2_equipment/valv/valv_test.txt",
 		"L2_equipment/valv/valv_monitor_test.txt",
 		"L2_equipment/valv/valv_single_test.txt",

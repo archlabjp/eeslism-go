@@ -1204,6 +1204,17 @@ func TestComparison_L2_TreeShadow(t *testing.T) {
 	runComparisonTest(t, "tree_shadow", refDir, testDir)
 }
 
+// TestComparison_L2_TreeShadowSeasonal は季節をまたぐ長期BDP(詳細日影)計算の比較テスト。
+// e79.go の Datintvl(影計算の10日周期再計算)の動作を検証する。
+// 既存BDP系ケースは全て7月の12日間で太陽位置変化が小さく、Datintvl初期化子の
+// 移植漏れ(=0で影パターンが初日のまま凍結、fe319b6で修正)を検出できなかった。
+// 本ケース(3/10-5/31、83日間)では同バグがあると _sfq.es で最大3%程度乖離する。
+func TestComparison_L2_TreeShadowSeasonal(t *testing.T) {
+	refDir := "../tests/comparison/testdata/L2_equipment/tree_shadow_seasonal/c_output"
+	testDir := "../tests/comparison/testdata/L2_equipment/tree_shadow_seasonal/go_output"
+	runComparisonTest(t, "tree_shadow_seasonal", refDir, testDir)
+}
+
 // ============================================================================
 // L3_system 比較テスト
 // ============================================================================

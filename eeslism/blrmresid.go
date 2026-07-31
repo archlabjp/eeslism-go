@@ -22,15 +22,57 @@ import (
 	"strings"
 )
 
+// rmresidTuple3Regex は `(<a>,<b>,<c>)` を、rmresidTuple2Regex は `(<a>,<b>)` を分解する。
+//
+// C版 blrmresid.c は `sscanf` の `%[^,]` / `%[^)]` で読む。`%[^)]` は `)` 以外を
+// 貪欲に読むため最後の要素にカンマを含められるが、Go 版の `([^,]+)` は含められない。
+// スケジュール名にカンマを書ける書式ではないので、分割にあたって挙動は変えていない。
+var (
+	rmresidTuple3Regex = regexp.MustCompile(`\(([^,]+),([^,]+),([^,]+)\)`)
+	rmresidTuple2Regex = regexp.MustCompile(`\(([^,]+),([^,]+)\)`)
+)
+
 /* --------------------------------------------------------- */
 /*
-居住者スケジュ－ルの入力              */
+居住者スケジュ－ルの入力
 
+# DTO 層について
+
+処理は次の2段に分割されている(doc/library_api_design.md 判断1)。
+
+	parseResi : RESI セクションのトークン列 → ResiInput (DTO)
+	buildResi : ResiInput (DTO) → ROOM の在室者フィールド
+
+DTO から直接モデルを組み立てたい場合は buildResi を単独で呼べばよい。
+テキスト経路も必ずこの2段を通るため、比較テストが DTO→構築 を毎回検証する。
+*/
 func Residata(fi *EeTokens, schdl *SCHDL, rooms []*ROOM, pmvpri *int, simc *SIMCONTL) {
+	buildResi(parseResi(fi), schdl, rooms, pmvpri, simc)
+}
+
+/*
+parseResi は RESI セクションのトークン列を解釈して DTO を返す。
+
+ここでは字句解釈だけを行い、室名・スケジュール名の解決と
+`pmvpri` / `setpri` の設定は一切行わない(すべて buildResi の担当)。
+
+# キーの解析について
+
+C版 blrmresid.c は `strcmp(s,"H")` / `strcmp(s,"comfrt")` の完全一致なので、
+WALL や PCM で問題になった `strncmp` 前方一致との差は存在しない。
+
+# `%s` / `%sn` の読み飛ばし
+
+Eespre が `%s` / `%sn` で始まる論理行を bdata から除去済みなので、
+実際にはここへ到達しない。分割前から存在する防御的な分岐なので残している。
+*/
+func parseResi(fi *EeTokens) *ResiInput {
 	errFmt := fmt.Sprintf(ERRFMT, "RESI")
 
+	in := new(ResiInput)
+
 	for fi.IsEnd() == false {
-		var s, ss, sss, s4 string
+		var s string
 		s = fi.GetToken()
 		if s == "*" {
 			break
@@ -43,12 +85,7 @@ func Residata(fi *EeTokens, schdl *SCHDL, rooms []*ROOM, pmvpri *int, simc *SIMC
 			continue
 		}
 
-		errMsg := errFmt + s
-		i, err := idroom(s, rooms, errMsg)
-		if err != nil {
-			panic(err)
-		}
-		rm := rooms[i]
+		rd := ResiDef{RoomName: s}
 
 		for {
 			s = fi.GetToken()
@@ -64,29 +101,18 @@ func Residata(fi *EeTokens, schdl *SCHDL, rooms []*ROOM, pmvpri *int, simc *SIMC
 			case "H":
 				// 人体発熱
 				// H=(基準人数(人),在室率設定値名,作業強度設定値名)
-				regex := regexp.MustCompile(`\(([^,]+),([^,]+),([^,]+)\)`)
-				match := regex.FindStringSubmatch(stVal)
+				match := rmresidTuple3Regex.FindStringSubmatch(stVal)
 				if len(match) == 4 {
 					// 基準人数(人)
-					rm.Nhm, err = readFloat(match[1])
+					Nhm, err := readFloat(match[1])
 					if err != nil {
 						panic(err)
 					}
 
-					// 在室率設定値名
-					ss = match[2]
-					if k, err := idsch(ss, schdl.Sch, ""); err == nil {
-						rm.Hmsch = &schdl.Val[k]
-					} else {
-						rm.Hmsch = envptr(ss, simc, nil, nil, nil)
-					}
-
-					// 作業強度設定値名
-					sss = match[3]
-					if k, err := idsch(sss, schdl.Sch, ""); err == nil {
-						rm.Hmwksch = &schdl.Val[k]
-					} else {
-						rm.Hmwksch = envptr(sss, simc, nil, nil, nil)
+					rd.Human = &ResiHuman{
+						Count:                 Nhm,
+						OccupancyScheduleName: match[2], // 在室率設定値名
+						WorkLevelScheduleName: match[3], // 作業強度設定値名
 					}
 				} else {
 					fmt.Println("No match found.")
@@ -94,36 +120,12 @@ func Residata(fi *EeTokens, schdl *SCHDL, rooms []*ROOM, pmvpri *int, simc *SIMC
 			case "comfrt":
 				// 熱環境条件
 				// comfrt=(代謝率設定値名,着衣量設定値名,室内風速設定値名)
-				regex := regexp.MustCompile(`\(([^,]+),([^,]+),([^,]+)\)`)
-				match := regex.FindStringSubmatch(stVal)
+				match := rmresidTuple3Regex.FindStringSubmatch(stVal)
 				if len(match) == 4 {
-					// 代謝率(Met値)設定値名
-					ss = match[1]
-					if k, err := idsch(ss, schdl.Sch, ""); err == nil {
-						rm.Metsch = &schdl.Val[k]
-					} else {
-						rm.Metsch = envptr(ss, simc, nil, nil, nil)
-					}
-
-					// 着衣量(Clo値)設定値名
-					sss = match[2]
-					if k, err := idsch(sss, schdl.Sch, ""); err == nil {
-						rm.Closch = &schdl.Val[k]
-					} else {
-						rm.Closch = envptr(sss, simc, nil, nil, nil)
-					}
-
-					// 室内風速設定値名
-					s4 = match[3]
-					if k, err := idsch(s4, schdl.Sch, ""); err == nil {
-						rm.Wvsch = &schdl.Val[k]
-					} else {
-						rm.Wvsch = envptr(s4, simc, nil, nil, nil)
-					}
-
-					*pmvpri = 1
-					if simc.SETprint {
-						rm.setpri = true
+					rd.Comfort = &ResiComfort{
+						MetScheduleName:          match[1], // 代謝率(Met値)設定値名
+						CloScheduleName:          match[2], // 着衣量(Clo値)設定値名
+						WindVelocityScheduleName: match[3], // 室内風速設定値名
 					}
 				} else {
 					fmt.Println("No match found.")
@@ -133,18 +135,97 @@ func Residata(fi *EeTokens, schdl *SCHDL, rooms []*ROOM, pmvpri *int, simc *SIMC
 				Eprint("<Residata>", errMsg)
 			}
 		}
+
+		in.Rooms = append(in.Rooms, rd)
+	}
+
+	return in
+}
+
+/*
+buildResi は RESI の DTO を内部モデルに反映する。
+
+テキスト経路(Residata)とプログラマティック経路が共有する唯一の構築処理。
+このセクションは独自の内部モデルを持たず、**ROOM セクションで構築済みの
+`rooms` を書き換える**。ここで行うこと:
+
+  - 室名 → `rooms` の添字の解決
+  - 設定値スケジュール名 → `&schdl.Val[k]`(外れたら envptr)の解決
+  - `comfrt=` が1つでもあれば PMV 出力フラグ `*pmvpri` を立て、
+    `SIMCONTL.SETprint` が真なら該当室の `setpri` も立てる
+*/
+func buildResi(in *ResiInput, schdl *SCHDL, rooms []*ROOM, pmvpri *int, simc *SIMCONTL) {
+	errFmt := fmt.Sprintf(ERRFMT, "RESI")
+
+	for ri := range in.Rooms {
+		rd := &in.Rooms[ri]
+
+		i, err := idroom(rd.RoomName, rooms, errFmt+rd.RoomName)
+		if err != nil {
+			panic(err)
+		}
+		rm := rooms[i]
+
+		if rd.Human != nil {
+			rm.Nhm = rd.Human.Count
+			rm.Hmsch = roomValPtr(rd.Human.OccupancyScheduleName, schdl, simc)
+			rm.Hmwksch = roomValPtr(rd.Human.WorkLevelScheduleName, schdl, simc)
+		}
+
+		if rd.Comfort != nil {
+			rm.Metsch = roomValPtr(rd.Comfort.MetScheduleName, schdl, simc)
+			rm.Closch = roomValPtr(rd.Comfort.CloScheduleName, schdl, simc)
+			rm.Wvsch = roomValPtr(rd.Comfort.WindVelocityScheduleName, schdl, simc)
+
+			*pmvpri = 1
+			if simc.SETprint {
+				rm.setpri = true
+			}
+		}
 	}
 }
 
 /* --------------------------------------------------------- */
 /*
-照明・機器利用スケジュ－ルの入力              */
+照明・機器利用スケジュ－ルの入力
 
+# DTO 層について
+
+処理は次の2段に分割されている(doc/library_api_design.md 判断1)。
+
+	parseAppl : APPL セクションのトークン列 → ApplInput (DTO)
+	buildAppl : ApplInput (DTO) → ROOM の内部発熱フィールド
+
+DTO から直接モデルを組み立てたい場合は buildAppl を単独で呼べばよい。
+テキスト経路も必ずこの2段を通るため、比較テストが DTO→構築 を毎回検証する。
+*/
 func Appldata(fi *EeTokens, schdl *SCHDL, rooms []*ROOM, simc *SIMCONTL) {
+	buildAppl(parseAppl(fi), schdl, rooms, simc)
+}
+
+/*
+parseAppl は APPL セクションのトークン列を解釈して DTO を返す。
+
+ここでは字句解釈だけを行い、室名・スケジュール名の解決は一切行わない
+(すべて buildAppl の担当)。
+
+# キーの解析について
+
+C版 blrmresid.c は `strcmp` の完全一致(`"L"` / `"As"` / `"Al"` / `"AE"` / `"AG"`)
+なので、WALL や PCM で問題になった `strncmp` 前方一致との差は存在しない。
+
+# 器具タイプ
+
+C版は `sscanf(st+1, "(%lf,%c,%[^)])", ...)` で1文字だけ読む。
+DTO は入力に書かれた文字列をそのまま持ち、先頭1文字を採るのは buildAppl の担当。
+*/
+func parseAppl(fi *EeTokens) *ApplInput {
 	errFmt := fmt.Sprintf(ERRFMT, "APPL")
 
+	in := new(ApplInput)
+
 	for fi.IsEnd() == false {
-		var s, ss string
+		var s string
 		s = fi.GetToken()
 		if s == "*" {
 			break
@@ -157,12 +238,7 @@ func Appldata(fi *EeTokens, schdl *SCHDL, rooms []*ROOM, simc *SIMCONTL) {
 			continue
 		}
 
-		errMsg := errFmt + s
-		i, err := idroom(s, rooms, errMsg)
-		if err != nil {
-			panic(err)
-		}
-		rm := rooms[i]
+		ad := ApplDef{RoomName: s}
 
 		for fi.IsEnd() == false {
 			s = fi.GetToken()
@@ -178,24 +254,18 @@ func Appldata(fi *EeTokens, schdl *SCHDL, rooms []*ROOM, simc *SIMCONTL) {
 			case "L":
 				// 照明
 				// L=(基準値[W],器具タイプ,照明入力設定値名)
-				regex := regexp.MustCompile(`\(([^,]+),([^,]+),([^,]+)\)`)
-				match := regex.FindStringSubmatch(stVal)
+				match := rmresidTuple3Regex.FindStringSubmatch(stVal)
 				if len(match) == 4 {
 					// 基準値[W]
-					rm.Light, err = readFloat(match[1])
+					Light, err := readFloat(match[1])
 					if err != nil {
 						panic(err)
 					}
 
-					// 器具タイプ
-					rm.Ltyp = rune(match[2][0])
-
-					// 照明入力設定値名
-					ss = match[3]
-					if k, err := idsch(ss, schdl.Sch, ""); err == nil {
-						rm.Lightsch = &schdl.Val[k]
-					} else {
-						rm.Lightsch = envptr(ss, simc, nil, nil, nil)
+					ad.Light = &ApplLight{
+						Value:        Light,
+						Type:         match[2], // 器具タイプ
+						ScheduleName: match[3], // 照明入力設定値名
 					}
 				} else {
 					fmt.Println("No match found.")
@@ -204,27 +274,24 @@ func Appldata(fi *EeTokens, schdl *SCHDL, rooms []*ROOM, simc *SIMCONTL) {
 			case "As":
 				// 機器顕熱
 				// As=(対流成分基準値[W],放射成分基準値[W],設定値名)
-				regex := regexp.MustCompile(`\(([^,]+),([^,]+),([^,]+)\)`)
-				match := regex.FindStringSubmatch(stVal)
+				match := rmresidTuple3Regex.FindStringSubmatch(stVal)
 				if len(match) == 4 {
 					// 対流成分基準値[W]
-					rm.Apsc, err = readFloat(match[1])
+					Apsc, err := readFloat(match[1])
 					if err != nil {
 						panic(err)
 					}
 
 					// 放射成分基準値[W]
-					rm.Apsr, err = readFloat(match[2])
+					Apsr, err := readFloat(match[2])
 					if err != nil {
 						panic(err)
 					}
 
-					// 設定値名
-					ss = match[3]
-					if k, err := idsch(ss, schdl.Sch, ""); err == nil {
-						rm.Assch = &schdl.Val[k]
-					} else {
-						rm.Assch = envptr(ss, simc, nil, nil, nil)
+					ad.SensibleHeat = &ApplSensibleHeat{
+						Convective:   Apsc,
+						Radiative:    Apsr,
+						ScheduleName: match[3], // 設定値名
 					}
 				} else {
 					fmt.Println("No match found.")
@@ -233,75 +300,100 @@ func Appldata(fi *EeTokens, schdl *SCHDL, rooms []*ROOM, simc *SIMCONTL) {
 			case "Al":
 				// 機器潜熱
 				// Al=(基準値[W],設定値名)
-				regex := regexp.MustCompile(`\(([^,]+),([^,]+)\)`)
-				match := regex.FindStringSubmatch(stVal)
-				if len(match) == 3 {
-					// 基準値[W]
-					rm.Apl, err = readFloat(match[1])
-					if err != nil {
-						panic(err)
-					}
-
-					// 設定値名
-					ss = match[2]
-					if k, err := idsch(ss, schdl.Sch, ""); err == nil {
-						rm.Alsch = &schdl.Val[k]
-					} else {
-						rm.Alsch = envptr(ss, simc, nil, nil, nil)
-					}
-				} else {
-					fmt.Println("No match found.")
-				}
+				ad.LatentHeat = parseApplLoad(stVal)
 
 			case "AE":
 				// 電力に関する集計を行う
-				// AE=(基準値[W],電力設定値名
-				regex := regexp.MustCompile(`\(([^,]+),([^,]+)\)`)
-				match := regex.FindStringSubmatch(stVal)
-				if len(match) == 3 {
-					// 基準値[W]
-					rm.AE, err = readFloat(match[1])
-					if err != nil {
-						panic(err)
-					}
-
-					// 電力設定値名
-					ss = match[2]
-					if k, err := idsch(ss, schdl.Sch, ""); err == nil {
-						rm.AEsch = &schdl.Val[k]
-					} else {
-						rm.AEsch = envptr(ss, simc, nil, nil, nil)
-					}
-				} else {
-					fmt.Println("No match found.")
-				}
+				// AE=(基準値[W],電力設定値名)
+				ad.Electricity = parseApplLoad(stVal)
 
 			case "AG":
 				// ガスに関する集計を行う
 				// AG=(基準値[W],ガス設定値名)
-				regex := regexp.MustCompile(`\(([^,]+),([^,]+)\)`)
-				match := regex.FindStringSubmatch(stVal)
-				if len(match) == 3 {
-					// 基準値[W]
-					rm.AG, err = readFloat(match[1])
-					if err != nil {
-						panic(err)
-					}
-
-					// ガス設定値名
-					ss = match[2]
-					if k, err := idsch(ss, schdl.Sch, ""); err == nil {
-						rm.AGsch = &schdl.Val[k]
-					} else {
-						rm.AGsch = envptr(ss, simc, nil, nil, nil)
-					}
-				} else {
-					fmt.Println("No match found.")
-				}
+				ad.Gas = parseApplLoad(stVal)
 
 			default:
 				Eprint("<Appldata>", errMsg)
 			}
+		}
+
+		in.Rooms = append(in.Rooms, ad)
+	}
+
+	return in
+}
+
+// parseApplLoad は `(<基準値[W]>,<設定値名>)` を読む(Al / AE / AG 共通)。
+// 書式に合わない場合は分割前と同じく "No match found." を表示して nil を返す。
+func parseApplLoad(stVal string) *ApplLoad {
+	match := rmresidTuple2Regex.FindStringSubmatch(stVal)
+	if len(match) != 3 {
+		fmt.Println("No match found.")
+		return nil
+	}
+
+	// 基準値[W]
+	value, err := readFloat(match[1])
+	if err != nil {
+		panic(err)
+	}
+
+	// 設定値名
+	return &ApplLoad{Value: value, ScheduleName: match[2]}
+}
+
+/*
+buildAppl は APPL の DTO を内部モデルに反映する。
+
+テキスト経路(Appldata)とプログラマティック経路が共有する唯一の構築処理。
+このセクションは独自の内部モデルを持たず、**ROOM セクションで構築済みの
+`rooms` を書き換える**。ここで行うこと:
+
+  - 室名 → `rooms` の添字の解決
+  - 設定値スケジュール名 → `&schdl.Val[k]`(外れたら envptr)の解決
+  - 器具タイプ文字列の先頭1文字を ROOM.Ltyp に採る
+*/
+func buildAppl(in *ApplInput, schdl *SCHDL, rooms []*ROOM, simc *SIMCONTL) {
+	errFmt := fmt.Sprintf(ERRFMT, "APPL")
+
+	for ri := range in.Rooms {
+		ad := &in.Rooms[ri]
+
+		i, err := idroom(ad.RoomName, rooms, errFmt+ad.RoomName)
+		if err != nil {
+			panic(err)
+		}
+		rm := rooms[i]
+
+		if ad.Light != nil {
+			rm.Light = ad.Light.Value
+			// 器具タイプ。C版は1文字しか読まない。
+			// 空文字列なら Roominit の既定値 ' ' のままにする。
+			if ad.Light.Type != "" {
+				rm.Ltyp = rune(ad.Light.Type[0])
+			}
+			rm.Lightsch = roomValPtr(ad.Light.ScheduleName, schdl, simc)
+		}
+
+		if ad.SensibleHeat != nil {
+			rm.Apsc = ad.SensibleHeat.Convective
+			rm.Apsr = ad.SensibleHeat.Radiative
+			rm.Assch = roomValPtr(ad.SensibleHeat.ScheduleName, schdl, simc)
+		}
+
+		if ad.LatentHeat != nil {
+			rm.Apl = ad.LatentHeat.Value
+			rm.Alsch = roomValPtr(ad.LatentHeat.ScheduleName, schdl, simc)
+		}
+
+		if ad.Electricity != nil {
+			rm.AE = ad.Electricity.Value
+			rm.AEsch = roomValPtr(ad.Electricity.ScheduleName, schdl, simc)
+		}
+
+		if ad.Gas != nil {
+			rm.AG = ad.Gas.Value
+			rm.AGsch = roomValPtr(ad.Gas.ScheduleName, schdl, simc)
 		}
 	}
 }

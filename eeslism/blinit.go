@@ -656,28 +656,36 @@ Windowdata (Window Data Input)
 この関数は、建物の窓の熱的・光学的挙動を詳細にモデル化し、
 熱負荷計算、エネルギー消費量予測、
 省エネルギー対策の検討、および快適性評価を行うための重要なデータ入力機能を提供します。
+
+# 処理の分割
+
+処理は次の2つに分割されている(doc/library_api_design.md 判断1)。
+
+	parseWindow : WINDOW セクションのトークン列 → WindowInput (DTO)
+	buildWindow : DTO → []*WINDOW (内部モデル)
+
+DTO から直接モデルを組み立てたい場合は buildWindow を単独で呼べばよい。
+テキスト経路も必ずこの経路を通るため、比較テストが DTO→構築 を毎回検証する。
 */
 func Windowdata(section *EeTokens, Window *[]*WINDOW) {
+	buildWindow(parseWindow(section), Window)
+}
+
+// parseWindow は WINDOW セクションのトークン列を解釈して DTO を返す。
+//
+// ここでは字句解釈だけを行い、既定値の適用・名前の重複検査は
+// 一切行わない(buildWindow の担当)。
+//
+// キーの解析について: C版 blinit.c は `*s == 't'` / `*s == 'B'` / `*s == 'R'`
+// (先頭1文字)と `strncmp(s,"Ei",2)` / `strncmp(s,"Eo",2)` /
+// `strncmp(s,"Cidtype",7)`(前方一致)で分岐するが、書式仕様上のキーは
+// すべて下の完全一致 switch と同じ分岐に落ちる(検証済み)。差が出るのは
+// `tXXX=` のような不正キーだけで、C版は黙って tgtn に代入し、Go版は警告を出す。
+func parseWindow(section *EeTokens) *WindowInput {
 	E := fmt.Sprintf(ERRFMT, "WINDOW")
 
-	var N int
-	for section.IsEnd() == false {
-		line := section.GetLogicalLine()
-		if line[0] != "*" {
-			N++
-		}
-	}
-	section.Reset()
+	in := new(WindowInput)
 
-	if N > 0 {
-		*Window = make([]*WINDOW, N)
-
-		for j := 0; j < N; j++ {
-			(*Window)[j] = NewWINDOW()
-		}
-	}
-
-	i := 0
 	for section.IsEnd() == false {
 		line := section.GetLogicalLine()
 
@@ -685,72 +693,120 @@ func Windowdata(section *EeTokens, Window *[]*WINDOW) {
 			break
 		}
 
-		W := (*Window)[i]
+		var wd WindowDef
 
 		// 名称
-		W.Name = line[0]
+		wd.Name = line[0]
+
+		// プロパティの設定
+		for _, s := range line[1 : len(line)-1] {
+			// 室内透過日射が窓室内側への入射日射を屋外に透過する場合'y'
+			if s == "-RStrans" {
+				wd.RStrans = true
+				continue
+			}
+
+			//キー・バリューの分離
+			st := strings.IndexRune(s, '=')
+			if st == -1 {
+				panic("Windowdata: invalid format")
+			}
+			key := s[:st]
+			value := s[st+1:]
+
+			// 入射角特性の種類だけは文字列パラメータなので先に処理
+			if key == "Cidtype" {
+				wd.Cidtype = strings.Trim(value, "'")
+				continue
+			}
+
+			switch key {
+			case "t", "B", "R", "Ei", "Eo":
+				// 下で小数として読む
+			default:
+				Err := fmt.Sprintf("%s %s\n", E, s)
+				Eprint("<Windowdata>", Err)
+				continue
+			}
+
+			// 小数読み取り
+			realValue, err := strconv.ParseFloat(value, 64)
+			if err != nil {
+				panic(err)
+			}
+
+			// 値の設定
+			switch key {
+			case "t":
+				wd.SolarTransmittance = &realValue // 日射透過率
+			case "B":
+				wd.AbsorbedSolarGain = &realValue // 吸収日射取得率
+			case "R":
+				wd.ThermalResistance = &realValue // 窓部材熱抵抗 [m2K/W]
+			case "Ei":
+				wd.Ei = &realValue // 室内表面放射率(0.9)
+			case "Eo":
+				wd.Eo = &realValue // 外表面放射率(0.9)
+			}
+
+			//NOTE: 以下の項目を入力する箇所が不明
+			// 窓ガラス面積 Ag, 開口面積 Ao, 幅 W, 高さ H, ??? K
+		}
+
+		in.Windows = append(in.Windows, wd)
+	}
+
+	return in
+}
+
+// buildWindow は WINDOW の DTO から内部モデル `Window` を構築する。
+//
+// テキスト経路(Windowdata)とプログラマティック経路が共有する唯一の構築処理。
+// ここで行うこと:
+//   - 既定値の適用(NewWINDOW の初期値: Ei=Eo=0.9, Cidtype="N", ほかは 0)
+//   - 窓名称の重複検査
+func buildWindow(in *WindowInput, Window *[]*WINDOW) {
+	*Window = make([]*WINDOW, 0, len(in.Windows))
+
+	for i := range in.Windows {
+		wd := &in.Windows[i]
+
+		W := NewWINDOW()
+		W.Name = wd.Name
 
 		// 名前の重複確認
-		for k := 0; k < i; k++ {
-			Wc := (*Window)[k]
+		//
+		// 注意: C版 blinit.c は `for (k = 0; k < i - 1; k++)` と1つ手前までしか
+		// 見ないため、直前の窓と同名の場合を検出できない。Go版は既に全件を
+		// 見る実装になっており、警告が増えるだけなのでそのまま維持する。
+		for _, Wc := range *Window {
 			if W.Name == Wc.Name {
 				ss := fmt.Sprintf("<WINDOW>  WindowName Already Defined  (%s)", W.Name)
 				Eprint("<Windowdata>", ss)
 			}
 		}
 
-		// プロパティの設定
-		for _, s := range line[1 : len(line)-1] {
-			// 室内透過日射が窓室内側への入射日射を屋外に透過する場合'y'
-			if s == "-RStrans" {
-				W.RStrans = true
-			} else {
-				//キー・バリューの分離
-				st := strings.IndexRune(s, '=')
-				if st == -1 {
-					panic("Windowdata: invalid format")
-				} else {
-					st++
-				}
-				key := s[:st-1]
-				value := s[st:]
-
-				// 小数読み取り
-				var realValue float64
-				var err error
-				switch key {
-				case "t", "B", "R", "Ei", "Eo":
-					realValue, err = strconv.ParseFloat(value, 64)
-					if err != nil {
-						panic(err)
-					}
-				}
-
-				// 値の設定
-				switch key {
-				case "t":
-					W.tgtn = realValue // 日射透過率
-				case "B":
-					W.Bn = realValue // 吸収日射取得率
-				case "R":
-					W.Rwall = realValue // 窓部材熱抵抗 [m2K/W]
-				case "Ei":
-					W.Ei = realValue // 室内表面放射率(0.9)
-				case "Eo":
-					W.Eo = realValue // 外表面放射率(0.9)
-				case "Cidtype":
-					W.Cidtype = strings.Trim(value, "'") // 入射角特性の種類
-				default:
-					Err := fmt.Sprintf("%s %s\n", E, s)
-					Eprint("<Windowdata>", Err)
-				}
-
-				//NOTE: 以下の項目を入力する箇所が不明
-				// 窓ガラス面積 Ag, 開口面積 Ao, 幅 W, 高さ H, ??? K
-			}
+		if wd.SolarTransmittance != nil {
+			W.tgtn = *wd.SolarTransmittance
 		}
+		if wd.AbsorbedSolarGain != nil {
+			W.Bn = *wd.AbsorbedSolarGain
+		}
+		if wd.ThermalResistance != nil {
+			W.Rwall = *wd.ThermalResistance
+		}
+		if wd.Ei != nil {
+			W.Ei = *wd.Ei
+		}
+		if wd.Eo != nil {
+			W.Eo = *wd.Eo
+		}
+		if wd.Cidtype != "" {
+			W.Cidtype = wd.Cidtype
+		}
+		W.RStrans = wd.RStrans
 
-		i++
+		*Window = append(*Window, W)
 	}
 }
 
@@ -789,8 +845,161 @@ Snbkdata (Sunbreak Data Input)
 この関数は、建物の日射遮蔽計画をモデル化し、
 日射熱取得の抑制、冷房負荷の軽減、
 昼光利用の最適化、および日影計算を行うための重要なデータ入力機能を提供します。
+
+# 処理の分割
+
+処理は次の2つに分割されている(doc/library_api_design.md 判断1)。
+
+	parseSunbrk : SUNBRK セクションのトークン列 → SunbrkInput (DTO)
+	buildSunbrk : DTO → []*SNBK (内部モデル)
+
+`typstr` によるタイプ別の入力チェックは「どの寸法が与えられたか」の意味検証なので
+buildSunbrk 側に置いてある。DTO は寸法を `*float64`(nil=未指定)で持つため、
+チェックに必要な情報が DTO を通っても失われない。
+
+引数 dsn(セクション名)は分割後は使用しない。呼び出し元(eeinput_s.go)が渡す値は
+常に "SUNBRK" で、buildSunbrk はそれを直接埋め込む。Exsfdata が DTO 分割後に
+dsn を使わなくなったのと同じ扱い。
 */
 func Snbkdata(section *EeTokens, dsn string, Snbk *[]*SNBK) {
+	buildSunbrk(parseSunbrk(section), Snbk)
+}
+
+// parseSunbrk は SUNBRK セクションのトークン列を解釈して DTO を返す。
+//
+// ここでは字句解釈だけを行い、タイプ名の解釈・タイプの引き継ぎ・
+// 寸法の組み合わせの検査(typstr)は一切行わない(buildSunbrk の担当)。
+//
+// キーの解析について: C版 blinit.c は `sscanf(s, "%[^=]=%s", key, v)` で
+// キーを切り出して `strcmp` で完全一致比較するので、下の switch と同じ分岐になる。
+// (WALL/WINDOW と違い前方一致は使われていない。)
+func parseSunbrk(section *EeTokens) *SunbrkInput {
+	in := new(SunbrkInput)
+
+	for section.IsEnd() == false {
+
+		fields := section.GetLogicalLine()
+		if fields[0] == "*" {
+			break
+		}
+
+		var sd SunbrkDef
+
+		// 名前
+		sd.Name = fields[0]
+
+		for _, s := range fields[1 : len(fields)-1] {
+			// キー・バリューの分離
+			st := strings.IndexRune(s, '=')
+			if st == -1 {
+				panic("Snbkdata: invalid format")
+			}
+			key := s[:st]
+			v := s[st+1:]
+
+			switch key {
+			case "type":
+				// 日除けのタイプ。先頭の `-` は日影と日照の反転指定。
+				// タイプ名の妥当性検査は buildSunbrk が行う。
+				if strings.HasPrefix(v, "-") {
+					sd.Reverse = true
+					sd.Type = v[1:]
+				} else {
+					sd.Reverse = false
+					sd.Type = v
+				}
+
+			case "window":
+				// For `window=HhhhxWwww`
+				sd.WindowHeight, sd.WindowWidth = parseSunbrkWindow(v)
+
+			case "D":
+				// 庇の付け根から先端までの長さ
+				sd.Depth = parseSunbrkFloat(v)
+
+			case "T":
+				// 開口部の上端から壁の上端までの距離
+				sd.Top = parseSunbrkFloat(v)
+
+			case "L":
+				// 開口部の左端から壁の左端までの距離
+				sd.Left = parseSunbrkFloat(v)
+
+			case "R":
+				// 開口部の右端から壁の右端までの距離
+				sd.Right = parseSunbrkFloat(v)
+
+			case "B":
+				// 地面から開口部の下端までの高さ
+				sd.Bottom = parseSunbrkFloat(v)
+
+			default:
+				panic(fmt.Sprintf("Invaid window format: %s", s))
+			}
+		}
+
+		in.Sunbreaks = append(in.Sunbreaks, sd)
+	}
+
+	return in
+}
+
+// parseSunbrkFloat は SUNBRK の寸法1つを読む。
+func parseSunbrkFloat(v string) *float64 {
+	d, err := strconv.ParseFloat(v, 64)
+	if err != nil {
+		panic(err)
+	}
+	return &d
+}
+
+// parseSunbrkWindow は `window=HhhhxWwww` の値部分を読んで
+// 開口部の高さ・幅を返す(書かれなかった方は nil)。
+//
+// C版 blinit.c は `sscanf(v, "%c%lfx%c%lf", &k[0], &val[0], &k[1], &val[1])` と
+// 読んでから k[0]/k[1] が 'H' か 'W' かで振り分けるので、**H と W はどちらが先でも
+// よく、同じ記号が2回現れれば後勝ち**になる。ここでも同じ規則で読む
+// (旧 Go 版は `H...xW...` の順序を強制していた)。
+func parseSunbrkWindow(v string) (height, width *float64) {
+	hw := strings.Split(v, "x")
+	if len(hw) < 2 {
+		panic(fmt.Sprintf("Invaid window format: %s", v))
+	}
+
+	// C版の sscanf は2つ目までしか読まないので、3つ目以降は無視する
+	for _, s := range hw[:2] {
+		if len(s) < 2 {
+			panic(fmt.Sprintf("Invaid window format: %s", v))
+		}
+
+		val, err := strconv.ParseFloat(s[1:], 64)
+		if err != nil {
+			panic(err)
+		}
+
+		switch s[0] {
+		case 'H':
+			// 開口部の高さ
+			height = &val
+		case 'W':
+			// 開口部の幅
+			width = &val
+		default:
+			panic(fmt.Sprintf("Invaid window format: %s", v))
+		}
+	}
+
+	return height, width
+}
+
+// buildSunbrk は SUNBRK の DTO から内部モデル `Snbk` を構築する。
+//
+// テキスト経路(Snbkdata)とプログラマティック経路が共有する唯一の構築処理。
+// ここで行うこと:
+//   - 日除けタイプ名 → SNBK.Type(数値)の変換と、`type=` 省略時の引き継ぎ
+//   - 与えられた寸法の組み合わせ(C版の `code` 配列)とタイプの整合検査
+//   - 袖壁 (S / SL) の左右・左のみ・右のみの判別
+func buildSunbrk(in *SunbrkInput, Snbk *[]*SNBK) {
 	// 入力チェック用パターン文字列
 	typstr := []string{
 		"HWDTLR.", // 庇
@@ -804,128 +1013,81 @@ func Snbkdata(section *EeTokens, dsn string, Snbk *[]*SNBK) {
 		"HWDTLRB", // ルーバー
 	}
 
-	Er := fmt.Sprintf(ERRFMT, dsn)
+	// C版 blinit.c の dsn は呼び出し元(eeinput_s.c)が渡すセクション名で、常に "SUNBRK"。
+	Er := fmt.Sprintf(ERRFMT, "SUNBRK")
+
+	// C版の type は while ループの外側のローカル変数なので、`type=` を書かなかった
+	// エントリは直前のエントリのタイプを引き継ぐ。Ksi は SNBK ごとに 0 に戻る。
 	Type := 0
 
-	*Snbk = make([]*SNBK, 0)
+	*Snbk = make([]*SNBK, 0, len(in.Sunbreaks))
 
-	for section.IsEnd() == false {
-
-		fields := section.GetLogicalLine()
-		if fields[0] == "*" {
-			break
-		}
+	for i := range in.Sunbreaks {
+		sd := &in.Sunbreaks[i]
 
 		S := NewSNBK()
 
 		// 名前
-		S.Name = fields[0]
+		S.Name = sd.Name
 
 		// 入力チェック用
 		code := [7]rune{'.', '.', '.', '.', '.', '.', '.'}
 
-		for _, s := range fields[1 : len(fields)-1] {
-			// キー・バリューの分離
-			st := strings.IndexRune(s, '=')
-			if st == -1 {
-				panic("Snbkdata: invalid format")
+		// 日除けの種類。`type=` を書かなかった場合は Type を更新しない(引き継ぎ)。
+		// Reverse だけが真になるのは `type=-` と書いた場合で、C版もタイプ不正の
+		// 警告を出しつつ Ksi=1 にするので、そこも合わせてある。
+		if sd.Type != "" || sd.Reverse {
+			if sd.Reverse {
+				S.Ksi = 1
+			} else {
+				S.Ksi = 0
 			}
-			key := s[:st]
-			v := s[st+1:]
 
-			var err error
-			switch key {
-			case "type":
-				var vs string
-				if v[0] == '-' {
-					S.Ksi = 1
-					vs = v[1:]
-				} else {
-					S.Ksi = 0
-					vs = v[0:]
-				}
-
-				if vs == "H" {
-					Type = 1 // 一般の庇
-				} else if vs == "HL" {
-					Type = 5 // 長い庇
-				} else if vs == "S" {
-					Type = 2 // 袖壁
-				} else if vs == "SL" {
-					Type = 6 // 長い袖壁
-				} else if vs == "K" {
-					Type = 9 // 格子ルーバー
-				} else {
-					E := fmt.Sprintf("`%s` is invalid", vs)
-					Eprint("<Snbkdata>", E)
-				}
-
-			case "window":
-				// For `window=HhhhxWwww`
-				hw := strings.Split(v, "x")
-				h, w := hw[0], hw[1]
-
-				if h[0] != 'H' || w[0] != 'W' {
-					panic(fmt.Sprintf("Invaid window format: %s", v))
-				}
-
-				// 開口部の高さ
-				S.H, err = strconv.ParseFloat(h[1:], 64)
-				if err != nil {
-					panic(err)
-				}
-				code[0] = 'H'
-
-				// 開口部の幅
-				S.W, err = strconv.ParseFloat(w[1:], 64)
-				if err != nil {
-					panic(err)
-				}
-				code[1] = 'W'
-
-			case "D":
-				// 庇の付け根から先端までの長さ
-				S.D, err = strconv.ParseFloat(v, 64)
-				if err != nil {
-					panic(err)
-				}
-				code[2] = 'D'
-
-			case "T":
-				// 開口部の上端から壁の上端までの距離
-				S.H1, err = strconv.ParseFloat(v, 64)
-				if err != nil {
-					panic(err)
-				}
-				code[3] = 'T'
-
-			case "L":
-				// 開口部の左端から壁の左端までの距離
-				S.W1, err = strconv.ParseFloat(v, 64)
-				if err != nil {
-					panic(err)
-				}
-				code[4] = 'L'
-
-			case "R":
-				// 開口部の右端から壁の右端までの距離
-				S.W2, err = strconv.ParseFloat(v, 64)
-				if err != nil {
-					panic(err)
-				}
-				code[5] = 'R'
-
-			case "B":
-				// 地面から開口部の下端までの高さ
-				S.H2, err = strconv.ParseFloat(v, 64)
-				if err != nil {
-					panic(err)
-				}
-				code[6] = 'B'
-
+			switch sd.Type {
+			case SunbrkTypeH:
+				Type = 1 // 一般の庇
+			case SunbrkTypeHL:
+				Type = 5 // 長い庇
+			case SunbrkTypeS:
+				Type = 2 // 袖壁
+			case SunbrkTypeSL:
+				Type = 6 // 長い袖壁
+			case SunbrkTypeK:
+				Type = 9 // 格子ルーバー
 			default:
-				panic(fmt.Sprintf("Invaid window format: %s", s))
+				E := fmt.Sprintf("`%s` is invalid", sd.Type)
+				Eprint("<Snbkdata>", E)
 			}
+		}
+
+		// 寸法。どれが与えられたかを code に記録する(C版と同じ順序)。
+		if sd.WindowHeight != nil {
+			S.H = *sd.WindowHeight
+			code[0] = 'H'
+		}
+		if sd.WindowWidth != nil {
+			S.W = *sd.WindowWidth
+			code[1] = 'W'
+		}
+		if sd.Depth != nil {
+			S.D = *sd.Depth
+			code[2] = 'D'
+		}
+		if sd.Top != nil {
+			S.H1 = *sd.Top
+			code[3] = 'T'
+		}
+		if sd.Left != nil {
+			S.W1 = *sd.Left
+			code[4] = 'L'
+		}
+		if sd.Right != nil {
+			S.W2 = *sd.Right
+			code[5] = 'R'
+		}
+		if sd.Bottom != nil {
+			S.H2 = *sd.Bottom
+			code[6] = 'B'
 		}
 
 		// 日除けの種類
@@ -936,7 +1098,7 @@ func Snbkdata(section *EeTokens, dsn string, Snbk *[]*SNBK) {
 		case 1, 5, 9:
 			// 庇 or ルーバー
 			if string(code[:]) != typstr[Type-1] {
-				E := fmt.Sprintf("%s %s  type=%d %s\n", Er, fields[0], Type, string(code[:]))
+				E := fmt.Sprintf("%s %s  type=%d %s\n", Er, sd.Name, Type, string(code[:]))
 				Eprint("<Snbkdata>", E)
 			}
 		case 2, 6:
@@ -947,8 +1109,10 @@ func Snbkdata(section *EeTokens, dsn string, Snbk *[]*SNBK) {
 						S.Type = Type + j
 						break
 					}
+					// NOTE: j は 3 にならないのでこの警告は出ない。C版 blinit.c の
+					// `for (j=1; j<3; j++) { ... if (j == 3) ... }` をそのまま写している。
 					if j == 3 {
-						E := fmt.Sprintf("%s %s  type=%d %s\n", Er, fields[0], Type, string(code[:]))
+						E := fmt.Sprintf("%s %s  type=%d %s\n", Er, sd.Name, Type, string(code[:]))
 						Eprint("<Snbkdata>", E)
 					}
 				}

@@ -2,6 +2,7 @@ package eeslism
 
 import (
 	"math"
+	"os"
 	"testing"
 )
 
@@ -193,7 +194,7 @@ func TestTableRead(t *testing.T) {
 			minTempChng: 0.5,
 		}
 
-		TableRead(ct)
+		TableRead(ct, nil, os.DirFS("."))
 
 		// Check basic properties
 		if ct.itablerow != 7 {
@@ -246,7 +247,7 @@ func TestTableRead(t *testing.T) {
 			minTempChng: 0.5,
 		}
 
-		TableRead(ct)
+		TableRead(ct, nil, os.DirFS("."))
 
 		// Check basic properties
 		if ct.itablerow != 7 {
@@ -255,15 +256,31 @@ func TestTableRead(t *testing.T) {
 
 		// In specific heat mode, integration calculation is performed
 		// *Char = prevheat + spheat*(*T-prevTemp)
-		// First point: prevheat=0, spheat=2000, T=20, prevTemp=20 -> 0
+		//
+		// C版 blpcm.c は `spheat = dblTemp;` をループ本体の**最後**に置いており、
+		// spheat は常に「1つ前の行の見かけの比熱」である(区間 [T[i-1], T[i]] を
+		// 左端の比熱で積分する)。旧 Go 版は現在行の比熱を使っており C版と
+		// 食い違っていたため、C版に合わせて修正した。
+		//
+		// First point: prevheat=0, spheat=0, T=20, prevTemp=20 -> 0
 		if ct.Chara[0] != 0.0 {
 			t.Errorf("Chara[0] = %f, want 0.0 (first point in specific heat mode)", ct.Chara[0])
 		}
 
-		// Second point: prevheat=0, spheat=2100, T=22, prevTemp=20 -> 0 + 2100*(22-20) = 4200
-		expectedChara1 := 0.0 + 2100.0*(22.0-20.0)
+		// Second point: prevheat=0, spheat=2000(=1行目の比熱), T=22, prevTemp=20
+		//               -> 0 + 2000*(22-20) = 4000
+		expectedChara1 := 0.0 + 2000.0*(22.0-20.0)
 		if ct.Chara[1] != expectedChara1 {
 			t.Errorf("Chara[1] = %f, want %f", ct.Chara[1], expectedChara1)
+		}
+
+		// 累積積分になっていることの確認(C版と同じ左端リーマン和)
+		// Chara[i] = Chara[i-1] + value[i-1]*(T[i]-T[i-1])
+		expectedChara := []float64{0, 4000, 8200, 12600, 28600, 45600, 50200}
+		for i, want := range expectedChara {
+			if ct.Chara[i] != want {
+				t.Errorf("Chara[%d] = %f, want %f", i, ct.Chara[i], want)
+			}
 		}
 
 		t.Logf("Specific heat mode results:")
@@ -280,7 +297,7 @@ func TestTableRead(t *testing.T) {
 		}
 
 		// This should not panic and should handle the error gracefully
-		TableRead(ct)
+		TableRead(ct, nil, os.DirFS("."))
 
 		// Check that arrays are not allocated when file doesn't exist
 		if ct.T != nil {
@@ -300,7 +317,7 @@ func TestFNPCMenthalpy_table_lib(t *testing.T) {
 		tabletype:   'e',
 		minTempChng: 0.5,
 	}
-	TableRead(ct)
+	TableRead(ct, nil, os.DirFS("."))
 
 	t.Run("interpolation within range", func(t *testing.T) {
 		// Test interpolation between 22C (52000) and 24C (55000)
@@ -356,7 +373,7 @@ func TestFNPCMenthalpy_table_lib(t *testing.T) {
 			tabletype:   'e',
 			minTempChng: 0.5,
 		}
-		TableRead(ctGap)
+		TableRead(ctGap, nil, os.DirFS("."))
 		// T[0] == 20.0; lower minTemp to expose the gap
 		ctGap.minTemp = 19.5
 		T := 19.8
@@ -377,7 +394,7 @@ func TestFNPCMstate_table(t *testing.T) {
 		tabletype:   'e',
 		minTempChng: 0.5,
 	}
-	TableRead(ctEnthalpy)
+	TableRead(ctEnthalpy, nil, os.DirFS("."))
 
 	// Setup test data for conductivity table
 	ctConductivity := &CHARTABLE{
@@ -386,7 +403,7 @@ func TestFNPCMstate_table(t *testing.T) {
 		tabletype:   'e',
 		minTempChng: 0.5,
 	}
-	TableRead(ctConductivity)
+	TableRead(ctConductivity, nil, os.DirFS("."))
 
 	t.Run("enthalpy apparent specific heat calculation", func(t *testing.T) {
 		Told := 22.0

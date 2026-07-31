@@ -17,7 +17,9 @@
 package eeslism
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"math"
 	"os"
 	"path/filepath"
@@ -25,177 +27,160 @@ import (
 	"strings"
 )
 
-/*  壁体デ－タの入力  */
+/*  PCM(潜熱蓄熱材)デ－タの入力  */
 
+/*
+PCMdata (PCM Data Input)
+
+この関数は、PCM(相変化材料/潜熱蓄熱材)セクションを読み取り、
+`Rmvls.PCM` と収束計算フラグ `Rmvls.Pcmiterate` を構築します。
+
+# 処理の分割
+
+処理は次の3つに分割されている(doc/library_api_design.md 判断1)。
+
+	parsePCM      : PCM セクションのトークン列 → PCMInput (DTO)
+	parsePCMTable : 物性値テーブル(テキスト)の内容 → []PCMTableRow (DTO)
+	buildPCM      : DTO → []*PCM (内部モデル)
+
+DTO から直接モデルを組み立てたい場合は buildPCM を単独で呼べばよい。
+物性値テーブルは `PCMInput.Tables` に値として置けるので、
+`buildPCM(in, nil, ...)` と書けば**ファイルシステムに一切触れずに**
+テーブル形式の PCM を定義できる。テキスト経路も必ずこの経路を通るため、
+比較テストが DTO→構築 を毎回検証する。
+
+引数 dsn は入力ファイルのパスで、`spcheattable=` / `conducttable=` に
+書かれたテーブル名を解決する起点ディレクトリとしてのみ使う。
+*/
 func PCMdata(fi *EeTokens, dsn string, pcm *[]*PCM, pcmiterate *rune) {
+	buildPCM(parsePCM(fi), pcmTableDir(filepath.Dir(dsn)), pcm, pcmiterate)
+}
+
+// parsePCM は PCM セクションのトークン列を解釈して DTO を返す。
+//
+// ここでは字句解釈だけを行い、既定値の適用・未入力を表す番兵値(FNAN)の代入・
+// テーブルファイルの解決・入力チェックの警告出力は一切行わない(buildPCM の担当)。
+func parsePCM(fi *EeTokens) *PCMInput {
 	N := PCMcount(fi)
 
-	s := "PCMdata --"
-
+	in := new(PCMInput)
 	if N > 0 {
-		*pcm = make([]*PCM, N)
-
-		for j := 0; j < N; j++ {
-			var PCMa = new(PCM)
-
-			PCMa.Name = ""
-			PCMa.Condl = FNAN
-			PCMa.Conds = FNAN
-			PCMa.Crol = FNAN
-			PCMa.Cros = FNAN
-			PCMa.Ql = FNAN
-			PCMa.Tl = FNAN
-			PCMa.Ts = FNAN
-			PCMa.Tp = FNAN
-
-			PCMa.Iterate = false // 収束なしがデフォルト
-			//PCMa.iterateTemp = false	// デフォルトは見かけの比熱だけで収束
-			PCMa.IterateTemp = true
-			PCMa.NWeight = 0.5 // 収束計算時の現在ステップ温度の重み係数
-			PCMa.AveTemp = 'y'
-			PCMa.DivTemp = 1
-			PCMa.Ctype = 2 // 二等辺三角形がデフォルト
-			// パラメータの初期化
-			PCMa.PCMp.a = FNAN
-			PCMa.PCMp.B = FNAN
-			PCMa.PCMp.b = FNAN
-			PCMa.PCMp.bl = FNAN
-			PCMa.PCMp.bs = FNAN
-			PCMa.PCMp.c = FNAN
-			PCMa.PCMp.d = FNAN
-			PCMa.PCMp.e = FNAN
-			PCMa.PCMp.f = FNAN
-			PCMa.PCMp.omega = FNAN
-			PCMa.PCMp.skew = FNAN
-			PCMa.PCMp.T = FNAN
-			PCMa.IterateJudge = 0.05 //	収束判定条件は前ステップ見かけの比熱の5%
-			PCMa.Spctype = 'm'       // モデル形式をデフォルトとする
-			PCMa.Condtype = 'm'
-
-			ct := &PCMa.Chartable
-			ct[0].PCMchar = 'E' // 引数0はエンタルピー
-			ct[1].PCMchar = 'C' // 引数1は熱伝導率
-			for i := 0; i < 2; i++ {
-				ct[i].itablerow = 0
-				ct[i].T = nil
-				ct[i].Chara = nil
-				ct[i].filename = ""
-				ct[i].tabletype = 'e'
-				ct[i].fp = nil
-				ct[i].lowA = 0.0
-				ct[i].lowB = 0.0
-				ct[i].upA = 0.0
-				ct[i].upB = 0.0
-				ct[i].minTempChng = 0.5 // 最低温度変動幅
-			}
-
-			(*pcm)[j] = PCMa
-		}
+		in.PCMs = make([]PCMDef, 0, N)
 	}
 
 	for i := 0; i < N; i++ {
-
-		PCMa := (*pcm)[i]
-
-		s = fi.GetToken()
-		if s == "\n" {
+		// PCM名称。C版は fscanf(" %s ") なので空白・改行は読み飛ばす。
+		s := fi.GetToken()
+		for s == "\n" {
 			s = fi.GetToken()
 		}
-
-		if s[0] == '*' {
+		if s == "" || s[0] == '*' {
 			break
 		}
 
-		PCMa.Name = s // PCM名称
+		d := PCMDef{Name: s}
 
-		for {
+		for !fi.IsEnd() {
 			s = fi.GetToken()
 
+			// C版 fscanf(" %s ") は空白(改行を含む)を読み飛ばす。
+			// EeTokens は行末に "\n" トークンを挟むのでここで読み飛ばす。
+			if s == "\n" {
+				continue
+			}
+
+			// C版のループ条件は `fscanf(fi,"%s",s), *s != ';'`。
+			// EeTokens は `;` を必ず独立したトークンにするので、
+			// `;` 単独なら値を持たない終端としてそのまま抜ける。
 			ce := strings.IndexByte(s, ';')
 			if ce >= 0 {
 				s = s[:ce]
 			}
+			if s == "" {
+				break
+			}
+
 			if st := strings.IndexByte(s, '='); st >= 0 {
 				key := s[:st]
 				s = s[st+1:]
 				dt, _ := strconv.ParseFloat(s, 64)
 				switch key {
 				case "Ql": // 潜熱量[J/m3]
-					PCMa.Ql = dt
+					d.Ql = &dt
 				case "spcheattable":
-					PCMa.Chartable[0].filename = filepath.Join(filepath.Dir(dsn), s)
-					PCMa.Spctype = 't'
+					// テーブルは**名前**で参照する。実体の解決は buildPCM。
+					d.SpecificHeatTable = s
 				case "table":
 					switch s {
 					case "e":
-						PCMa.Chartable[0].tabletype = 'e'
+						d.TableType = "e"
 					case "h":
-						PCMa.Chartable[0].tabletype = 'h'
+						d.TableType = "h"
 					default:
 						Eprint("<PCMdata>", s)
 					}
 				case "conducttable":
-					PCMa.Chartable[1].filename = filepath.Join(filepath.Dir(dsn), s)
-					PCMa.Condtype = 't'
+					d.ConductivityTable = s
 				case "minTempChange":
-					PCMa.Chartable[0].minTempChng = dt
-					PCMa.Chartable[1].minTemp = dt
+					d.MinTempChange = &dt
 				case "Condl": // 液相熱伝導率[W/mK]
-					PCMa.Condl = dt
+					d.Condl = &dt
 				case "Conds": // 固相熱伝導率[W/mK]
-					PCMa.Conds = dt
+					d.Conds = &dt
 				case "Crol": // 液相容積比熱[J/m3K]
-					PCMa.Crol = dt
+					d.Crol = &dt
 				case "Cros": // 固相容積比熱[J/m3K]
-					PCMa.Cros = dt
+					d.Cros = &dt
 				case "Tl": // 液体から凝固が始まる温度[℃]
-					PCMa.Tl = dt
+					d.Tl = &dt
 				case "Ts": // 固体から融解が始まる温度[℃]
-					PCMa.Ts = dt
+					d.Ts = &dt
 				case "Tp": // 見かけの比熱のピーク温度[℃]
-					PCMa.Tp = dt
+					d.Tp = &dt
 				case "DivTemp": // 比熱数値積分時の温度分割数
-					PCMa.DivTemp = int(dt)
+					d.DivTemp = IntPtr(int(dt))
 				case "Ctype": // 見かけの比熱の特性曲線番号
-					PCMa.Ctype = int(dt)
+					d.Ctype = IntPtr(int(dt))
 				case "a": // これ以降は見かけの比熱計算のためのパラメータ
-					PCMa.PCMp.a = dt
+					d.params().A = &dt
 				case "b":
-					PCMa.PCMp.b = dt
+					d.params().B = &dt
 				case "c":
-					PCMa.PCMp.c = dt
+					d.params().C = &dt
 				case "d":
-					PCMa.PCMp.d = dt
+					d.params().D = &dt
 				case "e":
-					PCMa.PCMp.e = dt
+					d.params().E = &dt
 				case "f":
-					PCMa.PCMp.f = dt
+					d.params().F = &dt
 				case "B":
-					PCMa.PCMp.B = dt
+					d.params().CapB = &dt
 				case "T":
-					PCMa.PCMp.T = dt
+					d.params().CapT = &dt
 				case "bs":
-					PCMa.PCMp.bs = dt
+					d.params().Bs = &dt
 				case "bl":
-					PCMa.PCMp.bl = dt
+					d.params().Bl = &dt
 				case "skew":
-					PCMa.PCMp.skew = dt
+					d.params().Skew = &dt
 				case "omega":
-					PCMa.PCMp.omega = dt
-				case "nWieght":
-					PCMa.NWeight = dt
+					d.params().Omega = &dt
+				case "nWeight":
+					// C版 blpcm.c は strncmp(s,"nWeight",7)。
+					// 旧 Go 版は "nWieght" という綴り誤りで、C版が受け付ける
+					// `nWeight=` を取りこぼしていた(書式仕様書も誤記)。
+					d.NWeight = &dt
 				case "IterateJudge":
-					PCMa.IterateJudge = dt
+					d.IterateJudge = &dt
 				default:
 					Eprint("<PCMdata>", s)
 				}
 			} else {
 				switch s {
 				case "-iterate":
-					PCMa.Iterate = true
-					*pcmiterate = 'y'
+					d.Iterate = true
 				case "-pcmnode":
-					PCMa.AveTemp = 'n'
+					d.PCMNode = true
 				default:
 					Eprint("<PCMdata>", s)
 				}
@@ -206,14 +191,183 @@ func PCMdata(fi *EeTokens, dsn string, pcm *[]*PCM, pcmiterate *rune) {
 			}
 		}
 
+		in.PCMs = append(in.PCMs, d)
+	}
+
+	return in
+}
+
+// params は PCMDef.Params を必要になった時点で確保して返す。
+func (d *PCMDef) params() *PCMParams {
+	if d.Params == nil {
+		d.Params = new(PCMParams)
+	}
+	return d.Params
+}
+
+// buildPCM は PCM の DTO から内部モデル `pcm` を構築する。
+//
+// テキスト経路(PCMdata)とプログラマティック経路が共有する唯一の構築処理。
+// ここで行うこと:
+//   - 既定値の適用と、未入力を表す番兵値 FNAN の代入
+//   - 物性値テーブルの名前解決(in.Tables を先に探し、無ければ tableFS から読む)
+//   - 見かけの比熱テーブル(`table=h`)のエンタルピーへの積分、上下限外の線形外挿式
+//   - C版と同じ入力チェックの警告出力
+//
+// tableFS はテーブル名をパスとして解決する読み取り専用ファイルシステム。
+// テキスト経路では入力ファイルのあるディレクトリが渡される。
+// ファイルを使わない場合は nil を渡し、`in.Tables` にテーブルの中身を置けばよい。
+func buildPCM(in *PCMInput, tableFS fs.FS, pcm *[]*PCM, pcmiterate *rune) {
+	if len(in.PCMs) == 0 {
+		return
+	}
+
+	list := make([]*PCM, 0, len(in.PCMs))
+
+	for i := range in.PCMs {
+		d := &in.PCMs[i]
+
+		var PCMa = new(PCM)
+
+		// ---- 既定値・番兵値の適用 ----
+		PCMa.Name = ""
+		PCMa.Condl = FNAN
+		PCMa.Conds = FNAN
+		PCMa.Crol = FNAN
+		PCMa.Cros = FNAN
+		PCMa.Ql = FNAN
+		PCMa.Tl = FNAN
+		PCMa.Ts = FNAN
+		PCMa.Tp = FNAN
+
+		PCMa.Iterate = false // 収束なしがデフォルト
+		//PCMa.iterateTemp = false	// デフォルトは見かけの比熱だけで収束
+		PCMa.IterateTemp = true
+		PCMa.NWeight = 0.5 // 収束計算時の現在ステップ温度の重み係数
+		PCMa.AveTemp = 'y'
+		PCMa.DivTemp = 1
+		PCMa.Ctype = 2 // 二等辺三角形がデフォルト
+		// パラメータの初期化
+		PCMa.PCMp.a = FNAN
+		PCMa.PCMp.B = FNAN
+		PCMa.PCMp.b = FNAN
+		PCMa.PCMp.bl = FNAN
+		PCMa.PCMp.bs = FNAN
+		PCMa.PCMp.c = FNAN
+		PCMa.PCMp.d = FNAN
+		PCMa.PCMp.e = FNAN
+		PCMa.PCMp.f = FNAN
+		PCMa.PCMp.omega = FNAN
+		PCMa.PCMp.skew = FNAN
+		PCMa.PCMp.T = FNAN
+		PCMa.IterateJudge = 0.05 //	収束判定条件は前ステップ見かけの比熱の5%
+		PCMa.Spctype = 'm'       // モデル形式をデフォルトとする
+		PCMa.Condtype = 'm'
+
+		ct := &PCMa.Chartable
+		ct[0].PCMchar = 'E' // 引数0はエンタルピー
+		ct[1].PCMchar = 'C' // 引数1は熱伝導率
+		for j := 0; j < 2; j++ {
+			ct[j].itablerow = 0
+			ct[j].T = nil
+			ct[j].Chara = nil
+			ct[j].filename = ""
+			ct[j].tabletype = 'e'
+			ct[j].lowA = 0.0
+			ct[j].lowB = 0.0
+			ct[j].upA = 0.0
+			ct[j].upB = 0.0
+			ct[j].minTempChng = 0.5 // 最低温度変動幅
+		}
+
+		// ---- DTO の値の反映 ----
+		PCMa.Name = d.Name // PCM名称
+
+		if d.Ql != nil {
+			PCMa.Ql = *d.Ql
+		}
+		if d.Condl != nil {
+			PCMa.Condl = *d.Condl
+		}
+		if d.Conds != nil {
+			PCMa.Conds = *d.Conds
+		}
+		if d.Crol != nil {
+			PCMa.Crol = *d.Crol
+		}
+		if d.Cros != nil {
+			PCMa.Cros = *d.Cros
+		}
+		if d.Tl != nil {
+			PCMa.Tl = *d.Tl
+		}
+		if d.Ts != nil {
+			PCMa.Ts = *d.Ts
+		}
+		if d.Tp != nil {
+			PCMa.Tp = *d.Tp
+		}
+		if d.Ctype != nil {
+			PCMa.Ctype = *d.Ctype
+		}
+		if d.DivTemp != nil {
+			PCMa.DivTemp = *d.DivTemp
+		}
+		if d.NWeight != nil {
+			PCMa.NWeight = *d.NWeight
+		}
+		if d.IterateJudge != nil {
+			PCMa.IterateJudge = *d.IterateJudge
+		}
+		if d.Iterate {
+			PCMa.Iterate = true
+			*pcmiterate = 'y'
+		}
+		if d.PCMNode {
+			PCMa.AveTemp = 'n'
+		}
+
+		if p := d.Params; p != nil {
+			assignPCMParam(&PCMa.PCMp.a, p.A)
+			assignPCMParam(&PCMa.PCMp.b, p.B)
+			assignPCMParam(&PCMa.PCMp.c, p.C)
+			assignPCMParam(&PCMa.PCMp.d, p.D)
+			assignPCMParam(&PCMa.PCMp.e, p.E)
+			assignPCMParam(&PCMa.PCMp.f, p.F)
+			assignPCMParam(&PCMa.PCMp.B, p.CapB)
+			assignPCMParam(&PCMa.PCMp.T, p.CapT)
+			assignPCMParam(&PCMa.PCMp.bs, p.Bs)
+			assignPCMParam(&PCMa.PCMp.bl, p.Bl)
+			assignPCMParam(&PCMa.PCMp.skew, p.Skew)
+			assignPCMParam(&PCMa.PCMp.omega, p.Omega)
+		}
+
+		if d.SpecificHeatTable != "" {
+			ct[0].filename = d.SpecificHeatTable
+			PCMa.Spctype = 't'
+		}
+		if d.TableType != "" {
+			ct[0].tabletype = rune(d.TableType[0])
+		}
+		if d.ConductivityTable != "" {
+			ct[1].filename = d.ConductivityTable
+			PCMa.Condtype = 't'
+		}
+		if d.MinTempChange != nil {
+			// NOTE: C版 blpcm.c は chartable[1] については minTempChng ではなく
+			// minTemp を上書きする。意図的とは考えにくいが挙動をそのまま踏襲する。
+			ct[0].minTempChng = *d.MinTempChange
+			ct[1].minTemp = *d.MinTempChange
+		}
+
 		// テーブルの読み込み（見かけの比熱）
 		if PCMa.Spctype == 't' {
-			TableRead(&PCMa.Chartable[0])
+			TableRead(&PCMa.Chartable[0], in.Tables, tableFS)
 		}
 
 		// テーブルの読み込み（熱伝導率）
 		if PCMa.Condtype == 't' {
-			TableRead(&PCMa.Chartable[1])
+			TableRead(&PCMa.Chartable[1], in.Tables, tableFS)
 		}
 
 		// 入力情報のチェック
@@ -282,56 +436,121 @@ func PCMdata(fi *EeTokens, dsn string, pcm *[]*PCM, pcmiterate *rune) {
 				}
 			}
 		}
+
+		list = append(list, PCMa)
+	}
+
+	*pcm = list
+}
+
+// assignPCMParam は DTO の Optional な数値を PCMPARAM のフィールドへ写す。
+// nil(未指定)のときは番兵値 FNAN のままにする。
+func assignPCMParam(dst *float64, src *float64) {
+	if src != nil {
+		*dst = *src
 	}
 }
 
-// PCMの物性値テーブルの読み込み
-func TableRead(ct *CHARTABLE) {
+// pcmTableDir は「ディレクトリ dir を起点に PCM の物性値テーブルを読む fs.FS」。
+//
+// 旧実装の `filepath.Join(filepath.Dir(dsn), <テーブル名>)` をそのまま
+// 再現するため、`fs.ValidPath` で弾かずに os.Open へそのまま渡す
+// (絶対パスや ".." を含む名前が書かれた入力の挙動を変えないため)。
+// プログラマティック経路では os.DirFS や fstest.MapFS など任意の fs.FS を
+// buildPCM に渡せる。
+type pcmTableDir string
+
+func (d pcmTableDir) Open(name string) (fs.File, error) {
+	return os.Open(filepath.Join(string(d), name))
+}
+
+// TableRead はPCMの物性値テーブルを読み込んで CHARTABLE を組み立てる。
+//
+// テーブルの実体は次の順で解決する。
+//
+//  1. tables (DTO 内蔵のカタログ) の中で Name が ct.filename と一致するもの
+//  2. tableFS 上の ct.filename というパス
+//
+// tableFS が nil で 1. にも無ければ「見つからない」として警告のみを出す。
+//
+// C版 blpcm.c の TableRead に対応するが、C版が
+// 「1回目=行数を数える / 2回目=値を読む」の2パスのために同じファイルを
+// 2回開いていたのに対し、こちらは全文を1回読んで DTO(行のスライス)にしてから
+// 組み立てるため、開くのは1回で済む(行数は len(rows) で分かる)。
+func TableRead(ct *CHARTABLE, tables []PCMTable, tableFS fs.FS) {
 	if ct.filename == "" {
 		return
 	}
 
-	fp, err := os.Open(ct.filename)
-	if err != nil {
-		fmt.Printf("<PCMdata> xxxx file not found %s xxxx\n", ct.filename)
-		return
+	rows, ok := findPCMTable(tables, ct.filename)
+	if !ok {
+		if tableFS == nil {
+			fmt.Printf("<PCMdata> xxxx file not found %s xxxx\n", ct.filename)
+			return
+		}
+
+		data, err := fs.ReadFile(tableFS, ct.filename)
+		if err != nil {
+			fmt.Printf("<PCMdata> xxxx file not found %s xxxx\n", pcmTableErrPath(err, ct.filename))
+			return
+		}
+		rows = parsePCMTable(string(data))
 	}
-	ct.fp = fp
 
-	// 設定されている行数を数える
-	row := 0
+	buildPCMChartable(ct, rows)
+}
 
-	// Count the number of rows by reading line by line
-	for {
-		var temp1, temp2 float64
-		_, err := fmt.Fscanf(ct.fp, "%f %f\n", &temp1, &temp2)
+// findPCMTable は DTO 内蔵のテーブルカタログから name のテーブルを探す。
+func findPCMTable(tables []PCMTable, name string) ([]PCMTableRow, bool) {
+	for i := range tables {
+		if tables[i].Name == name {
+			return tables[i].Rows, true
+		}
+	}
+	return nil, false
+}
+
+// pcmTableErrPath は「ファイルが見つからない」メッセージに出すパスを返す。
+// fs.FS が *fs.PathError を返した場合はその Path(pcmTableDir なら
+// 起点ディレクトリを結合した完全なパス)を使う。
+func pcmTableErrPath(err error, name string) string {
+	var pe *fs.PathError
+	if errors.As(err, &pe) && pe.Path != "" {
+		return pe.Path
+	}
+	return name
+}
+
+// parsePCMTable は物性値テーブル(テキスト)の内容を解釈して DTO を返す。
+//
+// 1行が `<温度> <特性値>` で、空白区切りの数値の対を順に読む。
+// 数値として読めないところで打ち切る(C版・旧 Go 版の fscanf ループと同じ)。
+func parsePCMTable(content string) []PCMTableRow {
+	fields := strings.Fields(content)
+
+	rows := make([]PCMTableRow, 0, len(fields)/2)
+	for i := 0; i+1 < len(fields); i += 2 {
+		T, err := strconv.ParseFloat(fields[i], 64)
 		if err != nil {
 			break
 		}
-		row++
+		v, err := strconv.ParseFloat(fields[i+1], 64)
+		if err != nil {
+			break
+		}
+		rows = append(rows, PCMTableRow{Temp: T, Value: v})
 	}
 
-	// Close the file temporarily
-	err = ct.fp.Close()
-	if err != nil {
-		fmt.Println("<PCMdata> ファイルのクローズに失敗")
-		return
-	}
+	return rows
+}
 
-	// Allocate memory
-	ct.T = make([]float64, row)
-	ct.Chara = make([]float64, row)
-	if ct.T == nil || ct.Chara == nil {
-		fmt.Println("<PCMdata> メモリの確保に失敗")
-	}
-
-	// Reopen the file
-	fp, err = os.Open(ct.filename)
-	if err != nil {
-		fmt.Println("<PCMdata> ファイルのオープンに失敗")
-		return
-	}
-	ct.fp = fp
+// buildPCMChartable はテーブルの行(DTO)から内部モデル CHARTABLE を組み立てる。
+//
+// 見かけの比熱テーブル(tabletype=='h')の場合は温度で累積積分して
+// エンタルピーに変換し、あわせて上下限温度と、その外側で使う線形外挿式を作る。
+func buildPCMChartable(ct *CHARTABLE, rows []PCMTableRow) {
+	ct.T = make([]float64, len(rows))
+	ct.Chara = make([]float64, len(rows))
 
 	var st, tt int
 	var spheat, prevheat, prevTemp float64
@@ -339,50 +558,40 @@ func TableRead(ct *CHARTABLE) {
 	prevTemp = FNAN
 	spheat = 0.0
 
-	for i := 0; i < row; i++ {
-		T := &ct.T[i]
-		Char := &ct.Chara[i]
-
-		// 温度と特性値の読み込み
-		_, err := fmt.Fscanf(ct.fp, "%f %f\n", T, &spheat)
-		if err != nil {
-			fmt.Printf("<PCMdata> データの読み込みに失敗 行%d: %v\n", i+1, err)
-			break
-		}
+	for i, row := range rows {
+		ct.T[i] = row.Temp
 
 		// テーブルの下限温度
 		if st == 0 {
-			ct.minTemp = *T
-			prevTemp = *T
+			ct.minTemp = row.Temp
+			prevTemp = row.Temp
 			st = 1
 		}
 		// 昇順に並んでいないときのエラー表示
-		if *T <= prevTemp && tt == 1 {
-			fmt.Printf("i=%d 温度データが昇順に並んでいません T=%f preT=%f\n", i, *T, prevTemp)
+		if row.Temp <= prevTemp && tt == 1 {
+			fmt.Printf("i=%d 温度データが昇順に並んでいません T=%f preT=%f\n", i, row.Temp, prevTemp)
 		}
 
-		*Char = spheat
+		ct.Chara[i] = row.Value
 		// 見かけの比熱の場合
 		if ct.tabletype == 'h' {
-			*Char = prevheat + spheat*(*T-prevTemp)
+			// spheat は **前の行** の見かけの比熱(C版 blpcm.c は
+			// `spheat = dblTemp;` をループ本体の最後に置いており、
+			// 区間 [T[i-1], T[i]] を左端の比熱で積分する)。
+			ct.Chara[i] = prevheat + spheat*(row.Temp-prevTemp)
 		}
-		prevheat = *Char
-		prevTemp = *T
+		prevheat = ct.Chara[i]
+		prevTemp = row.Temp
+		spheat = row.Value
 		// テーブルの上限温度
-		ct.maxTemp = *T
+		ct.maxTemp = row.Temp
 		ct.itablerow++
 		tt = 1
 	}
 
-	// Close the file
-	err = ct.fp.Close()
-	if err != nil {
-		fmt.Println("<PCMdata> ファイルのクローズに失敗")
-	}
-
 	// 上下限温度範囲以外の線形回帰式を作成
 	if ct.itablerow < 2 {
-		panic(fmt.Sprintf("TableRead: insufficient data points (%d) in file %s. At least 2 points required for interpolation.", ct.itablerow, ct.filename))
+		panic(fmt.Sprintf("TableRead: insufficient data points (%d) in table %s. At least 2 points required for interpolation.", ct.itablerow, ct.filename))
 	}
 
 	// 下限以下

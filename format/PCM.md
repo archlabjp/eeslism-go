@@ -21,7 +21,7 @@ PCM
         [ conducttable=<filename> ]
         [ table=<e|h> ]
         [ minTempChange=<value> ]
-        [ nWieght=<value> ]
+        [ nWeight=<value> ]
         [ IterateJudge=<value> ]
         [ a=<value> ]
         [ b=<value> ]
@@ -61,7 +61,7 @@ PCM
 | conducttable | - | 熱伝導率テーブルファイル名 | - |
 | table | - | テーブルタイプ (e:エンタルピー, h:見かけの比熱) | e |
 | minTempChange | ℃ | 最小温度変化幅 | 0.5 |
-| nWieght | - | 収束計算時の現在ステップ温度の重み係数 | 0.5 |
+| nWeight | - | 収束計算時の現在ステップ温度の重み係数（旧版の本書は `nWieght` と誤記していた。C版 `blpcm.c` は `strncmp(s,"nWeight",7)` であり正しくは `nWeight`） | 0.5 |
 | IterateJudge | - | 収束判定条件（前ステップ見かけの比熱の割合） | 0.05 |
 | a | - | 数学的モデルパラメータ（振幅等） | `FNAN` |
 | b | - | 数学的モデルパラメータ（標準偏差等） | `FNAN` |

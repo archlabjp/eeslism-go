@@ -1,9 +1,5 @@
 package eeslism
 
-import (
-	"io"
-)
-
 // 壁体の材料定義
 // wbmlist.efl から読み取った材料定義リストの要素
 type BMLST struct {
@@ -255,16 +251,18 @@ type WELM struct {
 }
 
 type CHARTABLE struct {
-	filename             string        // テーブル形式ファイルのファイル名
-	fp                   io.ReadCloser // `filename`の読み込みファイルポインタ
-	PCMchar              rune          // E:エンタルピー、C:熱伝導率
-	T                    []float64     // PCM温度[℃]
-	Chara                []float64     // 特性値（エンタルピー、熱伝導率）
-	tabletype            rune          // h:見かけの比熱、e:エンタルピー
-	minTemp, maxTemp     float64       // テーブルの下限温度、上限温度
-	itablerow            int           // テーブル形式の入力行数
-	lowA, lowB, upA, upB float64       // 上下限温度範囲外の特性値計算用線形回帰式の傾きと切片
-	minTempChng          float64       // 最低温度変動幅　前時刻からの温度変化がminTempChng以下の場合はminTempChngとして特性値を計算
+	// filename はテーブルの名前。テキスト経路では
+	// `spcheattable=` / `conducttable=` に書かれたファイル名で、
+	// buildPCM が PCMInput.Tables または fs.FS から実体を解決する。
+	filename             string    // テーブル形式ファイルのファイル名
+	PCMchar              rune      // E:エンタルピー、C:熱伝導率
+	T                    []float64 // PCM温度[℃]
+	Chara                []float64 // 特性値（エンタルピー、熱伝導率）
+	tabletype            rune      // h:見かけの比熱、e:エンタルピー
+	minTemp, maxTemp     float64   // テーブルの下限温度、上限温度
+	itablerow            int       // テーブル形式の入力行数
+	lowA, lowB, upA, upB float64   // 上下限温度範囲外の特性値計算用線形回帰式の傾きと切片
+	minTempChng          float64   // 最低温度変動幅　前時刻からの温度変化がminTempChng以下の場合はminTempChngとして特性値を計算
 }
 
 // 潜熱蓄熱材

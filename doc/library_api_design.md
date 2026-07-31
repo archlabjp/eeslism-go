@@ -172,6 +172,30 @@ WINDOW/SUNBRK/PCM(第2段の残り)で追加したもの:
   再生成し、変更前の `go_output` とバイト比較すること(第2段では1871ファイルの
   一致を確認した)。
 
+ROOM(第3段)で追加したもの:
+
+- **入口の形はセクションの構造で決まる**。ROOM は室が行頭 `*` で閉じる2階層構造のため
+  `GetSection()` 一本では ROOM セクション全体を取れず、`Roomcount` による2パス走査が
+  必然。WINDOW で成立した「pre-count → append 化」は室リストには適用できないので、
+  代わりに `Rmsrfcount`(部位数の事前カウント)側を DTO 由来に置き換えた。
+- **carry-over には2種類ある**。「値の引き継ぎ」(SUNBRK の `type`、ROOM の
+  `dexsname`/`dnxrname`/`sfemark`)は **build** の責務。一方
+  **「どの文法 production に入るかを決める字句状態」**(ROOM の `compnameStart`、
+  読み取り中の `ble`)は **parse** の責務。後者を build に回すと DTO に生トークンを
+  残すことになり、DTO 化の意味が失われる。
+- **診断メッセージが生トークンに依存する箇所は置き換えが要る**。ROOM の
+  `Room=%s (%s) --- <論理行>` は DTO に生トークンが無いため、部位を特定できる
+  情報(`roomSurfaceLabel()`)に置き換えた。
+- **DTO 化はテキストで到達不能な機能を救うことがある**。ROOM の `Fij`(形態係数の
+  直接入力)は Go 版のテキスト経路では実質機能していない(論理行を読み終えた位置から
+  読むため)が、DTO 経路なら `FormFactorN`/`FormFactors` で指定できる。
+  parse 側はテキストの挙動をそのまま維持した。
+- **比較テストが届かない領域は DTO 単体テストで埋める**。ROOM で実データが使うキーは
+  14種のみで、`e=` `r=` `A=` `alr=` `MCAP=` `CM=` `fsolm=` `flrsr=` `Hcap=` `Mxcap=`
+  `sw=` `Ndiv=` `PVcap=` `OTc=` `Fij` `rsrnx` `if` `*sfe` `*shd` の19種は
+  **比較テストが一度も通らない**。この空白を `dto_room_test.go` で全件埋めた。
+  安全網の役割分担として明文化しておく。
+
 #### WALL の DTO 化で見つかった C 版との差異(修正済み)
 
 DTO 化そのものでは挙動を変えず、差異を洗い出したうえで別途修正した。
@@ -237,7 +261,8 @@ Go 版は警告を出す。Go 版の方が安全なので追随しない)。
 | 2-1. WALL | 完了(`dto_wall.go` + `blinit.go` の `parseWall`/`parseWbmlist`/`buildWall`) |
 | 2-2. WINDOW/SUNBRK | 完了(`dto_window.go`/`dto_sunbrk.go` + `blinit.go`) |
 | 2-3. PCM | 完了(`dto_pcm.go` + `blpcm.go`。`fs.FS` 注入でテーブル依存を解消) |
-| 3. ROOM | 未 |
+| 3. ROOM | 完了(`dto_room.go` + `blrmdata.go` の `parseRoom`/`buildRoom`) |
+| 3-2. VENT/RESI/APPL | 未 |
 | 4. EQPCAT/SYSCMP | 未 |
 | 5. CONTL | 未 |
 | 6. SYSPTH | 未 |

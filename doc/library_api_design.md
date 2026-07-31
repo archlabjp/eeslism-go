@@ -84,6 +84,21 @@ GB 級になる(`annual_test_rm.es` はテキストで 22MB)。
 `Pathdata` には自然な切れ目がある。トークン読みと、経路グラフ構築＋流量方程式の
 構造解析(`pflowstrct`)は概念的に別物で、後者は既に「パースではなく導出」。ここが割線。
 
+### EXSRF で確立した規範(以降のセクションはこれに従う)
+
+- **ファイル配置**: DTO の型定義は `eeslism/dto_<section>.go`。`parse<Section>` /
+  `build<Section>` は **C 版に対応する既存ファイル**(`Exsfdata` なら `eebslib.go`)の
+  元関数の直下に置き、C 版 `.c` との読み比べを壊さない。テストは `dto_<section>_test.go`。
+- **関数**: `Xxxdata(...)` は `build<Section>(parse<Section>(section), ...)` の
+  1行合成にする。C 版対応の関数名は消さない。
+- **役割分担**: `parse` は字句解釈のみ(名前解決・既定値適用・派生量計算をしない)、
+  `build` が名前解決・既定値適用・派生量計算を全部持つ。
+- **Optional な数値**: 既定値が文脈依存の項目は `*float64`(nil=未指定)。
+  参照ポインタではなく Optional の表現なので「DTO はポインタを持たない」原則と両立する。
+- **多形の値**: 数値/予約語/スケジュール名/内部変数名が同じ位置に書ける項目は、
+  `AloSpec` のように種別タグ付きの小さな struct にする。
+- 詳細は `eeslism/dto.go` の冒頭コメントを参照。
+
 ## 手を付けなくてよいもの(既にトークン非依存)
 
 以下は既に純粋な struct→struct 関数であり、DTO 化の対象外:
@@ -121,7 +136,7 @@ GB 級になる(`annual_test_rm.es` はテキストで 22MB)。
 | 段階 | 状態 |
 |---|---|
 | 方針策定 | 完了(本ドキュメント) |
-| 1. EXSRF | 着手 |
+| 1. EXSRF | 完了(`dto_exsrf.go` + `eebslib.go` の `parseExsrf`/`buildExsrf`) |
 | 2. WALL/WINDOW/PCM | 未 |
 | 3. ROOM | 未 |
 | 4. EQPCAT/SYSCMP | 未 |

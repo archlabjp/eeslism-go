@@ -8,50 +8,40 @@ import (
 )
 
 // 外表面方位デ－タの入力
+//
+// EXSRF セクションのトークン列を読み、外表面方位データ `Exsf` を構築する。
+// 処理は次の2段に分割されている(doc/library_api_design.md 判断1)。
+//
+//	parseExsrf : トークン列 → ExsrfInput (DTO)
+//	buildExsrf : ExsrfInput (DTO) → EXSFS (内部モデル)
+//
+// DTO から直接モデルを組み立てたい場合は buildExsrf を単独で呼べばよい。
+// テキスト経路も必ずこの2段を通るため、比較テストが DTO→構築 を毎回検証する。
 func Exsfdata(section *EeTokens, dsn string, Exsf *EXSFS, Schdl *SCHDL, Simc *SIMCONTL) {
-	var ename string
-	//var st *string
-	var dt, wa, wb, swa, cwa, swb, cwb float64
-	var k int
-	var err error
+	buildExsrf(parseExsrf(section), Exsf, Schdl, Simc)
+}
 
-	// 外表面総合伝達率のデフォルト値
-	Exsf.Alosch = envptr(fmt.Sprintf("%f", ALO), Simc, nil, nil, nil)
-	Exsf.Alotype = Alotype_Fix // 固定値
-	Exsf.Exs = make([]*EXSF, 0)
-
-	var dfrg float64 // 全面地物の日射反射率（デフォルト値）
+// parseExsrf は EXSRF セクションのトークン列を解釈して DTO を返す。
+//
+// ここでは字句解釈だけを行い、スケジュール名の解決・既定値の適用・
+// 方位角の相対参照の解決・日射パラメータの事前計算は一切行わない(buildExsrf の担当)。
+func parseExsrf(section *EeTokens) *ExsrfInput {
+	in := new(ExsrfInput)
 
 	// 最初の行: 全体に対する設定
 	line := section.GetLogicalLine()
 	for _, s := range line {
 		if strings.HasPrefix(s, "alo=") {
 			// 外表面総合伝達率[W/m2K]
-			//
-			value := s[4:]
-			if value == "Calc" {
-				// 風速から計算する
-				Exsf.Alotype = Alotype_V
-			} else if k, err = idsch(value, Schdl.Sch, ""); err == nil {
-				// スケジュールに基づいて値を変化させる
-				Exsf.Alosch = &Schdl.Val[k]
-				Exsf.Alotype = Alotype_Schedule
-			} else {
-				// 数値 or 内部変数名
-				Exsf.Alosch = envptr(value, Simc, nil, nil, nil)
-				if Exsf.Alosch != nil {
-					Exsf.Alotype = Alotype_Schedule
-				}
-			}
+			in.AloDefault = parseAloSpec(s[4:])
 		} else if strings.HasPrefix(s, "r=") {
 			// 全面地物の日射反射率[-]
-			//
-			value := s[2:]
-			dfrg, err = readFloat(value)
+			dfrg, err := readFloat(s[2:])
 			if err != nil || dfrg < 0.0 || dfrg > 1.0 {
 				fmt.Fprintf(os.Stderr, "%s の設置値が不適切です", s)
 				os.Exit(1)
 			}
+			in.GroundReflectance = dfrg
 		}
 	}
 
@@ -64,18 +54,155 @@ func Exsfdata(section *EeTokens, dsn string, Exsf *EXSFS, Schdl *SCHDL, Simc *SI
 			break
 		}
 
+		// 外表面名
+		sf := ExsrfSurface{Name: line[0]}
+
+		for _, s := range line[1 : len(line)-1] {
+			st := strings.IndexRune(s, '=')
+
+			key := s[:st]
+			value := s[st+1:]
+
+			if key == "a" {
+				// *** 方位角 a ***
+				sf.Azimuth = parseAzimuth(s, value)
+			} else if key == "alo" {
+				// *** 外表面熱伝達率 alo ***
+				//
+				// 注意: 同一行に alo= が複数書かれた場合、DTO では後勝ちに
+				// 正規化される。C版は逐次代入なので `alo=25 alo=Calc` のような
+				// 不正入力では「Alotype=V かつ Alo=25」という中間状態が残るが、
+				// 書式仕様上 alo= は1面に1つであり、実データにも存在しない。
+				sf.Alo = parseAloSpec(value)
+			} else {
+				// *** 傾斜角 t,日射反射率 r,地中深さ Z,土の熱拡散率 d ***
+				dt, err := readFloat(value)
+				if err != nil {
+					panic(s)
+				}
+				switch key {
+				case "t":
+					// 傾斜角[°]
+					sf.Tilt = &dt
+				case "r":
+					// 全面地物の日射反射率[-]
+					sf.GroundReflectance = &dt
+				case "Z":
+					// 地中深さ [m] (地下扱いになる)
+					sf.GroundDepth = &dt
+				case "d":
+					// 土の熱拡散率 [m2/s]
+					sf.SoilDiffusivity = &dt
+				default:
+					Eprint("<Exsfdata>", s)
+				}
+			}
+		}
+
+		in.Surfaces = append(in.Surfaces, sf)
+	}
+
+	return in
+}
+
+// parseAloSpec は `alo=` の右辺を解釈する。
+// 数値・"Calc"・スケジュール名/内部変数名のいずれもが書ける。
+func parseAloSpec(value string) AloSpec {
+	if value == "Calc" {
+		// 風速から計算する
+		return AloCalc()
+	}
+	if v, err := readFloat(value); err == nil {
+		// 数値指定
+		return AloValue(v)
+	}
+	// スケジュール名 or 内部変数名 (解決は buildExsrf)
+	return AloRef(value)
+}
+
+// parseAzimuth は `a=` の右辺を解釈する。
+// token は "a=..." を含むトークン全体、value はその右辺。
+func parseAzimuth(token string, value string) Azimuth {
+	if dt, err := readFloat(value); err == nil {
+		// 数値指定
+		return AzimuthDeg(dt)
+	}
+
+	// 既定義の外表面名を基準とした相対指定
+	// (C 版と同様、'+' を '-' より優先して最初の出現位置で分割する)
+	if st := strings.IndexRune(token, '+'); st >= 0 {
+		dt, err := readFloat(token[st+1:])
+		if err != nil {
+			panic(err)
+		}
+		return AzimuthFrom(token[2:st], dt)
+	}
+	if st := strings.IndexRune(token, '-'); st >= 0 {
+		dt, err := readFloat(token[st+1:])
+		if err != nil {
+			panic(err)
+		}
+		return AzimuthFrom(token[2:st], -dt)
+	}
+	return AzimuthFrom(token[2:], 0.0)
+}
+
+// buildExsrf は EXSRF の DTO から内部モデル `Exsf` を構築する。
+//
+// テキスト経路(Exsfdata)とプログラマティック経路が共有する唯一の構築処理。
+// ここで行うこと:
+//   - スケジュール名 → `&Schdl.Val[k]` の名前解決
+//   - 既定値の適用(セクション既定値、"Hor"/"EarthSf" の特別扱い、Exsfinit の初期値)
+//   - 方位角の相対参照(`a=<name>±<deg>`)の解決
+//   - 日射計算用の三角関数値・天空形態係数の事前計算
+func buildExsrf(in *ExsrfInput, Exsf *EXSFS, Schdl *SCHDL, Simc *SIMCONTL) {
+	var wa, wb, swa, cwa, swb, cwb float64
+
+	// 外表面総合伝達率のデフォルト値
+	Exsf.Alosch = envptr(fmt.Sprintf("%f", ALO), Simc, nil, nil, nil)
+	Exsf.Alotype = Alotype_Fix // 固定値
+	Exsf.Exs = make([]*EXSF, 0)
+
+	// 全体に対する設定: 外表面総合伝達率[W/m2K]
+	switch in.AloDefault.Kind {
+	case AloSpecCalc:
+		// 風速から計算する
+		Exsf.Alotype = Alotype_V
+	case AloSpecValue:
+		Exsf.Alosch = CreateConstantValuePointer(in.AloDefault.Value)
+		Exsf.Alotype = Alotype_Schedule
+	case AloSpecName:
+		if p := schdlValPtr(Schdl, in.AloDefault.Name); p != nil {
+			// スケジュールに基づいて値を変化させる
+			Exsf.Alosch = p
+			Exsf.Alotype = Alotype_Schedule
+		} else {
+			// 内部変数名
+			Exsf.Alosch = envptr(in.AloDefault.Name, Simc, nil, nil, nil)
+			if Exsf.Alosch != nil {
+				Exsf.Alotype = Alotype_Schedule
+			}
+		}
+	}
+
+	// 全面地物の日射反射率（デフォルト値）
+	dfrg := in.GroundReflectance
+
+	for i := range in.Surfaces {
+		sf := &in.Surfaces[i]
+
 		// 外表面データの初期化
 		ex := new(EXSF)
 		Exsfinit(ex)
-		ex.Name = line[0]         // 外表面名
+		ex.Name = sf.Name         // 外表面名
 		ex.Alotype = Exsf.Alotype // 外表面総合伝達率の設定方法=デフォルト値
 		ex.Alo = Exsf.Alosch      // 外表面総合伝達率=デフォルト値
 
-		// 特殊名 Hor, EarchSf への対応
-		if line[0] == "Hor" {
+		// 特殊名 Hor, EarthSf への対応
+		if sf.Name == "Hor" {
 			// 水平面なので、傾斜角は0
 			ex.Wb = 0.0
-		} else if line[0] == "EarthSf" {
+		} else if sf.Name == "EarthSf" {
 			// 地表面境界を含むことをフラグに書き込む
 			Exsf.EarthSrfFlg = true
 
@@ -87,113 +214,63 @@ func Exsfdata(section *EeTokens, dsn string, Exsf *EXSFS, Schdl *SCHDL, Simc *SI
 			ex.Rg = dfrg // 日射反射率=デフォルト値
 		}
 
-		for _, s := range line[1 : len(line)-1] {
-			st := strings.IndexRune(s, '=')
-
-			key := s[:st]
-			value := s[st+1:]
-
-			if key == "a" {
-				// *** 方位角 a***
-				//
-				var err error
-				if dt, err = readFloat(value); err == nil {
-					// 数値指定
-					ex.Wa = dt
-				} else {
-					var dir rune = ' '
-					if strings.Contains(s, "+") {
-						st := strings.IndexRune(s, '+')
-						dir = '+'
-						ename = s[2:st]
-						offvalue := s[st+1:]
-						dt, err = readFloat(offvalue)
-						if err != nil {
-							panic(err)
-						}
-					} else if strings.Contains(s, "-") {
-						st := strings.IndexRune(s, '-')
-						dir = '-'
-						ename = s[2:st]
-						offvalue := s[st+1:]
-						dt, err = readFloat(offvalue)
-						if err != nil {
-							panic(err)
-						}
-					} else {
-						ename = s[2:]
-					}
-
-					var found_flag = false
-					for _, exj := range Exsf.Exs {
-						if exj.Name == ename {
-							if dir == '+' {
-								ex.Wa = exj.Wa + dt
-							} else if dir == '-' {
-								ex.Wa = exj.Wa - dt
-							} else {
-								ex.Wa = exj.Wa
-							}
-							found_flag = true
-							break
-						}
-					}
-					if !found_flag {
-						Eprint("<Exsfdata>", s)
-					}
-				}
-			} else if key == "alo" {
-				// *** 外表面熱伝達率 alo ***
-				//
-				if value == "Calc" {
-					// 風速から計算
-					ex.Alotype = Alotype_V
-				} else {
-					// スケジュール
-					ex.Alotype = Alotype_Schedule
-					if k, err = idsch(value, Schdl.Sch, ""); err == nil {
-						ex.Alo = &Schdl.Val[k]
-					} else {
-						ex.Alo = envptr(value, Simc, nil, nil, nil)
-					}
-				}
-			} else {
-				// *** 傾斜角 t,日射反射率 r,地中深さ Z,土の熱拡散率 d ***
-				//
-				dt, err = readFloat(value)
-				if err != nil {
-					panic(s)
-				}
-				switch key {
-				case "t":
-					// 傾斜角[°]
-					ex.Wb = dt
-				case "r":
-					// 全面地物の日射反射率[-]
-					ex.Rg = dt
-				case "Z":
-					// 地中深さ [m]
-					ex.Z = dt
-					ex.Typ = EXSFType_E // 地下扱いにする
-				case "d":
-					// 土の熱拡散率 [m2/s]
-					ex.Erdff = dt
-				default:
-					Eprint("<Exsfdata>", s)
+		// *** 方位角 a ***
+		switch sf.Azimuth.Kind {
+		case AzimuthAbsolute:
+			ex.Wa = sf.Azimuth.Degrees
+		case AzimuthRelative:
+			var found_flag = false
+			for _, exj := range Exsf.Exs {
+				if exj.Name == sf.Azimuth.Ref {
+					ex.Wa = exj.Wa + sf.Azimuth.Degrees
+					found_flag = true
+					break
 				}
 			}
+			if !found_flag {
+				Eprint("<Exsfdata>", sf.Azimuth.token())
+			}
+		}
+
+		// *** 外表面熱伝達率 alo ***
+		switch sf.Alo.Kind {
+		case AloSpecCalc:
+			// 風速から計算
+			ex.Alotype = Alotype_V
+		case AloSpecValue:
+			ex.Alotype = Alotype_Schedule
+			ex.Alo = CreateConstantValuePointer(sf.Alo.Value)
+		case AloSpecName:
+			// スケジュール
+			ex.Alotype = Alotype_Schedule
+			if p := schdlValPtr(Schdl, sf.Alo.Name); p != nil {
+				ex.Alo = p
+			} else {
+				ex.Alo = envptr(sf.Alo.Name, Simc, nil, nil, nil)
+			}
+		}
+
+		// *** 傾斜角 t,日射反射率 r,地中深さ Z,土の熱拡散率 d ***
+		if sf.Tilt != nil {
+			// 傾斜角[°]
+			ex.Wb = *sf.Tilt
+		}
+		if sf.GroundReflectance != nil {
+			// 全面地物の日射反射率[-]
+			ex.Rg = *sf.GroundReflectance
+		}
+		if sf.GroundDepth != nil {
+			// 地中深さ [m]
+			ex.Z = *sf.GroundDepth
+			ex.Typ = EXSFType_E // 地下扱いにする
+		}
+		if sf.SoilDiffusivity != nil {
+			// 土の熱拡散率 [m2/s]
+			ex.Erdff = *sf.SoilDiffusivity
 		}
 
 		Exsf.Exs = append(Exsf.Exs, ex)
 	}
-
-	// 外表面熱伝達率の設定
-	// if len(Exsf.Exs) > 0 {
-	// 	s = strconv.FormatFloat(ALO, 'f', -1, 64)
-	// 	Exsf.Alosch = envptr(s, Simc, nil, nil, nil)
-	// 	Exsf.Alotype = Alotype_Fix // 固定値
-	// 	Exsf.Exs = exs
-	// }
 
 	for _, ex := range Exsf.Exs {
 
@@ -217,6 +294,22 @@ func Exsfdata(section *EeTokens, dsn string, Exsf *EXSFS, Schdl *SCHDL, Simc *SI
 			ex.Fs = 0.5 * (1.0 + cwb) // 天空を見る形態係数
 		}
 	}
+}
+
+// schdlValPtr は設定値スケジュール名 name に対応する値へのポインタを返す。
+// 見つからない場合(および Schdl が未設定の場合)は nil を返す。
+//
+// DTO が持つのは名前だけなので、`&Schdl.Val[k]` というアドレス共有は
+// この関数(=構築側)に閉じ込められる。
+func schdlValPtr(Schdl *SCHDL, name string) *float64 {
+	if Schdl == nil {
+		return nil
+	}
+	k, err := idsch(name, Schdl.Sch, "")
+	if err != nil {
+		return nil
+	}
+	return &Schdl.Val[k]
 }
 
 /*  外表面入射日射量の計算    */

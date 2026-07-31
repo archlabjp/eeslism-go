@@ -135,6 +135,43 @@ WALL(第2段)で追加したもの:
   節点別 `res`/`cap` への展開、集熱器の `Kcu`/`Kcd`/`ku`/`kd`、`PVwallPreCalc` は
   すべて `buildWall` の後段に置き、DTO は層の記述だけを持つ。
 
+WINDOW/SUNBRK/PCM(第2段の残り)で追加したもの:
+
+- **presence が意味を持つ入力は `*float64` が必須**。SUNBRK の `typstr` チェックは
+  値ではなく「どのキーが書かれたか」を見る。`float64` にすると `T=0.0` と未指定が
+  潰れて袖壁の左右判別(Type 2/3/4, 6/7/8)が壊れる。EXSRF の「既定値が文脈依存
+  だから Optional」とは**別種の Optional 動機**。
+- **エントリをまたぐ状態(carry-over)は build の責務**。SUNBRK の `type` は C 版で
+  ローカル変数がループ外にあるため、省略時に直前エントリのタイプを引き継ぐ。
+  `parse` は各行を独立に読み、`build` がループ変数として引き継ぎを再現する。
+- **意味検証は build、字句検証は parse**。SUNBRK の `code[7]` による入力チェックは
+  DTO のフィールド presence から `build` 側で再構成できた。中間表現を再シリアライズ
+  して内部関数に渡し直すのは避ける(WALL の PCM 参照と同じ発想)。
+- **外部ファイル依存は2パターンある**。WALL のカタログ(1ファイル・全セクション共通)は
+  「内容を parse して DTO の値で渡す」で足りたが、PCM のテーブルは**入力に書かれた
+  名前で任意個のファイルを引く**ため `build` に `fs.FS` を注入する形が要る。
+  規範: ①`XxxInput` に内蔵カタログを持つ(最優先) ②`build` に `fs.FS` を渡す
+  ③`nil` 可。気象・VCFILE も同型に落とせる。
+- **`fs.FS` 注入で `os.DirFS` を安易に使わない**。`os.DirFS` は `..`・絶対パスを
+  `fs.ValidPath` で弾き `*PathError.Path` を書き換えるため、既存の `filepath.Join`
+  挙動とエラーメッセージが変わる。3行のラッパを置く(`pcmTableDir` 参照)。
+- **番兵値は build の責務**。C 版は未入力を `-999.0` で表し検出側が警告を出す設計。
+  DTO は `nil`、`build` で `FNAN` 代入とする。
+- **`dsn` 引数はセクション名リテラルなので build に渡さない**(`Exsfdata`/`Snbkdata`)。
+- **`strncmp` 前方一致の全キー突合は必須手順**。WALL の `apmax`/`apamax`、
+  PCM の `nWeight`/`nWieght` と、**2セクションで綴り誤りを検出**した。
+  WINDOW は `t`/`B`/`R` が先頭1文字比較という強い前方一致だった。
+  C 版が `"b="` のように `=` 込みで比較している箇所は「後続キーとの衝突回避」の
+  シグナルなので見落とさないこと。
+- **`parse`/`build` 分割は診断メッセージの出力順を変える**(従来はエントリごとに
+  「警告→チェック」が交互、分割後は「全警告→全チェック」)。stdout は allowlist
+  照合のみで順序非依存なので安全。
+- **検証は `go_output` の再生成が必須**。`TestCompar*` の大半は保存済み `go_output` と
+  `c_output` を突き合わせるだけで `Entry` を再実行しないため、**構築経路の変更は
+  この安全網を素通りする**。`regenerate_c_output.sh --both --all-variants` で
+  再生成し、変更前の `go_output` とバイト比較すること(第2段では1871ファイルの
+  一致を確認した)。
+
 #### WALL の DTO 化で見つかった C 版との差異(修正済み)
 
 DTO 化そのものでは挙動を変えず、差異を洗い出したうえで別途修正した。
@@ -198,7 +235,8 @@ Go 版は警告を出す。Go 版の方が安全なので追随しない)。
 | 方針策定 | 完了(本ドキュメント) |
 | 1. EXSRF | 完了(`dto_exsrf.go` + `eebslib.go` の `parseExsrf`/`buildExsrf`) |
 | 2-1. WALL | 完了(`dto_wall.go` + `blinit.go` の `parseWall`/`parseWbmlist`/`buildWall`) |
-| 2-2. WINDOW/PCM | 未 |
+| 2-2. WINDOW/SUNBRK | 完了(`dto_window.go`/`dto_sunbrk.go` + `blinit.go`) |
+| 2-3. PCM | 完了(`dto_pcm.go` + `blpcm.go`。`fs.FS` 注入でテーブル依存を解消) |
 | 3. ROOM | 未 |
 | 4. EQPCAT/SYSCMP | 未 |
 | 5. CONTL | 未 |

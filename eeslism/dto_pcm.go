@@ -331,9 +331,3 @@ func NewPCMTable(name string, temps, values []float64) PCMTable {
 	}
 	return PCMTable{Name: name, Rows: rows}
 }
-
-// IntPtr は DTO の Optional な整数項目(`*int`)を手で組み立てるためのヘルパ。
-// `Ctype: IntPtr(3)` のように使う。
-func IntPtr(v int) *int {
-	return &v
-}

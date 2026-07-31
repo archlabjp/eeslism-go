@@ -135,14 +135,23 @@ WALL(第2段)で追加したもの:
   節点別 `res`/`cap` への展開、集熱器の `Kcu`/`Kcd`/`ku`/`kd`、`PVwallPreCalc` は
   すべて `buildWall` の後段に置き、DTO は層の記述だけを持つ。
 
-#### WALL の DTO 化で見つかった C 版との差異(未修正・別タスク)
+#### WALL の DTO 化で見つかった C 版との差異(修正済み)
 
-DTO 化にあたり挙動は一切変えていない。以下は文書化だけしてある。
+DTO 化そのものでは挙動を変えず、差異を洗い出したうえで別途修正した。
+どちらも実データに該当入力が無いため、比較テストの数値は修正前後で完全一致
+(サマリ96行が一致することを確認)。
 
-| 箇所 | C 版 (`blinit.c`) | Go 版 | 影響 |
+| 箇所 | C 版 (`blinit.c`) | 旧 Go 版 | 対応 |
 |---|---|---|---|
-| パネル熱通過有効度 | トークンの4文字目が `:` かを見る(`<P>:80.3` → 80.3) | 3文字目を見る(`<P>:80.3` → 既定 0.7、`<P:80.3>` → ParseFloat 失敗で panic) | 比較テスト・サンプルに該当入力なし |
-| 最大出力温度係数のキー | `apmax=` (`strncmp` 5文字) | `apamax=` (完全一致) | WALL セクションで使う入力は存在しない(PV セクションの `apmax=` は別処理) |
+| パネル熱通過有効度 | `st = &layer[jj][0] + 3; if (*st == ':') atof(st+1)` = **4文字目**を見る。`<P>:80.3` → 80.3、`<P:80.3>` → 既定 0.7 | 3文字目を見ていた。`<P>:80.3` → 既定 0.7、`<P:80.3>` → `ParseFloat("80.3>")` で panic | `parseWallLayer` を4文字目判定に修正。`len(tok) > 3` が C 版の `'\0'` 判定に相当。回帰テスト `TestParseWallLayer_PanelEfficiencyMatchesCVersion` |
+| 最大出力温度係数のキー | `strncmp(s,"apmax",5)`(`"ap"` より先に判定) | `case "apamax"` という綴り誤り | `case "apmax"` に修正。回帰テスト `TestParseWall_ApmaxKeyMatchesCVersion` |
+
+`strncmp` の前方一致 vs Go の完全一致という違いは `apmax` 固有ではなく
+`Walldata` のキー解析**全体**の設計差である。書式仕様上の全キー(27件)について
+C 版の前方一致連鎖がどの分岐に落ちるかを確認し、すべて Go の完全一致と
+同じ分岐になることを検証したうえで、完全一致を維持した
+(差が出るのは `apmaxXXX=` のような不正キーのみで、C 版は黙って誤代入し
+Go 版は警告を出す。Go 版の方が安全なので追随しない)。
 
 ## 手を付けなくてよいもの(既にトークン非依存)
 
@@ -162,10 +171,12 @@ DTO 化にあたり挙動は一切変えていない。以下は文書化だけ�
 | `&Schdl.Val[k]` のアドレス共有(90箇所) | DTO は名前を持ち、構築時に解決。`Val` は確定サイズで確保してから配る不変条件を構築側が保証 |
 | `RMSRF` 等の private フィールド(182中83) | DTO を挟むことで外部から触る必要をなくす |
 | `Pathdata`/`Roomdata`/`Compodata` の癒着(計2500行超) | セクション単位で段階的に分割 |
-| `ResetGlobalState` が `Entry` から呼ばれていない | ライブラリ化の前提として `Entry`/`Run` 冒頭で呼ぶ |
+| ~~`ResetGlobalState` が `Entry` から呼ばれていない~~ | **解決済**(`719a2e5`)。`Entry` 冒頭で呼ぶ。回帰テスト `TestEntry_TwiceProducesIdenticalOutput` |
+| ~~FD の Close 漏れ(`Fwdata`/`Fwdata2`/`VCFILE.Fi`)~~ | **解決済**(`719a2e5`)。`Simc` 生成直後に `defer eeflcloseInput()`。回帰テスト `TestEntry_DoesNotLeakFileDescriptors` |
+| ~~`Preexit()` の `os.Stdin.Read`~~ | **解決済**(`719a2e5`)。キー入力待ちを除去(C版 `-nstop` 常時有効と等価) |
 | `os.Exit` 68件・`panic` 189件 | ライブラリでは致命的。`os.Exit`→`panic` 置換 + 入口で `recover` の2段構え(別タスク) |
-| `Preexit()` の `os.Stdin.Read` | ライブラリ利用時にハングする。除去が必要 |
 | 気象/カタログ/VCFILE のファイル依存 | 具体型注入点は3箇所のみ(`eefiles.go:51,56`, `eevcdat.go:86`)。`io.ReaderAt` / `fs.FS` 化 |
+| `Entry` が結果を返さない | 出力は既に `strings.Builder` に全量あり `Eeflclose` も破棄しない。`Entry` のシグネチャは保ち、結果を返す入口を別に設ける |
 
 ## リスク
 
@@ -174,7 +185,11 @@ DTO 化にあたり挙動は一切変えていない。以下は文書化だけ�
 ([[doc/data_flow.md]] §5-6、`6c6cf4f`)、安全網を過信しないこと。
 
 一方、同日の修正で L4_annual の比較値が Physics 1,498万値規模に実質化したため、
-安全網の精度は以前より一桁上がっている。
+安全網の精度は以前より一桁上がっている。さらに `34dc336` で
+`knownBaselineAnomalies` レジストリと `TestComparisonBaselineIntegrity` を導入し、
+**基準値が黙って消える/退化することを構造的に検知できる**ようにした
+(基準値は `.gitignore` の `*.es` により1件も git 管理されておらず、
+消えても `git status` に現れないため、この検知が唯一の防御になる)。
 
 ## 進捗
 

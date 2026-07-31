@@ -145,12 +145,7 @@ func TestParseWallLayer(t *testing.T) {
 		{"AS1", WallResistanceLayer("AS1")},
 		{"<P>", WallPanelLayer()},
 		{"<C>", WallPanelLayer()},
-		// パネル効率を明示する書き方は Go 版と C 版で食い違っている。
-		// C 版 blinit.c はトークンの4文字目が ':' かを見るので `<P>:80.3` で
-		// 80.3 を読むが、Go 版は3文字目を見るので効率は既定値(0.7)になる。
-		// この食い違いを含めて既存の挙動を変えないため、期待値も Go 版に合わせる
-		// (パネル効率を明示する入力は比較テスト・サンプルのいずれにも存在しない)。
-		{"<P>:80.3", WallPanelLayer()},
+		{"<P>:80.3", WallPanelLayerEff(80.3)},
 		{"GPB(PCMtest_0.5)-12", WallMaterialLayer("GPB", 12).WithPCM("PCMtest", 0.5)},
 		{"haspeePWD(SBPCM_1)-2", WallMaterialLayer("haspeePWD", 2).WithPCM("SBPCM", 1)},
 		// 厚さのない層にも PCM は書ける(字句解釈上)
@@ -164,6 +159,107 @@ func TestParseWallLayer(t *testing.T) {
 				t.Errorf("parseWallLayer(%q) (-want +got):\n%s", c.token, diff)
 			}
 		})
+	}
+}
+
+// パネル熱通過有効度の書き方に対する C版 blinit.c の解釈を固定する回帰テスト。
+//
+//	st = &layer[jj][0] + 3;
+//	if (*st == ':') Wa->effpnl = atof(st + 1); else Wa->effpnl = 0.7;
+//
+// C版はトークンの**4文字目**(添字3)を見るので、
+//   - `<P>:80.3` … 添字3が ':' → atof("80.3") = 80.3
+//   - `<P:80.3>` … 添字3が '8' → 効率指定ではないので既定値
+//   - `<P>` / `<C>` … 添字3が '\0' → 既定値
+//
+// Go版は添字2を見ていたため `<P>:80.3` が既定値になり、`<P:80.3>` は
+// ParseFloat("80.3>") に失敗して panic していた。
+func TestParseWallLayer_PanelEfficiencyMatchesCVersion(t *testing.T) {
+	cases := []struct {
+		token string
+		want  *float64 // nil = 指定なし(buildWall で 0.7 になる)
+	}{
+		{"<P>:80.3", Float64Ptr(80.3)},
+		{"<P>:0.8", Float64Ptr(0.8)},
+		{"<P:80.3>", nil}, // C版は効率指定とみなさない(panic もしない)
+		{"<P>", nil},
+		{"<C>", nil},
+		{"<P", nil}, // C版が '\0' を読む位置。Go では範囲外参照を避ける
+	}
+	for _, c := range cases {
+		t.Run(c.token, func(t *testing.T) {
+			got := parseWallLayer(c.token)
+			if !got.Panel {
+				t.Fatalf("parseWallLayer(%q).Panel = false, want true", c.token)
+			}
+			if diff := cmp.Diff(c.want, got.PanelEfficiency); diff != "" {
+				t.Errorf("PanelEfficiency (-want +got):\n%s", diff)
+			}
+		})
+	}
+
+	// buildWall まで通したときの WALL.effpnl
+	in := &WallInput{
+		Materials: []WallMaterial{{Code: "ali", Cond: 9.3}, {Code: "RC", Cond: 1.6, Cro: 1896.0}},
+		Walls: []WallDef{
+			{Ble: "f", Name: "A", Layers: []WallLayer{
+				WallMaterialLayer("RC", 100), parseWallLayer("<P>:0.8"),
+			}},
+			{Ble: "f", Name: "B", Layers: []WallLayer{
+				WallMaterialLayer("RC", 100), parseWallLayer("<P:0.8>"),
+			}},
+		},
+	}
+	var walls []*WALL
+	dfwl := DFWL{}
+	buildWall(in, nil, &walls, &dfwl, nil)
+
+	if walls[0].effpnl != 0.8 {
+		t.Errorf("`<P>:0.8` の effpnl = %v, want 0.8", walls[0].effpnl)
+	}
+	if walls[1].effpnl != 0.7 {
+		t.Errorf("`<P:0.8>` の effpnl = %v, want 0.7 (既定値)", walls[1].effpnl)
+	}
+}
+
+// 最大出力温度係数のキーは C版 blinit.c の strncmp(s,"apmax",5) に合わせて
+// `apmax=`。Go版は `apamax=` という綴りになっていた。
+func TestParseWall_ApmaxKeyMatchesCVersion(t *testing.T) {
+	var in *WallInput
+	out := captureStdout(t, func() {
+		in = parseWall(wallSection(t, "WALL\n\t-R:PVRoof apmax=-0.41 ap=8.0 RC-100 ;\n*\n"))
+	})
+	if strings.Contains(out, "<Walldata>") {
+		t.Errorf("`apmax=` が未知キー扱いされている: %q", out)
+	}
+
+	wd := in.Walls[0]
+	if wd.Apmax == nil || *wd.Apmax != -0.41 {
+		t.Errorf("Apmax = %v, want -0.41", wd.Apmax)
+	}
+	// C版は "apmax" を "ap" より先に判定するので、両者は混同されない
+	if wd.Ap == nil || *wd.Ap != 8.0 {
+		t.Errorf("Ap = %v, want 8.0", wd.Ap)
+	}
+
+	// buildWall まで通すと PVWALLCAT に入る(既定値 -0.41 / 10.0 を上書きする)
+	in.Materials = []WallMaterial{{Code: "ali", Cond: 9.3}, {Code: "RC", Cond: 1.6, Cro: 1896.0}}
+	var walls []*WALL
+	dfwl := DFWL{}
+	buildWall(in, nil, &walls, &dfwl, nil)
+	if walls[0].PVwallcat.Apmax != -0.41 || walls[0].PVwallcat.Ap != 8.0 {
+		t.Errorf("PVwallcat: Apmax=%v Ap=%v", walls[0].PVwallcat.Apmax, walls[0].PVwallcat.Ap)
+	}
+
+	// 旧綴り `apamax=` は C版に無いキーなので、未知キーとして警告される
+	out = captureStdout(t, func() {
+		in = parseWall(wallSection(t, "WALL\n\t-R:PVRoof apamax=-0.41 RC-100 ;\n*\n"))
+	})
+	if !strings.Contains(out, "<Walldata>") || !strings.Contains(out, "apamax=-0.41") {
+		t.Errorf("旧綴り `apamax=` は未知キーとして警告されるべき: %q", out)
+	}
+	if in.Walls[0].Apmax != nil {
+		t.Errorf("旧綴り `apamax=` で Apmax が設定されている: %v", in.Walls[0].Apmax)
 	}
 }
 

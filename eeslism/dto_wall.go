@@ -260,13 +260,7 @@ type WallDef struct {
 	// 内部フィールド: WALL.PVwallcat.EffINO
 	EffInv *float64 `json:"effInv,omitempty"`
 
-	// Apmax は最大出力温度係数 [%/℃]。nil なら -0.41。
-	//
-	// 注意: この項目のキー綴りは Go 版では `apamax=`、C 版では `apmax=` であり
-	// **食い違っている**(C 版 blinit.c は strncmp(s,"apmax",5))。
-	// WALL セクションで apmax を使う入力は比較テスト・サンプルのいずれにも
-	// 存在しない(PV セクションの apmax= とは別物)。ここでは DTO 化にあたり
-	// 挙動を変えないため Go 版の綴りをそのまま維持している。
+	// Apmax は `apmax=<apmax>` 最大出力温度係数 [%/℃]。nil なら -0.41。
 	//
 	// 内部フィールド: WALL.PVwallcat.Apmax
 	Apmax *float64 `json:"apmax,omitempty"`
@@ -306,8 +300,11 @@ type WallLayer struct {
 	// 内部フィールド: WALL.Ip(この目印の直前までに現れた材料層の数)
 	Panel bool `json:"panel,omitempty"`
 
-	// PanelEfficiency は `<P>:<eff>` のパネル熱通過有効度。
+	// PanelEfficiency はパネル熱通過有効度。
 	// Panel が true のときだけ意味を持ち、nil なら 0.7。
+	//
+	// テキストでは `<P>` の**後ろ**に `:` を付けて `<P>:0.8` と書く
+	// (`<P:0.8>` ではない。C版 blinit.c がトークンの4文字目を見るため)。
 	//
 	// 内部フィールド: WALL.effpnl
 	PanelEfficiency *float64 `json:"panelEfficiency,omitempty"`

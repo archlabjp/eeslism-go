@@ -184,9 +184,15 @@ func parseWall(section *EeTokens) *WallInput {
 				wd.KPA = &dt // アレイ回路補正係数 (集熱板が太陽電池一体型のとき)
 			case "EffInv":
 				wd.EffInv = &dt // インバータ効率 (集熱板が太陽電池一体型のとき)
-			case "apamax":
+			case "apmax":
 				// 最大出力温度係数 (集熱板が太陽電池一体型のとき)
-				// 注意: C版のキー綴りは "apmax"。WallDef.Apmax のコメント参照。
+				//
+				// C版 blinit.c は strncmp(s,"apmax",5) で、しかも "ap" より先に
+				// 判定するので `apmax=` は必ずこちらに入る。Go 版はキーの完全一致
+				// (この switch)だが、書式仕様上のキーはすべて C版の前方一致連鎖と
+				// 同じ分岐に落ちることを確認済みなので、有効な入力では等価。
+				// 差が出るのは `apmaxXXX=` のような不正キーだけで、C版は黙って
+				// apmax に代入し、Go 版は default で警告を出す。
 				wd.Apmax = &dt
 			case "ap":
 				wd.Ap = &dt // 太陽電池裏面の対流熱伝達率
@@ -256,15 +262,20 @@ func parseWallLayer(tok string) WallLayer {
 		// 放射暖冷房パネル発熱面位置の指定の場合 For `<P>:80.3` or `<P>` or `<C>`
 		// ※ `<C>`はマニュアルに記述が見当たらないが、`<P>`と同じ扱いにする
 		l := WallLayer{Panel: true}
-		if tok[2] == ':' {
+
+		// パネル熱通過有効度は `<P>` の**後ろ**に `:` を付けて書く。
+		// C版 blinit.c は
+		//
+		//	st = &layer[jj][0] + 3;
+		//	if (*st == ':') Wa->effpnl = atof(st + 1); else Wa->effpnl = 0.7;
+		//
+		// と4文字目(添字3)を見るので、
+		//   `<P>:80.3` → 80.3、`<P:80.3>` → 添字3が '8' なので既定値 0.7、
+		//   `<P>` / `<C>` → 添字3が '\0' なので既定値 0.7
+		// となる。`len(tok) > 3` の条件は C版の '\0' 判定に相当する。
+		if len(tok) > 3 && tok[3] == ':' {
 			// パネル効率が指定されている場合
-			//
-			// 注意: C版 blinit.c はトークンの4文字目が ':' かどうかを見るので
-			// `<P>:80.3` を受け付けるが、Go 版は3文字目を見るので `<P:80.3>`
-			// を想定した実装になっている(そして `<P:80.3>` は数値変換に失敗する)。
-			// パネル効率を明示する入力は比較テスト・サンプルのいずれにも
-			// 存在しないため、DTO 化にあたっては Go 版の挙動を変えていない。
-			eff, err := strconv.ParseFloat(tok[3:], 64)
+			eff, err := strconv.ParseFloat(tok[4:], 64)
 			if err != nil {
 				panic(err)
 			}

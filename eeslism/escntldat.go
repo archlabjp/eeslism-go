@@ -163,10 +163,12 @@ func Contrldata(fi *EeTokens, Ct *[]*CONTL, Ci *[]*CTLIF,
 					Ctlst.Type = vptr.Type
 					Ctlst.PathType = vpath.Type
 					Ctlst.Path = vpath.Ptr
+					// ctlvptr が名前解決に失敗した場合は C版同様 nil を代入する
+					// (ctifdecode 参照)。
 					if Ctlst.Type == VAL_CTYPE {
-						Ctlst.Lft.V = vptr.Ptr.(*float64)
+						Ctlst.Lft.V, _ = vptr.Ptr.(*float64)
 					} else {
-						Ctlst.Lft.S = vptr.Ptr.(*ControlSWType)
+						Ctlst.Lft.S, _ = vptr.Ptr.(*ControlSWType)
 					}
 					err = ctlrgtptr(value, &Ctlst.Rgt, Simc, Compnt, Mpath, Wd, Exsf, Schdl, Ctlst.Type)
 				}
@@ -225,10 +227,14 @@ func ctifdecode(_s string, ctlif *CTLIF, Simc *SIMCONTL, Compnt []*COMPNT,
 
 	ctlif.Type = vptr.Type // 演算の種類を設定
 	ctlif.Nlft = 1
+	// C版は単なるポインタ代入で、ctlvptr が名前解決に失敗すると NULL が入る
+	// （実行時 contrlif() は比較演算子 'E'/'N' 以外なら default: id=0 となり
+	// NULL 参照しない）。型アサーションは Ptr==nil で panic するため
+	// カンマOK形式で nil 代入を再現する。
 	if vptr.Type == VAL_CTYPE {
-		ctlif.Lft1.V = vptr.Ptr.(*float64)
+		ctlif.Lft1.V, _ = vptr.Ptr.(*float64)
 	} else {
-		ctlif.Lft1.S = vptr.Ptr.(*ControlSWType)
+		ctlif.Lft1.S, _ = vptr.Ptr.(*ControlSWType)
 	}
 
 	// 演算対象の変数 その2を設定
@@ -237,7 +243,7 @@ func ctifdecode(_s string, ctlif *CTLIF, Simc *SIMCONTL, Compnt []*COMPNT,
 
 		if vptr.Type == VAL_CTYPE && ctlif.Type == vptr.Type {
 			ctlif.Nlft = 2
-			ctlif.Lft2.V = vptr.Ptr.(*float64)
+			ctlif.Lft2.V, _ = vptr.Ptr.(*float64)
 		} else {
 			Eprint("<ctifdecode>", lft[st+1:])
 		}
@@ -302,10 +308,15 @@ func ctlrgtptr(s string, rgt *CTLTYP, Simc *SIMCONTL, Compnt []*COMPNT, Mpath []
 			} else {
 				vptr, _, err = ctlvptr(s, Simc, Compnt, Mpath, Wd, Exsf, Schdl)
 				if _type == vptr.Type {
+					// C版:
+					//   if (type == VAL_CTYPE) rgt->v = (double *)vptr.ptr;
+					//   else                   rgt->s = (char *)vptr.ptr;
+					// も単なるポインタ代入で、ctlvptr が失敗していれば NULL が入る。
+					// カンマOK形式で nil 代入を再現する（ctifdecode 同様）。
 					if _type == VAL_CTYPE {
-						rgt.V = vptr.Ptr.(*float64)
+						rgt.V, _ = vptr.Ptr.(*float64)
 					} else {
-						rgt.S = vptr.Ptr.(*ControlSWType)
+						rgt.S, _ = vptr.Ptr.(*ControlSWType)
 					}
 				} else {
 					err = errors.New("Generated pointer type is not expected")

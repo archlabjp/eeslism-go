@@ -2,6 +2,7 @@ package eeslism
 
 import (
 	"fmt"
+	"io"
 	"io/ioutil"
 	"os"
 	"path/filepath"
@@ -81,6 +82,44 @@ func (Simc *SIMCONTL) eeflopen(Flout []*FLOUT, efl_path string) {
 }
 
 /*
+eeflcloseInput (Energy Simulation Input File Close)
+
+この関数は、`eeflopen`および`Vcfdata`が開いた**入力**ファイル
+（気象データファイル、VCFILE）のディスクリプタを閉じます。
+
+C版の`eeflclose`(`ee/eefiles.c`)には`fclose(Simc->fwdata)`が
+コメントアウトされた状態で残っており、C版は入力ファイルを閉じないまま
+プロセス終了に任せています。単発実行の CLI ではそれで問題になりませんが、
+Go版をライブラリとして使う場合は`Entry`を繰り返し呼ぶことになるため、
+1回の`Entry`で開いたものは1回の`Entry`で閉じる必要があります
+（閉じないとファイルディスクリプタが枯渇します）。
+
+`Fwdata`/`Fwdata2`/`VCFILE.Fi`は`io.ReadSeeker`型で宣言されており、
+テストが`bytes.Reader`などを注入できます。そのため`io.Closer`を実装している
+場合（実体が`*os.File`の場合）のみ閉じ、閉じたフィールドは nil にして
+二重クローズを防ぎます。
+
+出力ファイルの後始末は`Eeflclose`が担当します（役割を分けてあります）。
+*/
+func (Simc *SIMCONTL) eeflcloseInput() {
+	closeIfCloser := func(r io.ReadSeeker) {
+		if c, ok := r.(io.Closer); ok && c != nil {
+			c.Close()
+		}
+	}
+
+	closeIfCloser(Simc.Fwdata)
+	Simc.Fwdata = nil
+	closeIfCloser(Simc.Fwdata2)
+	Simc.Fwdata2 = nil
+
+	for i := range Simc.Vcfile {
+		closeIfCloser(Simc.Vcfile[i].Fi)
+		Simc.Vcfile[i].Fi = nil
+	}
+}
+
+/*
 Eeflclose (Energy Simulation File Close)
 
 この関数は、建物のエネルギーシミュレーションで使用された出力ファイルを閉じ、
@@ -105,8 +144,13 @@ Eeflclose (Energy Simulation File Close)
 func Eeflclose(Flout []*FLOUT) {
 	var fl *FLOUT
 
-	if Ferr != nil {
+	// C版は `if (ferr) fclose(ferr)`。C版の ferr は未オープン時 NULL なので
+	// 標準エラーを閉じることはないが、Go版は既定値が os.Stderr のため
+	// そのまま移植するとプロセスの stderr を閉じてしまう。
+	// ログファイル(Gdata が開く <ofname>.log)のときだけ閉じる。
+	if Ferr != nil && Ferr != os.Stderr {
 		Ferr.Close()
+		Ferr = os.Stderr
 	}
 
 	for _, fl = range Flout {

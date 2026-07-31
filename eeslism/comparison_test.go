@@ -646,7 +646,10 @@ func runSimulationAndCompare(t *testing.T, name, baseDir, eflPath string) {
 
 	// シミュレーション実行
 	// 同一プロセスで Entry() を複数回呼ぶ際、C static 移植のパッケージ変数が
-	// 汚染されるためリセットする
+	// 汚染されるためリセットする。
+	// Entry() 自身も冒頭で ResetGlobalState() を呼ぶため現在は冗長だが、
+	// 多重防御として残す(Entry() 側の担保は
+	// TestEntry_TwiceProducesIdenticalOutput が検証する)
 	ResetGlobalState()
 	t.Logf("Running simulation: %s", testFile)
 	var entryErr error
@@ -884,7 +887,10 @@ func runSimulationTestWithVariants(t *testing.T, name, baseDir, eflPath string) 
 			cleanupGeneratedFiles(t, ".")
 
 			// 同一プロセスで Entry() を複数回呼ぶ際、C static 移植のパッケージ変数が
-			// 汚染されるためリセットする
+			// 汚染されるためリセットする。
+			// Entry() 自身も冒頭で ResetGlobalState() を呼ぶため現在は冗長だが、
+			// 多重防御として残す(Entry() 側の担保は
+			// TestEntry_TwiceProducesIdenticalOutput が検証する)
 			ResetGlobalState()
 			t.Logf("Running variant simulation: %s", testFile)
 			var entryErr error

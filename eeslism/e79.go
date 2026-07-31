@@ -48,6 +48,14 @@ Entry (Main Entry Point for Building Energy Simulation)
 および最適な設備システム設計を行うための中心的な役割を果たします。
 */
 func Entry(InFile string, efl_path string) error {
+	// C版の static 変数を移植したパッケージ変数を初期化する。
+	// 同一プロセスで Entry() を複数回呼ぶ(ライブラリ利用・サーバ利用)場合、
+	// 前回の呼び出しが残した日集計の除数や気象データの日次キャッシュを
+	// 引き継ぐと2回目以降の結果が壊れるため、リセットは呼び出し側ではなく
+	// Entry() 自身の責務とする。
+	// 回帰テスト: TestEntry_TwiceProducesIdenticalOutput
+	ResetGlobalState()
+
 	var s string
 
 	var Daytm DAYTM
@@ -154,6 +162,11 @@ func Entry(InFile string, efl_path string) error {
 
 	Rmvls = NewRMVLS()
 	Simc = NewSIMCONTL()
+
+	// 入力ファイル(気象データ・VCFILE)のディスクリプタを、正常終了・エラー返却・
+	// panic のいずれの経路でも確実に閉じる。Eeflclose() は成功経路の最後でしか
+	// 呼ばれない上に出力ファイル専用のため、入力側はここで defer して分離する。
+	defer Simc.eeflcloseInput()
 
 	Eqsys = NewEQSYS()
 	Loc = NewLOCAT()

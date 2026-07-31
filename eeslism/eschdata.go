@@ -31,7 +31,8 @@ func Dayweek(fi string, week string, daywk []int, key int) {
 	var s string
 	var d, id, M, D int
 
-	var DAYweek = [8]string{"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun", ""}
+	// 曜日テーブルは package レベルの DAYweek("Hol"を含む8要素)を参照する。
+	// C版 eschdata.c も e79.c のグローバル DAYweek[][4] を extern 参照している。
 
 	if key == 0 {
 		n, err := fmt.Sscanf(fi, "%d/%d=%s", &M, &D, &s)

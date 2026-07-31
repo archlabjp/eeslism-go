@@ -1,7 +1,16 @@
 package eeslism
 
+// intgtsupStateT は Intgtsup の状態(C版 spline.c の static 変数に対応)。
+// C版では x[14], y[14], n, ic が static で、初回呼び出しで構築した
+// スプライン補間の節点データを2回目以降も保持する。
+// 作業配列 h, b, d, g, u, r も C版では static だが、spline() 内で
+// 読み取られる要素は毎回すべて書き込まれるため、Go版ではローカル変数と
+// しても計算結果は厳密に同値になる。
 type intgtsupStateT struct {
-	ic int
+	ic int         // 初回構築済みフラグ(0:未構築, 1:構築済み)
+	n  int         // 区間の数(=13)
+	x  [14]float64 // 節点の通日(x[0]=-15, x[1..12]=各月15日, x[13]=380)
+	y  [14]float64 // 節点の給水温度(y[0]=12月, y[1..12]=各月, y[13]=1月)
 }
 
 /*
@@ -33,23 +42,25 @@ Intgtsup (Interpolate Ground Temperature for Supply Water)
 */
 func Intgtsup(Simc *SIMCONTL, Nday int, Tsupw []float64) float64 {
 	var h, b, d, g, u [13]float64
-	var r, x, y [14]float64
-	var n, Mo int
+	var r [14]float64
+	var Mo int
 	var y1 float64
 
-	if Simc.IntgtsupState.ic == 0 {
-		n = 13
-		x[0], x[13] = -15.0, 380.0
+	st := &Simc.IntgtsupState
+
+	if st.ic == 0 {
+		st.n = 13
+		st.x[0], st.x[13] = -15.0, 380.0
 		for Mo = 1; Mo <= 12; Mo++ {
-			x[Mo] = float64(FNNday(Mo, 15))
-			y[Mo] = Tsupw[Mo-1]
-			y[0], y[13] = Tsupw[11], Tsupw[0]
+			st.x[Mo] = float64(FNNday(Mo, 15))
+			st.y[Mo] = Tsupw[Mo-1]
+			st.y[0], st.y[13] = Tsupw[11], Tsupw[0]
 		}
 
-		Simc.IntgtsupState.ic = 1
+		st.ic = 1
 	}
 
-	y1 = spline(n, x[:], y[:], float64(Nday), h[:], b[:], d[:], g[:], u[:], r[:])
+	y1 = spline(st.n, st.x[:], st.y[:], float64(Nday), h[:], b[:], d[:], g[:], u[:], r[:])
 	return y1
 }
 

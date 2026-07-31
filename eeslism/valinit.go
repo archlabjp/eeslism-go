@@ -159,7 +159,10 @@ func NewCOMPNT() *COMPNT {
 	C.Elins = nil
 	C.Neqp, C.Ncat, C.Nivar = 0, 0, 0
 	C.Eqpeff = 0.0
-	C.Airpathcpy = true
+	// C版 valinit.c:86 `C->airpathcpy = ' '` に合わせ、既定は「コピーしない」(false)とする。
+	// 経路コピー要否は mceqpcat / eesyselmalc / eecmpdat / eevcdat で機器タイプごとに明示設定される。
+	// なお PELM に載らない QMEAS/VALV/TVALV/OMVAV では本フラグは参照されない。
+	C.Airpathcpy = false
 	C.Control = ' '
 	C.Nout, C.Nin = 3, 3
 	C.Valvcmp = nil

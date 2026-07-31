@@ -78,7 +78,10 @@ func TestWalli_WithPCM(t *testing.T) {
 		N:        2,
 		welm: []WELM{
 			{Code: "concrete", L: 0.15, ND: 2},
-			{Code: "pcm_base(TestPCM_0.3)", L: 0.05, ND: 1}, // 30% PCM content
+			// 30% PCM content
+			// (`pcm_base(TestPCM_0.3)` という記法の分解は parseWallLayer の担当で、
+			//  Walli には分離済みの PCMName / PCMRate が渡ってくる)
+			{Code: "pcm_base", L: 0.05, ND: 1, PCMName: "TestPCM", PCMRate: 0.3},
 		},
 		Ip: 0,
 	}

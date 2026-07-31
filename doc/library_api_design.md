@@ -84,11 +84,14 @@ GB 級になる(`annual_test_rm.es` はテキストで 22MB)。
 `Pathdata` には自然な切れ目がある。トークン読みと、経路グラフ構築＋流量方程式の
 構造解析(`pflowstrct`)は概念的に別物で、後者は既に「パースではなく導出」。ここが割線。
 
-### EXSRF で確立した規範(以降のセクションはこれに従う)
+### 確立した規範(以降のセクションはこれに従う)
+
+EXSRF(第1段)で決めたもの:
 
 - **ファイル配置**: DTO の型定義は `eeslism/dto_<section>.go`。`parse<Section>` /
-  `build<Section>` は **C 版に対応する既存ファイル**(`Exsfdata` なら `eebslib.go`)の
-  元関数の直下に置き、C 版 `.c` との読み比べを壊さない。テストは `dto_<section>_test.go`。
+  `build<Section>` は **C 版に対応する既存ファイル**(`Exsfdata` なら `eebslib.go`、
+  `Walldata` なら `blinit.go`)の元関数の直下に置き、C 版 `.c` との読み比べを壊さない。
+  テストは `dto_<section>_test.go`。
 - **関数**: `Xxxdata(...)` は `build<Section>(parse<Section>(section), ...)` の
   1行合成にする。C 版対応の関数名は消さない。
 - **役割分担**: `parse` は字句解釈のみ(名前解決・既定値適用・派生量計算をしない)、
@@ -98,6 +101,48 @@ GB 級になる(`annual_test_rm.es` はテキストで 22MB)。
 - **多形の値**: 数値/予約語/スケジュール名/内部変数名が同じ位置に書ける項目は、
   `AloSpec` のように種別タグ付きの小さな struct にする。
 - 詳細は `eeslism/dto.go` の冒頭コメントを参照。
+
+WALL(第2段)で追加したもの:
+
+- **単位はテキストのまま**。入力ファイルが mm なら DTO も mm、カタログが kJ/m3K なら
+  DTO も kJ/m3K。単位変換は `build` の仕事(`WallLayer.Thickness` は mm、
+  内部モデル `WELM.L` は m)。「DTO は入力ファイルの意味論をそのまま写す」の帰結。
+- **カタログ(外部ファイル)も DTO にできる形にする**。`wbmlist.efl` は
+  `parseWbmlist` で `[]WallMaterial` にし、`buildWall` の引数として渡す。
+  加えて `WallInput.Materials` に同じ型のリストを持たせ、**カタログファイル無しでも
+  DTO だけで壁体を定義できる**ようにした(`buildWall(in, nil, ...)`)。
+  種別タグ付き struct(`AloSpec` 方式)にしなかったのは、テキスト書式に物性値を
+  直接書く構文が無く、「名前で引く」しか存在しないため。カタログ自体を値にすれば
+  プログラマティック利用の要求は満たせる。
+- **セクション間参照は名前で持つ**(PCM 参照の規範)。WALL の層が参照する PCM は
+  `WallLayerPCM{Name, Rate}` として**名前**で保持し、`build` が
+  `Rmvls.PCM` から引き当てる。スケジュール参照(EXSRF)と同じ扱い。
+  そのために、材料コードに埋め込まれた `code(PCMname_rate)` の**字句解釈を
+  `Walli` から `parseWallLayer` へ移し**、`WELM` に `PCMName`/`PCMRate` を足した。
+  「build に渡す内部構造体へ文字列を再シリアライズして内部関数に再パースさせる」
+  のは避ける。
+- **順序を持つ入力はリストのまま持つ**。層構成は `[]WallLayer` で、
+  発熱面位置 `<P>` も「擬似層」としてリストの要素にする。位置情報を
+  添字フィールドに落とすと、屋根/天井の層順反転と二重管理になる。
+- **重複キーの検証結果(WALL)**: C 版 `blinit.c` の壁体行は
+  「`=` を含むトークン → 逐次代入」「含まないトークン → 層リストに追加」の
+  2 系統だけで、代入に副作用が無い(`Rcoloff` の `Kcoloff=1/Rcoloff` も
+  同じ値からの導出)。したがって重複キーは C 版も DTO も後勝ちで一致し、
+  EXSRF の `alo=` のような「DTO では表せない中間状態」は生じない。
+  層(`<P>` の重複を含む)はリストなのでそのまま表現できる。
+  検証は `TestParseWall_DuplicateKeyIsLastWins`。
+- **派生量は DTO に出さない**(EXSRF の Cwa/Swb と同じ)。`Walli` による
+  節点別 `res`/`cap` への展開、集熱器の `Kcu`/`Kcd`/`ku`/`kd`、`PVwallPreCalc` は
+  すべて `buildWall` の後段に置き、DTO は層の記述だけを持つ。
+
+#### WALL の DTO 化で見つかった C 版との差異(未修正・別タスク)
+
+DTO 化にあたり挙動は一切変えていない。以下は文書化だけしてある。
+
+| 箇所 | C 版 (`blinit.c`) | Go 版 | 影響 |
+|---|---|---|---|
+| パネル熱通過有効度 | トークンの4文字目が `:` かを見る(`<P>:80.3` → 80.3) | 3文字目を見る(`<P>:80.3` → 既定 0.7、`<P:80.3>` → ParseFloat 失敗で panic) | 比較テスト・サンプルに該当入力なし |
+| 最大出力温度係数のキー | `apmax=` (`strncmp` 5文字) | `apamax=` (完全一致) | WALL セクションで使う入力は存在しない(PV セクションの `apmax=` は別処理) |
 
 ## 手を付けなくてよいもの(既にトークン非依存)
 
@@ -137,7 +182,8 @@ GB 級になる(`annual_test_rm.es` はテキストで 22MB)。
 |---|---|
 | 方針策定 | 完了(本ドキュメント) |
 | 1. EXSRF | 完了(`dto_exsrf.go` + `eebslib.go` の `parseExsrf`/`buildExsrf`) |
-| 2. WALL/WINDOW/PCM | 未 |
+| 2-1. WALL | 完了(`dto_wall.go` + `blinit.go` の `parseWall`/`parseWbmlist`/`buildWall`) |
+| 2-2. WINDOW/PCM | 未 |
 | 3. ROOM | 未 |
 | 4. EQPCAT/SYSCMP | 未 |
 | 5. CONTL | 未 |

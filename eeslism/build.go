@@ -246,6 +246,12 @@ type WELM struct {
 	ND   int     // <入力値> 各層の内部分割数
 	Cond float64 // <材料定義リストから読み取り> 熱伝導率  [W/mK]
 	Cro  float64 // <材料定義リストから読み取り> 容積比熱  [J/m3K]
+
+	// PCM内蔵建材の指定。入力ファイルでは材料コードに続けて
+	// `<code>(<PCMname>_<VolRate>)` と書く。この記法の字句解釈は
+	// parseWallLayer (blinit.go) が行い、ここには分離済みの値が入る。
+	PCMName string  // <入力値> 含浸させた潜熱蓄熱材の名称（PCMセクションで定義）。空ならPCMなし
+	PCMRate float64 // <入力値> 潜熱蓄熱材の体積含有率［-］
 }
 
 type CHARTABLE struct {

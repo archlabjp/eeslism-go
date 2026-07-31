@@ -54,90 +54,337 @@ Walldata (Wall Data Input)
 この関数は、建物の外皮の熱的挙動を詳細にモデル化し、
 熱負荷計算、エネルギー消費量予測、
 省エネルギー対策の検討、および快適性評価を行うための重要なデータ入力機能を提供します。
+
+# 処理の分割
+
+処理は次の3つに分割されている(doc/library_api_design.md 判断1)。
+
+	parseWall     : WALL セクションのトークン列 → WallInput (DTO)
+	parseWbmlist  : 材料定義リスト(wbmlist.efl)の内容 → []WallMaterial (DTO)
+	buildWall     : DTO → []*WALL / DFWL (内部モデル)
+
+DTO から直接モデルを組み立てたい場合は buildWall を単独で呼べばよい。
+材料カタログを持たない場合は catalog に nil を渡し、WallInput.Materials に
+物性値を置く。テキスト経路も必ずこの経路を通るため、比較テストが
+DTO→構築 を毎回検証する。
 */
 func Walldata(section *EeTokens, fbmlist string, Wall *[]*WALL, dfwl *DFWL, pcm []*PCM) {
-	var s string
-	var i = -1
-	var j, jj, jw, Nlyr, k = 0, 0, 0, 0, -1
-	var Nbm, ndiv int // ic
-	var dt float64
-	var W []BMLST
-	var Wl *BMLST
+	buildWall(parseWall(section), parseWbmlist(fbmlist), Wall, dfwl, pcm)
+}
 
-	W = nil
-	// E = fmt.Sprintf(ERRFMT, dsn)
+// parseWall は WALL セクションのトークン列を解釈して DTO を返す。
+//
+// ここでは字句解釈だけを行い、材料カタログの参照・PCM の名前解決・既定値の適用・
+// 屋根/天井の層順反転・派生量計算(Walli など)は一切行わない(buildWall の担当)。
+func parseWall(section *EeTokens) *WallInput {
+	in := new(WallInput)
 
-	NwLines := wbmlistcount(fbmlist)
-
-	s = "Walldata wbmlist.efl--"
-
-	k = 0
-
-	for _, line := range NwLines {
-		s := strings.Fields(line)
-
-		Wl = new(BMLST)
-		Wl.Mcode = s[0]
-
-		for j := 0; j < k-1; j++ {
-			Wc := &W[j]
-			if Wl.Mcode == Wc.Mcode {
-				message := fmt.Sprintf("wbmlist.efl duplicate code=<%s>", Wl.Mcode)
-				Eprint("<Walldata>", message)
-			}
-		}
-
-		// Cond：熱伝導率［W/mK］、Cro：容積比熱［kJ/m3K］
-		var err error
-		Wl.Cond, err = strconv.ParseFloat(s[1], 64)
-		if err != nil {
-			Eprint("<Walldata>", "wbmlist.efl Cond error")
-		}
-
-		Wl.Cro, err = strconv.ParseFloat(s[2], 64)
-		if err != nil {
-			Eprint("<Walldata>", "wbmlist.efl Cro error")
-		}
-
-		W = append(W, *Wl)
-		k++
-	}
-
-	// k is already the count of materials (k starts at 0, incremented after each append)
-	// No need to increment again unlike C version which starts k at -1
-	Nbm = k
-
-	s = "Walldata --"
-
-	i = 0
 	for section.IsEnd() == false {
 		line := section.GetLogicalLine()
 		if line[0] == "*" {
 			break
 		}
 
-		Wa := NewWall()
-
-		s = line[0]
-
-		// for jj = 0; jj < len(Wa.PCM); jj++ {
-		// 	Wa.PCM[jj] = nil
-		// 	Wa.PCMrate[jj] = NAN
-		// }
+		var wd WallDef
 
 		// (1) 部位・壁体名の読み取り
+		s := line[0]
 		if strings.HasPrefix(s, "-") {
 			// For `-E` or `-R:ROOF` or ...
 
 			// 部位コードの指定
-			Wa.ble = BLEType(s[1])
+			wd.Ble = string(s[1])
 
 			if len(s) > 2 && s[2] == ':' {
 				// 壁体名の指定(最初の1文字を必ず英字とする)
-				Wa.name = s[3:]
-			} else {
+				wd.Name = s[3:]
+			}
+			// 壁体名がなければ「部位のみ指定(その部位の既定壁体)」。
+			// DFWL への登録は buildWall が行う。
+		} else {
+			// 部位コードの指定なし
+			wd.Name = s
+		}
+
+		// (2) 部位・壁体のパラメータを読み取り
+		// 例) `Eo=0.9 Ei=0.9 as=0.7 type=1 APR-100 APR-100/20 <P>:80.3 ;`
+		//
+		// 注意: 同一行に同じキーが複数回書かれた場合、C版は逐次代入なので
+		// 後勝ちになる。DTO もキーごとに1フィールドなので後勝ちで一致し、
+		// EXSRF の alo= のような「DTO では表せない中間状態」は生じない
+		// (キーの代入に副作用がなく、層は順序付きリストとして保持するため)。
+		var layer []string
+		for _, s := range line[1 : len(line)-1] {
+			st := strings.IndexRune(s, '=')
+			if st == -1 {
+				// 層構成のトークン(解釈は下の (3))
+				layer = append(layer, s)
+				continue
+			}
+
+			key := strings.TrimSpace(s[:st])
+
+			// "type"は文字列パラメータなので先に処理
+			if key == "type" {
+				wd.ColType = s[st+1:] // 集熱器のタイプ
+				continue
+			}
+
+			dt, err := strconv.ParseFloat(s[st+1:], 64)
+			if err != nil {
+				panic(err)
+			}
+
+			switch key {
+			case "Ei":
+				wd.Ei = &dt // 室内表面放射率
+			case "Eo":
+				wd.Eo = &dt // 外表面放射率
+			case "as":
+				wd.As = &dt // 外表面日射吸収率
+			case "tra":
+				wd.Tra = &dt // τα
+			case "Ksu":
+				wd.Ksu = &dt // 通気層内上側から屋外までの熱貫流率 [W/m2K]
+			case "Ksd":
+				wd.Ksd = &dt // 通気層内下側から裏面までの熱貫流率 [W/m2K]
+			case "Ru":
+				wd.Ru = &dt // 通気層から上面までの熱抵抗 [m2K/W]
+			case "Rd":
+				wd.Rd = &dt // 通気層から裏面までの熱抵抗 [m2K/W]
+			case "fcu":
+				wd.Fcu = &dt // Kcu / Ksu （太陽光発電設置時のアレイ温度計算のみに使用）
+			case "fcd":
+				wd.Fcd = &dt // Kcd / Ksd （太陽光発電設置時のアレイ温度計算のみに使用）
+			case "Kc":
+				wd.Kc = &dt
+			case "Esu":
+				wd.Esu = &dt // 通気層内上側の放射率
+			case "Esd":
+				wd.Esd = &dt // 通気層内下側の放射率
+			case "Eg":
+				wd.Eg = &dt // 透過体の中空層側表面の放射率
+			case "Eb":
+				wd.Eb = &dt // 集熱板の中空層側表面の放射率
+			case "ag":
+				wd.Ag = &dt // 透過体の日射吸収率
+			case "ta":
+				wd.Ta = &dt // 中空層の厚さ [mm]
+			case "tnxt":
+				wd.Tnxt = &dt
+			case "t":
+				wd.AirLayerThickness = &dt // 通気層の厚さ [mm]
+			case "KHD":
+				wd.KHD = &dt // 日射量年変動補正係数 (集熱板が太陽電池一体型のとき)
+			case "KPD":
+				wd.KPD = &dt // 経時変化補正係数 (集熱板が太陽電池一体型のとき)
+			case "KPM":
+				wd.KPM = &dt // アレイ負荷整合補正係数 (集熱板が太陽電池一体型のとき)
+			case "KPA":
+				wd.KPA = &dt // アレイ回路補正係数 (集熱板が太陽電池一体型のとき)
+			case "EffInv":
+				wd.EffInv = &dt // インバータ効率 (集熱板が太陽電池一体型のとき)
+			case "apamax":
+				// 最大出力温度係数 (集熱板が太陽電池一体型のとき)
+				// 注意: C版のキー綴りは "apmax"。WallDef.Apmax のコメント参照。
+				wd.Apmax = &dt
+			case "ap":
+				wd.Ap = &dt // 太陽電池裏面の対流熱伝達率
+			case "Rcoloff":
+				wd.Rcoloff = &dt // 太陽電池から集熱器裏面までの熱抵抗 (集熱板が太陽電池一体型のとき)
+			default:
+				Eprint("<Walldata>", s)
+			}
+		}
+
+		// (3) 層の読み取り
+		// `APR-100 APR-100/20 <P>:80.3`
+		for _, tok := range layer {
+			wd.Layers = append(wd.Layers, parseWallLayer(tok))
+		}
+
+		in.Walls = append(in.Walls, wd)
+	}
+
+	return in
+}
+
+// parseWallLayer は層構成のトークン1つを解釈する。
+//
+// `APR-100`(材料コードと厚さ[mm])、`APR-100/20`(分割総数つき)、
+// `AS1`(厚さを持たない層)、`<P>`/`<C>`/`<P>:80.3`(放射パネル発熱面位置)、
+// `GPB(PCMtest_0.5)-12`(PCM 内蔵建材)を扱う。
+//
+// 判定の順序(まず '-' の有無、次に `<P`)は C版 blinit.c と揃えてある。
+func parseWallLayer(tok string) WallLayer {
+	if st := strings.IndexRune(tok, '-'); st != -1 {
+		// 一般材料のとき または 一般材料で分割層数を指定するとき
+		// For `APR-100` or `APR-100/20`
+		var l WallLayer
+
+		// 1) 材料コード(PCM 内蔵建材なら PCM 参照を分離する)
+		l.Code, l.PCM = splitWallLayerPCM(tok[:st])
+
+		// 2) 同一層内の分割総数と部材の厚さ
+		ss := tok[st+1:]
+		if strings.IndexRune(ss, '/') != -1 {
+			// "20.0/2"のように分割数が指定されている場合
+			sss := strings.SplitN(ss, "/", 2)
+			L, err := strconv.ParseFloat(sss[0], 64)
+			if err != nil {
+				panic(err)
+			}
+			ndiv, err := strconv.Atoi(sss[1])
+			if err != nil {
+				panic(err)
+			}
+			l.Thickness = &L
+			l.Divisions = &ndiv
+		} else {
+			// "20.0"のように分割数が指定されていない場合(分割数の既定値は buildWall が決める)
+			L, err := strconv.ParseFloat(ss, 64)
+			if err != nil {
+				panic(err)
+			}
+			l.Thickness = &L
+		}
+
+		return l
+	}
+
+	if strings.HasPrefix(tok, "<P") || tok == "<C>" {
+		// 放射暖冷房パネル発熱面位置の指定の場合 For `<P>:80.3` or `<P>` or `<C>`
+		// ※ `<C>`はマニュアルに記述が見当たらないが、`<P>`と同じ扱いにする
+		l := WallLayer{Panel: true}
+		if tok[2] == ':' {
+			// パネル効率が指定されている場合
+			//
+			// 注意: C版 blinit.c はトークンの4文字目が ':' かどうかを見るので
+			// `<P>:80.3` を受け付けるが、Go 版は3文字目を見るので `<P:80.3>`
+			// を想定した実装になっている(そして `<P:80.3>` は数値変換に失敗する)。
+			// パネル効率を明示する入力は比較テスト・サンプルのいずれにも
+			// 存在しないため、DTO 化にあたっては Go 版の挙動を変えていない。
+			eff, err := strconv.ParseFloat(tok[3:], 64)
+			if err != nil {
+				panic(err)
+			}
+			l.PanelEfficiency = &eff
+		}
+		// パネル効率が指定されない場合の既定値(0.7)は buildWall が与える
+		return l
+	}
+
+	// 表面熱伝達率、中空層熱コンダクタンスのとき、材料コードのみを指定する
+	// (材料コード "alo"/"ali" は層にならないが、その判断は buildWall が行う)
+	var l WallLayer
+	l.Code, l.PCM = splitWallLayerPCM(tok)
+	return l
+}
+
+// splitWallLayerPCM は材料コードから PCM 内蔵建材の記法
+// `<code>(<pcmname>_<VolRate>)` を分離し、基材コードと PCM 参照を返す。
+//
+// この字句解釈は元々 Walli (blwall.go) が WELM.Code の文字列から行っていたが、
+// 「parse は字句解釈のみ、build が名前解決」という DTO 層の規範に合わせて
+// こちらへ移した。Walli は分離済みの WELM.PCMName / WELM.PCMRate を受け取る。
+func splitWallLayerPCM(code string) (string, *WallLayerPCM) {
+	st := strings.IndexRune(code, '(')
+	if st == -1 {
+		return code, nil
+	}
+
+	// フォーマット　　code(PCMcode_VolRate)
+	base := code[:st]
+	pcmcode := code[st+1:]
+	sep := strings.IndexRune(pcmcode, '_')
+	if sep == -1 {
+		panic("PCMの含有率が指定されていません。")
+	}
+
+	// PCM含有率（Vol）
+	rate, err := strconv.ParseFloat(pcmcode[sep+1:len(pcmcode)-1], 64)
+	if err != nil {
+		panic(err)
+	}
+
+	return base, &WallLayerPCM{Name: pcmcode[:sep], Rate: rate}
+}
+
+// parseWbmlist は材料定義リスト(既定 `wbmlist.efl`)の内容を解釈して
+// 材料カタログの DTO を返す。
+//
+// 1行が `<材料コード> <熱伝導率[W/mK]> <容積比熱[kJ/m3K]>` で、
+// `!` 以降のコメントと空行、`*` 以降は wbmlistcount が取り除く。
+func parseWbmlist(fbmlist string) []WallMaterial {
+	var materials []WallMaterial
+
+	for _, line := range wbmlistcount(fbmlist) {
+		s := strings.Fields(line)
+
+		m := WallMaterial{Code: s[0]}
+
+		for j := 0; j < len(materials)-1; j++ {
+			if m.Code == materials[j].Code {
+				message := fmt.Sprintf("wbmlist.efl duplicate code=<%s>", m.Code)
+				Eprint("<Walldata>", message)
+			}
+		}
+
+		// Cond：熱伝導率［W/mK］、Cro：容積比熱［kJ/m3K］
+		var err error
+		m.Cond, err = strconv.ParseFloat(s[1], 64)
+		if err != nil {
+			Eprint("<Walldata>", "wbmlist.efl Cond error")
+		}
+
+		m.Cro, err = strconv.ParseFloat(s[2], 64)
+		if err != nil {
+			Eprint("<Walldata>", "wbmlist.efl Cro error")
+		}
+
+		materials = append(materials, m)
+	}
+
+	return materials
+}
+
+// buildWall は WALL の DTO から内部モデル `Wall`(および部位ごとの既定壁体番号
+// `dfwl`)を構築する。
+//
+// テキスト経路(Walldata)とプログラマティック経路が共有する唯一の構築処理。
+// ここで行うこと:
+//   - 材料コード → 物性値の解決(catalog と in.Materials を突き合わせる)
+//   - PCM 名 → `pcm` からの引き当て(Walli 内で実施)
+//   - 既定値の適用(NewWall の初期値、分割数、パネル効率)
+//   - 屋根・天井の層順反転(入力は外表面側から、内部モデルは室内側から)
+//   - 建材一体型空気集熱器の総合熱貫流率など派生量の計算
+//   - 節点別の熱抵抗・熱容量への展開(Walli)
+//
+// catalog は材料カタログ(テキスト経路では `wbmlist.efl` の内容)。
+// カタログファイルを使わない場合は nil を渡し、`in.Materials` に物性値を置けばよい。
+func buildWall(in *WallInput, catalog []WallMaterial, Wall *[]*WALL, dfwl *DFWL, pcm []*PCM) {
+	// 材料リスト。DTO 内蔵のカタログを先に置くことで、同名の材料は DTO 側が優先される。
+	W := make([]BMLST, 0, len(in.Materials)+len(catalog))
+	for _, m := range in.Materials {
+		W = append(W, BMLST{Mcode: m.Code, Cond: m.Cond, Cro: m.Cro})
+	}
+	for _, m := range catalog {
+		W = append(W, BMLST{Mcode: m.Code, Cond: m.Cond, Cro: m.Cro})
+	}
+	Nbm := len(W)
+
+	for i := range in.Walls {
+		wd := &in.Walls[i]
+		Wa := NewWall()
+
+		// (1) 部位・壁体名
+		Wa.name = wd.Name
+		if wd.Ble != "" {
+			Wa.ble = BLEType(wd.Ble[0])
+
+			if wd.Name == "" {
 				// 部位のみ指定（既定値の定義）
-				switch s[1] {
+				switch wd.Ble[0] {
 				case 'E': // 外壁
 					dfwl.E = i
 				case 'R': // 屋根
@@ -152,100 +399,102 @@ func Walldata(section *EeTokens, fbmlist string, Wall *[]*WALL, dfwl *DFWL, pcm 
 					dfwl.f = i
 				}
 			}
-		} else {
-			// 部位コードの指定なし
-			Wa.name = s
 		}
 
-		j = -1
+		// (2) 部位・壁体のパラメータ
+		Wa.ColType = wd.ColType
+		if wd.Ei != nil {
+			Wa.Ei = *wd.Ei
+		}
+		if wd.Eo != nil {
+			Wa.Eo = *wd.Eo
+		}
+		if wd.As != nil {
+			Wa.as = *wd.As
+		}
+		if wd.Tra != nil {
+			Wa.tra = *wd.Tra
+		}
+		if wd.Ksu != nil {
+			Wa.Ksu = *wd.Ksu
+		}
+		if wd.Ksd != nil {
+			Wa.Ksd = *wd.Ksd
+		}
+		if wd.Ru != nil {
+			Wa.Ru = *wd.Ru
+		}
+		if wd.Rd != nil {
+			Wa.Rd = *wd.Rd
+		}
+		if wd.Fcu != nil {
+			Wa.fcu = *wd.Fcu
+		}
+		if wd.Fcd != nil {
+			Wa.fcd = *wd.Fcd
+		}
+		if wd.Kc != nil {
+			Wa.Kc = *wd.Kc
+		}
+		if wd.Esu != nil {
+			Wa.dblEsu = *wd.Esu
+		}
+		if wd.Esd != nil {
+			Wa.dblEsd = *wd.Esd
+		}
+		if wd.Eg != nil {
+			Wa.Eg = *wd.Eg
+		}
+		if wd.Eb != nil {
+			Wa.Eb = *wd.Eb
+		}
+		if wd.Ag != nil {
+			Wa.ag = *wd.Ag
+		}
+		if wd.Ta != nil {
+			Wa.ta = *wd.Ta / 1000.0 // [mm] -> [m]
+		}
+		if wd.Tnxt != nil {
+			Wa.tnxt = *wd.Tnxt
+		}
+		if wd.AirLayerThickness != nil {
+			Wa.air_layer_t = *wd.AirLayerThickness / 1000.0 // [mm] -> [m]
+		}
+		if wd.KHD != nil {
+			Wa.PVwallcat.KHD = *wd.KHD
+		}
+		if wd.KPD != nil {
+			Wa.PVwallcat.KPD = *wd.KPD
+		}
+		if wd.KPM != nil {
+			Wa.PVwallcat.KPM = *wd.KPM
+		}
+		if wd.KPA != nil {
+			Wa.PVwallcat.KPA = *wd.KPA
+		}
+		if wd.EffInv != nil {
+			Wa.PVwallcat.EffINO = *wd.EffInv
+		}
+		if wd.Apmax != nil {
+			Wa.PVwallcat.Apmax = *wd.Apmax
+		}
+		if wd.Ap != nil {
+			Wa.PVwallcat.Ap = *wd.Ap
+		}
+		if wd.Rcoloff != nil {
+			Wa.PVwallcat.Rcoloff = *wd.Rcoloff
+			Wa.PVwallcat.Kcoloff = 1. / Wa.PVwallcat.Rcoloff
+		}
 
-		// (2) 部位・壁体のパラメータを読み取り
-		// 例) `Eo=0.9 Ei=0.9 as=0.7 type=1 APR-100 APR-100/20 <P:80.3> ;`
-		var layer []string
-		for _, s = range line[1 : len(line)-1] {
-			var err error
-			st := strings.IndexRune(s, '=')
-			if st != -1 {
-				key := strings.TrimSpace(s[:st])
-
-				// "type"は文字列パラメータなので先に処理
-				if key == "type" {
-					Wa.ColType = s[st+1:] // 集熱器のタイプ
-					continue
-				}
-
-				dt, err = strconv.ParseFloat(s[st+1:], 64)
-				if err != nil {
-					panic(err)
-				}
-
-				switch key {
-				case "Ei":
-					Wa.Ei = dt // 室内表面放射率
-				case "Eo":
-					Wa.Eo = dt // 外表面放射率
-				case "as":
-					Wa.as = dt // 外表面日射吸収率
-				case "tra":
-					Wa.tra = dt // τα
-				case "Ksu":
-					Wa.Ksu = dt // 通気層内上側から屋外までの熱貫流率 [W/m2K]
-				case "Ksd":
-					Wa.Ksd = dt // 通気層内下側から裏面までの熱貫流率 [W/m2K]
-				case "Ru":
-					Wa.Ru = dt // 通気層から上面までの熱抵抗 [m2K/W]
-				case "Rd":
-					Wa.Rd = dt // 通気層から裏面までの熱抵抗 [m2K/W]
-				case "fcu":
-					Wa.fcu = dt // Kcu / Ksu （太陽光発電設置時のアレイ温度計算のみに使用）
-				case "fcd":
-					Wa.fcd = dt // Kcd / Ksd （太陽光発電設置時のアレイ温度計算のみに使用）
-				case "Kc":
-					Wa.Kc = dt
-				case "Esu":
-					Wa.dblEsu = dt // 通気層内上側の放射率
-				case "Esd":
-					Wa.dblEsd = dt // 通気層内下側の放射率
-				case "Eg":
-					Wa.Eg = dt // 透過体の中空層側表面の放射率
-				case "Eb":
-					Wa.Eb = dt // 集熱板の中空層側表面の放射率
-				case "ag":
-					Wa.ag = dt // 透過体の日射吸収率
-				case "ta":
-					Wa.ta = dt / 1000.0 // 中空層の厚さ [mm] -> [m]
-				case "tnxt":
-					Wa.tnxt = dt
-				case "t":
-					Wa.air_layer_t = dt / 1000.0
-				case "KHD":
-					Wa.PVwallcat.KHD = dt // 日射量年変動補正係数 (集熱板が太陽電池一体型のとき)
-				case "KPD":
-					Wa.PVwallcat.KPD = dt // 経時変化補正係数 (集熱板が太陽電池一体型のとき)
-				case "KPM":
-					Wa.PVwallcat.KPM = dt // アレイ負荷整合補正係数 (集熱板が太陽電池一体型のとき)
-				case "KPA":
-					Wa.PVwallcat.KPA = dt // アレイ回路補正係数 (集熱板が太陽電池一体型のとき)
-				case "EffInv":
-					Wa.PVwallcat.EffINO = dt // インバータ効率 (集熱板が太陽電池一体型のとき)
-				case "apamax":
-					Wa.PVwallcat.Apmax = dt // 最大出力温度係数 (集熱板が太陽電池一体型のとき)
-				case "ap":
-					Wa.PVwallcat.Ap = dt // 太陽電池裏面の対流熱伝達率
-				case "Rcoloff":
-					Wa.PVwallcat.Rcoloff = dt // 太陽電池から集熱器裏面までの熱抵抗 (集熱板が太陽電池一体型のとき)
-					Wa.PVwallcat.Kcoloff = 1. / Wa.PVwallcat.Rcoloff
-				default:
-					Eprint("<Walldata>", s)
-				}
-			} else {
-				layer = append(layer, s)
-				j++
+		// (3) 層構成
+		// 屋根・天井は外表面側から書かれているので、室内側からの並びに反転する
+		layers := wd.Layers
+		if Wa.ble == BLE_Roof || Wa.ble == BLE_Ceil {
+			layers = make([]WallLayer, len(wd.Layers))
+			for j := range wd.Layers {
+				layers[j] = wd.Layers[len(wd.Layers)-1-j]
 			}
 		}
-
-		// 層の数
-		Nlyr = j + 1
 
 		Wa.welm = []WELM{
 			{
@@ -257,92 +506,39 @@ func Walldata(section *EeTokens, fbmlist string, Wall *[]*WALL, dfwl *DFWL, pcm 
 			},
 		}
 
-		// (3) 層の読み取り
-		// `APR-100 APR-100/20 <P:80.3>`
-		for j = 1; j <= Nlyr; j++ {
-			if Wa.ble == BLE_Roof || Wa.ble == BLE_Ceil {
-				jj = Nlyr - j
-			} else {
-				jj = j - 1
-			}
-
-			// `APR-100`, `APR-100/20` or `<P>:80.3` or `<C>`
-			var err error
-			st := strings.IndexRune(layer[jj], '-')
-			if st != -1 {
-				// 一般材料のとき または 一般材料で分割層数を指定するとき
-				// For `APR-100` or `APR-100/20`
-				var code string // 材料コード
-				var ND int      // 内部分割数
-				var L float64   // 部材厚さ [mm]
-
-				// 1) 材料コード
-				code = layer[jj][:st]
-
-				// 2) 同一層内の内部分割数と部材の厚さ
-				ss := layer[jj][st+1:]
-				st = strings.IndexRune(ss, '/')
-				if st != -1 {
-					// "20.0/2"のように分割数が指定されている場合
-					sss := strings.SplitN(ss, "/", 2)
-					L, err = strconv.ParseFloat(sss[0], 64)
-					if err != nil {
-						panic(err)
-					}
-
-					// 分割数
-					ndiv, err = strconv.Atoi(sss[1])
-					if err != nil {
-						panic(err)
-					}
-					ND = ndiv - 1
-				} else {
-					// "20.0"のように分割数が指定されていない場合
-					L, err = strconv.ParseFloat(ss, 64)
-					if err != nil {
-						panic(err)
-					}
-
-					if L >= 50. {
-						ND = int((L - 50.) / 50.)
-					} else {
-						// 50mm未満の場合は分割しない
-						ND = 0
-					}
-				}
-
-				Wa.welm = append(Wa.welm, WELM{
-					Code: code,
-					ND:   ND,
-					L:    L / 1000.0, // [mm] -> [m]
-				})
-
-			} else if strings.HasPrefix(layer[jj], "<P") || layer[jj] == "<C>" {
-				// 放射暖冷房パネル発熱面位置の指定の場合 For `<P:80.3>` or `<P>` or `<C>`
-				// ※ `<C>`はマニュアルに記述が見当たらないが、`<P>`と同じ扱いにする
+		for _, l := range layers {
+			switch {
+			case l.Panel:
+				// 放射暖冷房パネル発熱面位置
 				Wa.Ip = len(Wa.welm) - 1
-				if layer[jj][2] == ':' {
-					// パネル効率が指定されている場合 `<P:80.3>`
-					Wa.effpnl, err = strconv.ParseFloat(layer[jj][3:], 64)
-					if err != nil {
-						panic(err)
-					}
+				if l.PanelEfficiency != nil {
+					Wa.effpnl = *l.PanelEfficiency
 				} else {
-					// パネル効率が指定されない場合 `<C>`
 					Wa.effpnl = 0.7
 				}
-			} else if layer[jj] != "alo" && layer[jj] != "ali" {
+
+			case l.Thickness != nil:
+				// 厚さのある一般材料
+				L := *l.Thickness // 部材厚さ [mm]
+				var ND int        // 内部分割数
+				if l.Divisions != nil {
+					ND = *l.Divisions - 1
+				} else if L >= 50. {
+					ND = int((L - 50.) / 50.)
+				} else {
+					// 50mm未満の場合は分割しない
+					ND = 0
+				}
+				Wa.welm = append(Wa.welm, newWELM(l, ND, L/1000.0))
+
+			case l.Code != "alo" && l.Code != "ali":
 				// 表面熱伝達率、中空層熱コンダクタンスのとき、材料コードのみを指定する
-				Wa.welm = append(Wa.welm, WELM{
-					Code: layer[jj],
-					ND:   0,
-					L:    0.0,
-				})
+				Wa.welm = append(Wa.welm, newWELM(l, 0, 0.0))
 			}
 		}
-		jw = len(Wa.welm) - 1
+		jw := len(Wa.welm) - 1
 
-		// 建材一体型空気集熱器の総合熱貫流率の計算、データ入力状況のチェック
+		// (4) 建材一体型空気集熱器の総合熱貫流率の計算、データ入力状況のチェック
 		if Wa.Ip >= 0 {
 			if Wa.tra > 0. {
 				// 壁種類 -> 建材一体型空気集熱器
@@ -375,18 +571,18 @@ func Walldata(section *EeTokens, fbmlist string, Wall *[]*WALL, dfwl *DFWL, pcm 
 						PVwallPreCalc(&Wa.PVwallcat)
 					}
 				} else {
-					s = fmt.Sprintf("ble=%c name=%s 建築一体型空気集熱の熱貫流率Ku、Kdが未定義です", Wa.ble, Wa.name)
+					s := fmt.Sprintf("ble=%c name=%s 建築一体型空気集熱の熱貫流率Ku、Kdが未定義です", Wa.ble, Wa.name)
 					Eprint("<Walldata>", s)
 				}
 
 				if Wa.chrRinput == false && (Wa.Kc < 0. || Wa.Ksu < 0. || Wa.Ksd < 0.) {
-					s = fmt.Sprintf("ble=%c name=%s 建築一体型空気集熱の熱貫流率Kc、Kdd、Kudが未定義です",
+					s := fmt.Sprintf("ble=%c name=%s 建築一体型空気集熱の熱貫流率Kc、Kdd、Kudが未定義です",
 						Wa.ble, Wa.name)
 					Eprint("<Walldata>", s)
 				}
 
 				if Wa.Ip == -1 {
-					s = fmt.Sprintf("ble=%c name=%s 建築一体型空気集熱の空気流通層<P>が未定義です",
+					s := fmt.Sprintf("ble=%c name=%s 建築一体型空気集熱の空気流通層<P>が未定義です",
 						Wa.ble, Wa.name)
 					Eprint("<Walldata>", s)
 				}
@@ -396,12 +592,27 @@ func Walldata(section *EeTokens, fbmlist string, Wall *[]*WALL, dfwl *DFWL, pcm 
 			}
 		}
 
+		// (5) 材料物性の引き当てと節点別の熱抵抗・熱容量への展開
 		Wa.N = jw + 1
 		Walli(Nbm, W, Wa, pcm)
 
 		*Wall = append(*Wall, Wa)
-		i++
 	}
+}
+
+// newWELM は DTO の層 l から内部モデルの層 WELM を作る。
+// ND は内部分割数、L は部材厚さ [m]。物性値(Cond/Cro)は Walli が埋める。
+func newWELM(l WallLayer, ND int, L float64) WELM {
+	w := WELM{
+		Code: l.Code,
+		ND:   ND,
+		L:    L,
+	}
+	if l.PCM != nil {
+		w.PCMName = l.PCM.Name
+		w.PCMRate = l.PCM.Rate
+	}
+	return w
 }
 
 /* ------------------------------------------------ */

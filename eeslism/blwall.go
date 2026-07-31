@@ -19,8 +19,6 @@ package eeslism
 import (
 	"fmt"
 	"os"
-	"strconv"
-	"strings"
 )
 
 // PCMデバッグ出力フラグ（環境変数DEBUG_PCMで有効化）
@@ -61,7 +59,6 @@ func Walli(Nbm int, W []BMLST, Wl *WALL, pcm []*PCM) {
 	// int     i, j, k, m, N, M;
 	// double  Rwall, *C, *Rw, CAPwall;
 	var BM *BMLST
-	var err error
 	// WELM	*Welm;
 	// PCM		*PCMcat = nil;
 	// char	E[SCHAR], *st, *s, *PCMcode;
@@ -92,31 +89,22 @@ func Walli(Nbm int, W []BMLST, Wl *WALL, pcm []*PCM) {
 		PCMrate := &Wl.PCMrate[i]
 
 		// PCM内蔵建材かどうかをチェックする
-		st := strings.IndexRune(Welm.Code, '(')
-		if st != -1 {
-			// フォーマット　　code(PCMcode_VolRate)
-			code := Welm.Code[:st]
-			PCMcode := Welm.Code[st+1:]
-			st = strings.IndexRune(PCMcode, '_')
-			if st == -1 {
-				panic("PCMの含有率が指定されていません。")
-			}
-			PCMname := PCMcode[:st]                                              // PCM名称
-			*PCMrate, err = strconv.ParseFloat(PCMcode[st+1:len(PCMcode)-1], 64) // PCM含有率（Vol）
-			if err != nil {
-				panic(err)
-			}
+		//
+		// C版 blwall.c は材料コード文字列 `code(PCMcode_VolRate)` をここで分解するが、
+		// Go 版ではこの字句解釈を DTO 層 (parseWallLayer / splitWallLayerPCM) に移し、
+		// Welm には基材コードと PCM 名称・含有率が分離済みで入っている。
+		// この関数が担うのは「名前 → PCM への引き当て」だけ。
+		if Welm.PCMName != "" {
+			// PCM含有率（Vol）
+			*PCMrate = Welm.PCMRate
 
 			// PCMフラグ
 			Wl.PCMflg = true
 
-			// codeのコピー
-			Welm.Code = code // 基材のコード名のコピー
-
 			// PCMの検索
 			for k := range pcm {
 				PCMcat := pcm[k]
-				if PCMname == PCMcat.Name {
+				if Welm.PCMName == PCMcat.Name {
 					Wl.PCM[i] = PCMcat
 					break
 				}

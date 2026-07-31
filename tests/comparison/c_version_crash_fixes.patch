@@ -183,6 +183,30 @@ index 443e9fc..5136047 100644
  
  				if ( DEBUG )
  				{
+diff --git a/Source/ee/eespre.c b/Source/ee/eespre.c
+index 0e81959..b7ef077 100644
+--- a/Source/ee/eespre.c
++++ b/Source/ee/eespre.c
+@@ -49,11 +49,17 @@ void eesprera (char *File, char *Ipath)
+ 	strcpy(RET, STRCUT(File, '.'));
+ 	fb = fopen(strcat(strcpy(s, RET), "bdata0.ewk"), "w");
+ 	
+-	while (fscanf(fi," %s ", s) >= 0)
++	/* 注意: 書式を " %s " (末尾に空白) とすると、トークン読み込み後に
++	   後続の空白類 (改行を含む) まで読み飛ばしてしまう。そのため "!" だけの
++	   行を読んだ場合、直後のコメント読み飛ばしループが「次の行」を丸ごと
++	   消費してしまう (裸の "!" 行が次行を食うバグ)。末尾の空白を除くことで
++	   ファイル位置をトークン直後に留め、"!" 以降その行の行末までのみを
++	   読み飛ばすようにする。 */
++	while (fscanf(fi," %s", s) >= 0)
+ 	{
+ 		if (strcmp(s, "!") == 0)
+ 		{
+-			while (fscanf(fi, "%c", &c),  c != '\n')
++			while (fscanf(fi, "%c", &c) == 1 &&  c != '\n')
+ 				;
+ 		}
+ 		else
 diff --git a/Source/ee/eesyselmalc_s.c b/Source/ee/eesyselmalc_s.c
 index 7964b29..29a3c29 100644
 --- a/Source/ee/eesyselmalc_s.c

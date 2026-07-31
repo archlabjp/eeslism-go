@@ -466,6 +466,10 @@ func calculateError(ref, test float64) (relErr, absErr float64) {
 func runComparisonTest(t *testing.T, name, refDir, testDir string) {
 	t.Helper()
 
+	// 基準値(c_output)とGo版出力(go_output)が揃っていることを先に検査する。
+	// 欠落は「既知なら理由付き SKIP、未知なら FAIL」(comparison_baseline_guard_test.go)。
+	requireComparisonBaseline(t, filepath.Dir(refDir), true)
+
 	config := DefaultCompareConfig()
 	results, err := compareDirectories(refDir, testDir, config)
 	if err != nil {
@@ -554,14 +558,15 @@ func runComparisonTestWithVariants(t *testing.T, name, baseDir string) {
 	t.Helper()
 
 	// メインテストを実行
+	// c_output の有無で t.Run 自体を止めてはならない。基準値が消えたケースが
+	// テスト出力から丸ごと消えてしまうため、必ずサブテストとして起動し、
+	// 欠落の判断は requireComparisonBaseline に委ねる(既知なら SKIP、未知なら FAIL)。
 	mainRefDir := filepath.Join(baseDir, "c_output")
 	mainTestDir := filepath.Join(baseDir, "go_output")
 
-	if _, err := os.Stat(mainRefDir); err == nil {
-		t.Run("main", func(t *testing.T) {
-			runComparisonTest(t, name, mainRefDir, mainTestDir)
-		})
-	}
+	t.Run("main", func(t *testing.T) {
+		runComparisonTest(t, name, mainRefDir, mainTestDir)
+	})
 
 	// variantsディレクトリを探索
 	variantsDir := filepath.Join(baseDir, "variants")
@@ -571,8 +576,7 @@ func runComparisonTestWithVariants(t *testing.T, name, baseDir string) {
 
 	entries, err := os.ReadDir(variantsDir)
 	if err != nil {
-		t.Logf("Warning: cannot read variants directory: %v", err)
-		return
+		t.Fatalf("variants ディレクトリを読めません(%s): %v", variantsDir, err)
 	}
 
 	for _, entry := range entries {
@@ -584,14 +588,7 @@ func runComparisonTestWithVariants(t *testing.T, name, baseDir string) {
 		variantRefDir := filepath.Join(variantsDir, variantName, "c_output")
 		variantTestDir := filepath.Join(variantsDir, variantName, "go_output")
 
-		// c_outputとgo_outputの両方が存在する場合のみテスト実行
-		if _, err := os.Stat(variantRefDir); os.IsNotExist(err) {
-			continue
-		}
-		if _, err := os.Stat(variantTestDir); os.IsNotExist(err) {
-			continue
-		}
-
+		// c_output / go_output の欠落を理由に continue してはならない(上記コメント参照)。
 		t.Run(variantName, func(t *testing.T) {
 			runComparisonTest(t, variantName, variantRefDir, variantTestDir)
 		})
@@ -627,13 +624,12 @@ func runSimulationAndCompare(t *testing.T, name, baseDir, eflPath string) {
 		t.Fatalf("Failed to get absolute efl path: %v", err)
 	}
 
-	// C版ベースライン(.es)が無い場合は Entry() 実行前にスキップする。
+	// C版ベースライン(.es)が無い場合は Entry() 実行前に打ち切る。
 	// C版がクラッシュ等で出力を生成できなかった無効ケースは、Go版でも
 	// os.Exit する入力であり、比較対象にできない（テスト全体の巻き添えを防ぐ）。
-	if countESFiles(filepath.Join(absBaseDir, "c_output")) == 0 {
-		t.Skip("no c_output baseline (.es) — C version does not produce output for this case")
-		return
-	}
+	// 既知の欠落なら理由付き SKIP、未知なら FAIL(comparison_baseline_guard_test.go)。
+	// Go版はここで実行して生成するため go_output は要求しない。
+	requireComparisonBaseline(t, absBaseDir, false)
 
 	// テストディレクトリに移動
 	if err := os.Chdir(absBaseDir); err != nil {
@@ -722,22 +718,10 @@ func cleanupGeneratedFiles(t *testing.T, dir string) {
 	}
 }
 
-// countESFiles はディレクトリ配下の .es ファイル数を返す。
-// C版がベースライン出力(.es)を生成できなかった無効ケース（例: 入力誤りで
-// os.Exit するケース）を検出し、Go版シミュレーションの実行前にスキップするために使う。
-func countESFiles(dir string) int {
-	count := 0
-	_ = filepath.Walk(dir, func(path string, info os.FileInfo, err error) error {
-		if err != nil {
-			return nil
-		}
-		if !info.IsDir() && filepath.Ext(path) == ".es" {
-			count++
-		}
-		return nil
-	})
-	return count
-}
+// NOTE: 旧 countESFiles() は comparison_baseline_guard_test.go の
+// requireComparisonBaseline() / inspectBaseline() に置き換えた。
+// 「c_output に .es が無い」を検出するだけでなく、登録簿(knownBaselineAnomalies)と
+// 突き合わせて「既知なら理由付き SKIP / 未知なら FAIL」を判定する。
 
 // compareDirectoriesWithGenerated はリファレンスディレクトリと生成されたファイルを比較する
 func compareDirectoriesWithGenerated(refDir, genDir string, config CompareConfig) ([]CompareResult, error) {
@@ -831,12 +815,11 @@ func runSimulationTestWithVariants(t *testing.T, name, baseDir, eflPath string) 
 	}
 
 	// メインテストを実行
-	refDir := filepath.Join(absBaseDir, "c_output")
-	if _, err := os.Stat(refDir); err == nil {
-		t.Run("main", func(t *testing.T) {
-			runSimulationAndCompare(t, name, baseDir, eflPath)
-		})
-	}
+	// c_output の有無で t.Run 自体を止めてはならない(基準値が消えたケースが
+	// テスト出力から丸ごと消えるため)。判断は requireComparisonBaseline に委ねる。
+	t.Run("main", func(t *testing.T) {
+		runSimulationAndCompare(t, name, baseDir, eflPath)
+	})
 
 	// variantsディレクトリを探索
 	variantsDir := filepath.Join(absBaseDir, "variants")
@@ -846,7 +829,7 @@ func runSimulationTestWithVariants(t *testing.T, name, baseDir, eflPath string) 
 
 	entries, err := os.ReadDir(variantsDir)
 	if err != nil {
-		return
+		t.Fatalf("variants ディレクトリを読めません(%s): %v", variantsDir, err)
 	}
 
 	for _, entry := range entries {
@@ -855,26 +838,23 @@ func runSimulationTestWithVariants(t *testing.T, name, baseDir, eflPath string) 
 		}
 
 		variantName := entry.Name()
-		variantRefDir := filepath.Join(variantsDir, variantName, "c_output")
-
-		if _, err := os.Stat(variantRefDir); os.IsNotExist(err) {
-			continue
-		}
-
-		// テストファイルの存在確認（絶対パスで）
-		testFile := variantName + ".txt"
-		testFilePath := filepath.Join(absBaseDir, testFile)
-		if _, err := os.Stat(testFilePath); os.IsNotExist(err) {
-			continue // ファイルがなければスキップ
-		}
+		variantCaseDir := filepath.Join(variantsDir, variantName)
+		variantRefDir := filepath.Join(variantCaseDir, "c_output")
 
 		t.Run(variantName, func(t *testing.T) {
-			// C版ベースライン(.es)が無い variant は Entry() 実行前にスキップする。
-			// c_output ディレクトリが空（.es が0件）のケースは、C版がクラッシュ等で
-			// 出力を生成できなかった無効ケースであり、Go版でも os.Exit する入力のため
-			// 比較対象にできない（テストバイナリ全体の巻き添えを防ぐ）。
-			if countESFiles(variantRefDir) == 0 {
-				t.Skip("no c_output baseline (.es) — C version does not produce output for this case")
+			// C版ベースライン(.es)が無い variant は Entry() 実行前に打ち切る。
+			// C版がクラッシュ等で出力を生成できなかった無効ケースは、Go版でも
+			// os.Exit する入力のため比較対象にできない（テストバイナリ全体の
+			// 巻き添えを防ぐ）。既知の欠落なら理由付き SKIP、未知なら FAIL。
+			requireComparisonBaseline(t, variantCaseDir, false)
+
+			// テストファイルの存在確認（絶対パスで）
+			testFile := variantName + ".txt"
+			testFilePath := filepath.Join(absBaseDir, testFile)
+			if _, err := os.Stat(testFilePath); os.IsNotExist(err) {
+				// 入力 .txt は git 管理下なので、無い場合は異常。
+				// 黙って continue せず SKIP として表に出す。
+				t.Skipf("バリアント入力ファイルがありません: %s", testFilePath)
 				return
 			}
 
@@ -915,6 +895,10 @@ func runSimulationTestWithVariants(t *testing.T, name, baseDir, eflPath string) 
 // maxPhysicsRelErrThreshold: 許容する最大相対誤差（%）
 func runComparisonTestWithPhysicsThreshold(t *testing.T, name, refDir, testDir string, maxPhysicsRelErrThreshold float64) {
 	t.Helper()
+
+	// 基準値(c_output)とGo版出力(go_output)が揃っていることを先に検査する。
+	// 欠落は「既知なら理由付き SKIP、未知なら FAIL」(comparison_baseline_guard_test.go)。
+	requireComparisonBaseline(t, filepath.Dir(refDir), true)
 
 	config := DefaultCompareConfig()
 	results, err := compareDirectories(refDir, testDir, config)

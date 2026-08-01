@@ -111,12 +111,19 @@ func TestEvacdata(t *testing.T) {
 	})
 
 	t.Run("NameAlreadySet", func(t *testing.T) {
-		// When name is already set and we pass a non-key=value string, return 1
-		d := EvacCatDef{Name: "ExistingName"}
+		// C 版 Evacdata は '=' を含まないトークンを常に機器名として扱い、
+		// エントリを既定値に戻す(エラーにはしない)。
+		d := EvacCatDef{Name: "ExistingName", Awet: Float64Ptr(2.5)}
 		result := Evacdata("AnotherName", &d)
 
-		if result != 1 {
-			t.Errorf("Evacdata should return 1 when name already set, got %d", result)
+		if result != 0 {
+			t.Errorf("Evacdata should return 0 for a bare name token, got %d", result)
+		}
+		if d.Name != "AnotherName" {
+			t.Errorf("Name = %q, want AnotherName", d.Name)
+		}
+		if d.Awet != nil {
+			t.Errorf("Awet = %v, want nil (名前トークンでエントリが初期化される)", *d.Awet)
 		}
 	})
 }

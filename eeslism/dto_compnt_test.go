@@ -2,6 +2,7 @@ package eeslism
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -312,10 +313,16 @@ func TestBuildCompo_FromHandBuiltDTO(t *testing.T) {
 		t.Errorf("空気系の湿度用コピーが作られていない")
 	}
 
-	// --- -in / -out は個数だけが使われる ---
+	// --- -in / -out は個数と、各トークンの先頭1文字(識別記号) ---
 	m2 := byName("Merge2")
-	if m2.Nin != 2 || len(m2.Idi) != 2 || m2.Nout != 2 || len(m2.Ido) != 2 {
+	if m2.Nin != 2 || m2.Nout != 2 {
 		t.Errorf("Merge2 Nin=%d Nout=%d", m2.Nin, m2.Nout)
+	}
+	if diff := cmp.Diff([]ELIOType{'a', 'b'}, m2.Idi); diff != "" {
+		t.Errorf("Merge2.Idi (-want +got):\n%s", diff)
+	}
+	if diff := cmp.Diff([]ELIOType{'c', 'd'}, m2.Ido); diff != "" {
+		t.Errorf("Merge2.Ido (-want +got):\n%s", diff)
 	}
 
 	// --- 機器種別リスト(EQSYS)への登録 ---
@@ -383,6 +390,79 @@ func TestBuildCompo_UnknownNameFallsBackToNewComponent(t *testing.T) {
 	}
 	if c.Nin != 2 || len(c.Idi) != 2 {
 		t.Errorf("Nin = %d, want 2", c.Nin)
+	}
+}
+
+// `-in` / `-out` のトークンは先頭1文字が入出力の識別記号になる
+// (C 版 eecmpdat_s.c の `idi[Ni] = *s` / `ido[No] = *s`)。
+func TestBuildCompo_PortTokensBecomeIOMarks(t *testing.T) {
+	rmvls, eqcat := compntFixture(t)
+	var cmpnt []*COMPNT
+	var eqsys EQSYS
+
+	buildCompo(&CompntInput{Components: []CompntDef{{
+		Name:     "Node",
+		InPorts:  []string{"t", "x", "Wtr"},
+		OutPorts: []string{"C", "H"},
+		Env:      "Ta",
+	}}}, rmvls, eqcat, &cmpnt, &eqsys)
+
+	c := FindCOMPNTByName("Node", cmpnt)
+	if c == nil {
+		t.Fatalf("Node が見つからない")
+	}
+	// 3文字以上のトークンでも使われるのは先頭1文字だけ
+	if diff := cmp.Diff([]ELIOType{'t', 'x', 'W'}, c.Idi); diff != "" {
+		t.Errorf("Idi (-want +got):\n%s", diff)
+	}
+	if diff := cmp.Diff([]ELIOType{'C', 'H'}, c.Ido); diff != "" {
+		t.Errorf("Ido (-want +got):\n%s", diff)
+	}
+}
+
+// `-c` のカタログ名は、**見つからなかったとき**だけ入力エラーになる
+// (C 版 `if (eqpcat(...)) Eprint(errkey, s);` … eqpcat は一致で 0 を返す)。
+func TestBuildCompo_CatalogErrorOnlyWhenNotFound(t *testing.T) {
+	run := func(t *testing.T, catalog string) string {
+		t.Helper()
+		rmvls, eqcat := compntFixture(t)
+		var cmpnt []*COMPNT
+		var eqsys EQSYS
+		return captureStdout(t, func() {
+			buildCompo(&CompntInput{Components: []CompntDef{
+				{Name: "X", Catalog: catalog},
+			}}, rmvls, eqcat, &cmpnt, &eqsys)
+		})
+	}
+
+	// カタログにある名前 → 何も言わない
+	if out := run(t, "boi1"); strings.Contains(out, "Compodata") {
+		t.Errorf("既知のカタログ名でエラーが出た:\n%s", out)
+	}
+	// カタログに無い名前 → 入力エラー
+	out := run(t, "nosuchcat")
+	if !strings.Contains(out, "Compodata") || !strings.Contains(out, "nosuchcat") {
+		t.Errorf("未知のカタログ名でエラーが出ない:\n%s", out)
+	}
+}
+
+// eqpcat は「カタログが見つかったら true」。
+// C 版は一致で 0 / 未発見で 1 を返す逆向きの規約なので、移植時に取り違えやすい。
+func TestEqpcat_ReturnsTrueOnlyWhenFound(t *testing.T) {
+	_, eqcat := compntFixture(t)
+
+	var eqsys EQSYS
+	c := NewCOMPNT()
+	if !eqpcat("boi1", c, eqcat, &eqsys) {
+		t.Errorf("eqpcat(\"boi1\") = false, want true")
+	}
+	if c.Eqptype != BOILER_TYPE {
+		t.Errorf("Eqptype = %q, want %q", c.Eqptype, BOILER_TYPE)
+	}
+
+	c2 := NewCOMPNT()
+	if eqpcat("nosuchcat", c2, eqcat, &eqsys) {
+		t.Errorf("eqpcat(\"nosuchcat\") = true, want false")
 	}
 }
 

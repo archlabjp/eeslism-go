@@ -526,8 +526,11 @@ func buildCompo(in *CompntInput, Rmvls *RMVLS, Eqcat *EQCAT, Cmp *[]*COMPNT, Eqs
 		}
 
 		// `-c <カタログ名>` … 機器カタログの名前解決
+		// カタログに無い名前だったときだけ入力エラーを報告する
+		// (C 版 `if (eqpcat(...)) Eprint(...)` と同じ。C 版の eqpcat は
+		//  一致で 0 を返すので条件が反転して見えることに注意)
 		if d.Catalog != "" {
-			if eqpcat(d.Catalog, comp, Eqcat, Eqsys) {
+			if !eqpcat(d.Catalog, comp, Eqcat, Eqsys) {
 				Eprint(errkey, d.Catalog)
 			}
 		}
@@ -574,14 +577,25 @@ func buildCompo(in *CompntInput, Rmvls *RMVLS, Eqcat *EQCAT, Cmp *[]*COMPNT, Eqs
 			}
 		}
 
-		// `-in` / `-out` … 名前は読み捨てられ、個数だけが使われる
+		// `-in` / `-out` … 個数が Nin/Nout に、各トークンの先頭1文字が
+		// 入出力の識別記号 Idi/Ido になる(C 版 `idi[Ni] = *s`)
 		if d.InPorts != nil {
 			comp.Nin = len(d.InPorts)
 			comp.Idi = make([]ELIOType, comp.Nin)
+			for i, p := range d.InPorts {
+				if p != "" {
+					comp.Idi[i] = ELIOType(p[0])
+				}
+			}
 		}
 		if d.OutPorts != nil {
 			comp.Nout = len(d.OutPorts)
 			comp.Ido = make([]ELIOType, comp.Nout)
+			for i, p := range d.OutPorts {
+				if p != "" {
+					comp.Ido[i] = ELIOType(p[0])
+				}
+			}
 			if comp.Eqptype == DIVERG_TYPE {
 				comp.Nivar = comp.Nout
 			}

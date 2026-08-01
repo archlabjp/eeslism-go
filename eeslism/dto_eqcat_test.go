@@ -257,6 +257,95 @@ func TestParseEqcat_StankGxrIsClearedByLaterToken(t *testing.T) {
 	}
 }
 
+// STANK のキーは前方一致ではなく**完全一致**。
+// C 版 Stankdata は `*st='\0'` で '=' の位置を切ってから strcmp するので、
+// `Volume=` のような綴り違いは黙って `Vol` に入らず入力エラーになる。
+func TestStankdata_KeyMatchIsExact(t *testing.T) {
+	// 正しい綴りは受理される
+	for _, tt := range []struct {
+		token string
+		get   func(*StankCatDef) *float64
+	}{
+		{"Vol=0.5", func(d *StankCatDef) *float64 { return d.Vol }},
+		{"KAside=2", func(d *StankCatDef) *float64 { return d.KAside }},
+		{"KAtop=1", func(d *StankCatDef) *float64 { return d.KAtop }},
+		{"KAbtm=1", func(d *StankCatDef) *float64 { return d.KAbtm }},
+		{"gxr=0.1", func(d *StankCatDef) *float64 { return d.Gxr }},
+	} {
+		var d StankCatDef
+		if id := Stankdata(NewEeTokens(""), tt.token, &d); id != 0 {
+			t.Errorf("Stankdata(%q) = %d, want 0", tt.token, id)
+		}
+		if tt.get(&d) == nil {
+			t.Errorf("Stankdata(%q) が値を入れていない", tt.token)
+		}
+	}
+
+	// 綴り違い(前方一致してしまう名前)は入力エラーで、値も入らない
+	for _, token := range []string{"Volume=1", "KAsideX=2", "KAtopmost=1", "KAbtmX=1", "gxrate=0.1"} {
+		var d StankCatDef
+		if id := Stankdata(NewEeTokens(""), token, &d); id != 1 {
+			t.Errorf("Stankdata(%q) = %d, want 1 (未知キー)", token, id)
+		}
+		if d.Vol != nil || d.KAside != nil || d.KAtop != nil || d.KAbtm != nil || d.Gxr != nil {
+			t.Errorf("Stankdata(%q) が誤って値を代入した: %+v", token, d)
+		}
+	}
+}
+
+// EVPCOOLING の '=' を含まないトークンは常に機器名で、
+// C 版 Evacdata は読むたびにエントリを既定値に戻す(エラーにはしない)。
+func TestEvacdata_BareTokenAlwaysResetsEntry(t *testing.T) {
+	var d EvacCatDef
+	if id := Evacdata("evac1", &d); id != 0 {
+		t.Fatalf("Evacdata(\"evac1\") = %d, want 0", id)
+	}
+	if id := Evacdata("Awet=2.5", &d); id != 0 {
+		t.Fatalf("Evacdata(\"Awet=2.5\") = %d, want 0", id)
+	}
+
+	// 2つ目の裸トークンはエラーにならず、名前を差し替えて他の値を捨てる
+	if id := Evacdata("evac2", &d); id != 0 {
+		t.Errorf("Evacdata(\"evac2\") = %d, want 0 (C 版は無条件に初期化する)", id)
+	}
+	if diff := cmp.Diff(EvacCatDef{Name: "evac2"}, d); diff != "" {
+		t.Errorf("2つ目の名前トークンでエントリが初期化されていない (-want +got):\n%s", diff)
+	}
+}
+
+// THEX の `eh=` を省略すると、C 版と同じく番兵値 -999 が残り、
+// Thexint が顕熱交換型('t')と判定する。
+// eh を 0 のままにすると全熱交換型('h')になってしまい機器の種類が変わる。
+func TestBuildThexCat_EhDefaultMakesSensibleOnlyType(t *testing.T) {
+	var e EQCAT
+	buildEqcat(&EqcatInput{
+		TotalHeatExchangers: []ThexCatDef{
+			{Name: "sensible", Et: Float64Ptr(0.7)},                   // eh 省略
+			{Name: "total", Et: Float64Ptr(0.7), Eh: Float64Ptr(0.6)}, // eh 明示
+		},
+	}, nil, nil, &e)
+
+	if e.Thexca[0].eh != FNAN {
+		t.Errorf("eh 省略時の Thexca[0].eh = %v, want %v", e.Thexca[0].eh, FNAN)
+	}
+
+	thex := []*THEX{
+		{Name: "t1", Cat: e.Thexca[0]},
+		{Name: "t2", Cat: e.Thexca[1]},
+	}
+	Thexint(thex)
+
+	if thex[0].Type != 't' {
+		t.Errorf("eh 省略時の Thex.Type = %q, want 't' (顕熱交換型)", thex[0].Type)
+	}
+	if e.Thexca[0].eh != 0.0 {
+		t.Errorf("Thexint 後の eh = %v, want 0", e.Thexca[0].eh)
+	}
+	if thex[1].Type != 'h' {
+		t.Errorf("eh 明示時の Thex.Type = %q, want 'h' (全熱交換型)", thex[1].Type)
+	}
+}
+
 // --------------------------------------------------------------------
 // 2. build 単体(手組み DTO から)
 // --------------------------------------------------------------------
@@ -424,7 +513,9 @@ func TestBuildEqcat_DefaultsAreSentinels(t *testing.T) {
 		{"OMvavca.Gmax", e.OMvavca[0].Gmax, FNAN},
 		{"Stheatca.Q", e.Stheatca[0].Q, FNAN},
 		{"Thexca.et", e.Thexca[0].et, FNAN},
-		{"Thexca.eh", e.Thexca[0].eh, 0.0},
+		// THEX は HCC と違い eh の既定も番兵値
+		// (mceqcadat.c: `Thexca->et = -999.0 ; Thexca->eh = -999.0 ;`)
+		{"Thexca.eh", e.Thexca[0].eh, FNAN},
 		{"Desica.ms", e.Desica[0].ms, FNAN},
 		{"Evacca.Awet", e.Evacca[0].Awet, FNAN},
 	}

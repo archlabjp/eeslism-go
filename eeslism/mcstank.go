@@ -81,24 +81,27 @@ func Stankdata(f *EeTokens, s string, d *StankCatDef) int {
 	var err error
 
 	if stIdx := strings.IndexByte(s, '='); stIdx != -1 {
-		s = strings.TrimSpace(s)
+		// C 版は '=' の位置で文字列を切ってから strcmp で**完全一致**を見る。
+		// 前方一致にすると `Volume=1` のような綴り違いを黙って Vol に代入して
+		// しまい、C 版なら入力エラーになる入力を取りこぼす。
+		key := s[:stIdx]
 		st = s[stIdx+1:]
 
 		var dt float64
-		switch {
-		case strings.HasPrefix(s, "Vol"):
+		switch key {
+		case "Vol":
 			dt, err = strconv.ParseFloat(st, 64)
 			d.Vol = &dt
-		case strings.HasPrefix(s, "KAside"):
+		case "KAside":
 			dt, err = strconv.ParseFloat(st, 64)
 			d.KAside = &dt
-		case strings.HasPrefix(s, "KAtop"):
+		case "KAtop":
 			dt, err = strconv.ParseFloat(st, 64)
 			d.KAtop = &dt
-		case strings.HasPrefix(s, "KAbtm"):
+		case "KAbtm":
 			dt, err = strconv.ParseFloat(st, 64)
 			d.KAbtm = &dt
-		case strings.HasPrefix(s, "gxr"):
+		case "gxr":
 			dt, err = strconv.ParseFloat(st, 64)
 			d.Gxr = &dt
 		default:

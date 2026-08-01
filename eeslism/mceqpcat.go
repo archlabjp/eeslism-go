@@ -53,6 +53,12 @@ eqpcat (Equipment Category Assignment)
 システム全体のエネルギー消費量予測、省エネルギー対策の検討、
 および最適な設備システム設計を行うための重要な役割を果たします。
 */
+// 戻り値は「カタログが見つかったか」。
+//
+// 注意: C 版 `eqpcat()` は int を返し、**一致で 0 / 未発見で 1** という
+// 逆向きの規約になっている(`if (eqpcat(...)) Eprint(...)` で未発見を報告する)。
+// Go 版は bool なので「見つかったら true」という自然な向きに揃えてあり、
+// 呼び出し側は `if !eqpcat(...) { Eprint(...) }` と書く。
 func eqpcat(catname string, C *COMPNT, Ecat *EQCAT, Esys *EQSYS) bool {
 	C.Airpathcpy = false
 	C.Idi = nil

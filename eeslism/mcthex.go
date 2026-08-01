@@ -60,7 +60,7 @@ Thexdata (Total Heat Exchanger Data Input)
 // 字句解釈だけを行い、既定値・番兵値(FNAN)の適用は buildEqcat が行う。
 //
 // 注意: 他の機器と違い、C 版は機器名トークンで既定値を入れ直さない
-// (`Eqcadata` が確保直後に入れる et=FNAN, eh=0 のまま)。
+// (`Eqcadata` が確保直後に入れる et=FNAN, eh=FNAN のまま)。
 // そのため名前トークンでエントリをリセットしない。
 func Thexdata(s string, d *ThexCatDef) int {
 	var dt float64
@@ -94,8 +94,13 @@ func Thexdata(s string, d *ThexCatDef) int {
 func buildThexCat(d *ThexCatDef) *THEXCA {
 	c := new(THEXCA)
 	// C 版 Eqcadata がカタログ確保直後に入れる既定値
+	// (mceqcadat.c: `Thexca->et = -999.0 ; Thexca->eh = -999.0 ;`)
+	// eh の既定値は Thexint の型判定に効く。eh < 0 なら顕熱交換型('t')、
+	// そうでなければ全熱交換型('h')。0 のままにすると `eh=` 省略時に
+	// C 版と機器の種類が変わってしまう。
 	c.Name = ""
 	c.et = FNAN
+	c.eh = FNAN
 	c.Name = d.Name
 	if d.Et != nil {
 		c.et = *d.Et

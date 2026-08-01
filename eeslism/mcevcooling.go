@@ -37,13 +37,11 @@ func Evacdata(s string, d *EvacCatDef) int {
 	st := strings.IndexByte(s, '=')
 
 	if st == -1 {
-		// 名前のみの場合（最初の呼び出し時のみ）
-		if d.Name == "" {
-			d.Name = s
-		} else {
-			// 既に名前が設定されている場合は不明なトークン
-			return 1
-		}
+		// '=' を含まないトークンは機器名。
+		// C 版は名前を読むたびに無条件でエントリを初期値
+		// (N=-999, Nlayer=-999, Awet=Adry=hdry=hwet=-999)に戻すので、
+		// 2 個目以降の裸トークンでもエラーにせず作り直す。
+		*d = EvacCatDef{Name: s}
 	} else {
 		key := s[:st]
 		value := s[st+1:]

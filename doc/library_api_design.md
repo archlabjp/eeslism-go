@@ -196,6 +196,40 @@ ROOM(第3段)で追加したもの:
   **比較テストが一度も通らない**。この空白を `dto_room_test.go` で全件埋めた。
   安全網の役割分担として明文化しておく。
 
+EQPCAT/SYSCMP・CONTL・SYSPTH(第4〜6段)で追加したもの:
+
+- **外部ファイル依存の判定基準は「ファイル名が固定か / 入力に書かれた名前で任意個引くか」**。
+  EQPCAT は固定名2ファイル(`reflist.efl`/`pumpfanlst.efl`)なので WALL 型(値渡し)で足り、
+  `fs.FS` は不要だった。
+- **名前解決は「ポインタ / 添字 / nil 許容」の3列で表にする**。SYSCMP は添字(`Ncat`/`Neqp`)と
+  ポインタが混在、CONTL は**全部ポインタかつ nil 許容**(フォールバック連鎖の最後で
+  失敗しても nil を入れて続行する)、SYSPTH は**全部ポインタで添字ゼロ**。
+  添字方式は DTO のエントリ順が内部モデルを変えるので doc に明記が要る。
+- **carry-open の第3分類「カーソル」には3つの型がある**: エントリをまたぐサブ構造
+  ポインタ(EQPCAT の REFA)、行内の文法状態(ROOM の `compnameStart`)、
+  **次の1要素にだけ効く文脈**(CONTL の `LOAD`/`-e`)。3つ目は
+  「消費される文脈は、消費される側の要素にコピーして持たせる」。
+- **順序のある属性と順序のあるリストが同じ入れ子に混在する場合、属性を先に確定させる**
+  (SYSPTH の `-sys`/`-f`)。これで記述順依存が消える。
+- **巡回グラフを作るセクションのテストは cmp ではなく決定的テキスト射影で比較する**。
+  `MPATH↔PLIST↔PELM↔COMPNT↔ELOUT` は巡回参照するため `cmp.AllowUnexported` が使えない。
+  DTO 側は全フィールド比較、構築結果は射影(`pathGraphDump`)で比較する二段構え。
+  ROOM/COMPNT までは cmp が使えたが SYSPTH で限界が来た。
+- **C版の `sscanf` は前方一致であることを常に疑う**。`%lf` は `"0.05)"` から 0.05 を読む。
+  `strconv.ParseFloat`(完全一致)へ素朴に置換すると挙動が変わる。
+- **C版のバグを DTO に写すか、DTO を正しくするかの判断基準**: 実データ非到達なら
+  C 忠実にしてテストで固定する(SYSPTH の `%[^)]` を `[` の終端に使うコピペバグ)。
+  DTO を手で組む利用者だけが正しい書き方をできる、という折衷になる。
+- **`Xxxcount` 系(pre-count)は DTO 化で完全に死ぬ**。SYSPTH の
+  `Mpathcount`/`Plcount`/`Pelmcount` は移植時点で既に未使用だった。
+- **stdout 差分は「全入力総当たり + 変更前バイナリ」で測る**。`git worktree add HEAD` で
+  変更前バイナリを作り97ケースの stdout を diff するのに約5分。allowlist は
+  「想定外を弾く」だけで「**欠けている出力**」は検出できないので、この総当たりが要る。
+- **`parse`/`build` 分割で「診断メッセージが C の破壊的パースの副作用に依存する」問題が出る**。
+  C は `key=value` を `*st='\0'` で切り詰めてからキー比較するので、エラー出力が
+  `Qmax`(`=` の手前まで)になる。DTO 化すると reader が非破壊になるため、
+  完全一致には「reader が消費したトークン」を戻り値に含める設計が要る。
+
 #### WALL の DTO 化で見つかった C 版との差異(修正済み)
 
 DTO 化そのものでは挙動を変えず、差異を洗い出したうえで別途修正した。
@@ -262,9 +296,42 @@ Go 版は警告を出す。Go 版の方が安全なので追随しない)。
 | 2-2. WINDOW/SUNBRK | 完了(`dto_window.go`/`dto_sunbrk.go` + `blinit.go`) |
 | 2-3. PCM | 完了(`dto_pcm.go` + `blpcm.go`。`fs.FS` 注入でテーブル依存を解消) |
 | 3. ROOM | 完了(`dto_room.go` + `blrmdata.go` の `parseRoom`/`buildRoom`) |
-| 3-2. VENT/RESI/APPL | 未 |
-| 4. EQPCAT/SYSCMP | 未 |
-| 5. CONTL | 未 |
-| 6. SYSPTH | 未 |
-| 結果 DTO / フック | 未 |
+| 3-2. VENT/RESI/APPL | 完了(`dto_vent.go`/`dto_resi.go`/`dto_appl.go`) |
+| 4. EQPCAT/SYSCMP | 完了(`dto_eqcat.go`/`dto_compnt.go`) |
+| 5. CONTL | 完了(`dto_contl.go` + `escntldat.go`/`mcvalv.go`) |
+| 6. SYSPTH | 完了(`dto_path.go` + `eepathdat.go`) |
+| **残セクション**(GDAT/SCHTB/SCHNM/WEEK/VCFILE/日影幾何) | 未 |
 | `Run(model)` 入口 | 未 |
+| `os.Exit`/`panic` のエラー化 | 未 |
+| 結果 DTO / フック | 未 |
+| ファイル I/O 抽象化 | 未(注入点3箇所 + `Eespre` の `.ewk` 書き出し) |
+
+**当初計画の13セクションは全て完了**(2026-08-01)。以降の残作業は「§残作業の見通し」参照。
+
+## 残作業の見通し(SYSPTH 完了時点の所見)
+
+推奨順: **①残セクション → ②`Run` 入口 → ③エラー処理 → ④結果 API → ⑤I/O 抽象化**。
+③を④より先に置くのは、結果 API を設計してから panic 方針を変えると
+API のエラー契約を作り直すことになるため。
+
+1. **残セクション**: `TITLE`/`GDAT`(+`RUN`/`PRINT`)、`SCHTB`/`SCHNM`/`WEEK`、`VCFILE`、
+   `DIVID`/`COORDNT`/`OBS`/`TREE`/`POLYGON`/`SHDSCHTB`(日影・幾何、`DATAIN.go` 系)。
+   日影グループは大きいが結線は薄く機械的。**`GDAT` は計算期間・出力指定という
+   実行時パラメータなので、入力 DTO ではなく `RunOptions` に分けるべき**(設計判断が1つ必要)。
+2. **`Run(model)` 入口**: 最大の障害は「入力が13個の DTO に分かれたままで束ねる型が無い」こと。
+   `Model` は13個の `XxxInput` を持つ入れ物で足りるが、`Eeinput` は各 `buildXxx` を
+   特定順序で呼び、間に `Balloc`/`Elmalloc`/`Roomelm`/`Hclelm` 等の非セクション処理を挟む。
+   **`Eeinput` の switch を「テキスト→DTO を集める第1パス」と「DTO→内部モデルを
+   固定順で構築する第2パス」に割る**のが自然で、第1パスは既に全部揃っている。
+3. **`os.Exit` 72件 / `panic` 181件**: 実質的なブロッカーはこちら(DTO 化より数が多い)。
+   `os.Exit`→`panic`+入口 `recover` の2段構えでよいが、**`recover` 後に返すエラー型**
+   (どのセクションのどのエントリか)を決めないと利用者体験は panic と大差ない。
+   DTO 化で「どのエントリか」が構造として分かるようになったので索引付きの
+   エラー収集を足す下地はできている。
+4. **結果 DTO / フック**: 判断3のとおり毎ステップフックが基本形。実装位置は
+   `e79.go` のステップループ末尾1箇所で足りる。難所は「何を射影するか」の API 設計と、
+   `SVDAY`/`QDAY`/`EDAY` が print 経路の副産物である問題。
+5. **ファイル I/O 抽象化**: 注入点は3箇所(`eefiles.go:51,56`, `eevcdat.go:86`)のままで、
+   PCM で確立した `fs.FS` 注入をそのまま横展開できる。ただし
+   **`Eespre` が `.ewk` 5ファイルを副作用として書く**ので、そこも潰さないと
+   「ファイルを一切触らないライブラリ」にはならない(見落とされやすい)。

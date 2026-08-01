@@ -18,7 +18,6 @@
 package eeslism
 
 import (
-	"bufio"
 	"fmt"
 	"regexp"
 	"strconv"
@@ -27,48 +26,126 @@ import (
 
 /* 曜日の設定  */
 
+// weekStartRe は WEEK セクションの `<月>/<日>=<曜日名>` を取り出す。
+// 非アンカーなのは、C版が `fscanf(fw, "%d/%d=%s", ...)` で week.ewk の
+// **先頭トークン**を読むのに対し、Go版は行頭の空白やタブを気にせず
+// 最初の該当箇所を拾うため。
+var weekStartRe = regexp.MustCompile(`(\d+)/(\d+)=(\S+)`)
+
+// dayweekHolidayRe は dayweek.efl の祝日トークン `<月>/<日>` を判定する。
+// C版は `strchr(s,'/') != 0` という緩い判定だが、Go版は完全一致にすることで
+// 1行目の `1/1=Mon` を祝日として拾わないようにしている
+// (C版は `fscanf(fi,"%*s")` で1行目を読み飛ばすことで同じ結果を得る)。
+var dayweekHolidayRe = regexp.MustCompile(`^(\d+)/(\d+)$`)
+
+// Dayweek は年間の曜日表 `daywk[1..366]` を作る。
+//
+// 処理は次の3つに分割されている(doc/library_api_design.md 判断1)。
+//
+//	parseWeek    : WEEK セクションのテキスト → *WeekInput (DTO)
+//	parseDayweek : dayweek.efl のテキスト     → *DayweekTable (カタログ DTO)
+//	buildDayweek : DTO → daywk[]
+//
+// 引数 fi は曜日設定カタログ `dayweek.efl` の内容、week は WEEK セクションの内容、
+// key は WEEK セクションが入力に存在したかどうか(0 なら存在しない)。
+// key は「WEEK の DTO があるか(`in != nil`)」と1対1に対応する。
 func Dayweek(fi string, week string, daywk []int, key int) {
+	var in *WeekInput
+	if key != 0 {
+		in = parseWeek(week)
+	}
+	buildDayweek(in, parseDayweek(fi), daywk)
+}
+
+// parseWeek は WEEK セクションのテキストを解釈して DTO を返す。
+//
+// C版 eschdata.c の `fscanf(fw, "%d/%d=%s", &M, &D, s)` に相当する。
+func parseWeek(week string) *WeekInput {
+	matches := weekStartRe.FindStringSubmatch(week)
+	if len(matches) != 4 {
+		panic("WEEKの書式が想定外です")
+	}
+
+	M, _ := strconv.Atoi(matches[1])
+	D, _ := strconv.Atoi(matches[2])
+
+	return &WeekInput{Month: M, Day: D, Weekday: matches[3]}
+}
+
+// parseDayweek は曜日設定カタログ `dayweek.efl` の内容を解釈して DTO を返す。
+//
+// 1行目の `<月>/<日>=<曜日名>` が Start に、`;` までに現れる `<月>/<日>` 形式の
+// トークンが Holidays に入る。`holiday` のような他のトークンは無視される。
+func parseDayweek(fi string) *DayweekTable {
+	tbl := new(DayweekTable)
+
+	// 既定の曜日起算日(WEEK セクションが無いときに使う)
+	var M, D int
 	var s string
-	var d, id, M, D int
-
-	// 曜日テーブルは package レベルの DAYweek("Hol"を含む8要素)を参照する。
-	// C版 eschdata.c も e79.c のグローバル DAYweek[][4] を extern 参照している。
-
-	if key == 0 {
-		n, err := fmt.Sscanf(fi, "%d/%d=%s", &M, &D, &s)
-		if n != 3 || err != nil {
-			panic(err)
-		}
+	if n, err := fmt.Sscanf(fi, "%d/%d=%s", &M, &D, &s); n == 3 && err == nil {
+		tbl.Start = &WeekInput{Month: M, Day: D, Weekday: s}
 	} else {
-		re := regexp.MustCompile(`(\d+)/(\d+)=(\S+)`)
-		matches := re.FindStringSubmatch(week)
+		tbl.startErr = err
+	}
 
-		if len(matches) == 4 {
-			M, _ = strconv.Atoi(matches[1])
-			D, _ = strconv.Atoi(matches[2])
-			s = matches[3]
-		} else {
-			panic("WEEKの書式が想定外です")
+	// 祝日の読み取り
+	tokens := NewEeTokens(fi)
+	for {
+		tok := tokens.GetToken()
+		if tok == "" || tok == ";" {
+			break
+		}
+
+		if matches := dayweekHolidayRe.FindStringSubmatch(tok); len(matches) == 3 {
+			hM, _ := strconv.Atoi(matches[1])
+			hD, _ := strconv.Atoi(matches[2])
+			tbl.Holidays = append(tbl.Holidays, MonthDay{Month: hM, Day: hD})
 		}
 	}
 
-	id = 0
-	for d = 0; d < 8; d++ {
-		if s == DAYweek[d] {
+	return tbl
+}
+
+// buildDayweek は WEEK の DTO と曜日設定カタログから年間の曜日表を作る。
+//
+// in が nil(= WEEK セクションが無い)のときはカタログの既定起算日を使う。
+// 起算日から1日ずつ Mon(0)→…→Sun(6)→Mon(0) と巡回させ、
+// 最後に祝日を 7(Hol)で上書きする。
+func buildDayweek(in *WeekInput, tbl *DayweekTable, daywk []int) {
+	start := in
+	if start == nil {
+		if tbl == nil || tbl.Start == nil {
+			// C版は dayweek.efl の1行目を無条件に信頼する。
+			// 旧 Go 実装の `panic(err)` と同じ値で落とす。
+			var err error
+			if tbl != nil {
+				err = tbl.startErr
+			}
+			panic(err)
+		}
+		start = tbl.Start
+	}
+
+	// 起算日の曜日番号
+	id := 0
+	for d := 0; d < 8; d++ {
+		if start.Weekday == DAYweek[d] {
 			id = d
 		}
 	}
 	if id == 8 {
-		Eprint("<Dayweek>", s)
+		// C版 eschdata.c と同じく到達しない(id は 0..7)。
+		// 「曜日名が見つからない」を検出したいなら別の書き方が要る。
+		Eprint("<Dayweek>", start.Weekday)
 	}
 
 	// 開始日と終了日
-	ds := FNNday(M, D)
+	ds := FNNday(start.Month, start.Day)
 	de := ds + 365
 
 	// 1日ごとのループ
 	for dd := ds; dd < de; dd++ {
-		d = dd
+		d := dd
 		if dd > 365 {
 			d = dd - 365
 		}
@@ -80,23 +157,10 @@ func Dayweek(fi string, week string, daywk []int, key int) {
 		}
 	}
 
-	// `dayweek.efl`から祝日を読み取る
-	tokens := NewEeTokens(fi)
-
-	for {
-		s = tokens.GetToken()
-		if s == "" || s == ";" {
-			break
-		}
-
-		re := regexp.MustCompile(`^(\d+)/(\d+)$`)
-		matches := re.FindStringSubmatch(s)
-
-		if len(matches) == 3 {
-			M, _ = strconv.Atoi(matches[1])
-			D, _ = strconv.Atoi(matches[2])
-			d = FNNday(M, D)
-			daywk[d] = 7
+	// 祝日の上書き
+	if tbl != nil {
+		for _, h := range tbl.Holidays {
+			daywk[FNNday(h.Month, h.Day)] = 7
 		}
 	}
 }
@@ -108,14 +172,61 @@ func Dayweek(fi string, week string, daywk []int, key int) {
 // SCHTBデータセットの読み取り
 // SCHTBデータセット=一日の設定値、切換スケジュールおよび季節、曜日の指定
 // 入力文字列`schtba`を読み取って、 [eeslism.SCHDL]に書き込む
-// NOTE: SCHTBデータセットと %s の両方を読み取るために無理が出ている
+//
+// 処理は次の2つに分割されている(doc/library_api_design.md 判断1)。
+//
+//	parseSchtb : SCHTB のトークン列 → *SchtbInput (DTO)
+//	buildSchtb : DTO → SCHDL.Seasn / Wkdy / Dsch / Dscw
+//
+// `schtba` は入力ファイルそのものではなく、前処理 `Eespre` が行頭 `%s` の論理行だけを
+// 集めた文字列(schtba.ewk 相当)である。詳細は dto_sched.go の冒頭コメントを参照。
 func Schtable(schtba string, Schdl *SCHDL) {
-	var code ControlSWType
+	buildSchtb(parseSchtb(NewEeTokens(schtba)), Schdl)
+}
 
-	tokens := NewEeTokens(schtba)
+// schtbEntryTokens は `;`(または行頭 `*`)までのトークンを返す。
+// **終端記号そのものは含めない**。
+//
+// C版 eschdata.c の内側ループは `while (fscanf(fi,"%s", s), s[0] != ';')` で
+// `;` を読んだ時点で抜けるため、`;` はデータ要素にならない。
+// 旧 Go 実装は `GetLogicalLine()` の戻り値(`;` を含む)をそのまま数えており、
+// `-v` / `-s` / `-wkd` で時間帯が1つ余分に作られていた(下記 buildSchtb の注記参照)。
+func schtbEntryTokens(section *EeTokens) []string {
+	fields := section.GetLogicalLine()
+	for len(fields) > 0 {
+		if last := fields[len(fields)-1]; last == ";" || last == "*" {
+			fields = fields[:len(fields)-1]
+			continue
+		}
+		break
+	}
+	return fields
+}
 
-	for tokens.IsEnd() == false {
-		s := tokens.GetToken()
+// parseSchtb は SCHTB のトークン列を解釈して DTO を返す。
+//
+// ここでは字句解釈だけを行い、名前解決(季節名→添字など)・通日への変換・
+// 切替モード種別数(Nmod)の集計は一切行わない(buildSchtb の担当)。
+//
+// ブロック内の要素分類は C版と同じく「特定文字の有無」で行う。
+//
+//	-ssn : `-` を含まない → 季節名(新しい定義の開始) / 含む → 期間
+//	-v   : `(` を含まない → 設定値名(新しい定義の開始) / 含む → 時間帯
+//	-wkd : 先頭トークンが曜日設定名、以降が曜日名
+//	-s   : 先頭トークンが切替設定名、以降が時間帯
+//
+// `-ssn` / `-v` は1ブロックに複数の定義を書ける(C版どおり)。定義より先に
+// 期間・時間帯が現れた場合、C版は直前の定義(前のブロックのものを含む)に追記するので
+// それに合わせている。
+func parseSchtb(section *EeTokens) *SchtbInput {
+	in := new(SchtbInput)
+
+	// C版 eschdata.c の `char code`(関数スコープのローカル)に相当。
+	// sscanf が切替コードの読み取りに失敗したときに直前の値が残るのを再現する。
+	var code rune
+
+	for section.IsEnd() == false {
+		s := section.GetToken()
 		if s == "*" {
 			break
 		}
@@ -126,113 +237,183 @@ func Schtable(schtba string, Schdl *SCHDL) {
 		switch s {
 		case "-ssn", "SSN":
 			// 季節設定
-
-			fields := tokens.GetLogicalLine()
-			n := len(fields) - 2
-
-			Sn := SEASN{
-				name: fields[0], // 季節名
-				N:    n,
-				sday: make([]int, n),
-				eday: make([]int, n),
-			}
-
-			// 開始日・終了日
-			for i := 0; i < n; i++ {
-				var Ms, Ds, Me, De int
-				fmt.Sscanf(fields[i+1], "%d/%d-%d/%d", &Ms, &Ds, &Me, &De)
-				Sn.sday[i] = FNNday(Ms, Ds)
-				Sn.eday[i] = FNNday(Me, De)
-			}
-
-			Schdl.Seasn = append(Schdl.Seasn, Sn)
-
-		case "-wkd", "WKD":
-			// 曜日設定
-
-			fields := tokens.GetLogicalLine()
-			n := len(fields) - 1
-
-			Wk := WKDY{
-				name: fields[0], // 曜日名
-			}
-
-			// 対応する曜日のフラグを埋める
-			for i := 0; i < n; i++ {
-				for j := 0; j < 8; j++ {
-					if fields[i+1] == DAYweek[j] {
-						Wk.wday[j] = true
-						break
-					}
+			for _, tok := range schtbEntryTokens(section) {
+				if !strings.ContainsRune(tok, '-') {
+					// 季節名
+					in.Seasons = append(in.Seasons, SeasonDef{Name: tok})
+					continue
+				}
+				// 開始日・終了日
+				var p SeasonPeriod
+				fmt.Sscanf(tok, "%d/%d-%d/%d", &p.StartMonth, &p.StartDay, &p.EndMonth, &p.EndDay)
+				if n := len(in.Seasons); n > 0 {
+					in.Seasons[n-1].Periods = append(in.Seasons[n-1].Periods, p)
 				}
 			}
 
-			Schdl.Wkdy = append(Schdl.Wkdy, Wk)
+		case "-wkd", "WKD":
+			// 曜日設定
+			fields := schtbEntryTokens(section)
+			if len(fields) == 0 {
+				continue
+			}
+			in.Weekdays = append(in.Weekdays, WeekdayDef{
+				Name: fields[0], // 曜日名
+				Days: append([]string(nil), fields[1:]...),
+			})
 
 		case "-v", "VL":
 			// 設定値スケジュール定義
-			fields := tokens.GetLogicalLine()
-			n := len(fields) - 1
-
-			Dh := DSCH{
-				name:  fields[0], // 設定値名
-				N:     n,
-				stime: make([]int, n),
-				etime: make([]int, n),
-				val:   make([]float64, n),
+			for _, tok := range schtbEntryTokens(section) {
+				if !strings.ContainsRune(tok, '(') {
+					// 設定値名
+					in.ValueSchedules = append(in.ValueSchedules, DayValueSchedule{Name: tok})
+					continue
+				}
+				// 開始時分, 設定値, 終了時分
+				var p DayValuePeriod
+				fmt.Sscanf(tok, "%d-(%f)-%d", &p.Start, &p.Value, &p.End)
+				if n := len(in.ValueSchedules); n > 0 {
+					in.ValueSchedules[n-1].Periods = append(in.ValueSchedules[n-1].Periods, p)
+				}
 			}
-
-			// 開始時分, 終了時分, 設定値
-			Dh.stime = make([]int, n)
-			Dh.val = make([]float64, n)
-			Dh.etime = make([]int, n)
-			for i := 0; i < n; i++ {
-				fmt.Sscanf(fields[i+1], "%d-(%f)-%d", &Dh.stime[i], &Dh.val[i], &Dh.etime[i])
-			}
-
-			Schdl.Dsch = append(Schdl.Dsch, Dh)
 
 		case "-s", "SW":
 			// 切替設定スケジュール定義
-			fields := tokens.GetLogicalLine()
-			n := len(fields) - 1
-			nmod := 0
-
-			Dw := DSCW{
-				name:  fields[0], // 切り替え設定名
-				N:     n,
-				Nmod:  0,
-				stime: make([]int, 10),
-				etime: make([]int, 10),
-				mode:  make([]ControlSWType, 10),
-				//dcode: make([]rune, swmx),
+			fields := schtbEntryTokens(section)
+			if len(fields) == 0 {
+				continue
 			}
-
-			Dw.stime = make([]int, n)
-			Dw.etime = make([]int, n)
-			Dw.mode = make([]ControlSWType, n)
-			for i := 0; i < n; i++ {
-				fmt.Sscanf(fields[i+1], "%d-(%c)-%d", &Dw.stime[i], &code, &Dw.etime[i])
-				Dw.mode[i] = ControlSWType(code)
+			sw := DaySwitchSchedule{Name: fields[0]} // 切り替え設定名
+			for _, tok := range fields[1:] {
+				// 開始時分, 切替コード, 終了時分
+				var p DaySwitchPeriod
+				var c rune
+				if n, _ := fmt.Sscanf(tok, "%d-(%c)-%d", &p.Start, &c, &p.End); n >= 2 {
+					code = c
+				}
+				if code != 0 {
+					p.Mode = string(code)
+				}
+				sw.Periods = append(sw.Periods, p)
 			}
+			in.SwitchSchedules = append(in.SwitchSchedules, sw)
+		}
+	}
 
-			// モード数を調べる
+	return in
+}
+
+// buildSchtb は SCHTB の DTO から内部モデル(SCHDL.Seasn / Wkdy / Dsch / Dscw)を構築する。
+//
+// テキスト経路(Schtable)とプログラマティック経路が共有する唯一の構築処理。
+// ここで行うこと:
+//   - 月日 → 通日の変換(FNNday)
+//   - 曜日名 → WKDY.wday[8] のフラグ化
+//   - 切替コード文字列 → ControlSWType、および Nmod / dcode の集計
+//
+// **Val / Isw には触らない**(dto_sched.go の不変条件を参照)。
+//
+// C版との差異(いずれも実データ非到達・出力非依存):
+//
+//   - 旧 Go 実装は `-v` / `-s` / `-wkd` の要素数を `GetLogicalLine()` の長さから
+//     数えており、終端の `;` が1要素として混ざっていた。その結果
+//     `DSCH.N` / `DSCW.N` が C版より1大きく、末尾に `stime=etime=0` の
+//     ダミー時間帯ができていた。実行時 `schval` / `scwmode` は
+//     `stime <= ttmm && ttmm <= etime` で判定するため ttmm==0 でしか該当せず、
+//     ttmm は 30 以上(`Simc.Sttmm` 既定 = 計算時間間隔[分])しか取らないので
+//     出力には影響していなかった。C版に合わせて解消した。
+//   - 旧 Go 実装は `DSCW.Nmod` / `DSCW.dcode` を時間帯ループの**外**で1回しか
+//     更新しておらず、常に Nmod=1(dcode[0]=最後のコード)になっていた。
+//     C版どおり「重複を除いた出現順」に直した。ただし Nmod / dcode は
+//     **C版・Go版のどちらでも一度も読まれないデッドフィールド**である。
+func buildSchtb(in *SchtbInput, Schdl *SCHDL) {
+	// 季節設定
+	for _, s := range in.Seasons {
+		n := len(s.Periods)
+		Sn := SEASN{
+			name: s.Name, // 季節名
+			N:    n,
+			sday: make([]int, n),
+			eday: make([]int, n),
+		}
+		for i, p := range s.Periods {
+			Sn.sday[i] = FNNday(p.StartMonth, p.StartDay)
+			Sn.eday[i] = FNNday(p.EndMonth, p.EndDay)
+		}
+		Schdl.Seasn = append(Schdl.Seasn, Sn)
+	}
+
+	// 曜日設定
+	for _, w := range in.Weekdays {
+		Wk := WKDY{
+			name: w.Name, // 曜日名
+		}
+		// 対応する曜日のフラグを埋める
+		for _, d := range w.Days {
+			for j := 0; j < 8; j++ {
+				if d == DAYweek[j] {
+					Wk.wday[j] = true
+					break
+				}
+			}
+		}
+		Schdl.Wkdy = append(Schdl.Wkdy, Wk)
+	}
+
+	// 設定値スケジュール定義
+	for _, v := range in.ValueSchedules {
+		n := len(v.Periods)
+		Dh := DSCH{
+			name:  v.Name, // 設定値名
+			N:     n,
+			stime: make([]int, n),
+			etime: make([]int, n),
+			val:   make([]float64, n),
+		}
+		for i, p := range v.Periods {
+			Dh.stime[i] = p.Start
+			Dh.etime[i] = p.End
+			Dh.val[i] = p.Value
+		}
+		Schdl.Dsch = append(Schdl.Dsch, Dh)
+	}
+
+	// 切替設定スケジュール定義
+	for _, w := range in.SwitchSchedules {
+		n := len(w.Periods)
+		Dw := DSCW{
+			name:  w.Name, // 切り替え設定名
+			N:     n,
+			Nmod:  0,
+			stime: make([]int, n),
+			etime: make([]int, n),
+			mode:  make([]ControlSWType, n),
+		}
+		for i, p := range w.Periods {
+			Dw.stime[i] = p.Start
+			Dw.etime[i] = p.End
+
+			var code ControlSWType
+			for _, r := range p.Mode {
+				code = ControlSWType(r)
+				break
+			}
+			Dw.mode[i] = code
+
+			// モード数を調べる(重複を除いた出現順)
 			var j int
-			for j = 0; j < nmod; j++ {
+			for j = 0; j < Dw.Nmod; j++ {
 				if Dw.dcode[j] == code {
 					break
 				}
 			}
-
-			if j == nmod {
-				Dw.dcode[nmod] = code
-				nmod++
+			if j == Dw.Nmod && Dw.Nmod < len(Dw.dcode) {
+				Dw.dcode[Dw.Nmod] = code
+				Dw.Nmod++
 			}
-
-			Dw.Nmod = nmod
-
-			Schdl.Dscw = append(Schdl.Dscw, Dw)
 		}
+		Schdl.Dscw = append(Schdl.Dscw, Dw)
 	}
 }
 
@@ -240,13 +421,98 @@ func Schtable(schtba string, Schdl *SCHDL) {
 
 /*  季節、曜日によるスケジュ－ル表の組み合わせ    */
 
+// schnmEntryRe は SCHNM のエントリ `<1日スケジュール名>[:<季節名>][-<曜日設定名>]` を分解する。
+//
+//	TrsetC                  → dname=TrsetC
+//	TrsetH:Winter           → dname=TrsetH  sname=Winter
+//	ACSWLDwd:Summer-Weekday → dname=ACSWLDwd sname=Summer wname=Weekday
+//	ACSWLDwd:-Weekday       → dname=ACSWLDwd sname=""     wname=Weekday
+var schnmEntryRe = regexp.MustCompile(`^(\w+)(?::(\w*))?(?:-(\w+))?`)
+
 // SCHNMデータセットの読み取り
 // SCHNMデータセット = 季節、曜日によるスケジュ－ル表の組み合わせ
-// 入力文字列`schenma`を読み取って、[eeslism.SCHDL]に書き込む
+// 入力文字列`schnma`を読み取って、[eeslism.SCHDL]に書き込む
+//
+// 処理は次の2つに分割されている(doc/library_api_design.md 判断1)。
+//
+//	parseSchnm : SCHNM のトークン列 → *SchnmInput (DTO)
+//	buildSchnm : DTO → SCHDL.Sch / Scw(および Val / Isw の確保)
+//
+// `schnma` は入力ファイルそのものではなく、前処理 `Eespre` が行頭 `%sn` の論理行だけを
+// 集めた文字列(schnma.ewk 相当)である。
+//
+// buildSchnm は SCHTB(`Schdl.Seasn` / `Wkdy` / `Dsch` / `Dscw`)と
+// 曜日表(`daywk`)を名前解決・展開に使うため、**Schtable / Dayweek の後**でしか呼べない。
+// 引数 dsn はセクション名リテラルなので build には渡さない(規範)。
 func Schdata(schnma string, dsn string, daywk []int, Schdl *SCHDL) {
-	fi := strings.NewReader(schnma)
+	buildSchnm(parseSchnm(NewEeTokens(schnma)), daywk, Schdl)
+}
 
-	var err error
+// parseSchnm は SCHNM のトークン列を解釈して DTO を返す。
+//
+// 季節名・曜日設定名・1日スケジュール名はすべて**名前のまま**保持し、
+// 添字への解決は buildSchnm が行う(規範「セクション間参照は名前で持つ」)。
+func parseSchnm(section *EeTokens) *SchnmInput {
+	in := new(SchnmInput)
+
+	for section.IsEnd() == false {
+		s := section.GetToken()
+		if s == "*" {
+			break
+		}
+		if s == "\n" || s == ";" {
+			continue
+		}
+
+		// 定義の種類
+		var kind SchnmKind
+		switch s {
+		case "-v", "VL":
+			// 設定値名
+			kind = SchnmValue
+		case "-s", "SW":
+			// 切換設定名
+			kind = SchnmSwitch
+		default:
+			// C版 eschdata.c は `-v`/`VL` 以外を全て切替として扱うが、
+			// 旧 Go 実装と同じく打ち切る(誤記を黙って通さない)。
+			panic(s)
+		}
+
+		fields := schtbEntryTokens(section)
+		if len(fields) == 0 {
+			continue
+		}
+
+		def := AnnualScheduleDef{
+			Kind: kind,
+			Name: fields[0], // 設定値名 or 切替設定名
+		}
+		for _, tok := range fields[1:] {
+			var e AnnualScheduleEntry
+			if match := schnmEntryRe.FindStringSubmatch(tok); len(match) == 4 {
+				e.Day = match[1]     // 参照する1日の設定名     ex) TrsetC
+				e.Season = match[2]  // 季節設定名               ex) Summer
+				e.Weekday = match[3] // 曜日設定名               ex) Weekday
+			}
+			def.Entries = append(def.Entries, e)
+		}
+
+		in.Schedules = append(in.Schedules, def)
+	}
+
+	return in
+}
+
+// buildSchnm は SCHNM の DTO から年間スケジュール(SCHDL.Sch / Scw)を構築する。
+//
+// テキスト経路(Schdata)とプログラマティック経路が共有する唯一の構築処理。
+// ここで行うこと:
+//   - 季節名 → Schdl.Seasn の添字、曜日設定名 → Schdl.Wkdy の要素、
+//     1日スケジュール名 → Schdl.Dsch / Dscw の添字 の名前解決
+//   - 季節の期間(年末跨ぎを含む)と曜日設定による365日分の展開
+//   - **Val / Isw の確定サイズでの確保**(dto_sched.go の不変条件を参照)
+func buildSchnm(in *SchnmInput, daywk []int, Schdl *SCHDL) {
 	const dmax = 366
 
 	Seasn := Schdl.Seasn
@@ -254,101 +520,55 @@ func Schdata(schnma string, dsn string, daywk []int, Schdl *SCHDL) {
 	Dsch := Schdl.Dsch
 	Dscw := Schdl.Dscw
 
-	scanner := bufio.NewScanner(fi)
-	for scanner.Scan() {
-		line := scanner.Text()
-		if line == "*" {
-			break
-		}
-		fields := strings.Fields(line)
-
-		// 定義の種類
-		var dmod rune
-		if fields[0] == "-v" || fields[0] == "VL" {
-			// 設定値名
-			dmod = 'v'
-		} else if fields[0] == "-s" || fields[0] == "SW" {
-			// 切換設定名
-			dmod = 'w'
-		} else {
-			panic(fields[0])
-		}
-
+	for _, def := range in.Schedules {
 		// 年間スケジュールの初期化
 		S := SCH{
-			name: fields[1], // 設定値名 or 切替設定名
+			name: def.Name,
 		}
 		for d := range S.day {
 			S.day[d] = -1
 		}
 
-		// ';' まで繰り返す
-		for _, field := range fields[2:] {
-
-			if field == ";" {
-				break
-			}
-
-			var dname string
-			var sname string
-			var wname string
+		for _, entry := range def.Entries {
 			is := -1
 			var wkday *WKDY = nil
 			sc := -1
 			sw := -1
 
-			// 正規表現パターン
-			pattern := `^(\w+)(?::(\w*))?(?:-(\w+))?`
-			re := regexp.MustCompile(pattern)
-
-			// マッチする部分を取り出す
-			match := re.FindStringSubmatch(field)
-
-			// 3つの部分を取り出し
-			if len(match) >= 2 {
-				// ex) `TrsetC`
-				dname = match[1] // 参照する1日の設定名
-			}
-			if len(match) >= 3 {
-				// ex) `TrsetH:Winter`
-				sname = match[2] // 季節設定名 ex)Summer
-			}
-			if len(match) >= 4 {
-				// ex) `ACSWLDwd:Summer-Weekday`
-				// ex) `ACSWLDwd:-Weekday`
-				wname = match[3] // 曜日設定名 ex)Weekday
-			}
-
-			if sname != "" {
+			if entry.Season != "" {
 				// 季節設定の検索
-				is, err = idssn(sname, Seasn)
+				i, err := idssn(entry.Season, Seasn)
 				if err != nil {
 					panic(err)
 				}
+				is = i
 			}
-			if wname != "" {
+			if entry.Weekday != "" {
 				// 曜日設定の検索
-				iw, err := idwkd(wname, Wkdy)
+				iw, err := idwkd(entry.Weekday, Wkdy)
 				if err != nil {
 					panic(err)
 				}
 				wkday = &Wkdy[iw]
 			}
-			if dname != "" {
-				if dmod == 'v' {
+			if entry.Day != "" {
+				switch def.Kind {
+				case SchnmValue:
 					// 一日の設定値スケジュ－ルの検索
-					sc, err = iddsc(dname, Dsch)
+					i, err := iddsc(entry.Day, Dsch)
 					if err != nil {
 						panic(err)
 					}
-				} else if dmod == 'w' {
+					sc = i
+				case SchnmSwitch:
 					// 一日の切り替えスケジュ－ルの検索
-					sw, err = iddsw(string(dname), Dscw)
+					i, err := iddsw(entry.Day, Dscw)
 					if err != nil {
 						panic(err)
 					}
-				} else {
-					panic(dmod)
+					sw = i
+				default:
+					panic(def.Kind)
 				}
 			}
 
@@ -392,12 +612,13 @@ func Schdata(schnma string, dsn string, daywk []int, Schdl *SCHDL) {
 
 					// 曜日指定が無い or 指定曜日であることを確認
 					if wkday == nil || wkday.wday[daywk[d]] {
-						if dmod == 'v' {
+						switch def.Kind {
+						case SchnmValue:
 							S.day[d] = sc
-						} else if dmod == 'w' {
+						case SchnmSwitch:
 							S.day[d] = sw
-						} else {
-							panic(dmod)
+						default:
+							panic(def.Kind)
 						}
 					}
 				}
@@ -405,24 +626,35 @@ func Schdata(schnma string, dsn string, daywk []int, Schdl *SCHDL) {
 		}
 
 		// 年間スケジュールに追加
-		if dmod == 'v' {
+		switch def.Kind {
+		case SchnmValue:
 			Schdl.Sch = append(Schdl.Sch, S)
-		} else if dmod == 'w' {
+		case SchnmSwitch:
 			Schdl.Scw = append(Schdl.Scw, S)
-		} else {
-			panic(dmod)
+		default:
+			panic(def.Kind)
 		}
 	}
 
-	// Val, Isw の領域確保
-	Schdl.Val = make([]float64, len(Schdl.Sch))
-	Schdl.Isw = make([]ControlSWType, len(Schdl.Scw))
+	// Val, Isw の領域確保(ここが**最後の**確保。以後 Sch/Scw に append してはならない)
+	Schdl.allocValIsw()
 }
 
 /* ------------------------------------------------------------ */
 
 /*  季節、曜日によるスケジュ－ル表の組み合わせ名へのスケジュ－ル名の追加  */
 
+// Schname は SCHTB で定義された1日スケジュール(Dsch / Dscw)を、
+// 同名の「年間一定スケジュール」として Sch / Scw の**先頭に**追加する。
+//
+// トークンを一切読まないので DTO は要らない(doc/library_api_design.md
+// 「手を付けなくてよいもの(既にトークン非依存)」と同じ扱い)。
+// C版 Schname が schnma.ewk を開くのは配列サイズを数えるためだけで、
+// 内容は読んでいない。
+//
+// **呼び出し順序が意味を持つ**: Sch / Scw の添字は
+// 「Dsch 由来 → Dscw 由来 → SCHNM 由来」の順に決まるので、
+// Schtable の後・Schdata の前に1回だけ呼ぶこと(C版 eeinput_s.c と同じ)。
 func Schname(schdl *SCHDL) {
 	// 年間一定のスケジュールを追加
 	for i, sc := range schdl.Dsch {
@@ -449,6 +681,8 @@ func Schname(schdl *SCHDL) {
 	}
 
 	// Val, Isw の領域確保
-	schdl.Val = make([]float64, len(schdl.Sch))
-	schdl.Isw = make([]ControlSWType, len(schdl.Scw))
+	// (この時点のサイズは暫定。Schdata が SCHNM 由来のスケジュールを追加した後に
+	//  確定サイズで確保し直される。C版 eeinput_s.c は Schdata の後で1回だけ
+	//  確保しており、この暫定確保は無害な冗長処理)
+	schdl.allocValIsw()
 }

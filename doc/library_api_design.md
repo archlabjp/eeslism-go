@@ -230,6 +230,58 @@ EQPCAT/SYSCMP・CONTL・SYSPTH(第4〜6段)で追加したもの:
   `Qmax`(`=` の手前まで)になる。DTO 化すると reader が非破壊になるため、
   完全一致には「reader が消費したトークン」を戻り値に含める設計が要る。
 
+残セクション(第7段: GDAT/VCFILE・スケジュール系・日影幾何)で追加したもの:
+
+- **GDAT は入力モデルではなく `RunOptions`**。洗い出した結果、GDAT がモデル構造体に
+  書くのは `Tinit` の1つだけで、残りは全て `SIMCONTL`/`WDAT`/出力フラグだった。
+  `Tinit` も「壁体の物性でも室の属性でもなく、`RUN` 行に計算期間と並んで書かれ、
+  期間に応じて変えるもの」なので実行条件と判断した。
+- **入口が `GetSection()` でなくても分割の形は変わらない**。前処理(`Eespre`)が
+  セクション本文を別文字列へ切り出す場合でも `NewEeTokens(<その文字列>)` を渡せばよい。
+  判断すべきは「トークン列の出どころ」だけ。
+- **所有権のある実体スライスは build の最後で確定サイズ確保 + 静的検査で守る**。
+  `SCHDL.Val`/`Isw` のような要素アドレス共有は型で表現できないので、
+  ①確保を1メソッドに集約 ②`len==cap` を assert ③**パッケージ全ソースを正規表現で
+  走査して `append`/`make` の出現箇所を allowlist する**テスト、の3点セットが有効。
+- **`GetLogicalLine()` の戻り値には終端 `;` が含まれる**。要素を数えるときの落とし穴で、
+  SCHTB では `DSCH.N`/`DSCW.N` が C版より1大きくなっていた。
+- **キー解析の暗黙規則は `strncmp` だけではない**。SCHTB は全て `strcmp` だが、
+  前方一致の代わりに**「特定文字の有無による要素分類」**(`strchr(s,'-')`/`strchr(s,'(')`)
+  という別種の規則があった。`strncmp` 突合と同じ密度で洗う必要がある。
+  一方 `DATAIN.c` は `strcmp` 85件のみで `strncmp`/`strchr`/`strstr` ゼロ
+  ——「無かった」ことの確認も成果で、ファイル単位で先に判定すると突合コストが下がる。
+- **`fs.FS` 注入では読み込み後に必ずメモリ上の `io.RuneScanner` に載せる**。
+  `*os.File` を直接 `fmt.Fscanf` に渡すと、Go の `fmt` が `io.RuneScanner` 非実装の
+  Reader に対し呼び出しごとに使い捨てバッファを作って1バイト取りこぼす
+  (`-dtm 3600 -Ntime 24` が `3`/`600`/`2`/`4` に割れる)。`bytes.Reader`/`strings.Reader`
+  に統一すると C版 `fscanf` と一致し、FD も持たなくなる。
+- **「他セクションから値を引くキー」と「同じ値を直接書くキー」の併記は
+  build が正規順(間接→直接上書き)で解決する**。GDAT の `RepeatDays=`、
+  COORDNT の `-exs` vs `-WA`/`-WB` の2例。
+- **セクションを1つの DTO ファイルにまとめる判断基準**: 「同じ C ファイルに同居し」
+  「互いに名前で参照し合う」なら1ファイル(日影・幾何6セクション)。
+- **比較テストが「既定値と同じ値」を書いているケースは安全網にならない**。
+  `divid_test.txt` の `DE 100 MONT 1000` は `e79.go` の初期値と同一で、
+  DIVID の回帰を原理的に検出できない。基準値ケースは既定値と異なる値にすべき。
+- **DTO 化は「一度も実行されていない機能」を可視化する**。VCFILE は比較テスト0件で、
+  `esondat`/`esoint` が4箇所壊れたまま誰も気づいていなかった(下記)。
+  **セクションごとに「比較テストが通るか」を表に持つとよい**。
+
+#### VCFILE は現状まったく機能していない(未解決・別タスク)
+
+DTO 化の過程で判明。比較テストにも samples にも VCFILE を使う入力が1件も無いため
+誰も踏んでいなかった。原因は2つ:
+
+1. **Go の `fmt.Fscanf` は改行を空白として扱わない**("newlines in the input must
+   match newlines in the format")。C の `fscanf` は改行も空白なので、
+   **複数行にわたる `.es` ヘッダは1行目で読み取りが止まる**。
+2. **Go の `fmt` はスキャンセット `%[...]` を未実装**。`esondat` の `-t`(`%[^;]`)・
+   `-wdloc`、`esoint` の項目リスト(`%[^_]_%s %c %c`)が全く動かない
+   (`esoint` は `Ndata>0` だと空 id を添字参照して panic)。
+
+対処は `esondat`/`esoint`/`esdatgt` を `EeTokens` 相当の自前トークナイザに
+置き換えるのが筋。比較テストへの影響はゼロ。
+
 #### WALL の DTO 化で見つかった C 版との差異(修正済み)
 
 DTO 化そのものでは挙動を変えず、差異を洗い出したうえで別途修正した。
@@ -300,13 +352,27 @@ Go 版は警告を出す。Go 版の方が安全なので追随しない)。
 | 4. EQPCAT/SYSCMP | 完了(`dto_eqcat.go`/`dto_compnt.go`) |
 | 5. CONTL | 完了(`dto_contl.go` + `escntldat.go`/`mcvalv.go`) |
 | 6. SYSPTH | 完了(`dto_path.go` + `eepathdat.go`) |
-| **残セクション**(GDAT/SCHTB/SCHNM/WEEK/VCFILE/日影幾何) | 未 |
-| `Run(model)` 入口 | 未 |
+| 7-1. GDAT → `RunOptions` / VCFILE | 完了(`dto_gdat.go`/`dto_vcfile.go`) |
+| 7-2. SCHTB/SCHNM/WEEK | 完了(`dto_sched.go` + `eschdata.go`/`sched.go`) |
+| 7-3. 日影・幾何(DIVID/COORDNT/OBS/TREE/POLYGON/SHDSCHTB) | 完了(`dto_shadow.go` + `DATAIN.go`) |
+| `Run(model, opts)` 入口 | 未 |
 | `os.Exit`/`panic` のエラー化 | 未 |
 | 結果 DTO / フック | 未 |
 | ファイル I/O 抽象化 | 未(注入点3箇所 + `Eespre` の `.ewk` 書き出し) |
 
-**当初計画の13セクションは全て完了**(2026-08-01)。以降の残作業は「§残作業の見通し」参照。
+**全セクションの DTO 化が完了**(2026-08-01)。テキスト経路はすべて DTO を通る。
+以降の残作業は「§残作業の見通し」参照。
+
+### `Model` に束ねる入力 DTO(全23個)
+
+`ExsrfInput` `WallInput` `WindowInput` `SunbrkInput` `PCMInput` `RoomInput`
+`VentInput` `ResiInput` `ApplInput` `EqcatInput` `CompntInput` `ContlInput`
+`PathInput` `SchtbInput` `SchnmInput` `WeekInput` `DayweekTable` `VcfileInput`
+`DividInput` `CoordntInput` `ObsInput` `TreeInput` `PolygonInput` `ShdschtbInput`
+
+**GDAT だけは `RunOptions`**(実行条件)として別。`DividInput`(計算精度の指定)を
+`Model` に残すか `RunOptions` へ移すかは設計判断が1つ残っている
+(`Nlp`/`Nop` と一体で扱われるため要検討)。
 
 ## 残作業の見通し(SYSPTH 完了時点の所見)
 

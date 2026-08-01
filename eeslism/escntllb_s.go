@@ -19,7 +19,6 @@ package eeslism
 
 import (
 	"errors"
-	"strings"
 )
 
 /*  システム変数名、内部変数名、スケジュール名のポインター  */
@@ -45,19 +44,52 @@ func ctlvptr(s string, Simc *SIMCONTL, Compnt []*COMPNT, Mpath []*MPATH, Wd *WDA
 		vptr, vpath, err = kynameptr(s, Simc, Compnt, Mpath, Wd, Exsf)
 	}
 
-	//Errprint(1, "<ctlvptr>", s)
+	// C版 escntllb_s.c の末尾は `Errprint(err, "<ctlvptr>", s)`。
+	// 移植時にコメントアウトされていたため、名前解決に失敗しても
+	// `<kynameptr>` の1行しか出ず、C版の stdout と食い違っていた
+	// (radiant_floor.txt で C=5行 vs Go=2行)。C版に合わせる。
+	if err != nil {
+		Errprint(1, "<ctlvptr>", s)
+	}
+
 	return vptr, vpath, err
 }
 
 /* ----------------------------------------------------------------- */
 
 // システム経路名、要素名、システム変数名、内部変数名の分離
+//
+// C版 escntllb_s.c の strkey は次のように**2文字目から**走査する。
+//
+//	key[0] = ss; nk = 1;
+//	for (st = ss + 1; st < ss + i; st++)
+//	    if (*st == '_') { *st = '\0'; st++; key[nk] = st; nk++; }
+//
+// このため素朴な strings.Split(s, "_") とは2点で挙動が異なる。
+//
+//  1. **先頭の `_` は区切りにならない**。組込みシステム要素 `_CW` / `_OA` や
+//     `_OAKl` のような機器名を変数参照に書いたとき、Split では key[0] が
+//     空文字列になって機器名の照合に必ず失敗する(`_OA_xout` が解決できない)。
+//  2. 区切りを見つけた直後の1文字は判定をスキップする(`st++` が2回効く)ため、
+//     `a__b` は `a` と `_b` の2つになる(Split は3つ)。
+//
+// どちらも C版に合わせる。
 func strkey(s string) ([]string, int) {
 	if len(s) == 0 {
 		return nil, 0
 	}
 
-	key := strings.Split(s, "_")
+	key := make([]string, 0, 4)
+	start := 0
+	for i := 1; i < len(s); i++ {
+		if s[i] == '_' {
+			key = append(key, s[start:i])
+			start = i + 1
+			i++ // C版は区切りの次の文字を判定しない
+		}
+	}
+	key = append(key, s[start:])
+
 	return key, len(key)
 }
 

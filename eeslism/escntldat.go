@@ -485,7 +485,12 @@ func ctlrgtptr(s string, rgt *CTLTYP, Simc *SIMCONTL, Compnt []*COMPNT, Mpath []
 		}
 	}
 
-	//Errprint(err, "<ctlrgtptr>", s)
+	// C版 escntllb_s.c の末尾は `Errprint(err, "<ctlrgtptr>", s)`。
+	// ctlvptr と同じく移植時にコメントアウトされていたので C版に合わせる。
+	if err != nil {
+		Errprint(1, "<ctlrgtptr>", s)
+	}
+
 	return err
 }
 

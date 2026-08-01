@@ -638,8 +638,6 @@ func Eeinput(Ipath string, efl_path string, bdata, week, schtba, schnma string, 
 	//RRMP *rp;
 	//MADO *wp;
 	//sunblk *sb;
-	var smonth, sday, emonth, eday int
-
 	//sb = bp.SBLK;
 	//rp = bp.RMP;
 	//wp = rp.WD;
@@ -857,42 +855,8 @@ func Eeinput(Ipath string, efl_path string, bdata, week, schtba, schnma string, 
 
 		/*--落葉スケジュール読み込み--*/
 		case "SHDSCHTB":
-			// 落葉スケジュールの数を数える
 			section := tokens.GetSection()
-
-			*shadtb = make([]*SHADTB, 0)
-
-			for !section.IsEnd() {
-				line := new(EeTokens)
-				line.tokens = section.GetLogicalLine()
-				line.pos = 0
-
-				s = line.GetToken()
-				if s[0] == '*' {
-					break
-				}
-
-				shdp := new(SHADTB)
-				shdp.lpname = s
-				shdp.indatn = 0
-
-				for !line.IsEnd() {
-					s = line.GetToken()
-					if s == ";" {
-						break
-					}
-
-					_, err = fmt.Sscanf(s, "%d/%d-%f-%d/%d", &smonth, &sday, &shdp.shad[shdp.indatn], &emonth, &eday)
-					if err != nil {
-						panic(err)
-					}
-					shdp.ndays[shdp.indatn] = nennkann(smonth, sday)
-					shdp.ndaye[shdp.indatn] = nennkann(emonth, eday)
-					shdp.indatn = shdp.indatn + 1
-				}
-
-				*shadtb = append(*shadtb, shdp)
-			}
+			buildShdschtb(parseShdschtb(section), shadtb)
 
 		/*----------higuchi add-----------------end-*/
 
@@ -1072,4 +1036,88 @@ func Eeinput(Ipath string, efl_path string, bdata, week, schtba, schnma string, 
 	fmt.Printf("CONTL: %d\n", len(*Contl))
 
 	return Schdl, Flout
+}
+
+/*
+SHDSCHTB (落葉スケジュール) の読み込み
+
+	SHDSCHTB
+	    SouthTree  1/1-0.9-3/15  3/16-0.5-4/30  5/1-0.0-9/30 ;
+	*
+
+被受照面(LP)ごとに、日付範囲と日射遮蔽率の組を並べる。C 版は
+`eeinput_s.c` の switch の中に直接書かれているため、Go 版も同じ位置
+(このファイル)に parse/build を置く。型定義は dto_shadow.go。
+
+	parseShdschtb : SHDSCHTB セクションのトークン列 → ShdschtbInput
+	buildShdschtb : ShdschtbInput → []*SHADTB
+
+日付から通日への変換(`nennkann`)は buildShdschtb の担当。
+DTO は入力ファイルどおり月日のまま持つ(規範「単位はテキストのまま」)。
+*/
+func parseShdschtb(section *EeTokens) *ShdschtbInput {
+	in := new(ShdschtbInput)
+
+	for !section.IsEnd() {
+		line := new(EeTokens)
+		line.tokens = section.GetLogicalLine()
+		line.pos = 0
+
+		s := line.GetToken()
+		if s[0] == '*' {
+			break
+		}
+
+		shdp := ShadScheduleDef{LpName: s}
+
+		for !line.IsEnd() {
+			s = line.GetToken()
+			if s == ";" {
+				break
+			}
+
+			// `<mm>/<dd>-<遮蔽率>-<mm>/<dd>`
+			var smonth, sday, emonth, eday int
+			var shad float64
+			if _, err := fmt.Sscanf(s, "%d/%d-%f-%d/%d", &smonth, &sday, &shad, &emonth, &eday); err != nil {
+				panic(err)
+			}
+
+			shdp.Periods = append(shdp.Periods, ShadPeriod{
+				Start:       MonthDay{Month: smonth, Day: sday},
+				End:         MonthDay{Month: emonth, Day: eday},
+				ShadingRate: shad,
+			})
+		}
+
+		in.Schedules = append(in.Schedules, shdp)
+	}
+
+	return in
+}
+
+// buildShdschtb は SHDSCHTB の DTO から内部モデル `[]*SHADTB` を構築する。
+//
+// SHADTB の配列長は 12 なので、1つの被受照面に 13 個以上の期間を与えると
+// 配列外アクセスで panic する(C 版は同じ長さの配列に書き続けるため、
+// 検出されずにメモリを壊す)。
+func buildShdschtb(in *ShdschtbInput, shadtb *[]*SHADTB) {
+	*shadtb = make([]*SHADTB, 0)
+
+	for i := range in.Schedules {
+		sc := &in.Schedules[i]
+
+		shdp := new(SHADTB)
+		shdp.lpname = sc.LpName
+		shdp.indatn = 0
+
+		for _, p := range sc.Periods {
+			shdp.shad[shdp.indatn] = p.ShadingRate
+			shdp.ndays[shdp.indatn] = nennkann(p.Start.Month, p.Start.Day)
+			shdp.ndaye[shdp.indatn] = nennkann(p.End.Month, p.End.Day)
+			shdp.indatn = shdp.indatn + 1
+		}
+
+		*shadtb = append(*shadtb, shdp)
+	}
 }

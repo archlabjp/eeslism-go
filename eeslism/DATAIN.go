@@ -29,6 +29,71 @@ import (
 */
 
 /*
+DTO 層(日影・幾何グループ)
+
+DATAIN.c 系の読み込みは、次の2段に分割されている(doc/library_api_design.md 判断1)。
+
+	parseDivid    / buildDivid    : DIVID    → DividInput    → e79.go の DE / monten
+	parseCoordnt  / buildCoordnt  : COORDNT  → CoordntInput  → []*BBDP
+	parseObs      / buildObs      : OBS      → ObsInput      → []*OBS
+	parseTree     / buildTree     : TREE     → TreeInput     → []*TREE
+	parsePolygon  / buildPolygon  : POLYGON  → PolygonInput  → []*POLYGN
+
+C 版に対応する `HISASHI` / `BARUKO` / `SODEK` / `SCREEN` / `rmpdata` /
+`rectdata` / `cubdata` / `tridata` は、いずれも**トークンを読むだけ**の関数なので
+parse 側に属する。関数名は C 版との読み比べのために維持したまま、
+書き込み先を内部構造体(sunblk / RRMP / OBS)から DTO へ移してある。
+
+`SBLKInit` / `RRMPInit` / `MADOInit` / `bdpinit` / `treeinit` / `polyinit` /
+`obsinit` は既定値を持つ内部構造体を作る関数なので build 側に属する。
+
+型定義は dto_shadow.go を参照。
+*/
+
+// getPoint2D は `<x> <y>` の2トークンを読んで Point2D を返す。
+//
+// 複合リテラルの中で GetFloat() を並べても Go の評価順は左から右で定まるが、
+// 「トークンを読む順序」がロジックの本体なので、明示的に読んでから組み立てる。
+func getPoint2D(fi *EeTokens) *Point2D {
+	x := fi.GetFloat()
+	y := fi.GetFloat()
+	return &Point2D{X: x, Y: y}
+}
+
+// getPoint3D は `<x> <y> <z>` の3トークンを読んで Point3D を返す。
+func getPoint3D(fi *EeTokens) *Point3D {
+	x := fi.GetFloat()
+	y := fi.GetFloat()
+	z := fi.GetFloat()
+	return &Point3D{X: x, Y: y, Z: z}
+}
+
+// getSizeWH は `<W> <H>` の2トークンを読んで SizeWH を返す。
+func getSizeWH(fi *EeTokens) *SizeWH {
+	w := fi.GetFloat()
+	h := fi.GetFloat()
+	return &SizeWH{W: w, H: h}
+}
+
+// getColorRGB は `<r> <g> <b>` の3トークンを読んで ColorRGB を返す。
+func getColorRGB(fi *EeTokens) *ColorRGB {
+	r := fi.GetFloat()
+	g := fi.GetFloat()
+	b := fi.GetFloat()
+	return &ColorRGB{R: r, G: g, B: b}
+}
+
+// applyColorRGB は DTO の色指定を内部構造体の rgb 配列へ写す。
+// nil(`-rgb` 未指定)なら既定値 (dr, dg, db) を入れる。
+func applyColorRGB(rgb []float64, c *ColorRGB, dr, dg, db float64) {
+	if c != nil {
+		rgb[0], rgb[1], rgb[2] = c.R, c.G, c.B
+	} else {
+		rgb[0], rgb[1], rgb[2] = dr, dg, db
+	}
+}
+
+/*
 HISASHI (Awning Data Input)
 
 この関数は、庇（ひさし）の仕様データを入力ファイルから読み込み、
@@ -58,15 +123,15 @@ HISASHI (Awning Data Input)
 この関数は、建物の日射遮蔽計画をモデル化し、
 日射熱取得の抑制、冷房負荷の軽減、
 昼光利用の最適化、および日影計算を行うための重要なデータ入力機能を提供します。
-*/
-func HISASHI(fi *EeTokens, sb *sunblk) {
-	// 付設障害物名
-	sb.snbname = fi.GetToken()
 
-	// 色の初期値
-	sb.rgb[0] = 0.0
-	sb.rgb[1] = 0.2
-	sb.rgb[2] = 0.0
+# DTO 層
+
+字句解釈のみを行い、DTO(SunbreakDef)を埋める。色の初期値などの既定値適用は
+buildCoordnt の担当(doc/library_api_design.md 判断1)。
+*/
+func HISASHI(fi *EeTokens, sb *SunbreakDef) {
+	// 付設障害物名
+	sb.Name = fi.GetToken()
 
 	for !fi.IsEnd() {
 		NAME := fi.GetToken()
@@ -76,18 +141,16 @@ func HISASHI(fi *EeTokens, sb *sunblk) {
 
 		switch NAME {
 		case "-xy":
-			sb.x = fi.GetFloat()
-			sb.y = fi.GetFloat()
+			sb.Origin = getPoint2D(fi)
 		case "-DW":
-			sb.D = fi.GetFloat()
-			sb.W = fi.GetFloat()
+			D := fi.GetFloat()
+			W := fi.GetFloat()
+			sb.Size = &SunbreakSize{Depth: D, Width: W}
 		case "-a":
-			sb.WA = fi.GetFloat()
+			sb.Angle = Float64Ptr(fi.GetFloat())
 		case "-rgb":
 			// 色
-			sb.rgb[0] = fi.GetFloat()
-			sb.rgb[1] = fi.GetFloat()
-			sb.rgb[2] = fi.GetFloat()
+			sb.Color = getColorRGB(fi)
 		default:
 			fmt.Printf("ERROR parameter----HISASI: %s\n", NAME)
 
@@ -135,17 +198,9 @@ BARUKO (Balcony Data Input)
 日射熱取得の抑制、冷房負荷の軽減、
 昼光利用の最適化、および日影計算を行うための重要なデータ入力機能を提供します。
 */
-func BARUKO(fi *EeTokens, sb *sunblk) {
-	// 反射率の初期値
-	sb.ref = 0.0
-
-	// 色の初期値
-	sb.rgb[0] = 0.0
-	sb.rgb[1] = 0.2
-	sb.rgb[2] = 0.0
-
+func BARUKO(fi *EeTokens, sb *SunbreakDef) {
 	// 付設障害物名
-	sb.snbname = fi.GetToken()
+	sb.Name = fi.GetToken()
 
 	for fi.IsEnd() == false {
 		NAME := fi.GetToken()
@@ -155,21 +210,19 @@ func BARUKO(fi *EeTokens, sb *sunblk) {
 
 		switch NAME {
 		case "-xy":
-			sb.x = fi.GetFloat()
-			sb.y = fi.GetFloat()
+			sb.Origin = getPoint2D(fi)
 		case "-DHWh":
-			sb.D = fi.GetFloat()
-			sb.H = fi.GetFloat()
-			sb.W = fi.GetFloat()
-			sb.h = fi.GetFloat()
+			D := fi.GetFloat()
+			H := fi.GetFloat()
+			W := fi.GetFloat()
+			h := fi.GetFloat()
+			sb.Size = &SunbreakSize{Depth: D, Height: H, Width: W, FloorThickness: h}
 		case "-ref":
 			// 反射率
-			sb.ref = fi.GetFloat()
+			sb.Reflectance = Float64Ptr(fi.GetFloat())
 		case "-rgb":
 			// 色
-			sb.rgb[0] = fi.GetFloat()
-			sb.rgb[1] = fi.GetFloat()
-			sb.rgb[2] = fi.GetFloat()
+			sb.Color = getColorRGB(fi)
 		default:
 			fmt.Printf("ERROR parameter----WBARUKONI: %s\n", NAME)
 
@@ -211,14 +264,9 @@ SODEK (Side Wall Data Input)
 日射熱取得の抑制、冷房負荷の軽減、
 昼光利用の最適化、および日影計算を行うための重要なデータ入力機能を提供します。
 */
-func SODEK(fi *EeTokens, sb *sunblk) {
-	// 色の初期値
-	sb.rgb[0] = 0.0
-	sb.rgb[1] = 0.2
-	sb.rgb[2] = 0.0
-
+func SODEK(fi *EeTokens, sb *SunbreakDef) {
 	// 付設障害物名
-	sb.snbname = fi.GetToken()
+	sb.Name = fi.GetToken()
 
 	for !fi.IsEnd() {
 		NAME := fi.GetToken()
@@ -228,18 +276,16 @@ func SODEK(fi *EeTokens, sb *sunblk) {
 
 		switch NAME {
 		case "-xy":
-			sb.x = fi.GetFloat()
-			sb.y = fi.GetFloat()
+			sb.Origin = getPoint2D(fi)
 		case "-DH":
-			sb.D = fi.GetFloat()
-			sb.H = fi.GetFloat()
+			D := fi.GetFloat()
+			H := fi.GetFloat()
+			sb.Size = &SunbreakSize{Depth: D, Height: H}
 		case "-a":
-			sb.WA = fi.GetFloat()
+			sb.Angle = Float64Ptr(fi.GetFloat())
 		case "-rgb":
 			// 色
-			sb.rgb[0] = fi.GetFloat()
-			sb.rgb[1] = fi.GetFloat()
-			sb.rgb[2] = fi.GetFloat()
+			sb.Color = getColorRGB(fi)
 		default:
 			fmt.Printf("ERROR parameter----SODEKABE: %s\n", NAME)
 
@@ -281,12 +327,8 @@ SCREEN (Window Shade Data Input)
 日射熱取得の抑制、冷房負荷の軽減、
 昼光利用の最適化、および日影計算を行うための重要なデータ入力機能を提供します。
 */
-func SCREEN(fi *EeTokens, sb *sunblk) {
-	sb.rgb[0] = 0.0
-	sb.rgb[1] = 0.2
-	sb.rgb[2] = 0.0
-
-	sb.snbname = fi.GetToken()
+func SCREEN(fi *EeTokens, sb *SunbreakDef) {
+	sb.Name = fi.GetToken()
 
 	for !fi.IsEnd() {
 		NAME := fi.GetToken()
@@ -296,16 +338,14 @@ func SCREEN(fi *EeTokens, sb *sunblk) {
 
 		switch NAME {
 		case "-xy":
-			sb.x = fi.GetFloat()
-			sb.y = fi.GetFloat()
+			sb.Origin = getPoint2D(fi)
 		case "-DHW":
-			sb.D = fi.GetFloat()
-			sb.H = fi.GetFloat()
-			sb.W = fi.GetFloat()
+			D := fi.GetFloat()
+			H := fi.GetFloat()
+			W := fi.GetFloat()
+			sb.Size = &SunbreakSize{Depth: D, Height: H, Width: W}
 		case "-rgb":
-			sb.rgb[0] = fi.GetFloat()
-			sb.rgb[1] = fi.GetFloat()
-			sb.rgb[2] = fi.GetFloat()
+			sb.Color = getColorRGB(fi)
 		default:
 			fmt.Printf("ERROR paramater---MADOHIYOKE: %s\n", NAME)
 
@@ -343,14 +383,14 @@ rmpdata (Room Main Plane Data Input)
 熱負荷計算、エネルギー消費量予測、
 昼光利用の最適化、および快適性評価を行うための重要なデータ入力機能を提供します。
 */
-func rmpdata(fi *EeTokens) *RRMP {
-	rp := RRMPInit()
+func rmpdata(fi *EeTokens) *RmpDef {
+	rp := new(RmpDef)
 
 	// RMP名
-	rp.rmpname = fi.GetToken()
+	rp.Name = fi.GetToken()
 
 	// 壁名称
-	rp.wallname = fi.GetToken()
+	rp.WallName = fi.GetToken()
 
 	for !fi.IsEnd() {
 		NAME := fi.GetToken()
@@ -362,23 +402,19 @@ func rmpdata(fi *EeTokens) *RRMP {
 		switch NAME {
 		case "-xyb":
 			// 左下頂点座標
-			rp.xb0 = fi.GetFloat()
-			rp.yb0 = fi.GetFloat()
+			rp.Origin = getPoint2D(fi)
 		case "-WH":
 			// 巾、高さ
-			rp.Rw = fi.GetFloat()
-			rp.Rh = fi.GetFloat()
+			rp.Size = getSizeWH(fi)
 		case "-ref":
 			// 反射率
-			rp.ref = fi.GetFloat()
+			rp.Reflectance = Float64Ptr(fi.GetFloat())
 		case "-grpx":
 			// 前面地面の代表点までの距離
-			rp.grpx = fi.GetFloat()
+			rp.GroundDistance = Float64Ptr(fi.GetFloat())
 		case "-rgb":
 			// 色
-			rp.rgb[0] = fi.GetFloat()
-			rp.rgb[1] = fi.GetFloat()
-			rp.rgb[2] = fi.GetFloat()
+			rp.Color = getColorRGB(fi)
 		default:
 			fmt.Printf("ERROR parameter----RMP: %s\n", NAME)
 			os.Exit(1)
@@ -386,8 +422,12 @@ func rmpdata(fi *EeTokens) *RRMP {
 	}
 
 	// ex: `WD  window  -xyr 1.325 1.05 -WH 3.3 1.05`
-	rp.WD = make([]*MADO, 0)
-
+	//
+	// NOTE: `pos` はループの外で一度だけ取っているため、WD 行を読んだ後に
+	// 次の RMP 行が来ると「最初の WD 行」まで巻き戻ってしまう。
+	// C 版(`ftell` をループ内で取り、WD 以外は即エラー終了)とは別の形で
+	// 壊れるが、どちらも WD と複数 RMP の併用では動かない。実データに
+	// WD 行が1件も無いため、移植時の挙動をそのまま維持している。
 	pos := fi.GetPos()
 
 	for !fi.IsEnd() {
@@ -403,9 +443,9 @@ func rmpdata(fi *EeTokens) *RRMP {
 		NAME := line.GetToken()
 
 		if NAME == "WD" {
-			wp := MADOInit()
+			wp := new(RmpWindowDef)
 
-			wp.winname = line.GetToken()
+			wp.Name = line.GetToken()
 
 			for !line.IsEnd() {
 				NAME := line.GetToken()
@@ -416,30 +456,26 @@ func rmpdata(fi *EeTokens) *RRMP {
 				switch NAME {
 				case "-xyr":
 					// 左下頂点座標
-					wp.xr = line.GetFloat()
-					wp.yr = line.GetFloat()
+					wp.Origin = getPoint2D(line)
 				case "-WH":
 					// 巾、高さ
-					wp.Ww = line.GetFloat()
-					wp.Wh = line.GetFloat()
+					wp.Size = getSizeWH(line)
 				case "-ref":
 					// 反射率
-					wp.ref = line.GetFloat()
+					wp.Reflectance = Float64Ptr(line.GetFloat())
 				case "-grpx":
 					// 前面地面の代表点までの距離
-					wp.grpx = line.GetFloat()
+					wp.GroundDistance = Float64Ptr(line.GetFloat())
 				case "-rgb":
 					// 色
-					wp.rgb[0] = line.GetFloat()
-					wp.rgb[1] = line.GetFloat()
-					wp.rgb[2] = line.GetFloat()
+					wp.Color = getColorRGB(line)
 				default:
 					fmt.Printf("ERROR parameter----WD: %s\n", NAME)
 					os.Exit(1)
 				}
 			}
 
-			rp.WD = append(rp.WD, wp)
+			rp.Windows = append(rp.Windows, *wp)
 		} else if NAME == "RMP" {
 			fi.RestorePos(pos)
 			break
@@ -520,15 +556,9 @@ rectdata (Rectangular Obstacle Data Input)
 日射熱取得の抑制、冷房負荷の軽減、
 昼光利用の最適化、および日影計算を行うための重要なデータ入力機能を提供します。
 */
-func rectdata(fi *EeTokens, obs *OBS) {
-	obs.ref[0] = 0.0
-
-	obs.rgb[0] = 0.7
-	obs.rgb[1] = 0.7
-	obs.rgb[2] = 0.7
-
+func rectdata(fi *EeTokens, obs *ObsDef) {
 	// 名前
-	obs.obsname = fi.GetToken()
+	obs.Name = fi.GetToken()
 
 	for !fi.IsEnd() {
 		NAME := fi.GetToken()
@@ -539,25 +569,23 @@ func rectdata(fi *EeTokens, obs *OBS) {
 		switch NAME {
 		case "-xyz":
 			// 左下頂点座標
-			obs.x = fi.GetFloat()
-			obs.y = fi.GetFloat()
-			obs.z = fi.GetFloat()
+			obs.Origin = getPoint3D(fi)
 		case "-WH":
 			// 巾、高さ
-			obs.W = fi.GetFloat()
-			obs.H = fi.GetFloat()
+			W := fi.GetFloat()
+			H := fi.GetFloat()
+			obs.Size = &ObsSize{Width: W, Height: H}
 		case "-WaWb":
 			// 方位角、傾斜角
-			obs.Wa = fi.GetFloat()
-			obs.Wb = fi.GetFloat()
+			Wa := fi.GetFloat()
+			Wb := fi.GetFloat()
+			obs.Orientation = &ObsOrientation{Azimuth: Wa, Tilt: Wb}
 		case "-ref":
 			// 反射率
-			obs.ref[0] = fi.GetFloat()
+			obs.Reflectance = Float64Ptr(fi.GetFloat())
 		case "-rgb":
 			// 色
-			obs.rgb[0] = fi.GetFloat()
-			obs.rgb[1] = fi.GetFloat()
-			obs.rgb[2] = fi.GetFloat()
+			obs.Color = getColorRGB(fi)
 		default:
 			fmt.Printf("ERROR parameter----OBS.rect: %s\n", NAME)
 			os.Exit(1)
@@ -600,17 +628,9 @@ cubdata (Cubic Obstacle Data Input)
 日射熱取得の抑制、冷房負荷の軽減、
 昼光利用の最適化、および日影計算を行うための重要なデータ入力機能を提供します。
 */
-func cubdata(fi *EeTokens, obs *OBS) {
-	for i := 0; i < 3; i++ {
-		obs.ref[i] = 0.0
-	}
-
-	obs.rgb[0] = 0.7
-	obs.rgb[1] = 0.7
-	obs.rgb[2] = 0.7
-
+func cubdata(fi *EeTokens, obs *ObsDef) {
 	// 名前
-	obs.obsname = fi.GetToken()
+	obs.Name = fi.GetToken()
 
 	for fi.IsEnd() == false {
 		NAME := fi.GetToken()
@@ -621,34 +641,31 @@ func cubdata(fi *EeTokens, obs *OBS) {
 		switch NAME {
 		case "-xyz":
 			// 左下頂点座標
-			obs.x = fi.GetFloat()
-			obs.y = fi.GetFloat()
-			obs.z = fi.GetFloat()
+			obs.Origin = getPoint3D(fi)
 		case "-WDH":
 			// 巾、奥行き、高さ
-			obs.W = fi.GetFloat()
-			obs.D = fi.GetFloat()
-			obs.H = fi.GetFloat()
+			W := fi.GetFloat()
+			D := fi.GetFloat()
+			H := fi.GetFloat()
+			obs.Size = &ObsSize{Width: W, Depth: D, Height: H}
 		case "-Wa":
 			// 方位角
-			obs.Wa = fi.GetFloat()
+			obs.Orientation = &ObsOrientation{Azimuth: fi.GetFloat()}
 		case "-ref0":
 			// 反射率
-			obs.ref[0] = fi.GetFloat()
+			obs.FaceReflectance0 = Float64Ptr(fi.GetFloat())
 		case "-ref1":
 			// 反射率
-			obs.ref[1] = fi.GetFloat()
+			obs.FaceReflectance1 = Float64Ptr(fi.GetFloat())
 		case "-ref2":
 			// 反射率
-			obs.ref[2] = fi.GetFloat()
+			obs.FaceReflectance2 = Float64Ptr(fi.GetFloat())
 		case "-ref3":
 			// 反射率
-			obs.ref[3] = fi.GetFloat()
+			obs.FaceReflectance3 = Float64Ptr(fi.GetFloat())
 		case "-rgb":
 			// 色
-			obs.rgb[0] = fi.GetFloat()
-			obs.rgb[1] = fi.GetFloat()
-			obs.rgb[2] = fi.GetFloat()
+			obs.Color = getColorRGB(fi)
 		default:
 			fmt.Printf("ERROR parameter----OBS.cube: %s\n", NAME)
 			os.Exit(1)
@@ -690,15 +707,9 @@ tridata (Triangular Obstacle Data Input)
 日射熱取得の抑制、冷房負荷の軽減、
 昼光利用の最適化、および日影計算を行うための重要なデータ入力機能を提供します。
 */
-func tridata(fi *EeTokens, obs *OBS) {
-	obs.ref[0] = 0.0
-
-	obs.rgb[0] = 0.7
-	obs.rgb[1] = 0.7
-	obs.rgb[2] = 0.7
-
+func tridata(fi *EeTokens, obs *ObsDef) {
 	// 名前
-	obs.obsname = fi.GetToken()
+	obs.Name = fi.GetToken()
 
 	for !fi.IsEnd() {
 		NAME := fi.GetToken()
@@ -709,25 +720,23 @@ func tridata(fi *EeTokens, obs *OBS) {
 		switch NAME {
 		case "-xyz":
 			// 左下頂点座標
-			obs.x = fi.GetFloat()
-			obs.y = fi.GetFloat()
-			obs.z = fi.GetFloat()
+			obs.Origin = getPoint3D(fi)
 		case "-WH":
 			// 巾、高さ
-			obs.W = fi.GetFloat()
-			obs.H = fi.GetFloat()
+			W := fi.GetFloat()
+			H := fi.GetFloat()
+			obs.Size = &ObsSize{Width: W, Height: H}
 		case "-WaWb":
 			// 方位角、傾斜角
-			obs.Wa = fi.GetFloat()
-			obs.Wb = fi.GetFloat()
+			Wa := fi.GetFloat()
+			Wb := fi.GetFloat()
+			obs.Orientation = &ObsOrientation{Azimuth: Wa, Tilt: Wb}
 		case "-ref":
 			// 反射率
-			obs.ref[0] = fi.GetFloat()
+			obs.Reflectance = Float64Ptr(fi.GetFloat())
 		case "-rgb":
 			// 色
-			obs.rgb[0] = fi.GetFloat()
-			obs.rgb[1] = fi.GetFloat()
-			obs.rgb[2] = fi.GetFloat()
+			obs.Color = getColorRGB(fi)
 		default:
 			fmt.Printf("ERROR parameter----OBS.triangle: %s\n", NAME)
 			os.Exit(1)
@@ -761,12 +770,28 @@ dividdata (Division Data Input)
 
 この関数は、建物のエネルギーシミュレーションの精度と計算効率を制御し、
 より信頼性の高いシミュレーション結果を得るための重要なデータ入力機能を提供します。
+
+# DTO 層
+
+	parseDivid : DIVID セクションのトークン列 → DividInput
+	buildDivid : DividInput → e79.go の DE / monten
 */
 func dividdata(fi *EeTokens, monten *int, DE *float64) {
+	buildDivid(parseDivid(fi), monten, DE)
+}
+
+// parseDivid は DIVID セクションのトークン列を解釈して DTO を返す。
+//
+// 数値の解釈に失敗した場合、C 版の `fscanf` は変数を書き換えないが、
+// Go 版は移植時から `strconv` の戻り値(0)をそのまま代入している。
+// この挙動は変えずに DTO へ写す(0 が入った状態で警告を出す)。
+func parseDivid(section *EeTokens) *DividInput {
+	in := new(DividInput)
+
 	var NAME string
 
-	for !fi.IsEnd() {
-		NAME = fi.GetToken()
+	for !section.IsEnd() {
+		NAME = section.GetToken()
 		if NAME[0] == ';' {
 			break
 		}
@@ -774,25 +799,40 @@ func dividdata(fi *EeTokens, monten *int, DE *float64) {
 		switch NAME {
 		case "DE":
 			// DE: 壁の分割[mm]
-			var err error
-			s := fi.GetToken()
-			*DE, err = strconv.ParseFloat(s, 64)
+			s := section.GetToken()
+			de, err := strconv.ParseFloat(s, 64)
 			if err != nil {
 				fmt.Printf("ERROR parameter----DIVID: %s\n", NAME)
 			}
+			in.WallDivision = &de
 		case "MONT":
 			// monte: モンテカルロ法の計算回数
-			var err error
-			s := fi.GetToken()
-			*monten, err = strconv.Atoi(s)
+			s := section.GetToken()
+			mont, err := strconv.Atoi(s)
 			if err != nil {
 				fmt.Printf("ERROR parameter----DIVID: %s\n", NAME)
 			}
+			in.MonteCarloRays = &mont
 		default:
 			fmt.Printf("ERROR parameter----DIVID: %s\n", NAME)
 
 			os.Exit(1)
 		}
+	}
+
+	return in
+}
+
+// buildDivid は DIVID の DTO を Entry() のローカル変数へ反映する。
+//
+// 書かれていない項目には触らない(Entry() 側の初期値 DE=100.0 / monten=1000 が
+// そのまま残る)。
+func buildDivid(in *DividInput, monten *int, DE *float64) {
+	if in.WallDivision != nil {
+		*DE = *in.WallDivision
+	}
+	if in.MonteCarloRays != nil {
+		*monten = *in.MonteCarloRays
 	}
 }
 
@@ -829,15 +869,25 @@ treedata (Tree Data Input)
 昼光利用の最適化、および日影計算を行うための重要なデータ入力機能を提供します。
 */
 func treedata(fi *EeTokens, tree *[]*TREE) {
-	var tred *TREE
+	buildTree(parseTree(fi), tree)
+}
 
-	*tree = make([]*TREE, 0)
+// parseTree は TREE セクションのトークン列を解釈して DTO を返す。
+//
+// 樹木の形状タイプ(`treeA`)は「どのキー集合を読むか」を決める字句状態なので、
+// 検証は parse の責務(規範「carry-open の第2分類」と同じ理由)。
+//
+// なお `-WH4` は C 版(`DATAIN.c`)には無く Go 版だけが受け付ける別名。
+// 書式仕様も実データも `-W4` しか使っていないが、受理する入力を狭めても
+// 得るものが無いため移植時のまま残している。
+func parseTree(section *EeTokens) *TreeInput {
+	in := new(TreeInput)
 
-	for !fi.IsEnd() {
-		tred = treeinit()
+	for !section.IsEnd() {
+		var tred TreeDef
 
 		line := new(EeTokens)
-		line.tokens = fi.GetLogicalLine()
+		line.tokens = section.GetLogicalLine()
 		line.pos = 0
 
 		var NAME string
@@ -847,12 +897,12 @@ func treedata(fi *EeTokens, tree *[]*TREE) {
 		}
 
 		// 樹木の形
-		tred.treetype = NAME
+		tred.Type = NAME
 
 		// 名前
-		tred.treename = line.GetToken()
+		tred.Name = line.GetToken()
 
-		if tred.treetype == "treeA" {
+		if tred.Type == TreeTypeA {
 			for !line.IsEnd() {
 				NAME = line.GetToken()
 				if NAME[0] == ';' {
@@ -862,32 +912,65 @@ func treedata(fi *EeTokens, tree *[]*TREE) {
 				switch NAME {
 				case "-xyz":
 					// 幹部下面の中心座標
-					tred.x = line.GetFloat()
-					tred.y = line.GetFloat()
-					tred.z = line.GetFloat()
+					tred.Origin = getPoint3D(line)
 				case "-WH1":
 					// 幹太さ、幹高さ
-					tred.W1 = line.GetFloat()
-					tred.H1 = line.GetFloat()
+					tred.Trunk = getSizeWH(line)
 				case "-WH2":
 					// 葉部下面巾、葉部下側高さ
-					tred.W2 = line.GetFloat()
-					tred.H2 = line.GetFloat()
+					tred.CanopyLower = getSizeWH(line)
 				case "-WH3":
 					// 葉部中央巾、葉部上側高さ
-					tred.W3 = line.GetFloat()
-					tred.H3 = line.GetFloat()
+					tred.CanopyUpper = getSizeWH(line)
 				case "-WH4", "-W4":
 					// 葉部上面巾
-					tred.W4 = line.GetFloat()
+					tred.CanopyTopWidth = Float64Ptr(line.GetFloat())
 				default:
-					fmt.Printf("ERROR parameter----TREE: %s %s\n", tred.treename, NAME)
+					fmt.Printf("ERROR parameter----TREE: %s %s\n", tred.Name, NAME)
 					os.Exit(1)
 				}
 			}
 		} else {
-			fmt.Printf("ERROR parameter----TREE: %s\n", tred.treetype)
+			fmt.Printf("ERROR parameter----TREE: %s\n", tred.Type)
 			os.Exit(1)
+		}
+
+		in.Trees = append(in.Trees, tred)
+	}
+
+	return in
+}
+
+// buildTree は TREE の DTO から内部モデル `[]*TREE` を構築する。
+func buildTree(in *TreeInput, tree *[]*TREE) {
+	*tree = make([]*TREE, 0)
+
+	for i := range in.Trees {
+		d := &in.Trees[i]
+
+		tred := treeinit()
+		tred.treetype = d.Type
+		tred.treename = d.Name
+
+		if d.Origin != nil {
+			tred.x = d.Origin.X
+			tred.y = d.Origin.Y
+			tred.z = d.Origin.Z
+		}
+		if d.Trunk != nil {
+			tred.W1 = d.Trunk.W
+			tred.H1 = d.Trunk.H
+		}
+		if d.CanopyLower != nil {
+			tred.W2 = d.CanopyLower.W
+			tred.H2 = d.CanopyLower.H
+		}
+		if d.CanopyUpper != nil {
+			tred.W3 = d.CanopyUpper.W
+			tred.H3 = d.CanopyUpper.H
+		}
+		if d.CanopyTopWidth != nil {
+			tred.W4 = *d.CanopyTopWidth
 		}
 
 		*tree = append(*tree, tred)
@@ -966,16 +1049,26 @@ polydata (Polygon Data Input)
 昼光利用の最適化、および日影計算を行うための重要なデータ入力機能を提供します。
 */
 func polydata(fi *EeTokens, poly *[]*POLYGN) {
+	buildPolygon(parsePolygon(fi), poly)
+}
+
+// parsePolygon は POLYGON セクションのトークン列を解釈して DTO を返す。
+//
+// 頂点数 `<polyd>` は「`-xyz` で座標を何組読むか」を決める字句状態なので
+// parse が消費する。DTO 側では頂点数を別フィールドに持たず
+// `PolygonDef.Vertices` の長さで表すため、`-xyz` が書かれていない場合でも
+// 宣言された数だけゼロ座標を並べておく(C 版が polyd 個の領域を確保し
+// 未初期化のまま使うのと、Go 版が `make([]XYZ, polyd)` するのに対応)。
+func parsePolygon(section *EeTokens) *PolygonInput {
+	in := new(PolygonInput)
+
 	var i int
-	var Npoly int
 
-	*poly = make([]*POLYGN, Npoly)
-
-	for !fi.IsEnd() {
-		polyp := polyinit()
+	for !section.IsEnd() {
+		var polyp PolygonDef
 
 		line := new(EeTokens)
-		line.tokens = fi.GetLogicalLine()
+		line.tokens = section.GetLogicalLine()
 		line.pos = 0
 
 		var NAME string
@@ -984,31 +1077,23 @@ func polydata(fi *EeTokens, poly *[]*POLYGN) {
 			break
 		}
 
-		// 前面地面の代表点までの距離の初期値
-		polyp.grpx = 1.0
-
-		// 色の初期値
-		polyp.rgb[0] = 0.9
-		polyp.rgb[1] = 0.9
-		polyp.rgb[2] = 0.9
-
 		// ポリゴン種類
-		polyp.polyknd = NAME
+		polyp.Kind = NAME
 
-		if polyp.polyknd != "RMP" && polyp.polyknd != "OBS" {
-			fmt.Printf("ERROR parameter----POLYGON: %s  <RMP> or <OBS> \n", polyp.polyknd)
+		if polyp.Kind != PolygonKindRmp && polyp.Kind != PolygonKindObs {
+			fmt.Printf("ERROR parameter----POLYGON: %s  <RMP> or <OBS> \n", polyp.Kind)
 			os.Exit(1)
 		}
 
 		// 頂点数
-		polyp.polyd = line.GetInt()
-		polyp.P = make([]XYZ, polyp.polyd)
+		polyd := line.GetInt()
+		polyp.Vertices = make([]Point3D, polyd)
 
 		// 名前
-		polyp.polyname = line.GetToken()
+		polyp.Name = line.GetToken()
 
 		// 壁名
-		polyp.wallname = line.GetToken()
+		polyp.WallName = line.GetToken()
 
 		for !line.IsEnd() {
 			NAME = line.GetToken()
@@ -1019,31 +1104,71 @@ func polydata(fi *EeTokens, poly *[]*POLYGN) {
 			switch NAME {
 			case "-xyz":
 				// 頂点座標
-				for i = 0; i < polyp.polyd; i++ {
-					polyp.P[i].X = line.GetFloat()
-					polyp.P[i].Y = line.GetFloat()
-					polyp.P[i].Z = line.GetFloat()
+				for i = 0; i < polyd; i++ {
+					polyp.Vertices[i] = *getPoint3D(line)
 				}
 
 			case "-rgb":
 				// 色
-				polyp.rgb[0] = line.GetFloat()
-				polyp.rgb[1] = line.GetFloat()
-				polyp.rgb[2] = line.GetFloat()
+				polyp.Color = getColorRGB(line)
 			case "-ref":
 				// 反射率
-				polyp.ref = line.GetFloat()
+				polyp.Reflectance = Float64Ptr(line.GetFloat())
 			case "-refg":
 				// 前面地面の反射率
-				polyp.refg = line.GetFloat()
+				polyp.GroundReflectance = Float64Ptr(line.GetFloat())
 			case "-grpx":
 				// 前面地面の代表点までの距離
-				polyp.grpx = line.GetFloat()
+				polyp.GroundDistance = Float64Ptr(line.GetFloat())
 			default:
 				fmt.Printf("ERROR parameter----POLYGON: %s\n", NAME)
 				os.Exit(1)
 			}
 		}
+
+		in.Polygons = append(in.Polygons, polyp)
+	}
+
+	return in
+}
+
+// buildPolygon は POLYGON の DTO から内部モデル `[]*POLYGN` を構築する。
+func buildPolygon(in *PolygonInput, poly *[]*POLYGN) {
+	*poly = make([]*POLYGN, 0)
+
+	for i := range in.Polygons {
+		d := &in.Polygons[i]
+
+		polyp := polyinit()
+
+		// ポリゴン種類・名前・壁名
+		polyp.polyknd = d.Kind
+		polyp.polyname = d.Name
+		polyp.wallname = d.WallName
+
+		// 頂点
+		polyp.polyd = len(d.Vertices)
+		polyp.P = make([]XYZ, polyp.polyd)
+		for j, p := range d.Vertices {
+			polyp.P[j] = XYZ{X: p.X, Y: p.Y, Z: p.Z}
+		}
+
+		// 反射率・前面地面の反射率(既定値 0.0 は polyinit が入れている)
+		if d.Reflectance != nil {
+			polyp.ref = *d.Reflectance
+		}
+		if d.GroundReflectance != nil {
+			polyp.refg = *d.GroundReflectance
+		}
+
+		// 前面地面の代表点までの距離の初期値
+		polyp.grpx = 1.0
+		if d.GroundDistance != nil {
+			polyp.grpx = *d.GroundDistance
+		}
+
+		// 色の初期値
+		applyColorRGB(polyp.rgb[:], d.Color, 0.9, 0.9, 0.9)
 
 		*poly = append(*poly, polyp)
 	}
@@ -1133,15 +1258,25 @@ bdpdata (Building Data Point Data Input)
 昼光利用の最適化、および日影計算を行うための重要なデータ入力機能を提供します。
 */
 func bdpdata(fi *EeTokens, bp *[]*BBDP, Exsf *EXSFS) {
+	buildCoordnt(parseCoordnt(fi), bp, Exsf)
+}
 
-	var sb *sunblk
+// parseCoordnt は COORDNT セクション(の BDP ブロック)のトークン列を解釈して
+// DTO を返す。
+//
+// テキスト経路では BDP ブロックが行頭 `*` で閉じる2階層構造のため、
+// `Eeinput` が BDP ブロック単位で `GetSection()` してこの関数を呼ぶ。
+// したがって戻り値の `Bdps` は通常1件だが、DTO の形としては
+// COORDNT セクション全体(複数 BDP)を表せるようにしてある。
+func parseCoordnt(section *EeTokens) *CoordntInput {
+	in := new(CoordntInput)
 
 	// BDPデータの読み込み
-	for !fi.IsEnd() {
-		bbdp := bdpinit()
+	for !section.IsEnd() {
+		var bbdp BdpDef
 
 		var NAME string
-		NAME = fi.GetToken()
+		NAME = section.GetToken()
 		if NAME[0] == '*' {
 			break
 		}
@@ -1151,65 +1286,39 @@ func bdpdata(fi *EeTokens, bp *[]*BBDP, Exsf *EXSFS) {
 			os.Exit(1)
 		}
 
-		bbdp.bdpname = fi.GetToken()
+		bbdp.Name = section.GetToken()
 
-		for !fi.IsEnd() {
-			NAME = fi.GetToken()
+		for !section.IsEnd() {
+			NAME = section.GetToken()
 			if NAME[0] == ';' {
-				fi.SkipToEndOfLine()
+				section.SkipToEndOfLine()
 				break
 			}
 
 			switch NAME {
 			case "-xyz":
-				bbdp.x0 = fi.GetFloat()
-				bbdp.y0 = fi.GetFloat()
-				bbdp.z0 = fi.GetFloat()
+				bbdp.Origin = getPoint3D(section)
 			case "-WA":
-				bbdp.Wa = fi.GetFloat()
+				bbdp.Azimuth = Float64Ptr(section.GetFloat())
 			case "-WB":
-				bbdp.Wb = fi.GetFloat()
+				bbdp.Tilt = Float64Ptr(section.GetFloat())
 			case "-WH":
-				bbdp.exw = fi.GetFloat()
-				bbdp.exh = fi.GetFloat()
+				exw := section.GetFloat()
+				exh := section.GetFloat()
+				bbdp.Size = &SizeWH{W: exw, H: exh}
 			case "-exs":
 				// Satoh修正（2018/1/23）
-				bbdp.exsfname = fi.GetToken()
-
-				//外表面の検索して、Wa,Wbを設定
-				id := false
-				for _, Exs := range Exsf.Exs {
-					if bbdp.exsfname == Exs.Name {
-						bbdp.Wa = Exs.Wa
-						bbdp.Wb = Exs.Wb
-						id = true
-						break
-					}
-				}
-				if id == false {
-					fmt.Printf("BDP<%s> %s is not found in EXSRF\n", bbdp.bdpname, bbdp.exsfname)
-				}
+				// 外表面の検索(Wa,Wbの設定)は名前解決なので buildCoordnt の担当。
+				bbdp.ExsfName = section.GetToken()
 			default:
 				fmt.Printf("ERROR parameter----BDP %s\n", NAME)
 				os.Exit(1)
 			}
 		}
 
-		// SBLKの個数を数えてメモリを確保
-		bbdp.SBLK = make([]*sunblk, 0)
-
-		// RMPのメモリを確保
-		bbdp.RMP = make([]*RRMP, 0)
-
-		// if rp != nil {
-		// 	wp = rp.WD
-		// }
-
 		// SBLK, RMPの読み込み
-		for !fi.IsEnd() {
-			//bbdp = (*bp)[i]
-
-			NAME = fi.GetToken()
+		for !section.IsEnd() {
+			NAME = section.GetToken()
 			if NAME[0] == '*' {
 				break
 			}
@@ -1218,44 +1327,214 @@ func bdpdata(fi *EeTokens, bp *[]*BBDP, Exsf *EXSFS) {
 			case "SBLK":
 				// 日よけ
 				// `SBLK <sbfname> <snbname> -xy <x> <y> -DW <D> <W> -a <WA> -rgb <r> <g> <b> ;`
-				sb = SBLKInit()
-				sb.ref = 0.0
-				sb.sbfname = fi.GetToken()
+				var sb SunbreakDef
+				sb.Type = section.GetToken()
 
 				// 日よけの種類に応じた読み取り処理
-				switch sb.sbfname {
-				case "HISASI":
-					HISASHI(fi, sb)
-				case "BARUKONI":
-					BARUKO(fi, sb)
-				case "SODEKABE":
-					SODEK(fi, sb)
-				case "MADOHIYOKE":
-					SCREEN(fi, sb)
+				switch sb.Type {
+				case SunbreakHisasi:
+					HISASHI(section, &sb)
+				case SunbreakBarukoni:
+					BARUKO(section, &sb)
+				case SunbreakSodekabe:
+					SODEK(section, &sb)
+				case SunbreakMadohiyoke:
+					SCREEN(section, &sb)
 				default:
-					fmt.Printf("ERROR----\nhiyoke no syurui <HISASI> or <BARUKONI> or <SODEKABE> or <MADOHIYOKE> : %s \n", sb.sbfname)
+					fmt.Printf("ERROR----\nhiyoke no syurui <HISASI> or <BARUKONI> or <SODEKABE> or <MADOHIYOKE> : %s \n", sb.Type)
 					os.Exit(1)
 				}
 
-				fi.SkipToEndOfLine()
+				section.SkipToEndOfLine()
 
-				bbdp.SBLK = append(bbdp.SBLK, sb)
+				bbdp.Sunbreaks = append(bbdp.Sunbreaks, sb)
 			case "RMP":
 
 				// RMP 読み取り処理
-				rp := rmpdata(fi)
+				rp := rmpdata(section)
 
-				fi.SkipToEndOfLine()
+				section.SkipToEndOfLine()
 
-				bbdp.RMP = append(bbdp.RMP, rp)
+				bbdp.Rmps = append(bbdp.Rmps, *rp)
 			default:
 				fmt.Printf("ERROR----<SBLK> or <RMP> : %s \n", NAME)
 				os.Exit(1)
 			}
 		}
 
+		in.Bdps = append(in.Bdps, bbdp)
+	}
+
+	return in
+}
+
+// buildCoordnt は COORDNT の DTO から内部モデル `[]*BBDP` を構築し、
+// `*bp` へ**追記**する(テキスト経路が BDP ブロック単位で呼ぶため)。
+//
+// # `-exs` と `-WA` / `-WB` の解決順【要注意】
+//
+// C 版はトークンを読んだ順に代入するので、`-WA 30 -exs S` と書くと
+// `-exs` が後から Wa を上書きし、`-exs S -WA 30` と書くと `-WA` が勝つ。
+// DTO は順序を持たないため、buildCoordnt は
+//
+//	-exs で外表面から Wa/Wb を取る → -WA / -WB があればそれで上書き
+//
+// という意味的に自然な順序で解決する(GDAT の RepeatDays= と同じ扱い)。
+// 実データに `-exs` と `-WA`/`-WB` を併記した BDP は存在しないため、
+// この正規化で C 版と結果が変わる入力は現実には無い。
+func buildCoordnt(in *CoordntInput, bp *[]*BBDP, Exsf *EXSFS) {
+	for i := range in.Bdps {
+		d := &in.Bdps[i]
+
+		bbdp := bdpinit()
+		bbdp.bdpname = d.Name
+
+		if d.Origin != nil {
+			bbdp.x0 = d.Origin.X
+			bbdp.y0 = d.Origin.Y
+			bbdp.z0 = d.Origin.Z
+		}
+		if d.Size != nil {
+			bbdp.exw = d.Size.W
+			bbdp.exh = d.Size.H
+		}
+
+		// 外表面を検索して、Wa,Wbを設定
+		if d.ExsfName != "" {
+			bbdp.exsfname = d.ExsfName
+
+			id := false
+			for _, Exs := range Exsf.Exs {
+				if bbdp.exsfname == Exs.Name {
+					bbdp.Wa = Exs.Wa
+					bbdp.Wb = Exs.Wb
+					id = true
+					break
+				}
+			}
+			if id == false {
+				fmt.Printf("BDP<%s> %s is not found in EXSRF\n", bbdp.bdpname, bbdp.exsfname)
+			}
+		}
+
+		if d.Azimuth != nil {
+			bbdp.Wa = *d.Azimuth
+		}
+		if d.Tilt != nil {
+			bbdp.Wb = *d.Tilt
+		}
+
+		// SBLKの領域を確保
+		bbdp.SBLK = make([]*sunblk, 0)
+
+		// RMPの領域を確保
+		bbdp.RMP = make([]*RRMP, 0)
+
+		for j := range d.Sunbreaks {
+			bbdp.SBLK = append(bbdp.SBLK, buildSunbreak(&d.Sunbreaks[j]))
+		}
+		for j := range d.Rmps {
+			bbdp.RMP = append(bbdp.RMP, buildRmp(&d.Rmps[j]))
+		}
+
 		(*bp) = append(*bp, bbdp)
 	}
+}
+
+// buildSunbreak は日よけの DTO から内部モデル sunblk を構築する。
+//
+// 既定値は C 版で `bdpdata`(ref=0.0)と各読み取り関数(rgb=(0, 0.2, 0))に
+// 分かれて書かれているが、4種類すべてで同じなのでここにまとめる。
+func buildSunbreak(d *SunbreakDef) *sunblk {
+	sb := SBLKInit()
+
+	sb.sbfname = d.Type
+	sb.snbname = d.Name
+
+	// 反射率の初期値
+	sb.ref = 0.0
+	if d.Reflectance != nil {
+		sb.ref = *d.Reflectance
+	}
+
+	if d.Origin != nil {
+		sb.x = d.Origin.X
+		sb.y = d.Origin.Y
+	}
+	if d.Size != nil {
+		sb.D = d.Size.Depth
+		sb.H = d.Size.Height
+		sb.W = d.Size.Width
+		sb.h = d.Size.FloorThickness
+	}
+	if d.Angle != nil {
+		sb.WA = *d.Angle
+	}
+
+	// 色の初期値
+	applyColorRGB(sb.rgb[:], d.Color, 0.0, 0.2, 0.0)
+
+	return sb
+}
+
+// buildRmp は室の主面の DTO から内部モデル RRMP を構築する。
+func buildRmp(d *RmpDef) *RRMP {
+	rp := RRMPInit()
+
+	rp.rmpname = d.Name
+	rp.wallname = d.WallName
+
+	if d.Origin != nil {
+		rp.xb0 = d.Origin.X
+		rp.yb0 = d.Origin.Y
+	}
+	if d.Size != nil {
+		rp.Rw = d.Size.W
+		rp.Rh = d.Size.H
+	}
+	if d.Reflectance != nil {
+		rp.ref = *d.Reflectance
+	}
+	if d.GroundDistance != nil {
+		rp.grpx = *d.GroundDistance
+	}
+
+	// 色の初期値(RRMPInit が入れているが、DTO 経路でも明示する)
+	applyColorRGB(rp.rgb[:], d.Color, 0.9, 0.9, 0.9)
+
+	rp.WD = make([]*MADO, 0)
+	for i := range d.Windows {
+		rp.WD = append(rp.WD, buildRmpWindow(&d.Windows[i]))
+	}
+
+	return rp
+}
+
+// buildRmpWindow は窓の DTO から内部モデル MADO を構築する。
+func buildRmpWindow(d *RmpWindowDef) *MADO {
+	wp := MADOInit()
+
+	wp.winname = d.Name
+
+	if d.Origin != nil {
+		wp.xr = d.Origin.X
+		wp.yr = d.Origin.Y
+	}
+	if d.Size != nil {
+		wp.Ww = d.Size.W
+		wp.Wh = d.Size.H
+	}
+	if d.Reflectance != nil {
+		wp.ref = *d.Reflectance
+	}
+	if d.GroundDistance != nil {
+		wp.grpx = *d.GroundDistance
+	}
+
+	// 色の初期値(MADOInit が入れているが、DTO 経路でも明示する)
+	applyColorRGB(wp.rgb[:], d.Color, 0.0, 0.3, 0.8)
+
+	return wp
 }
 
 /*
@@ -1417,17 +1696,23 @@ obsdata (Obstacle Data Input)
 昼光利用の最適化、および日影計算を行うための重要なデータ入力機能を提供します。
 */
 func obsdata(fi *EeTokens, obsn *int, obs *[]*OBS) {
-	var i, Nobs int
-	var obsp *OBS
+	buildObs(parseObs(fi), obsn, obs)
+}
 
-	*obs = make([]*OBS, Nobs)
-	*obsn = 0
+// parseObs は OBS セクションのトークン列を解釈して DTO を返す。
+//
+// 形状(`rect` / `cube` / `r_tri` / `i_tri`)は「どのキー集合を読むか」を
+// 決める字句状態なので、検証は parse の責務。手組みの DTO に未知の形状を
+// 入れた場合は build では弾かれず、日影計算側(`LP_COORDNT`)で
+// `error--**COORDNT-lp` になる。
+func parseObs(section *EeTokens) *ObsInput {
+	in := new(ObsInput)
 
-	for !fi.IsEnd() {
-		obsp = obsinit()
+	for !section.IsEnd() {
+		var obsp ObsDef
 
 		line := new(EeTokens)
-		line.tokens = fi.GetLogicalLine()
+		line.tokens = section.GetLogicalLine()
 		line.pos = 0
 
 		NAME := line.GetToken()
@@ -1436,28 +1721,86 @@ func obsdata(fi *EeTokens, obsn *int, obs *[]*OBS) {
 		}
 
 		// 外部障害物の種類
-		obsp.fname = NAME
-
-		// 反射率の初期化
-		for i = 0; i < 4; i++ {
-			obsp.ref[i] = 0.0
-		}
+		obsp.Shape = NAME
 
 		// 外部障害物の種類に応じた読み取り処理
-		switch obsp.fname {
-		case "rect":
+		switch obsp.Shape {
+		case ObsShapeRect:
 			// 長方形（平面）
-			rectdata(line, obsp)
-		case "cube":
+			rectdata(line, &obsp)
+		case ObsShapeCube:
 			// 直方体
-			cubdata(line, obsp)
-		case "r_tri", "i_tri":
+			cubdata(line, &obsp)
+		case ObsShapeRTri, ObsShapeITri:
 			// 三角形
-			tridata(line, obsp)
+			tridata(line, &obsp)
 		default:
-			fmt.Printf("ERROR parameter----OBS : %s\n", obsp.fname)
+			fmt.Printf("ERROR parameter----OBS : %s\n", obsp.Shape)
 			os.Exit(1)
 		}
+
+		in.Obstacles = append(in.Obstacles, obsp)
+	}
+
+	return in
+}
+
+// buildObs は OBS の DTO から内部モデル `[]*OBS` を構築する。
+//
+// C 版は反射率の初期化を `obsdata`(ref[0..3])と各形状の読み取り関数
+// (rect/r_tri/i_tri は ref[0]、cube は ref[0..2])で二重に行っているが、
+// 結果はいずれも「4面とも 0.0」で同じなのでここにまとめる。
+// 色の既定値 (0.7, 0.7, 0.7) も3形状で共通。
+func buildObs(in *ObsInput, obsn *int, obs *[]*OBS) {
+	*obs = make([]*OBS, 0)
+	*obsn = 0
+
+	for i := range in.Obstacles {
+		d := &in.Obstacles[i]
+
+		obsp := obsinit()
+		obsp.fname = d.Shape
+		obsp.obsname = d.Name
+
+		// 反射率の初期化
+		for j := 0; j < 4; j++ {
+			obsp.ref[j] = 0.0
+		}
+
+		if d.Origin != nil {
+			obsp.x = d.Origin.X
+			obsp.y = d.Origin.Y
+			obsp.z = d.Origin.Z
+		}
+		if d.Size != nil {
+			obsp.W = d.Size.Width
+			obsp.D = d.Size.Depth
+			obsp.H = d.Size.Height
+		}
+		if d.Orientation != nil {
+			obsp.Wa = d.Orientation.Azimuth
+			obsp.Wb = d.Orientation.Tilt
+		}
+
+		// 反射率(`-ref` は rect/r_tri/i_tri、`-ref0`〜`-ref3` は cube)
+		if d.Reflectance != nil {
+			obsp.ref[0] = *d.Reflectance
+		}
+		if d.FaceReflectance0 != nil {
+			obsp.ref[0] = *d.FaceReflectance0
+		}
+		if d.FaceReflectance1 != nil {
+			obsp.ref[1] = *d.FaceReflectance1
+		}
+		if d.FaceReflectance2 != nil {
+			obsp.ref[2] = *d.FaceReflectance2
+		}
+		if d.FaceReflectance3 != nil {
+			obsp.ref[3] = *d.FaceReflectance3
+		}
+
+		// 色の初期値
+		applyColorRGB(obsp.rgb[:], d.Color, 0.7, 0.7, 0.7)
 
 		*obs = append(*obs, obsp)
 		(*obsn)++

@@ -7,9 +7,10 @@ import (
 // HISASHI（庇）: 全パラメータ -xy/-DW/-a/-rgb を読み込むケース
 func TestHISASHI_FullParams(t *testing.T) {
 	fi := NewEeTokens("hs1 -xy 0.5 1.2 -DW 0.9 2.0 -a 15.0 -rgb 0.3 0.4 0.5 ;\n")
-	sb := SBLKInit()
+	def := &SunbreakDef{Type: SunbreakHisasi}
 
-	HISASHI(fi, sb)
+	HISASHI(fi, def)
+	sb := buildSunbreak(def)
 
 	if sb.snbname != "hs1" {
 		t.Errorf("snbname: want hs1, got %s", sb.snbname)
@@ -31,9 +32,10 @@ func TestHISASHI_FullParams(t *testing.T) {
 // HISASHI（庇）: 名称のみで即終端する最小ケース。rgb初期値 [0,0.2,0] が保持される
 func TestHISASHI_MinimalDefaults(t *testing.T) {
 	fi := NewEeTokens("hs2 ;\n")
-	sb := SBLKInit()
+	def := &SunbreakDef{Type: SunbreakHisasi}
 
-	HISASHI(fi, sb)
+	HISASHI(fi, def)
+	sb := buildSunbreak(def)
 
 	if sb.snbname != "hs2" {
 		t.Errorf("snbname: want hs2, got %s", sb.snbname)
@@ -49,9 +51,10 @@ func TestHISASHI_MinimalDefaults(t *testing.T) {
 // BARUKO（バルコニー）: 全パラメータ -xy/-DHWh/-ref/-rgb を読み込むケース
 func TestBARUKO_FullParams(t *testing.T) {
 	fi := NewEeTokens("bl1 -xy 0.1 0.2 -DHWh 1.0 1.1 2.2 0.15 -ref 0.35 -rgb 0.6 0.7 0.8 ;\n")
-	sb := SBLKInit()
+	def := &SunbreakDef{Type: SunbreakBarukoni}
 
-	BARUKO(fi, sb)
+	BARUKO(fi, def)
+	sb := buildSunbreak(def)
 
 	if sb.snbname != "bl1" {
 		t.Errorf("snbname: want bl1, got %s", sb.snbname)
@@ -73,9 +76,10 @@ func TestBARUKO_FullParams(t *testing.T) {
 // BARUKO（バルコニー）: 名称のみで即終端する最小ケース。ref=0, rgb=[0,0.2,0] が保持される
 func TestBARUKO_MinimalDefaults(t *testing.T) {
 	fi := NewEeTokens("bl2 ;\n")
-	sb := SBLKInit()
+	def := &SunbreakDef{Type: SunbreakBarukoni}
 
-	BARUKO(fi, sb)
+	BARUKO(fi, def)
+	sb := buildSunbreak(def)
 
 	if sb.snbname != "bl2" {
 		t.Errorf("snbname: want bl2, got %s", sb.snbname)
@@ -91,9 +95,10 @@ func TestBARUKO_MinimalDefaults(t *testing.T) {
 // SODEK（袖壁）: 全パラメータ -xy/-DH/-a/-rgb を読み込むケース
 func TestSODEK_FullParams(t *testing.T) {
 	fi := NewEeTokens("sd1 -xy 0.3 0.4 -DH 0.7 2.5 -a 90.0 -rgb 0.1 0.2 0.9 ;\n")
-	sb := SBLKInit()
+	def := &SunbreakDef{Type: SunbreakSodekabe}
 
-	SODEK(fi, sb)
+	SODEK(fi, def)
+	sb := buildSunbreak(def)
 
 	if sb.snbname != "sd1" {
 		t.Errorf("snbname: want sd1, got %s", sb.snbname)
@@ -115,9 +120,10 @@ func TestSODEK_FullParams(t *testing.T) {
 // SODEK（袖壁）: 名称のみで即終端する最小ケース。rgb初期値 [0,0.2,0] が保持される
 func TestSODEK_MinimalDefaults(t *testing.T) {
 	fi := NewEeTokens("sd2 ;\n")
-	sb := SBLKInit()
+	def := &SunbreakDef{Type: SunbreakSodekabe}
 
-	SODEK(fi, sb)
+	SODEK(fi, def)
+	sb := buildSunbreak(def)
 
 	if sb.snbname != "sd2" {
 		t.Errorf("snbname: want sd2, got %s", sb.snbname)
@@ -133,9 +139,10 @@ func TestSODEK_MinimalDefaults(t *testing.T) {
 // SCREEN（窓日よけ）: 全パラメータ -xy/-DHW/-rgb を読み込むケース
 func TestSCREEN_FullParams(t *testing.T) {
 	fi := NewEeTokens("sc1 -xy 0.05 0.06 -DHW 0.4 1.8 1.6 -rgb 0.9 0.8 0.7 ;\n")
-	sb := SBLKInit()
+	def := &SunbreakDef{Type: SunbreakMadohiyoke}
 
-	SCREEN(fi, sb)
+	SCREEN(fi, def)
+	sb := buildSunbreak(def)
 
 	if sb.snbname != "sc1" {
 		t.Errorf("snbname: want sc1, got %s", sb.snbname)
@@ -154,9 +161,10 @@ func TestSCREEN_FullParams(t *testing.T) {
 // SCREEN（窓日よけ）: 名称のみで即終端する最小ケース。rgb初期値 [0,0.2,0] が保持される
 func TestSCREEN_MinimalDefaults(t *testing.T) {
 	fi := NewEeTokens("sc2 ;\n")
-	sb := SBLKInit()
+	def := &SunbreakDef{Type: SunbreakMadohiyoke}
 
-	SCREEN(fi, sb)
+	SCREEN(fi, def)
+	sb := buildSunbreak(def)
 
 	if sb.snbname != "sc2" {
 		t.Errorf("snbname: want sc2, got %s", sb.snbname)

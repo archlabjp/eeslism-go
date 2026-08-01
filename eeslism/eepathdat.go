@@ -2,7 +2,7 @@ package eeslism
 
 import (
 	"fmt"
-	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -45,6 +45,14 @@ Pathdata (System Path Data Input)
 エネルギー消費量予測、省エネルギー対策の検討、
 および最適な設備システム設計を行うための重要な役割を果たします。
 */
+// 処理は次の2つに分割されている(doc/library_api_design.md 判断1)。
+//
+//	parsePath : SYSPTH セクションのトークン列 → PathInput (DTO)
+//	buildPath : DTO → []*MPATH / []*PLIST / []*PELM (経路グラフ)
+//
+// buildPath は SYSCMP(`Compnt`)と SCHNM/SCHTB(`Schdl`)を名前解決に使うため、
+// **これらのセクションを読み終え `Elmalloc` が端子を確保した後**でしか呼べない。
+// 割線の引き方と名前解決の一覧は dto_path.go を参照。
 func Pathdata(
 	f *EeTokens,
 	Simc *SIMCONTL,
@@ -58,28 +66,36 @@ func Pathdata(
 	Elout *[]*ELOUT,
 	Elin *[]*ELIN,
 ) {
-	var C *COMPNT
-	var stank *STANK
-	var Qmeas *QMEAS
-	var s, ss string
-	var elm string
-	var id int
+	buildPath(parsePath(f), Simc, Wd, Compnt, Schdl, M, Plst, Plm, Eqsys, Elout, Elin)
+}
 
-	var i, j, m, ncv, iswc int
+// pathErrkey は SYSPTH の入力エラー出力に使うキー(C版 Pathdata の errkey 引数)。
+const pathErrkey = "Pathdata"
 
-	errkey := "Pathdata"
-	if Simc.Debug {
-		fmt.Printf("\n")
-		for i := range Compnt {
+/* ------------------------------------------------------------------ */
+/*  parse: トークン列 → DTO                                            */
+/* ------------------------------------------------------------------ */
 
-			C = Compnt[i]
-			fmt.Printf("name=%s Nin=%d  Nout=%d\n", C.Name, C.Nin, C.Nout)
-		}
-	}
+// parsePath は SYSPTH セクションのトークン列を解釈して DTO を返す。
+//
+// ここでは字句解釈だけを行い、機器名・スケジュール名の解決、既定の末端経路名の
+// 付与、経路グラフの構築は一切行わない(すべて buildPath の担当)。
+//
+// C版 eepathdat.c との対応:
+//   - MPATH の開始判定 `*ss != '*'`
+//   - MPATH 属性 `-sys` / `-f`(strcmp による完全一致)
+//   - 末端経路の開始・終了 `>`
+//   - 末端経路の属性 `(<流量>)` `[<流量比率>]` `name=<末端経路名>`
+//   - 経路要素の分解 `/` → `:` → `[` の順
+func parsePath(f *EeTokens) *PathInput {
+	in := new(PathInput)
 
 	// 最外ループ: MPATHの読み込み 開始
 	for f.IsEnd() == false {
-		ss = f.GetToken()
+		ss := f.GetToken()
+		if len(ss) == 0 {
+			break
+		}
 		if ss[0] == '*' {
 			break
 		}
@@ -87,314 +103,390 @@ func Pathdata(
 			continue
 		}
 
-		if Simc.Debug {
-			fmt.Printf("eepathdat.c  ss=%s\n", ss)
-		}
-
-		Mpath := NewMPATH()
-
-		// if *Nplst > 0 {
-		// 	// 経路系統 -> 末端経路 への参照ポインタの確保
-		// 	Mpath.Pl = make([]*PLIST, *Nplst)
-		// 	for i := 0; i < *Nplst; i++ {
-		// 		Mpath.Pl[i] = nil
-		// 	}
-		// }
-
-		// if *Nplst > 0 {
-		// 	// 流量連立方程式を解くときに使用する分岐・合流機器 への参照ポインタの確保
-		// 	Mpath.Cbcmp = make([]*COMPNT, *Nplst*2)
-		// 	for i := 0; i < *Nplst*2; i++ {
-		// 		Mpath.Cbcmp[i] = nil
-		// 	}
-		// }
-
 		// SYSPTHにおける';'で区切られる経路の基本設定
 		// 入力例: `LDAC -sys A -f A`
-		Mpath.Name = ss                 // 経路名称
-		Mpath.NGv = 0                   // ガス導管数
-		Mpath.NGv2 = 0                  // 開口率が2%未満のガス導管数
-		Mpath.Ncv = 0                   // 制御弁数
-		Mpath.Plist = make([]*PLIST, 0) // 末端経路
-		//Pelmpre = nil
+		mp := MainPathDef{Name: ss} // 経路名称
 
 		// PLIST読み込み用ループ 開始
-		iPlist := 0 //デフォルト名の設定用カウンタ
 		for f.IsEnd() == false {
-			s = f.GetToken()
-			if s[0] == ';' {
+			s := f.GetToken()
+			if len(s) == 0 || s[0] == ';' {
 				break
-			}
-
-			if Simc.Debug {
-				fmt.Printf("eepathdat.c  s=%s\n", s)
 			}
 
 			if s[0] == '-' {
 				//
 				// MPATH用の属性を読み込む -sys or -f
 				//
-				ss = f.GetToken()
+				v := f.GetToken()
 
 				switch s[1:] {
 				case "sys":
 					// システムの分類（A：空調・暖房システム、D：給湯システム）
-					Mpath.Sys = ss[0]
+					mp.Sys = v
 				case "f":
 					// 循環、通過流体の種類（水系統、空気系統の別）
 					//（W：水系統、A：空気系統で温・湿度とも計算、a：空気系統で温度のみ計算。
-					Mpath.Fluid = FliudType(ss[0])
+					mp.Fluid = v
 				default:
-					Errprint(1, errkey, s)
+					Errprint(1, pathErrkey, s)
 				}
 			} else if s == ">" {
 				//
-				// PLIST用の作成　">"から">"の塊を読みとる
+				// PLIST用の読み取り　">"から">"の塊を読みとる
 				//
-				Plist := NewPLIST()
-				Plist.Plistname = fmt.Sprintf("Path%d", iPlist) // 末端経路名
-				Plist.Pelm = make([]*PELM, 0, 10)               // 機器のリスト
-				iPlist++
-
-				// PELM読み込み用ループ 開始
-				for f.IsEnd() == false {
-					s = f.GetToken()
-
-					// ">" が来ると終了
-					if s == ">" {
-						break
-					}
-
-					if Simc.Debug {
-						fmt.Printf("eepathdat.c  s=%s\n", s)
-					}
-
-					if s[0] == '(' {
-						//
-						// 流量の計算に使用される係数を読み取る - `(<flwvol>)` のような文字列で定義される
-						//
-
-						// "(value)" のような文字列から vaue を取り出す正規表現
-						re := regexp.MustCompile(`\((.*?)\)`)
-						matches := re.FindStringSubmatch(s)
-
-						if len(matches) >= 2 {
-							ss := matches[1]
-
-							if Go, err := readFloat(ss); err == nil {
-								Plist.Go = CreateConstantValuePointer(Go)
-								if Simc.Debug {
-									fmt.Printf("Go=%f\n", *Plist.Go)
-								}
-							} else {
-								if Simc.Debug {
-									fmt.Printf("s=%s ss=%s\n", s, ss)
-								}
-
-								if j, err = idsch(ss, Schdl.Sch, ""); err == nil {
-									Plist.Go = &Schdl.Val[j]
-								} else {
-									Plist.Go = envptr(ss, Simc, Compnt, Wd, nil)
-								}
-
-								if Simc.Debug {
-									fmt.Printf("Go=%f\n", *Plist.Go)
-								}
-							}
-						}
-					} else if s[0] == '[' {
-						//
-						// 流量比率を読み取る - `[<flwrate>]` のような文字列で定義される
-						//
-
-						// 流量比率設定フラグのセット
-						Mpath.Rate = true
-
-						var Go float64
-						i, err := fmt.Scanf(s[1:], "%f", &Go)
-						if err != nil {
-							panic(err)
-						}
-						if i == 1 {
-							// 指定されていたのが数値なので、流量比率に入力された固定値を設定する
-							Plist.Rate = CreateConstantValuePointer(Go)
-							if Simc.Debug {
-								fmt.Printf("rate=%f\n", *Plist.Rate)
-							}
-						} else {
-							// 指定されたいたのは数値ではなかったので、設定値スケジュール名である。
-							// 、) 文字が見つかるまでの全ての文字を読み取ります.
-							_, err := fmt.Sscanf(s[1:], "%[^]]", &ss)
-							if err != nil {
-								panic(err)
-							}
-
-							if Simc.Debug {
-								fmt.Printf("s=%s ss=%s\n", s, ss)
-							}
-
-							// 設定値スケジュールの検索
-							if j, err := idsch(ss, Schdl.Sch, ""); err == nil {
-								// 設定値スケジュールが見つかったので、スケジュール設定値へのポインタを指定
-								Plist.Rate = &Schdl.Val[j]
-							} else {
-								Plist.Rate = envptr(ss, Simc, Compnt, Wd, nil)
-							}
-
-							if Simc.Debug {
-								fmt.Printf("rate=%f\n", *Plist.Rate)
-							}
-						}
-					} else if strings.HasPrefix(s, "name=") {
-						// 末端経路名称の指定
-						// デフォルトでは、 "Path<No.>"のような名前で指定されるので、これを上書きする
-						_, err := fmt.Sscanf(s, "%*[^=]=%s", &ss)
-						if err != nil {
-							panic(err)
-						}
-						Plist.Plistname = ss
-					} else {
-
-						// 要素名を読み取る 4パターンある. 読み取った要素名は elm に格納する。
-						//
-						var stv string = "" // stv=蓄熱槽のスケジュール
-						var ci ELIOType = ELIO_SPACE
-						var co ELIOType = ELIO_SPACE
-
-						if idx := strings.IndexRune(s, '/'); idx >= 0 {
-							// ex: `xxx/LD`
-							s = s[idx+1:] // 蓄熱槽の機器名
-							stv = s[:idx] // stv=蓄熱槽のスケジュール
-						}
-						if idx := strings.IndexRune(s, ':'); idx >= 0 {
-							// ex: `LD:xxx`
-							Plist.Name = s
-							s = s[:idx]
-							elm = s
-						} else {
-							if idx := strings.IndexRune(s, '['); idx >= 0 {
-								// ex: `LD[r]`
-								// rは経路識別子
-								// 2流体式熱交換器や蓄熱槽のように構成要素が複数の経路にまたがる場合の書式
-								co, ci = ELIOType(s[idx+1]), ELIOType(s[idx+1])
-								s = s[:idx]
-								elm = s
-							} else {
-								// ex: `LD`
-								elm = s
-								co = ELIOType(0)
-								ci = ELIOType(0)
-							}
-						}
-
-						// SYSCMPで定義したシステム要素名から elm を探す
-						err := 1
-						_, cmp, er := FindComponent(elm, Compnt)
-						if er != nil {
-							panic(er)
-						}
-						err = 0
-
-						// 機器の種類に応じた処理分け
-						//
-						if cmp.Eqptype == FLIN_TYPE && len(Plist.Pelm) == 0 {
-							// 経路の先頭が流入境界条件である場合、経路の種類は流入境界条件である。
-							Plist.Type = IN_LPTP
-						} else if cmp.Eqptype == VALV_TYPE || cmp.Eqptype == TVALV_TYPE {
-							// バルブが見つかったので、後の処理のために経路と機器に相互参照を付与する
-							Plist.Nvalv++
-							Plist.Valv = cmp.Eqp.(*VALV)
-							Plist.Valv.Plist = Plist // 逆参照
-						} else if cmp.Eqptype == OMVAV_TYPE {
-							// OMバルブが見つかったので、後の処理のために経路と機器に相互参照を付与する
-							// Satoh OMVAV 2010/12/16
-							Plist.NOMVAV++
-							Plist.OMvav = cmp.Eqp.(*OMVAV)
-							Plist.OMvav.Plist = Plist // 逆参照
-						} else if cmp.Eqptype == VAV_TYPE || cmp.Eqptype == VWV_TYPE {
-							/*---- Satoh Debug VAV  2000/12/6 ----*/
-							// VAVユニットが見つかったが、見つかった数だけ記録する。
-							Plist.Nvav++
-						} else if cmp.Eqptype == QMEAS_TYPE {
-							/*---- Satoh Debug QMEAS  2003/6/2 ----*/
-							// カロリーメータが見つかったので、後の処理のために経路と機器に相互参照を付与する
-							// ただし、単一のカロリーメータは、3種類の値を同時に参照できるため注意する。
-							Qmeas = cmp.Eqp.(*QMEAS)
-							switch co {
-							case ELIO_G:
-								Qmeas.G = &Plist.G
-								Qmeas.PlistG = Plist
-								Qmeas.Fluid = Mpath.Fluid
-							case ELIO_H:
-								Qmeas.PlistTh = Plist
-								Qmeas.Nelmh = id
-							case ELIO_C:
-								Qmeas.PlistTc = Plist
-								Qmeas.Nelmc = id
-							default:
-								// NOTE: オリジナルコードではこのelseはない。念のため導入してみた。
-								panic(co)
-							}
-						} else if cmp.Eqptype == STANK_TYPE {
-							// 蓄熱槽が見つかった
-							if stv != "" {
-								Plist.Batch = true
-								stank = cmp.Eqp.(*STANK)
-								for i := 0; i < stank.Nin; i++ {
-									if stank.Pthcon[i] == co {
-										var err error
-										if iswc, err = idscw(stv, Schdl.Scw, ""); err == nil {
-											stank.Batchcon[i] = Schdl.Isw[iswc]
-										}
-									}
-								}
-							}
-						}
-
-						// バルブ、カロリーメータは末端経路ごとに1つまでのようだ
-						// その他の要素は複数存在しても良い。
-						if cmp.Eqptype != VALV_TYPE && cmp.Eqptype != TVALV_TYPE &&
-							cmp.Eqptype != QMEAS_TYPE && cmp.Eqptype != OMVAV_TYPE {
-
-							Pelm := NewPELM()
-							Pelm.Out = nil
-							Pelm.Cmp = cmp
-							Pelm.Ci = ci
-							Pelm.Co = co
-							//Pelmpre = Pelm
-
-							Plist.Pelm = append(Plist.Pelm, Pelm)
-							*Plm = append(*Plm, Pelm)
-						}
-
-						if cmp.Eqptype != VALV_TYPE && cmp.Eqptype != TVALV_TYPE &&
-							cmp.Eqptype != QMEAS_TYPE && cmp.Eqptype != DIVERG_TYPE &&
-
-							cmp.Eqptype != CONVRG_TYPE && cmp.Eqptype != DIVGAIR_TYPE &&
-							cmp.Eqptype != CVRGAIR_TYPE && cmp.Eqptype != OMVAV_TYPE {
-							id++
-						}
-
-						Errprint(err, errkey, elm)
-
-						if Simc.Debug {
-							fmt.Printf("<<Pathdata>> Mp=%s  elm=%s Npelm=%d\n", Mpath.Name, elm, len(*Plm))
-						}
-					}
-				}
-				// PELM読み込み用ループ 終了
-
-				*Plst = append(*Plst, Plist)
-				Mpath.Plist = append(Mpath.Plist, Plist)
-
-				Plist.Mpath = Mpath // 子→親の逆参照
-				//Pelmpre = nil
-				id = 0
+				mp.Plists = append(mp.Plists, *parsePathList(f))
 			} else {
-				Errprint(1, errkey, s)
+				Errprint(1, pathErrkey, s)
 			}
 		}
 		// PLIST読み込み用ループ 終了
+
+		in.Paths = append(in.Paths, mp)
+	}
+	// 最外ループ: MPATHの読み込み 完了
+
+	return in
+}
+
+// parsePathList は `>` の直後から次の `>` までを読んで末端経路の DTO を返す。
+func parsePathList(f *EeTokens) *PathListDef {
+	pl := new(PathListDef)
+
+	// PELM読み込み用ループ 開始
+	for f.IsEnd() == false {
+		s := f.GetToken()
+
+		// ">" が来ると終了
+		if s == ">" {
+			break
+		}
+		if len(s) == 0 {
+			break
+		}
+
+		switch {
+		case s[0] == '(':
+			// 流量の計算に使用される係数 - `(<flwvol>)` のような文字列で定義される
+			pl.Flow = parsePathFlowSpec(s)
+		case s[0] == '[':
+			// 流量比率 - `[<flwrate>]` のような文字列で定義される
+			pl.Rate = parsePathFlowSpec(s)
+		case strings.HasPrefix(s, "name="):
+			// 末端経路名称の指定
+			// デフォルトでは "Path<No.>" のような名前が付くので、これを上書きする
+			// C版: sscanf(s, "%*[^=]=%s", ss) → 最初の '=' より後ろ全部
+			pl.Name = s[len("name="):]
+		default:
+			// 要素名を読み取る
+			pl.Elements = append(pl.Elements, parsePathElement(s))
+		}
+	}
+	// PELM読み込み用ループ 終了
+
+	return pl
+}
+
+// parsePathFlowSpec は `(<値>)` / `[<値>]` の中身を解釈する。
+//
+// C版はどちらも
+//
+//	i = sscanf(s + 1, "%lf", &Go);          // 数値として読めるか
+//	if (i != 1) sscanf(s + 1, "%[^)])", ss); // 読めなければ ')' の手前まで
+//
+// という2段構えで、`%lf` は**先頭からの部分一致**である点に注意
+// (`(0.05)` の `s+1` は `"0.05)"` だが 0.05 として読める)。
+// `[` 側も `%[^)]` と `)` を終端にしているのは C版のコピペ由来のバグだが、
+// 出力を一致させるためそのまま再現する(dto_path.go「既知の差異」参照)。
+func parsePathFlowSpec(s string) *PathFlowSpec {
+	body := s[1:]
+
+	if v, ok := scanFloatPrefix(body); ok {
+		return PathFlowConst(v)
+	}
+
+	name := body
+	if k := strings.IndexByte(name, ')'); k >= 0 {
+		name = name[:k]
+	}
+	return PathFlowRef(name)
+}
+
+// scanFloatPrefix は C の `sscanf(s, "%lf", &v)` に相当する。
+// s の**先頭から**浮動小数点数として読める最長の部分を数値に変換する。
+// 1文字も読めなければ ok=false を返す。
+func scanFloatPrefix(s string) (float64, bool) {
+	for i := len(s); i > 0; i-- {
+		if v, err := strconv.ParseFloat(s[:i], 64); err == nil {
+			return v, true
+		}
+	}
+	return 0, false
+}
+
+// parsePathElement は経路要素のトークンを分解する。
+//
+// C版 eepathdat.c の切り出し順をそのまま再現する。
+//
+//	if ((stv = strchr(s, '/')) != NULL) { *stv = '\0'; stv++; }        // ex: `Tank/Sch`
+//	if ((cp  = strchr(s, ':')) != NULL) { Plist->name = s; *cp = '\0'; } // ex: `LD:xxx`
+//	else if ((cp = strchr(s, '[')) != NULL) { *cp = '\0'; co = ci = *(cp+1); } // ex: `LD[r]`
+//	else { co = ci = '\0'; }                                            // ex: `LD`
+//
+// `:` 形式では `ci`/`co` が代入されないため直前の要素の値を引き継ぐ。
+// この引き継ぎは buildPath 側で再現する。
+func parsePathElement(s string) PathElementDef {
+	var e PathElementDef
+
+	if idx := strings.IndexByte(s, '/'); idx >= 0 {
+		stv := s[idx+1:] // stv=蓄熱槽のスケジュール
+		e.BatchSchedule = &stv
+		s = s[:idx] // 蓄熱槽の機器名
+	}
+
+	if idx := strings.IndexByte(s, ':'); idx >= 0 {
+		// ex: `LD:xxx` — 末端経路に名前を付ける書式
+		label := s[idx+1:]
+		e.Label = &label
+		e.Name = s[:idx]
+	} else if idx := strings.IndexByte(s, '['); idx >= 0 {
+		// ex: `LD[r]` — rは経路識別子
+		// 2流体式熱交換器や蓄熱槽のように構成要素が複数の経路にまたがる場合の書式
+		// C版は `[` の次の1文字だけを見る(`]` は無視される)
+		e.Name = s[:idx]
+		if idx+1 < len(s) {
+			e.Ident = s[idx+1 : idx+2]
+		}
+	} else {
+		// ex: `LD`
+		e.Name = s
+	}
+
+	return e
+}
+
+/* ------------------------------------------------------------------ */
+/*  build: DTO → 経路グラフ                                            */
+/* ------------------------------------------------------------------ */
+
+// buildPath は SYSPTH の DTO から内部モデル(`M`/`Plst`/`Plm`)を構築する。
+//
+// テキスト経路(Pathdata)とプログラマティック経路が共有する唯一の構築処理。
+// ここで行うこと:
+//   - MPATH / PLIST / PELM の生成と親子・逆参照の結線
+//   - 機器名の解決と機器種別ごとの相互参照(VALV/OMVAV/VAV/QMEAS/STANK)
+//   - 流量・流量比率の名前解決
+//   - 空気系統(`-f A`)の湿度経路複製(plistcpy)
+//   - システム要素入出力端の割当(pelmci/pelmco)
+//   - 貫流/循環/分岐の判定と ELIN.Upo による上流結線
+//   - 温調弁が監視する末端経路の探索(Valvinit)
+//   - 未知流量等の構造解析(pflowstrct)
+func buildPath(
+	in *PathInput,
+	Simc *SIMCONTL,
+	Wd *WDAT,
+	Compnt []*COMPNT,
+	Schdl *SCHDL,
+	M *[]*MPATH,
+	Plst *[]*PLIST,
+	Plm *[]*PELM,
+	Eqsys *EQSYS,
+	Elout *[]*ELOUT,
+	Elin *[]*ELIN,
+) {
+	var C *COMPNT
+	var i, m, ncv int
+
+	errkey := pathErrkey
+	if Simc.Debug {
+		fmt.Printf("\n")
+		for i := range Compnt {
+			C = Compnt[i]
+			fmt.Printf("name=%s Nin=%d  Nout=%d\n", C.Name, C.Nin, C.Nout)
+		}
+	}
+
+	if in == nil {
+		in = new(PathInput)
+	}
+
+	// C版の関数スコープ変数に対応する引き継ぎ状態。
+	//   iPlist … 末端経路の既定名 `Path<N>` の通し番号。SYSPTHセクション全体で通し
+	//   id     … 末端経路内の要素番号(カロリーメータの参照位置)。末端経路ごとに0に戻る
+	//   ci/co  … 経路要素の入口・出口識別記号。`<名前>:<補助情報>` 形式では代入されず
+	//            直前の要素の値を引き継ぐ(dto_path.go「既知の差異」参照)
+	iPlist := 0
+	id := 0
+	ci, co := ELIO_SPACE, ELIO_SPACE
+
+	for _, mpDef := range in.Paths {
+		Mpath := NewMPATH()
+
+		Mpath.Name = mpDef.Name         // 経路名称
+		Mpath.NGv = 0                   // ガス導管数
+		Mpath.NGv2 = 0                  // 開口率が2%未満のガス導管数
+		Mpath.Ncv = 0                   // 制御弁数
+		Mpath.Plist = make([]*PLIST, 0) // 末端経路
+
+		// システムの分類（A：空調・暖房システム、D：給湯システム）
+		if len(mpDef.Sys) > 0 {
+			Mpath.Sys = mpDef.Sys[0]
+		}
+		// 循環、通過流体の種類（W：水系統、A：空気系統で温・湿度とも計算、a：空気系統で温度のみ計算）
+		if len(mpDef.Fluid) > 0 {
+			Mpath.Fluid = FliudType(mpDef.Fluid[0])
+		}
+
+		for pi := range mpDef.Plists {
+			plDef := &mpDef.Plists[pi]
+
+			Plist := NewPLIST()
+			Plist.Plistname = fmt.Sprintf("Path%d", iPlist) // 末端経路名(既定)
+			Plist.Pelm = make([]*PELM, 0, 10)               // 機器のリスト
+			iPlist++
+
+			if plDef.Name != "" {
+				// 末端経路名称の指定で既定名を上書きする
+				Plist.Plistname = plDef.Name
+			}
+
+			// 流量の計算に使用される係数
+			if plDef.Flow != nil {
+				Plist.Go = resolvePathFlow(plDef.Flow, Simc, Compnt, Wd, Schdl)
+				if Simc.Debug && Plist.Go != nil {
+					fmt.Printf("Go=%f\n", *Plist.Go)
+				}
+			}
+
+			// 流量比率
+			if plDef.Rate != nil {
+				// 流量比率設定フラグのセット
+				Mpath.Rate = true
+				Plist.Rate = resolvePathFlow(plDef.Rate, Simc, Compnt, Wd, Schdl)
+				if Simc.Debug && Plist.Rate != nil {
+					fmt.Printf("rate=%f\n", *Plist.Rate)
+				}
+			}
+
+			for ei := range plDef.Elements {
+				el := &plDef.Elements[ei]
+
+				//
+				// 経路要素の入口・出口識別記号を決める(C版の carry-over を再現)
+				//
+				if el.Label != nil {
+					// `LD:xxx` 形式。ci/co は代入されず直前の値を引き継ぐ。
+					Plist.Name = el.Name + ":" + *el.Label
+				} else if el.Ident != "" {
+					// `LD[r]` 形式
+					co, ci = ELIOType(el.Ident[0]), ELIOType(el.Ident[0])
+				} else {
+					// `LD` 形式
+					co, ci = ELIOType(0), ELIOType(0)
+				}
+
+				// SYSCMPで定義したシステム要素名から機器を探す
+				//
+				// NOTE: C版は見つからないと Errprint を出してこの要素を捨てるが、
+				// Go版は FindComponent が error を返し panic する
+				// (DTO化前からの挙動を維持。dto_path.go「既知の差異」参照)。
+				err := 1
+				_, cmp, er := FindComponent(el.Name, Compnt)
+				if er != nil {
+					panic(er)
+				}
+				err = 0
+
+				// 機器の種類に応じた処理分け
+				//
+				if cmp.Eqptype == FLIN_TYPE && len(Plist.Pelm) == 0 {
+					// 経路の先頭が流入境界条件である場合、経路の種類は流入境界条件である。
+					Plist.Type = IN_LPTP
+				} else if cmp.Eqptype == VALV_TYPE || cmp.Eqptype == TVALV_TYPE {
+					// バルブが見つかったので、後の処理のために経路と機器に相互参照を付与する
+					Plist.Nvalv++
+					Plist.Valv = cmp.Eqp.(*VALV)
+					Plist.Valv.Plist = Plist // 逆参照
+				} else if cmp.Eqptype == OMVAV_TYPE {
+					// OMバルブが見つかったので、後の処理のために経路と機器に相互参照を付与する
+					// Satoh OMVAV 2010/12/16
+					Plist.NOMVAV++
+					Plist.OMvav = cmp.Eqp.(*OMVAV)
+					Plist.OMvav.Plist = Plist // 逆参照
+				} else if cmp.Eqptype == VAV_TYPE || cmp.Eqptype == VWV_TYPE {
+					/*---- Satoh Debug VAV  2000/12/6 ----*/
+					// VAVユニットが見つかったが、見つかった数だけ記録する。
+					Plist.Nvav++
+				} else if cmp.Eqptype == QMEAS_TYPE {
+					/*---- Satoh Debug QMEAS  2003/6/2 ----*/
+					// カロリーメータが見つかったので、後の処理のために経路と機器に相互参照を付与する
+					// ただし、単一のカロリーメータは、3種類の値を同時に参照できるため注意する。
+					Qmeas := cmp.Eqp.(*QMEAS)
+					switch co {
+					case ELIO_G:
+						Qmeas.G = &Plist.G
+						Qmeas.PlistG = Plist
+						Qmeas.Fluid = Mpath.Fluid
+					case ELIO_H:
+						Qmeas.PlistTh = Plist
+						Qmeas.Nelmh = id
+					case ELIO_C:
+						Qmeas.PlistTc = Plist
+						Qmeas.Nelmc = id
+					default:
+						// NOTE: オリジナルコードではこのelseはない。念のため導入してみた。
+						panic(co)
+					}
+				} else if cmp.Eqptype == STANK_TYPE {
+					// 蓄熱槽が見つかった
+					if el.BatchSchedule != nil {
+						Plist.Batch = true
+						stank := cmp.Eqp.(*STANK)
+						for i := 0; i < stank.Nin; i++ {
+							if stank.Pthcon[i] == co {
+								if iswc, err := idscw(*el.BatchSchedule, Schdl.Scw, ""); err == nil {
+									stank.Batchcon[i] = Schdl.Isw[iswc]
+								}
+							}
+						}
+					}
+				}
+
+				// バルブ、カロリーメータは末端経路ごとに1つまでのようだ
+				// その他の要素は複数存在しても良い。
+				if cmp.Eqptype != VALV_TYPE && cmp.Eqptype != TVALV_TYPE &&
+					cmp.Eqptype != QMEAS_TYPE && cmp.Eqptype != OMVAV_TYPE {
+
+					Pelm := NewPELM()
+					Pelm.Out = nil
+					Pelm.Cmp = cmp
+					Pelm.Ci = ci
+					Pelm.Co = co
+
+					Plist.Pelm = append(Plist.Pelm, Pelm)
+					*Plm = append(*Plm, Pelm)
+				}
+
+				if cmp.Eqptype != VALV_TYPE && cmp.Eqptype != TVALV_TYPE &&
+					cmp.Eqptype != QMEAS_TYPE && cmp.Eqptype != DIVERG_TYPE &&
+					cmp.Eqptype != CONVRG_TYPE && cmp.Eqptype != DIVGAIR_TYPE &&
+					cmp.Eqptype != CVRGAIR_TYPE && cmp.Eqptype != OMVAV_TYPE {
+					id++
+				}
+
+				Errprint(err, errkey, el.Name)
+
+				if Simc.Debug {
+					fmt.Printf("<<Pathdata>> Mp=%s  elm=%s Npelm=%d\n", Mpath.Name, el.Name, len(*Plm))
+				}
+			}
+
+			*Plst = append(*Plst, Plist)
+			Mpath.Plist = append(Mpath.Plist, Plist)
+
+			Plist.Mpath = Mpath // 子→親の逆参照
+			id = 0
+		}
 
 		if Simc.Debug {
 			// 読み取ったMPATHの順番と流体種別を表示
@@ -410,20 +502,6 @@ func Pathdata(
 			// 空気温度用の経路を追加
 			*M = append(*M, Mpath)
 
-			// if *Nplst > 0 {
-			// 	Mpath.Pl = make([]*PLIST, *Nplst)
-			// 	for k := 0; k < *Nplst; k++ {
-			// 		Mpath.Pl[k] = nil
-			// 	}
-			// }
-
-			// if *Nplst > 0 {
-			// 	Mpath.Cbcmp = make([]*COMPNT, *Nplst*2)
-			// 	for k := 0; k < *Nplst*2; k++ {
-			// 		Mpath.Cbcmp[k] = nil
-			// 	}
-			// }
-
 			// 空気系統用の絶対湿度経路へのコピー
 			Mpath_x := plistcpy(Mpath, Plm, Plst, Compnt)
 			*M = append(*M, Mpath_x)
@@ -431,7 +509,6 @@ func Pathdata(
 			*M = append(*M, Mpath)
 		}
 	}
-	// 最外ループ: MPATHの読み込み 完了
 
 	if Simc.Debug {
 		if len(*M) > 0 {
@@ -655,19 +732,41 @@ func Pathdata(
 	}
 }
 
+// resolvePathFlow は `(<流量>)` / `[<流量比率>]` の DTO を値へのポインタに解決する。
+//
+// 数値ならその値を指す新しいポインタを作り、名前なら
+// 設定値スケジュール(`&Schdl.Val[j]`)→ `envptr` の順に引き当てる(C版と同じ)。
+func resolvePathFlow(spec *PathFlowSpec, Simc *SIMCONTL, Compnt []*COMPNT, Wd *WDAT, Schdl *SCHDL) *float64 {
+	if spec == nil {
+		return nil
+	}
+
+	if spec.Kind == PathFlowValue {
+		return CreateConstantValuePointer(spec.Value)
+	}
+
+	// 設定値スケジュールの検索
+	if j, err := idsch(spec.Name, Schdl.Sch, ""); err == nil {
+		// 設定値スケジュールが見つかったので、スケジュール設定値へのポインタを指定
+		return &Schdl.Val[j]
+	}
+
+	return envptr(spec.Name, Simc, Compnt, Wd, nil)
+}
+
 /*
 Mpathcount (Main Path Count)
 
 この関数は、入力ファイルから読み込まれるシステム経路（`MPATH`）の総数をカウントします。
 
 建築環境工学的な観点:
-- **システム経路の総数把握**: 建物のエネルギーシミュレーションでは、
-  熱媒が流れる複数のシステム経路（空調系統、給湯系統など）をモデル化します。
-  この関数は、入力ファイル内の区切り文字（`;`）を数えることで、
-  システム経路の総数を把握します。
-- **シミュレーションの準備**: システム経路の総数を事前に把握することで、
-  シミュレーションに必要なメモリ領域を確保したり、
-  計算ループの回数を決定したりすることができます。
+  - **システム経路の総数把握**: 建物のエネルギーシミュレーションでは、
+    熱媒が流れる複数のシステム経路（空調系統、給湯系統など）をモデル化します。
+    この関数は、入力ファイル内の区切り文字（`;`）を数えることで、
+    システム経路の総数を把握します。
+  - **シミュレーションの準備**: システム経路の総数を事前に把握することで、
+    シミュレーションに必要なメモリ領域を確保したり、
+    計算ループの回数を決定したりすることができます。
 
 この関数は、建物のエネルギーシミュレーションにおいて、
 システム構成を正確にモデル化し、
@@ -711,13 +810,13 @@ Plcount (Path List Count)
 この関数は、入力ファイルから読み込まれる末端経路（`PLIST`）の総数をカウントします。
 
 建築環境工学的な観点:
-- **末端経路の総数把握**: 建物のエネルギーシミュレーションでは、
-  システム経路を構成する複数の末端経路をモデル化します。
-  この関数は、入力ファイル内の区切り文字（`;`）と（`>`）を数えることで、
-  末端経路の総数を把握します。
-- **シミュレーションの準備**: 末端経路の総数を事前に把握することで、
-  シミュレーションに必要なメモリ領域を確保したり、
-  計算ループの回数を決定したりすることができます。
+  - **末端経路の総数把握**: 建物のエネルギーシミュレーションでは、
+    システム経路を構成する複数の末端経路をモデル化します。
+    この関数は、入力ファイル内の区切り文字（`;`）と（`>`）を数えることで、
+    末端経路の総数を把握します。
+  - **シミュレーションの準備**: 末端経路の総数を事前に把握することで、
+    シミュレーションに必要なメモリ領域を確保したり、
+    計算ループの回数を決定したりすることができます。
 
 この関数は、建物のエネルギーシミュレーションにおいて、
 システム構成を正確にモデル化し、
@@ -764,16 +863,16 @@ Pelmcount (Path Element Count)
 経路を複製して1経路を2経路分としてカウントします。
 
 建築環境工学的な観点:
-- **経路要素の総数把握**: 建物のエネルギーシミュレーションでは、
-  末端経路を構成する複数の経路要素（機器）をモデル化します。
-  この関数は、入力ファイル内の経路要素の総数を把握します。
-- **熱湿気同時交換の考慮**: 流体が空気であって温・湿度の両方を計算する場合には、
-  温度経路と湿度経路を別々にモデル化する必要があるため、
-  経路要素の数を2倍としてカウントします。
-  これにより、熱湿気同時交換を正確にモデル化できます。
-- **シミュレーションの準備**: 経路要素の総数を事前に把握することで、
-  シミュレーションに必要なメモリ領域を確保したり、
-  計算ループの回数を決定したりすることができます。
+  - **経路要素の総数把握**: 建物のエネルギーシミュレーションでは、
+    末端経路を構成する複数の経路要素（機器）をモデル化します。
+    この関数は、入力ファイル内の経路要素の総数を把握します。
+  - **熱湿気同時交換の考慮**: 流体が空気であって温・湿度の両方を計算する場合には、
+    温度経路と湿度経路を別々にモデル化する必要があるため、
+    経路要素の数を2倍としてカウントします。
+    これにより、熱湿気同時交換を正確にモデル化できます。
+  - **シミュレーションの準備**: 経路要素の総数を事前に把握することで、
+    シミュレーションに必要なメモリ領域を確保したり、
+    計算ループの回数を決定したりすることができます。
 
 この関数は、建物のエネルギーシミュレーションにおいて、
 システム構成を正確にモデル化し、
@@ -836,16 +935,16 @@ Elcount (Element Count for Inputs and Outputs)
 この関数は、全てのコンポーネント（機器）の入出力要素（`ELIN`, `ELOUT`）の総数をカウントします。
 
 建築環境工学的な観点:
-- **入出力要素の総数把握**: 建物のエネルギーシミュレーションでは、
-  各機器の入出力要素をモデル化し、
-  機器間の接続や熱媒の流れを追跡します。
-  この関数は、全ての機器の入出力要素の総数を把握します。
-- **特殊な機器の考慮**: `HCLOADW_TYPE`（冷・温水コイル）や`THEX_TYPE`（全熱交換器）のように、
-  入出力要素の数が特殊な機器の場合、
-  その特性を考慮してカウントを行います。
-- **シミュレーションの準備**: 入出力要素の総数を事前に把握することで、
-  シミュレーションに必要なメモリ領域を確保したり、
-  計算ループの回数を決定したりすることができます。
+  - **入出力要素の総数把握**: 建物のエネルギーシミュレーションでは、
+    各機器の入出力要素をモデル化し、
+    機器間の接続や熱媒の流れを追跡します。
+    この関数は、全ての機器の入出力要素の総数を把握します。
+  - **特殊な機器の考慮**: `HCLOADW_TYPE`（冷・温水コイル）や`THEX_TYPE`（全熱交換器）のように、
+    入出力要素の数が特殊な機器の場合、
+    その特性を考慮してカウントを行います。
+  - **シミュレーションの準備**: 入出力要素の総数を事前に把握することで、
+    シミュレーションに必要なメモリ領域を確保したり、
+    計算ループの回数を決定したりすることができます。
 
 この関数は、建物のエネルギーシミュレーションにおいて、
 システム構成を正確にモデル化し、
@@ -881,13 +980,13 @@ FindComponent (Find Component by Name)
 コンポーネントのリスト（`Compnt`）から該当するコンポーネントを検索します。
 
 建築環境工学的な観点:
-- **コンポーネントの参照**: 建物のエネルギーシミュレーションでは、
-  様々なコンポーネントが相互に接続され、熱や空気、水などをやり取りします。
-  この関数は、あるコンポーネントが別のコンポーネントを参照する際に、
-  その名称に基づいて対象のコンポーネントを効率的に見つけ出すために用いられます。
-- **システム構成の動的な構築**: シミュレーションモデルを構築する際、
-  コンポーネント間の接続関係は、入力ファイルから読み込まれる名称に基づいて動的に設定されます。
-  この関数は、その動的な接続を可能にするための基本的な検索機能を提供します。
+  - **コンポーネントの参照**: 建物のエネルギーシミュレーションでは、
+    様々なコンポーネントが相互に接続され、熱や空気、水などをやり取りします。
+    この関数は、あるコンポーネントが別のコンポーネントを参照する際に、
+    その名称に基づいて対象のコンポーネントを効率的に見つけ出すために用いられます。
+  - **システム構成の動的な構築**: シミュレーションモデルを構築する際、
+    コンポーネント間の接続関係は、入力ファイルから読み込まれる名称に基づいて動的に設定されます。
+    この関数は、その動的な接続を可能にするための基本的な検索機能を提供します。
 
 この関数は、建物のエネルギーシミュレーションにおいて、
 コンポーネント間の接続関係を確立し、
@@ -909,14 +1008,14 @@ CreateConstantValuePointer (Create Pointer to Constant Value)
 この関数は、与えられた定数値（`constValue`）へのポインターを作成します。
 
 建築環境工学的な観点:
-- **定数値の参照**: シミュレーションモデルでは、
-  定数として扱われる値（例: 固定流量、固定温度）が多数存在します。
-  この関数は、これらの定数値をポインターとして扱うことで、
-  他の変数と同じように参照できるようにします。
-- **柔軟なデータ管理**: 定数値をポインターとして扱うことで、
-  後からその値を変更する必要が生じた場合でも、
-  ポインターが指す先の値を変更するだけで済み、
-  コードの修正を最小限に抑えることができます。
+  - **定数値の参照**: シミュレーションモデルでは、
+    定数として扱われる値（例: 固定流量、固定温度）が多数存在します。
+    この関数は、これらの定数値をポインターとして扱うことで、
+    他の変数と同じように参照できるようにします。
+  - **柔軟なデータ管理**: 定数値をポインターとして扱うことで、
+    後からその値を変更する必要が生じた場合でも、
+    ポインターが指す先の値を変更するだけで済み、
+    コードの修正を最小限に抑えることができます。
 
 この関数は、建物のエネルギーシミュレーションにおいて、
 データの管理を柔軟に行い、

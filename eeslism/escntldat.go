@@ -53,28 +53,32 @@ func getConditionString(fi *EeTokens) string {
 	return result
 }
 
+// 処理は次の2つに分割されている(doc/library_api_design.md 判断1)。
+//
+//	parseContl : CONTL セクションのトークン列 → ContlInput (DTO)
+//	buildContl : DTO → []*CONTL / []*CTLIF / []*CTLST
+//
+// buildContl は SYSCMP(`Compnt`)・SYSPTH(`Mpath`)・SCHNM/SCHTB(`Schdl`)・
+// EXSRF(`Exsf`)を名前解決に使うため、**これらのセクションを読み終えた後**でしか
+// 呼べない。名前解決の一覧は dto_contl.go の表を参照。
 func Contrldata(fi *EeTokens, Ct *[]*CONTL, Ci *[]*CTLIF,
 	Cs *[]*CTLST,
 	Simc *SIMCONTL, Compnt []*COMPNT,
 	Mpath []*MPATH, Wd *WDAT, Exsf *EXSFS, Schdl *SCHDL) {
-	//loadcmp, cmp := (*COMPNT)(nil), (*COMPNT)(nil)
-	// varcontl, Contl, ctl := (*CONTL)(nil), (*CONTL)(nil), (*CONTL)(nil)
-	// ctlif, Ctlif, cti := (*CTLIF)(nil), (*CTLIF)(nil), (*CTLIF)(nil)
-	// ctlst, Ctlst, cts := (*CTLST)(nil), (*CTLST)(nil), (*CTLST)(nil)
-	vptr, vpath := VPTR{}, VPTR{}
-	var load *ControlSWType
-	i := 0
-	Nm := 0
-	var loadcmp *COMPNT = nil
-	Hload := HEATING_LOAD
-	Cload := COOLING_LOAD
-	HCload := HEATCOOL_LOAD
+	buildContl(parseContl(fi), Ct, Ci, Cs, Simc, Compnt, Mpath, Wd, Exsf, Schdl)
+}
 
-	*Ct = make([]*CONTL, 0)
-	*Cs = make([]*CTLST, 0)
-	*Ci = make([]*CTLIF, Nm)
+// parseContl は CONTL セクションのトークン列を解釈して DTO を返す。
+//
+// ここでは字句解釈だけを行い、機器・経路・スケジュール・方位面の名前解決は
+// 一切行わない(buildContl の担当)。
+//
+// `LOAD` と `-e` は「次の設定式(`=`)をどう解釈するか」を決める字句状態なので
+// parse の責務とし、設定式ごとに `ContlSet.Load` / `.LoadComp` として貼り付ける
+// (doc/library_api_design.md の carry-open 3分類のうち「カーソル」に相当)。
+func parseContl(fi *EeTokens) *ContlInput {
+	in := new(ContlInput)
 
-	load = nil
 	for fi.IsEnd() == false {
 		s := fi.GetToken()
 		if s == "\n" {
@@ -84,106 +88,45 @@ func Contrldata(fi *EeTokens, Ct *[]*CONTL, Ci *[]*CTLIF,
 			break
 		}
 
-		load = nil
-		VPTRinit(&vptr)
-		VPTRinit(&vpath)
+		var d ContlDef
 
-		Contl := NewCONTL()
-		Contl.Type = ' '
-		Contl.Cst = NewCTLST()
+		// 直前に読んだ `LOAD` / `-e`。`LOAD` は設定式1つで消費され、
+		// `-e` は `LOAD` を読んだ時点で解除される(C版 escntldat.c と同じ)。
+		var pendingLoad *ContlLoad
+		var pendingLoadComp string
 
-		flag_ignore := false
 		for fi.IsEnd() == false {
-			if s == "if" {
-				Ctlif := NewCTLIF()
-				Contl.Type = 'c'
-				Contl.Cif = Ctlif
-				condStr := getConditionString(fi)
-				ctifdecode(condStr, Ctlif, Simc, Compnt, Mpath, Wd, Exsf, Schdl)
-				*Ci = append(*Ci, Ctlif)
-			} else if s == "AND" {
-				Ctlif := NewCTLIF()
-				Contl.Type = 'c'
-				if Contl.AndCif == nil {
-					Contl.AndCif = Ctlif
-				} else {
-					Contl.AndAndCif = Ctlif
-				}
-				condStr := getConditionString(fi)
-				ctifdecode(condStr, Ctlif, Simc, Compnt, Mpath, Wd, Exsf, Schdl)
-				*Ci = append(*Ci, Ctlif)
-			} else if s == "OR" {
-				Ctlif := NewCTLIF()
-				Contl.Type = 'c'
-				Contl.OrCif = Ctlif
-				condStr := getConditionString(fi)
-				ctifdecode(condStr, Ctlif, Simc, Compnt, Mpath, Wd, Exsf, Schdl)
-				*Ci = append(*Ci, Ctlif)
-			} else if strings.HasPrefix(s, "LOAD") {
-				loadcmp = nil
+			switch {
+			case s == "if":
+				d.If = parseContlCond(getConditionString(fi))
+			case s == "AND":
+				d.And = append(d.And, *parseContlCond(getConditionString(fi)))
+			case s == "OR":
+				d.Or = parseContlCond(getConditionString(fi))
+			case strings.HasPrefix(s, "LOAD"):
+				// C版: strncmp(s, "LOAD", 4) == 0 (前方一致)
+				pendingLoadComp = ""
+				pendingLoad = new(ContlLoad)
 				if strings.ContainsRune(s, ':') {
-					// C言語版: strlen(s + 5) == 1 → s[5:]の長さが1、つまりlen(s) == 6
-					if len(s) == 6 && ControlSWType(s[5]) == HEATING_LOAD {
-						load = new(ControlSWType)
-						*load = Hload
-					} else if len(s) == 6 && ControlSWType(s[5]) == COOLING_LOAD {
-						load = new(ControlSWType)
-						*load = Cload
-					} else {
-						var iderr error
-						i, iderr = idscw(s[5:], Schdl.Scw, "")
-						if iderr == nil {
-							load = &Schdl.Isw[i]
-						} else {
-							Eprint("<Contrldata>", s)
-						}
-					}
-				} else {
-					load = &HCload
+					// `LOAD` で始まり `:` を含むので `:` の位置は必ず 4 以上、
+					// すなわち len(s) >= 5 が保証される(C版の `s + 5` に対応)。
+					sw := s[5:]
+					pendingLoad.Switch = &sw
 				}
-			} else if s == "-e" {
-				s = fi.GetToken()
-				for _, cmp := range Compnt {
-					if s == cmp.Name {
-						loadcmp = cmp
-					}
+			case s == "-e":
+				pendingLoadComp = fi.GetToken()
+			case strings.ContainsRune(s, '='):
+				st := strings.IndexRune(s, '=')
+				set := ContlSet{Lft: s[:st], Rgt: s[st+1:]}
+				if pendingLoad != nil {
+					set.Load = pendingLoad
+					set.LoadComp = pendingLoadComp
+					pendingLoad = nil
 				}
-			} else if st := strings.IndexRune(s, '='); st != -1 {
-				ss := strings.SplitN(s, "=", 2)
-				key, value := ss[0], ss[1]
-				var err error
-				if load != nil {
-					vptr, err = loadptr(loadcmp, load, key, Compnt)
-					load = nil
-				} else {
-					vptr, vpath, err = ctlvptr(key, Simc, Compnt, Mpath, Wd, Exsf, Schdl)
-				}
-				if err == nil {
-					Ctlst := Contl.Cst
-					Ctlst.Type = vptr.Type
-					Ctlst.PathType = vpath.Type
-					Ctlst.Path = vpath.Ptr
-					// ctlvptr が名前解決に失敗した場合は C版同様 nil を代入する
-					// (ctifdecode 参照)。
-					if Ctlst.Type == VAL_CTYPE {
-						Ctlst.Lft.V, _ = vptr.Ptr.(*float64)
-					} else {
-						Ctlst.Lft.S, _ = vptr.Ptr.(*ControlSWType)
-					}
-					err = ctlrgtptr(value, &Ctlst.Rgt, Simc, Compnt, Mpath, Wd, Exsf, Schdl, Ctlst.Type)
-				}
-
-				if err != nil {
-					Err := fmt.Sprintf("%s = %s", s[:st], s[st+1:])
-					Eprint("<Contrldata>", Err)
-					// エラーがあった場合、C版と同じくCstをnilにする
-					// これにより、Contlschdlrでif Contl.Cst != nilチェックを通過しない
-					Contl.Cst = nil
-				}
-			} else if s == "TVALV" {
-				flag_ignore = true
-				ValvControl(fi, Compnt, Schdl, Simc, Wd, &vptr)
-			} else {
+				d.Sets = append(d.Sets, set)
+			case s == "TVALV":
+				d.Valv = parseValvControl(fi)
+			default:
 				Eprint("<Contrldata>", s)
 			}
 
@@ -193,37 +136,247 @@ func Contrldata(fi *EeTokens, Ct *[]*CONTL, Ci *[]*CTLIF,
 			}
 		}
 
-		if !flag_ignore {
+		in.Controls = append(in.Controls, d)
+	}
+
+	return in
+}
+
+// buildContl は CONTL の DTO から内部モデル(`Ct`/`Ci`/`Cs`)を構築する。
+//
+// テキスト経路(Contrldata)とプログラマティック経路が共有する唯一の構築処理。
+// ここで行うこと:
+//   - 条件式・設定式の左右辺の名前解決(dto_contl.go の表を参照)
+//   - `LOAD` の負荷モード決定と、負荷計算を行う機器への結線(loadptr)
+//   - `TVALV` の温調弁設定(buildValvControl)
+//
+// C 版は1エントリを記述順に処理するが、DTO は節の種類ごとにフィールドを持つため
+// 「条件節 → TVALV → 設定式」の固定順で処理する。名前解決に副作用の依存は無く、
+// 変わるのは診断メッセージの出力順だけ(WINDOW/SUNBRK 段で確認済みの規範)。
+func buildContl(in *ContlInput, Ct *[]*CONTL, Ci *[]*CTLIF,
+	Cs *[]*CTLST,
+	Simc *SIMCONTL, Compnt []*COMPNT,
+	Mpath []*MPATH, Wd *WDAT, Exsf *EXSFS, Schdl *SCHDL) {
+
+	// C版はグローバル変数 HCload のアドレスを全エントリで共有する。
+	// 値は書き換えられないので共有しても実害は無いが、挙動を合わせておく。
+	HCload := HEATCOOL_LOAD
+
+	*Ct = make([]*CONTL, 0)
+	*Cs = make([]*CTLST, 0)
+	*Ci = make([]*CTLIF, 0)
+
+	if in == nil {
+		return
+	}
+
+	for i := range in.Controls {
+		d := &in.Controls[i]
+
+		vptr, vpath := VPTR{}, VPTR{}
+		VPTRinit(&vptr)
+		VPTRinit(&vpath)
+
+		Contl := NewCONTL()
+		Contl.Type = ' '
+		// C版は CTLST の配列を先に確保して1エントリ1個ずつ配る。
+		// 設定式でエラーが出たときだけ Contl.Cst を nil にして
+		// Contlschdlr に評価させないようにするのが Go版の防御的な差異
+		// (C版は未初期化の CTLST をそのまま残す)。cst 自体は保持して
+		// 2つ目以降の設定式が nil 参照しないようにする。
+		cst := NewCTLST()
+		Contl.Cst = cst
+
+		newCtlif := func() *CTLIF {
+			ctlif := NewCTLIF()
+			Contl.Type = 'c'
+			*Ci = append(*Ci, ctlif)
+			return ctlif
+		}
+
+		if d.If != nil {
+			Contl.Cif = newCtlif()
+			buildContlCond(d.If, Contl.Cif, Simc, Compnt, Mpath, Wd, Exsf, Schdl)
+		}
+		for j := range d.And {
+			ctlif := newCtlif()
+			if Contl.AndCif == nil {
+				Contl.AndCif = ctlif
+			} else {
+				Contl.AndAndCif = ctlif
+			}
+			buildContlCond(&d.And[j], ctlif, Simc, Compnt, Mpath, Wd, Exsf, Schdl)
+		}
+		if d.Or != nil {
+			Contl.OrCif = newCtlif()
+			buildContlCond(d.Or, Contl.OrCif, Simc, Compnt, Mpath, Wd, Exsf, Schdl)
+		}
+
+		if d.Valv != nil {
+			buildValvControl(d.Valv, Compnt, Schdl, Simc, Wd, &vptr)
+		}
+
+		for j := range d.Sets {
+			set := &d.Sets[j]
+			var err error
+
+			// `LOAD` が書かれていれば負荷計算機器の設定値、
+			// 書かれていなければ通常のシステム変数への代入。
+			var load *ControlSWType
+			if set.Load != nil {
+				load = resolveContlLoad(set.Load, Schdl, &HCload)
+			}
+
+			if load != nil {
+				vptr, err = loadptr(contlLoadComp(set.LoadComp, Compnt), load, set.Lft, Compnt)
+			} else {
+				vptr, vpath, err = ctlvptr(set.Lft, Simc, Compnt, Mpath, Wd, Exsf, Schdl)
+			}
+
+			if err == nil {
+				cst.Type = vptr.Type
+				cst.PathType = vpath.Type
+				cst.Path = vpath.Ptr
+				// ctlvptr が名前解決に失敗した場合は C版同様 nil を代入する
+				// (buildContlCond 参照)。
+				if cst.Type == VAL_CTYPE {
+					cst.Lft.V, _ = vptr.Ptr.(*float64)
+				} else {
+					cst.Lft.S, _ = vptr.Ptr.(*ControlSWType)
+				}
+				err = ctlrgtptr(set.Rgt, &cst.Rgt, Simc, Compnt, Mpath, Wd, Exsf, Schdl, cst.Type)
+			}
+
+			if err != nil {
+				Eprint("<Contrldata>", fmt.Sprintf("%s = %s", set.Lft, set.Rgt))
+				// エラーがあった場合、Cstをnilにする
+				// これにより、Contlschdlrでif Contl.Cst != nilチェックを通過しない
+				Contl.Cst = nil
+			}
+		}
+
+		// TVALV のエントリは CONTL を作らない
+		// (C版は `Contl--; Ctlst--;` でエントリを捨てる)。
+		if d.Valv == nil {
 			*Ct = append(*Ct, Contl)
 			*Cs = append(*Cs, Contl.Cst)
 		}
 	}
 }
 
+// resolveContlLoad は `LOAD` 系トークンの DTO から負荷モードのポインタを作る。
+// 名前解決に失敗したときは C版と同じく入力エラーを出して nil を返す
+// (その設定式は通常のシステム変数への代入として扱われる)。
+func resolveContlLoad(ld *ContlLoad, Schdl *SCHDL, hcload *ControlSWType) *ControlSWType {
+	if ld.Switch == nil {
+		// `LOAD` 単独 → 冷暖房負荷
+		return hcload
+	}
+
+	sw := *ld.Switch
+
+	// C版: strlen(s + 5) == 1 && *(s + 5) == HEATING_LOAD
+	if len(sw) == 1 && ControlSWType(sw[0]) == HEATING_LOAD {
+		load := new(ControlSWType)
+		*load = HEATING_LOAD
+		return load
+	}
+	if len(sw) == 1 && ControlSWType(sw[0]) == COOLING_LOAD {
+		load := new(ControlSWType)
+		*load = COOLING_LOAD
+		return load
+	}
+
+	if i, iderr := idscw(sw, Schdl.Scw, ""); iderr == nil {
+		return &Schdl.Isw[i]
+	}
+
+	// C版は入力トークンそのもの(`LOAD:H` など)を出す。DTO には生トークンが
+	// 無いので `LOAD:` + 切替名で再構成する(dto_contl.go の注意書き参照)。
+	Eprint("<Contrldata>", "LOAD:"+sw)
+	return nil
+}
+
+// contlLoadComp は `-e <機器名>` の名前を COMPNT に解決する。
+// C版は break せずに走査するので**最後に一致したもの**が残る。
+func contlLoadComp(name string, Compnt []*COMPNT) *COMPNT {
+	if name == "" {
+		return nil
+	}
+	var loadcmp *COMPNT
+	for _, cmp := range Compnt {
+		if name == cmp.Name {
+			loadcmp = cmp
+		}
+	}
+	return loadcmp
+}
+
 /* ------------------------------------------------------ */
 
 /*  制御条件式 (lft1 - lft2 ? rgt ) に関するポインター */
 
+// ctifdecode は条件式の文字列を解釈して CTLIF を組み立てる。
+//
+// CONTL セクションからだけでなく、動的窓(動的カーテン)の判定式
+// (`RMSRF.DynamicCode`, e79.go)からも呼ばれるため、文字列を受け取る
+// 合成関数として残してある。
 func ctifdecode(_s string, ctlif *CTLIF, Simc *SIMCONTL, Compnt []*COMPNT,
 	Mpath []*MPATH, Wd *WDAT, Exsf *EXSFS, Schdl *SCHDL) {
-	var lft, op, rgt string // 左変数, 演算子, 右変数
-	var err int
-	var vptr VPTR
+	buildContlCond(parseContlCond(_s), ctlif, Simc, Compnt, Mpath, Wd, Exsf, Schdl)
+}
 
+// parseContlCond は条件式 `<左辺1>[-<左辺2>] <比較演算子> <右辺>` を
+// 字句解釈して DTO を返す。名前解決は行わない(buildContlCond の担当)。
+//
+// C版は `sscanf(s, "%s %s %s", lft, op, rgt)` で分解するが、Go版は移植時から
+// `strings.Split(_s, " ")` を使っており、3要素に満たないときは診断を出して
+// 空の ContlCond を返す(C版は未初期化の op/rgt を読む)。
+func parseContlCond(_s string) *ContlCond {
 	s := strings.Split(_s, " ")
 	if len(s) < 3 {
 		fmt.Printf("CONTL if条件のパースエラー: '%s' (要素数=%d, 期待=3)\n", _s, len(s))
-		return
+		return &ContlCond{}
 	}
-	lft, op, rgt = s[0], s[1], s[2]
 
-	st := strings.IndexRune(lft, '-')
-	if st != -1 {
-		lft = lft[:st]
+	c := &ContlCond{Lft1: s[0], Op: s[1], Rgt: s[2]}
+
+	// C版: st = strchr(lft, '-'); *st = '\0'; st++;
+	// → 左辺1は `-` の手前まで、左辺2は `-` の**直後**から。
+	if st := strings.IndexRune(c.Lft1, '-'); st != -1 {
+		lft2 := c.Lft1[st+1:]
+		c.Lft1 = c.Lft1[:st]
+		c.Lft2 = &lft2
+	}
+
+	return c
+}
+
+// isEmpty は「条件式を3要素に分解できなかった」ことを表すゼロ値かどうかを返す。
+func (c *ContlCond) isEmpty() bool {
+	return c.Lft1 == "" && c.Lft2 == nil && c.Op == "" && c.Rgt == ""
+}
+
+// contlCondString は条件式 DTO をテキスト表現に戻す。
+// C版が診断メッセージに使う「括弧の中身」に対応する。
+func contlCondString(c *ContlCond) string {
+	lft := c.Lft1
+	if c.Lft2 != nil {
+		lft += "-" + *c.Lft2
+	}
+	return lft + " " + c.Op + " " + c.Rgt
+}
+
+// buildContlCond は条件式 DTO から CTLIF を組み立てる(名前解決を行う)。
+func buildContlCond(c *ContlCond, ctlif *CTLIF, Simc *SIMCONTL, Compnt []*COMPNT,
+	Mpath []*MPATH, Wd *WDAT, Exsf *EXSFS, Schdl *SCHDL) {
+	if c == nil || c.isEmpty() {
+		// 分解できなかった条件式。CTLIF は既定値のまま(Type=' ' Op=' ' Nlft=0)。
+		return
 	}
 
 	// 演算対象の変数 その1を設定
-	vptr, _, _ = ctlvptr(lft, Simc, Compnt, Mpath, Wd, Exsf, Schdl)
+	vptr, _, _ := ctlvptr(c.Lft1, Simc, Compnt, Mpath, Wd, Exsf, Schdl)
 
 	ctlif.Type = vptr.Type // 演算の種類を設定
 	ctlif.Nlft = 1
@@ -238,20 +391,27 @@ func ctifdecode(_s string, ctlif *CTLIF, Simc *SIMCONTL, Compnt []*COMPNT,
 	}
 
 	// 演算対象の変数 その2を設定
-	if st != -1 {
-		vptr, _, _ = ctlvptr(lft[st:], Simc, Compnt, Mpath, Wd, Exsf, Schdl)
+	if c.Lft2 != nil {
+		vptr, _, _ = ctlvptr(*c.Lft2, Simc, Compnt, Mpath, Wd, Exsf, Schdl)
 
 		if vptr.Type == VAL_CTYPE && ctlif.Type == vptr.Type {
 			ctlif.Nlft = 2
 			ctlif.Lft2.V, _ = vptr.Ptr.(*float64)
 		} else {
-			Eprint("<ctifdecode>", lft[st+1:])
+			// C版は `Eprint("<ctifdecode>", st + 1)` と、`-` の直後(st)から
+			// さらに1文字進めた位置を出力している(C版側の off-by-one)。
+			// 出力を一致させるためそのまま再現する。
+			name := *c.Lft2
+			if len(name) > 0 {
+				name = name[1:]
+			}
+			Eprint("<ctifdecode>", name)
 		}
 	}
 
 	// 比較演算子 Op の設定
-	err = 0
-	switch op {
+	err := 0
+	switch c.Op {
 	case ">":
 		ctlif.Op = 'g'
 	case ">=":
@@ -268,9 +428,9 @@ func ctifdecode(_s string, ctlif *CTLIF, Simc *SIMCONTL, Compnt []*COMPNT,
 		err = 1
 	}
 
-	Errprint(err, "<ctifdecode>", _s)
+	Errprint(err, "<ctifdecode>", contlCondString(c))
 
-	ctlrgtptr(rgt, &ctlif.Rgt, Simc, Compnt, Mpath, Wd, Exsf, Schdl, ctlif.Type)
+	ctlrgtptr(c.Rgt, &ctlif.Rgt, Simc, Compnt, Mpath, Wd, Exsf, Schdl, ctlif.Type)
 }
 
 /* ------------------------------------------------------ */

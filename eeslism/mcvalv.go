@@ -116,32 +116,31 @@ func Valvene(Simc *SIMCONTL, Valv []*VALV, Valvreset *int) {
 
 /************************************************************************/
 
+// ValvControl は CONTL セクションの `TVALV` 記述を読んで温調弁を設定する。
+//
+// 処理は次の2つに分割されている(doc/library_api_design.md 判断1)。
+//
+//	parseValvControl : `TVALV` の後ろのトークン列 → ContlValv (DTO)
+//	buildValvControl : DTO → VALV への設定と結線
+//
+// CONTL の DTO 化に伴い、通常の入力経路は parseContl / buildContl から
+// それぞれを直接呼ぶ。この合成関数は C版 mcvalv.c との対応を残すためのもの。
 func ValvControl(fi *EeTokens, Compnt []*COMPNT, Schdl *SCHDL, Simc *SIMCONTL, Wd *WDAT, vptr *VPTR) {
-	var s string
-	var Valv, Vb *VALV
-	var Vc *COMPNT
-	var k, i int
-	var elins *ELIN
-	var Pelm *PELM
-	var err error
+	buildValvControl(parseValvControl(fi), Compnt, Schdl, Simc, Wd, vptr)
+}
 
-	Vb = nil
-	s = fi.GetToken()
+// parseValvControl は `TVALV <弁名> [-init <値>] [-Tout <値>]` を読んで DTO を返す。
+//
+// C版と同じく `;` は消費せず、読み取り位置を「最後に読んだ値の直後」へ戻して
+// 呼び出し元(Contrldata の設定式ループ)に `;` を読ませる。
+func parseValvControl(fi *EeTokens) *ContlValv {
+	in := new(ContlValv)
 
+	in.Name = fi.GetToken()
 	ad := fi.GetPos()
 
-	Vc = Compntptr(s, Compnt)
-	if Vc == nil {
-		Eprint("<CONTRL>", s)
-	}
-
-	vptr.Ptr = &Vc.Control
-	vptr.Type = SW_CTYPE
-
-	Valv = Vc.Eqp.(*VALV)
-	Valv.Org = 'y'
 	for fi.IsEnd() == false {
-		s = fi.GetToken()
+		s := fi.GetToken()
 
 		if strings.HasPrefix(s, ";") {
 			fi.RestorePos(ad)
@@ -150,35 +149,66 @@ func ValvControl(fi *EeTokens, Compnt []*COMPNT, Schdl *SCHDL, Simc *SIMCONTL, W
 
 		switch s {
 		case "-init":
-			s = fi.GetToken()
+			in.Init = fi.GetToken()
 			ad = fi.GetPos()
-
-			if k, err = idsch(s, Schdl.Sch, ""); err == nil {
-				Valv.Xinit = &Schdl.Val[k]
-			} else {
-				Valv.Xinit = envptr(s, Simc, Compnt, Wd, nil)
-			}
 		case "-Tout":
-			s = fi.GetToken()
+			in.Tout = fi.GetToken()
 			ad = fi.GetPos()
-			if k, err = idsch(s, Schdl.Sch, ""); err == nil {
-				Valv.Tset = &Schdl.Val[k]
-			} else {
-				Valv.Tset = envptr(s, Simc, Compnt, Wd, nil)
-			}
+		}
+	}
 
-			Pelm = Valv.Plist.Pelm[len(Valv.Plist.Pelm)-1]
-			Valv.Mon = Pelm.Cmp
-			Valv.Tout = &Valv.Mon.Elouts[0].Sysv
-			Valv.MGo = &Pelm.Cmp.Elouts[0].Lpath.G
+	return in
+}
+
+// buildValvControl は温調弁 DTO から VALV の初期開度・目標温度を設定し、
+// 監視対象(出口温度・流量)と入口温度への参照を結線する。
+func buildValvControl(in *ContlValv, Compnt []*COMPNT, Schdl *SCHDL, Simc *SIMCONTL, Wd *WDAT, vptr *VPTR) {
+	var Valv, Vb *VALV
+	var Vc *COMPNT
+	var k, i int
+	var elins *ELIN
+	var Pelm *PELM
+	var err error
+
+	Vb = nil
+
+	Vc = Compntptr(in.Name, Compnt)
+	if Vc == nil {
+		Eprint("<CONTRL>", in.Name)
+	}
+
+	vptr.Ptr = &Vc.Control
+	vptr.Type = SW_CTYPE
+
+	Valv = Vc.Eqp.(*VALV)
+	Valv.Org = 'y'
+
+	if in.Init != "" {
+		if k, err = idsch(in.Init, Schdl.Sch, ""); err == nil {
+			Valv.Xinit = &Schdl.Val[k]
+		} else {
+			Valv.Xinit = envptr(in.Init, Simc, Compnt, Wd, nil)
+		}
+	}
+
+	if in.Tout != "" {
+		if k, err = idsch(in.Tout, Schdl.Sch, ""); err == nil {
+			Valv.Tset = &Schdl.Val[k]
+		} else {
+			Valv.Tset = envptr(in.Tout, Simc, Compnt, Wd, nil)
+		}
+
+		Pelm = Valv.Plist.Pelm[len(Valv.Plist.Pelm)-1]
+		Valv.Mon = Pelm.Cmp
+		Valv.Tout = &Valv.Mon.Elouts[0].Sysv
+		Valv.MGo = &Pelm.Cmp.Elouts[0].Lpath.G
+		Vb = Valv.Cmb.Eqp.(*VALV)
+		Vb.MGo = &Pelm.Cmp.Elouts[0].Lpath.G
+
+		if Valv.Plist.Go == nil {
 			Vb = Valv.Cmb.Eqp.(*VALV)
-			Vb.MGo = &Pelm.Cmp.Elouts[0].Lpath.G
-
-			if Valv.Plist.Go == nil {
-				Vb = Valv.Cmb.Eqp.(*VALV)
-				Valv.Plist.Go = Valv.Mon.Elouts[0].Lpath.Go
-				Vb.Plist.Go = Valv.Mon.Elouts[0].Lpath.Go
-			}
+			Valv.Plist.Go = Valv.Mon.Elouts[0].Lpath.Go
+			Vb.Plist.Go = Valv.Mon.Elouts[0].Lpath.Go
 		}
 	}
 

@@ -2,6 +2,7 @@ package eeslism
 
 import (
 	"fmt"
+	"strconv"
 	"unicode"
 )
 
@@ -15,6 +16,78 @@ func isstrdigit(s string) bool {
 		}
 	}
 	return true
+}
+
+// cAtof は C 標準ライブラリの `atof` と同じ意味論で文字列を数値に変換する。
+//
+// C の `atof` は「先頭の空白を読み飛ばし、数値として解釈できる最長の接頭辞」
+// を変換し、**変換できなければ 0.0 を返す**(エラーを報告しない)。
+// Go の strconv.ParseFloat は文字列全体が数値でないとエラーになるので、
+// C 版と挙動を合わせたい箇所ではこちらを使う。
+//
+// 例(いずれも C の atof と一致):
+//
+//	""      → 0.0    "."    → 0.0    "-"     → 0.0
+//	"1.2.3" → 1.2    "5-3"  → 5.0    "12abc" → 12.0
+func cAtof(s string) float64 {
+	i := 0
+
+	// 先頭の空白
+	for i < len(s) && (s[i] == ' ' || s[i] == '\t' || s[i] == '\n' ||
+		s[i] == '\v' || s[i] == '\f' || s[i] == '\r') {
+		i++
+	}
+
+	start := i
+
+	// 符号
+	if i < len(s) && (s[i] == '+' || s[i] == '-') {
+		i++
+	}
+
+	// 仮数部
+	digits := 0
+	for i < len(s) && s[i] >= '0' && s[i] <= '9' {
+		i++
+		digits++
+	}
+	if i < len(s) && s[i] == '.' {
+		i++
+		for i < len(s) && s[i] >= '0' && s[i] <= '9' {
+			i++
+			digits++
+		}
+	}
+	if digits == 0 {
+		// 数字が1つも無ければ変換できない
+		return 0.0
+	}
+
+	// 指数部(`e`/`E` の後に符号付き数字が続くときだけ取り込む)
+	if i < len(s) && (s[i] == 'e' || s[i] == 'E') {
+		j := i + 1
+		if j < len(s) && (s[j] == '+' || s[j] == '-') {
+			j++
+		}
+		expDigits := 0
+		for j < len(s) && s[j] >= '0' && s[j] <= '9' {
+			j++
+			expDigits++
+		}
+		if expDigits > 0 {
+			i = j
+		}
+	}
+
+	v, err := strconv.ParseFloat(s[start:i], 64)
+	if err != nil {
+		// 桁あふれなどは ParseFloat が ±Inf を返すので、その値を使う。
+		if ne, ok := err.(*strconv.NumError); ok && ne.Err == strconv.ErrRange {
+			return v
+		}
+		return 0.0
+	}
+	return v
 }
 
 /* 入力データエラーの出力 */

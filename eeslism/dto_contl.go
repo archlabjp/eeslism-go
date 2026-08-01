@@ -121,11 +121,15 @@ type ContlDef struct {
 //
 // 内部モデルは CTLIF。
 //
-// **全フィールドが空(ゼロ値)の ContlCond は「条件式を3要素に分解できなかった」
-// ことを表す**特別な値で、buildContlCond は CTLIF を既定値のまま
-// (Type=' ' Op=' ' Nlft=0)にして何も解決しない。C 版は `sscanf` の失敗を
-// 検出せず未初期化の演算子を読むため、Go 版は移植時に防御的なチェックを
-// 入れている。その挙動を維持するための表現(`isEmpty` 参照)。
+// 字句解釈は C 版の `sscanf(s, "%s %s %s", lft, op, rgt)` と等価で、
+// **括弧の内側の空白の数・位置には依存しない**(`if ( A > B )` も
+// `if (A > B)` と同じに読む)。3要素に分解できない `if (A>B)` のような入力は
+// C 版が未初期化バッファを読むのに合わせ、足りない要素を空文字列にする
+// (実測で C 版のバッファは 0 埋めだった。escntldat.go の parseContlCond 参照)。
+//
+// **全フィールドが空(ゼロ値)の ContlCond は「条件式が空だった」ことを表す**
+// 特別な値で、buildContlCond は CTLIF を既定値のまま
+// (Type=' ' Op=' ' Nlft=0)にして何も解決しない(`isEmpty` 参照)。
 type ContlCond struct {
 	// Lft1 は左辺の1つ目の変数名。
 	//

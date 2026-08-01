@@ -98,6 +98,46 @@ func TestIsstrdigit(t *testing.T) {
 	}
 }
 
+// cAtof は C 標準ライブラリの atof と同じ値を返す。
+// 期待値は gcc でリンクした `atof()` の実測値。
+func TestCAtof(t *testing.T) {
+	tests := []struct {
+		input string
+		want  float64
+	}{
+		{"", 0},        // isstrdigit("") は true。`X= ;` がここに来る
+		{".", 0},       //
+		{"-", 0},       //
+		{"+", 0},       //
+		{"0", 0},       //
+		{"12", 12},     //
+		{"-3.5", -3.5}, //
+		{"+2.25", 2.25},
+		{"1.2.3", 1.2},    // 2つ目の `.` 以降は読まない
+		{"5-3", 5},        // 途中の符号以降は読まない
+		{"12-", 12},       //
+		{"--5", 0},        // 符号が2つ → 数字が無いので 0
+		{"+-1", 0},        //
+		{"0.0", 0},        //
+		{"100.", 100},     //
+		{".5", 0.5},       //
+		{"-.5", -0.5},     //
+		{"1e5", 100000},   // isstrdigit は通さないが atof としては正
+		{"12abc", 12},     //
+		{"abc", 0},        //
+		{"  7 ", 7},       // 先頭の空白は読み飛ばす
+		{"1e", 1},         // 指数部が不完全なら仮数部まで
+		{"1e+", 1},        //
+		{"1.5e-2", 0.015}, //
+	}
+
+	for _, tt := range tests {
+		if got := cAtof(tt.input); got != tt.want {
+			t.Errorf("cAtof(%q) = %v, want %v", tt.input, got, tt.want)
+		}
+	}
+}
+
 func TestErrprint(t *testing.T) {
 	// Store original Ferr
 	origFerr := Ferr
@@ -117,7 +157,7 @@ func TestErrprint(t *testing.T) {
 	// Restore stdout and read captured output
 	w.Close()
 	os.Stdout = oldStdout
-	
+
 	stdoutOutput := make([]byte, 1024)
 	n, _ := r.Read(stdoutOutput)
 	stdoutStr := string(stdoutOutput[:n])
@@ -150,7 +190,7 @@ func TestErrprint_NoError(t *testing.T) {
 	// Restore stdout and read captured output
 	w.Close()
 	os.Stdout = oldStdout
-	
+
 	stdoutOutput := make([]byte, 1024)
 	n, _ := r.Read(stdoutOutput)
 	stdoutStr := string(stdoutOutput[:n])
@@ -182,7 +222,7 @@ func TestEprint(t *testing.T) {
 	// Restore stdout and read captured output
 	w.Close()
 	os.Stdout = oldStdout
-	
+
 	stdoutOutput := make([]byte, 1024)
 	n, _ := r.Read(stdoutOutput)
 	stdoutStr := string(stdoutOutput[:n])
@@ -215,7 +255,7 @@ func TestErcalloc(t *testing.T) {
 	// Restore stdout and read captured output
 	w.Close()
 	os.Stdout = oldStdout
-	
+
 	stdoutOutput := make([]byte, 1024)
 	n, _ := r.Read(stdoutOutput)
 	stdoutStr := string(stdoutOutput[:n])
@@ -374,13 +414,13 @@ func TestConvertHour_EdgeCases(t *testing.T) {
 			expected int
 		}{
 			{101, 1},   // 1:01 AM -> hour 1
-			{159, 1},   // 1:59 AM -> hour 1  
+			{159, 1},   // 1:59 AM -> hour 1
 			{200, 1},   // 2:00 AM -> hour 1
 			{259, 2},   // 2:59 AM -> hour 2
 			{1200, 11}, // 12:00 PM -> hour 11
 			{1259, 12}, // 12:59 PM -> hour 12
 		}
-		
+
 		for _, tc := range testCases {
 			result := ConvertHour(tc.ttmm)
 			if result != tc.expected {

@@ -306,18 +306,210 @@ func TestParseContlCond_SingleVariableFormHasNilLft2(t *testing.T) {
 	}
 }
 
-// 3要素に分解できない条件式はゼロ値の ContlCond になり、build は何もしない。
-func TestParseContlCond_MalformedIsEmpty(t *testing.T) {
-	got := parseContlCond("Ta>10")
-	if !got.isEmpty() {
-		t.Fatalf("分解できない条件式が空になっていない: %+v", got)
+// 条件式は括弧の内側の空白の数・位置に**依存しない**。
+//
+// C版 escntldat.c:134 は `fscanf(fi, " (%[^)])", s)` で `)` の手前まで丸ごと
+// 取得し、`sscanf(s, "%s %s %s", lft, op, rgt)` で分解する。`%s` は空白を
+// 読み飛ばすので `( A > B )` も `(A>B` 以外はすべて同じに読める。
+//
+// 旧 Go 版は `strings.Split(_s, " ")` だったため `( A > B )` が
+// `["", "A", ">", "B", ""]` になり、Lft1="" Op="A" Rgt=">" と1つずつずれて
+// **終了コード0のまま条件式がサイレントに死んでいた**。
+//
+// C版バイナリ(open_eeslism/build/eeslism)で
+// `if (Tank_Ts_t > 50)` / `if ( Tank_Ts_t > 50 )` / `if (  Tank_Ts_t   >   50  )`
+// の3通りを実行し、出力 .es が1バイトも違わないことを実測して確認済み。
+func TestParseContlCond_WhitespaceInsideParenthesesIsIgnored(t *testing.T) {
+	want := &ContlCond{Lft1: "Tank_Ts_t", Op: ">", Rgt: "50"}
+
+	// getConditionString が返しうる形をすべて並べる。
+	// 先頭・末尾の空白は `( A > B )` の括弧を剥がした残り。
+	for _, s := range []string{
+		"Tank_Ts_t > 50",       // if (A > B)
+		" Tank_Ts_t > 50 ",     // if ( A > B )
+		"  Tank_Ts_t   >  50 ", // if (  A   >  B )
+		"Tank_Ts_t\t>\t50",     // タブ区切り(C の %s はタブも空白として扱う)
+	} {
+		if diff := cmp.Diff(want, parseContlCond(s)); diff != "" {
+			t.Errorf("parseContlCond(%q) が期待と異なる (-want +got):\n%s", s, diff)
+		}
+	}
+
+	// 2変数条件でも同じ。
+	want2 := &ContlCond{Lft1: "Tank_Ts_t", Lft2: strptr("Tank_Ts_b"), Op: ">", Rgt: "3"}
+	for _, s := range []string{
+		"Tank_Ts_t-Tank_Ts_b > 3",
+		" Tank_Ts_t-Tank_Ts_b > 3 ",
+		"  Tank_Ts_t-Tank_Ts_b   >   3  ",
+	} {
+		if diff := cmp.Diff(want2, parseContlCond(s)); diff != "" {
+			t.Errorf("parseContlCond(%q) が期待と異なる (-want +got):\n%s", s, diff)
+		}
+	}
+}
+
+// CONTL セクションのテキストから通しても同じ DTO になること。
+// (getConditionString がトークンを結合する際に括弧の内側の空白が
+// どう残っても parseContlCond が吸収する、という経路まで含めた回帰テスト)
+func TestParseContl_SpacesInsideParenthesesAreIgnored(t *testing.T) {
+	// 1エントリ目が基準。2エントリ目以降は空白の入れ方だけが違う。
+	in := parseContl(contlSection(t, `CONTL
+	if (Ta > 10) HeatPath=OFF ;
+	if ( Ta > 10 ) HeatPath=OFF ;
+	if (  Ta   >   10  ) HeatPath=OFF ;
+	if (Ta > 10 ) HeatPath=OFF ;
+	if ( Ta > 10) HeatPath=OFF ;
+*
+`))
+
+	if len(in.Controls) != 5 {
+		t.Fatalf("エントリ数 = %d, want 5", len(in.Controls))
+	}
+	want := &ContlCond{Lft1: "Ta", Op: ">", Rgt: "10"}
+	for i, d := range in.Controls {
+		if diff := cmp.Diff(want, d.If); diff != "" {
+			t.Errorf("エントリ%d の if が期待と異なる (-want +got):\n%s", i, diff)
+		}
+		if diff := cmp.Diff([]ContlSet{{Lft: "HeatPath", Rgt: "OFF"}}, d.Sets); diff != "" {
+			t.Errorf("エントリ%d の設定式が期待と異なる (-want +got):\n%s", i, diff)
+		}
+	}
+}
+
+// AND / OR / 2変数条件も括弧の内側の空白に依存しない。
+func TestParseContl_SpacesInsideParentheses_AndOrTwoVariable(t *testing.T) {
+	in := parseContl(contlSection(t, `CONTL
+	if ( Coil_Taout-Ta > 5 ) AND ( xa < 0.02 ) OR ( Ta >= 30 ) HeatPath=OFF ;
+*
+`))
+
+	d := in.Controls[0]
+	if diff := cmp.Diff(&ContlCond{Lft1: "Coil_Taout", Lft2: strptr("Ta"), Op: ">", Rgt: "5"}, d.If); diff != "" {
+		t.Errorf("if が期待と異なる (-want +got):\n%s", diff)
+	}
+	if diff := cmp.Diff([]ContlCond{{Lft1: "xa", Op: "<", Rgt: "0.02"}}, d.And); diff != "" {
+		t.Errorf("AND が期待と異なる (-want +got):\n%s", diff)
+	}
+	if diff := cmp.Diff(&ContlCond{Lft1: "Ta", Op: ">=", Rgt: "30"}, d.Or); diff != "" {
+		t.Errorf("OR が期待と異なる (-want +got):\n%s", diff)
+	}
+}
+
+// 括弧の内側に空白を入れても名前解決の結果(CTLIF)まで同じであること。
+func TestBuildContlCond_SpacesInsideParenthesesResolveSame(t *testing.T) {
+	f := newContlFixture()
+
+	base := NewCTLIF()
+	buildContlCond(parseContlCond("Ta > 10"), base, f.Simc, f.Compnt, f.Mpath, f.Wd, f.Exsf, f.Schdl)
+	if base.Op != 'g' || base.Lft1.V != &f.Wd.T || base.Rgt.V == nil || *base.Rgt.V != 10 {
+		t.Fatalf("基準の条件式が解決できていない: %+v", base)
+	}
+
+	for _, s := range []string{" Ta > 10 ", "  Ta   >   10  "} {
+		got := NewCTLIF()
+		buildContlCond(parseContlCond(s), got, f.Simc, f.Compnt, f.Mpath, f.Wd, f.Exsf, f.Schdl)
+		if got.Op != base.Op || got.Nlft != base.Nlft || got.Type != base.Type ||
+			got.Lft1.V != base.Lft1.V || got.Rgt.V == nil || *got.Rgt.V != *base.Rgt.V {
+			t.Errorf("%q の CTLIF が基準と異なる: got %+v, want %+v", s, got, base)
+		}
+	}
+}
+
+// 空白の無い `if (A>B)` は **C版でも壊れる**。C版に合わせて再現する。
+//
+// C版 escntldat.c:351 は `sscanf(s, "%s %s %s", lft, op, rgt)` の戻り値を
+// 検査しないので、`A>B` では lft だけが埋まり op/rgt は未初期化のまま残る。
+// C版バイナリで実測すると未初期化バッファは 0 埋めで、空文字列として
+// 扱われた場合と完全に同じ出力になった:
+//
+//	入力 `if (Bogus_Zz>50)` に対する C版の標準出力
+//	  xxx <kynameptr> xxx Bogus_Zz>50   ← ctlvptr(lft) が丸ごと呼ばれる
+//	  xxx <ctlvptr> xxx Bogus_Zz>50
+//	  xxx <ctifdecode> xxx Bogus_Zz>50  ← 演算子が解釈できない
+//	  xxx <kynameptr> xxx               ← rgt は空文字列
+//	  xxx <ctlvptr> xxx
+//	  xxx <ctlrgtptr> xxx
+//
+// よって Go 版も「足りない要素は空文字列」とし、CTLIF.Op は ' ' のまま
+// (= 条件が常に不成立)にする。数値出力が C版と一致することは実測済み。
+func TestParseContlCond_NoSpaceKeepsWholeStringAsLeftSide(t *testing.T) {
+	want := &ContlCond{Lft1: "Bogus_Zz>50", Op: "", Rgt: ""}
+	if diff := cmp.Diff(want, parseContlCond("Bogus_Zz>50")); diff != "" {
+		t.Errorf("空白なし条件式の parse が期待と異なる (-want +got):\n%s", diff)
+	}
+
+	// 2要素しか無い場合も、埋まったところまでは C版と同じに読む。
+	want2 := &ContlCond{Lft1: "Ta", Op: ">10", Rgt: ""}
+	if diff := cmp.Diff(want2, parseContlCond("Ta >10")); diff != "" {
+		t.Errorf("2要素の条件式の parse が期待と異なる (-want +got):\n%s", diff)
+	}
+
+	// 診断メッセージ(`Errprint(err, "<ctifdecode>", s)`)に使う文字列は
+	// 空の要素を連結しない。C版は分解前の生文字列を出すので `Bogus_Zz>50`。
+	if got := contlCondString(want); got != "Bogus_Zz>50" {
+		t.Errorf("contlCondString = %q, want %q", got, "Bogus_Zz>50")
+	}
+	if got := contlCondString(want2); got != "Ta >10" {
+		t.Errorf("contlCondString = %q, want %q", got, "Ta >10")
+	}
+}
+
+// 空白なしの条件式は CTLIF.Op が ' ' のままになり、条件が成立しなくなる。
+// 左辺だけは C版と同じく丸ごと ctlvptr に渡される。
+func TestBuildContlCond_NoSpaceLeavesOperatorUnset(t *testing.T) {
+	f := newContlFixture()
+	ctlif := NewCTLIF()
+	buildContlCond(parseContlCond("Ta>10"), ctlif, f.Simc, f.Compnt, f.Mpath, f.Wd, f.Exsf, f.Schdl)
+
+	if ctlif.Op != ' ' {
+		t.Errorf("CTLIF.Op = %q, want ' '(演算子を解釈できない)", ctlif.Op)
+	}
+	if ctlif.Nlft != 1 {
+		t.Errorf("CTLIF.Nlft = %d, want 1 (C版は ctlvptr(lft) を必ず呼ぶ)", ctlif.Nlft)
+	}
+	// `Ta>10` は名前解決できないので nil のまま(C版もポインタ代入で NULL)。
+	if ctlif.Lft1.V != nil {
+		t.Errorf("CTLIF.Lft1.V = %v, want nil", ctlif.Lft1.V)
+	}
+}
+
+// 完全に空(空白のみ)の条件式だけはゼロ値になり、build は何もしない。
+func TestParseContlCond_EmptyIsEmpty(t *testing.T) {
+	for _, s := range []string{"", "   ", "\t"} {
+		got := parseContlCond(s)
+		if !got.isEmpty() {
+			t.Fatalf("parseContlCond(%q) が空になっていない: %+v", s, got)
+		}
 	}
 
 	f := newContlFixture()
 	ctlif := NewCTLIF()
-	buildContlCond(got, ctlif, f.Simc, f.Compnt, f.Mpath, f.Wd, f.Exsf, f.Schdl)
+	buildContlCond(parseContlCond(""), ctlif, f.Simc, f.Compnt, f.Mpath, f.Wd, f.Exsf, f.Schdl)
 	if ctlif.Type != ' ' || ctlif.Op != ' ' || ctlif.Nlft != 0 {
 		t.Errorf("空の条件式で CTLIF が書き換わった: %+v", ctlif)
+	}
+}
+
+// 右辺が空文字列(`X= ;` や空白なし条件式の rgt)は C版の `atof("") == 0.0`
+// と同じく **0.0 として成功扱い**にする。
+//
+// C版 escntllb_s.c:418 は `if ((type == VAL_CTYPE) && isstrdigit(s))` で、
+// isstrdigit("") はループが1度も回らず 1 を返す。続く `atof("")` は 0.0 で
+// エラーにならない。実測でも C版の `LOAD -e Boiler Boiler_Tout= ;` は
+// 診断を1行も出さず、`Boiler_Tout=0 ;` と1バイトも違わない出力になる。
+// (旧 Go 版は strconv.ParseFloat("") がエラーになり、
+//
+//	`xxx <ctlrgtptr> xxx` と `xxx <Contrldata> xxx` を出したうえ
+//	CONTL.Cst を nil にして制御そのものを無効化していた。)
+func TestCtlrgtptr_EmptyValueIsZero(t *testing.T) {
+	f := newContlFixture()
+
+	var rgt CTLTYP
+	if err := ctlrgtptr("", &rgt, f.Simc, f.Compnt, f.Mpath, f.Wd, f.Exsf, f.Schdl, VAL_CTYPE); err != nil {
+		t.Fatalf("空の右辺でエラーになった: %v", err)
+	}
+	if rgt.V == nil || *rgt.V != 0.0 {
+		t.Errorf("空の右辺 = %v, want 0.0", rgt.V)
 	}
 }
 

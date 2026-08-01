@@ -20,7 +20,6 @@ package eeslism
 import (
 	"errors"
 	"fmt"
-	"strconv"
 	"strings"
 )
 
@@ -33,6 +32,13 @@ import (
 // getConditionString は括弧で囲まれた条件式の全トークンを収集して結合します。
 // 例: "(LivingRoom_LR_FloorPanel_Ts < 25)" のように複数トークンに分割された
 // 条件式を "LivingRoom_LR_FloorPanel_Ts < 25" として返します。
+//
+// C版 escntldat.c は `fscanf(fi, " (%[^)])", s)` で「`(` をリテラル消費し
+// `)` の手前まで丸ごと取得」しているので、括弧の内側の空白は
+// **そのまま文字列に残る**(`( A > B )` なら `" A > B "`)。
+// Go版はトークン列から組み立て直すため空白の数は一致しないが、
+// 後段の parseContlCond が C版の `sscanf("%s %s %s")` と同じく
+// 空白の数・位置に依存しないので等価になる。
 func getConditionString(fi *EeTokens) string {
 	var parts []string
 	for fi.IsEnd() == false {
@@ -248,7 +254,9 @@ func buildContl(in *ContlInput, Ct *[]*CONTL, Ci *[]*CTLIF,
 			}
 
 			if err != nil {
-				Eprint("<Contrldata>", fmt.Sprintf("%s = %s", set.Lft, set.Rgt))
+				// C版 escntldat.c: `sprintf(Er, " %s = %s", s, st)` と
+				// **先頭に空白**が入る(実測: `xxx <Contrldata> xxx  Foo = 5`)。
+				Eprint("<Contrldata>", fmt.Sprintf(" %s = %s", set.Lft, set.Rgt))
 				// エラーがあった場合、Cstをnilにする
 				// これにより、Contlschdlrでif Contl.Cst != nilチェックを通過しない
 				Contl.Cst = nil
@@ -329,17 +337,42 @@ func ctifdecode(_s string, ctlif *CTLIF, Simc *SIMCONTL, Compnt []*COMPNT,
 // parseContlCond は条件式 `<左辺1>[-<左辺2>] <比較演算子> <右辺>` を
 // 字句解釈して DTO を返す。名前解決は行わない(buildContlCond の担当)。
 //
-// C版は `sscanf(s, "%s %s %s", lft, op, rgt)` で分解するが、Go版は移植時から
-// `strings.Split(_s, " ")` を使っており、3要素に満たないときは診断を出して
-// 空の ContlCond を返す(C版は未初期化の op/rgt を読む)。
+// C版は `sscanf(s, "%s %s %s", lft, op, rgt)` で分解する。`%s` は空白を
+// 読み飛ばすので**空白の数・位置に依存しない**。`strings.Fields` がこれと
+// 等価(旧実装の `strings.Split(_s, " ")` は `( A > B )` のように括弧の内側に
+// 空白があると空要素が入って1つずつずれ、条件式がサイレントに死んでいた)。
+//
+// C版は `sscanf` の戻り値を検査しないので、3要素に分解できない入力
+// (`if (A>B)` のように空白が無い場合)では op/rgt が未初期化のまま残る。
+// C版バイナリ(open_eeslism/build/eeslism)で実測すると未初期化バッファは
+// 0 埋めで、空文字列として扱われた挙動と完全に一致した:
+//
+//	if (Bogus_Zz>50)  →  xxx <kynameptr> xxx Bogus_Zz>50
+//	                     xxx <ctlvptr>   xxx Bogus_Zz>50
+//	                     xxx <ctifdecode> xxx Bogus_Zz>50
+//	                     xxx <kynameptr> xxx     ← rgt = ""
+//	                     xxx <ctlvptr>   xxx
+//	                     xxx <ctlrgtptr> xxx
+//
+// そこで足りない要素は空文字列にして、C版と同じ関数を同じ引数で呼ばせる。
+// 演算子が空文字列だと CTLIF.Op は ' ' のままになり、条件は常に不成立
+// (C版と同じ)。
+//
+// 完全に空(空白のみ)の条件式だけはゼロ値の ContlCond を返し、
+// buildContlCond が何もしない(`isEmpty` 参照)。
 func parseContlCond(_s string) *ContlCond {
-	s := strings.Split(_s, " ")
-	if len(s) < 3 {
-		fmt.Printf("CONTL if条件のパースエラー: '%s' (要素数=%d, 期待=3)\n", _s, len(s))
+	s := strings.Fields(_s)
+	if len(s) == 0 {
 		return &ContlCond{}
 	}
 
-	c := &ContlCond{Lft1: s[0], Op: s[1], Rgt: s[2]}
+	c := &ContlCond{Lft1: s[0]}
+	if len(s) > 1 {
+		c.Op = s[1]
+	}
+	if len(s) > 2 {
+		c.Rgt = s[2]
+	}
 
 	// C版: st = strchr(lft, '-'); *st = '\0'; st++;
 	// → 左辺1は `-` の手前まで、左辺2は `-` の**直後**から。
@@ -352,19 +385,34 @@ func parseContlCond(_s string) *ContlCond {
 	return c
 }
 
-// isEmpty は「条件式を3要素に分解できなかった」ことを表すゼロ値かどうかを返す。
+// isEmpty は「条件式が空だった(トークンが1つも無い)」ことを表す
+// ゼロ値かどうかを返す。
 func (c *ContlCond) isEmpty() bool {
 	return c.Lft1 == "" && c.Lft2 == nil && c.Op == "" && c.Rgt == ""
 }
 
 // contlCondString は条件式 DTO をテキスト表現に戻す。
-// C版が診断メッセージに使う「括弧の中身」に対応する。
+// C版が診断メッセージ `Errprint(err, "<ctifdecode>", s)` に使う
+// 「括弧の中身」に対応する。
+//
+// 空の要素(3要素に分解できなかったときの op/rgt)は連結しない。
+// C版が出すのは分解前の生文字列なので、`if (A>B)` なら `A>B`、
+// `if (A >B)` なら `A >B` となり、これと一致する。
+// (括弧の内側に空白がある場合の空白の数までは一致しない。C版の前処理
+// Eespre はトークンを2個の空白で連結するので、そもそも入力どおりでもない。)
 func contlCondString(c *ContlCond) string {
 	lft := c.Lft1
 	if c.Lft2 != nil {
 		lft += "-" + *c.Lft2
 	}
-	return lft + " " + c.Op + " " + c.Rgt
+	parts := []string{lft}
+	if c.Op != "" {
+		parts = append(parts, c.Op)
+	}
+	if c.Rgt != "" {
+		parts = append(parts, c.Rgt)
+	}
+	return strings.Join(parts, " ")
 }
 
 // buildContlCond は条件式 DTO から CTLIF を組み立てる(名前解決を行う)。
@@ -442,11 +490,17 @@ func ctlrgtptr(s string, rgt *CTLTYP, Simc *SIMCONTL, Compnt []*COMPNT, Mpath []
 	var err error
 
 	if _type == VAL_CTYPE && isstrdigit(s) {
-		var v float64
-		v, err = strconv.ParseFloat(s, 64)
-		if err == nil {
-			rgt.V = CreateConstantValuePointer(v)
-		}
+		// C版: `*rgt->v = atof(s); err = 0;`
+		//
+		// isstrdigit は `0-9 . + -` だけで構成された文字列に真を返すので
+		// `""` `"."` `"1.2.3"` `"5-3"` も通る。C の atof はそれらを
+		// 「先頭から数値として読める範囲」で解釈し(読めなければ 0.0)、
+		// **エラーにはしない**。strconv.ParseFloat は空文字列や `1.2.3` で
+		// エラーになるので、C の atof と同じ意味論の cAtof を使う。
+		//
+		// 実測: C版で `LOAD -e Boiler Boiler_Tout= ;` は診断を出さず
+		// `Boiler_Tout=0` と 1 バイトも違わない出力になる。
+		rgt.V = CreateConstantValuePointer(cAtof(s))
 	} else {
 		switch s {
 		case "OFF":

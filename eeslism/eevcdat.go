@@ -1,28 +1,113 @@
 package eeslism
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"strings"
 )
 
-/* 境界条件・負荷仮想機器の要素機器データ入力ファイル設定 */
+/*
+Vcfdata (境界条件・負荷仮想機器の要素機器データ入力ファイル設定)
 
+処理は次の2つに分割されている(doc/library_api_design.md 判断1)。
+
+	parseVcfile : VCFILE セクションのトークン列 → VcfileInput (DTO)
+	buildVcfile : DTO → SIMCONTL.Vcfile (内部モデル)
+
+DTO から直接モデルを組み立てたい場合は buildVcfile を単独で呼べばよい。
+`.es` データは `VcfileInput.Contents` に文字列として置けるので、
+`buildVcfile(in, nil, simc)` と書けば**ファイルシステムに一切触れずに**
+VCFILE を定義できる。
+
+`-f` に書かれたパスは efl_path ではなく**プロセスのカレントディレクトリ**を
+起点に解決される(C版 `eevcdat.c` が素の `fopen` を使っているのに合わせている)。
+その3行のラッパが vcfileCwd。
+*/
 func Vcfdata(fi *EeTokens, simcon *SIMCONTL) {
-	var (
-		s      string
-		errFmt = "(vcfileint)"
-	)
+	buildVcfile(parseVcfile(fi), vcfileCwd{}, simcon)
+}
+
+// parseVcfile は VCFILE セクションのトークン列を解釈して DTO を返す。
+//
+// ここでは字句解釈だけを行い、データファイルのオープン・ヘッダ解析
+// (esondat/esoint)は一切行わない(buildVcfile の担当)。
+func parseVcfile(fi *EeTokens) *VcfileInput {
+	const errFmt = "(vcfileint)"
 
 	N := VCFcount(fi)
+
+	in := new(VcfileInput)
+	if N > 0 {
+		in.Vcfiles = make([]VcfileDef, 0, N)
+	}
+
+	for {
+		// C版は fscanf("%s") なので空白・改行は読み飛ばす。
+		s := vcfNextToken(fi)
+		if s == "" || s == "*" {
+			break
+		}
+
+		d := VcfileDef{Name: s}
+		for {
+			s = vcfNextToken(fi)
+			if s == "" || s == ";" {
+				break
+			}
+			switch s {
+			case "-f":
+				d.File = vcfNextToken(fi)
+			default:
+				e := fmt.Sprintf("Vcfile=%s %s %s", d.Name, errFmt, s)
+				Eprint("<Vcfdata>", e)
+			}
+		}
+
+		in.Vcfiles = append(in.Vcfiles, d)
+	}
+
+	return in
+}
+
+// vcfNextToken は C版 `fscanf(fi, "%s", s)` と同じく空白(EeTokens では
+// 行末に挟まる "\n" トークン)を読み飛ばして次のトークンを返す。
+// 終端に達したら空文字列を返す。
+func vcfNextToken(fi *EeTokens) string {
+	for !fi.IsEnd() {
+		if s := fi.GetToken(); s != "\n" {
+			return s
+		}
+	}
+	return ""
+}
+
+// buildVcfile は VCFILE の DTO から内部モデル `simcon.Vcfile` を構築する。
+//
+// テキスト経路(Vcfdata)とプログラマティック経路が共有する唯一の構築処理。
+// ここで行うこと:
+//
+//   - データファイルの解決(in.Contents を先に探し、無ければ vcfFS から開く)
+//   - `.es` ヘッダと項目リストの解析(esondat / esoint)
+//   - データ行の先頭アドレス `Ad` の記録
+//   - 気象データを VCFILE から入力する場合(`Wdtype == 'E'`)の結線(wdflinit)
+//
+// vcfFS はデータソース名をパスとして解決する読み取り専用ファイルシステム。
+// テキスト経路ではカレントディレクトリ起点の vcfileCwd が渡される。
+// ファイルを使わない場合は nil を渡し、`in.Contents` に中身を置けばよい。
+func buildVcfile(in *VcfileInput, vcfFS fs.FS, simcon *SIMCONTL) {
+	N := len(in.Vcfiles)
+
+	simcon.Vcfile = nil
 	if N > 0 {
 		simcon.Vcfile = make([]VCFILE, N)
 		for i := range simcon.Vcfile {
 			simcon.Vcfile[i] = VCFILE{
-				Name:  "",
-				Fname: "",
+				Name:  in.Vcfiles[i].Name,
+				Fname: in.Vcfiles[i].File,
 				Ad:    INAN,
 				Ic:    0,
 				Tlist: nil,
@@ -46,44 +131,18 @@ func Vcfdata(fi *EeTokens, simcon *SIMCONTL) {
 					Rq:       nil,
 					Prq:      nil,
 					Vreq:     []rune{},
-					Unit:     []string{},
+					Unit:     make([]string, VTYPEMAX),
 				},
 			}
 		}
 	}
 
-	vcIdx := 0
-	for fi.IsEnd() == false {
-		s = fi.GetToken()
-		if s == "*" {
-			break
-		}
+	simcon.Nvcfile = N
 
-		vcfile := &simcon.Vcfile[vcIdx]
-
-		vcfile.Name = s
-		for fi.IsEnd() == false {
-			s = fi.GetToken()
-			if s == ";" {
-				break
-			}
-			switch s {
-			case "-f":
-				vcfile.Fname = fi.GetToken()
-			default:
-				e := fmt.Sprintf("Vcfile=%s %s %s", vcfile.Name, errFmt, s)
-				Eprint("<Vcfdata>", e)
-			}
-		}
-		vcIdx++
-	}
-
-	simcon.Nvcfile = vcIdx
-
-	for i := 0; i < simcon.Nvcfile; i++ {
+	for i := 0; i < N; i++ {
 		vcfile := &simcon.Vcfile[i]
 
-		if f, err := os.Open(vcfile.Fname); err != nil {
+		if f, err := openVcfileData(in.Contents, vcfile.Fname, vcfFS); err != nil {
 			Eprint("<Vcfdata>", vcfile.Fname)
 			os.Exit(EXIT_VCFILE)
 		} else {
@@ -91,9 +150,9 @@ func Vcfdata(fi *EeTokens, simcon *SIMCONTL) {
 		}
 
 		esondat(vcfile.Fi, &vcfile.Estl)
-		N := vcfile.Estl.Ndata
-		if N > 0 {
-			vcfile.Tlist = make([]TLIST, N)
+		Nd := vcfile.Estl.Ndata
+		if Nd > 0 {
+			vcfile.Tlist = make([]TLIST, Nd)
 			for j := range vcfile.Tlist {
 				vcfile.Tlist[j] = TLIST{
 					Cname: "",
@@ -120,6 +179,57 @@ func Vcfdata(fi *EeTokens, simcon *SIMCONTL) {
 			wdflinit(simcon, &vcfile.Estl, vcfile.Tlist)
 		}
 	}
+}
+
+// vcfileCwd は「カレントディレクトリを起点に VCFILE のデータファイルを開く fs.FS」。
+//
+// 旧実装の `os.Open(vcfile.Fname)` をそのまま再現するため、`os.DirFS` は
+// 使わない(`os.DirFS` は `fs.ValidPath` で絶対パスや `..` を弾き、
+// `*PathError.Path` も書き換えてしまう)。
+// プログラマティック経路では fstest.MapFS など任意の fs.FS を
+// buildVcfile に渡せる。
+type vcfileCwd struct{}
+
+func (vcfileCwd) Open(name string) (fs.File, error) { return os.Open(name) }
+
+// openVcfileData は VCFILE のデータソースを開いて io.ReadSeeker を返す。
+//
+// 解決順は次のとおり。
+//
+//  1. contents (DTO 内蔵のカタログ) の中で Name が name と一致するもの
+//  2. vcfFS 上の name というパス
+//
+// vcfFS が nil で 1. にも無ければ「見つからない」エラーを返す。
+//
+// # なぜファイルを直接持たず全量をメモリに読むのか
+//
+// `.es` の解析(esondat / esoint)は `fmt.Fscanf` で行うが、Go の fmt は
+// `io.RuneScanner` を実装しない Reader に対しては呼び出しごとに使い捨ての
+// 1バイトバッファを作るため、**トークン直後の1バイトが呼び出しをまたいで
+// 失われる**。`*os.File` を直接渡すとこれに当たり、`-dtm 3600 -Ntime 24` が
+// `3` / `600` / `2` / `4` のように割れて C 版の `fscanf`(ungetc が効く)と
+// 字句解析結果が変わってしまう。
+//
+// `strings.Reader` / `bytes.Reader` は `io.RuneScanner` を実装するので
+// C 版と同じ切り出しになる。したがってテキスト経路でも一度メモリに
+// 読み込んでから渡す。副次的に、シミュレーション中ファイルディスクリプタを
+// 保持しなくなる(`tmdata` の巻き戻しも Seek で足りる)。
+func openVcfileData(contents []VcfileContent, name string, vcfFS fs.FS) (io.ReadSeeker, error) {
+	for i := range contents {
+		if contents[i].Name == name {
+			return strings.NewReader(contents[i].Text), nil
+		}
+	}
+
+	if vcfFS == nil {
+		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrNotExist}
+	}
+
+	data, err := fs.ReadFile(vcfFS, name)
+	if err != nil {
+		return nil, err
+	}
+	return bytes.NewReader(data), nil
 }
 
 /***** VCFILEの定義数を数える ******/

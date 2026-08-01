@@ -99,6 +99,11 @@ Go版をライブラリとして使う場合は`Entry`を繰り返し呼ぶこ�
 場合（実体が`*os.File`の場合）のみ閉じ、閉じたフィールドは nil にして
 二重クローズを防ぎます。
 
+なお`VCFILE.Fi`は現在`buildVcfile`が全量をメモリに読み込んで
+`strings.Reader`/`bytes.Reader`を入れるため（`openVcfileData`参照）、
+実際に閉じるものはありません。呼び出し側が`*os.File`を差し込んだ場合に
+備えて処理は残してあります。
+
 出力ファイルの後始末は`Eeflclose`が担当します（役割を分けてあります）。
 */
 func (Simc *SIMCONTL) eeflcloseInput() {

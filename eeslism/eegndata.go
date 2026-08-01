@@ -46,32 +46,33 @@ Gdata (General Data Input for Simulation Control)
 
 この関数は、建物のエネルギーシミュレーションの実行を制御し、
 シミュレーションの正確性、効率性、および出力内容を決定するための重要な役割を果たします。
+
+# DTO 層
+
+処理は次の2つに分割されている(doc/library_api_design.md 判断1)。
+
+	parseGdat : GDAT セクションのトークン列 → RunOptions (DTO)
+	buildGdat : RunOptions → SIMCONTL / WDAT / 各種出力フラグ
+
+GDAT だけは「モデルの記述」ではなく「どう走らせるか」なので、DTO の型名も
+`GdatInput` ではなく `RunOptions` にしてある(理由は dto_gdat.go 冒頭)。
+プログラムから条件だけを差し替えて回したい場合は buildGdat を単独で呼べばよい。
 */
 func Gdata(Simc *SIMCONTL, section *EeTokens, File string, wfname *string,
 	ofname *string, dtm *int, sttmm *int, dayxs *int, days *int, daye *int,
 	Tini *float64, pday []int, wdpri *int, revpri *int, pmvpri *int,
 	helmkey *rune, MaxIterate *int, Daytm *DAYTM, Wd *WDAT, perio *rune) {
-	var s, ss, ce, dd string
-	var st int
-	var Ms, Ds, Mxs, Dxs, Me, De int
-	var logprn int = 0
+	buildGdat(parseGdat(section), Simc, File, wfname, ofname, dtm, sttmm,
+		dayxs, days, daye, Tini, pday, wdpri, revpri, pmvpri, helmkey,
+		MaxIterate, Daytm, Wd, perio)
+}
 
-	*dtm = 3600
-	*sttmm = -1
-
-	*wfname = ""
-
-	//E := fmt.Sprintf(ERRFMT, dsn)
-
-	*ofname = File
-
-	for i := 1; i < 366; i++ {
-		pday[i] = 0
-	}
-
-	if st = strings.LastIndex(*ofname, "."); st != -1 {
-		*ofname = (*ofname)[:st]
-	}
+// parseGdat は GDAT セクションのトークン列を解釈して DTO を返す。
+//
+// ここでは字句解釈だけを行い、既定値の適用・通日への変換(FNNday)・
+// 単位変換(`Stime` の ×100)・ログファイルの作成は一切行わない(buildGdat の担当)。
+func parseGdat(section *EeTokens) *RunOptions {
+	in := new(RunOptions)
 
 sectionLoop:
 	for section.IsEnd() == false {
@@ -79,197 +80,332 @@ sectionLoop:
 
 		switch line[0] {
 		case "FILE":
-			for _, s := range line[1 : len(line)-1] {
-				if s == "-skyrd" { // 気象データは夜間放射量で定義されている
-					Wd.RNtype = 'R'
-				} else if s == "-intgtsupw" { // 給水温度を補間する
-					Wd.Intgtsupw = 'Y'
-				} else {
-					if st := strings.IndexRune(s, '='); st != -1 {
-						s1, s2 := s[:st], s[st+1:]
-
-						var err error
-						switch s1 {
-						case "w":
-							_, err = fmt.Sscanf(s2, "%s", &dd)
-							if err != nil {
-								panic(err)
-							}
-							*wfname = dd
-						case "out":
-							_, err = fmt.Sscanf(s2, "%s", &ss)
-							if err != nil {
-								panic(err)
-							}
-
-							//NOTE: 何をやりたいのか不明(UDA)
-							const FLDELIM = "/"
-							if strings.LastIndex(ss, FLDELIM) == -1 {
-								*ofname = File
-
-								if st := strings.LastIndex(*ofname, FLDELIM); st != -1 {
-									s2 = ss
-								}
-							} else {
-								*ofname = ss
-							}
-						default:
-							Eprint("<Gdata>", s)
-						}
-					}
-				}
-
-				if ce != "" {
-					break
-				}
-			}
+			parseGdatFile(line, &in.Files)
 		case "RUN":
-			*Tini = 15.0
-
-			var err error
-			for i := 1; i < len(line); i++ {
-				s = line[i]
-				if strings.HasPrefix(s, "Tinit") {
-					kv := strings.SplitN(s, "=", 2)
-					*Tini, err = strconv.ParseFloat(kv[1], 64)
-					if err != nil {
-						panic(err)
-					}
-				} else if st := strings.IndexRune(s, '='); st != -1 {
-					key := s[:st]
-					value := s[st+1:]
-
-					switch key {
-					case "dTime":
-						// For `dTime=3600`
-						*dtm, err = strconv.Atoi(value)
-						if err != nil {
-							panic(err)
-						}
-					case "Stime":
-						// For `Stime=0`
-						*sttmm, err = strconv.Atoi(value)
-						if err != nil {
-							panic(err)
-						}
-						*sttmm *= 100
-					case "MaxIterate":
-						// For `MaxIterate=100`
-						*MaxIterate, err = strconv.Atoi(value)
-						if err != nil {
-							panic(err)
-						}
-					case "RepeatDays": // 周期定常計算の繰り返し日数の取得
-						// For `RepeatDays=365`
-						var Ndays int
-						Ndays, err = strconv.Atoi(value)
-						if err != nil {
-							panic(err)
-						}
-
-						if *perio != 'y' {
-							fmt.Println("周期定常計算の指定がされていません")
-						}
-
-						*daye = *days + Ndays - 1
-					default:
-						panic(s)
-					}
-				} else if s[0] == '(' {
-					// For `(1/1)`
-					_, err = fmt.Sscanf(s, "(%d/%d)", &Mxs, &Dxs)
-					if err != nil {
-						panic(err)
-					}
-					*dayxs = FNNday(Mxs, Dxs) // 助走計算開始日
-				} else if s == "-periodic" { // 周期定常計算への対応
-					// For `-periodic 1/1`
-					*perio = 'y'  // 周期定常計算フラグの変更
-					s = line[i+1] // 計算する日付の読み込み
-					i++
-					_, err = fmt.Sscanf(s, "%d/%d", &Ms, &Ds) // 計算する日付の取得
-					if err != nil {
-						panic(err)
-					}
-					*days = FNNday(Ms, Ds)
-					*dayxs = *days // 助走計算開始日
-					Daytm.Mon = Ms
-					Daytm.Day = Ds
-				} else if strings.ContainsRune(s, '-') {
-					// For `1/1-12/31`
-					_, err = fmt.Sscanf(s, "%d/%d-%d/%d", &Ms, &Ds, &Me, &De)
-					if err != nil {
-						panic(err)
-					}
-					*days = FNNday(Ms, Ds)
-					*daye = FNNday(Me, De)
-
-					if Mxs == 0 {
-						*dayxs = *days // 助走計算開始日
-						Daytm.Mon = Ms
-						Daytm.Day = Ds
-					} else {
-						Daytm.Mon = Mxs
-						Daytm.Day = Dxs
-					}
-				} else {
-					Eprint("<Gdata>", s)
-				}
-
-				if ce != "" {
-					break
-				}
-			}
-			fmt.Printf("<<Gdata>> dtm=%d\n", *dtm)
+			parseGdatRun(line, in.run())
 		case "PRINT":
-			for _, s := range line[1 : len(line)-1] {
-				switch s {
-				case "*wd":
-					*wdpri = 1
-				case "*rev":
-					*revpri = 1
-				case "*pmv":
-					*pmvpri = 1
-				case "*helm":
-					*helmkey = 'y'
-				case "*log":
-					logprn = 1
-				case "*debug":
-					Simc.Debug = true
-				default:
-					if !strings.ContainsRune(s, '-') {
-						var Ms, Ds int
-						fmt.Sscanf(s, "%d/%d", &Ms, &Ds)
-						pday[FNNday(Ms, Ds)] = 1
-					} else {
-						var Ms, Ds, Me, De, ns, ne, n int
-						fmt.Sscanf(s, "%d/%d-%d/%d", &Ms, &Ds, &Me, &De)
-						ns = FNNday(Ms, Ds)
-						n = FNNday(Me, De)
-						if ns < n {
-							ne = n
-						} else {
-							ne = n + 365
-						}
-						for n = ns; n <= ne; n++ {
-							if n > 365 {
-								pday[n-365] = 1
-							} else {
-								pday[n] = 1
-							}
-						}
-					}
-				}
-			}
+			parseGdatPrint(line, &in.Print)
 		case "*":
 			break sectionLoop
 		default:
+			// C版 (`eegndata.c`) は現在のトークンを出す。旧 Go 版は
+			// 関数先頭で宣言した使い回しの変数 `s` を出していて、
+			// FILE/PRINT の中でシャドウされるため無関係の値が出ていた。
+			// DTO 化で「その論理行の先頭トークン」に置き換えた。
+			Eprint("<Gdata>", line[0])
+		}
+	}
+
+	return in
+}
+
+// parseGdatFile は GDAT の `FILE` 行を解釈する。
+func parseGdatFile(line []string, f *RunFileOptions) {
+	for _, s := range line[1 : len(line)-1] {
+		if s == "-skyrd" { // 気象データは夜間放射量で定義されている
+			f.NighttimeRadiation = true
+		} else if s == "-intgtsupw" { // 給水温度を補間する
+			f.InterpolateSupplyWater = true
+		} else {
+			if st := strings.IndexRune(s, '='); st != -1 {
+				s1, s2 := s[:st], s[st+1:]
+
+				switch s1 {
+				case "w":
+					var dd string
+					if _, err := fmt.Sscanf(s2, "%s", &dd); err != nil {
+						panic(err)
+					}
+					f.Weather = dd
+				case "out":
+					var ss string
+					if _, err := fmt.Sscanf(s2, "%s", &ss); err != nil {
+						panic(err)
+					}
+					f.Output = ss
+				default:
+					// C版は `=` の手前で切り詰めた `s1` を出すが、
+					// 旧 Go 版はトークン全体を出していたのでそれに従う。
+					Eprint("<Gdata>", s)
+				}
+			}
+		}
+	}
+}
+
+// parseGdatRun は GDAT の `RUN` 行を解釈する。
+//
+// C版は RUN 行に入るたびに初期温度を 15.0 に戻すので、
+// 「この RUN 行に Tinit が書かれていない」ことを表すために
+// 行頭で InitialTemp を nil に戻す(RUN 行が複数あるときの後勝ちを再現する)。
+//
+// 引数 line には行末の `;` トークンも含まれる。C版は `;` をループ条件で
+// 弾くが、旧 Go 版は `;` まで読んで `<Gdata> ;` の警告を出していたため、
+// 出力を変えないようにその挙動を維持している。
+func parseGdatRun(line []string, r *RunSpec) {
+	r.InitialTemp = nil
+
+	for i := 1; i < len(line); i++ {
+		s := line[i]
+
+		if strings.HasPrefix(s, "Tinit") {
+			// C版は `s[0] == 'T'` という1文字判定。書式仕様上のキーは
+			// `Tinit=` だけなので Go 版は前方一致で受ける。
+			kv := strings.SplitN(s, "=", 2)
+			v, err := strconv.ParseFloat(kv[1], 64)
+			if err != nil {
+				panic(err)
+			}
+			r.InitialTemp = &v
+		} else if st := strings.IndexRune(s, '='); st != -1 {
+			key := s[:st]
+			value := s[st+1:]
+
+			switch key {
+			case "dTime":
+				// For `dTime=3600`
+				n, err := strconv.Atoi(value)
+				if err != nil {
+					panic(err)
+				}
+				r.TimeStep = &n
+			case "Stime":
+				// For `Stime=0`。tt*100 への変換は buildGdat。
+				n, err := strconv.Atoi(value)
+				if err != nil {
+					panic(err)
+				}
+				r.StartTime = &n
+			case "MaxIterate":
+				// For `MaxIterate=100`
+				n, err := strconv.Atoi(value)
+				if err != nil {
+					panic(err)
+				}
+				r.MaxIterate = &n
+			case "RepeatDays": // 周期定常計算の繰り返し日数の取得
+				// For `RepeatDays=365`
+				n, err := strconv.Atoi(value)
+				if err != nil {
+					panic(err)
+				}
+				r.RepeatDays = &n
+			default:
+				panic(s)
+			}
+		} else if s[0] == '(' {
+			// For `(1/1)` 助走計算開始日
+			var Mxs, Dxs int
+			if _, err := fmt.Sscanf(s, "(%d/%d)", &Mxs, &Dxs); err != nil {
+				panic(err)
+			}
+			r.WarmupStart = &MonthDay{Month: Mxs, Day: Dxs}
+		} else if s == "-periodic" { // 周期定常計算への対応
+			// For `-periodic 1/1`
+			i++ // 計算する日付の読み込み
+			var Ms, Ds int
+			if _, err := fmt.Sscanf(line[i], "%d/%d", &Ms, &Ds); err != nil {
+				panic(err)
+			}
+			r.Periodic = &MonthDay{Month: Ms, Day: Ds}
+		} else if strings.ContainsRune(s, '-') {
+			// For `1/1-12/31`
+			var Ms, Ds, Me, De int
+			if _, err := fmt.Sscanf(s, "%d/%d-%d/%d", &Ms, &Ds, &Me, &De); err != nil {
+				panic(err)
+			}
+			r.Start = &MonthDay{Month: Ms, Day: Ds}
+			r.End = &MonthDay{Month: Me, Day: De}
+		} else {
 			Eprint("<Gdata>", s)
+		}
+	}
+}
+
+// parseGdatPrint は GDAT の `PRINT` 行を解釈する。
+func parseGdatPrint(line []string, p *RunPrintOptions) {
+	for _, s := range line[1 : len(line)-1] {
+		switch s {
+		case "*wd":
+			p.Weather = true
+		case "*rev":
+			p.RoomEnvironment = true
+		case "*pmv":
+			p.PMV = true
+		case "*helm":
+			p.HeatElements = true
+		case "*log":
+			p.Log = true
+		case "*debug":
+			p.Debug = true
+		default:
+			if !strings.ContainsRune(s, '-') {
+				// 単日指定 `mm/dd`
+				var Ms, Ds int
+				fmt.Sscanf(s, "%d/%d", &Ms, &Ds)
+				p.Days = append(p.Days, PrintDay{Start: MonthDay{Month: Ms, Day: Ds}})
+			} else {
+				// 範囲指定 `mm/dd-mm/dd`
+				var Ms, Ds, Me, De int
+				fmt.Sscanf(s, "%d/%d-%d/%d", &Ms, &Ds, &Me, &De)
+				p.Days = append(p.Days, PrintDay{
+					Start: MonthDay{Month: Ms, Day: Ds},
+					End:   &MonthDay{Month: Me, Day: De},
+				})
+			}
+		}
+	}
+}
+
+// buildGdat は実行時オプションの DTO を内部モデル(SIMCONTL / WDAT / 出力フラグ)へ反映する。
+//
+// テキスト経路(Gdata)とプログラマティック経路が共有する唯一の構築処理。
+// ここで行うこと:
+//   - 既定値の適用(dtm=3600, sttmm=-1, Tinit=15.0, ofname=入力ファイル名から拡張子除去)
+//   - `mm/dd` → 通日への変換(FNNday)と、出力日 `pday` への展開
+//   - `Stime` の tt → ttmm 変換
+//   - ログファイル `<出力名>.log` の作成
+//
+// # 計算期間の解決順序
+//
+// C 版はトークンを読んだ順に代入するので、たとえば `RepeatDays=` を
+// 日付指定より前に書くと「まだ 0 の開始日」から終了日を求めてしまう。
+// DTO は順序を持たないため、buildGdat は意味的に自然な順序
+//
+//	助走開始日 (mm/dd) → 本計算期間 mm/dd-mm/dd → -periodic → RepeatDays=
+//
+// で解決する。実データはすべて `(mm/dd)` が期間指定の前に来ており、
+// また `-periodic` / `RepeatDays=` を使う入力は存在しないため、
+// この正規化で C 版と結果が変わる入力は現実には無い。
+func buildGdat(in *RunOptions, Simc *SIMCONTL, File string, wfname *string,
+	ofname *string, dtm *int, sttmm *int, dayxs *int, days *int, daye *int,
+	Tini *float64, pday []int, wdpri *int, revpri *int, pmvpri *int,
+	helmkey *rune, MaxIterate *int, Daytm *DAYTM, Wd *WDAT, perio *rune) {
+
+	*dtm = 3600
+	*sttmm = -1
+	*wfname = ""
+	*ofname = File
+
+	for i := 1; i < 366; i++ {
+		pday[i] = 0
+	}
+
+	if st := strings.LastIndex(*ofname, "."); st != -1 {
+		*ofname = (*ofname)[:st]
+	}
+
+	// ---- FILE ----
+	if in.Files.NighttimeRadiation {
+		Wd.RNtype = 'R'
+	}
+	if in.Files.InterpolateSupplyWater {
+		Wd.Intgtsupw = 'Y'
+	}
+	if in.Files.Weather != "" {
+		*wfname = in.Files.Weather
+	}
+	if in.Files.Output != "" {
+		//NOTE: 何をやりたいのか不明(UDA)
+		const FLDELIM = "/"
+		ss := in.Files.Output
+		if strings.LastIndex(ss, FLDELIM) == -1 {
+			*ofname = File
+			// C版はここで入力ファイル名のディレクトリ部を残し basename を
+			// ss で置き換えるが、旧 Go 版は置き換え結果を捨てていた。
+			// 出力を変えないためこちらもそのまま(拡張子付きの File になる)。
+		} else {
+			*ofname = ss
+		}
+	}
+
+	// ---- RUN ----
+	if r := in.Run; r != nil {
+		*Tini = 15.0
+		if r.InitialTemp != nil {
+			*Tini = *r.InitialTemp
+		}
+		if r.TimeStep != nil {
+			*dtm = *r.TimeStep
+		}
+		if r.StartTime != nil {
+			*sttmm = *r.StartTime * 100
+		}
+		if r.MaxIterate != nil {
+			*MaxIterate = *r.MaxIterate
+		}
+
+		if r.WarmupStart != nil {
+			*dayxs = FNNday(r.WarmupStart.Month, r.WarmupStart.Day) // 助走計算開始日
+		}
+		if r.Start != nil && r.End != nil {
+			*days = FNNday(r.Start.Month, r.Start.Day)
+			*daye = FNNday(r.End.Month, r.End.Day)
+
+			if r.WarmupStart == nil {
+				*dayxs = *days // 助走計算開始日
+				Daytm.Mon = r.Start.Month
+				Daytm.Day = r.Start.Day
+			} else {
+				Daytm.Mon = r.WarmupStart.Month
+				Daytm.Day = r.WarmupStart.Day
+			}
+		}
+		if r.Periodic != nil {
+			*perio = 'y' // 周期定常計算フラグの変更
+			*days = FNNday(r.Periodic.Month, r.Periodic.Day)
+			*dayxs = *days // 助走計算開始日
+			Daytm.Mon = r.Periodic.Month
+			Daytm.Day = r.Periodic.Day
+		}
+		if r.RepeatDays != nil {
+			if *perio != 'y' {
+				fmt.Println("周期定常計算の指定がされていません")
+			}
+			*daye = *days + *r.RepeatDays - 1
+		}
+
+		fmt.Printf("<<Gdata>> dtm=%d\n", *dtm)
+	}
+
+	// ---- PRINT ----
+	if in.Print.Weather {
+		*wdpri = 1
+	}
+	if in.Print.RoomEnvironment {
+		*revpri = 1
+	}
+	if in.Print.PMV {
+		*pmvpri = 1
+	}
+	if in.Print.HeatElements {
+		*helmkey = 'y'
+	}
+	if in.Print.Debug {
+		Simc.Debug = true
+	}
+	for _, d := range in.Print.Days {
+		if d.End == nil {
+			pday[FNNday(d.Start.Month, d.Start.Day)] = 1
+			continue
+		}
+		ns := FNNday(d.Start.Month, d.Start.Day)
+		n := FNNday(d.End.Month, d.End.Day)
+		ne := n
+		if ns >= n {
+			ne = n + 365
+		}
+		for n = ns; n <= ne; n++ {
+			if n > 365 {
+				pday[n-365] = 1
+			} else {
+				pday[n] = 1
+			}
 		}
 	}
 
 	// Concatenate ".log" to the end of *ofname and copy to s
-	s = filepath.Join(*ofname + ".log")
+	s := filepath.Join(*ofname + ".log")
 
 	// Open the file for writing
 	var err error
@@ -278,8 +414,8 @@ sectionLoop:
 		// Handle error
 	}
 
-	if logprn == 0 {
-		// Close the file and set ferr to nil if logprn is 0
+	if !in.Print.Log {
+		// Close the file and set ferr to nil if `*log` is not specified
 		Ferr.Close()
 		Ferr = nil
 	}

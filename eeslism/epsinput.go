@@ -54,6 +54,18 @@ func esondat(fi io.Reader, Estl *ESTL) {
 			break
 		}
 
+		// C版 (`ee/epsinput.c`) のループ条件は
+		// `while (fscanf(fi, "%s", s), *s != '#')` で、**先頭が `#`** の
+		// トークン(ヘッダ部の終端を示す単独の `#`)で読み取りを終える。
+		// 移植時にこの終了条件が落ちていたため、esondat がヘッダを越えて
+		// 項目リストとデータ行まで読み進み、`<esondat>` の警告を大量に
+		// 出したうえで後続の esoint が何も読めなくなっていた。
+		// なお `_Wdata#` のような**末尾**が `#` のトークンはファイル種別
+		// 記号(flid)で、ここでは終端にならない(下の default 参照)。
+		if s[0] == '#' {
+			break
+		}
+
 		switch s {
 		case "-t":
 			fmt.Fscanf(fi, " %[^;];", &s)
@@ -338,8 +350,16 @@ func fofmt(Estl *ESTL, Tlist *TLIST) {
 
 	Tlist.Fmt = fmt
 
-	for j := 0; j < len(Estl.Unit); j++ {
-		if Estl.Unit[j][0] == byte(Tlist.Vtype) {
+	// C版 (`ee/epsinput.c`) は `for (j = 0; j < Estl->Nunit; j++)`。
+	// `Estl.Unit` は VTYPEMAX 個の枠を持ち、実際に読み込まれた個数は
+	// `Nunit` なので、len ではなく Nunit で回さないと未設定の枠
+	// (空文字列)を添字参照して panic する。
+	for j := 0; j < Estl.Nunit && j < len(Estl.Unit); j++ {
+		if Estl.Unit[j] == "" || Estl.Unit[j][0] != byte(Tlist.Vtype) {
+			continue
+		}
+		// C版は一致した添字にかかわらず unit[2] を代入する(C版どおり)。
+		if len(Estl.Unit) > 2 {
 			Tlist.Unit = Estl.Unit[2]
 		}
 	}

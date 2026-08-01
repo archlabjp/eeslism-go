@@ -753,3 +753,53 @@ func TestBuildEqcat_SentinelIsNotNaN(t *testing.T) {
 		t.Errorf("et が NaN になっている")
 	}
 }
+
+// --------------------------------------------------------------------
+// 入力エラー時の診断メッセージ(C 版 mceqcadat.c との対応)
+// --------------------------------------------------------------------
+
+// C 版 mceqcadat.c は機器種別ごとに診断の出力形式・出力対象が3通りに分かれる。
+//
+//	printf(ERRFMT形式, 問題のトークン)     … PV / PIPE / DUCT / STANK / HEX /
+//	                                          PUMP / FAN / REFA / HCC / BOILER
+//	printf(ERRFMT形式, 機器種別キーワード) … COL / ACOL のみ
+//	Eprint("<Eqcadata> XXX", 問題のトークン) … VAV / VWV / OMVAV / OAVAV /
+//	                                            STHEAT / THEX / DESICCANT /
+//	                                            EVPCOOLING
+//
+// 旧実装は ReadCatalogData を通る全機器種別で「機器種別キーワード」を出しており、
+// どのキーが不正なのか分からなかった(既存テストデータで FAN が17回発火)。
+func TestParseEqcat_InvalidKeyDiagnostics(t *testing.T) {
+	cases := []struct {
+		name string
+		text string
+		want string
+	}{
+		// トークンを出すもの
+		{"FAN", "FAN f1 Qmax=100.0 ;", "xxxxx Eqcadata xxxxx :  Qmax=100.0"},
+		{"PUMP", "PUMP p1 nosuch=1 ;", "xxxxx Eqcadata xxxxx :  nosuch=1"},
+		{"PV", "PV pv1 nosuch=1 ;", "xxxxx Eqcadata xxxxx :  nosuch=1"},
+		{"PIPE", "PIPE pi1 nosuch=1 ;", "xxxxx Eqcadata xxxxx :  nosuch=1"},
+		{"HEX", "HEX h1 nosuch=1 ;", "xxxxx Eqcadata xxxxx :  nosuch=1"},
+		// 機器種別キーワードを出すもの(C 版が COL だけ `s` を出す)
+		{"COL", "COL c1 nosuch=1 ;", "xxxxx Eqcadata xxxxx :  COL"},
+		// Eprint 形式(stdout + Ferr)
+		{"VAV", "VAV v1 nosuch=1 ;", "xxx <Eqcadata> VAV xxx nosuch=1"},
+		{"OMVAV", "OMVAV o1 nosuch=1 ;", "xxx <Eqcadata> OMVAV xxx nosuch=1"},
+		{"STHEAT", "STHEAT s1 nosuch=1 ;", "xxx <Eqcadata> STHEAT xxx nosuch=1"},
+		{"THEX", "THEX t1 nosuch=1 ;", "xxx <Eqcadata> THEX xxx nosuch=1"},
+		{"DESICCANT", "DESICCANT d1 nosuch=1 ;", "xxx <Eqcadata> DESICCANT xxx nosuch=1"},
+		{"EVPCOOLING", "EVPCOOLING e1 nosuch=1 ;", "xxx <Eqcadata> EVAC xxx nosuch=1"},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			out := captureStdout(t, func() {
+				parseEqcat(eqcatSection(t, "EQPCAT\n\t"+c.text+"\n*\n"))
+			})
+			if !strings.Contains(out, c.want) {
+				t.Errorf("診断メッセージが期待と異なる\n want に含む: %q\n got:\n%s", c.want, out)
+			}
+		})
+	}
+}

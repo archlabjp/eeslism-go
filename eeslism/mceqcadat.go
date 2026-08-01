@@ -98,6 +98,34 @@ func parseEqcat(f *EeTokens) *EqcatInput {
 	// C 版は static 変数で持っており、エントリをまたいで持ち越される。
 	var refaCur *RefaRating
 
+	// 入力エラー時の診断出力。C 版 mceqcadat.c は機器種別ごとに
+	//   ・`printf(ERRFMT形式, 問題のトークン)`   … PV / PIPE / DUCT / STANK /
+	//                                              HEX / PUMP / FAN / REFA /
+	//                                              HCC / BOILER
+	//   ・`printf(ERRFMT形式, 機器種別キーワード)` … COL / ACOL のみ
+	//   ・`Eprint("<Eqcadata> XXX", 問題のトークン)` … VAV / VWV / OMVAV / OAVAV /
+	//                                                 STHEAT / THEX / DESICCANT /
+	//                                                 EVPCOOLING
+	// と3通りに分かれている(C 版が読み取りループの変数に `s` を使うか `ss` を
+	// 使うかの差がそのまま出力対象の差になっている)。
+	//
+	// COL だけが機器種別キーワードを出すのは C 版が `ss` でトークンを読みつつ
+	// `printf(..., s)` と書いているためで、意図的とは考えにくいが、
+	// 出力を一致させることを優先してそのまま再現する。
+	//
+	// 残る差異: C 版の各 `*data()` は `key=value` 形式のトークンを
+	// `*st = '\0'` で**破壊的に切り詰めて**からキー比較を行うため、
+	// 入力エラー時に呼び出し元が出力するのは `key` だけになる
+	// (`Qmax=100.0` に対して C 版は `Qmax` と出す)。
+	// Refadata だけは切り詰めない。Go 版の reader はトークンを書き換えないので
+	// ここでは `key=value` のまま出す(C 版の出力の上位互換)。
+	// 完全一致させるには reader 側から「消費したキー」を返す必要がある。
+	reportToken := func(tok string) { fmt.Printf("%s %s\n", E, tok) }
+	reportKeyword := func(string) { fmt.Printf("%s %s\n", E, s) }
+	eqcatEprint := func(kind string) func(string) {
+		return func(tok string) { Eprint("<Eqcadata> "+kind, tok) }
+	}
+
 	for f.IsEnd() == false {
 		s = f.GetToken()
 		if s[0] == '*' {
@@ -147,58 +175,58 @@ func parseEqcat(f *EeTokens) *EqcatInput {
 		case COLLECTOR_TYPE, ACOLLECTOR_TYPE:
 			var d CollCatDef
 			d.Kind = string(eqpType)
-			ReadCatalogData(f, func(ss string) int { return Colldata(eqpType, ss, &d) }, s, E)
+			ReadCatalogData(f, func(ss string) int { return Colldata(eqpType, ss, &d) }, reportKeyword)
 			in.Collectors = append(in.Collectors, d)
 		case PV_TYPE:
 			var d PVCatDef
-			ReadCatalogData(f, func(ss string) int { return PVcadata(ss, &d) }, s, E)
+			ReadCatalogData(f, func(ss string) int { return PVcadata(ss, &d) }, reportToken)
 			in.PVs = append(in.PVs, d)
 		case REFACOMP_TYPE:
 			var d RefaCatDef
-			ReadCatalogData(f, func(ss string) int { return Refadata(ss, &d, &refaCur) }, s, E)
+			ReadCatalogData(f, func(ss string) int { return Refadata(ss, &d, &refaCur) }, reportToken)
 			in.Refrigerators = append(in.Refrigerators, d)
 		case PIPEDUCT_TYPE, DUCT_TYPE:
 			var d PipeCatDef
 			d.Kind = string(eqpType)
-			ReadCatalogData(f, func(ss string) int { return Pipedata(eqpType, ss, &d) }, s, E)
+			ReadCatalogData(f, func(ss string) int { return Pipedata(eqpType, ss, &d) }, reportToken)
 			in.Pipes = append(in.Pipes, d)
 		case STANK_TYPE:
 			var d StankCatDef
-			ReadCatalogData(f, func(ss string) int { return Stankdata(f, ss, &d) }, s, E)
+			ReadCatalogData(f, func(ss string) int { return Stankdata(f, ss, &d) }, reportToken)
 			in.Tanks = append(in.Tanks, d)
 		case HEXCHANGR_TYPE:
 			var d HexCatDef
-			ReadCatalogData(f, func(ss string) int { return Hexdata(ss, &d) }, s, E)
+			ReadCatalogData(f, func(ss string) int { return Hexdata(ss, &d) }, reportToken)
 			in.HeatExchangers = append(in.HeatExchangers, d)
 		case PUMP_TYPE, FAN_TYPE:
 			var d PumpCatDef
 			d.Kind = string(eqpType)
-			ReadCatalogData(f, func(ss string) int { return Pumpdata(eqpType, ss, &d) }, s, E)
+			ReadCatalogData(f, func(ss string) int { return Pumpdata(eqpType, ss, &d) }, reportToken)
 			in.Pumps = append(in.Pumps, d)
 		case VAV_TYPE, VWV_TYPE:
 			var d VavCatDef
 			d.Kind = string(eqpType)
-			ReadCatalogData(f, func(ss string) int { return VAVdata(eqpType, ss, &d) }, s, E)
+			ReadCatalogData(f, func(ss string) int { return VAVdata(eqpType, ss, &d) }, eqcatEprint("VAV"))
 			in.Vavs = append(in.Vavs, d)
 		case OMVAV_TYPE, OAVAV_TYPE:
 			var d OMVavCatDef
-			ReadCatalogData(f, func(ss string) int { return OMVAVdata(ss, &d) }, s, E)
+			ReadCatalogData(f, func(ss string) int { return OMVAVdata(ss, &d) }, eqcatEprint("OMVAV"))
 			in.OMVavs = append(in.OMVavs, d)
 		case STHEAT_TYPE:
 			var d StheatCatDef
-			ReadCatalogData(f, func(ss string) int { return Stheatdata(ss, &d) }, s, E)
+			ReadCatalogData(f, func(ss string) int { return Stheatdata(ss, &d) }, eqcatEprint("STHEAT"))
 			in.StorageHeaters = append(in.StorageHeaters, d)
 		case THEX_TYPE:
 			var d ThexCatDef
-			ReadCatalogData(f, func(ss string) int { return Thexdata(ss, &d) }, s, E)
+			ReadCatalogData(f, func(ss string) int { return Thexdata(ss, &d) }, eqcatEprint("THEX"))
 			in.TotalHeatExchangers = append(in.TotalHeatExchangers, d)
 		case DESI_TYPE:
 			var d DesiCatDef
-			ReadCatalogData(f, func(ss string) int { return Desiccantdata(ss, &d) }, s, E)
+			ReadCatalogData(f, func(ss string) int { return Desiccantdata(ss, &d) }, eqcatEprint("DESICCANT"))
 			in.Desiccants = append(in.Desiccants, d)
 		case EVAC_TYPE:
 			var d EvacCatDef
-			ReadCatalogData(f, func(ss string) int { return Evacdata(ss, &d) }, s, E)
+			ReadCatalogData(f, func(ss string) int { return Evacdata(ss, &d) }, eqcatEprint("EVAC"))
 			in.EvapCoolers = append(in.EvapCoolers, d)
 		default:
 			fmt.Printf("%s %s\n", E, s)
@@ -263,9 +291,10 @@ func buildEqcat(in *EqcatInput, compressors []RefCompressorSpec, curves []PumpFa
 	for i := range in.Refrigerators {
 		refaca, resolved := buildRefaCat(&in.Refrigerators[i], Eqcat.Rfcmp)
 		if !resolved {
-			// C 版は Refadata の戻り値 1 として、機器種別トークンを添えて
-			// 入力エラーを出す(ReadCatalogData 経由なので "REFA" が出る)
-			fmt.Printf("%s %s\n", E, string(REFACOMP_TYPE))
+			// C 版は Refadata が 1 を返し、mceqcadat.c の REFA 分岐が
+			// **問題のトークン**(`c=<圧縮機名>`)を添えて入力エラーを出す。
+			// DTO には生トークンが無いので `c=` + 圧縮機名で再構成する。
+			fmt.Printf("%s %s\n", E, "c="+in.Refrigerators[i].Compressor)
 		}
 		Eqcat.Refaca = append(Eqcat.Refaca, refaca)
 	}
@@ -332,18 +361,26 @@ ReadCatalogData (Read Equipment Catalog Data)
 多様な設備機器のデータを効率的かつ柔軟に読み込み、
 シミュレーションモデルを構築するための重要な基盤機能を提供します。
 */
-func ReadCatalogData(f *EeTokens, reader func(string) int, s string, E string) {
+// 引数 report は、reader が 0 以外(=入力エラー)を返したときに呼ばれる診断出力。
+// C版 mceqcadat.c は機器種別ごとに出力形式と出力対象が異なる
+// (問題のトークンを出すものと、機器種別キーワードを出すものがある)ため、
+// 呼び出し側から注入する。
+func ReadCatalogData(f *EeTokens, reader func(string) int, report func(string)) {
 	var ce int
 	for f.IsEnd() == false {
 		ss := f.GetToken()
 		if ss[0] == ';' {
 			break
 		}
+		// C版 `if ((ce = strchr(ss,';')) != 0) *ce = '\0';` に対応し、
+		// **いま読んだトークン**を切り詰める。
+		// 現行のトークナイザ(NewEeTokens)は `;` を独立したトークンに切り出し、
+		// トークン内部の `;` を panic で弾くため、この分岐には到達しない。
 		if ce = strings.IndexRune(ss, ';'); ce != -1 {
-			s = s[:ce]
+			ss = ss[:ce]
 		}
 		if reader(ss) != 0 {
-			fmt.Printf("%s %s\n", E, s)
+			report(ss)
 		}
 		if ce != -1 {
 			break

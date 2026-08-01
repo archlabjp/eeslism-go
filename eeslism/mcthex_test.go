@@ -973,8 +973,9 @@ func TestThexmonint(t *testing.T) {
 // TestThexdata tests the Thexdata function
 func TestThexdata(t *testing.T) {
 	t.Run("SetName", func(t *testing.T) {
-		thexca := &THEXCA{}
-		result := Thexdata("TestTHEX", thexca)
+		var d ThexCatDef
+		result := Thexdata("TestTHEX", &d)
+		thexca := buildThexCat(&d)
 
 		if result != 0 {
 			t.Errorf("Thexdata should return 0 for name, got %d", result)
@@ -985,8 +986,9 @@ func TestThexdata(t *testing.T) {
 	})
 
 	t.Run("Set_et", func(t *testing.T) {
-		thexca := &THEXCA{}
-		result := Thexdata("et=0.75", thexca)
+		var d ThexCatDef
+		result := Thexdata("et=0.75", &d)
+		thexca := buildThexCat(&d)
 
 		if result != 0 {
 			t.Errorf("Thexdata should return 0 for et, got %d", result)
@@ -997,8 +999,9 @@ func TestThexdata(t *testing.T) {
 	})
 
 	t.Run("Set_eh", func(t *testing.T) {
-		thexca := &THEXCA{}
-		result := Thexdata("eh=0.65", thexca)
+		var d ThexCatDef
+		result := Thexdata("eh=0.65", &d)
+		thexca := buildThexCat(&d)
 
 		if result != 0 {
 			t.Errorf("Thexdata should return 0 for eh, got %d", result)
@@ -1009,8 +1012,8 @@ func TestThexdata(t *testing.T) {
 	})
 
 	t.Run("UnknownKey", func(t *testing.T) {
-		thexca := &THEXCA{}
-		result := Thexdata("unknown=123", thexca)
+		var d ThexCatDef
+		result := Thexdata("unknown=123", &d)
 
 		if result != 1 {
 			t.Errorf("Thexdata should return 1 for unknown key, got %d", result)
@@ -1018,23 +1021,23 @@ func TestThexdata(t *testing.T) {
 	})
 
 	t.Run("MultipleParameters", func(t *testing.T) {
-		thexca := &THEXCA{}
+		var d ThexCatDef
 
 		// Set name first
-		Thexdata("TestHEX", thexca)
-		if thexca.Name != "TestHEX" {
+		Thexdata("TestHEX", &d)
+		if thexca := buildThexCat(&d); thexca.Name != "TestHEX" {
 			t.Errorf("Name = %s, want TestHEX", thexca.Name)
 		}
 
 		// Then set et
-		Thexdata("et=0.80", thexca)
-		if thexca.et != 0.80 {
+		Thexdata("et=0.80", &d)
+		if thexca := buildThexCat(&d); thexca.et != 0.80 {
 			t.Errorf("et = %f, want 0.80", thexca.et)
 		}
 
 		// Then set eh
-		Thexdata("eh=0.70", thexca)
-		if thexca.eh != 0.70 {
+		Thexdata("eh=0.70", &d)
+		if thexca := buildThexCat(&d); thexca.eh != 0.70 {
 			t.Errorf("eh = %f, want 0.70", thexca.eh)
 		}
 	})

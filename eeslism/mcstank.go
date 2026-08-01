@@ -65,10 +65,18 @@ Stankdata (Storage Tank Data Input)
 熱負荷平準化、エネルギー消費量予測、
 および省エネルギー対策の検討を行うための重要なデータ入力機能を提供します。
 */
-func Stankdata(f *EeTokens, s string, Stankca *STANKCA) int {
+// Stankdata は `STANK` カタログのトークン1つを解釈して DTO(StankCatDef)に入れる。
+//
+// 字句解釈だけを行い、既定値・番兵値(FNAN)の適用は buildEqcat が行う。
+// `-S` は槽分割・流入出口の指定ブロックで、`*` までのトークンを読み切るため
+// トークンストリーム f を必要とする。
+func Stankdata(f *EeTokens, s string, d *StankCatDef) int {
 	id := 0
 	st := ""
-	Stankca.gxr = 0.0
+
+	// C 版は関数の先頭で毎回 gxr を 0 に戻す。
+	// (gxr= の後ろに別のトークンがあると値が消える、という挙動をそのまま再現)
+	d.Gxr = nil
 
 	var err error
 
@@ -76,17 +84,23 @@ func Stankdata(f *EeTokens, s string, Stankca *STANKCA) int {
 		s = strings.TrimSpace(s)
 		st = s[stIdx+1:]
 
+		var dt float64
 		switch {
 		case strings.HasPrefix(s, "Vol"):
-			Stankca.Vol, err = strconv.ParseFloat(st, 64)
+			dt, err = strconv.ParseFloat(st, 64)
+			d.Vol = &dt
 		case strings.HasPrefix(s, "KAside"):
-			Stankca.KAside, err = strconv.ParseFloat(st, 64)
+			dt, err = strconv.ParseFloat(st, 64)
+			d.KAside = &dt
 		case strings.HasPrefix(s, "KAtop"):
-			Stankca.KAtop, err = strconv.ParseFloat(st, 64)
+			dt, err = strconv.ParseFloat(st, 64)
+			d.KAtop = &dt
 		case strings.HasPrefix(s, "KAbtm"):
-			Stankca.KAbtm, err = strconv.ParseFloat(st, 64)
+			dt, err = strconv.ParseFloat(st, 64)
+			d.KAbtm = &dt
 		case strings.HasPrefix(s, "gxr"):
-			Stankca.gxr, err = strconv.ParseFloat(st, 64)
+			dt, err = strconv.ParseFloat(st, 64)
+			d.Gxr = &dt
 		default:
 			id = 1
 		}
@@ -105,19 +119,52 @@ func Stankdata(f *EeTokens, s string, Stankca *STANKCA) int {
 			}
 			tokens = append(tokens, token)
 		}
-		Stankca.tparm = strings.Join(tokens, " ") + " *"
+		d.Spec = tokens
+		if d.Spec == nil {
+			// `-S *` のように中身が空でも「指定はあった」ことを残す
+			d.Spec = []string{}
+		}
 	} else {
-		Stankca.name = s
-		Stankca.Type = 'C'
-		Stankca.tparm = ""
-		Stankca.Vol = FNAN
-		Stankca.KAside = FNAN
-		Stankca.KAtop = FNAN
-		Stankca.KAbtm = FNAN
-		Stankca.gxr = 0.0
+		*d = StankCatDef{Name: s}
 	}
 
 	return id
+}
+
+// buildStankCat は `STANK` の DTO から内部モデル STANKCA を組み立てる。
+func buildStankCat(d *StankCatDef) *STANKCA {
+	c := new(STANKCA)
+	c.name = ""
+	if d.Name != "" {
+		// C 版はカタログ名トークンを読んだ時点で既定値を入れる
+		c.name = d.Name
+		c.Type = 'C'
+		c.tparm = ""
+		c.Vol = FNAN
+		c.KAside = FNAN
+		c.KAtop = FNAN
+		c.KAbtm = FNAN
+	}
+	c.gxr = 0.0
+	if d.Spec != nil {
+		c.tparm = strings.Join(d.Spec, " ") + " *"
+	}
+	if d.Vol != nil {
+		c.Vol = *d.Vol
+	}
+	if d.KAside != nil {
+		c.KAside = *d.KAside
+	}
+	if d.KAtop != nil {
+		c.KAtop = *d.KAtop
+	}
+	if d.KAbtm != nil {
+		c.KAbtm = *d.KAbtm
+	}
+	if d.Gxr != nil {
+		c.gxr = *d.Gxr
+	}
+	return c
 }
 
 /*

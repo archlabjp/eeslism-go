@@ -10,8 +10,9 @@ import (
 // TestStheatdata tests the Stheatdata function
 func TestStheatdata(t *testing.T) {
 	t.Run("SetName", func(t *testing.T) {
-		stheatca := &STHEATCA{}
-		result := Stheatdata("TestSTHEAT", stheatca)
+		var d StheatCatDef
+		result := Stheatdata("TestSTHEAT", &d)
+		stheatca := buildStheatCat(&d)
 
 		if result != 0 {
 			t.Errorf("Stheatdata should return 0 for name, got %d", result)
@@ -26,8 +27,9 @@ func TestStheatdata(t *testing.T) {
 	})
 
 	t.Run("Set_Q", func(t *testing.T) {
-		stheatca := &STHEATCA{}
-		result := Stheatdata("Q=5000.0", stheatca)
+		var d StheatCatDef
+		result := Stheatdata("Q=5000.0", &d)
+		stheatca := buildStheatCat(&d)
 
 		if result != 0 {
 			t.Errorf("Stheatdata should return 0 for Q, got %d", result)
@@ -38,8 +40,9 @@ func TestStheatdata(t *testing.T) {
 	})
 
 	t.Run("Set_eff", func(t *testing.T) {
-		stheatca := &STHEATCA{}
-		result := Stheatdata("eff=0.95", stheatca)
+		var d StheatCatDef
+		result := Stheatdata("eff=0.95", &d)
+		stheatca := buildStheatCat(&d)
 
 		if result != 0 {
 			t.Errorf("Stheatdata should return 0 for eff, got %d", result)
@@ -50,8 +53,9 @@ func TestStheatdata(t *testing.T) {
 	})
 
 	t.Run("Set_Hcap", func(t *testing.T) {
-		stheatca := &STHEATCA{}
-		result := Stheatdata("Hcap=50000.0", stheatca)
+		var d StheatCatDef
+		result := Stheatdata("Hcap=50000.0", &d)
+		stheatca := buildStheatCat(&d)
 
 		if result != 0 {
 			t.Errorf("Stheatdata should return 0 for Hcap, got %d", result)
@@ -62,8 +66,9 @@ func TestStheatdata(t *testing.T) {
 	})
 
 	t.Run("Set_KA", func(t *testing.T) {
-		stheatca := &STHEATCA{}
-		result := Stheatdata("KA=10.0", stheatca)
+		var d StheatCatDef
+		result := Stheatdata("KA=10.0", &d)
+		stheatca := buildStheatCat(&d)
 
 		if result != 0 {
 			t.Errorf("Stheatdata should return 0 for KA, got %d", result)
@@ -74,8 +79,9 @@ func TestStheatdata(t *testing.T) {
 	})
 
 	t.Run("Set_PCM", func(t *testing.T) {
-		stheatca := &STHEATCA{}
-		result := Stheatdata("PCM=TestPCM", stheatca)
+		var d StheatCatDef
+		result := Stheatdata("PCM=TestPCM", &d)
+		stheatca := buildStheatCat(&d)
 
 		if result != 0 {
 			t.Errorf("Stheatdata should return 0 for PCM, got %d", result)
@@ -86,8 +92,8 @@ func TestStheatdata(t *testing.T) {
 	})
 
 	t.Run("UnknownKey", func(t *testing.T) {
-		stheatca := &STHEATCA{}
-		result := Stheatdata("unknown=123", stheatca)
+		var d StheatCatDef
+		result := Stheatdata("unknown=123", &d)
 
 		if result != 1 {
 			t.Errorf("Stheatdata should return 1 for unknown key, got %d", result)
@@ -95,35 +101,35 @@ func TestStheatdata(t *testing.T) {
 	})
 
 	t.Run("MultipleParameters", func(t *testing.T) {
-		stheatca := &STHEATCA{}
+		var d StheatCatDef
 
 		// Set name first
-		Stheatdata("TestHeater", stheatca)
-		if stheatca.Name != "TestHeater" {
+		Stheatdata("TestHeater", &d)
+		if stheatca := buildStheatCat(&d); stheatca.Name != "TestHeater" {
 			t.Errorf("Name = %s, want TestHeater", stheatca.Name)
 		}
 
 		// Set Q
-		Stheatdata("Q=3000.0", stheatca)
-		if stheatca.Q != 3000.0 {
+		Stheatdata("Q=3000.0", &d)
+		if stheatca := buildStheatCat(&d); stheatca.Q != 3000.0 {
 			t.Errorf("Q = %f, want 3000.0", stheatca.Q)
 		}
 
 		// Set eff
-		Stheatdata("eff=0.9", stheatca)
-		if stheatca.Eff != 0.9 {
+		Stheatdata("eff=0.9", &d)
+		if stheatca := buildStheatCat(&d); stheatca.Eff != 0.9 {
 			t.Errorf("Eff = %f, want 0.9", stheatca.Eff)
 		}
 
 		// Set Hcap
-		Stheatdata("Hcap=20000.0", stheatca)
-		if stheatca.Hcap != 20000.0 {
+		Stheatdata("Hcap=20000.0", &d)
+		if stheatca := buildStheatCat(&d); stheatca.Hcap != 20000.0 {
 			t.Errorf("Hcap = %f, want 20000.0", stheatca.Hcap)
 		}
 
 		// Set KA
-		Stheatdata("KA=5.0", stheatca)
-		if stheatca.KA != 5.0 {
+		Stheatdata("KA=5.0", &d)
+		if stheatca := buildStheatCat(&d); stheatca.KA != 5.0 {
 			t.Errorf("KA = %f, want 5.0", stheatca.KA)
 		}
 	})

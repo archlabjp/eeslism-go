@@ -186,10 +186,11 @@ func TestPumpdata(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			pumpca := &PUMPCA{}
+			var d PumpCatDef
 			pfcmp := []*PFCMP{} // Empty for this test
 
-			result := Pumpdata(tt.cattype, tt.input, pumpca, pfcmp)
+			result := Pumpdata(tt.cattype, tt.input, &d)
+			pumpca := buildPumpCat(&d, pfcmp)
 
 			if !tt.expected(pumpca) {
 				t.Errorf("Pumpdata(%v, %q) did not set expected values", tt.cattype, tt.input)
@@ -205,7 +206,8 @@ func TestPumpdata(t *testing.T) {
 
 func TestPumpdata_SolarPumpCoefficients(t *testing.T) {
 	// Test setting solar pump coefficients
-	pumpca := &PUMPCA{Type: "P"}
+	var d PumpCatDef
+	Pumpdata(PUMP_TYPE, "type=P", &d)
 	pfcmp := []*PFCMP{}
 
 	tests := []struct {
@@ -240,7 +242,8 @@ func TestPumpdata_SolarPumpCoefficients(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.input, func(t *testing.T) {
-			result := Pumpdata(PUMP_TYPE, tt.input, pumpca, pfcmp)
+			result := Pumpdata(PUMP_TYPE, tt.input, &d)
+			pumpca := buildPumpCat(&d, pfcmp)
 
 			if result != 0 {
 				t.Errorf("Pumpdata should return 0 for valid solar pump coefficient")

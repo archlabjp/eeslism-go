@@ -29,19 +29,17 @@ import (
 	"strings"
 )
 
-func Evacdata(s string, Evacca *EVACCA) int {
+// Evacdata は `EVPCOOLING` カタログのトークン1つを解釈して
+// DTO(EvacCatDef)に入れる。
+//
+// 字句解釈だけを行い、既定値・番兵値(FNAN/INAN)の適用は buildEqcat が行う。
+func Evacdata(s string, d *EvacCatDef) int {
 	st := strings.IndexByte(s, '=')
 
 	if st == -1 {
 		// 名前のみの場合（最初の呼び出し時のみ）
-		if Evacca.Name == "" {
-			Evacca.Name = s
-			Evacca.N = INAN
-			Evacca.Nlayer = INAN
-			Evacca.Awet = FNAN
-			Evacca.Adry = FNAN
-			Evacca.hdry = FNAN
-			Evacca.hwet = FNAN
+		if d.Name == "" {
+			d.Name = s
 		} else {
 			// 既に名前が設定されている場合は不明なトークン
 			return 1
@@ -53,37 +51,37 @@ func Evacdata(s string, Evacca *EVACCA) int {
 		switch key {
 		case "Awet":
 			if val, err := strconv.ParseFloat(value, 64); err == nil {
-				Evacca.Awet = val
+				d.Awet = &val
 			} else {
 				panic(err)
 			}
 		case "Adry":
 			if val, err := strconv.ParseFloat(value, 64); err == nil {
-				Evacca.Adry = val
+				d.Adry = &val
 			} else {
 				panic(err)
 			}
 		case "hwet":
 			if val, err := strconv.ParseFloat(value, 64); err == nil {
-				Evacca.hwet = val
+				d.Hwet = &val
 			} else {
 				panic(err)
 			}
 		case "hdry":
 			if val, err := strconv.ParseFloat(value, 64); err == nil {
-				Evacca.hdry = val
+				d.Hdry = &val
 			} else {
 				panic(err)
 			}
 		case "N":
 			if val, err := strconv.Atoi(value); err == nil {
-				Evacca.N = val
+				d.N = &val
 			} else {
 				panic(err)
 			}
 		case "Nlayer":
 			if val, err := strconv.Atoi(value); err == nil {
-				Evacca.Nlayer = val
+				d.Nlayer = &val
 			} else {
 				panic(err)
 			}
@@ -93,6 +91,41 @@ func Evacdata(s string, Evacca *EVACCA) int {
 	}
 
 	return 0
+}
+
+// buildEvacCat は `EVPCOOLING` の DTO から内部モデル EVACCA を組み立てる。
+func buildEvacCat(d *EvacCatDef) *EVACCA {
+	c := new(EVACCA)
+	c.Name = ""
+	if d.Name != "" {
+		// C 版はカタログ名トークンを読んだ時点で既定値を入れる
+		c.Name = d.Name
+		c.N = INAN
+		c.Nlayer = INAN
+		c.Awet = FNAN
+		c.Adry = FNAN
+		c.hdry = FNAN
+		c.hwet = FNAN
+	}
+	if d.Awet != nil {
+		c.Awet = *d.Awet
+	}
+	if d.Adry != nil {
+		c.Adry = *d.Adry
+	}
+	if d.Hwet != nil {
+		c.hwet = *d.Hwet
+	}
+	if d.Hdry != nil {
+		c.hdry = *d.Hdry
+	}
+	if d.N != nil {
+		c.N = *d.N
+	}
+	if d.Nlayer != nil {
+		c.Nlayer = *d.Nlayer
+	}
+	return c
 }
 
 /* ------------------------------------------------------ */

@@ -28,41 +28,24 @@ import (
 	"strings"
 )
 
-func PVcadata(s string, PVca *PVCA) int {
+// PVcadata は `PV` カタログのトークン1つを解釈して DTO(PVCatDef)に入れる。
+//
+// 字句解釈だけを行い、既定値・番兵値(FNAN)の適用と、
+// `InstallType=` から決まるアレイ温度計算係数 A/B の導出は buildEqcat が行う。
+func PVcadata(s string, d *PVCatDef) int {
 	dt := 0.0
 	id := 0
 
 	var st int
 	if st = strings.IndexRune(s, '='); st == -1 {
-		PVca.Name = s
-		PVca.PVcap = FNAN
-		PVca.Area = FNAN
-		PVca.KHD = 1.0
-		PVca.KPD = 0.95
-		PVca.KPM = 0.94
-		PVca.KPA = 0.97
-		PVca.effINO = 0.9
-		PVca.A = FNAN
-		PVca.B = FNAN
-		PVca.apmax = -0.41
+		*d = PVCatDef{Name: s}
 	} else {
 		s1 := s[:st]
 		s2 := s[st+1:]
 
 		// InstallTypeは文字列なので、数値パースの前に処理
 		if s1 == "InstallType" {
-			PVca.InstallType = rune(s2[0])
-			switch PVca.InstallType {
-			case 'A':
-				PVca.A = 46.0
-				PVca.B = 0.41
-			case 'B':
-				PVca.A = 50.0
-				PVca.B = 0.38
-			case 'C':
-				PVca.A = 57.0
-				PVca.B = 0.33
-			}
+			d.InstallType = s2
 			return id
 		}
 
@@ -75,33 +58,95 @@ func PVcadata(s string, PVca *PVCA) int {
 		switch {
 		case strings.HasPrefix(s1, "KHD"):
 			// 日射量年変動補正係数
-			PVca.KHD = dt
+			d.KHD = &dt
 		case strings.HasPrefix(s1, "KPD"):
 			// 経時変化補正係数
-			PVca.KPD = dt
+			d.KPD = &dt
 		case strings.HasPrefix(s1, "KPM"):
 			// アレイ負荷整合補正係数
-			PVca.KPM = dt
+			d.KPM = &dt
 		case strings.HasPrefix(s1, "KPA"):
 			// アレイ回路補正係数
-			PVca.KPA = dt
+			d.KPA = &dt
 		case strings.HasPrefix(s1, "EffInv"):
 			// インバータ実行効率
-			PVca.effINO = dt
+			d.EffInv = &dt
 		case strings.HasPrefix(s1, "apmax"):
 			// 最大出力温度係数
-			PVca.apmax = dt
+			d.Apmax = &dt
 		case strings.HasPrefix(s1, "PVcap"):
 			// 太陽電池容量
-			PVca.PVcap = dt
+			d.PVcap = &dt
 		case strings.HasPrefix(s1, "Area"):
 			// 太陽電池容量
-			PVca.Area = dt
+			d.Area = &dt
 		default:
 			id = 1
 		}
 	}
 	return id
+}
+
+// buildPVCat は `PV` の DTO から内部モデル PVCA を組み立てる。
+//
+// 設置方式別のアレイ温度計算係数 A/B は `InstallType` から決まる派生量なので
+// ここで導出する(DTO には持たない)。
+func buildPVCat(d *PVCatDef) *PVCA {
+	c := new(PVCA)
+	c.Name = ""
+	if d.Name != "" {
+		// C 版はカタログ名トークンを読んだ時点で既定値を入れる
+		c.Name = d.Name
+		c.PVcap = FNAN
+		c.Area = FNAN
+		c.KHD = 1.0
+		c.KPD = 0.95
+		c.KPM = 0.94
+		c.KPA = 0.97
+		c.effINO = 0.9
+		c.A = FNAN
+		c.B = FNAN
+		c.apmax = -0.41
+	}
+	if d.InstallType != "" {
+		c.InstallType = rune(d.InstallType[0])
+		switch c.InstallType {
+		case 'A':
+			c.A = 46.0
+			c.B = 0.41
+		case 'B':
+			c.A = 50.0
+			c.B = 0.38
+		case 'C':
+			c.A = 57.0
+			c.B = 0.33
+		}
+	}
+	if d.KHD != nil {
+		c.KHD = *d.KHD
+	}
+	if d.KPD != nil {
+		c.KPD = *d.KPD
+	}
+	if d.KPM != nil {
+		c.KPM = *d.KPM
+	}
+	if d.KPA != nil {
+		c.KPA = *d.KPA
+	}
+	if d.EffInv != nil {
+		c.effINO = *d.EffInv
+	}
+	if d.Apmax != nil {
+		c.apmax = *d.Apmax
+	}
+	if d.PVcap != nil {
+		c.PVcap = *d.PVcap
+	}
+	if d.Area != nil {
+		c.Area = *d.Area
+	}
+	return c
 }
 
 /* ------------------------------------- */

@@ -80,8 +80,9 @@ func TestColldata(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			collca := &COLLCA{}
-			result := Colldata(tt.typeStr, tt.input, collca)
+			var d CollCatDef
+			result := Colldata(tt.typeStr, tt.input, &d)
+			collca := buildCollCat(&d)
 
 			if result != 0 {
 				t.Errorf("Colldata(%v, %q) returned error code %d", tt.typeStr, tt.input, result)
@@ -96,19 +97,19 @@ func TestColldata(t *testing.T) {
 
 func TestColldata_InvalidInput(t *testing.T) {
 	t.Run("invalid numeric value panics", func(t *testing.T) {
-		collca := &COLLCA{}
+		var d CollCatDef
 		defer func() {
 			if r := recover(); r == nil {
 				t.Errorf("Colldata should panic for invalid numeric input")
 			}
 		}()
-		Colldata(COLLECTOR_TYPE, "b0=invalid", collca)
+		Colldata(COLLECTOR_TYPE, "b0=invalid", &d)
 	})
 
 	t.Run("unknown parameter returns error", func(t *testing.T) {
-		collca := &COLLCA{}
+		var d CollCatDef
 		// 数値として正しい値で未知のキーの場合、エラーコード1を返す
-		result := Colldata(COLLECTOR_TYPE, "unknown=1.5", collca)
+		result := Colldata(COLLECTOR_TYPE, "unknown=1.5", &d)
 		if result != 1 {
 			t.Errorf("Colldata should return 1 for unknown parameter, got %d", result)
 		}
@@ -418,7 +419,7 @@ func TestCollvptr(t *testing.T) {
 
 func TestCollectorIntegration(t *testing.T) {
 	// Integration test: create collector from data input and test energy calculation
-	collca := &COLLCA{}
+	var d CollCatDef
 
 	// Set up collector with multiple parameters
 	inputs := []struct {
@@ -434,11 +435,12 @@ func TestCollectorIntegration(t *testing.T) {
 	}
 
 	for _, input := range inputs {
-		result := Colldata(input.typeStr, input.input, collca)
+		result := Colldata(input.typeStr, input.input, &d)
 		if result != 0 {
 			t.Fatalf("Failed to set collector data: %s", input.input)
 		}
 	}
+	collca := buildCollCat(&d)
 
 	// Verify all parameters were set correctly
 	if collca.name != "TestIntegrationCollector" {

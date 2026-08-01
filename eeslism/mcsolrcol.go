@@ -30,22 +30,24 @@ import (
 
 機器仕様入力　　　　*/
 
-func Colldata(typeStr EqpType, s string, Collca *COLLCA) int {
+// Colldata は `COL` / `ACOL` カタログのトークン1つを解釈して
+// DTO(CollCatDef)に入れる。
+//
+// 字句解釈だけを行い、既定値・番兵値(FNAN)の適用は buildEqcat が行う。
+// typeStr は行頭の機器種別キーワードで、水熱源(`COL`)か空気熱源(`ACOL`)かを決める。
+func Colldata(typeStr EqpType, s string, d *CollCatDef) int {
 	var st string
 	id := 0
 
 	if typeStr == COLLECTOR_TYPE {
-		Collca.Type = COLLECTOR_PDT
+		d.Kind = string(COLLECTOR_TYPE)
 	} else {
-		Collca.Type = ACOLLECTOR_PDT
+		d.Kind = string(ACOLLECTOR_TYPE)
 	}
 
 	if idx := strings.Index(s, "="); idx == -1 {
-		Collca.name = s
-		Collca.b0 = FNAN
-		Collca.b1 = FNAN
-		Collca.Ac = FNAN
-		Collca.Ag = FNAN
+		kind := d.Kind
+		*d = CollCatDef{Name: s, Kind: kind}
 	} else {
 		st = s[idx+1:]
 		s = s[:idx]
@@ -57,21 +59,59 @@ func Colldata(typeStr EqpType, s string, Collca *COLLCA) int {
 
 		switch s {
 		case "b0":
-			Collca.b0 = dt
+			d.B0 = &dt
 		case "b1":
-			Collca.b1 = dt
+			d.B1 = &dt
 		case "Fd":
-			Collca.Fd = dt
+			d.Fd = &dt
 		case "Ac":
-			Collca.Ac = dt
+			d.Ac = &dt
 		case "Ag":
-			Collca.Ag = dt
+			d.Ag = &dt
 		default:
 			id = 1
 		}
 	}
 
 	return id
+}
+
+// buildCollCat は `COL` / `ACOL` の DTO から内部モデル COLLCA を組み立てる。
+//
+// 総合熱損失係数 Ko(= b1/Fd)は派生量なので、ここではなく Collint が計算する。
+func buildCollCat(d *CollCatDef) *COLLCA {
+	c := new(COLLCA)
+	c.name = ""
+	c.Fd = 0.9 // C 版 Eqcadata がカタログ確保直後に入れる既定値
+	if d.Kind == string(ACOLLECTOR_TYPE) {
+		c.Type = ACOLLECTOR_PDT
+	} else {
+		c.Type = COLLECTOR_PDT
+	}
+	if d.Name != "" {
+		// C 版はカタログ名トークンを読んだ時点で既定値を入れる
+		c.name = d.Name
+		c.b0 = FNAN
+		c.b1 = FNAN
+		c.Ac = FNAN
+		c.Ag = FNAN
+	}
+	if d.B0 != nil {
+		c.b0 = *d.B0
+	}
+	if d.B1 != nil {
+		c.b1 = *d.B1
+	}
+	if d.Fd != nil {
+		c.Fd = *d.Fd
+	}
+	if d.Ac != nil {
+		c.Ac = *d.Ac
+	}
+	if d.Ag != nil {
+		c.Ag = *d.Ag
+	}
+	return c
 }
 
 /* ------------------------------------- */

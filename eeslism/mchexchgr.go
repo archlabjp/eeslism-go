@@ -63,12 +63,13 @@ Hexdata (Heat Exchanger Data Input)
 熱回収システムや熱源システムの設計、熱負荷計算、
 およびエネルギー消費量予測を行うための重要なデータ入力機能を提供します。
 */
-func Hexdata(s string, Hexca *HEXCA) int {
+// Hexdata は `HEX` カタログのトークン1つを解釈して DTO(HexCatDef)に入れる。
+//
+// 字句解釈だけを行い、既定値・番兵値(FNAN)の適用は buildEqcat が行う。
+func Hexdata(s string, d *HexCatDef) int {
 	st := strings.IndexByte(s, '=')
 	if st == -1 {
-		Hexca.Name = s
-		Hexca.eff = FNAN
-		Hexca.KA = FNAN
+		*d = HexCatDef{Name: s}
 	} else {
 		s1 := s[:st]
 		s2 := s[st+1:]
@@ -77,18 +78,37 @@ func Hexdata(s string, Hexca *HEXCA) int {
 			if err != nil {
 				return 1
 			}
-			Hexca.eff = e
+			d.Eff = &e
 		} else if s1 == "KA" {
 			ka, err := strconv.ParseFloat(s2, 64)
 			if err != nil {
 				return 1
 			}
-			Hexca.KA = ka
+			d.KA = &ka
 		} else {
 			return 1
 		}
 	}
 	return 0
+}
+
+// buildHexCat は `HEX` の DTO から内部モデル HEXCA を組み立てる。
+func buildHexCat(d *HexCatDef) *HEXCA {
+	c := new(HEXCA)
+	c.Name = ""
+	if d.Name != "" {
+		// C 版はカタログ名トークンを読んだ時点で既定値を入れる
+		c.Name = d.Name
+		c.eff = FNAN
+		c.KA = FNAN
+	}
+	if d.Eff != nil {
+		c.eff = *d.Eff
+	}
+	if d.KA != nil {
+		c.KA = *d.KA
+	}
+	return c
 }
 
 /* --------------------------- */

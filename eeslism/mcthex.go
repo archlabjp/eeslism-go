@@ -55,7 +55,14 @@ Thexdata (Total Heat Exchanger Data Input)
 換気システムにおける熱回収の設計、熱負荷計算、
 およびエネルギー消費量予測を行うための重要なデータ入力機能を提供します。
 */
-func Thexdata(s string, Thexca *THEXCA) int {
+// Thexdata は `THEX` カタログのトークン1つを解釈して DTO(ThexCatDef)に入れる。
+//
+// 字句解釈だけを行い、既定値・番兵値(FNAN)の適用は buildEqcat が行う。
+//
+// 注意: 他の機器と違い、C 版は機器名トークンで既定値を入れ直さない
+// (`Eqcadata` が確保直後に入れる et=FNAN, eh=0 のまま)。
+// そのため名前トークンでエントリをリセットしない。
+func Thexdata(s string, d *ThexCatDef) int {
 	var dt float64
 	var id int
 
@@ -64,7 +71,7 @@ func Thexdata(s string, Thexca *THEXCA) int {
 
 	if eqpos == -1 {
 		// '='がない場合は機器名
-		Thexca.Name = s
+		d.Name = s
 	} else {
 		// '='の前がキー、後が値
 		key := s[:eqpos]
@@ -72,15 +79,31 @@ func Thexdata(s string, Thexca *THEXCA) int {
 
 		switch key {
 		case "et":
-			Thexca.et = dt
+			d.Et = &dt
 		case "eh":
-			Thexca.eh = dt
+			d.Eh = &dt
 		default:
 			id = 1
 		}
 	}
 
 	return id
+}
+
+// buildThexCat は `THEX` の DTO から内部モデル THEXCA を組み立てる。
+func buildThexCat(d *ThexCatDef) *THEXCA {
+	c := new(THEXCA)
+	// C 版 Eqcadata がカタログ確保直後に入れる既定値
+	c.Name = ""
+	c.et = FNAN
+	c.Name = d.Name
+	if d.Et != nil {
+		c.et = *d.Et
+	}
+	if d.Eh != nil {
+		c.eh = *d.Eh
+	}
+	return c
 }
 
 /* ------------------------------------------------------ */

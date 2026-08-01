@@ -58,35 +58,60 @@ Hccdata (Heating/Cooling Coil Data Input)
 この関数は、空調システムにおける熱交換器の性能をモデル化し、
 室内の温湿度環境の維持、熱負荷計算、およびエネルギー消費量予測を行うための重要なデータ入力機能を提供します。
 */
-func Hccdata(s string, Hccca *HCCCA) int {
+// Hccdata は `HCC` カタログのトークン1つを解釈して DTO(HccCatDef)に入れる。
+//
+// 字句解釈だけを行い、既定値・番兵値(FNAN)の適用は buildEqcat が行う。
+// 名前トークン(`=` を含まないトークン)はエントリ全体をリセットする
+// (C 版が名前を読んだ時点で全項目を初期化するのと等価)。
+func Hccdata(s string, d *HccCatDef) int {
 	var st string
 	var dt float64
 	id := 0
 
 	if stIdx := strings.IndexRune(s, '='); stIdx == -1 {
-		Hccca.name = s
-		Hccca.eh = 0.0
-		Hccca.et = FNAN
-		Hccca.KA = FNAN
+		*d = HccCatDef{Name: s}
 	} else {
 		st = s[:stIdx]
 		dt, _ = readFloat(s[stIdx+1:])
 
 		if st == "et" {
 			// コイル温度効率
-			Hccca.et = dt
+			d.Et = &dt
 		} else if st == "eh" {
 			// コイルエンタルピー効率
-			Hccca.eh = dt
+			d.Eh = &dt
 		} else if st == "KA" {
 			// コイルの熱通過率と伝熱面積の積 [W/K]
-			Hccca.KA = dt
+			d.KA = &dt
 		} else {
 			id = 1
 		}
 	}
 
 	return id
+}
+
+// buildHccCat は `HCC` の DTO から内部モデル HCCCA を組み立てる。
+func buildHccCat(d *HccCatDef) *HCCCA {
+	c := new(HCCCA)
+	c.name = ""
+	if d.Name != "" {
+		// C 版はカタログ名トークンを読んだ時点で既定値を入れる
+		c.name = d.Name
+		c.eh = 0.0
+		c.et = FNAN
+		c.KA = FNAN
+	}
+	if d.Et != nil {
+		c.et = *d.Et
+	}
+	if d.Eh != nil {
+		c.eh = *d.Eh
+	}
+	if d.KA != nil {
+		c.KA = *d.KA
+	}
+	return c
 }
 
 /*

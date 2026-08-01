@@ -31,12 +31,18 @@ import (
 
 機器仕様入力
 */
-type refadataStateT struct {
-	hpch *HPCH
-}
-
-func Refadata(Simc *SIMCONTL, s string, Refaca *REFACA, Rfcmp []*RFCMP) int {
-	var c ControlSWType
+// Refadata は `REFA` カタログのトークン1つを解釈して DTO(RefaCatDef)に入れる。
+//
+// 字句解釈だけを行い、既定値・番兵値(FNAN)の適用と、
+// `c=` による標準圧縮機特性の名前解決は buildEqcat が行う。
+//
+// cur は「いま読んでいる定格能力ブロック」を指すカーソルで、
+// `m=C` / `m=H` を読むたびに切り替わる。C 版は同じ役割を static 変数で持っており、
+// **エントリをまたいでも持ち越される**(名前トークンで cool/heat を nil に戻しても
+// カーソルは前のエントリのブロックを指したまま)。この字句状態は
+// 「どの production に値が入るか」を決めるものなので parse 側の責務であり、
+// parseEqcat が REFA セクション全体を通して1つの cur を持ち回る。
+func Refadata(s string, d *RefaCatDef, cur **RefaRating) int {
 	var dt float64
 	var id int
 
@@ -44,16 +50,8 @@ func Refadata(Simc *SIMCONTL, s string, Refaca *REFACA, Rfcmp []*RFCMP) int {
 	eqpos := strings.Index(s, "=")
 
 	if eqpos < 0 && !strings.Contains(s, "-") {
-		// イコールとハイフンが含まれていない場合の処理
-		Refaca.name = s
-		Refaca.Nmode = 0
-		Refaca.unlimcap = 'n'
-		Refaca.cool = nil
-		Refaca.heat = nil
-		Refaca.awtyp = ' '
-		Refaca.plf = ' '
-		Refaca.rfc = nil
-		Refaca.Ph = FNAN
+		// イコールとハイフンが含まれていない場合の処理(カタログ名)
+		*d = RefaCatDef{Name: s}
 	} else {
 		// '=' の次の文字列を取得
 		var valstr string
@@ -64,85 +62,73 @@ func Refadata(Simc *SIMCONTL, s string, Refaca *REFACA, Rfcmp []*RFCMP) int {
 		if s[0] == 'a' && eqpos >= 0 {
 			// a=a 形式: '=' の次の文字を取得
 			if len(valstr) > 0 {
-				Refaca.awtyp = rune(valstr[0])
+				d.HeatSource = valstr
 			}
 		} else if strings.Compare(s, "-U") == 0 {
-			Refaca.unlimcap = 'y'
+			d.UnlimitedCapacity = true
 		} else if s[0] == 'c' && eqpos >= 0 {
-			// c=R 形式: '=' の次の文字列でrfcを検索
-			var i int
-			Nrfcmp := len(Rfcmp)
-			for i = 0; i < Nrfcmp; i++ {
-				rfc := Rfcmp[i]
-				if strings.Compare(valstr, rfc.cname) == 0 {
-					Refaca.rfc = rfc
-					break
-				}
-			}
-			if i == Nrfcmp {
-				id = 1
-			}
+			// c=R 形式: 標準圧縮機特性の名前(解決は buildEqcat)
+			d.Compressor = valstr
 		} else if s[0] == 'p' && eqpos >= 0 {
 			// p=L 形式
 			if len(valstr) > 0 {
-				Refaca.plf = rune(valstr[0])
+				d.PartLoad = valstr
 			}
 		} else if s[0] == 'm' && eqpos >= 0 {
 			// m=H または m=C 形式
 			if len(valstr) > 0 {
-				c = ControlSWType(valstr[0])
-				Refaca.mode[Refaca.Nmode] = c
+				c := ControlSWType(valstr[0])
+				d.Modes = append(d.Modes, valstr[:1])
 				if c == COOLING_SW {
-					Refaca.cool = new(HPCH)
-					Simc.RefadataState.hpch = Refaca.cool
+					d.Cool = new(RefaRating)
+					*cur = d.Cool
 				} else if c == HEATING_SW {
-					Refaca.heat = new(HPCH)
-					Simc.RefadataState.hpch = Refaca.heat
+					d.Heat = new(RefaRating)
+					*cur = d.Heat
 				}
-				Refaca.Nmode++
 			}
 		} else if eqpos >= 0 {
 			// パラメータ=値 形式
 			dt, _ = strconv.ParseFloat(valstr, 64)
 			switch {
 			case strings.HasPrefix(s, "Qo"):
-				if Simc.RefadataState.hpch != nil {
-					Simc.RefadataState.hpch.Qo = dt
+				if *cur != nil {
+					(*cur).Qo = &dt
 				}
 			case strings.HasPrefix(s, "Go"):
-				if Simc.RefadataState.hpch != nil {
-					Simc.RefadataState.hpch.Go = dt
+				if *cur != nil {
+					(*cur).Go = &dt
 				}
 			case strings.HasPrefix(s, "Two"):
-				if Simc.RefadataState.hpch != nil {
-					Simc.RefadataState.hpch.Two = dt
+				if *cur != nil {
+					(*cur).Two = &dt
 				}
 			case strings.HasPrefix(s, "eo"):
-				if Simc.RefadataState.hpch != nil {
-					Simc.RefadataState.hpch.eo = dt
+				if *cur != nil {
+					(*cur).Eo = &dt
 				}
 			case strings.HasPrefix(s, "Qex"):
-				if Simc.RefadataState.hpch != nil {
-					Simc.RefadataState.hpch.Qex = dt
+				if *cur != nil {
+					(*cur).Qex = &dt
 				}
 			case strings.HasPrefix(s, "Gex"):
-				if Simc.RefadataState.hpch != nil {
-					Simc.RefadataState.hpch.Gex = dt
+				if *cur != nil {
+					(*cur).Gex = &dt
 				}
 			case strings.HasPrefix(s, "Tex"):
-				if Simc.RefadataState.hpch != nil {
-					Simc.RefadataState.hpch.Tex = dt
+				if *cur != nil {
+					(*cur).Tex = &dt
 				}
 			case strings.HasPrefix(s, "eex"):
-				if Simc.RefadataState.hpch != nil {
-					Simc.RefadataState.hpch.eex = dt
+				if *cur != nil {
+					(*cur).Eex = &dt
 				}
 			case s[0] == 'W':
-				if Simc.RefadataState.hpch != nil {
-					Simc.RefadataState.hpch.Wo = dt
+				if *cur != nil {
+					(*cur).Wo = &dt
 				}
 			case strings.HasPrefix(s, "Ph"):
-				Refaca.Ph = dt
+				d.PumpPower = &dt
 			default:
 				id = 1
 			}
@@ -151,6 +137,98 @@ func Refadata(Simc *SIMCONTL, s string, Refaca *REFACA, Rfcmp []*RFCMP) int {
 		}
 	}
 	return id
+}
+
+// buildRefaCat は `REFA` の DTO から内部モデル REFACA を組み立てる。
+//
+// `c=` に書かれた圧縮機タイプ名を Rfcmp(標準圧縮機特性カタログ)から引き当てる。
+// 見つからなければ nil のままで、not found を戻り値 false で返す
+// (C 版は Refadata の戻り値 1 として同じ位置に入力エラーを出す)。
+func buildRefaCat(d *RefaCatDef, Rfcmp []*RFCMP) (*REFACA, bool) {
+	c := new(REFACA)
+	c.name = ""
+	if d.Name != "" {
+		// C 版はカタログ名トークンを読んだ時点で既定値を入れる
+		c.name = d.Name
+		c.Nmode = 0
+		c.unlimcap = 'n'
+		c.cool = nil
+		c.heat = nil
+		c.awtyp = ' '
+		c.plf = ' '
+		c.rfc = nil
+		c.Ph = FNAN
+	}
+	if d.HeatSource != "" {
+		c.awtyp = rune(d.HeatSource[0])
+	}
+	if d.UnlimitedCapacity {
+		c.unlimcap = 'y'
+	}
+	if d.PartLoad != "" {
+		c.plf = rune(d.PartLoad[0])
+	}
+
+	resolved := true
+	if d.Compressor != "" {
+		resolved = false
+		for _, rfc := range Rfcmp {
+			if d.Compressor == rfc.cname {
+				c.rfc = rfc
+				resolved = true
+				break
+			}
+		}
+	}
+
+	for _, m := range d.Modes {
+		c.mode[c.Nmode] = ControlSWType(m[0])
+		c.Nmode++
+	}
+	c.cool = buildRefaRating(d.Cool)
+	c.heat = buildRefaRating(d.Heat)
+
+	if d.PumpPower != nil {
+		c.Ph = *d.PumpPower
+	}
+	return c, resolved
+}
+
+// buildRefaRating は定格能力ブロックの DTO から内部モデル HPCH を組み立てる。
+// 未指定の項目は C 版と同じくゼロのままにする(番兵値は入らない)。
+func buildRefaRating(r *RefaRating) *HPCH {
+	if r == nil {
+		return nil
+	}
+	h := new(HPCH)
+	if r.Qo != nil {
+		h.Qo = *r.Qo
+	}
+	if r.Go != nil {
+		h.Go = *r.Go
+	}
+	if r.Two != nil {
+		h.Two = *r.Two
+	}
+	if r.Eo != nil {
+		h.eo = *r.Eo
+	}
+	if r.Qex != nil {
+		h.Qex = *r.Qex
+	}
+	if r.Gex != nil {
+		h.Gex = *r.Gex
+	}
+	if r.Tex != nil {
+		h.Tex = *r.Tex
+	}
+	if r.Eex != nil {
+		h.eex = *r.Eex
+	}
+	if r.Wo != nil {
+		h.Wo = *r.Wo
+	}
+	return h
 }
 
 /* -------------------------------------------- */

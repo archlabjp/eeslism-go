@@ -33,25 +33,26 @@ import (
 
 /*---- Satoh Debug VAV  2000/10/30 ----*/
 
-func VAVdata(cattype EqpType, s string, vavca *VAVCA) int {
+// VAVdata は `VAV` / `VWV` カタログのトークン1つを解釈して DTO(VavCatDef)に入れる。
+//
+// 字句解釈だけを行い、既定値・番兵値(FNAN)の適用は buildEqcat が行う。
+func VAVdata(cattype EqpType, s string, d *VavCatDef) int {
 	var dt float64
 	var id int
 
 	switch cattype {
 	case VAV_TYPE:
-		vavca.Type = VAV_PDT
+		d.Kind = string(VAV_TYPE)
 	case VWV_TYPE:
-		vavca.Type = VWV_PDT
+		d.Kind = string(VWV_TYPE)
 	}
 
 	// C言語版: (st=strchr(s,'=')) == 0 でNULLチェック
 	stIdx := strings.Index(s, "=")
 	if stIdx == -1 {
 		// "="がない場合はカタログ名
-		vavca.Name = s
-		vavca.Gmax = FNAN
-		vavca.Gmin = FNAN
-		vavca.dTset = FNAN
+		kind := d.Kind
+		*d = VavCatDef{Name: s, Kind: kind}
 	} else {
 		// "key=value"形式をパース
 		key := s[:stIdx]
@@ -60,17 +61,47 @@ func VAVdata(cattype EqpType, s string, vavca *VAVCA) int {
 
 		switch key {
 		case "Gmax":
-			vavca.Gmax = dt
+			d.Gmax = &dt
 		case "Gmin":
-			vavca.Gmin = dt
+			d.Gmin = &dt
 		case "dTset":
-			vavca.dTset = dt
+			d.DTset = &dt
 		default:
 			id = 1
 		}
 	}
 
 	return id
+}
+
+// buildVavCat は `VAV` / `VWV` の DTO から内部モデル VAVCA を組み立てる。
+func buildVavCat(d *VavCatDef) *VAVCA {
+	c := new(VAVCA)
+	c.Name = ""
+	c.dTset = FNAN // C 版 Eqcadata がカタログ確保直後に入れる既定値
+	switch EqpType(d.Kind) {
+	case VAV_TYPE:
+		c.Type = VAV_PDT
+	case VWV_TYPE:
+		c.Type = VWV_PDT
+	}
+	if d.Name != "" {
+		// C 版はカタログ名トークンを読んだ時点で既定値を入れる
+		c.Name = d.Name
+		c.Gmax = FNAN
+		c.Gmin = FNAN
+		c.dTset = FNAN
+	}
+	if d.Gmax != nil {
+		c.Gmax = *d.Gmax
+	}
+	if d.Gmin != nil {
+		c.Gmin = *d.Gmin
+	}
+	if d.DTset != nil {
+		c.dTset = *d.DTset
+	}
+	return c
 }
 
 func VWVint(VAVs []*VAV, Compn []*COMPNT) {

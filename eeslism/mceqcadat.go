@@ -56,43 +56,47 @@ Eqcadata (Equipment Catalog Data Input)
 システム全体のエネルギー消費量予測、省エネルギー対策の検討、
 および最適な設備システム設計を行うための重要な役割を果たします。
 */
+// 処理は次の2つに分割されている(doc/library_api_design.md 判断1)。
+//
+//	parseEqcat : EQPCAT セクションのトークン列 → EqcatInput (DTO)
+//	buildEqcat : DTO → EQCAT (内部モデル)
+//
+// 参照カタログ(reflist.efl / pumpfanlst.efl)は内容を parse して
+// **値のまま** buildEqcat に渡す(WALL の材料カタログと同じ形)。
+// `EqcatInput.Compressors` / `.PumpFanCurves` に同じものを置けるので、
+// `buildEqcat(in, nil, nil, Eqcat)` と書けばファイルシステムに一切触れずに
+// 機器カタログを構築できる。
+//
+// 引数 Simc は C 版 mceqcadat.c と同じシグネチャを保つために残してあるが、
+// 現在は使わない(REFA の定格能力ブロックの持ち越しに使っていた static 相当の
+// 状態は parseEqcat のローカル変数になった)。
 func Eqcadata(Simc *SIMCONTL, f *EeTokens, Eqcat *EQCAT, efl_path string) {
-	if Eqcat == nil {
-		panic("Eqcat is nil")
-	}
+	// 圧縮機特性リストを reflist.efl から、
+	// ポンプ・ファンの部分負荷特性の近似式係数を pumpfanlst.efl から読み取る。
+	buildEqcat(parseEqcat(f), Refcmpdat(efl_path), PFcmpdata(efl_path), Eqcat)
+}
 
+// parseEqcat は EQPCAT セクションのトークン列を解釈して DTO を返す。
+//
+// ここでは字句解釈だけを行い、既定値の適用・未入力を表す番兵値(FNAN/INAN)の代入・
+// 参照カタログの名前解決・派生量の計算は一切行わない(buildEqcat の担当)。
+//
+// 行頭の機器種別キーワードで分岐し、`;` までを1エントリとして読む。
+func parseEqcat(f *EeTokens) *EqcatInput {
 	var (
 		s  string
 		ce int
 		E  string
 	)
 
+	in := new(EqcatInput)
+
 	dsn := "Eqcadata"
-
-	// 各種別のカタログの領域を初期化
-	Eqcat.Hccca = make([]*HCCCA, 0)
-	Eqcat.Boica = make([]*BOICA, 0)
-	Eqcat.Refaca = make([]*REFACA, 0)
-	Eqcat.Collca = make([]*COLLCA, 0)
-	Eqcat.PVca = make([]*PVCA, 0)
-	Eqcat.Pipeca = make([]*PIPECA, 0)
-	Eqcat.Stankca = make([]*STANKCA, 0)
-	Eqcat.Hexca = make([]*HEXCA, 0)
-	Eqcat.Pumpca = make([]*PUMPCA, 0)
-	Eqcat.Vavca = make([]*VAVCA, 0)
-	Eqcat.Stheatca = make([]*STHEATCA, 0)
-	Eqcat.Thexca = make([]*THEXCA, 0)
-	Eqcat.OMvavca = make([]*OMVAVCA, 0)
-	Eqcat.Desica = make([]*DESICA, 0)
-	Eqcat.Evacca = make([]*EVACCA, 0)
-
-	// 圧縮機特性リストを reflist.efl から読み取る
-	Eqcat.Rfcmp = Refcmpdat(efl_path)
-
-	// ポンプ・ファンの部分負荷特性の近似式係数 を pumpfanlst.efl から読み取る
-	Eqcat.Pfcmp = PFcmpdata(efl_path)
-
 	E = fmt.Sprintf(ERRFMT, dsn)
+
+	// REFA の「いま読んでいる定格能力ブロック」を指すカーソル。
+	// C 版は static 変数で持っており、エントリをまたいで持ち越される。
+	var refaCur *RefaRating
 
 	for f.IsEnd() == false {
 		s = f.GetToken()
@@ -104,8 +108,7 @@ func Eqcadata(Simc *SIMCONTL, f *EeTokens, Eqcat *EQCAT, efl_path string) {
 
 		switch eqpType {
 		case HCCOIL_TYPE:
-			Hccca := new(HCCCA)
-			Hccca.name = ""
+			var d HccCatDef
 			for f.IsEnd() == false {
 				s = f.GetToken()
 				if s[0] == ';' {
@@ -114,7 +117,7 @@ func Eqcadata(Simc *SIMCONTL, f *EeTokens, Eqcat *EQCAT, efl_path string) {
 				if ce = strings.IndexRune(s, ';'); ce != -1 {
 					s = s[:ce]
 				}
-				if Hccdata(s, Hccca) != 0 {
+				if Hccdata(s, &d) != 0 {
 					fmt.Printf("%s %s\n", E, s)
 				}
 				if ce != -1 {
@@ -122,10 +125,9 @@ func Eqcadata(Simc *SIMCONTL, f *EeTokens, Eqcat *EQCAT, efl_path string) {
 				}
 			}
 
-			Eqcat.Hccca = append(Eqcat.Hccca, Hccca)
+			in.Coils = append(in.Coils, d)
 		case BOILER_TYPE:
-			Boica := new(BOICA)
-			Boica.name = ""
+			var d BoiCatDef
 			for f.IsEnd() == false {
 				s = f.GetToken()
 				if s[0] == ';' {
@@ -134,91 +136,168 @@ func Eqcadata(Simc *SIMCONTL, f *EeTokens, Eqcat *EQCAT, efl_path string) {
 				if ce = strings.IndexRune(s, ';'); ce != -1 {
 					s = s[:ce]
 				}
-				if Boidata(s, Boica) != 0 {
+				if Boidata(s, &d) != 0 {
 					fmt.Printf("%s %s\n", E, s)
 				}
 				if ce != -1 {
 					break
 				}
 			}
-			Eqcat.Boica = append(Eqcat.Boica, Boica)
+			in.Boilers = append(in.Boilers, d)
 		case COLLECTOR_TYPE, ACOLLECTOR_TYPE:
-			Collca := new(COLLCA)
-			Collca.name = ""
-			Collca.Fd = 0.9
-			ReadCatalogData(f, func(ss string) int { return Colldata(eqpType, ss, Collca) }, s, E)
-			Eqcat.Collca = append(Eqcat.Collca, Collca)
+			var d CollCatDef
+			d.Kind = string(eqpType)
+			ReadCatalogData(f, func(ss string) int { return Colldata(eqpType, ss, &d) }, s, E)
+			in.Collectors = append(in.Collectors, d)
 		case PV_TYPE:
-			PVca := new(PVCA)
-			PVca.Name = ""
-			ReadCatalogData(f, func(ss string) int { return PVcadata(ss, PVca) }, s, E)
-			Eqcat.PVca = append(Eqcat.PVca, PVca)
+			var d PVCatDef
+			ReadCatalogData(f, func(ss string) int { return PVcadata(ss, &d) }, s, E)
+			in.PVs = append(in.PVs, d)
 		case REFACOMP_TYPE:
-			Refaca := new(REFACA)
-			Refaca.name = ""
-			ReadCatalogData(f, func(ss string) int { return Refadata(Simc, ss, Refaca, Eqcat.Rfcmp) }, s, E)
-			Eqcat.Refaca = append(Eqcat.Refaca, Refaca)
+			var d RefaCatDef
+			ReadCatalogData(f, func(ss string) int { return Refadata(ss, &d, &refaCur) }, s, E)
+			in.Refrigerators = append(in.Refrigerators, d)
 		case PIPEDUCT_TYPE, DUCT_TYPE:
-			Pipeca := new(PIPECA)
-			Pipeca.name = ""
-			ReadCatalogData(f, func(ss string) int { return Pipedata(eqpType, ss, Pipeca) }, s, E)
-			Eqcat.Pipeca = append(Eqcat.Pipeca, Pipeca)
+			var d PipeCatDef
+			d.Kind = string(eqpType)
+			ReadCatalogData(f, func(ss string) int { return Pipedata(eqpType, ss, &d) }, s, E)
+			in.Pipes = append(in.Pipes, d)
 		case STANK_TYPE:
-			Stankca := new(STANKCA)
-			Stankca.name = ""
-			ReadCatalogData(f, func(ss string) int { return Stankdata(f, ss, Stankca) }, s, E)
-			Eqcat.Stankca = append(Eqcat.Stankca, Stankca)
+			var d StankCatDef
+			ReadCatalogData(f, func(ss string) int { return Stankdata(f, ss, &d) }, s, E)
+			in.Tanks = append(in.Tanks, d)
 		case HEXCHANGR_TYPE:
-			Hexca := new(HEXCA)
-			Hexca.Name = ""
-			ReadCatalogData(f, func(ss string) int { return Hexdata(ss, Hexca) }, s, E)
-			Eqcat.Hexca = append(Eqcat.Hexca, Hexca)
+			var d HexCatDef
+			ReadCatalogData(f, func(ss string) int { return Hexdata(ss, &d) }, s, E)
+			in.HeatExchangers = append(in.HeatExchangers, d)
 		case PUMP_TYPE, FAN_TYPE:
-			Pumpca := new(PUMPCA)
-			Pumpca.name = ""
-			Pumpca.Type = ""
-			Pumpca.val = [4]float64{FNAN, FNAN, FNAN, FNAN}
-			Pumpca.pfcmp = nil
-			ReadCatalogData(f, func(ss string) int { return Pumpdata(eqpType, ss, Pumpca, Eqcat.Pfcmp) }, s, E)
-			Eqcat.Pumpca = append(Eqcat.Pumpca, Pumpca)
+			var d PumpCatDef
+			d.Kind = string(eqpType)
+			ReadCatalogData(f, func(ss string) int { return Pumpdata(eqpType, ss, &d) }, s, E)
+			in.Pumps = append(in.Pumps, d)
 		case VAV_TYPE, VWV_TYPE:
-			vavca := new(VAVCA)
-			vavca.dTset = FNAN
-			vavca.Name = ""
-			ReadCatalogData(f, func(ss string) int { return VAVdata(eqpType, ss, vavca) }, s, E)
-			Eqcat.Vavca = append(Eqcat.Vavca, vavca)
+			var d VavCatDef
+			d.Kind = string(eqpType)
+			ReadCatalogData(f, func(ss string) int { return VAVdata(eqpType, ss, &d) }, s, E)
+			in.Vavs = append(in.Vavs, d)
 		case OMVAV_TYPE, OAVAV_TYPE:
-			OMvavca := new(OMVAVCA)
-			OMvavca.Name = ""
-			OMvavca.Gmax = FNAN
-			OMvavca.Gmin = FNAN
-			ReadCatalogData(f, func(ss string) int { return OMVAVdata(ss, OMvavca) }, s, E)
-			Eqcat.OMvavca = append(Eqcat.OMvavca, OMvavca)
+			var d OMVavCatDef
+			ReadCatalogData(f, func(ss string) int { return OMVAVdata(ss, &d) }, s, E)
+			in.OMVavs = append(in.OMVavs, d)
 		case STHEAT_TYPE:
-			stheatca := new(STHEATCA)
-			stheatca.Name = ""
-			stheatca.PCMName = ""
-			ReadCatalogData(f, func(ss string) int { return Stheatdata(ss, stheatca) }, s, E)
-			Eqcat.Stheatca = append(Eqcat.Stheatca, stheatca)
+			var d StheatCatDef
+			ReadCatalogData(f, func(ss string) int { return Stheatdata(ss, &d) }, s, E)
+			in.StorageHeaters = append(in.StorageHeaters, d)
 		case THEX_TYPE:
-			Thexca := new(THEXCA)
-			Thexca.Name = ""
-			Thexca.et = FNAN
-			ReadCatalogData(f, func(ss string) int { return Thexdata(ss, Thexca) }, s, E)
-			Eqcat.Thexca = append(Eqcat.Thexca, Thexca)
+			var d ThexCatDef
+			ReadCatalogData(f, func(ss string) int { return Thexdata(ss, &d) }, s, E)
+			in.TotalHeatExchangers = append(in.TotalHeatExchangers, d)
 		case DESI_TYPE:
-			Desica := new(DESICA)
-			Desica.name = ""
-			ReadCatalogData(f, func(ss string) int { return Desiccantdata(ss, Desica) }, s, E)
-			Eqcat.Desica = append(Eqcat.Desica, Desica)
+			var d DesiCatDef
+			ReadCatalogData(f, func(ss string) int { return Desiccantdata(ss, &d) }, s, E)
+			in.Desiccants = append(in.Desiccants, d)
 		case EVAC_TYPE:
-			Evacca := new(EVACCA)
-			Evacca.Name = ""
-			ReadCatalogData(f, func(ss string) int { return Evacdata(ss, Evacca) }, s, E)
-			Eqcat.Evacca = append(Eqcat.Evacca, Evacca)
+			var d EvacCatDef
+			ReadCatalogData(f, func(ss string) int { return Evacdata(ss, &d) }, s, E)
+			in.EvapCoolers = append(in.EvapCoolers, d)
 		default:
 			fmt.Printf("%s %s\n", E, s)
 		}
+	}
+
+	return in
+}
+
+// buildEqcat は EQPCAT の DTO から内部モデル `Eqcat` を構築する。
+//
+// テキスト経路(Eqcadata)とプログラマティック経路が共有する唯一の構築処理。
+// ここで行うこと:
+//   - 既定値の適用と、未入力を表す番兵値 FNAN / INAN の代入
+//   - 参照カタログの名前解決
+//     (REFA の `c=` → 標準圧縮機特性、PUMP/FAN の `type=` → 部分負荷特性)
+//   - 派生量の計算(PV の設置方式別アレイ温度計算係数 A/B)
+//
+// compressors / curves は外部カタログファイル(reflist.efl / pumpfanlst.efl)の
+// 内容。使わない場合は nil を渡し、`in.Compressors` / `in.PumpFanCurves` に
+// 中身を置けばよい。
+func buildEqcat(in *EqcatInput, compressors []RefCompressorSpec, curves []PumpFanCurveSpec, Eqcat *EQCAT) {
+	if Eqcat == nil {
+		panic("Eqcat is nil")
+	}
+
+	E := fmt.Sprintf(ERRFMT, "Eqcadata")
+
+	// 参照カタログ。DTO 内蔵のものを先に置くことで同名なら DTO 側が優先される。
+	Eqcat.Rfcmp = buildRefCompressors(in.Compressors, compressors)
+	Eqcat.Pfcmp = buildPumpFanCurves(in.PumpFanCurves, curves)
+
+	// 各種別のカタログの領域を初期化
+	Eqcat.Hccca = make([]*HCCCA, 0, len(in.Coils))
+	Eqcat.Boica = make([]*BOICA, 0, len(in.Boilers))
+	Eqcat.Refaca = make([]*REFACA, 0, len(in.Refrigerators))
+	Eqcat.Collca = make([]*COLLCA, 0, len(in.Collectors))
+	Eqcat.PVca = make([]*PVCA, 0, len(in.PVs))
+	Eqcat.Pipeca = make([]*PIPECA, 0, len(in.Pipes))
+	Eqcat.Stankca = make([]*STANKCA, 0, len(in.Tanks))
+	Eqcat.Hexca = make([]*HEXCA, 0, len(in.HeatExchangers))
+	Eqcat.Pumpca = make([]*PUMPCA, 0, len(in.Pumps))
+	Eqcat.Vavca = make([]*VAVCA, 0, len(in.Vavs))
+	Eqcat.Stheatca = make([]*STHEATCA, 0, len(in.StorageHeaters))
+	Eqcat.Thexca = make([]*THEXCA, 0, len(in.TotalHeatExchangers))
+	Eqcat.OMvavca = make([]*OMVAVCA, 0, len(in.OMVavs))
+	Eqcat.Desica = make([]*DESICA, 0, len(in.Desiccants))
+	Eqcat.Evacca = make([]*EVACCA, 0, len(in.EvapCoolers))
+
+	for i := range in.Coils {
+		Eqcat.Hccca = append(Eqcat.Hccca, buildHccCat(&in.Coils[i]))
+	}
+	for i := range in.Boilers {
+		Eqcat.Boica = append(Eqcat.Boica, buildBoiCat(&in.Boilers[i]))
+	}
+	for i := range in.Collectors {
+		Eqcat.Collca = append(Eqcat.Collca, buildCollCat(&in.Collectors[i]))
+	}
+	for i := range in.PVs {
+		Eqcat.PVca = append(Eqcat.PVca, buildPVCat(&in.PVs[i]))
+	}
+	for i := range in.Refrigerators {
+		refaca, resolved := buildRefaCat(&in.Refrigerators[i], Eqcat.Rfcmp)
+		if !resolved {
+			// C 版は Refadata の戻り値 1 として、機器種別トークンを添えて
+			// 入力エラーを出す(ReadCatalogData 経由なので "REFA" が出る)
+			fmt.Printf("%s %s\n", E, string(REFACOMP_TYPE))
+		}
+		Eqcat.Refaca = append(Eqcat.Refaca, refaca)
+	}
+	for i := range in.Pipes {
+		Eqcat.Pipeca = append(Eqcat.Pipeca, buildPipeCat(&in.Pipes[i]))
+	}
+	for i := range in.Tanks {
+		Eqcat.Stankca = append(Eqcat.Stankca, buildStankCat(&in.Tanks[i]))
+	}
+	for i := range in.HeatExchangers {
+		Eqcat.Hexca = append(Eqcat.Hexca, buildHexCat(&in.HeatExchangers[i]))
+	}
+	for i := range in.Pumps {
+		Eqcat.Pumpca = append(Eqcat.Pumpca, buildPumpCat(&in.Pumps[i], Eqcat.Pfcmp))
+	}
+	for i := range in.Vavs {
+		Eqcat.Vavca = append(Eqcat.Vavca, buildVavCat(&in.Vavs[i]))
+	}
+	for i := range in.OMVavs {
+		Eqcat.OMvavca = append(Eqcat.OMvavca, buildOMVavCat(&in.OMVavs[i]))
+	}
+	for i := range in.StorageHeaters {
+		Eqcat.Stheatca = append(Eqcat.Stheatca, buildStheatCat(&in.StorageHeaters[i]))
+	}
+	for i := range in.TotalHeatExchangers {
+		Eqcat.Thexca = append(Eqcat.Thexca, buildThexCat(&in.TotalHeatExchangers[i]))
+	}
+	for i := range in.Desiccants {
+		Eqcat.Desica = append(Eqcat.Desica, buildDesiCat(&in.Desiccants[i]))
+	}
+	for i := range in.EvapCoolers {
+		Eqcat.Evacca = append(Eqcat.Evacca, buildEvacCat(&in.EvapCoolers[i]))
 	}
 }
 

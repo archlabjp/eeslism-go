@@ -7,8 +7,9 @@ import (
 // TestEvacdata tests the Evacdata function
 func TestEvacdata(t *testing.T) {
 	t.Run("SetName", func(t *testing.T) {
-		evacca := &EVACCA{}
-		result := Evacdata("TestEVACCA", evacca)
+		var d EvacCatDef
+		result := Evacdata("TestEVACCA", &d)
+		evacca := buildEvacCat(&d)
 
 		if result != 0 {
 			t.Errorf("Evacdata should return 0 for name, got %d", result)
@@ -23,8 +24,9 @@ func TestEvacdata(t *testing.T) {
 	})
 
 	t.Run("Set_Awet", func(t *testing.T) {
-		evacca := &EVACCA{}
-		result := Evacdata("Awet=2.5", evacca)
+		var d EvacCatDef
+		result := Evacdata("Awet=2.5", &d)
+		evacca := buildEvacCat(&d)
 
 		if result != 0 {
 			t.Errorf("Evacdata should return 0 for Awet, got %d", result)
@@ -35,8 +37,9 @@ func TestEvacdata(t *testing.T) {
 	})
 
 	t.Run("Set_Adry", func(t *testing.T) {
-		evacca := &EVACCA{}
-		result := Evacdata("Adry=3.0", evacca)
+		var d EvacCatDef
+		result := Evacdata("Adry=3.0", &d)
+		evacca := buildEvacCat(&d)
 
 		if result != 0 {
 			t.Errorf("Evacdata should return 0 for Adry, got %d", result)
@@ -47,8 +50,9 @@ func TestEvacdata(t *testing.T) {
 	})
 
 	t.Run("Set_hwet", func(t *testing.T) {
-		evacca := &EVACCA{}
-		result := Evacdata("hwet=25.0", evacca)
+		var d EvacCatDef
+		result := Evacdata("hwet=25.0", &d)
+		evacca := buildEvacCat(&d)
 
 		if result != 0 {
 			t.Errorf("Evacdata should return 0 for hwet, got %d", result)
@@ -59,8 +63,9 @@ func TestEvacdata(t *testing.T) {
 	})
 
 	t.Run("Set_hdry", func(t *testing.T) {
-		evacca := &EVACCA{}
-		result := Evacdata("hdry=20.0", evacca)
+		var d EvacCatDef
+		result := Evacdata("hdry=20.0", &d)
+		evacca := buildEvacCat(&d)
 
 		if result != 0 {
 			t.Errorf("Evacdata should return 0 for hdry, got %d", result)
@@ -71,8 +76,9 @@ func TestEvacdata(t *testing.T) {
 	})
 
 	t.Run("Set_N", func(t *testing.T) {
-		evacca := &EVACCA{}
-		result := Evacdata("N=5", evacca)
+		var d EvacCatDef
+		result := Evacdata("N=5", &d)
+		evacca := buildEvacCat(&d)
 
 		if result != 0 {
 			t.Errorf("Evacdata should return 0 for N, got %d", result)
@@ -83,8 +89,9 @@ func TestEvacdata(t *testing.T) {
 	})
 
 	t.Run("Set_Nlayer", func(t *testing.T) {
-		evacca := &EVACCA{}
-		result := Evacdata("Nlayer=10", evacca)
+		var d EvacCatDef
+		result := Evacdata("Nlayer=10", &d)
+		evacca := buildEvacCat(&d)
 
 		if result != 0 {
 			t.Errorf("Evacdata should return 0 for Nlayer, got %d", result)
@@ -95,8 +102,8 @@ func TestEvacdata(t *testing.T) {
 	})
 
 	t.Run("UnknownKey", func(t *testing.T) {
-		evacca := &EVACCA{}
-		result := Evacdata("unknown=123", evacca)
+		var d EvacCatDef
+		result := Evacdata("unknown=123", &d)
 
 		if result != 1 {
 			t.Errorf("Evacdata should return 1 for unknown key, got %d", result)
@@ -105,8 +112,8 @@ func TestEvacdata(t *testing.T) {
 
 	t.Run("NameAlreadySet", func(t *testing.T) {
 		// When name is already set and we pass a non-key=value string, return 1
-		evacca := &EVACCA{Name: "ExistingName"}
-		result := Evacdata("AnotherName", evacca)
+		d := EvacCatDef{Name: "ExistingName"}
+		result := Evacdata("AnotherName", &d)
 
 		if result != 1 {
 			t.Errorf("Evacdata should return 1 when name already set, got %d", result)

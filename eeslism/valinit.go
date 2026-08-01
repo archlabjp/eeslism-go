@@ -103,7 +103,6 @@ func NewSIMCONTL() *SIMCONTL {
 	S.HstkprintState = hstkprintStateT{}
 	S.PathprintState = pathprintStateT{}
 	S.VcfinputState = vcfinputStateT{}
-	S.RefadataState = refadataStateT{}
 	S.IntgtsupState = intgtsupStateT{}
 	S.GtsupwState = gtsupwStateT{}
 	S.LocState = locStateT{}

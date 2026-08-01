@@ -26,8 +26,9 @@ func TestHccdata(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			hccca := &HCCCA{}
-			result := Hccdata(tt.input, hccca)
+			var d HccCatDef
+			result := Hccdata(tt.input, &d)
+			hccca := buildHccCat(&d)
 
 			if result != 0 {
 				t.Errorf("Hccdata(%q) returned error code %d", tt.input, result)
@@ -53,8 +54,8 @@ func TestHccdata_InvalidInput(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			hccca := &HCCCA{}
-			result := Hccdata(tt.input, hccca)
+			var d HccCatDef
+			result := Hccdata(tt.input, &d)
 
 			if result != 1 {
 				t.Errorf("Hccdata should return error code 1 for invalid parameter")
@@ -345,7 +346,7 @@ func TestHccdwreset(t *testing.T) {
 
 func TestCoilIntegration(t *testing.T) {
 	// Integration test: create coil from data input
-	hccca := &HCCCA{}
+	var d HccCatDef
 
 	// Set up coil with multiple parameters
 	inputs := []string{
@@ -355,11 +356,12 @@ func TestCoilIntegration(t *testing.T) {
 	}
 
 	for _, input := range inputs {
-		result := Hccdata(input, hccca)
+		result := Hccdata(input, &d)
 		if result != 0 {
 			t.Fatalf("Failed to set coil data: %s", input)
 		}
 	}
+	hccca := buildHccCat(&d)
 
 	// Verify all parameters were set correctly
 	if hccca.name != "TestIntegrationCoil" {

@@ -157,7 +157,6 @@ type SIMCONTL struct {
 	HstkprintState  hstkprintStateT  // Hstkprint の出力状態
 	PathprintState  pathprintStateT  // Pathprint の出力状態
 	VcfinputState   vcfinputStateT   // Vcfinput の入力状態
-	RefadataState   refadataStateT   // Refadata の状態
 	IntgtsupState   intgtsupStateT   // Intgtsup の状態
 	GtsupwState     gtsupwStateT     // gtsupw の状態
 	LocState        locStateT        // 緯度経度キャッシュ(旧locState)

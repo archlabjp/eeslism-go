@@ -19,6 +19,7 @@ package eeslism
 
 import (
 	"bufio"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -26,21 +27,31 @@ import (
 
 // 圧縮式冷凍機定格特性入力
 // reflist.efl ファイルから読み取ります。
-func Refcmpdat(efl_path string) []*RFCMP {
+//
+// 戻り値は DTO(RefCompressorSpec のリスト)で、buildEqcat に値として渡される
+// (doc/library_api_design.md「カタログ(外部ファイル)も DTO にできる形にする」)。
+// ファイルが無い場合は空リストを返すので、`EqcatInput.Compressors` に
+// 圧縮機特性を直接書けばファイル無しでも REFA を定義できる。
+func Refcmpdat(efl_path string) []RefCompressorSpec {
 	reflistPath := filepath.Join(efl_path, "reflist.efl")
 	frf, err := os.Open(reflistPath)
 	if err != nil {
 		Eprint(" file ", "reflist.efl")
 		// ファイルが見つからない場合は空のスライスを返す
-		return make([]*RFCMP, 0)
+		return make([]RefCompressorSpec, 0)
 	}
 	defer frf.Close()
 
-	return _Refcmpdat(frf)
+	return parseReflist(frf)
 }
 
-func _Refcmpdat(frf *os.File) []*RFCMP {
-	Rfcmp := make([]*RFCMP, 0)
+// parseReflist は reflist.efl の内容を解釈して圧縮機特性カタログの DTO を返す。
+//
+// 1件は 19 個のトークン
+// `<name> <cname> e0..e3 d0..d3 w0..w3 Teo0 Teo1 Tco0 Tco1 Meff` からなり、
+// `*` で終わる。`!` で始まる行はコメント。
+func parseReflist(frf io.Reader) []RefCompressorSpec {
+	Rfcmp := make([]RefCompressorSpec, 0)
 
 	// ファイル全体を読み込んでトークンに分割（C版のfscanfと同様の動作）
 	scanner := bufio.NewScanner(frf)
@@ -68,38 +79,62 @@ func _Refcmpdat(frf *os.File) []*RFCMP {
 			break
 		}
 
-		rfcmp := NewRFCMP()
-		rfcmp.name = allTokens[idx]
+		var rfcmp RefCompressorSpec
+		rfcmp.Name = allTokens[idx]
 		idx++
-		rfcmp.cname = allTokens[idx]
+		rfcmp.Type = allTokens[idx]
 		idx++
 		for i := 0; i < 4; i++ {
-			rfcmp.e[i], _ = readFloat(allTokens[idx])
+			rfcmp.E[i], _ = readFloat(allTokens[idx])
 			idx++
 		}
 		for i := 0; i < 4; i++ {
-			rfcmp.d[i], _ = readFloat(allTokens[idx])
+			rfcmp.D[i], _ = readFloat(allTokens[idx])
 			idx++
 		}
 		for i := 0; i < 4; i++ {
-			rfcmp.w[i], _ = readFloat(allTokens[idx])
+			rfcmp.W[i], _ = readFloat(allTokens[idx])
 			idx++
 		}
-		rfcmp.Teo[0], _ = readFloat(allTokens[idx])
+		rfcmp.TeoRange[0], _ = readFloat(allTokens[idx])
 		idx++
-		rfcmp.Teo[1], _ = readFloat(allTokens[idx])
+		rfcmp.TeoRange[1], _ = readFloat(allTokens[idx])
 		idx++
-		rfcmp.Tco[0], _ = readFloat(allTokens[idx])
+		rfcmp.TcoRange[0], _ = readFloat(allTokens[idx])
 		idx++
-		rfcmp.Tco[1], _ = readFloat(allTokens[idx])
+		rfcmp.TcoRange[1], _ = readFloat(allTokens[idx])
 		idx++
-		rfcmp.Meff, _ = readFloat(allTokens[idx])
+		rfcmp.MotorEff, _ = readFloat(allTokens[idx])
 		idx++
 
 		Rfcmp = append(Rfcmp, rfcmp)
 	}
 
 	return Rfcmp
+}
+
+// buildRefCompressors は圧縮機特性カタログの DTO から内部モデル RFCMP を作る。
+//
+// DTO 内蔵のカタログ(embedded)を先に置くので、同じ cname があれば
+// そちらが先に見つかる(WALL の材料カタログと同じ優先順位)。
+func buildRefCompressors(embedded, catalog []RefCompressorSpec) []*RFCMP {
+	list := make([]*RFCMP, 0, len(embedded)+len(catalog))
+	for _, specs := range [][]RefCompressorSpec{embedded, catalog} {
+		for i := range specs {
+			s := &specs[i]
+			rf := NewRFCMP()
+			rf.name = s.Name
+			rf.cname = s.Type
+			rf.e = s.E
+			rf.d = s.D
+			rf.w = s.W
+			rf.Teo = s.TeoRange
+			rf.Tco = s.TcoRange
+			rf.Meff = s.MotorEff
+			list = append(list, rf)
+		}
+	}
+	return list
 }
 
 func NewRFCMP() *RFCMP {

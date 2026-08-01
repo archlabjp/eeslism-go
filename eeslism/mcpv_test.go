@@ -90,8 +90,9 @@ func TestPVcadata(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			pvca := &PVCA{}
-			result := PVcadata(tt.input, pvca)
+			var d PVCatDef
+			result := PVcadata(tt.input, &d)
+			pvca := buildPVCat(&d)
 
 			if result != 0 {
 				t.Errorf("PVcadata(%q) returned error code %d", tt.input, result)
@@ -125,8 +126,8 @@ func TestPVcadata_InvalidInput(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			pvca := &PVCA{}
-			
+			var d PVCatDef
+
 			// Should panic for invalid numeric values
 			if tt.input == "KHD=invalid" || tt.input == "PVcap=invalid" {
 				defer func() {
@@ -134,12 +135,13 @@ func TestPVcadata_InvalidInput(t *testing.T) {
 						t.Errorf("PVcadata should panic for invalid numeric input")
 					}
 				}()
-				PVcadata(tt.input, pvca)
+				PVcadata(tt.input, &d)
 				return
 			}
-			
-			result := PVcadata(tt.input, pvca)
-			
+
+			result := PVcadata(tt.input, &d)
+
+
 			if tt.input == "invalid=1.0" && result != 1 {
 				t.Errorf("PVcadata should return error code 1 for invalid parameter")
 			}
@@ -390,7 +392,7 @@ func TestPVTemperatureCalculation(t *testing.T) {
 
 func TestPVIntegration(t *testing.T) {
 	// Integration test: create PV system from data input and test energy calculation
-	pvca := &PVCA{}
+	var d PVCatDef
 
 	// Set up PV system with multiple parameters
 	inputs := []string{
@@ -406,11 +408,12 @@ func TestPVIntegration(t *testing.T) {
 	}
 
 	for _, input := range inputs {
-		result := PVcadata(input, pvca)
+		result := PVcadata(input, &d)
 		if result != 0 {
 			t.Fatalf("Failed to set PV data: %s", input)
 		}
 	}
+	pvca := buildPVCat(&d)
 
 	// Verify all parameters were set correctly
 	if pvca.Name != "TestIntegrationPV" {

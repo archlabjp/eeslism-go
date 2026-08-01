@@ -64,45 +64,40 @@ Boidata (Boiler Data Input)
 この関数は、建物の熱源設備としてのボイラーの性能をモデル化し、
 熱負荷計算、エネルギー消費量予測、および省エネルギー対策の検討を行うための重要なデータ入力機能を提供します。
 */
-func Boidata(s string, boica *BOICA) int {
+// Boidata は `BOI` カタログのトークン1つを解釈して DTO(BoiCatDef)に入れる。
+//
+// 字句解釈だけを行い、既定値・番兵値(FNAN)の適用は buildEqcat が行う。
+func Boidata(s string, d *BoiCatDef) int {
 	var id int
 
 	st := strings.IndexRune(s, '=')
 	if st == -1 && s[0] != '-' {
-		boica.name = s
-		boica.unlimcap = 'n'
-		boica.ene = ' '
-		boica.plf = ' '
-		boica.Qo = nil
-		boica.eff = 1.0
-		boica.Ph = FNAN
-		boica.Qmin = FNAN
-		//boica.mode = 'n'
-		boica.Qostr = ""
+		// カタログ名。C 版はここで全項目を初期化するのでエントリごとリセットする。
+		*d = BoiCatDef{Name: s}
 	} else if s == "-U" {
-		boica.unlimcap = 'y'
+		d.UnlimitedCapacity = true
 	} else {
 		if st >= 0 {
 			s1, s2 := s[:st], s[st+1:]
 			switch s1 {
 			case "p":
-				boica.plf = rune(s2[0])
+				d.PartLoad = s2
 			case "en":
-				boica.ene = rune(s2[0])
+				d.Energy = s2
 			case "blwQmin":
 
 				switch s2 {
 				case "ON":
 					// 負荷が最小出力以下のときに最小出力でONとする
-					boica.belowmin = ON_SW
+					d.BelowMin = s2
 				case "OFF":
 					// 負荷が最小出力以下のときにOFFとする
-					boica.belowmin = OFF_SW
+					d.BelowMin = s2
 				default:
 					id = 1
 				}
 			case "Qo":
-				boica.Qostr = s2
+				d.Rating = s2
 			case "Qmin", "eff", "Ph":
 				dt, err := strconv.ParseFloat(s2, 64)
 				if err != nil {
@@ -110,11 +105,11 @@ func Boidata(s string, boica *BOICA) int {
 				} else {
 					switch s1 {
 					case "Qmin":
-						boica.Qmin = dt
+						d.Qmin = &dt
 					case "eff":
-						boica.eff = dt
+						d.Efficiency = &dt
 					case "Ph":
-						boica.Ph = dt
+						d.PumpPower = &dt
 					}
 				}
 			default:
@@ -123,6 +118,52 @@ func Boidata(s string, boica *BOICA) int {
 		}
 	}
 	return id
+}
+
+// buildBoiCat は `BOI` の DTO から内部モデル BOICA を組み立てる。
+func buildBoiCat(d *BoiCatDef) *BOICA {
+	c := new(BOICA)
+	c.name = ""
+	if d.Name != "" {
+		// C 版はカタログ名トークンを読んだ時点で既定値を入れる
+		c.name = d.Name
+		c.unlimcap = 'n'
+		c.ene = ' '
+		c.plf = ' '
+		c.Qo = nil
+		c.eff = 1.0
+		c.Ph = FNAN
+		c.Qmin = FNAN
+		c.Qostr = ""
+	}
+	if d.UnlimitedCapacity {
+		c.unlimcap = 'y'
+	}
+	if d.PartLoad != "" {
+		c.plf = rune(d.PartLoad[0])
+	}
+	if d.Energy != "" {
+		c.ene = rune(d.Energy[0])
+	}
+	switch d.BelowMin {
+	case "ON":
+		c.belowmin = ON_SW
+	case "OFF":
+		c.belowmin = OFF_SW
+	}
+	if d.Rating != "" {
+		c.Qostr = d.Rating
+	}
+	if d.Qmin != nil {
+		c.Qmin = *d.Qmin
+	}
+	if d.Efficiency != nil {
+		c.eff = *d.Efficiency
+	}
+	if d.PumpPower != nil {
+		c.Ph = *d.PumpPower
+	}
+	return c
 }
 
 func (eqcat *EQCAT) Boicaint(Simc *SIMCONTL, Compnt []*COMPNT, Wd *WDAT, Exsf *EXSFS, Schdl *SCHDL) {

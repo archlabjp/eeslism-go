@@ -101,23 +101,17 @@ Desiccantdata (Desiccant Data Input)
 室内温湿度環境の予測、潜熱負荷の処理、
 およびエネルギー消費量予測を行うための重要なデータ入力機能を提供します。
 */
-func Desiccantdata(s string, desica *DESICA) int {
+// Desiccantdata は `DESICCANT` カタログのトークン1つを解釈して
+// DTO(DesiCatDef)に入れる。
+//
+// 字句解釈だけを行い、既定値・番兵値(FNAN)の適用は buildEqcat が行う。
+func Desiccantdata(s string, d *DesiCatDef) int {
 	st := strings.Index(s, "=")
 	var dt float64
 	var id int
 
 	if st == -1 {
-		desica.name = s
-		desica.r = FNAN
-		desica.rows = FNAN
-		desica.Uad = FNAN
-		desica.A = FNAN
-		desica.Vm = 18.0
-		desica.eps = 0.4764
-		desica.P0 = 0.4
-		desica.kp = 0.0012
-		desica.cps = 710.0
-		desica.ms = FNAN
+		*d = DesiCatDef{Name: s}
 	} else {
 		// キーと値を分離
 		skey := s[:st]
@@ -126,20 +120,59 @@ func Desiccantdata(s string, desica *DESICA) int {
 
 		switch skey {
 		case "Uad": // シリカゲル槽壁面の熱貫流率[W/m2K]
-			desica.Uad = dt
+			d.Uad = &dt
 		case "A": // シリカゲル槽表面積[m2]
-			desica.A = dt
+			d.A = &dt
 		case "ms": // シリカゲル質量[g]
-			desica.ms = dt
+			d.Ms = &dt
 		case "r": // シリカゲル平均直径[cm]
-			desica.r = dt
+			d.R = &dt
 		case "rows": // シリカゲル充填密度[g/cm3]
-			desica.rows = dt
+			d.Rows = &dt
 		default:
 			id = 1
 		}
 	}
 	return id
+}
+
+// buildDesiCat は `DESICCANT` の DTO から内部モデル DESICA を組み立てる。
+//
+// シリカゲルの物性値(Vm, eps, P0, kp, cps)はテキスト書式に指定構文が無いので
+// ここで既定値を入れる。
+func buildDesiCat(d *DesiCatDef) *DESICA {
+	c := new(DESICA)
+	c.name = ""
+	if d.Name != "" {
+		// C 版はカタログ名トークンを読んだ時点で既定値を入れる
+		c.name = d.Name
+		c.r = FNAN
+		c.rows = FNAN
+		c.Uad = FNAN
+		c.A = FNAN
+		c.Vm = 18.0
+		c.eps = 0.4764
+		c.P0 = 0.4
+		c.kp = 0.0012
+		c.cps = 710.0
+		c.ms = FNAN
+	}
+	if d.Uad != nil {
+		c.Uad = *d.Uad
+	}
+	if d.A != nil {
+		c.A = *d.A
+	}
+	if d.Ms != nil {
+		c.ms = *d.Ms
+	}
+	if d.R != nil {
+		c.r = *d.R
+	}
+	if d.Rows != nil {
+		c.rows = *d.Rows
+	}
+	return c
 }
 
 /*

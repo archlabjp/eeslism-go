@@ -63,22 +63,24 @@ Stheatdata (Sensible Heat Storage Data Input)
 熱負荷平準化、エネルギー消費量予測、
 および省エネルギー対策の検討を行うための重要なデータ入力機能を提供します。
 */
-func Stheatdata(s string, stheatca *STHEATCA) int {
+// Stheatdata は `STHEAT` カタログのトークン1つを解釈して
+// DTO(StheatCatDef)に入れる。
+//
+// 字句解釈だけを行い、既定値・番兵値(FNAN)の適用は buildEqcat が行う。
+// `PCM=` は PCM セクションで定義した潜熱蓄熱材の**名前**で、
+// 実体への解決は Stheatint が行う。
+func Stheatdata(s string, d *StheatCatDef) int {
 	var id int
 
 	st := strings.IndexRune(s, '=')
 	if st == -1 {
-		stheatca.Name = s
-		stheatca.Eff = FNAN
-		stheatca.Q = FNAN
-		stheatca.Hcap = FNAN
-		stheatca.KA = FNAN
+		*d = StheatCatDef{Name: s}
 	} else {
 		skey := s[:st]
 		sval := s[st+1:]
 
 		if skey == "PCM" {
-			stheatca.PCMName = sval
+			d.PCMName = sval
 		} else {
 			dt, err := strconv.ParseFloat(sval, 64)
 			if err != nil {
@@ -87,19 +89,50 @@ func Stheatdata(s string, stheatca *STHEATCA) int {
 
 			switch skey {
 			case "Q":
-				stheatca.Q = dt
+				d.Q = &dt
 			case "KA":
-				stheatca.KA = dt
+				d.KA = &dt
 			case "eff":
-				stheatca.Eff = dt
+				d.Eff = &dt
 			case "Hcap":
-				stheatca.Hcap = dt
+				d.Hcap = &dt
 			default:
 				id = 1
 			}
 		}
 	}
 	return id
+}
+
+// buildStheatCat は `STHEAT` の DTO から内部モデル STHEATCA を組み立てる。
+func buildStheatCat(d *StheatCatDef) *STHEATCA {
+	c := new(STHEATCA)
+	c.Name = ""
+	c.PCMName = "" // C 版 Eqcadata がカタログ確保直後に入れる既定値
+	if d.Name != "" {
+		// C 版はカタログ名トークンを読んだ時点で既定値を入れる
+		c.Name = d.Name
+		c.Eff = FNAN
+		c.Q = FNAN
+		c.Hcap = FNAN
+		c.KA = FNAN
+	}
+	if d.PCMName != "" {
+		c.PCMName = d.PCMName
+	}
+	if d.Q != nil {
+		c.Q = *d.Q
+	}
+	if d.KA != nil {
+		c.KA = *d.KA
+	}
+	if d.Eff != nil {
+		c.Eff = *d.Eff
+	}
+	if d.Hcap != nil {
+		c.Hcap = *d.Hcap
+	}
+	return c
 }
 
 /* --------------------------- */

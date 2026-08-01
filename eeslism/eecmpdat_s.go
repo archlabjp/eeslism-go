@@ -45,123 +45,40 @@ Compodata (Component Data Input and Initialization)
 システム全体のエネルギー消費量予測、省エネルギー対策の検討、
 および最適な設備システム設計を行うための重要な役割を果たします。
 */
+// 処理は次の2つに分割されている(doc/library_api_design.md 判断1)。
+//
+//	parseCompo : SYSCMP セクションのトークン列 → CompntInput (DTO)
+//	buildCompo : DTO → []*COMPNT と EQSYS の機器種別リスト
+//
+// buildCompo は組込みシステム要素(`_CW`/`_OA`)・室・放射パネルの COMPNT を
+// 先に並べてから DTO のエントリを処理する。DTO から直接モデルを組み立てたい
+// 場合は buildCompo を単独で呼べばよい。
+//
+// 注意: 室の COMPNT の入口数は `2*ROOM.Nachr + ROOM.Ntr + ROOM.Nrp` で決まるため、
+// **SYSCMP を読む時点で VENT(隣室間換気)の結線が終わっている必要がある**。
+// 入力ファイル中のセクション記述順に暗黙に依存している。
 func Compodata(f *EeTokens, Rmvls *RMVLS, Eqcat *EQCAT, Cmp *[]*COMPNT, Eqsys *EQSYS) {
-	var (
-		Ni, No int
-		cio    ELIOType
-		idi    []ELIOType
-		ido    []ELIOType
-	)
-	D := 0
-	errkey := "Compodata"
-
-	Room := Rmvls.Room
-	Rdpnl := Rmvls.Rdpnl
-
-	// Nairflow := Rmvls.Nairflow
-	// var AirFlow *AIRFLOW
-	// if Nairflow > 0 {
-	//     AirFlow = Rmvls.airflow
-	// } else {
-	//     AirFlow = nil
-	// }
-
-	//コンポーネント数
-	*Cmp = make([]*COMPNT, 0, 100)
-
-	// fmt.Printf("<Compodata> Compnt Alloc=%d\n", Ncmp)
-	//cmp = Cmp
-
 	// if fi, err := os.Open("bdata.ewk"); err != nil {
 	if f == nil {
 		Eprint("bdata.ewk", "<Compodata>")
 		os.Exit(EXIT_BDATA)
 	}
 
-	// ----------------------------------------------------------
-	// 組込みシステム要素
-	// 給水温度 _CW: -type FLI -V t=Twsup * ;
-	// 外気温度・絶対湿度 _OA: -type FLI -V t=_Ta x=_xa * ;
-	// 室 <室名>: ROOMデータセットの宣言に応じて自動で組み込まれる
-	// 放射パネル <パネル名>:  放射パネルの
-	// ----------------------------------------------------------
+	buildCompo(parseCompo(f), Rmvls, Eqcat, Cmp, Eqsys)
+}
 
-	// 給水温度設定 `_CW`
-	Cmp1 := NewCOMPNT()
-	Cmp1.Name = CITYWATER_NAME
-	Cmp1.Eqptype = FLIN_TYPE
-	Cmp1.Tparm = CITYWATER_PARM
-	Cmp1.Nin = 1
-	Cmp1.Nout = 1
-	Eqsys.Flin = append(Eqsys.Flin, NewFLIN())
-	D++
+// parseCompo は SYSCMP セクションのトークン列を解釈して DTO を返す。
+//
+// ここでは字句解釈だけを行い、機器カタログ・組込みシステム要素・機器種別リストの
+// 名前解決、既定値の適用、入出力ポートの確保は一切行わない(buildCompo の担当)。
+//
+// 「どのキーの値としてトークンを読むか」を決める字句状態 cio は parse の責務
+// (`-V` / `-S` の途中では `Ac=` のような代入形式のトークンも
+// パラメータブロックの一部として読む、など文法が切り替わるため)。
+func parseCompo(f *EeTokens) *CompntInput {
+	errkey := "Compodata"
 
-	// 取り入れ外気設定 `_OA`
-	Cmp2 := NewCOMPNT()
-	Cmp2.Name = OUTDRAIR_NAME
-	Cmp2.Eqptype = FLIN_TYPE
-	Cmp2.Tparm = OUTDRAIR_PARM
-	Cmp2.Nin = 2
-	Cmp2.Nout = 2
-	Eqsys.Flin = append(Eqsys.Flin, NewFLIN())
-	D++
-
-	*Cmp = append(*Cmp, Cmp1, Cmp2)
-
-	/* 室およびパネル用     */
-
-	var Ncrm int
-	if SIMUL_BUILDG {
-
-		// 室用 `<室名>`
-		for i := range Rmvls.Room {
-			c := NewCOMPNT()
-			c.Name = Room[i].Name
-			c.Eqptype = ROOM_TYPE
-			c.Neqp = i
-			c.Eqp = Room[i]
-			c.Nout = 2
-			c.Nin = 2*Room[i].Nachr + Room[i].Ntr + Room[i].Nrp
-			c.Nivar = 0
-			c.Ivparm = nil
-			c.Airpathcpy = true
-			*Cmp = append(*Cmp, c)
-			D++
-		}
-		Ncrm = 2 + len(Rmvls.Room) // 給水温度設定+取り入れ外気設定+室の数
-
-		// パネル用 `<パネル名>`
-		for i := range Rdpnl {
-			c := NewCOMPNT()
-			c.Name = Rdpnl[i].Name
-			c.Eqptype = RDPANEL_TYPE
-			c.Neqp = i
-			c.Eqp = Rdpnl[i]
-			c.Nout = 2
-			c.Nin = 2 + Rdpnl[i].MC + Rdpnl[i].Ntrm[0] + Rdpnl[i].Ntrm[1] + Rdpnl[i].Nrp[0] + Rdpnl[i].Nrp[1]
-			c.Nivar = 0
-			c.Airpathcpy = true
-			*Cmp = append(*Cmp, c)
-			D++
-		}
-
-		// エアフローウィンドウの機器メモリ
-		// for i := 0; i < Nairflow; i++ {
-		//	   c := NewCOMPNT()
-		//     c.name = AirFlow[i].name
-		//     c.eqptype = AIRFLOW_TYPE
-		//     c.neqp = i
-		//     c.eqp = AirFlow[i]
-		//     c.Nout = 2
-		//     c.Nin = 3
-		//     c.nivar = 0
-		//     c.airpathcpy = true
-		//	   *Cmp = append(*Cmp, *c)
-		// }
-
-	}
-
-	//cp := (*COMPNT)(nil)
+	in := new(CompntInput)
 
 	for f.IsEnd() == false {
 		s := f.GetToken()
@@ -171,11 +88,13 @@ func Compodata(f *EeTokens, Rmvls *RMVLS, Eqcat *EQCAT, Cmp *[]*COMPNT, Eqsys *E
 		if s == "\n" {
 			continue
 		}
-		cio = ELIO_SPACE
+		cio := ELIO_SPACE
 
-		var comp *COMPNT = NewCOMPNT()
-		var Crm *COMPNT = comp
-		pairValveProcessed := false // ペアバルブ（三方弁）処理済みフラグ
+		var d CompntDef
+
+		// -in / -out で読んだ並び。C 版は次の `-` キーが現れた時点で
+		// 個数を確定させるので、確定するまでここに溜めておく。
+		var pendingIn, pendingOut []string
 
 		// 三方弁（二方弁で連動する弁）を指定するとき
 		// `(<elmname1> <elmname2>)` のように入力する
@@ -190,11 +109,9 @@ func Compodata(f *EeTokens, Rmvls *RMVLS, Eqcat *EQCAT, Cmp *[]*COMPNT, Eqsys *E
 			} else {
 				fmt.Sscanf(s, "(%s", &s)
 			}
-			Crm = nil
 
 			// 1つ目の2方弁
-			vc1 := NewCOMPNT()
-			vc1.Name = s // <compname1>
+			d.Name = s // <compname1>
 
 			s = f.GetToken()
 			if strings.ContainsRune(s, ')') {
@@ -204,35 +121,9 @@ func Compodata(f *EeTokens, Rmvls *RMVLS, Eqcat *EQCAT, Cmp *[]*COMPNT, Eqsys *E
 			}
 
 			// 2つ目の2方弁
-			vc2 := NewCOMPNT()
-			vc2.Name = s // <compname2>
-
-			// 1つ目の2方弁から2つ目の2方弁を参照させる
-			// vc2からvc1への逆参照も設定（-type解析時にvc1.Eqptypeを設定するため）
-			vc1.Valvcmp = vc2
-			vc2.Valvcmp = vc1
-
-			*Cmp = append(*Cmp, vc1, vc2)
-
-			// 2つ目の要素に対して各種設定を反映させる（1つ目のEqptypeは-type解析時に設定）
-			comp = vc2
-
-			// 2つのバルブ用にVALVを追加（1つはここ、もう1つは-type解析時に追加される）
-			Eqsys.Valv = append(Eqsys.Valv, NewVALV())
-			pairValveProcessed = true // ペアバルブ処理済み（ループ終了時の追加をスキップするため）
-		}
-
-		if Crm != nil {
-			// 組み込みの部屋要素を探す → 該当がなければ初期化 (必要性不明)
-			Crm = FindCOMPNTByName(s, (*Cmp)[:Ncrm])
-			if Crm == nil {
-				comp.Name = s
-				comp.Ivparm = nil
-				comp.Tparm = ""
-				comp.Envname = ""
-				comp.Roomname = ""
-				comp.Nivar = 0
-			}
+			d.PairName = s // <compname2>
+		} else {
+			d.Name = s
 		}
 
 		for f.IsEnd() == false {
@@ -242,17 +133,12 @@ func Compodata(f *EeTokens, Rmvls *RMVLS, Eqcat *EQCAT, Cmp *[]*COMPNT, Eqsys *E
 			}
 			if strings.HasPrefix(s, "-") {
 				/********************************/
+				// 直前の -in / -out の並びを確定する
 				switch cio {
 				case 'i':
-					comp.Nin = Ni
-					comp.Idi = make([]ELIOType, Ni)
+					d.InPorts = pendingIn
 				case 'o':
-					comp.Nout = No
-					comp.Ido = make([]ELIOType, No)
-					if comp.Eqptype == DIVERG_TYPE {
-						comp.Nivar = No
-						//comp.Ivparm = new(float64)
-					}
+					d.OutPorts = pendingOut
 				}
 
 				/********************************/
@@ -275,16 +161,13 @@ func Compodata(f *EeTokens, Rmvls *RMVLS, Eqcat *EQCAT, Cmp *[]*COMPNT, Eqsys *E
 					cio = 'O'
 				case "in":
 					cio = 'i'
-					Ni = 0
-					idi = []ELIOType{}
+					pendingIn = []string{}
 				case "out":
 					cio = 'o'
-					No = 0
-					ido = []ELIOType{}
+					pendingOut = []string{}
 				case "L":
 					// 配管長 [m]
 					cio = 'L'
-					comp.Nivar = 1
 				case "env":
 					// 周囲温度
 					cio = 'e'
@@ -297,13 +180,13 @@ func Compodata(f *EeTokens, Rmvls *RMVLS, Eqcat *EQCAT, Cmp *[]*COMPNT, Eqsys *E
 					// 太陽熱集熱器の方位・傾斜名（EXSRFデータで入力）
 					cio = 's'
 				case "S":
-					// ???
+					// 蓄熱槽の槽分割・流入出口指定
 					cio = 'S'
 				case "Tinit":
 					// 蓄熱槽の初期水温
 					cio = 'T'
 				case "V":
-					// ???
+					// 機器種別ごとのパラメータブロック
 					cio = 'V'
 				case "hcc":
 					// VWV制御するときの制御対象熱交換器名称
@@ -313,11 +196,9 @@ func Compodata(f *EeTokens, Rmvls *RMVLS, Eqcat *EQCAT, Cmp *[]*COMPNT, Eqsys *E
 					cio = 'f'
 				case "wet":
 					// 冷却コイルで出口相対湿度一定の仮定で除湿の計算を行う。
-					comp.Wetparm = ps
-
 					/*---- Roh Debug for a constant outlet humidity model of wet coil  2003/4/25 ----*/
+					d.Wet = true
 					cio = 'w'
-					comp.Ivparm = CreateConstantValuePointer(90.0)
 				case "control":
 					// 集熱器が直列接続の場合に流れ方向に記載する
 					cio = 'M'
@@ -340,217 +221,478 @@ func Compodata(f *EeTokens, Rmvls *RMVLS, Eqcat *EQCAT, Cmp *[]*COMPNT, Eqsys *E
 				}
 				st := s[idx+1:]
 				var err error
+				var v float64
 				switch {
 				case strings.HasPrefix(s, "Ac"):
 					// 集熱器面積 [m2]
-					comp.Ac, err = readFloat(st)
+					v, err = readFloat(st)
 					if err != nil {
 						panic(err)
 					}
+					d.Ac = &v
 				case strings.HasPrefix(s, "PVcap"):
 					// 設置容量 [W] (PV)
-					comp.PVcap, err = readFloat(st)
+					v, err = readFloat(st)
 					if err != nil {
 						panic(err)
 					}
+					d.PVcap = &v
 				case strings.HasPrefix(s, "Area"):
 					// アレイ面積 [m2](PV)
-					comp.Area, err = readFloat(st)
+					v, err = readFloat(st)
 					if err != nil {
 						panic(err)
 					}
+					d.Area = &v
 				}
 			} else {
 				switch cio {
 				case 'c':
 					// `-c <カタログ名>`
-					if eqpcat(s, comp, Eqcat, Eqsys) {
-						Eprint(errkey, s)
-					}
+					d.Catalog = s
 				case 't':
 					// `-type <種類>`
-					comp.Eqptype = EqpType(s)
-
-					//  三方弁（二方弁で連動する弁）
-					if comp.Valvcmp != nil {
-						// 連動する対となる要素にも種類を指定
-						comp.Valvcmp.Eqptype = EqpType(s)
-					}
-
-					comp.Neqp = 0
-					comp.Ncat = 0
-
-					switch s {
-					case CONVRG_TYPE, CVRGAIR_TYPE:
-						// 合流要素
-						Eqsys.Cnvrg = append(Eqsys.Cnvrg, nil)
-						comp.Nout = 1
-					case DIVERG_TYPE, DIVGAIR_TYPE:
-						// 分岐要素
-						comp.Nin = 1
-					case FLIN_TYPE:
-						// 流入境界条件
-						Eqsys.Flin = append(Eqsys.Flin, NewFLIN())
-					case HCLOAD_TYPE, HCLOADW_TYPE, RMAC_TYPE, RMACD_TYPE:
-						// 空調負荷
-						Eqsys.Hcload = append(Eqsys.Hcload, NewHCLOAD())
-
-					case VALV_TYPE, TVALV_TYPE:
-						// 弁・ダンパー
-						Eqsys.Valv = append(Eqsys.Valv, NewVALV())
-					case QMEAS_TYPE:
-						// カロリーメータ
-						Eqsys.Qmeas = append(Eqsys.Qmeas, NewQMEAS())
-					default:
-						if s != DIVERG_TYPE && s != DIVGAIR_TYPE {
-							Eprint(errkey, s)
-						}
-					}
-
+					d.Type = s
 				case 'i':
 					// `-in`
-					idi = append(idi, ELIO_None)
-					Ni++
+					pendingIn = append(pendingIn, s)
 				case 'o':
 					// `-out`
-					ido = append(ido, ELIO_None)
-					No++
+					pendingOut = append(pendingOut, s)
 				case 'I':
 					// `-Nin <合流数>`
 					// Satoh DEBUG 1998/5/15
-					var err error
-					if Crm != nil && SIMUL_BUILDG {
-						if Crm.Eqptype == ROOM_TYPE {
-							room := Crm.Eqp.(*ROOM)
-							room.Nasup, err = strconv.Atoi(s)
-							if err != nil {
-								panic(err)
-							}
-
-							N := room.Nasup
-							if N > 0 {
-								if room.Arsp == nil {
-									room.Arsp = make([]*AIRSUP, N)
-									for i := 0; i < N; i++ {
-										room.Arsp[i] = new(AIRSUP)
-									}
-								}
-							}
-
-							Crm.Nin += 2 * room.Nasup
-						}
-					} else {
-						comp.Nin, err = strconv.Atoi(s)
-						if err != nil {
-							panic(err)
-						}
-					}
-
-					comp.Idi = make([]ELIOType, comp.Nin)
-					for i := 0; i < comp.Nin; i++ {
-						comp.Idi[i] = ' '
-					}
-				case 'O':
-					// `-Nout <分岐数>`
-					var err error
-					comp.Nout, err = strconv.Atoi(s)
+					n, err := strconv.Atoi(s)
 					if err != nil {
 						panic(err)
 					}
-					ido = make([]ELIOType, comp.Nout)
-					for i := 0; i < comp.Nout; i++ {
-						ido[i] = ELIO_SPACE
+					d.Nin = &n
+				case 'O':
+					// `-Nout <分岐数>`
+					n, err := strconv.Atoi(s)
+					if err != nil {
+						panic(err)
 					}
-					comp.Ido = ido
-
+					d.Nout = &n
 				case 'L':
 					// `-L <配管長>`
 					l, err := readFloat(s)
 					if err != nil {
 						panic(err)
 					}
-					comp.Ivparm = CreateConstantValuePointer(l)
+					d.Length = &l
 				case 'e':
 					// `-env <周囲温度>`
-					comp.Envname = s
+					d.Env = s
 				case 'r':
 					// `-room <機器設置空間の室名>`
-					comp.Roomname = s
+					d.Room = s
 				case 'h':
 					// `-hcc <VWV制御するときの制御対象熱交換器名称>`
-					comp.Hccname = s
+					d.HccName = s
 				case 'f':
 					// `-pfloor <VWV制御するときの制御対象床暖房>`
-					comp.Rdpnlname = s
+					d.PanelName = s
 				case 'R':
-					// `-roomheff <ボイラ室内置き時の室内供給熱量率>`
-					var err error
-					comp.Roomname = s
+					// `-roomheff <室名> <ボイラ室内置き時の室内供給熱量率>`
+					d.Room = s
 					s = f.GetToken()
-					comp.Eqpeff, err = readFloat(s)
+					e, err := readFloat(s)
 					if err != nil {
 						panic(err)
 					}
+					d.RoomHeatEff = &e
 				case 's':
 					// `-exs <太陽熱集熱器の方位・傾斜名>`
-					comp.Exsname = s
+					d.Exs = s
 				case 'M':
 					// `-control <集熱器が直列接続の場合に集熱器の要素名を流れ方向に記載する>`
-					comp.Omparm = s
+					d.Control = s
 				case 'S', 'V':
 					// `-S <????>` or `-V <????>`
+					toks := []string{s}
 					for {
 						_s := f.GetToken()
 						if _s == "*" {
 							break
 						}
-						s += " " + _s
+						toks = append(toks, _s)
 					}
-					s += " *"
-					comp.Tparm = s
+					d.Params = toks
 
 				case 'T':
 					// `-Tinit <蓄熱槽の初期水温>`
 					if strings.HasPrefix(s, "(") {
 						// 括弧形式の層別温度: (T1 T2 T3 ... Tn)
 						// ")"を含むトークンが来るまで読み続ける
+						toks := []string{s}
 						for {
 							_s := f.GetToken()
-							s += " " + _s
+							toks = append(toks, _s)
 							if strings.Contains(_s, ")") {
 								break
 							}
 						}
-						comp.Tparm = s
+						d.TInit = toks
 					} else {
-						comp.Tparm = s
+						d.TInit = []string{s}
 					}
 				case 'w':
-					// `-wet` 冷却コイルで出口相対湿度一定の仮定で除湿の計算を行う。
+					// `-wet <出口相対湿度>`
 					wet, err := readFloat(s)
 					if err != nil {
 						panic(err)
 					}
-					comp.Ivparm = CreateConstantValuePointer(wet)
+					d.WetRHout = &wet
 				case 'm':
 					// `-monitor` デバッグ用
-					comp.MonPlistName = s
-					comp.Valvcmp.MonPlistName = s
+					d.Monitor = s
 				case 'P':
 					// `-PCMweight <電気蓄熱暖房器の潜熱蓄熱材重量（kg）>`
-					var err error
-					comp.MPCM, err = readFloat(s)
+					v, err := readFloat(s)
 					if err != nil {
 						panic(err)
 					}
+					d.PCMWeight = &v
 				}
 			}
 		}
 
+		in.Components = append(in.Components, d)
+	}
+
+	return in
+}
+
+// buildCompo は SYSCMP の DTO から内部モデル(`Cmp` と `Eqsys` の機器種別リスト)を
+// 構築する。
+//
+// テキスト経路(Compodata)とプログラマティック経路が共有する唯一の構築処理。
+// ここで行うこと:
+//   - 組込みシステム要素(`_CW`/`_OA`)・室・放射パネルの COMPNT の生成
+//   - 3方向の名前解決(dto_compnt.go の表を参照)
+//   - 既定値・番兵値(FNAN)の適用と入出力ポート数の決定
+//   - 空気系の分岐・合流要素の湿度用コピー(`.x`)の生成
+//
+// DTO はキーごとに1つの値しか持たないので、C 版が記述順で処理していた
+// 「同じ内部フィールドに書き込む複数のキー」は次の固定順で適用する
+// (実データ・書式仕様のどちらにも併記の例は無い)。
+//
+//	-c → -type → -in/-out → -Nin/-Nout → -L → 名前系 → -V/-S → -Tinit → -wet → Ac=/PVcap=/Area=
+func buildCompo(in *CompntInput, Rmvls *RMVLS, Eqcat *EQCAT, Cmp *[]*COMPNT, Eqsys *EQSYS) {
+	errkey := "Compodata"
+
+	Room := Rmvls.Room
+	Rdpnl := Rmvls.Rdpnl
+
+	// Nairflow := Rmvls.Nairflow
+	// var AirFlow *AIRFLOW
+	// if Nairflow > 0 {
+	//     AirFlow = Rmvls.airflow
+	// } else {
+	//     AirFlow = nil
+	// }
+
+	//コンポーネント数
+	*Cmp = make([]*COMPNT, 0, 100)
+
+	// ----------------------------------------------------------
+	// 組込みシステム要素
+	// 給水温度 _CW: -type FLI -V t=Twsup * ;
+	// 外気温度・絶対湿度 _OA: -type FLI -V t=_Ta x=_xa * ;
+	// 室 <室名>: ROOMデータセットの宣言に応じて自動で組み込まれる
+	// 放射パネル <パネル名>:  放射パネルの
+	// ----------------------------------------------------------
+
+	// 給水温度設定 `_CW`
+	Cmp1 := NewCOMPNT()
+	Cmp1.Name = CITYWATER_NAME
+	Cmp1.Eqptype = FLIN_TYPE
+	Cmp1.Tparm = CITYWATER_PARM
+	Cmp1.Nin = 1
+	Cmp1.Nout = 1
+	Eqsys.Flin = append(Eqsys.Flin, NewFLIN())
+
+	// 取り入れ外気設定 `_OA`
+	Cmp2 := NewCOMPNT()
+	Cmp2.Name = OUTDRAIR_NAME
+	Cmp2.Eqptype = FLIN_TYPE
+	Cmp2.Tparm = OUTDRAIR_PARM
+	Cmp2.Nin = 2
+	Cmp2.Nout = 2
+	Eqsys.Flin = append(Eqsys.Flin, NewFLIN())
+
+	*Cmp = append(*Cmp, Cmp1, Cmp2)
+
+	/* 室およびパネル用     */
+
+	var Ncrm int
+	if SIMUL_BUILDG {
+
+		// 室用 `<室名>`
+		// Nachr(隣室間換気の相手室数)は VENT セクションの結線結果なので、
+		// SYSCMP より前に VENT が読まれていることが前提になっている。
+		for i := range Rmvls.Room {
+			c := NewCOMPNT()
+			c.Name = Room[i].Name
+			c.Eqptype = ROOM_TYPE
+			c.Neqp = i
+			c.Eqp = Room[i]
+			c.Nout = 2
+			c.Nin = 2*Room[i].Nachr + Room[i].Ntr + Room[i].Nrp
+			c.Nivar = 0
+			c.Ivparm = nil
+			c.Airpathcpy = true
+			*Cmp = append(*Cmp, c)
+		}
+		Ncrm = 2 + len(Rmvls.Room) // 給水温度設定+取り入れ外気設定+室の数
+
+		// パネル用 `<パネル名>`
+		for i := range Rdpnl {
+			c := NewCOMPNT()
+			c.Name = Rdpnl[i].Name
+			c.Eqptype = RDPANEL_TYPE
+			c.Neqp = i
+			c.Eqp = Rdpnl[i]
+			c.Nout = 2
+			c.Nin = 2 + Rdpnl[i].MC + Rdpnl[i].Ntrm[0] + Rdpnl[i].Ntrm[1] + Rdpnl[i].Nrp[0] + Rdpnl[i].Nrp[1]
+			c.Nivar = 0
+			c.Airpathcpy = true
+			*Cmp = append(*Cmp, c)
+		}
+
+		// エアフローウィンドウの機器メモリ
+		// for i := 0; i < Nairflow; i++ {
+		//	   c := NewCOMPNT()
+		//     c.name = AirFlow[i].name
+		//     c.eqptype = AIRFLOW_TYPE
+		//     c.neqp = i
+		//     c.eqp = AirFlow[i]
+		//     c.Nout = 2
+		//     c.Nin = 3
+		//     c.nivar = 0
+		//     c.airpathcpy = true
+		//	   *Cmp = append(*Cmp, *c)
+		// }
+
+	}
+
+	for ci := range in.Components {
+		d := &in.Components[ci]
+
+		var comp *COMPNT = NewCOMPNT()
+		var Crm *COMPNT = comp
+		pairValveProcessed := false // ペアバルブ（三方弁）処理済みフラグ
+
+		if d.PairName != "" {
+			// 三方弁（二方弁で連動する弁）
+			Crm = nil
+
+			// 1つ目の2方弁
+			vc1 := NewCOMPNT()
+			vc1.Name = d.Name
+
+			// 2つ目の2方弁
+			vc2 := NewCOMPNT()
+			vc2.Name = d.PairName
+
+			// 1つ目の2方弁から2つ目の2方弁を参照させる
+			// vc2からvc1への逆参照も設定（Eqptype 設定時にvc1.Eqptypeを設定するため）
+			vc1.Valvcmp = vc2
+			vc2.Valvcmp = vc1
+
+			*Cmp = append(*Cmp, vc1, vc2)
+
+			// 2つ目の要素に対して各種設定を反映させる（1つ目のEqptypeは-type解析時に設定）
+			comp = vc2
+
+			// 2つのバルブ用にVALVを追加（1つはここ、もう1つは-type解析時に追加される）
+			Eqsys.Valv = append(Eqsys.Valv, NewVALV())
+			pairValveProcessed = true // ペアバルブ処理済み（ループ終了時の追加をスキップするため）
+		}
+
+		if Crm != nil {
+			// 組み込みの部屋要素を探す → 該当がなければ初期化 (必要性不明)
+			// 見つかった場合、comp 側の設定は捨てられる(Eqsys への副作用だけ残る)
+			Crm = FindCOMPNTByName(d.Name, (*Cmp)[:Ncrm])
+			if Crm == nil {
+				comp.Name = d.Name
+				comp.Ivparm = nil
+				comp.Tparm = ""
+				comp.Envname = ""
+				comp.Roomname = ""
+				comp.Nivar = 0
+			}
+		}
+
+		// `-c <カタログ名>` … 機器カタログの名前解決
+		if d.Catalog != "" {
+			if eqpcat(d.Catalog, comp, Eqcat, Eqsys) {
+				Eprint(errkey, d.Catalog)
+			}
+		}
+
+		// `-type <種類>` … 機器種別ごとの実体リストへの登録
+		if d.Type != "" {
+			s := d.Type
+			comp.Eqptype = EqpType(s)
+
+			//  三方弁（二方弁で連動する弁）
+			if comp.Valvcmp != nil {
+				// 連動する対となる要素にも種類を指定
+				comp.Valvcmp.Eqptype = EqpType(s)
+			}
+
+			comp.Neqp = 0
+			comp.Ncat = 0
+
+			switch s {
+			case CONVRG_TYPE, CVRGAIR_TYPE:
+				// 合流要素
+				Eqsys.Cnvrg = append(Eqsys.Cnvrg, nil)
+				comp.Nout = 1
+			case DIVERG_TYPE, DIVGAIR_TYPE:
+				// 分岐要素
+				comp.Nin = 1
+			case FLIN_TYPE:
+				// 流入境界条件
+				Eqsys.Flin = append(Eqsys.Flin, NewFLIN())
+			case HCLOAD_TYPE, HCLOADW_TYPE, RMAC_TYPE, RMACD_TYPE:
+				// 空調負荷
+				Eqsys.Hcload = append(Eqsys.Hcload, NewHCLOAD())
+
+			case VALV_TYPE, TVALV_TYPE:
+				// 弁・ダンパー
+				Eqsys.Valv = append(Eqsys.Valv, NewVALV())
+			case QMEAS_TYPE:
+				// カロリーメータ
+				Eqsys.Qmeas = append(Eqsys.Qmeas, NewQMEAS())
+			default:
+				if s != DIVERG_TYPE && s != DIVGAIR_TYPE {
+					Eprint(errkey, s)
+				}
+			}
+		}
+
+		// `-in` / `-out` … 名前は読み捨てられ、個数だけが使われる
+		if d.InPorts != nil {
+			comp.Nin = len(d.InPorts)
+			comp.Idi = make([]ELIOType, comp.Nin)
+		}
+		if d.OutPorts != nil {
+			comp.Nout = len(d.OutPorts)
+			comp.Ido = make([]ELIOType, comp.Nout)
+			if comp.Eqptype == DIVERG_TYPE {
+				comp.Nivar = comp.Nout
+			}
+		}
+
+		// `-Nin <合流数>`
+		if d.Nin != nil {
+			if Crm != nil && SIMUL_BUILDG {
+				if Crm.Eqptype == ROOM_TYPE {
+					room := Crm.Eqp.(*ROOM)
+					room.Nasup = *d.Nin
+
+					N := room.Nasup
+					if N > 0 {
+						if room.Arsp == nil {
+							room.Arsp = make([]*AIRSUP, N)
+							for i := 0; i < N; i++ {
+								room.Arsp[i] = new(AIRSUP)
+							}
+						}
+					}
+
+					Crm.Nin += 2 * room.Nasup
+				}
+			} else {
+				comp.Nin = *d.Nin
+			}
+
+			comp.Idi = make([]ELIOType, comp.Nin)
+			for i := 0; i < comp.Nin; i++ {
+				comp.Idi[i] = ' '
+			}
+		}
+
+		// `-Nout <分岐数>`
+		if d.Nout != nil {
+			comp.Nout = *d.Nout
+			ido := make([]ELIOType, comp.Nout)
+			for i := 0; i < comp.Nout; i++ {
+				ido[i] = ELIO_SPACE
+			}
+			comp.Ido = ido
+		}
+
+		// `-L <配管長>`
+		if d.Length != nil {
+			comp.Nivar = 1
+			comp.Ivparm = CreateConstantValuePointer(*d.Length)
+		}
+
+		// 名前で持ち、後段(Elmalloc や各機器の *int 関数)で解決するもの
+		if d.Env != "" {
+			comp.Envname = d.Env
+		}
+		if d.Room != "" {
+			comp.Roomname = d.Room
+		}
+		if d.RoomHeatEff != nil {
+			comp.Eqpeff = *d.RoomHeatEff
+		}
+		if d.HccName != "" {
+			comp.Hccname = d.HccName
+		}
+		if d.PanelName != "" {
+			comp.Rdpnlname = d.PanelName
+		}
+		if d.Exs != "" {
+			comp.Exsname = d.Exs
+		}
+		if d.Control != "" {
+			comp.Omparm = d.Control
+		}
+		if d.Monitor != "" {
+			comp.MonPlistName = d.Monitor
+			comp.Valvcmp.MonPlistName = d.Monitor
+		}
+		if d.PCMWeight != nil {
+			comp.MPCM = *d.PCMWeight
+		}
+
+		// `-V` / `-S` と `-Tinit` は同じ COMPNT.Tparm を共有する
+		if d.Params != nil {
+			comp.Tparm = strings.Join(d.Params, " ") + " *"
+		}
+		if d.TInit != nil {
+			comp.Tparm = strings.Join(d.TInit, " ")
+		}
+
+		// `-wet`
+		if d.Wet {
+			comp.Wetparm = "wet"
+			comp.Ivparm = CreateConstantValuePointer(90.0)
+		}
+		if d.WetRHout != nil {
+			comp.Ivparm = CreateConstantValuePointer(*d.WetRHout)
+		}
+
+		// カタログ値を上書きする数値
+		if d.Ac != nil {
+			comp.Ac = *d.Ac
+		}
+		if d.PVcap != nil {
+			comp.PVcap = *d.PVcap
+		}
+		if d.Area != nil {
+			comp.Area = *d.Area
+		}
+
 		if Crm == nil && !pairValveProcessed {
-			// ペアバルブの場合は既に行214で両方追加済みなのでスキップ
+			// ペアバルブの場合は既に両方追加済みなのでスキップ
 			*Cmp = append(*Cmp, comp)
-			D++
 		}
 	}
 

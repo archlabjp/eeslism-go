@@ -28,14 +28,18 @@ import (
 
 /*  配管・ダクト 仕様入力 */
 
-func Pipedata(cattype EqpType, s string, Pipeca *PIPECA) int {
+// Pipedata は `PIPE` / `DUCT` カタログのトークン1つを解釈して
+// DTO(PipeCatDef)に入れる。
+//
+// 字句解釈だけを行い、既定値・番兵値(FNAN)の適用は buildEqcat が行う。
+func Pipedata(cattype EqpType, s string, d *PipeCatDef) int {
 	var id int
 
 	switch cattype {
 	case DUCT_TYPE:
-		Pipeca.Type = DUCT_PDT
+		d.Kind = string(DUCT_TYPE)
 	case PIPEDUCT_TYPE:
-		Pipeca.Type = PIPE_PDT
+		d.Kind = string(PIPEDUCT_TYPE)
 	default:
 		panic(cattype)
 	}
@@ -44,8 +48,8 @@ func Pipedata(cattype EqpType, s string, Pipeca *PIPECA) int {
 	eqpos := strings.IndexByte(s, '=')
 	if eqpos == -1 {
 		// パラメータなし：カタログ名
-		Pipeca.name = s
-		Pipeca.Ko = FNAN
+		kind := d.Kind
+		*d = PipeCatDef{Name: s, Kind: kind}
 		return 0
 	}
 
@@ -59,12 +63,32 @@ func Pipedata(cattype EqpType, s string, Pipeca *PIPECA) int {
 	}
 
 	if key == "Ko" {
-		Pipeca.Ko = dt
+		d.Ko = &dt
 	} else {
 		id = 1
 	}
 
 	return id
+}
+
+// buildPipeCat は `PIPE` / `DUCT` の DTO から内部モデル PIPECA を組み立てる。
+func buildPipeCat(d *PipeCatDef) *PIPECA {
+	c := new(PIPECA)
+	c.name = ""
+	if d.Kind == string(DUCT_TYPE) {
+		c.Type = DUCT_PDT
+	} else {
+		c.Type = PIPE_PDT
+	}
+	if d.Name != "" {
+		// C 版はカタログ名トークンを読んだ時点で既定値を入れる
+		c.name = d.Name
+		c.Ko = FNAN
+	}
+	if d.Ko != nil {
+		c.Ko = *d.Ko
+	}
+	return c
 }
 
 /* --------------------------- */

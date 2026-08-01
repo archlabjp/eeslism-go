@@ -109,8 +109,9 @@ func TestBoidata(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			boica := &BOICA{}
-			result := Boidata(tt.input, boica)
+			var d BoiCatDef
+			result := Boidata(tt.input, &d)
+			boica := buildBoiCat(&d)
 
 			if result != 0 {
 				t.Errorf("Boidata(%q) returned error code %d", tt.input, result)
@@ -152,8 +153,8 @@ func TestBoidata_InvalidInput(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			boica := &BOICA{}
-			result := Boidata(tt.input, boica)
+			var d BoiCatDef
+			result := Boidata(tt.input, &d)
 
 			if result != 1 {
 				t.Errorf("Boidata(%q) should return error code 1 for invalid input, got %d", tt.input, result)
@@ -459,7 +460,7 @@ func TestBoiene_MinimumOutput(t *testing.T) {
 func TestBoiDataIntegration(t *testing.T) {
 	t.Skip("Skipping integration test due to complex dependencies")
 	// Integration test: create boiler from data input and test energy calculation
-	boica := &BOICA{}
+	var d BoiCatDef
 
 	// Set up boiler with multiple parameters
 	inputs := []string{
@@ -473,11 +474,12 @@ func TestBoiDataIntegration(t *testing.T) {
 	}
 
 	for _, input := range inputs {
-		result := Boidata(input, boica)
+		result := Boidata(input, &d)
 		if result != 0 {
 			t.Fatalf("Failed to set boiler data: %s", input)
 		}
 	}
+	boica := buildBoiCat(&d)
 
 	// Verify all parameters were set correctly
 	if boica.name != "TestIntegrationBoiler" {

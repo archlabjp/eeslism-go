@@ -815,8 +815,9 @@ func createControlSequenceVAV() *VAV {
 // TestVAVdata tests the VAVdata function
 func TestVAVdata(t *testing.T) {
 	t.Run("SetName_VAV", func(t *testing.T) {
-		vavca := &VAVCA{}
-		result := VAVdata(VAV_TYPE, "TestVAV", vavca)
+		var d VavCatDef
+		result := VAVdata(VAV_TYPE, "TestVAV", &d)
+		vavca := buildVavCat(&d)
 
 		if result != 0 {
 			t.Errorf("VAVdata should return 0 for name, got %d", result)
@@ -830,8 +831,9 @@ func TestVAVdata(t *testing.T) {
 	})
 
 	t.Run("SetName_VWV", func(t *testing.T) {
-		vavca := &VAVCA{}
-		result := VAVdata(VWV_TYPE, "TestVWV", vavca)
+		var d VavCatDef
+		result := VAVdata(VWV_TYPE, "TestVWV", &d)
+		vavca := buildVavCat(&d)
 
 		if result != 0 {
 			t.Errorf("VAVdata should return 0 for name, got %d", result)
@@ -845,8 +847,9 @@ func TestVAVdata(t *testing.T) {
 	})
 
 	t.Run("Set_Gmax", func(t *testing.T) {
-		vavca := &VAVCA{}
-		result := VAVdata(VAV_TYPE, "Gmax=2.5", vavca)
+		var d VavCatDef
+		result := VAVdata(VAV_TYPE, "Gmax=2.5", &d)
+		vavca := buildVavCat(&d)
 
 		if result != 0 {
 			t.Errorf("VAVdata should return 0 for Gmax, got %d", result)
@@ -857,8 +860,9 @@ func TestVAVdata(t *testing.T) {
 	})
 
 	t.Run("Set_Gmin", func(t *testing.T) {
-		vavca := &VAVCA{}
-		result := VAVdata(VAV_TYPE, "Gmin=0.3", vavca)
+		var d VavCatDef
+		result := VAVdata(VAV_TYPE, "Gmin=0.3", &d)
+		vavca := buildVavCat(&d)
 
 		if result != 0 {
 			t.Errorf("VAVdata should return 0 for Gmin, got %d", result)
@@ -869,8 +873,9 @@ func TestVAVdata(t *testing.T) {
 	})
 
 	t.Run("Set_dTset", func(t *testing.T) {
-		vavca := &VAVCA{}
-		result := VAVdata(VAV_TYPE, "dTset=8.0", vavca)
+		var d VavCatDef
+		result := VAVdata(VAV_TYPE, "dTset=8.0", &d)
+		vavca := buildVavCat(&d)
 
 		if result != 0 {
 			t.Errorf("VAVdata should return 0 for dTset, got %d", result)
@@ -881,8 +886,8 @@ func TestVAVdata(t *testing.T) {
 	})
 
 	t.Run("UnknownKey", func(t *testing.T) {
-		vavca := &VAVCA{}
-		result := VAVdata(VAV_TYPE, "unknown=123", vavca)
+		var d VavCatDef
+		result := VAVdata(VAV_TYPE, "unknown=123", &d)
 
 		if result != 1 {
 			t.Errorf("VAVdata should return 1 for unknown key, got %d", result)
@@ -890,29 +895,29 @@ func TestVAVdata(t *testing.T) {
 	})
 
 	t.Run("MultipleParameters", func(t *testing.T) {
-		vavca := &VAVCA{}
+		var d VavCatDef
 
 		// Set name first
-		VAVdata(VAV_TYPE, "TestVAV", vavca)
-		if vavca.Name != "TestVAV" {
+		VAVdata(VAV_TYPE, "TestVAV", &d)
+		if vavca := buildVavCat(&d); vavca.Name != "TestVAV" {
 			t.Errorf("Name = %s, want TestVAV", vavca.Name)
 		}
 
 		// Set Gmax
-		VAVdata(VAV_TYPE, "Gmax=2.0", vavca)
-		if vavca.Gmax != 2.0 {
+		VAVdata(VAV_TYPE, "Gmax=2.0", &d)
+		if vavca := buildVavCat(&d); vavca.Gmax != 2.0 {
 			t.Errorf("Gmax = %f, want 2.0", vavca.Gmax)
 		}
 
 		// Set Gmin
-		VAVdata(VAV_TYPE, "Gmin=0.5", vavca)
-		if vavca.Gmin != 0.5 {
+		VAVdata(VAV_TYPE, "Gmin=0.5", &d)
+		if vavca := buildVavCat(&d); vavca.Gmin != 0.5 {
 			t.Errorf("Gmin = %f, want 0.5", vavca.Gmin)
 		}
 
 		// Set dTset
-		VAVdata(VAV_TYPE, "dTset=10.0", vavca)
-		if vavca.dTset != 10.0 {
+		VAVdata(VAV_TYPE, "dTset=10.0", &d)
+		if vavca := buildVavCat(&d); vavca.dTset != 10.0 {
 			t.Errorf("dTset = %f, want 10.0", vavca.dTset)
 		}
 	})

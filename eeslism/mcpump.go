@@ -62,27 +62,21 @@ Pumpdata (Pump/Fan Data Input)
 この関数は、熱搬送システムや空調システムにおけるポンプ・ファンの性能をモデル化し、
 熱負荷計算、エネルギー消費量予測、および省エネルギー対策の検討を行うための重要なデータ入力機能を提供します。
 */
-func Pumpdata(cattype EqpType, s string, Pumpca *PUMPCA, pfcmp []*PFCMP) int {
+// Pumpdata は `PUMP` / `FAN` カタログのトークン1つを解釈して
+// DTO(PumpCatDef)に入れる。
+//
+// 字句解釈だけを行い、既定値・番兵値(FNAN)の適用と、
+// `type=` による部分負荷特性カタログの名前解決は buildEqcat が行う。
+//
+// `type=P`(太陽電池駆動ポンプ)かどうかで後続キーの文法が変わる
+// (`Go=`/`Wo=` か `a0=`/`a1=`/`a2=`/`Ic=` か)ので、この判定は parse の責務。
+func Pumpdata(cattype EqpType, s string, d *PumpCatDef) int {
 	st := strings.IndexByte(s, '=')
 	var dt float64
 	var id int
 
 	if st == -1 {
-		Pumpca.name = s
-		Pumpca.Type = ""
-		Pumpca.Wo = FNAN
-		Pumpca.Go = FNAN
-		Pumpca.qef = FNAN
-		Pumpca.val = [4]float64{FNAN, FNAN, FNAN, FNAN}
-
-		switch cattype {
-		case PUMP_TYPE:
-			Pumpca.pftype = PUMP_PF
-		case FAN_TYPE:
-			Pumpca.pftype = FAN_PF
-		default:
-			Pumpca.pftype = rune(OFF_SW)
-		}
+		*d = PumpCatDef{Name: s, Kind: string(cattype)}
 	} else {
 		s1, s2 := s[:st], s[st+1:]
 
@@ -90,32 +84,25 @@ func Pumpdata(cattype EqpType, s string, Pumpca *PUMPCA, pfcmp []*PFCMP) int {
 			// ポンプ種別
 			// C:定流量ポンプ, Vv：変流量ポンプ(吐出弁制御), Vr：変流量ポンプ(可変速制御)
 			// P 太陽電池駆動ポンプ
-			Pumpca.Type = s2
-			if Pumpca.Type == "P" {
+			d.Type = s2
+			if d.Type == "P" {
 				// 太陽電池駆動ポンプの場合に指定する特性式係数用の初期化
-				Pumpca.val = [4]float64{0.0, 0.0, 0.0, 0.0}
-			}
-
-			for _, pfc := range pfcmp {
-				if Pumpca.pftype == pfc.pftype && Pumpca.Type == pfc.Type {
-					Pumpca.pfcmp = pfc
-					break
-				}
+				d.Solar = new(SolarPumpCoeff)
 			}
 		} else {
 			dt, _ = strconv.ParseFloat(s[st+1:], 64)
 			if s1 == "qef" {
 				// ポンプ発熱比率 [-]
-				Pumpca.qef = dt
+				d.Qef = &dt
 			} else {
-				if Pumpca.Type != "P" {
+				if d.Type != "P" {
 					switch s1 {
 					case "Go":
 						// 流量 [kg/s] (定格値)
-						Pumpca.Go = dt
+						d.Go = &dt
 					case "Wo":
 						// モーター入力電力 [W]
-						Pumpca.Wo = dt
+						d.Wo = &dt
 					default:
 						id = 1
 					}
@@ -123,16 +110,16 @@ func Pumpdata(cattype EqpType, s string, Pumpca *PUMPCA, pfcmp []*PFCMP) int {
 					switch s1 {
 					case "a0":
 						// 太陽電池ポンプの特性を表す係数 a0
-						Pumpca.val[0] = dt
+						d.Solar.A0 = &dt
 					case "a1":
 						// 太陽電池ポンプの特性を表す係数 a1
-						Pumpca.val[1] = dt
+						d.Solar.A1 = &dt
 					case "a2":
 						// 太陽電池ポンプの特性を表す係数 a2
-						Pumpca.val[2] = dt
+						d.Solar.A2 = &dt
 					case "Ic":
 						// ポンプ運転が可能となる限界日射量 Ic [W/m2]
-						Pumpca.val[3] = dt
+						d.Solar.Ic = &dt
 					default:
 						id = 1
 					}
@@ -141,6 +128,71 @@ func Pumpdata(cattype EqpType, s string, Pumpca *PUMPCA, pfcmp []*PFCMP) int {
 		}
 	}
 	return id
+}
+
+// buildPumpCat は `PUMP` / `FAN` の DTO から内部モデル PUMPCA を組み立てる。
+//
+// `type=` に書かれたタイプ名を pfcmp(部分負荷特性カタログ)から
+// pftype と合わせて引き当てる。
+func buildPumpCat(d *PumpCatDef, pfcmp []*PFCMP) *PUMPCA {
+	c := new(PUMPCA)
+	c.name = ""
+	if d.Name != "" {
+		// C 版はカタログ名トークンを読んだ時点で既定値を入れる
+		c.name = d.Name
+		c.Type = ""
+		c.Wo = FNAN
+		c.Go = FNAN
+		c.qef = FNAN
+		c.val = [4]float64{FNAN, FNAN, FNAN, FNAN}
+
+		switch EqpType(d.Kind) {
+		case PUMP_TYPE:
+			c.pftype = PUMP_PF
+		case FAN_TYPE:
+			c.pftype = FAN_PF
+		default:
+			c.pftype = rune(OFF_SW)
+		}
+	}
+
+	if d.Type != "" {
+		c.Type = d.Type
+	}
+	if d.Solar != nil {
+		// `type=P` を読んだ時点で係数は 0 初期化される
+		c.val = [4]float64{0.0, 0.0, 0.0, 0.0}
+		if d.Solar.A0 != nil {
+			c.val[0] = *d.Solar.A0
+		}
+		if d.Solar.A1 != nil {
+			c.val[1] = *d.Solar.A1
+		}
+		if d.Solar.A2 != nil {
+			c.val[2] = *d.Solar.A2
+		}
+		if d.Solar.Ic != nil {
+			c.val[3] = *d.Solar.Ic
+		}
+	}
+	if d.Type != "" {
+		for _, pfc := range pfcmp {
+			if c.pftype == pfc.pftype && c.Type == pfc.Type {
+				c.pfcmp = pfc
+				break
+			}
+		}
+	}
+	if d.Qef != nil {
+		c.qef = *d.Qef
+	}
+	if d.Go != nil {
+		c.Go = *d.Go
+	}
+	if d.Wo != nil {
+		c.Wo = *d.Wo
+	}
+	return c
 }
 
 /* --------------------------- */
@@ -676,24 +728,33 @@ PFcmpdata (Pump/Fan Characteristic Data)
 熱搬送システムや空調システムの省エネルギー設計、
 および運用改善のための意思決定に不可欠な役割を果たします。
 */
-func PFcmpdata(efl_path string) []*PFCMP {
+// PFcmpdata はポンプ・ファンの部分負荷特性を pumpfanlst.efl から読み取る。
+//
+// 戻り値は DTO(PumpFanCurveSpec のリスト)で、buildEqcat に値として渡される。
+// ファイルが無い場合は空リストを返すので、`EqcatInput.PumpFanCurves` に
+// 特性式係数を直接書けばファイル無しでも PUMP/FAN を定義できる。
+func PFcmpdata(efl_path string) []PumpFanCurveSpec {
 	pumpfanlstPath := filepath.Join(efl_path, "pumpfanlst.efl")
 	fl, err := os.Open(pumpfanlstPath)
 	if err != nil {
 		// ファイルが見つからない場合は空のリストを返す
-		return make([]*PFCMP, 0)
+		return make([]PumpFanCurveSpec, 0)
 	}
 	defer fl.Close()
 
-	return _PFcmpdata(fl)
+	return parsePumpfanlst(fl)
 }
 
-func _PFcmpdata(fl *os.File) []*PFCMP {
+// parsePumpfanlst は pumpfanlst.efl の内容を解釈して
+// ポンプ・ファンの部分負荷特性カタログの DTO を返す。
+//
+// 1件は `<PUMP|FAN> <タイプ> <係数…> ;`。`!` で始まる行はコメント、`*` で終わる。
+func parsePumpfanlst(fl io.Reader) []PumpFanCurveSpec {
 	var s string
 	var c rune
 	var i int
 
-	Pfcmp := make([]*PFCMP, 0)
+	Pfcmp := make([]PumpFanCurveSpec, 0)
 
 	for {
 		_, err := fmt.Fscanf(fl, "%s", &s)
@@ -717,13 +778,11 @@ func _PFcmpdata(fl *os.File) []*PFCMP {
 				}
 			}
 		} else {
-			pfcmp := NewPFCMP()
+			var pfcmp PumpFanCurveSpec
 
 			switch s {
-			case string(PUMP_TYPE):
-				pfcmp.pftype = PUMP_PF
-			case string(FAN_TYPE):
-				pfcmp.pftype = FAN_PF
+			case string(PUMP_TYPE), string(FAN_TYPE):
+				pfcmp.Kind = s
 			default:
 				Eprint("<pumpfanlst.efl>", s)
 			}
@@ -743,7 +802,7 @@ func _PFcmpdata(fl *os.File) []*PFCMP {
 				}
 
 				var err error
-				pfcmp.dblcoeff[i], err = strconv.ParseFloat(s, 64)
+				pfcmp.Coeff[i], err = strconv.ParseFloat(s, 64)
 				if err != nil {
 					panic(err)
 				}
@@ -755,4 +814,29 @@ func _PFcmpdata(fl *os.File) []*PFCMP {
 	}
 
 	return Pfcmp
+}
+
+// buildPumpFanCurves はポンプ・ファン部分負荷特性の DTO から
+// 内部モデル PFCMP を作る。
+//
+// DTO 内蔵のカタログ(embedded)を先に置くので、同じ Kind/Type があれば
+// そちらが先に見つかる。
+func buildPumpFanCurves(embedded, catalog []PumpFanCurveSpec) []*PFCMP {
+	list := make([]*PFCMP, 0, len(embedded)+len(catalog))
+	for _, specs := range [][]PumpFanCurveSpec{embedded, catalog} {
+		for i := range specs {
+			s := &specs[i]
+			pf := NewPFCMP()
+			switch EqpType(s.Kind) {
+			case PUMP_TYPE:
+				pf.pftype = PUMP_PF
+			case FAN_TYPE:
+				pf.pftype = FAN_PF
+			}
+			pf.Type = s.Type
+			pf.dblcoeff = s.Coeff
+			list = append(list, pf)
+		}
+	}
+	return list
 }

@@ -10,8 +10,9 @@ import (
 // TestPipedata tests the Pipedata function
 func TestPipedata(t *testing.T) {
 	t.Run("SetName_DUCT", func(t *testing.T) {
-		pipeca := &PIPECA{}
-		result := Pipedata(DUCT_TYPE, "TestDuct", pipeca)
+		var d PipeCatDef
+		result := Pipedata(DUCT_TYPE, "TestDuct", &d)
+		pipeca := buildPipeCat(&d)
 
 		if result != 0 {
 			t.Errorf("Pipedata should return 0 for name, got %d", result)
@@ -25,8 +26,9 @@ func TestPipedata(t *testing.T) {
 	})
 
 	t.Run("SetName_PIPEDUCT", func(t *testing.T) {
-		pipeca := &PIPECA{}
-		result := Pipedata(PIPEDUCT_TYPE, "TestPipe", pipeca)
+		var d PipeCatDef
+		result := Pipedata(PIPEDUCT_TYPE, "TestPipe", &d)
+		pipeca := buildPipeCat(&d)
 
 		if result != 0 {
 			t.Errorf("Pipedata should return 0 for name, got %d", result)
@@ -40,8 +42,9 @@ func TestPipedata(t *testing.T) {
 	})
 
 	t.Run("Set_Ko", func(t *testing.T) {
-		pipeca := &PIPECA{}
-		result := Pipedata(DUCT_TYPE, "Ko=0.5", pipeca)
+		var d PipeCatDef
+		result := Pipedata(DUCT_TYPE, "Ko=0.5", &d)
+		pipeca := buildPipeCat(&d)
 
 		if result != 0 {
 			t.Errorf("Pipedata should return 0 for Ko, got %d", result)
@@ -52,8 +55,8 @@ func TestPipedata(t *testing.T) {
 	})
 
 	t.Run("UnknownKey", func(t *testing.T) {
-		pipeca := &PIPECA{}
-		result := Pipedata(DUCT_TYPE, "unknown=123", pipeca)
+		var d PipeCatDef
+		result := Pipedata(DUCT_TYPE, "unknown=123", &d)
 
 		if result != 1 {
 			t.Errorf("Pipedata should return 1 for unknown key, got %d", result)
@@ -61,17 +64,17 @@ func TestPipedata(t *testing.T) {
 	})
 
 	t.Run("MultipleParameters", func(t *testing.T) {
-		pipeca := &PIPECA{}
+		var d PipeCatDef
 
 		// Set name first
-		Pipedata(PIPEDUCT_TYPE, "TestPipeline", pipeca)
-		if pipeca.name != "TestPipeline" {
+		Pipedata(PIPEDUCT_TYPE, "TestPipeline", &d)
+		if pipeca := buildPipeCat(&d); pipeca.name != "TestPipeline" {
 			t.Errorf("name = %s, want TestPipeline", pipeca.name)
 		}
 
 		// Set Ko
-		Pipedata(PIPEDUCT_TYPE, "Ko=1.5", pipeca)
-		if pipeca.Ko != 1.5 {
+		Pipedata(PIPEDUCT_TYPE, "Ko=1.5", &d)
+		if pipeca := buildPipeCat(&d); pipeca.Ko != 1.5 {
 			t.Errorf("Ko = %f, want 1.5", pipeca.Ko)
 		}
 	})

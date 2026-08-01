@@ -10,8 +10,9 @@ import (
 // TestHexdata tests the Hexdata function
 func TestHexdata(t *testing.T) {
 	t.Run("SetName", func(t *testing.T) {
-		hexca := &HEXCA{}
-		result := Hexdata("TestHEX", hexca)
+		var d HexCatDef
+		result := Hexdata("TestHEX", &d)
+		hexca := buildHexCat(&d)
 
 		if result != 0 {
 			t.Errorf("Hexdata should return 0 for name, got %d", result)
@@ -22,8 +23,9 @@ func TestHexdata(t *testing.T) {
 	})
 
 	t.Run("Set_eff", func(t *testing.T) {
-		hexca := &HEXCA{}
-		result := Hexdata("eff=0.85", hexca)
+		var d HexCatDef
+		result := Hexdata("eff=0.85", &d)
+		hexca := buildHexCat(&d)
 
 		if result != 0 {
 			t.Errorf("Hexdata should return 0 for eff, got %d", result)
@@ -34,8 +36,9 @@ func TestHexdata(t *testing.T) {
 	})
 
 	t.Run("Set_KA", func(t *testing.T) {
-		hexca := &HEXCA{}
-		result := Hexdata("KA=500.0", hexca)
+		var d HexCatDef
+		result := Hexdata("KA=500.0", &d)
+		hexca := buildHexCat(&d)
 
 		if result != 0 {
 			t.Errorf("Hexdata should return 0 for KA, got %d", result)
@@ -46,8 +49,8 @@ func TestHexdata(t *testing.T) {
 	})
 
 	t.Run("UnknownKey", func(t *testing.T) {
-		hexca := &HEXCA{}
-		result := Hexdata("unknown=123", hexca)
+		var d HexCatDef
+		result := Hexdata("unknown=123", &d)
 
 		if result != 1 {
 			t.Errorf("Hexdata should return 1 for unknown key, got %d", result)
@@ -55,8 +58,8 @@ func TestHexdata(t *testing.T) {
 	})
 
 	t.Run("InvalidEffValue", func(t *testing.T) {
-		hexca := &HEXCA{}
-		result := Hexdata("eff=invalid", hexca)
+		var d HexCatDef
+		result := Hexdata("eff=invalid", &d)
 
 		if result != 1 {
 			t.Errorf("Hexdata should return 1 for invalid value, got %d", result)
@@ -64,8 +67,8 @@ func TestHexdata(t *testing.T) {
 	})
 
 	t.Run("InvalidKAValue", func(t *testing.T) {
-		hexca := &HEXCA{}
-		result := Hexdata("KA=invalid", hexca)
+		var d HexCatDef
+		result := Hexdata("KA=invalid", &d)
 
 		if result != 1 {
 			t.Errorf("Hexdata should return 1 for invalid value, got %d", result)
@@ -73,23 +76,23 @@ func TestHexdata(t *testing.T) {
 	})
 
 	t.Run("MultipleParameters", func(t *testing.T) {
-		hexca := &HEXCA{}
+		var d HexCatDef
 
 		// Set name first
-		Hexdata("TestHeatExchanger", hexca)
-		if hexca.Name != "TestHeatExchanger" {
+		Hexdata("TestHeatExchanger", &d)
+		if hexca := buildHexCat(&d); hexca.Name != "TestHeatExchanger" {
 			t.Errorf("Name = %s, want TestHeatExchanger", hexca.Name)
 		}
 
 		// Set eff
-		Hexdata("eff=0.75", hexca)
-		if hexca.eff != 0.75 {
+		Hexdata("eff=0.75", &d)
+		if hexca := buildHexCat(&d); hexca.eff != 0.75 {
 			t.Errorf("eff = %f, want 0.75", hexca.eff)
 		}
 
 		// Set KA
-		Hexdata("KA=1000.0", hexca)
-		if hexca.KA != 1000.0 {
+		Hexdata("KA=1000.0", &d)
+		if hexca := buildHexCat(&d); hexca.KA != 1000.0 {
 			t.Errorf("KA = %f, want 1000.0", hexca.KA)
 		}
 	})

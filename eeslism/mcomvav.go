@@ -31,8 +31,12 @@ import (
 /* 機器仕様入力　　　　　　*/
 
 /*---- Satoh OMVAV  2010/12/16 ----*/
-func OMVAVdata(s string, OMvavca *OMVAVCA) int {
-	if OMvavca == nil {
+// OMVAVdata は `OMVAV` / `OAVAV` カタログのトークン1つを解釈して
+// DTO(OMVavCatDef)に入れる。
+//
+// 字句解釈だけを行い、既定値・番兵値(FNAN)の適用は buildEqcat が行う。
+func OMVAVdata(s string, d *OMVavCatDef) int {
+	if d == nil {
 		panic("OMvavca is nil")
 	}
 
@@ -40,9 +44,7 @@ func OMVAVdata(s string, OMvavca *OMVAVCA) int {
 
 	st := strings.Split(s, "=")
 	if len(st) == 1 {
-		OMvavca.Name = s
-		OMvavca.Gmax = FNAN
-		OMvavca.Gmin = FNAN
+		*d = OMVavCatDef{Name: s}
 	} else {
 		switch st[0] {
 		case "Gmax":
@@ -51,20 +53,39 @@ func OMVAVdata(s string, OMvavca *OMVAVCA) int {
 				id = 1
 				break
 			}
-			OMvavca.Gmax = dt
+			d.Gmax = &dt
 		case "Gmin":
 			dt, err := strconv.ParseFloat(st[1], 64)
 			if err != nil {
 				id = 1
 				break
 			}
-			OMvavca.Gmin = dt
+			d.Gmin = &dt
 		default:
 			id = 1
 		}
 	}
 
 	return id
+}
+
+// buildOMVavCat は `OMVAV` / `OAVAV` の DTO から内部モデル OMVAVCA を組み立てる。
+func buildOMVavCat(d *OMVavCatDef) *OMVAVCA {
+	c := new(OMVAVCA)
+	c.Name = ""
+	// C 版 Eqcadata がカタログ確保直後に入れる既定値
+	c.Gmax = FNAN
+	c.Gmin = FNAN
+	if d.Name != "" {
+		c.Name = d.Name
+	}
+	if d.Gmax != nil {
+		c.Gmax = *d.Gmax
+	}
+	if d.Gmin != nil {
+		c.Gmin = *d.Gmin
+	}
+	return c
 }
 
 func CollTout(Tcin, G float64, Sd *RMSRF) float64 {

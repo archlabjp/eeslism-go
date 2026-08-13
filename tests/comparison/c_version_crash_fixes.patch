@@ -301,10 +301,10 @@ index 2cc09d8..e2e7c71 100644
  	
  	if ((i = (int)strlen(s)) == 0)
 diff --git a/Source/func/DATAIN.c b/Source/func/DATAIN.c
-index 2487f22..8e82aa7 100644
+index 2487f22..7e0aa3c 100644
 --- a/Source/func/DATAIN.c
 +++ b/Source/func/DATAIN.c
-@@ -247,9 +247,23 @@ void rmpdata(FILE *fi, RRMP *rp, MADO *wp){
+@@ -247,9 +247,28 @@ void rmpdata(FILE *fi, RRMP *rp, MADO *wp){
  
  	rp->sumWD = 0;
  	//wp = rp->WD;
@@ -322,12 +322,32 @@ index 2487f22..8e82aa7 100644
 +			break;
 +		}
 +
-+		/* WD領域が未確保の場合は安全のため終了 */
-+		if (wp == NULL)
++		/* WD領域が未確保 = このRMPはWDを持たない。読んだトークン(次のRMP/SBLK等)は
++		   呼び出し元 bdpdata が処理するので、位置を戻してから返す。
++		   fseek を省くとトークンを食ってしまい、1つのBDPに複数のRMPを書いた
++		   入力が ERROR----<SBLK> or <RMP> で異常終了する */
++		if (wp == NULL){
++			fseek(fi, wdpos, SEEK_SET);
 +			break;
++		}
 +
  		wp->ref = 0.0;
  		wp->grpx = 1.0;
+ 
+@@ -419,7 +438,13 @@ void tridata(FILE *fi, OBS *obs){
+ 	obs->rgb[1] = 0.7;
+ 	obs->rgb[2] = 0.7;
+ 
+-	fscanf(fi, "%s", obs->obsname);
++	/* obs->obsname は obsdata() で NULL 初期化されている。
++	   rect/cube と同様に NAME 経由で読んで stralloc すること。
++	   直接 fscanf すると NULL への書き込みとなり、
++	   glibc では変換が失敗してトークンが消費されず
++	   ERROR parameter----OBS->triangle となる(処理系によっては SIGSEGV) */
++	fscanf(fi, "%s", NAME);
++	obs->obsname = stralloc(NAME);
+ 
+ 	while (fscanf(fi, "%s", NAME), NAME[0] != ';'){
  
 diff --git a/Source/mc/mcpump.c b/Source/mc/mcpump.c
 index 2b9eeb8..4776930 100644

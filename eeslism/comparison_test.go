@@ -1200,6 +1200,45 @@ func TestComparison_L2_Divid(t *testing.T) {
 	runComparisonTestWithVariants(t, "divid", baseDir)
 }
 
+// TestComparison_L2_CoordntSblk は SBLK(庇/バルコニー/袖壁/窓庇)の座標変換を
+// COORDNT/POLYGON 出力で検証する比較テスト。variants で hisasi/barukoni/
+// madohiyoke/sodekabe の4種類の日除け形状をカバーする。
+func TestComparison_L2_CoordntSblk(t *testing.T) {
+	baseDir := "../tests/comparison/testdata/L2_equipment/coordnt_sblk"
+	runComparisonTestWithVariants(t, "coordnt_sblk", baseDir)
+}
+
+// TestComparison_L2_CoordntWd は BDP/RMP/WD(窓付き受光面)の座標変換を検証する
+// 比較テスト。DATAIN.go の rmpdata() における WD セクション終端検出の修正
+// (次の RMP / SBLK / BDP 終端 `*` を読み過ごさない)を退行検知する。
+// variants:
+//   - bdp_exs_test: BDP に -exs(外表面参照)を指定して Wa/Wb を引き継ぐ構成
+//   - multi_rmp_test: 1つの BDP に複数の RMP(WD 有り/無し混在)を書いた構成
+func TestComparison_L2_CoordntWd(t *testing.T) {
+	baseDir := "../tests/comparison/testdata/L2_equipment/coordnt_wd"
+	runComparisonTestWithVariants(t, "coordnt_wd", baseDir)
+}
+
+// TestComparison_L2_ObsTriangle は OBS の三角形形状(r_tri / i_tri)の比較テスト。
+// C版 DATAIN.c の tridata() は obs->obsname(obsdata() で NULL 初期化)に直接
+// fscanf しており、NULL ポインタ書き込みで基準値が作れなかった
+// (tests/comparison/c_version_crash_fixes.patch で NAME 経由 + stralloc に修正)。
+// Go版はもともと NAME 経由で読んでいるためこの問題は無い。
+func TestComparison_L2_ObsTriangle(t *testing.T) {
+	refDir := "../tests/comparison/testdata/L2_equipment/obs_triangle/c_output"
+	testDir := "../tests/comparison/testdata/L2_equipment/obs_triangle/go_output"
+	runComparisonTest(t, "obs_triangle", refDir, testDir)
+}
+
+// TestComparison_L2_PolygonRmp は POLYGON セクションから参照される RMP(受光面)
+// 形状の比較テスト。SYSPTH 側は既存 polygon ケースでカバー済みのため、
+// 本ケースは POLYGON/RMP の組み合わせのみを対象とする。
+func TestComparison_L2_PolygonRmp(t *testing.T) {
+	refDir := "../tests/comparison/testdata/L2_equipment/polygon_rmp/c_output"
+	testDir := "../tests/comparison/testdata/L2_equipment/polygon_rmp/go_output"
+	runComparisonTest(t, "polygon_rmp", refDir, testDir)
+}
+
 func TestComparison_L2_TreeShadow(t *testing.T) {
 	refDir := "../tests/comparison/testdata/L2_equipment/tree_shadow/c_output"
 	testDir := "../tests/comparison/testdata/L2_equipment/tree_shadow/go_output"

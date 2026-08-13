@@ -423,26 +423,43 @@ func rmpdata(fi *EeTokens) *RmpDef {
 
 	// ex: `WD  window  -xyr 1.325 1.05 -WH 3.3 1.05`
 	//
-	// NOTE: `pos` はループの外で一度だけ取っているため、WD 行を読んだ後に
-	// 次の RMP 行が来ると「最初の WD 行」まで巻き戻ってしまう。
-	// C 版(`ftell` をループ内で取り、WD 以外は即エラー終了)とは別の形で
-	// 壊れるが、どちらも WD と複数 RMP の併用では動かない。実データに
-	// WD 行が1件も無いため、移植時の挙動をそのまま維持している。
-	pos := fi.GetPos()
-
+	// WD セクションは RMP の終端 `;`(単独行)で閉じる。それ以外のトークン
+	// (次の RMP / SBLK / BDP 終端 `*`)が現れたら、読み取り位置を行頭に
+	// 戻して呼び出し元 bdpdata に処理を委ねる。
+	//
+	// C 版(tests/comparison/c_version_crash_fixes.patch で修正済み)も
+	// WD セクションのトークンを読む直前に毎回 `ftell` し、WD 以外なら
+	// `fseek` で戻して呼び出し元へ返す。位置の記録はループの**内側**で
+	// 行う必要がある(外側で1回だけ取ると、WD 行を読んだ後に巻き戻した
+	// ときに最初の WD 行まで戻ってしまう)。
 	for !fi.IsEnd() {
+		pos := fi.GetPos()
+
 		line := new(EeTokens)
 		line.tokens = fi.GetLogicalLine()
 		line.pos = 0
 
-		// 空行の場合は終了
+		if len(line.tokens) == 0 {
+			break
+		}
+
+		// RMP の終端 `;`(単独行)で終了
 		if len(line.tokens) == 1 && line.tokens[0] == ";" {
 			break
 		}
 
 		NAME := line.GetToken()
 
-		if NAME == "WD" {
+		if NAME != "WD" {
+			// WD 以外(次の RMP / SBLK / BDP 終端 `*`)は呼び出し元の担当。
+			// 位置を戻さずに break すると行頭トークンを食ってしまい、
+			// 1つの BDP に複数の RMP を書いた入力や、RMP の後ろに SBLK を
+			// 書いた入力が壊れる(SBLK 行が黙って捨てられる)。
+			fi.RestorePos(pos)
+			break
+		}
+
+		{
 			wp := new(RmpWindowDef)
 
 			wp.Name = line.GetToken()
@@ -476,9 +493,6 @@ func rmpdata(fi *EeTokens) *RmpDef {
 			}
 
 			rp.Windows = append(rp.Windows, *wp)
-		} else if NAME == "RMP" {
-			fi.RestorePos(pos)
-			break
 		}
 	}
 	return rp

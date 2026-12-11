@@ -195,7 +195,7 @@ type COMPNT struct {
 	Omparm     string        // 集熱器が直列接続の場合に流れ方向に記載する
 	Airpathcpy bool          // 空気経路の場合はtrue（湿度経路用にpathをコピーする）
 	Control    ControlSWType
-	Eqp        interface{}   // 機器特有の構造体へのポインタ
+	Eqp        Equipment     // 機器特有の構造体へのポインタ（C版 void *eqp）。DIVERG/CONVRG 等の機器構造体を持たない要素では nil
 	Neqp       int
 	Ncat       int
 	Nout       int           // 出口の数
@@ -218,6 +218,49 @@ type COMPNT struct {
 	MonPlistName string        // VALVで分岐などを流量比率で行う場合の観測対象のPlist名称
 	MPCM         float64       // 電気蓄熱暖房器内臓PCMの容量[m3]
 }
+
+// Equipment は COMPNT.Eqp に格納できる機器固有構造体（C版 COMPNT.eqp の void* の中身）を表す。
+//
+// 任意の値が Eqp に入らないよう、格納され得る構造体のポインタ型だけがマーカーメソッド
+// isEquipment を実装する。機器ごとの処理は C 版と同様に Eqptype による分岐と
+// 型アサーションで書き分ける（C 版関数との対応を保つため、共通操作のメソッド化はしない）。
+//
+// Eqptype と Eqp の動的型の対応（eesyselmalc_s.go Mecsysalloc / eecmpdat_s.go Compodata）:
+//
+//	ROOM_TYPE → *ROOM, RDPANEL_TYPE → *RDPNL, HCCOIL_TYPE → *HCC, HEXCHANGR_TYPE → *HEX,
+//	BOILER_TYPE → *BOI, COLLECTOR_TYPE/ACOLLECTOR_TYPE → *COLL, PV_TYPE → *PV,
+//	REFACOMP_TYPE → *REFA, PUMP_TYPE → *PUMP, PIPEDUCT_TYPE → *PIPE, STANK_TYPE → *STANK,
+//	FLIN_TYPE → *FLIN, HCLOAD_TYPE/HCLOADW_TYPE/RMAC_TYPE/RMACD_TYPE → *HCLOAD,
+//	VAV_TYPE/VWV_TYPE → *VAV, STHEAT_TYPE → *STHEAT, DESI_TYPE → *DESI, EVAC_TYPE → *EVAC,
+//	VALV_TYPE/TVALV_TYPE → *VALV, OMVAV_TYPE → *OMVAV, QMEAS_TYPE → *QMEAS, THEX_TYPE → *THEX
+//
+// 複数の Eqptype が同じ構造体を共有する（VAV/VWV など）ため、Eqptype の部分集合で分岐する
+// 箇所は型ではなく Eqptype で判定すること。
+type Equipment interface {
+	isEquipment()
+}
+
+func (*ROOM) isEquipment()   {}
+func (*RDPNL) isEquipment()  {}
+func (*HCC) isEquipment()    {}
+func (*HEX) isEquipment()    {}
+func (*BOI) isEquipment()    {}
+func (*COLL) isEquipment()   {}
+func (*PV) isEquipment()     {}
+func (*REFA) isEquipment()   {}
+func (*PUMP) isEquipment()   {}
+func (*PIPE) isEquipment()   {}
+func (*STANK) isEquipment()  {}
+func (*FLIN) isEquipment()   {}
+func (*HCLOAD) isEquipment() {}
+func (*VAV) isEquipment()    {}
+func (*STHEAT) isEquipment() {}
+func (*DESI) isEquipment()   {}
+func (*EVAC) isEquipment()   {}
+func (*VALV) isEquipment()   {}
+func (*OMVAV) isEquipment()  {}
+func (*QMEAS) isEquipment()  {}
+func (*THEX) isEquipment()   {}
 
 // tparmTokens は C 版 COMPNT.tparm 欄の内容を、入力ファイルに書かれたトークン列として返す。
 //

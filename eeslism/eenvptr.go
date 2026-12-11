@@ -147,9 +147,9 @@ hccptr (Heating/Cooling Coil Pointer Setting)
 コンポーネント間の接続関係を確立し、
 システム全体の熱・空気・水の流れをモデル化するための重要な役割を果たします。
 */
-func hccptr(c byte, s string, Compnt []*COMPNT, m *rune) interface{} {
+func hccptr(c byte, s string, Compnt []*COMPNT, m *rune) Equipment {
 	var i int
-	var h interface{}
+	var h Equipment
 
 	h = nil
 

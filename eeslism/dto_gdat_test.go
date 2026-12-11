@@ -90,8 +90,7 @@ func runBuildGdatWithFile(t *testing.T, in *RunOptions, file string) *gdatOutput
 func runBuildGdatWithFileSimc(t *testing.T, in *RunOptions, file string) (*gdatOutputs, *SIMCONTL) {
 	t.Helper()
 
-	o := &gdatOutputs{Pday: make([]int, 366), Perio: 'n'}
-	simc := new(SIMCONTL)
+	simc := &SIMCONTL{File: file, Dayprn: make([]int, 366), Perio: 'n'}
 	t.Cleanup(func() {
 		if simc.Ferr != nil && simc.Ferr != os.Stderr {
 			simc.Ferr.Close()
@@ -100,11 +99,25 @@ func runBuildGdatWithFileSimc(t *testing.T, in *RunOptions, file string) (*gdatO
 	wd := &WDAT{RNtype: 'C', Intgtsupw: 'N'}
 	daytm := new(DAYTM)
 
-	buildGdat(in, simc, file, &o.Wfname, &o.Ofname, &o.Dtm, &o.Sttmm,
-		&o.Dayxs, &o.Days, &o.Daye, &o.Tini, o.Pday,
-		&o.Wdpri, &o.Revpri, &o.Pmvpri, &o.Helmkey, &o.MaxIterate,
-		daytm, wd, &o.Perio)
+	g := buildGdat(in, simc, daytm, wd)
 
+	o := &gdatOutputs{
+		Wfname:     simc.Wfname,
+		Ofname:     simc.Ofname,
+		Dtm:        simc.DTm,
+		Sttmm:      simc.Sttmm,
+		Dayxs:      g.Dayxs,
+		Days:       g.Days,
+		Daye:       g.Daye,
+		Tini:       g.Tini,
+		Pday:       simc.Dayprn,
+		Wdpri:      g.Wdpri,
+		Revpri:     g.Revpri,
+		Pmvpri:     g.Pmvpri,
+		Helmkey:    simc.Helmkey,
+		MaxIterate: simc.MaxIterate,
+		Perio:      simc.Perio,
+	}
 	o.Debug = simc.Debug
 	o.RNtype = wd.RNtype
 	o.Intgtsupw = wd.Intgtsupw

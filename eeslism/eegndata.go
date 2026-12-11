@@ -58,13 +58,28 @@ GDAT だけは「モデルの記述」ではなく「どう走らせるか」な
 `GdatInput` ではなく `RunOptions` にしてある(理由は dto_gdat.go 冒頭)。
 プログラムから条件だけを差し替えて回したい場合は buildGdat を単独で呼べばよい。
 */
-func Gdata(Simc *SIMCONTL, section *EeTokens, File string, wfname *string,
-	ofname *string, dtm *int, sttmm *int, dayxs *int, days *int, daye *int,
-	Tini *float64, pday []int, wdpri *int, revpri *int, pmvpri *int,
-	helmkey *rune, MaxIterate *int, Daytm *DAYTM, Wd *WDAT, perio *rune) {
-	buildGdat(parseGdat(section, Simc.Ferr), Simc, File, wfname, ofname, dtm, sttmm,
-		dayxs, days, daye, Tini, pday, wdpri, revpri, pmvpri, helmkey,
-		MaxIterate, Daytm, Wd, perio)
+func Gdata(Simc *SIMCONTL, section *EeTokens, Daytm *DAYTM, Wd *WDAT) GdatResult {
+	return buildGdat(parseGdat(section, Simc.Ferr), Simc, Daytm, Wd)
+}
+
+// GdatResult は GDAT の解釈結果のうち SIMCONTL に格納されないもの。
+//
+// 計算期間(通日)は Eeinput が年跨ぎの補正をしてから SIMCONTL.Daystartx /
+// Daystart / Dayend に入れ、初期温度は RMVLS.Twallinit へ、出力指定は
+// Eeinput 内のローカルな出力判定に使われる。
+//
+// buildGdat は指定のあった項目だけを書き込むため、指定の無い項目は
+// ゼロ値のまま返る(旧版の呼び出し元がゼロで初期化した変数のポインタを
+// 渡していたのと同じ結果になる)。
+type GdatResult struct {
+	Dayxs int     // 助走計算開始日(通日)
+	Days  int     // 本計算開始日(通日)
+	Daye  int     // 本計算終了日(通日)
+	Tini  float64 // 初期温度 [℃](RUN がある場合の既定値 15.0)
+
+	Wdpri  int // 気象データの出力指定 (*wd)
+	Revpri int // 室内熱環境データの出力指定 (*rev)
+	Pmvpri int // 室内の PMV の出力指定 (*pmv)
 }
 
 // parseGdat は GDAT セクションのトークン列を解釈して DTO を返す。
@@ -277,22 +292,22 @@ func parseGdatPrint(line []string, p *RunPrintOptions) {
 // で解決する。実データはすべて `(mm/dd)` が期間指定の前に来ており、
 // また `-periodic` / `RepeatDays=` を使う入力は存在しないため、
 // この正規化で C 版と結果が変わる入力は現実には無い。
-func buildGdat(in *RunOptions, Simc *SIMCONTL, File string, wfname *string,
-	ofname *string, dtm *int, sttmm *int, dayxs *int, days *int, daye *int,
-	Tini *float64, pday []int, wdpri *int, revpri *int, pmvpri *int,
-	helmkey *rune, MaxIterate *int, Daytm *DAYTM, Wd *WDAT, perio *rune) {
+func buildGdat(in *RunOptions, Simc *SIMCONTL, Daytm *DAYTM, Wd *WDAT) GdatResult {
+	var out GdatResult
+	File := Simc.File
+	pday := Simc.Dayprn
 
-	*dtm = 3600
-	*sttmm = -1
-	*wfname = ""
-	*ofname = File
+	Simc.DTm = 3600
+	Simc.Sttmm = -1
+	Simc.Wfname = ""
+	Simc.Ofname = File
 
 	for i := 1; i < 366; i++ {
 		pday[i] = 0
 	}
 
-	if st := strings.LastIndex(*ofname, "."); st != -1 {
-		*ofname = (*ofname)[:st]
+	if st := strings.LastIndex(Simc.Ofname, "."); st != -1 {
+		Simc.Ofname = Simc.Ofname[:st]
 	}
 
 	// ---- FILE ----
@@ -303,47 +318,47 @@ func buildGdat(in *RunOptions, Simc *SIMCONTL, File string, wfname *string,
 		Wd.Intgtsupw = 'Y'
 	}
 	if in.Files.Weather != "" {
-		*wfname = in.Files.Weather
+		Simc.Wfname = in.Files.Weather
 	}
 	if in.Files.Output != "" {
 		//NOTE: 何をやりたいのか不明(UDA)
 		const FLDELIM = "/"
 		ss := in.Files.Output
 		if strings.LastIndex(ss, FLDELIM) == -1 {
-			*ofname = File
+			Simc.Ofname = File
 			// C版はここで入力ファイル名のディレクトリ部を残し basename を
 			// ss で置き換えるが、旧 Go 版は置き換え結果を捨てていた。
 			// 出力を変えないためこちらもそのまま(拡張子付きの File になる)。
 		} else {
-			*ofname = ss
+			Simc.Ofname = ss
 		}
 	}
 
 	// ---- RUN ----
 	if r := in.Run; r != nil {
-		*Tini = 15.0
+		out.Tini = 15.0
 		if r.InitialTemp != nil {
-			*Tini = *r.InitialTemp
+			out.Tini = *r.InitialTemp
 		}
 		if r.TimeStep != nil {
-			*dtm = *r.TimeStep
+			Simc.DTm = *r.TimeStep
 		}
 		if r.StartTime != nil {
-			*sttmm = *r.StartTime * 100
+			Simc.Sttmm = *r.StartTime * 100
 		}
 		if r.MaxIterate != nil {
-			*MaxIterate = *r.MaxIterate
+			Simc.MaxIterate = *r.MaxIterate
 		}
 
 		if r.WarmupStart != nil {
-			*dayxs = FNNday(r.WarmupStart.Month, r.WarmupStart.Day) // 助走計算開始日
+			out.Dayxs = FNNday(r.WarmupStart.Month, r.WarmupStart.Day) // 助走計算開始日
 		}
 		if r.Start != nil && r.End != nil {
-			*days = FNNday(r.Start.Month, r.Start.Day)
-			*daye = FNNday(r.End.Month, r.End.Day)
+			out.Days = FNNday(r.Start.Month, r.Start.Day)
+			out.Daye = FNNday(r.End.Month, r.End.Day)
 
 			if r.WarmupStart == nil {
-				*dayxs = *days // 助走計算開始日
+				out.Dayxs = out.Days // 助走計算開始日
 				Daytm.Mon = r.Start.Month
 				Daytm.Day = r.Start.Day
 			} else {
@@ -352,34 +367,34 @@ func buildGdat(in *RunOptions, Simc *SIMCONTL, File string, wfname *string,
 			}
 		}
 		if r.Periodic != nil {
-			*perio = 'y' // 周期定常計算フラグの変更
-			*days = FNNday(r.Periodic.Month, r.Periodic.Day)
-			*dayxs = *days // 助走計算開始日
+			Simc.Perio = 'y' // 周期定常計算フラグの変更
+			out.Days = FNNday(r.Periodic.Month, r.Periodic.Day)
+			out.Dayxs = out.Days // 助走計算開始日
 			Daytm.Mon = r.Periodic.Month
 			Daytm.Day = r.Periodic.Day
 		}
 		if r.RepeatDays != nil {
-			if *perio != 'y' {
+			if Simc.Perio != 'y' {
 				fmt.Println("周期定常計算の指定がされていません")
 			}
-			*daye = *days + *r.RepeatDays - 1
+			out.Daye = out.Days + *r.RepeatDays - 1
 		}
 
-		fmt.Printf("<<Gdata>> dtm=%d\n", *dtm)
+		fmt.Printf("<<Gdata>> dtm=%d\n", Simc.DTm)
 	}
 
 	// ---- PRINT ----
 	if in.Print.Weather {
-		*wdpri = 1
+		out.Wdpri = 1
 	}
 	if in.Print.RoomEnvironment {
-		*revpri = 1
+		out.Revpri = 1
 	}
 	if in.Print.PMV {
-		*pmvpri = 1
+		out.Pmvpri = 1
 	}
 	if in.Print.HeatElements {
-		*helmkey = 'y'
+		Simc.Helmkey = 'y'
 	}
 	if in.Print.Debug {
 		Simc.Debug = true
@@ -404,8 +419,8 @@ func buildGdat(in *RunOptions, Simc *SIMCONTL, File string, wfname *string,
 		}
 	}
 
-	// Concatenate ".log" to the end of *ofname and copy to s
-	s := filepath.Join(*ofname + ".log")
+	// Concatenate ".log" to the end of Simc.Ofname and copy to s
+	s := filepath.Join(Simc.Ofname + ".log")
 
 	// Open the file for writing
 	var err error
@@ -419,4 +434,6 @@ func buildGdat(in *RunOptions, Simc *SIMCONTL, File string, wfname *string,
 		Simc.Ferr.Close()
 		Simc.Ferr = nil
 	}
+
+	return out
 }

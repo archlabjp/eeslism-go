@@ -623,7 +623,6 @@ func Eeinput(Ipath string, efl_path string, bdata, week, schtba, schnma string, 
 	// 出力フラグ (GDAT.PRINT)
 	// 中) 熱負荷要素の出力指定だけ変則的なことに注意
 	wdpri := 0  // 気象データの出力指定
-	revpri := 0 // 室内熱環境データの出力指定
 	pmvpri := 0 // 室内のPMVの出力指定
 
 	Nrmspri := 0 // 表面温度出力指定(室の数)
@@ -700,9 +699,10 @@ func Eeinput(Ipath string, efl_path string, bdata, week, schtba, schnma string, 
 			Wd.RNtype = 'C'
 			Wd.Intgtsupw = 'N'
 			Simc.Perio = 'n' // 周期定常計算フラグを'n'に初期化
-			Gdata(Simc, section, Simc.File, &Simc.Wfname, &Simc.Ofname, &dtm, &Simc.Sttmm,
-				&daystartx, &daystart, &dayend, &Twallinit, Simc.Dayprn,
-				&wdpri, &revpri, &pmvpri, &Simc.Helmkey, &Simc.MaxIterate, Daytm, Wd, &Simc.Perio)
+			g := Gdata(Simc, section, Daytm, Wd)
+			daystartx, daystart, dayend = g.Dayxs, g.Days, g.Daye
+			Twallinit = g.Tini
+			wdpri, pmvpri = g.Wdpri, g.Pmvpri // g.Revpri (*rev) は C版同様どこからも参照されない
 
 			// 気象データファイル名からファイル種別を判定
 			if Simc.Wfname == "" {
@@ -714,8 +714,8 @@ func Eeinput(Ipath string, efl_path string, bdata, week, schtba, schnma string, 
 			// 初期温度 (15[deg])
 			Rmvls.Twallinit = Twallinit
 
-			// 計算時間間隔 [s]
-			Simc.DTm = dtm
+			// 計算時間間隔 [s](Gdata が Simc.DTm に設定済み)
+			dtm = Simc.DTm
 
 			Simc.Unit = "t_C x_kg/kg r_% q_W e_W"
 			Simc.Unitdy = "Q_kWh E_kWh"

@@ -1180,26 +1180,14 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 	if Rmvls.Rdpnl != nil {
 
 		for sk := 0; sk < Nrdpnl; sk++ {
+			// new(RDPNL) 直後のゼロ値に対して、C版が非ゼロで初期化している
+			// Toset(-999) だけを与える。C版がゼロ/NULLで明示的に初期化している
+			// Name, MC, Ntrm[], Nrp[](rdpnlInput)、Loadt, rm[], sd[], cmp,
+			// elinpnl[], eprmnx, epwtw, OMvav(rdpnlLinks)、cG, Ec(rdpnlState)
+			// は Go のゼロ値がそのまま該当する。mtPVdy は他機器とそろえて C版どおり MtEdayinit で初期化する。
 			Rd := new(RDPNL)
-			Rd.Name = ""
-			Rd.cmp = nil
-			Rd.MC = 0
-			Rd.eprmnx = 0
-			Rd.epwtw = 0
-			Rd.Loadt = nil
-			Rd.Toset = FNAN
-			Rd.cG = 0.0
-			Rd.Ec = 0.0
-			Rd.OMvav = nil
+			Rd.rdpnlState = rdpnlState{Toset: FNAN}
 			MtEdayinit(&Rd.mtPVdy)
-
-			for si := 0; si < 2; si++ {
-				Rd.rm[si] = nil
-				Rd.sd[si] = nil
-				Rd.Ntrm[si] = 0.0
-				Rd.Nrp[si] = 0.0
-				Rd.elinpnl[si] = 0
-			}
 
 			Rmvls.Rdpnl[sk] = Rd
 		}
@@ -1643,118 +1631,46 @@ func Roomcount(tokens *EeTokens) int {
 
 /********************************************************************/
 
+// Roominit は室を確保し既定値を入れる(C版 blrmdata.c の同名関数)。
+//
+// new(ROOM) 直後のゼロ値に対して、C版が非ゼロで初期化している値だけを
+// 埋め込み型ごとのリテラルで与える。C版がゼロ/NULL/' '(bool の偽)で
+// 明示的に初期化しているのは次のフィールドで、Go ではゼロ値がそのまま該当する。
+//
+//	roomInput: Name, N, PCMfurnname, Nflr, Nfsolfix, Nisidermpnl, Nasup, F,
+//	           rsrnx, sfpri, eqpri, VRM, GRM, MRM, Area, FArea, Hcap, Mxcap,
+//	           Nhm, Light, Apsc, Apsr, Apl, Gve, Gvi, AE, AG, setpri
+//	roomSchd:  alc, Vesc, Visc, AEsch, AGsch, Assch, Alsch, Lightsch, Hmsch,
+//	           Metsch, Closch, Wvsch, Hmwksch, OTsetCwgt, MCAP, CM, fsolm
+//	roomLinks: Brs, PCM, rsrf, achr, trnx, rmpnl, Arsp, cmp, elinasup,
+//	           elinasupx, rmld, rmqe, VAVcontrl
+//	roomState: alr, XA, Wradx, tfsol, alrbold, Hc, Hr, HL, Lc, Lr, Ac, Ar, AL,
+//	           Qeqp, Gvent, RMt, ARN, RMP, RMC, RMx, RMXC, Tr, Trold, xr, xrold,
+//	           RH, Tsav, Tot, PMV, QM, HM, Srgm2
+//	roomSum:   (C版では初期化しない。Roomday の dyint/monint で初期化される)
+//
+// Roominit は buildRoom から部屋配列の確保直後に一度だけ呼ばれる。
 func Roominit(N int, Room []*ROOM) {
 	for i := 0; i < N; i++ {
 		B := new(ROOM)
 
-		B.Name = ""
-		B.PCM = nil
-		B.PCMfurnname = ""
-		B.mPCM = FNAN
-		B.FunHcap = FNAN
-		B.PCMQl = FNAN
-		B.N = 0
-		B.Brs = 0
-		B.Nflr = 0
-		B.Nfsolfix = 0
-		B.Nisidermpnl = 0
-		B.Nasup = 0
-		B.Brs = 0
-		B.N = 0
-		//B.Nairflow = 0 ;
-		B.rsrf = nil
-		B.achr = nil
-		B.trnx = nil
-		B.rmpnl = nil
-		B.Arsp = nil
-		B.cmp = nil
-		B.elinasup = nil
-		B.elinasupx = nil
-		B.rmld = nil
-		B.rmqe = nil
-		B.F = nil
-		B.alr = nil
-		B.XA = nil
-		B.Wradx = nil
-		B.rsrnx = false
-		B.fij = ' '
-		B.sfpri = false
-		B.eqpri = false
-		B.mrk = ' '
-		B.VRM = 0.0
-		B.GRM = 0.0
-		B.MRM = 0.0
-		B.Area = 0.0
-		B.FArea = 0.0
-		B.flrsr = CreateConstantValuePointer(0.3)
-		B.tfsol = 0.0
-		B.alrbold = 0.0
-		B.Hcap = 0.0
-		B.Mxcap = 0.0
-		B.Ltyp = ' '
-		B.Nhm = 0.0
-		B.Light = 0.0
-		B.Apsc = 0.0
-		B.Apsr = 0.0
-		B.Apl = 0.0
-		B.Gve = 0.0
-		B.Gvi = 0.0
-		B.alc = nil
-		B.Vesc = nil
-		B.Visc = nil
-		//B.vesc = B.visc = 0 ;
-		// B.hmwksc = B.hmnsc = B.lgtsc = B.apssc = B.aplsc = 0 ;
-		//B.metsc = B.closc = B.wvsc = -1 ;
-		B.Hc = 0.0
-		B.Hr = 0.0
-		B.HL = 0.0
-		B.Lc = 0.0
-		B.Lr = 0.0
-		B.Ac = 0.0
-		B.Ar = 0.0
-		B.AL = 0.0
-		B.eqcv = 0.5
-		B.Qeqp = 0.0
-		B.Gvent = 0.0
-		B.RMt = 0.0
-		B.ARN = nil
-		B.RMP = nil
-		B.RMC = 0.0
-		B.RMx = 0.0
-		B.RMXC = 0.0
-		B.Tr = 0.0
-		B.Trold = 0.0
-		B.xr = 0.0
-		B.xrold = 0.0
-		B.RH = 0.0
-		B.Tsav = 0.0
-		B.Tot = 0.0
-		B.PMV = 0.0
-		B.AEsch = nil
-		B.AGsch = nil
-		B.AE = 0.0
-		B.AG = 0.0
-		B.Assch = nil
-		B.Alsch = nil
-		B.Lightsch = nil
-		B.Hmsch = nil
-		B.Metsch = nil
-		B.Closch = nil
-		B.Wvsch = nil
-		B.Hmwksch = nil
-		B.VAVcontrl = nil
-		B.OTsetCwgt = nil // 作用温度設定時の対流成分重み係数
-		//B.rairflow = nil ;
-		B.MCAP = nil
-		B.CM = nil
-		B.QM = 0.0
-		B.HM = 0.0
-		B.fsolm = nil
-		B.Srgm2 = 0.0
-		B.TM = 15.0
-		B.oldTM = 15.0
-		B.SET = FNAN
-		B.setpri = false
+		B.roomInput = roomInput{
+			mPCM: FNAN,
+			fij:  ' ',
+			Ltyp: ' ',
+			eqcv: 0.5,
+		}
+		B.roomSchd = roomSchd{
+			flrsr: CreateConstantValuePointer(0.3),
+		}
+		B.roomState = roomState{
+			FunHcap: FNAN,
+			PCMQl:   FNAN,
+			mrk:     ' ',
+			TM:      15.0,
+			oldTM:   15.0,
+			SET:     FNAN,
+		}
 
 		Room[i] = B
 	}
@@ -1788,109 +1704,62 @@ func Rmsrfcount(tokens *EeTokens) int {
 
 /************************************************************************/
 
+// Rmsrfinit は壁体を1つ確保し既定値を入れる(C版 blrmdata.c の同名関数)。
+//
+// new(RMSRF) 直後のゼロ値に対して、C版が非ゼロで初期化している値だけを
+// 埋め込み型ごとのリテラルで与える。C版がゼロ/NULL/' '(bool の偽)で
+// 明示的に初期化しているのは次のフィールドで、Go ではゼロ値がそのまま該当する。
+//
+//	rmsrfInput: Name, DynamicCode, Npcm, Nfn, pcmpri, Eo, as, tgtn, Bn, Ei,
+//	            PVwallFlg, Ndiv, RStrans, wlpri, shdpri
+//	rmsrfSchd:  alicsch, alirsch, fsol
+//	rmsrfLinks: Ctlif, ifwin, room, nextroom, nxsd, mw, rpnl, fnsw,
+//	            direct_heat_gain[], fnd[]
+//	rmsrfState: pcmstate, srg, srh, srl, sra, alo, ali, alic, alir, K, FI, FO,
+//	            FP, CF, WSR, WSC, RS, RSsol, RSin, RSli, Qi, Qga, Qgt, Qrn,
+//	            TeEsol, TeErn, Te, Tmrt, Ts, eqrd, WSRN, WSPL, Iw, PVwall.Eff,
+//	            Tc, Iwall
+//	rmsrfSum:   (C版では初期化しない。Roomday の dyint/monint で初期化される)
+//
+// C版で 0.0 を入れた後に上書きしている A(-999)・c(-1) は最終値で書く。
+// fnmrk は C版では空文字列(strcpy "")だが、Go版は従来どおり ' ' で埋める。
+//
+// rmsrfState の ColCoeff・ali などは係数行列の再作成時(mrk == '*')にだけ
+// 更新されるため、ここで与えた初期値が意味を持つ。初期化は構築時の一度だけで、
+// 実行中にこれらをまとめてゼロ化してはならない。
 func Rmsrfinit() *RMSRF {
 	S := new(RMSRF)
-	S.Ctlif = nil
-	S.ifwin = nil
-	S.Name = ""
-	S.room = nil
-	S.nextroom = nil
-	S.DynamicCode = ""
-	S.nxsd = nil
-	S.mw = nil
-	S.rpnl = nil
-	S.pcmstate = nil
-	S.Npcm = 0
-	S.Nfn = 0
-	S.pcmpri = false
-	S.Rwall = FNAN
-	S.CAPwall = FNAN
-	S.A = 0.0
-	S.Eo = 0.0
-	S.as = 0.0
-	S.c = 0.0
-	S.tgtn = 0.0
-	S.Bn = 0.0
-	S.srg = 0.0
-	S.srh = 0.0
-	S.srl = 0.0
-	S.sra = 0.0
-	S.alo = 0.0
-	S.ali = 0.0
-	S.alic = 0.0
-	S.alir = 0.0
-	S.K = 0.0
-	S.FI = 0.0
-	S.FO = 0.0
-	S.FP = 0.0
-	S.CF = 0.0
-	S.WSR = 0.0
-	S.WSC = 0.0
-	S.RS = 0.0
-	S.RSsol = 0.0
-	S.RSin = 0.0
-	S.RSli = 0.0
-	S.Qi = 0.0
-	S.Qga = 0
-	S.Qgt = 0.
-	S.Qrn = 0.0
-	S.TeEsol = 0.0
-	S.TeErn = 0.0
-	S.Te = 0.0
-	S.Tmrt = 0.0
-	S.Ei = 0.0
-	S.Ts = 0.0
-	S.eqrd = 0.0
-	S.alicsch = nil
-	S.WSRN = nil
-	S.WSPL = nil
 
-	S.exs = -1
-	S.sb = -1
-	S.nxrm = -1
-	S.nxn = -1
-	S.wd = -1
-	S.fn = -1
-	S.c = -1.0
-	S.A = FNAN
-	//		S.Rwall = 0.0 ;
-	S.mwside = RMSRFMwSideType_i
-	S.mwtype = RMSRFMwType_I
-	S.fnmrk = [10]rune{' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' '}
-	S.alirsch = nil
-	S.ffix_flg = '!'
-	S.fsol = nil
-
-	S.ColCoeff = FNAN
-	S.oldTx = 20.0
-	S.Iw = 0.0
-	//S.Scol = 0.0 ;
-	S.PVwall.Eff = 0.0
-	S.PVwallFlg = false
-	S.PVwall.PVcap = FNAN
-	S.Ndiv = 0
-	S.Tc = nil
-	S.dblWsd = FNAN
-	S.dblWsu = FNAN
-	S.dblTf = 20.0
-	S.dblTsd = 20.0
-	S.dblTsu = 20.0
-	S.ras = FNAN
-	S.Tg = 20.
-
-	S.tnxt = FNAN
-	S.RStrans = false
-
-	S.wlpri = false
-	S.shdpri = false
-	S.Iwall = 0.0
-	S.fnsw = 0
-
-	for j := 0; j < 10; j++ {
-		f := &S.direct_heat_gain[j]
-		g := &S.fnd[j]
-		*f = 0
-		*g = 0
+	S.rmsrfInput = rmsrfInput{
+		mwtype:   RMSRFMwType_I,
+		mwside:   RMSRFMwSideType_i,
+		ffix_flg: '!',
+		fnmrk:    [10]rune{' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' '},
+		A:        FNAN,
+		c:        -1.0,
+		Rwall:    FNAN,
+		CAPwall:  FNAN,
+		dblWsu:   FNAN,
+		dblWsd:   FNAN,
+		tnxt:     FNAN,
+	}
+	S.rmsrfLinks = rmsrfLinks{
+		exs:  -1,
+		nxrm: -1,
+		nxn:  -1,
+		wd:   -1,
+		fn:   -1,
+		sb:   -1,
+	}
+	S.rmsrfState = rmsrfState{
+		PVwall:   PVWALL{PVcap: FNAN},
+		ColCoeff: FNAN,
+		oldTx:    20.0,
+		dblTsu:   20.0,
+		dblTsd:   20.0,
+		dblTf:    20.0,
+		ras:      FNAN,
+		Tg:       20.0,
 	}
 
 	return S

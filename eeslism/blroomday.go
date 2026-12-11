@@ -73,10 +73,7 @@ func Roomday(Simc *SIMCONTL, Mon int, Day int, Nday int, ttmm int, Rm []*ROOM, R
 		for i := range Rm {
 			Room := Rm[i]
 
-			Room.Trdy.dyint()
-			Room.xrdy.dyint()
-			Room.RHdy.dyint()
-			Room.Tsavdy.dyint()
+			Room.roomSum.dyint()
 
 			R := Room.rmld
 			if R != nil {
@@ -93,20 +90,12 @@ func Roomday(Simc *SIMCONTL, Mon int, Day int, Nday int, ttmm int, Rm []*ROOM, R
 			}
 
 			for j := 0; j < Room.N; j++ {
-				Sd := Room.rsrf[j]
-				Sd.SQi.dyint()
-				Sd.Tsdy.dyint()
+				Room.rsrf[j].rmsrfSum.dyint()
 			}
 		}
 
 		for i := range Rdp {
-			Rdpnl := Rdp[i]
-			Rdpnl.Tpody.dyint()
-			Rdpnl.Tpidy.dyint()
-			Rdpnl.Qdy.dyint()
-			Rdpnl.Scoldy.dyint()
-			Rdpnl.TPVdy.dyint()
-			Rdpnl.PVdy.dyint()
+			Rdp[i].rdpnlSum.dyint()
 		}
 
 		Simc.Runtime.RoomdayState.oldday = Nday
@@ -118,10 +107,7 @@ func Roomday(Simc *SIMCONTL, Mon int, Day int, Nday int, ttmm int, Rm []*ROOM, R
 		for i := range Rm {
 			Room := Rm[i]
 
-			Room.Trdy.monint()
-			Room.xrdy.monint()
-			Room.RHdy.monint()
-			Room.Tsavdy.monint()
+			Room.roomSum.monint()
 
 			R := Room.rmld
 			if R != nil {
@@ -138,20 +124,12 @@ func Roomday(Simc *SIMCONTL, Mon int, Day int, Nday int, ttmm int, Rm []*ROOM, R
 			}
 
 			for j := 0; j < Room.N; j++ {
-				Sd := Room.rsrf[j]
-				Sd.SQi.monint()
-				Sd.Tsdy.monint()
+				Room.rsrf[j].rmsrfSum.monint()
 			}
 		}
 
 		for i := range Rdp {
-			Rdpnl := Rdp[i]
-			Rdpnl.Tpody.monint()
-			Rdpnl.Tpidy.monint()
-			Rdpnl.Qdy.monint()
-			Rdpnl.Scoldy.monint()
-			Rdpnl.TPVdy.monint()
-			Rdpnl.PVdy.monint()
+			Rdp[i].rdpnlSum.monint()
 		}
 
 		Simc.Runtime.RoomdayState.oldMon = Mon
@@ -160,10 +138,7 @@ func Roomday(Simc *SIMCONTL, Mon int, Day int, Nday int, ttmm int, Rm []*ROOM, R
 	// 日集計・月集計
 	for i := range Rm {
 		Room := Rm[i]
-		Room.Trdy.sum(Mon, Day, ttmm, ON_SW, Room.Tr, Nday, Simdayend)
-		Room.xrdy.sum(Mon, Day, ttmm, ON_SW, Room.xr, Nday, Simdayend)
-		Room.RHdy.sum(Mon, Day, ttmm, ON_SW, Room.RH, Nday, Simdayend)
-		Room.Tsavdy.sum(Mon, Day, ttmm, ON_SW, Room.Tsav, Nday, Simdayend)
+		Room.roomSum.sum(&Room.roomState, Mon, Day, ttmm, Nday, Simdayend)
 
 		R := Room.rmld
 		if R != nil {
@@ -180,30 +155,97 @@ func Roomday(Simc *SIMCONTL, Mon int, Day int, Nday int, ttmm int, Rm []*ROOM, R
 
 		for j := 0; j < Room.N; j++ {
 			Sd := Room.rsrf[j]
-			Sd.Tsdy.sum(Mon, Day, ttmm, ON_SW, Sd.Ts, Nday, Simdayend)
-			Sd.SQi.sum(Simc, Mon, Day, ttmm, ON_SW, Sd.Qi, Nday, Simdayend)
+			Sd.rmsrfSum.sum(Simc, &Sd.rmsrfState, Mon, Day, ttmm, Nday, Simdayend)
 		}
 	}
 
 	for i := range Rdp {
 		Rdpnl := Rdp[i]
-
-		Rdpnl.Tpody.sum(Mon, Day, ttmm, Rdpnl.cmp.Control, Rdpnl.Tpo, Nday, Simdayend)
-		Rdpnl.Tpidy.sum(Mon, Day, ttmm, Rdpnl.cmp.Control, Rdpnl.Tpi, Nday, Simdayend)
-		Rdpnl.Qdy.sum(Simc, Mon, Day, ttmm, Rdpnl.cmp.Control, Rdpnl.Q, Nday, Simdayend)
-		Rdpnl.Scoldy.sumNotOpe(Simc, Mon, Day, ttmm, Rdpnl.sd[0].Iwall*Rdpnl.sd[0].A, Nday, Simdayend)
-
-		control := OFF_SW
-		if Rdpnl.sd[0].PVwall.Power > 0. {
-			control = ON_SW
-		}
-
-		Rdpnl.TPVdy.sum(Mon, Day, ttmm, control, Rdpnl.sd[0].PVwall.TPV, Nday, Simdayend)
-		Rdpnl.PVdy.sumNotOpe(Simc, Mon, Day, ttmm, Rdpnl.sd[0].PVwall.Power, Nday, Simdayend)
-
-		// 月・時刻のクロス集計
-		Rdpnl.mtPVdy.sum(Mon, Day, ttmm, control, Rdpnl.sd[0].PVwall.Power)
+		Rdpnl.rdpnlSum.sum(Simc, &Rdpnl.rdpnlState, Rdpnl.cmp.Control, Rdpnl.sd[0], Mon, Day, ttmm, Nday, Simdayend)
 	}
+}
+
+// dyint は室の日集計(Trdy, xrdy, RHdy, Tsavdy)をリセットする。
+func (s *roomSum) dyint() {
+	s.Trdy.dyint()
+	s.xrdy.dyint()
+	s.RHdy.dyint()
+	s.Tsavdy.dyint()
+}
+
+// monint は室の月集計(mTrdy, mxrdy, mRHdy, mTsavdy 相当)をリセットする。
+func (s *roomSum) monint() {
+	s.Trdy.monint()
+	s.xrdy.monint()
+	s.RHdy.monint()
+	s.Tsavdy.monint()
+}
+
+// sum は室温・絶対湿度・相対湿度・平均表面温度を日・月集計に加える。
+func (s *roomSum) sum(st *roomState, Mon, Day, ttmm, Nday, Simdayend int) {
+	s.Trdy.sum(Mon, Day, ttmm, ON_SW, st.Tr, Nday, Simdayend)
+	s.xrdy.sum(Mon, Day, ttmm, ON_SW, st.xr, Nday, Simdayend)
+	s.RHdy.sum(Mon, Day, ttmm, ON_SW, st.RH, Nday, Simdayend)
+	s.Tsavdy.sum(Mon, Day, ttmm, ON_SW, st.Tsav, Nday, Simdayend)
+}
+
+// dyint は壁体の日集計(SQi, Tsdy)をリセットする。
+func (s *rmsrfSum) dyint() {
+	s.SQi.dyint()
+	s.Tsdy.dyint()
+}
+
+// monint は壁体の月集計(mSQi, mTsdy 相当)をリセットする。
+func (s *rmsrfSum) monint() {
+	s.SQi.monint()
+	s.Tsdy.monint()
+}
+
+// sum は表面温度と壁体貫流熱取得を日・月集計に加える。
+func (s *rmsrfSum) sum(Simc *SIMCONTL, st *rmsrfState, Mon, Day, ttmm, Nday, Simdayend int) {
+	s.Tsdy.sum(Mon, Day, ttmm, ON_SW, st.Ts, Nday, Simdayend)
+	s.SQi.sum(Simc, Mon, Day, ttmm, ON_SW, st.Qi, Nday, Simdayend)
+}
+
+// dyint は放射パネルの日集計をリセットする。月・時刻別集計 mtPVdy は対象外。
+func (s *rdpnlSum) dyint() {
+	s.Tpody.dyint()
+	s.Tpidy.dyint()
+	s.Qdy.dyint()
+	s.Scoldy.dyint()
+	s.TPVdy.dyint()
+	s.PVdy.dyint()
+}
+
+// monint は放射パネルの月集計をリセットする。月・時刻別集計 mtPVdy は対象外。
+func (s *rdpnlSum) monint() {
+	s.Tpody.monint()
+	s.Tpidy.monint()
+	s.Qdy.monint()
+	s.Scoldy.monint()
+	s.TPVdy.monint()
+	s.PVdy.monint()
+}
+
+// sum は放射パネルの出入口温度・熱量、集熱量、太陽電池温度・発電量を
+// 日・月集計(および月・時刻別集計)に加える。control はパネル要素の運転状態
+// (cmp.Control)、sd は当該パネルの壁体(sd[0])。
+func (s *rdpnlSum) sum(Simc *SIMCONTL, st *rdpnlState, control ControlSWType, sd *RMSRF, Mon, Day, ttmm, Nday, Simdayend int) {
+	s.Tpody.sum(Mon, Day, ttmm, control, st.Tpo, Nday, Simdayend)
+	s.Tpidy.sum(Mon, Day, ttmm, control, st.Tpi, Nday, Simdayend)
+	s.Qdy.sum(Simc, Mon, Day, ttmm, control, st.Q, Nday, Simdayend)
+	s.Scoldy.sumNotOpe(Simc, Mon, Day, ttmm, sd.Iwall*sd.A, Nday, Simdayend)
+
+	pvControl := OFF_SW
+	if sd.PVwall.Power > 0. {
+		pvControl = ON_SW
+	}
+
+	s.TPVdy.sum(Mon, Day, ttmm, pvControl, sd.PVwall.TPV, Nday, Simdayend)
+	s.PVdy.sumNotOpe(Simc, Mon, Day, ttmm, sd.PVwall.Power, Nday, Simdayend)
+
+	// 月・時刻のクロス集計
+	s.mtPVdy.sum(Mon, Day, ttmm, pvControl, sd.PVwall.Power)
 }
 
 /* ------------------------------------------------------- */

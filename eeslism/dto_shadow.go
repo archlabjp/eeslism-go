@@ -485,7 +485,7 @@ type TreeInput struct {
 // TreeDef は TREE の1論理行を表す DTO。
 //
 // 内部モデルは TREE。樹木1本は日影計算上 20 枚の被受照面(LP)に展開される
-// (LPcount 参照)が、それは派生量なので DTO には出さない。
+// (LP_COORDNT 参照)が、それは派生量なので DTO には出さない。
 type TreeDef struct {
 	// Type は樹木の形状タイプ `<treetype>`。TreeTypeA のみ。
 	//

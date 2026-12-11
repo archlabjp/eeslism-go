@@ -287,10 +287,3 @@ type SHADSTR struct {
 
 //- 110413 higuchi end --
 
-// 外部障害物の数
-// NOPLPMP: Number of Orientation Plane, Lighting Plane, Mediating Plane ?
-type NOPLPMP struct {
-	Nop int // 外部障害物(受光面)の数   Number of Orientation Plane ??
-	Nlp int // 外部障害物(被受光面)の数  Number of Lighting Plane ??
-	Nmp int // 外部障害物の数(合計)     Number of Mediating Plane ??
-}

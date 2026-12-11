@@ -528,8 +528,7 @@ func Eeinput(Ipath string, efl_path string, bdata, week, schtba, schnma string, 
 	obs *[]*OBS,
 	tree *[]*TREE,
 	shadtb *[]*SHADTB,
-	poly *[]*POLYGN, monten *int, gpn *int, DE *float64,
-	Noplpmp *NOPLPMP) (*SCHDL, []*FLOUT) {
+	poly *[]*POLYGN, monten *int, gpn *int, DE *float64) (*SCHDL, []*FLOUT) {
 
 	if Simc == nil {
 		panic("Simc is nil")
@@ -602,9 +601,6 @@ func Eeinput(Ipath string, efl_path string, bdata, week, schtba, schnma string, 
 	}
 	if DE == nil {
 		panic("DE is nil")
-	}
-	if Noplpmp == nil {
-		panic("Noplpmp is nil")
 	}
 
 	var Twallinit float64
@@ -870,10 +866,9 @@ func Eeinput(Ipath string, efl_path string, bdata, week, schtba, schnma string, 
 	}
 	/*----------------higuchi 7.11,061123------------------end*/
 
-	// 外部障害物の数を数える
-	Noplpmp.Nop = OPcount(*bp, *poly)
-	Noplpmp.Nlp = LPcount(*bp, *obs, *tree, *poly)
-	Noplpmp.Nmp = Noplpmp.Nop + Noplpmp.Nlp
+	// C版はここで OPcount/LPcount により外部障害物の面数(Nop/Nlp/Nmp)を数え、
+	// e79.c で mp 等の malloc サイズに使う。Go版は op/lp/mp を可変長スライスで
+	// 作るので面数の事前計算は不要(NOPLPMP・OPcount・LPcount は移植しない)。
 
 	//////////////////////////////////////
 

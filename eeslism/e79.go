@@ -118,7 +118,6 @@ func Entry(InFile string, efl_path string) error {
 	var op []*P_MENN     // OP面(受光面)
 	var lp []*P_MENN     // LP面(被受光面)
 	var mp []*P_MENN     // MP面(OP+OPW)
-	var Noplpmp NOPLPMP  // OP、LP、MPの定義数
 
 	var Datintvl int = 10 /*--110413 higuchi add 影計算の間隔（日）--*/
 	var dcnt int          /*--110413 higuchi add カウンター--*/
@@ -213,7 +212,7 @@ func Entry(InFile string, efl_path string) error {
 		&Ctlst,
 		&Wd,
 		&Daytm, key,
-		&BDP, &obs, &tree, &shadtb, &poly, &monten, &gpn, &DE, &Noplpmp)
+		&BDP, &obs, &tree, &shadtb, &poly, &monten, &gpn, &DE)
 
 	// 最大収束回数のセット
 	LOOP_MAX := Simc.MaxIterate
@@ -286,10 +285,6 @@ func Entry(InFile string, efl_path string) error {
 				wip[i] = make([]float64, op[i].wd)
 			}
 		}
-
-		// //---領域の確保 mp---
-		// mp = make([]*P_MENN, Noplpmp.Nmp)
-		// P_MENNinit(mp)
 
 		//----OP,OPWの構造体をMPへ代入する----
 		// mp は OP面+OPW面(OP面 = 授照面、OPW面 = 受照窓面)

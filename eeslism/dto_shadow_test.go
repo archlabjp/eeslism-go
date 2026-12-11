@@ -1004,12 +1004,4 @@ func TestShadowGroup_ComparisonCaseShape(t *testing.T) {
 	if len(shadtb) != 1 || shadtb[0].indatn != 5 {
 		t.Fatalf("SHDSCHTB: %d entries", len(shadtb))
 	}
-
-	// OP/LP 面の数え上げ(派生量。DTO ではなく既存関数の責務)
-	if got := OPcount(bp, nil); got != 1 {
-		t.Errorf("OPcount: want 1, got %d", got)
-	}
-	if got := LPcount(bp, nil, tree, nil); got != 20 {
-		t.Errorf("LPcount: want 20 (tree=20), got %d", got)
-	}
 }

@@ -408,7 +408,7 @@ func buildCompo(in *CompntInput, Rmvls *RMVLS, Eqcat *EQCAT, Cmp *[]*COMPNT, Eqs
 	Cmp1 := NewCOMPNT()
 	Cmp1.Name = CITYWATER_NAME
 	Cmp1.Eqptype = FLIN_TYPE
-	Cmp1.Tparm = CITYWATER_PARM
+	Cmp1.Params = []string{"t=Twsup"} // C 版 CITYWATER_PARM "t=Twsup *"
 	Cmp1.Nin = 1
 	Cmp1.Nout = 1
 	Eqsys.Flin = append(Eqsys.Flin, NewFLIN())
@@ -417,7 +417,7 @@ func buildCompo(in *CompntInput, Rmvls *RMVLS, Eqcat *EQCAT, Cmp *[]*COMPNT, Eqs
 	Cmp2 := NewCOMPNT()
 	Cmp2.Name = OUTDRAIR_NAME
 	Cmp2.Eqptype = FLIN_TYPE
-	Cmp2.Tparm = OUTDRAIR_PARM
+	Cmp2.Params = []string{"t=Ta", "x=xa"} // C 版 OUTDRAIR_PARM "t=Ta x=xa *"
 	Cmp2.Nin = 2
 	Cmp2.Nout = 2
 	Eqsys.Flin = append(Eqsys.Flin, NewFLIN())
@@ -518,7 +518,8 @@ func buildCompo(in *CompntInput, Rmvls *RMVLS, Eqcat *EQCAT, Cmp *[]*COMPNT, Eqs
 			if Crm == nil {
 				comp.Name = d.Name
 				comp.Ivparm = nil
-				comp.Tparm = ""
+				comp.Params = nil
+				comp.TInit = nil
 				comp.Envname = ""
 				comp.Roomname = ""
 				comp.Nivar = 0
@@ -676,17 +677,14 @@ func buildCompo(in *CompntInput, Rmvls *RMVLS, Eqcat *EQCAT, Cmp *[]*COMPNT, Eqs
 			comp.MPCM = *d.PCMWeight
 		}
 
-		// `-V` / `-S` と `-Tinit` は同じ COMPNT.Tparm を共有する
-		if d.Params != nil {
-			comp.Tparm = strings.Join(d.Params, " ") + " *"
-		}
-		if d.TInit != nil {
-			comp.Tparm = strings.Join(d.TInit, " ")
-		}
+		// `-V` / `-S` と `-Tinit` は C 版では同じ tparm 欄を共有する。
+		// トークン列のまま渡し、どちらが有効かは COMPNT.tparmTokens が決める(TInit 優先)
+		comp.Params = d.Params
+		comp.TInit = d.TInit
 
 		// `-wet`
 		if d.Wet {
-			comp.Wetparm = "wet"
+			comp.Wetparm = true
 			comp.Ivparm = CreateConstantValuePointer(90.0)
 		}
 		if d.WetRHout != nil {

@@ -142,8 +142,8 @@ func TestStheatint(t *testing.T) {
 		elout := &ELOUT{Control: ON_SW, Fluid: AIRa_FLD}
 		cmp := &COMPNT{
 			Name:    "TestSTHEAT",
-			Envname: "20.0", // Numeric value - envptr will create constant
-			Tparm:   "25.0", // Initial temperature
+			Envname: "20.0",           // Numeric value - envptr will create constant
+			TInit:   []string{"25.0"}, // Initial temperature
 			Elouts:  []*ELOUT{elout},
 		}
 		stheatca := &STHEATCA{
@@ -172,7 +172,7 @@ func TestStheatint(t *testing.T) {
 		cmp := &COMPNT{
 			Name:     "TestSTHEAT",
 			Roomname: "TestRoom",
-			Tparm:    "22.0",
+			TInit:    []string{"22.0"},
 			Elouts:   []*ELOUT{elout},
 		}
 		stheatca := &STHEATCA{
@@ -208,7 +208,7 @@ func TestStheatint(t *testing.T) {
 		cmp := &COMPNT{
 			Name:    "TestSTHEAT",
 			Envname: "15.0",
-			Tparm:   "30.0",
+			TInit:   []string{"30.0"},
 			Elouts:  []*ELOUT{elout},
 		}
 		stheatca := &STHEATCA{
@@ -240,7 +240,7 @@ func TestStheatint(t *testing.T) {
 		cmp := &COMPNT{
 			Name:    "TestSTHEAT",
 			Envname: "15.0",
-			Tparm:   "25.0",
+			TInit:   []string{"25.0"},
 			MPCM:    100.0, // 100 kg of PCM
 			Elouts:  []*ELOUT{elout},
 		}
@@ -273,7 +273,7 @@ func TestStheatint(t *testing.T) {
 		cmp := &COMPNT{
 			Name:    "TestSTHEAT",
 			Envname: "20.0",
-			Tparm:   "25.0",
+			TInit:   []string{"25.0"},
 			Elouts:  []*ELOUT{elout},
 		}
 		stheatca := &STHEATCA{
@@ -296,7 +296,7 @@ func TestStheatint(t *testing.T) {
 		cmp := &COMPNT{
 			Name:    "TestSTHEAT",
 			Envname: "20.0",
-			Tparm:   "25.0",
+			TInit:   []string{"25.0"},
 			Elouts:  []*ELOUT{elout},
 		}
 		stheatca := &STHEATCA{
@@ -319,7 +319,7 @@ func TestStheatint(t *testing.T) {
 		cmp := &COMPNT{
 			Name:    "TestSTHEAT",
 			Envname: "20.0",
-			Tparm:   "25.0",
+			TInit:   []string{"25.0"},
 			Elouts:  []*ELOUT{elout},
 		}
 		stheatca := &STHEATCA{
@@ -342,7 +342,7 @@ func TestStheatint(t *testing.T) {
 		cmp := &COMPNT{
 			Name:    "TestSTHEAT",
 			Envname: "20.0",
-			Tparm:   "25.0",
+			TInit:   []string{"25.0"},
 			Elouts:  []*ELOUT{elout},
 		}
 		stheatca := &STHEATCA{
@@ -400,7 +400,7 @@ func createBasicSTHEAT() *STHEAT {
 		Control: ON_SW,
 		Elouts:  []*ELOUT{elout1, elout2},
 		Elins:   []*ELIN{elin1, elin2},
-		Tparm:   "25.0", // Initial storage temperature
+		TInit:   []string{"25.0"}, // Initial storage temperature
 	}
 
 	// Create STHEATCA

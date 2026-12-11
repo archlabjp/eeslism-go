@@ -2,6 +2,7 @@ package eeslism
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -264,25 +265,26 @@ func TestBuildCompo_FromHandBuiltDTO(t *testing.T) {
 	if b2.Roomname != "LivingRoom" || b2.Eqpeff != 0.85 {
 		t.Errorf("-roomheff Roomname=%q Eqpeff=%v", b2.Roomname, b2.Eqpeff)
 	}
+	tp := func(c *COMPNT) string { return fmt.Sprintf("%q", c.tparmTokens()) }
 	sh := byName("StoHeat")
-	if sh.Tparm != "40" || sh.MPCM != 50 || sh.Roomname != "LivingRoom" {
-		t.Errorf("StoHeat Tparm=%q MPCM=%v", sh.Tparm, sh.MPCM)
+	if tp(sh) != `["40"]` || sh.MPCM != 50 || sh.Roomname != "LivingRoom" {
+		t.Errorf("StoHeat tparm=%s MPCM=%v", tp(sh), sh.MPCM)
 	}
 
-	// --- -Tinit / -V は同じ Tparm に入る ---
-	if byName("Tank").Tparm != "20" {
-		t.Errorf("Tank.Tparm = %q", byName("Tank").Tparm)
+	// --- -Tinit / -V は C 版の同じ tparm 欄に対応する(-V は終端 "*" 付き) ---
+	if got := tp(byName("Tank")); got != `["20"]` {
+		t.Errorf("Tank tparm = %s", got)
 	}
-	if byName("Tank2").Tparm != "(25 30 35 )" {
-		t.Errorf("Tank2.Tparm = %q", byName("Tank2").Tparm)
+	if got := tp(byName("Tank2")); got != `["(25" "30" "35" ")"]` {
+		t.Errorf("Tank2 tparm = %s", got)
 	}
-	if byName("CWsup").Tparm != "t=Twsup *" {
-		t.Errorf("CWsup.Tparm = %q", byName("CWsup").Tparm)
+	if got := tp(byName("CWsup")); got != `["t=Twsup" "*"]` {
+		t.Errorf("CWsup tparm = %s", got)
 	}
 	ac1 := byName("AC1")
-	if ac1.Tparm != "Qh=2500 Qhmax=5400 *" || ac1.Wetparm != "wet" ||
+	if tp(ac1) != `["Qh=2500" "Qhmax=5400" "*"]` || !ac1.Wetparm ||
 		ac1.Ivparm == nil || *ac1.Ivparm != 90.0 {
-		t.Errorf("AC1 Tparm=%q Wetparm=%q Ivparm=%v", ac1.Tparm, ac1.Wetparm, ac1.Ivparm)
+		t.Errorf("AC1 tparm=%s Wetparm=%v Ivparm=%v", tp(ac1), ac1.Wetparm, ac1.Ivparm)
 	}
 	ac2 := byName("AC2")
 	if ac2.Ivparm == nil || *ac2.Ivparm != 85 {

@@ -206,7 +206,8 @@ func Stheatint(_stheat []*STHEAT, Simc *SIMCONTL, Compnt []*COMPNT, Wd *WDAT, _P
 		}
 
 		var err error
-		stheat.Tsold, err = strconv.ParseFloat(stheat.Cmp.Tparm, 64)
+		// `-Tinit <初期温度>`
+		stheat.Tsold, err = parseTparmFloat(stheat.Cmp.tparmTokens())
 		if err != nil {
 			panic(err)
 		}

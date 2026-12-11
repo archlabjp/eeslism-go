@@ -35,6 +35,12 @@ eepath.go (Data Structures for System Paths and Components)
 */
 package eeslism
 
+import (
+	"errors"
+	"strconv"
+	"strings"
+)
+
 type EqpType string
 
 const (
@@ -120,11 +126,9 @@ const (
 	OMVAV_TYPE = "OMVAV"
 	OAVAV_TYPE = "OAVAV"
 
-	OUTDRAIR_NAME = "_OA"
-	OUTDRAIR_PARM = "t=Ta x=xa *"
+	OUTDRAIR_NAME = "_OA" // パラメータ(C版 OUTDRAIR_PARM "t=Ta x=xa *")は Compodata で COMPNT.Params に直接設定する
 
-	CITYWATER_NAME = "_CW"
-	CITYWATER_PARM = "t=Twsup *"
+	CITYWATER_NAME = "_CW" // パラメータ(C版 CITYWATER_PARM "t=Twsup *")は Compodata で COMPNT.Params に直接設定する
 )
 
 type ControlSWType rune
@@ -185,8 +189,9 @@ type COMPNT struct {
 	Rdpnlname  string        // VWV制御するときの制御対象床暖房（未完成）
 	Idi        []ELIOType    // 入口の識別記号 (len(Idi) == Nin)
 	Ido        []ELIOType    // 出口の識別記号（熱交換器の'C'、'H'や全熱交換器の'E'、'O'など）(len(Ido) == Nout)
-	Tparm      string        // SYSCMPで定義された"-S"や"-V"以降の文字列を収録する
-	Wetparm    string        // 湿りコイルの除湿時出口相対湿度の文字列を収録
+	Params     []string      // SYSCMPの"-S"/"-V"ブロックのトークン列（終端の"*"を含まない）。C版 tparm。読み出しは tparmTokens()
+	TInit      []string      // SYSCMPの"-Tinit"のトークン列。C版 tparm（Params と同じ欄を共有する）。読み出しは tparmTokens()
+	Wetparm    bool          // "-wet" 指定の有無（湿りコイルの出口相対湿度一定モデル）。C版 wetparm == "wet"
 	Omparm     string        // 集熱器が直列接続の場合に流れ方向に記載する
 	Airpathcpy bool          // 空気経路の場合はtrue（湿度経路用にpathをコピーする）
 	Control    ControlSWType
@@ -212,6 +217,48 @@ type COMPNT struct {
 	//	char	*OMfanName ;	// Valvが参照するファン風量
 	MonPlistName string        // VALVで分岐などを流量比率で行う場合の観測対象のPlist名称
 	MPCM         float64       // 電気蓄熱暖房器内臓PCMの容量[m3]
+}
+
+// tparmTokens は C 版 COMPNT.tparm 欄の内容を、入力ファイルに書かれたトークン列として返す。
+//
+// C 版では `-V`/`-S` ブロックと `-Tinit` が同じ tparm 欄を共有し、後から書いた方が残る
+// (DTO では TInit が勝つ。両方書く入力は不正)。各機器の読み取り関数(flindat, rmacdat,
+// rmacddat, Stankint, Stheatinit)はこの欄をトークン単位で読む。
+//
+// `-V`/`-S` ブロック由来の場合は、入力どおり終端の "*" を最後の要素として含める
+// (flindat/rmacdat はこれを読み取り終了記号として扱い、rmacddat は読み取り対象として扱う)。
+// 欄が空(どちらも未指定)なら nil を返す。
+//
+// 返すスライスは COMPNT の保持するスライスと backing array を共有しないので、
+// 呼び出し側が変更してよい。
+func (c *COMPNT) tparmTokens() []string {
+	if c.TInit != nil {
+		return append([]string(nil), c.TInit...)
+	}
+	if c.Params != nil {
+		toks := make([]string, 0, len(c.Params)+1)
+		toks = append(toks, c.Params...)
+		return append(toks, "*")
+	}
+	return nil
+}
+
+// errUnexpectedNewline は改行トークン("\n")を値として読もうとしたときのエラー。
+// tparm 欄を空白連結した文字列から fmt.Sscanf で読んでいた旧実装が返していた
+// エラー("unexpected newline")とメッセージを揃えてある。
+var errUnexpectedNewline = errors.New("unexpected newline")
+
+// parseTparmFloat は tparm 欄全体を1つの数値として読む(C 版 `atof(tparm)` に対応。
+// Stankint の単一温度形式、Stheatinit の初期温度)。
+//
+// トークンが1つのときはそれを strconv.ParseFloat で読む。0 個(未指定)や複数トークンは
+// 数値として解釈できないので、欄を空白連結した文字列を ParseFloat に渡していた旧実装と
+// 同じ *strconv.NumError を返す(エラーメッセージに入力の表記を残すため)。
+func parseTparmFloat(toks []string) (float64, error) {
+	if len(toks) == 1 {
+		return strconv.ParseFloat(toks[0], 64)
+	}
+	return 0, &strconv.NumError{Func: "ParseFloat", Num: strings.Join(toks, " "), Err: strconv.ErrSyntax}
 }
 
 type ELOUT struct {

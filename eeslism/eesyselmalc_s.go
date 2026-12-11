@@ -496,7 +496,7 @@ func Elmalloc(
 				Hcload[hcloadIdx].RHout = *(Compnt.Ivparm)
 			}
 
-			if Compnt.Wetparm == "wet" {
+			if Compnt.Wetparm {
 				Hcload[hcloadIdx].Wet = true // 湿りコイル（吹出相対湿度一定
 			} else {
 				Hcload[hcloadIdx].Wet = false // 吹出相対湿度は成り行き

@@ -258,15 +258,15 @@ func VCFcount(fi *EeTokens) int {
 /* 境界条件・負荷仮想機器の要素機器データとしての入力処理 */
 
 func flindat(Flin *FLIN) {
-	var s string
 	n := 0
 	//Err := fmt.Sprintf(ERRFMT, "(flindat)")
-	ss := Flin.Cmp.Tparm
 
-	for _, err := fmt.Sscanf(ss, "%s", &s); err == nil && !strings.ContainsRune(s, '*'); _, err = fmt.Sscanf(ss, "%s", &s) {
-		ss = ss[len(s):]
-		for len(ss) > 0 && ss[0] == ' ' {
-			ss = ss[1:]
+	// `-V t=<温度> x=<湿度> *` のトークンを順に読む。
+	// "*" を含むトークンで終了する。改行トークン("\n")に当たった場合もそこで読み取りを打ち切る
+	// (旧実装は空白連結した文字列を fmt.Sscanf で読んでおり、改行で失敗して終了していた)。
+	for _, s := range Flin.Cmp.tparmTokens() {
+		if s == "\n" || strings.ContainsRune(s, '*') {
+			break
 		}
 
 		if st := strings.IndexRune(s, '='); st != -1 {

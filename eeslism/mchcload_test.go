@@ -598,19 +598,19 @@ func createEnergyBalanceHCLOAD() *HCLOAD {
 
 func createRMACDataHCLOAD() *HCLOAD {
 	hcload := createBasicHCLOAD()
-	hcload.Cmp.Tparm = "Qc=-5000.0 Qcmax=-6000.0 COPc=3.0 COPh=3.5 Qh=4000.0 Qhmax=5000.0 *"
+	hcload.Cmp.Params = []string{"Qc=-5000.0", "Qcmax=-6000.0", "COPc=3.0", "COPh=3.5", "Qh=4000.0", "Qhmax=5000.0"}
 	return hcload
 }
 
 func createHeatingRMACDataHCLOAD() *HCLOAD {
 	hcload := createBasicHCLOAD()
-	hcload.Cmp.Tparm = "Qh=4000.0 Qhmax=5000.0 COPh=3.5 *"
+	hcload.Cmp.Params = []string{"Qh=4000.0", "Qhmax=5000.0", "COPh=3.5"}
 	return hcload
 }
 
 func createDetailedRMACDataHCLOAD() *HCLOAD {
 	hcload := createBasicHCLOAD()
-	hcload.Cmp.Tparm = "Qc=-5000.0 Qcmax=-6000.0 Qcmin=-2000.0 Ec=1667.0 Ecmax=2000.0 Ecmin=800.0 Gi=1.2 Go=2.0 *"
+	hcload.Cmp.Params = []string{"Qc=-5000.0", "Qcmax=-6000.0", "Qcmin=-2000.0", "Ec=1667.0", "Ecmax=2000.0", "Ecmin=800.0", "Gi=1.2", "Go=2.0"}
 	return hcload
 }
 
@@ -630,7 +630,7 @@ func createPhysicalValidationHCLOAD() *HCLOAD {
 
 func createCOPValidationHCLOAD() *HCLOAD {
 	hcload := createBasicHCLOAD()
-	hcload.Cmp.Tparm = "Qc=-5000.0 COPc=3.0 Qh=4000.0 COPh=3.5 *"
+	hcload.Cmp.Params = []string{"Qc=-5000.0", "COPc=3.0", "Qh=4000.0", "COPh=3.5"}
 	return hcload
 }
 

@@ -385,7 +385,8 @@ Stankint (Storage Tank Initialization)
 および省エネルギー対策の検討を行うための重要な初期設定機能を提供します。
 */
 func Stankint(Stank []*STANK, Simc *SIMCONTL, Compnt []*COMPNT, Wd *WDAT) {
-	var s, ss, Err, E string
+	var ss, Err, E string
+	var toks []string
 	var mrk rune
 	var Tso float64
 
@@ -397,47 +398,58 @@ func Stankint(Stank []*STANK, Simc *SIMCONTL, Compnt []*COMPNT, Wd *WDAT) {
 		stank.DblTa = 20.0
 		stank.DblTw = 20.0
 
-		s = stank.Cmp.Tparm
-		if s != "" {
-			if s[0] == '(' {
-				s = s[1:]
-				// 先頭のスペースをスキップ
-				for len(s) > 0 && s[0] == ' ' {
-					s = s[1:]
+		// `-Tinit <初期水温>` または `-Tinit (<T1> <T2> … <Tn>)`
+		toks = stank.Cmp.tparmTokens()
+		if len(toks) > 0 {
+			if toks[0][0] == '(' {
+				// 括弧形式の層別温度。旧実装(空白連結した文字列を順に読む)と同じく、
+				// 先頭トークンの '(' を除いた上で、値を1つ読むごとに後続の空白と ')' を読み飛ばす。
+				// 読み飛ばしは改行トークン("\n")で止まり、そこで値を読もうとするとエラーになる。
+				pieces := append([]string(nil), toks...)
+				pieces[0] = pieces[0][1:]
+				k := 0
+				if pieces[0] == "" {
+					k = 1
 				}
 				for j := 0; j < stank.Ndiv; j++ {
-					_, err := fmt.Sscanf(s, "%s", &ss)
-					if err != nil {
-						panic(err)
+					if k >= len(pieces) {
+						panic(io.EOF)
+					}
+					if pieces[k] == "\n" {
+						panic(errUnexpectedNewline)
 					}
 
 					// ")"を除去（最後の値に付いている場合）
-					ss = strings.TrimSuffix(ss, ")")
+					ss = strings.TrimSuffix(pieces[k], ")")
 
 					if ss[0] == TANK_EMPTY {
 						stank.DtankF[j] = TANK_EMPTY
 						stank.Tssold[j] = TANK_EMPTMP
 					} else {
+						var err error
 						stank.DtankF[j] = TANK_FULL
 						stank.Tssold[j], err = strconv.ParseFloat(ss, 64)
 						if err != nil {
 							panic(err)
 						}
 					}
-					s = s[len(ss):]
-					// 残りの文字列から先頭のスペースと")"をスキップ
-					for len(s) > 0 && (s[0] == ' ' || s[0] == ')') {
-						s = s[1:]
+
+					// 後続の ")" を読み飛ばす(")" だけのトークンは丸ごと、")30" のような先頭の ")" は剥がす)
+					for k++; k < len(pieces); k++ {
+						pieces[k] = strings.TrimLeft(pieces[k], ")")
+						if pieces[k] != "" {
+							break
+						}
 					}
 				}
 			} else {
-				if s[0] == TANK_EMPTY {
+				if toks[0][0] == TANK_EMPTY {
 					mrk = TANK_EMPTY
 					Tso = TANK_EMPTMP
 				} else {
 					var err error
 					mrk = TANK_FULL
-					Tso, err = strconv.ParseFloat(s, 64)
+					Tso, err = parseTparmFloat(toks)
 					if err != nil {
 						panic(err)
 					}

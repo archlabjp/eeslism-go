@@ -150,8 +150,9 @@ func NewCOMPNT() *COMPNT {
 	C.Hccname = ""
 	C.Idi = nil
 	C.Ido = nil
-	C.Tparm = ""
-	C.Wetparm = ""
+	C.Params = nil
+	C.TInit = nil
+	C.Wetparm = false
 	C.Eqp = nil
 	C.Ivparm = nil
 	C.Elouts = nil

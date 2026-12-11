@@ -160,17 +160,17 @@ type CompntDef struct {
 	// `RMAC`/`RMACD` なら `Qh=` `COPc=` …)、`Flinit` や `Rmacdata` などが
 	// 後段で別途解釈するため、DTO はトークン列のまま持つ。
 	//
-	// 内部フィールド: COMPNT.Tparm
+	// 内部フィールド: COMPNT.Params(トークン列のまま。読み出しは COMPNT.tparmTokens)
 	Params []string `json:"params,omitempty"`
 
 	// TInit は `-Tinit <温度>` または `-Tinit (<温度1> … <温度n>)` の
 	// トークン列(蓄熱槽・電気蓄熱暖房器の初期温度)。
 	// 括弧形式では `(` `)` を含むトークンがそのまま入る。
 	//
-	// `Params` と**同じ内部フィールドを共有する**ので、両方指定した場合は
+	// C 版では `Params` と**同じ tparm 欄を共有する**ので、両方指定した場合は
 	// TInit が勝つ(C 版は記述順で後勝ち。両方書く入力は不正)。
 	//
-	// 内部フィールド: COMPNT.Tparm
+	// 内部フィールド: COMPNT.TInit(トークン列のまま。読み出しは COMPNT.tparmTokens)
 	TInit []string `json:"tinit,omitempty"`
 
 	// HccName は `-hcc <熱交換器名>` VWV 制御の制御対象熱交換器の**名前**。
@@ -185,7 +185,7 @@ type CompntDef struct {
 
 	// Wet は `-wet` 冷却コイルで出口相対湿度一定の仮定で除湿計算を行う。
 	//
-	// 内部フィールド: COMPNT.Wetparm("wet")と COMPNT.Ivparm(既定 90.0[%])
+	// 内部フィールド: COMPNT.Wetparm(true)と COMPNT.Ivparm(既定 90.0[%])
 	Wet bool `json:"wet,omitempty"`
 
 	// WetRHout は `-wet <相対湿度>` の出口相対湿度 [%]。nil なら 90.0。

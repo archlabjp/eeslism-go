@@ -25,7 +25,6 @@ import (
 	"io"
 	"strconv"
 	"strings"
-	"unicode"
 )
 
 /* ------------------------------------------ */
@@ -79,8 +78,6 @@ func rmacdat(Hcld *HCLOAD) {
 		ERRFMT = "%s (rmacdat)"
 		SCHAR  = 256
 	)
-	ss := Hcld.Cmp.Tparm
-
 	Hcld.Qhmax = FNAN
 	Hcld.Qh = FNAN
 	Hcld.COPc = FNAN
@@ -92,16 +89,21 @@ func rmacdat(Hcld *HCLOAD) {
 		return strconv.ParseFloat(value, 64)
 	}
 
-	for {
-		var s string
-		_, err := fmt.Sscanf(ss, "%s", &s)
-		if err != nil || strings.Contains(string(s), "*") {
+	// `-V <キー>=<値> … *` のトークンを順に読み、"*" を含むトークンで終了する。
+	// 改行トークン("\n")は読み飛ばすが、先頭が改行トークンの場合は何も読まない
+	// (旧実装は空白連結した文字列を fmt.Sscanf で読んでおり、先頭の改行でのみ失敗していた)。
+	for i, s := range Hcld.Cmp.tparmTokens() {
+		if s == "\n" {
+			if i == 0 {
+				break
+			}
+			continue
+		}
+		if strings.Contains(s, "*") {
 			break
 		}
 
-		ss = ss[len(s):]
-		ss = strings.TrimLeftFunc(ss, unicode.IsSpace)
-
+		var err error
 		keyValue := strings.SplitN(string(s), "=", 2)
 		if len(keyValue) != 2 {
 			Eprint("<rmacdat>", string(s))
@@ -154,20 +156,21 @@ func rmacdat(Hcld *HCLOAD) {
 func rmacddat(Hcld *HCLOAD) {
 	//Err := fmt.Sprintf(ERRFMT, "(rmacddat)")
 
-	ss := Hcld.Cmp.Tparm
 	Hcld.Qcmax, Hcld.Qc, Hcld.Qcmin = 999.0, 999.0, 999.0
 	Hcld.Ecmax, Hcld.Ec, Hcld.Ecmin, Hcld.Qh, Hcld.Qhmax, Hcld.Qhmin, Hcld.Ehmax, Hcld.Eh, Hcld.Ehmin = FNAN, FNAN, FNAN, FNAN, FNAN, FNAN, FNAN, FNAN, FNAN
 	Hcld.Gi, Hcld.Go = FNAN, FNAN
 
-	for {
-		var s string
-		_, err := fmt.Sscanf(ss, "%s", &s)
-		if err != nil {
-			break
-		}
-		ss = ss[len(s):]
-		for len(ss) > 0 && unicode.IsSpace(rune(ss[0])) {
-			ss = ss[1:]
+	// `-V <キー>=<値> … *` のトークンを順に読む。
+	// rmacdat と異なり "*" で終了せず、終端の "*" 自体も `=` を含まないトークンとして
+	// エラー出力される(C 版 rmacddat は "*" で終了する。Go 版の既存挙動を保持している)。
+	// 改行トークン("\n")は読み飛ばすが、先頭が改行トークンの場合は何も読まない
+	// (旧実装は空白連結した文字列を fmt.Sscanf で読んでおり、先頭の改行でのみ失敗していた)。
+	for i, s := range Hcld.Cmp.tparmTokens() {
+		if s == "\n" {
+			if i == 0 {
+				break
+			}
+			continue
 		}
 
 		if st := strings.IndexByte(s, '='); st != -1 {

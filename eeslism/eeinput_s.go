@@ -577,6 +577,10 @@ Eeinput (Energy Simulation Input Data Processing)
   - **エラーハンドリング**: 各データ読み込みステップでエラーチェックを行い、
     入力データの不備を早期に発見し、シミュレーションの信頼性を確保します。
 
+Go 版は C 版と異なり、全セクションのパース(parseInputDocument: テキスト → InputDocument)を
+先に済ませてから、DTO からのモデル構築(buildModel: InputDocument → Model)を行う2段構成。
+実行条件(TITLE/GDAT/曜日設定)はパース段で Simc に適用する(InputDocument のコメント参照)。
+
 この関数は、建物のエネルギーシミュレーションのデータ準備とモデル構築の全体を統括し、
 シミュレーションの正確性、効率性、および再現性を確保するための重要な役割を果たします。
 */
@@ -589,25 +593,10 @@ func Eeinput(Ipath string, efl_path string, bdata, week, schtba, schnma string, 
 	M := newModel()
 	Exsf := &M.Exsf
 	Rmvls := M.Rmvls
-	Eqcat := M.Eqcat
-	Eqsys := M.Eqsys
-	Schdl := M.Schdl
-	Wd := &M.Wd
 
-	var Twallinit float64
 	var j int
-	dtm := 3600
 	var nday int
 	var Nday int
-	daystartx := 0
-	daystart := 0
-	dayend := 0
-	var Err, File string
-
-	// 出力フラグ (GDAT.PRINT)
-	// 中) 熱負荷要素の出力指定だけ変則的なことに注意
-	wdpri := 0  // 気象データの出力指定
-	pmvpri := 0 // 室内のPMVの出力指定
 
 	Nrmspri := 0 // 表面温度出力指定(室の数)
 	Nqrmpri := 0 // 日射、室内発熱取得出力指定(室の数)
@@ -615,239 +604,14 @@ func Eeinput(Ipath string, efl_path string, bdata, week, schtba, schnma string, 
 	Npcmpri := 0 // PCMの状態値出力フラグ(壁体の数)
 	Nshdpri := 0 // 日よけの影面積出力 (壁体の数)
 
-	var dfwl DFWL
+	// 全セクションのパース(実行条件 TITLE/GDAT/WEEK はここで Simc に適用する)
+	doc := parseInputDocument(efl_path, bdata, week, schtba, schnma, Simc, key, &M.Wd)
 
-	/*-------higuchi 070918---------start*/
-	//RRMP *rp;
-	//MADO *wp;
-	//sunblk *sb;
-	//sb = bp.SBLK;
-	//rp = bp.RMP;
-	//wp = rp.WD;
-	/*-------higuchi------------end*/
-
-	Err = fmt.Sprintf(ERRFMT, "(Eeinput)")
-
-	var err error
-
-	// -------------------------------------------------------
-	// 曜日設定ファイルの読み取り
-	// -------------------------------------------------------
-	var fi_dayweek []byte
-	if fi_dayweek, err = ioutil.ReadFile(filepath.Join(efl_path, "dayweek.efl")); err != nil {
-		Eprint(Simc.Ferr, "<Eeinput>", "dayweek.efl")
-		os.Exit(EXIT_DAYWEK)
-	}
-	Dayweek(string(fi_dayweek), week, Simc.Daywk, key, Simc.Ferr)
-
-	if Simc.Debug {
-		dprdayweek(Simc.Daywk)
-	}
-
-	// -------------------------------------------------------
-	// スケジュ－ル表の読み取り
-	// -------------------------------------------------------
-	Schtable(schtba, Schdl)
-	Schname(Schdl)
-
-	// -------------------------------------------------------
-	//  季節、曜日によるスケジュ－ル表の組み合わせの読み取り
-	// -------------------------------------------------------
-	Schdata(schnma, "schnm", Simc.Daywk, Schdl)
-
-	// 入力を正規化することで後処理を簡単にする
-	tokens := NewEeTokens(bdata)
-
-	for !tokens.IsEnd() {
-		s := tokens.GetToken()
-		if s == "\n" || s == ";" {
-			continue
-		}
-		fmt.Printf("=== %s\n", s)
-		if s == "*" {
-			continue
-		}
-
-		switch s {
-		case "TITLE":
-			line := tokens.GetLogicalLine()
-			// セミコロンを除去（C版と同じ動作）
-			if len(line) > 0 && line[len(line)-1] == ";" {
-				line = line[:len(line)-1]
-			}
-			Simc.Title = strings.Join(line, " ")
-			fmt.Printf("%s\n", Simc.Title)
-		case "GDAT":
-			section := tokens.GetSection()
-			Wd.RNtype = 'C'
-			Wd.Intgtsupw = 'N'
-			Simc.Perio = false // 周期定常計算フラグを false に初期化
-			g := Gdata(Simc, section, &Simc.Daytm, Wd)
-			daystartx, daystart, dayend = g.Dayxs, g.Days, g.Daye
-			Twallinit = g.Tini
-			wdpri, pmvpri = g.Wdpri, g.Pmvpri // g.Revpri (*rev) は C版同様どこからも参照されない
-
-			// 気象データファイル名からファイル種別を判定
-			if Simc.Wfname == "" {
-				Simc.Wdtype = 'E'
-			} else {
-				Simc.Wdtype = 'H'
-			}
-
-			// 初期温度 (15[deg])
-			Rmvls.Twallinit = Twallinit
-
-			// 計算時間間隔 [s](Gdata が Simc.DTm に設定済み)
-			dtm = Simc.DTm
-
-			Simc.Unit = "t_C x_kg/kg r_% q_W e_W"
-			Simc.Unitdy = "Q_kWh E_kWh"
-
-			fmt.Printf("== File  Output=%s\n", Simc.Ofname)
-		// case "SCHTB":
-		// 	// SCHDBデータセットの読み取り
-		// 	//Schtable(schtba, Schdl)
-		// 	Schname(Schdl)
-		// case "SCHNM":
-		// 	// SCHNMデータセットの読み取り
-		// 	Schdata(schnma, s, Simc.Daywk, Schdl)
-		case "EXSRF":
-			// EXSRFデータセットの読み取り
-			section := tokens.GetSection()
-			Exsfdata(section, s, Exsf, Schdl, Simc)
-
-		case "SUNBRK":
-			// 日よけの読み込み
-			section := tokens.GetSection()
-			Snbkdata(section, s, &Rmvls.Snbk, Simc.Ferr)
-
-		case "PCM":
-			section := tokens.GetSection()
-			PCMdata(section, Ipath, &Rmvls.PCM, &Rmvls.Pcmiterate, Simc.Ferr)
-
-		case "WALL":
-			if Simc.Fbmlist == "" {
-				File = "wbmlist.efl"
-			} else {
-				File = Simc.Fbmlist
-			}
-
-			var fullpath string
-			if filepath.IsAbs(File) {
-				fullpath = File
-			} else {
-				fullpath = filepath.Join(efl_path, File)
-			}
-
-			var fbmContent []byte
-			if fbmContent, err = ioutil.ReadFile(fullpath); err != nil {
-				Eprint(Simc.Ferr, "<Eeinput>", "wbmlist.efl")
-				os.Exit(EXIT_WBMLST)
-			}
-			/*******************/
-
-			section := tokens.GetSection()
-			Walldata(section, string(fbmContent), &Rmvls.Wall, &dfwl, Rmvls.PCM, Simc.Ferr)
-
-		case "WINDOW":
-			section := tokens.GetSection()
-			Windowdata(section, &Rmvls.Window, Simc.Ferr)
-
-		case "ROOM":
-			Roomdata(tokens, Exsf.Exs, &dfwl, Rmvls, Schdl, Simc)
-			Balloc(Rmvls.Sd, Rmvls.Wall, &Rmvls.Mw)
-
-		case "RAICH", "VENT":
-			section := tokens.GetSection()
-			Ventdata(section, Schdl, Rmvls.Room, Simc)
-
-		case "RESI":
-			section := tokens.GetSection()
-			Residata(section, Schdl, Rmvls.Room, &pmvpri, Simc)
-
-		case "APPL":
-			section := tokens.GetSection()
-			Appldata(section, Schdl, Rmvls.Room, Simc)
-
-		case "VCFILE":
-			section := tokens.GetSection()
-			Vcfdata(section, Simc)
-
-		case "EQPCAT":
-			section := tokens.GetSection()
-			Eqcadata(Simc, section, Eqcat, efl_path)
-
-		case "SYSCMP": // 接続用のノードを設定している
-			/*****Flwindata(Flwin, Nflwin,  Wd);********/
-			section := tokens.GetSection()
-			Compodata(section, Rmvls, Eqcat, &M.Compnt, Eqsys, Simc.Ferr)
-			Elmalloc(M.Compnt, Eqcat, Eqsys, &M.Elout, &M.Elin, Simc.Ferr)
-
-		case "SYSPTH": // 接続パスの設定をしている
-			section := tokens.GetSection()
-			Pathdata(section, Simc, Wd, M.Compnt, Schdl, &M.Mpath, &M.Plist, &M.Pelm, Eqsys, &M.Elout, &M.Elin)
-			Roomelm(Rmvls.Room, Rmvls.Rdpnl)
-
-			// 変数の割り当て
-			Hclelm(Eqsys.Hcload)
-			Thexelm(Eqsys.Thex)
-			Desielm(Eqsys.Desi)
-			Evacelm(Eqsys.Evac)
-
-			Qmeaselm(Eqsys.Qmeas)
-
-		case "CONTL":
-			section := tokens.GetSection()
-			Contrldata(section, &M.Contl, &M.Ctlif, &M.Ctlst, Simc, M.Compnt, M.Mpath, Wd, Exsf, Schdl)
-
-		/*--------------higuchi add-------------------start*/
-
-		// 20170503 higuchi add
-		case "DIVID":
-			section := tokens.GetSection()
-			dividdata(section, &M.Monten, &M.DE)
-
-		/*--対象建物データ読み込み--*/
-		case "COORDNT":
-			// メモリの確保
-			M.BDP = make([]*BBDP, 0)
-
-			for {
-				section := tokens.GetSection()
-				if section.PeekToken() == "*" {
-					break
-				}
-				bdpdata(section, &M.BDP, Exsf)
-				tokens.SkipToEndOfLine()
-			}
-
-		/*--障害物データ読み込み--*/
-		case "OBS":
-			section := tokens.GetSection()
-			obsdata(section, &M.Obs)
-
-		/*--樹木データ読み込み--*/
-		case "TREE":
-			section := tokens.GetSection()
-			treedata(section, &M.Tree)
-
-		/*--多角形障害物直接入力分の読み込み--*/
-		case "POLYGON":
-			section := tokens.GetSection()
-			polydata(section, &M.Poly)
-
-		/*--落葉スケジュール読み込み--*/
-		case "SHDSCHTB":
-			section := tokens.GetSection()
-			buildShdschtb(parseShdschtb(section), &M.Shadtb)
-
-		/*----------higuchi add-----------------end-*/
-
-		default:
-			Err = Err + "  " + s
-			Eprint(Simc.Ferr, "<Eeinput>", Err)
-		}
-	}
+	// DTO からのモデル構築
+	b := buildModel(doc, Ipath, Simc, M)
+	dtm := b.dtm
+	daystartx, daystart, dayend := b.daystartx, b.daystart, b.dayend
+	wdpri, pmvpri := b.wdpri, b.pmvpri
 
 	/*--------------higuchi 070918-------------------start-*/
 	if len(M.BDP) != 0 {
@@ -1018,6 +782,355 @@ func Eeinput(Ipath string, efl_path string, bdata, week, schtba, schnma string, 
 	fmt.Printf("CONTL: %d\n", len(M.Contl))
 
 	return M, Flout
+}
+
+/*
+parseInputDocument は Eeinput の前段で、入力ファイルの全セクションを DTO にする
+(Go 独自の関数。C 版 eeinput_s.c は Eeinput の1つのループでパースと構築を交互に行う)。
+
+モデルには触らない。ただし実行条件(TITLE, GDAT, 曜日設定)は読んだ時点で Simc に
+適用する。GDAT は気象データの種別フラグ(Wd.RNtype/Intgtsupw)も設定するので Wd を受け取る。
+GDAT を読んだ時点で適用するのは、GDAT が開くログファイル(Simc.Ferr)と Simc.Debug が
+後続セクションのパース時の診断出力に効くため(InputDocument のコメント参照)。
+
+標準出力の通常メッセージ(`=== <セクション名>`、題目、`<<Gdata>>`、`== File  Output=`)は
+すべてこの段で出すので、C 版(旧 Go 版)と出力順は変わらない。構築段の警告メッセージは
+全セクションの `=== ...` の後にまとめて出る(エラー・警告メッセージの順序は C 版に
+合わせない方針)。
+*/
+func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Simc *SIMCONTL, key int, Wd *WDAT) *InputDocument {
+	doc := new(InputDocument)
+
+	var File string
+	var err error
+
+	Err := fmt.Sprintf(ERRFMT, "(Eeinput)")
+
+	// -------------------------------------------------------
+	// 曜日設定ファイルの読み取り(曜日は実行条件なので Simc.Daywk に直ちに適用する)
+	// -------------------------------------------------------
+	var fi_dayweek []byte
+	if fi_dayweek, err = ioutil.ReadFile(filepath.Join(efl_path, "dayweek.efl")); err != nil {
+		Eprint(Simc.Ferr, "<Eeinput>", "dayweek.efl")
+		os.Exit(EXIT_DAYWEK)
+	}
+	Dayweek(string(fi_dayweek), week, Simc.Daywk, key, Simc.Ferr)
+
+	if Simc.Debug {
+		dprdayweek(Simc.Daywk)
+	}
+
+	// -------------------------------------------------------
+	// スケジュ－ル表、季節・曜日によるスケジュ－ル表の組み合わせの読み取り
+	// -------------------------------------------------------
+	doc.Schtb = parseSchtb(NewEeTokens(schtba))
+	doc.Schnm = parseSchnm(NewEeTokens(schnma))
+
+	// 入力を正規化することで後処理を簡単にする
+	tokens := NewEeTokens(bdata)
+
+	for !tokens.IsEnd() {
+		s := tokens.GetToken()
+		if s == "\n" || s == ";" {
+			continue
+		}
+		fmt.Printf("=== %s\n", s)
+		if s == "*" {
+			continue
+		}
+
+		sec := InputSection{Name: s}
+
+		switch s {
+		case "TITLE":
+			line := tokens.GetLogicalLine()
+			// セミコロンを除去（C版と同じ動作）
+			if len(line) > 0 && line[len(line)-1] == ";" {
+				line = line[:len(line)-1]
+			}
+			Simc.Title = strings.Join(line, " ")
+			fmt.Printf("%s\n", Simc.Title)
+			sec.Title = Simc.Title
+		case "GDAT":
+			section := tokens.GetSection()
+			Wd.RNtype = 'C'
+			Wd.Intgtsupw = 'N'
+			Simc.Perio = false // 周期定常計算フラグを false に初期化
+			sec.Gdat = parseGdat(section, Simc.Ferr)
+			sec.gdatApplied = buildGdat(sec.Gdat, Simc, &Simc.Daytm, Wd)
+
+			// 気象データファイル名からファイル種別を判定
+			if Simc.Wfname == "" {
+				Simc.Wdtype = 'E'
+			} else {
+				Simc.Wdtype = 'H'
+			}
+
+			Simc.Unit = "t_C x_kg/kg r_% q_W e_W"
+			Simc.Unitdy = "Q_kWh E_kWh"
+
+			fmt.Printf("== File  Output=%s\n", Simc.Ofname)
+		case "EXSRF":
+			sec.Exsrf = parseExsrf(tokens.GetSection(), Simc.Ferr)
+
+		case "SUNBRK":
+			sec.Sunbrk = parseSunbrk(tokens.GetSection())
+
+		case "PCM":
+			sec.PCM = parsePCM(tokens.GetSection(), Simc.Ferr)
+
+		case "WALL":
+			if Simc.Fbmlist == "" {
+				File = "wbmlist.efl"
+			} else {
+				File = Simc.Fbmlist
+			}
+
+			var fullpath string
+			if filepath.IsAbs(File) {
+				fullpath = File
+			} else {
+				fullpath = filepath.Join(efl_path, File)
+			}
+
+			var fbmContent []byte
+			if fbmContent, err = ioutil.ReadFile(fullpath); err != nil {
+				Eprint(Simc.Ferr, "<Eeinput>", "wbmlist.efl")
+				os.Exit(EXIT_WBMLST)
+			}
+
+			section := tokens.GetSection()
+			sec.Wall = parseWall(section, Simc.Ferr)
+			sec.WallCatalog = parseWbmlist(string(fbmContent), Simc.Ferr)
+
+		case "WINDOW":
+			sec.Window = parseWindow(tokens.GetSection(), Simc.Ferr)
+
+		case "ROOM":
+			// ROOM は室が行頭 `*` で閉じる2階層構造なので、セクションを切り出さず
+			// 本体のトークン列から直接読む
+			sec.Room = parseRoom(tokens, Simc.Debug, Simc.Ferr)
+
+		case "RAICH", "VENT":
+			sec.Vent = parseVent(tokens.GetSection(), Simc.Ferr)
+
+		case "RESI":
+			sec.Resi = parseResi(tokens.GetSection(), Simc.Ferr)
+
+		case "APPL":
+			sec.Appl = parseAppl(tokens.GetSection(), Simc.Ferr)
+
+		case "VCFILE":
+			sec.Vcfile = parseVcfile(tokens.GetSection(), Simc.Ferr)
+
+		case "EQPCAT":
+			// 圧縮機特性リストを reflist.efl から、
+			// ポンプ・ファンの部分負荷特性の近似式係数を pumpfanlst.efl から読み取る。
+			sec.Eqcat = parseEqcat(tokens.GetSection(), Simc.Ferr)
+			sec.RefCompressors = Refcmpdat(efl_path, Simc.Ferr)
+			sec.PumpFanCurves = PFcmpdata(efl_path, Simc.Ferr)
+
+		case "SYSCMP":
+			sec.Compnt = parseCompo(tokens.GetSection(), Simc.Ferr)
+
+		case "SYSPTH":
+			sec.Path = parsePath(tokens.GetSection(), Simc.Ferr)
+
+		case "CONTL":
+			sec.Contl = parseContl(tokens.GetSection(), Simc.Ferr)
+
+		/*--------------higuchi add-------------------start*/
+
+		// 20170503 higuchi add
+		case "DIVID":
+			sec.Divid = parseDivid(tokens.GetSection())
+
+		/*--対象建物データ読み込み--*/
+		case "COORDNT":
+			for {
+				section := tokens.GetSection()
+				if section.PeekToken() == "*" {
+					break
+				}
+				sec.Coordnt = append(sec.Coordnt, parseCoordnt(section))
+				tokens.SkipToEndOfLine()
+			}
+
+		/*--障害物データ読み込み--*/
+		case "OBS":
+			sec.Obs = parseObs(tokens.GetSection())
+
+		/*--樹木データ読み込み--*/
+		case "TREE":
+			sec.Tree = parseTree(tokens.GetSection())
+
+		/*--多角形障害物直接入力分の読み込み--*/
+		case "POLYGON":
+			sec.Polygon = parsePolygon(tokens.GetSection())
+
+		/*--落葉スケジュール読み込み--*/
+		case "SHDSCHTB":
+			sec.Shdschtb = parseShdschtb(tokens.GetSection())
+
+		/*----------higuchi add-----------------end-*/
+
+		default:
+			Err = Err + "  " + s
+			Eprint(Simc.Ferr, "<Eeinput>", Err)
+			continue
+		}
+
+		doc.Sections = append(doc.Sections, sec)
+	}
+
+	return doc
+}
+
+// buildModelResult は buildModel が Eeinput の後段(計算期間・出力ファイルの設定)に返す値。
+type buildModelResult struct {
+	dtm                         int // 計算時間間隔 [s]
+	daystartx, daystart, dayend int // 助走計算開始日・本計算開始日・終了日(通日)
+	wdpri                       int // 気象データの出力指定
+	pmvpri                      int // 室内のPMVの出力指定
+}
+
+/*
+buildModel は Eeinput の後段で、InputDocument から Model を構築する
+(Go 独自の関数。各セクションの buildXxx と、セクションをまたぐ結線
+Balloc/Elmalloc/Roomelm/Hclelm 等を、C 版 eeinput_s.c と同じく入力に現れた順に呼ぶ)。
+*/
+func buildModel(doc *InputDocument, Ipath string, Simc *SIMCONTL, M *Model) buildModelResult {
+	Exsf := &M.Exsf
+	Rmvls := M.Rmvls
+	Eqcat := M.Eqcat
+	Eqsys := M.Eqsys
+	Schdl := M.Schdl
+	Wd := &M.Wd
+
+	// 出力フラグ (GDAT.PRINT)
+	// 中) 熱負荷要素の出力指定だけ変則的なことに注意
+	r := buildModelResult{dtm: 3600}
+
+	var dfwl DFWL
+
+	// -------------------------------------------------------
+	// スケジュ－ル表の構築
+	// -------------------------------------------------------
+	buildSchtb(doc.Schtb, Schdl)
+	Schname(Schdl)
+
+	// -------------------------------------------------------
+	//  季節、曜日によるスケジュ－ル表の組み合わせの構築
+	// -------------------------------------------------------
+	buildSchnm(doc.Schnm, Simc.Daywk, Schdl)
+
+	for i := range doc.Sections {
+		sec := &doc.Sections[i]
+
+		switch sec.Name {
+		case "TITLE":
+			// パース段で Simc.Title に適用済み
+
+		case "GDAT":
+			// Simc への適用はパース段で済んでいる。ここでは C 版と同じ位置で
+			// 室の初期温度と出力指定を反映する(RESI が pmvpri を書き換えるため順序が要る)。
+			g := sec.gdatApplied
+			r.daystartx, r.daystart, r.dayend = g.Dayxs, g.Days, g.Daye
+			r.wdpri, r.pmvpri = g.Wdpri, g.Pmvpri // g.Revpri (*rev) は C版同様どこからも参照されない
+
+			// 初期温度 (15[deg])
+			Rmvls.Twallinit = g.Tini
+
+			// 計算時間間隔 [s](Gdata が Simc.DTm に設定済み)
+			r.dtm = Simc.DTm
+
+		case "EXSRF":
+			buildExsrf(sec.Exsrf, Exsf, Schdl, Simc)
+
+		case "SUNBRK":
+			buildSunbrk(sec.Sunbrk, &Rmvls.Snbk, Simc.Ferr)
+
+		case "PCM":
+			buildPCM(sec.PCM, pcmTableDir(filepath.Dir(Ipath)), &Rmvls.PCM, &Rmvls.Pcmiterate)
+
+		case "WALL":
+			buildWall(sec.Wall, sec.WallCatalog, &Rmvls.Wall, &dfwl, Rmvls.PCM, Simc.Ferr)
+
+		case "WINDOW":
+			buildWindow(sec.Window, &Rmvls.Window, Simc.Ferr)
+
+		case "ROOM":
+			buildRoom(sec.Room, Exsf.Exs, &dfwl, Rmvls, Schdl, Simc)
+			Balloc(Rmvls.Sd, Rmvls.Wall, &Rmvls.Mw)
+
+		case "RAICH", "VENT":
+			buildVent(sec.Vent, Schdl, Rmvls.Room, Simc)
+
+		case "RESI":
+			buildResi(sec.Resi, Schdl, Rmvls.Room, &r.pmvpri, Simc)
+
+		case "APPL":
+			buildAppl(sec.Appl, Schdl, Rmvls.Room, Simc)
+
+		case "VCFILE":
+			buildVcfile(sec.Vcfile, vcfileCwd{}, Simc)
+
+		case "EQPCAT":
+			buildEqcat(sec.Eqcat, sec.RefCompressors, sec.PumpFanCurves, Eqcat)
+
+		case "SYSCMP": // 接続用のノードを設定している
+			buildCompo(sec.Compnt, Rmvls, Eqcat, &M.Compnt, Eqsys, Simc.Ferr)
+			Elmalloc(M.Compnt, Eqcat, Eqsys, &M.Elout, &M.Elin, Simc.Ferr)
+
+		case "SYSPTH": // 接続パスの設定をしている
+			buildPath(sec.Path, Simc, Wd, M.Compnt, Schdl, &M.Mpath, &M.Plist, &M.Pelm, Eqsys, &M.Elout, &M.Elin)
+			Roomelm(Rmvls.Room, Rmvls.Rdpnl)
+
+			// 変数の割り当て
+			Hclelm(Eqsys.Hcload)
+			Thexelm(Eqsys.Thex)
+			Desielm(Eqsys.Desi)
+			Evacelm(Eqsys.Evac)
+
+			Qmeaselm(Eqsys.Qmeas)
+
+		case "CONTL":
+			buildContl(sec.Contl, &M.Contl, &M.Ctlif, &M.Ctlst, Simc, M.Compnt, M.Mpath, Wd, Exsf, Schdl)
+
+		/*--------------higuchi add-------------------start*/
+
+		// 20170503 higuchi add
+		case "DIVID":
+			buildDivid(sec.Divid, &M.Monten, &M.DE)
+
+		/*--対象建物データ--*/
+		case "COORDNT":
+			M.BDP = make([]*BBDP, 0)
+			for _, in := range sec.Coordnt {
+				buildCoordnt(in, &M.BDP, Exsf)
+			}
+
+		/*--障害物データ--*/
+		case "OBS":
+			buildObs(sec.Obs, &M.Obs)
+
+		/*--樹木データ--*/
+		case "TREE":
+			buildTree(sec.Tree, &M.Tree)
+
+		/*--多角形障害物直接入力分--*/
+		case "POLYGON":
+			buildPolygon(sec.Polygon, &M.Poly)
+
+		/*--落葉スケジュール--*/
+		case "SHDSCHTB":
+			buildShdschtb(sec.Shdschtb, &M.Shadtb)
+
+			/*----------higuchi add-----------------end-*/
+		}
+	}
+
+	return r
 }
 
 /*

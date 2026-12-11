@@ -355,6 +355,7 @@ Go 版は警告を出す。Go 版の方が安全なので追随しない)。
 | 7-1. GDAT → `RunOptions` / VCFILE | 完了(`dto_gdat.go`/`dto_vcfile.go`) |
 | 7-2. SCHTB/SCHNM/WEEK | 完了(`dto_sched.go` + `eschdata.go`/`sched.go`) |
 | 7-3. 日影・幾何(DIVID/COORDNT/OBS/TREE/POLYGON/SHDSCHTB) | 完了(`dto_shadow.go` + `DATAIN.go`) |
+| `Model` 型・`Eeinput` の2段化 | 完了(`Model` = `eeinput_s.go`、`InputDocument` = `dto_document.go`。`parseInputDocument` → `buildModel`。GDAT/TITLE/WEEK はパース段で `Simc` に即時適用) |
 | `Run(model, opts)` 入口 | 未 |
 | `os.Exit`/`panic` のエラー化 | 未 |
 | 結果 DTO / フック | 未 |

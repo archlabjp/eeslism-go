@@ -129,8 +129,6 @@ func buildBoiCat(d *BoiCatDef) *BOICA {
 		// C 版はカタログ名トークンを読んだ時点で既定値を入れる
 		c.name = d.Name
 		c.unlimcap = 'n'
-		c.ene = ' '
-		c.plf = ' '
 		c.Qo = nil
 		c.eff = 1.0
 		c.Ph = FNAN
@@ -140,12 +138,7 @@ func buildBoiCat(d *BoiCatDef) *BOICA {
 	if d.UnlimitedCapacity {
 		c.unlimcap = 'y'
 	}
-	if d.PartLoad != "" {
-		c.plf = rune(d.PartLoad[0])
-	}
-	if d.Energy != "" {
-		c.ene = rune(d.Energy[0])
-	}
+	// d.PartLoad(部分負荷特性)と d.Energy(使用燃料)は C版でも使われない
 	switch d.BelowMin {
 	case "ON":
 		c.belowmin = ON_SW

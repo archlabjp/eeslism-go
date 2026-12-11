@@ -194,9 +194,8 @@ func buildExsrf(in *ExsrfInput, Exsf *EXSFS, Schdl *SCHDL, Simc *SIMCONTL) {
 		// 外表面データの初期化
 		ex := new(EXSF)
 		Exsfinit(ex)
-		ex.Name = sf.Name         // 外表面名
-		ex.Alotype = Exsf.Alotype // 外表面総合伝達率の設定方法=デフォルト値
-		ex.Alo = Exsf.Alosch      // 外表面総合伝達率=デフォルト値
+		ex.Name = sf.Name    // 外表面名
+		ex.Alo = Exsf.Alosch // 外表面総合伝達率=デフォルト値
 
 		// 特殊名 Hor, EarthSf への対応
 		if sf.Name == "Hor" {
@@ -235,14 +234,11 @@ func buildExsrf(in *ExsrfInput, Exsf *EXSFS, Schdl *SCHDL, Simc *SIMCONTL) {
 		// *** 外表面熱伝達率 alo ***
 		switch sf.Alo.Kind {
 		case AloSpecCalc:
-			// 風速から計算
-			ex.Alotype = Alotype_V
+			// 風速から計算(C版も面ごとの alotype は記録するだけで読まない)
 		case AloSpecValue:
-			ex.Alotype = Alotype_Schedule
 			ex.Alo = CreateConstantValuePointer(sf.Alo.Value)
 		case AloSpecName:
 			// スケジュール
-			ex.Alotype = Alotype_Schedule
 			if p := schdlValPtr(Schdl, sf.Alo.Name, Simc.Ferr); p != nil {
 				ex.Alo = p
 			} else {

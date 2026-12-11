@@ -917,7 +917,6 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 					Sd.Eo = w.Eo
 					Sd.Ei = w.Ei
 					Sd.as = w.as
-					Sd.fn = -1
 					Sd.Rwall = w.Rwall
 					Sd.CAPwall = w.CAPwall
 					Sd.PCMflg = w.PCMflg
@@ -1164,7 +1163,6 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 				Rp := new(RPANEL)
 				Rp.pnl = nil
 				Rp.sd = nil
-				Rp.elinpnl = 0
 
 				room.rmpnl[sk] = Rp
 			}
@@ -1244,7 +1242,6 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 						rsd.rpnl = rdpnl // 表面から放射パネルへの参照を設定
 
 						rdpnl.elinpnl[0] = 1 + 1 + rdpnl.Ntrm[0]
-						rmpnl.elinpnl = rdpnl.elinpnl[0]
 						rmpnlIdx++
 						room.Nisidermpnl++
 
@@ -1290,7 +1287,6 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 							rmpnl := room.rmpnl[rmpnlIdx]
 							rmpnl.pnl = rsd.rpnl
 							rmpnl.sd = rsd
-							rmpnl.elinpnl = rsd.rpnl.elinpnl[1]
 							rmpnlIdx++
 						}
 					}
@@ -1399,13 +1395,10 @@ func Balloc(Sd []*RMSRF, Wall []*WALL, Mwall *[]*MWALL) {
 		for n := 0; n < mw; n++ {
 			(*Mwall)[n] = &MWALL{
 				sd:   nil,
-				nxsd: nil,
 				wall: nil,
 				ns:   0,
 				rm:   0,
-				n:    0,
 				nxrm: 0,
-				nxn:  0,
 				M:    0,
 				mp:   0,
 				UX:   nil,
@@ -1449,12 +1442,9 @@ func Balloc(Sd []*RMSRF, Wall []*WALL, Mwall *[]*MWALL) {
 			}
 
 			mwl.sd = ssd
-			mwl.nxsd = ssd.nxsd
 			mwl.ns = n
 			mwl.rm = ssd.rm
-			mwl.n = ssd.n
 			mwl.nxrm = ssd.nxrm
-			mwl.nxn = ssd.nxn
 			mwl.M = W.M
 			mwl.mp = W.mp
 
@@ -1502,8 +1492,6 @@ func Balloc(Sd []*RMSRF, Wall []*WALL, Mwall *[]*MWALL) {
 					TempPCMave:   0.0,
 					OldCapmL:     0.0,
 					OldCapmR:     0.0,
-					OldLamdaL:    0.0,
-					OldLamdaR:    0.0,
 					TempPCMNodeL: 0.0,
 					TempPCMNodeR: 0.0,
 				}
@@ -1748,7 +1736,6 @@ func Rmsrfinit() *RMSRF {
 		nxrm: -1,
 		nxn:  -1,
 		wd:   -1,
-		fn:   -1,
 		sb:   -1,
 	}
 	S.rmsrfState = rmsrfState{

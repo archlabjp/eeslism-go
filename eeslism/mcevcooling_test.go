@@ -664,9 +664,6 @@ func createEnergyTestEVAC() *EVAC {
 	evac.Xweti = 0.020  // Wet side inlet humidity
 	evac.Tweto = 32.0   // Wet side outlet temperature
 	evac.Xweto = 0.015  // Wet side outlet humidity
-	// Set flow rates
-	evac.Gdry = 0.5
-	evac.Gwet = 0.5
 	return evac
 }
 
@@ -707,8 +704,6 @@ func createTemperatureValidationEVAC() *EVAC {
 	// Set up realistic temperature conditions for evaporative cooling
 	evac.Tdryi = 40.0   // Hot dry side inlet air
 	evac.Tdryo = 28.0   // Cooled dry side outlet air
-	evac.Gdry = 0.5
-	evac.Gwet = 0.5
 	return evac
 }
 
@@ -718,17 +713,12 @@ func createHumidityValidationEVAC() *EVAC {
 	// Set up realistic humidity conditions
 	evac.Xdryi = 0.005  // Dry side inlet air
 	evac.Xdryo = 0.012  // Dry side outlet air (humidified)
-	evac.Gdry = 0.5
-	evac.Gwet = 0.5
 	return evac
 }
 
 func createEffectivenessValidationEVAC() *EVAC {
 	evac := createBasicEVAC()
 	Evacint([]*EVAC{evac}, os.Stderr)
-	// Set up for effectiveness validation
-	evac.Gdry = 0.5
-	evac.Gwet = 0.5
 	return evac
 }
 
@@ -738,8 +728,6 @@ func createCoolingEffectivenessTestEVAC() *EVAC {
 	// Set up for cooling effectiveness testing
 	evac.Tdryi = 38.0   // Hot dry side inlet
 	evac.Tdryo = 26.0   // Cooled dry side outlet
-	evac.Gdry = 0.5
-	evac.Gwet = 0.5
 	return evac
 }
 
@@ -749,7 +737,5 @@ func createWaterConsumptionEVAC() *EVAC {
 	// Set up for water consumption calculation
 	evac.Xdryi = 0.006  // Dry side inlet air
 	evac.Xdryo = 0.014  // Dry side outlet air (humidified)
-	evac.Gdry = 0.5
-	evac.Gwet = 0.5
 	return evac
 }

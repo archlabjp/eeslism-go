@@ -10,7 +10,6 @@ func TestSCHNM(t *testing.T) {
 	t.Run("SCH creation - Value schedule", func(t *testing.T) {
 		sch := &SCH{
 			name: "TempSchedule",
-			Type: 'v', // 設定値スケジュール
 		}
 		
 		// 年間365日のスケジュール設定（インデックス0は使用しない）
@@ -26,9 +25,6 @@ func TestSCHNM(t *testing.T) {
 		
 		if sch.name != "TempSchedule" {
 			t.Errorf("Expected name 'TempSchedule', got %s", sch.name)
-		}
-		if sch.Type != 'v' {
-			t.Errorf("Expected Type='v', got %c", sch.Type)
 		}
 		
 		// 夏期の確認
@@ -53,7 +49,6 @@ func TestSCHNM(t *testing.T) {
 	t.Run("SCH creation - Switch schedule", func(t *testing.T) {
 		sch := &SCH{
 			name: "HVACSwitch",
-			Type: 's', // 切替スケジュール
 		}
 		
 		// 年間のON/OFF切替スケジュール
@@ -69,9 +64,6 @@ func TestSCHNM(t *testing.T) {
 		
 		if sch.name != "HVACSwitch" {
 			t.Errorf("Expected name 'HVACSwitch', got %s", sch.name)
-		}
-		if sch.Type != 's' {
-			t.Errorf("Expected Type='s', got %c", sch.Type)
 		}
 		
 		// 冷房期の確認

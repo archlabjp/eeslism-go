@@ -361,13 +361,11 @@ func Entry(InFile string, efl_path string) error {
 			FFACTOR_LP(Simc, monten, lp, mp)
 		}
 
-		// 各MP面に方位、日射吸収率等を壁体情報から取得
+		// 各MP面に方位、放射率を壁体情報から取得
 		for _, _mp := range mp {
 			for j := range Rmvls.Sd {
 				if Rmvls.Sd[j].Sname == _mp.opname {
 					_mp.exs = Rmvls.Sd[j].exs
-					_mp.as = Rmvls.Sd[j].as
-					_mp.alo = Rmvls.Sd[j].alo
 					_mp.Eo = Rmvls.Sd[j].Eo
 					break
 				}
@@ -719,9 +717,7 @@ func Entry(InFile string, efl_path string) error {
 							if Rmvls.Sd[i].Sname == mp[j].opname {
 								Rmvls.Sd[i].Fsdw = mp[j].sum
 								//fmt.Printf("Sd->Fswd=%f\n", Rmvls.Sd[i].Fsdw)
-								Rmvls.Sd[i].Idre = mp[j].Idre
 								Rmvls.Sd[i].Idf = mp[j].Idf
-								Rmvls.Sd[i].Iw = mp[j].Iw
 								Rmvls.Sd[i].rn = mp[j].Reff
 								//fmt.Printf("Sd->ali=%f\n", Rmvls.Sd[i].ali)
 								break
@@ -1237,7 +1233,7 @@ func NewP_MENN() *P_MENN {
 	pm.grpx, pm.faia, pm.faig, pm.grpfaia, pm.sum, pm.ref, pm.refg, pm.wa, pm.wb = 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0
 	pm.Ihor, pm.Idre, pm.Idf, pm.Iw, pm.Reff, pm.rn, pm.Te, pm.Teg = 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0
 	matinit(pm.shad[:], 365)
-	pm.alo, pm.as, pm.Eo = 0.0, 0.0, 0.0
+	pm.Eo = 0.0
 	pm.sbflg = 0
 	pm.P, pm.opw = nil, nil
 	return pm

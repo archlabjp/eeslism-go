@@ -123,7 +123,6 @@ func buildRefCompressors(embedded, catalog []RefCompressorSpec) []*RFCMP {
 		for i := range specs {
 			s := &specs[i]
 			rf := NewRFCMP()
-			rf.name = s.Name
 			rf.cname = s.Type
 			rf.e = s.E
 			rf.d = s.D
@@ -146,7 +145,6 @@ func NewRFCMP() *RFCMP {
 		Rf.w[j] = 0.0
 	}
 	Rf.Meff = 0.0
-	Rf.name = ""
 	for j := 0; j < 2; j++ {
 		Rf.Tco[j] = 0.0
 		Rf.Teo[j] = 0.0

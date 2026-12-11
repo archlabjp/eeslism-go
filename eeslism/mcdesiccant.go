@@ -150,10 +150,8 @@ func buildDesiCat(d *DesiCatDef) *DESICA {
 		c.rows = FNAN
 		c.Uad = FNAN
 		c.A = FNAN
-		c.Vm = 18.0
 		c.eps = 0.4764
 		c.P0 = 0.4
-		c.kp = 0.0012
 		c.cps = 710.0
 		c.ms = FNAN
 	}
@@ -474,7 +472,6 @@ func Desiene(Desi []*DESI) {
 		// 変数への格納
 		desi.Tsold = S[0]
 		desi.Ta = S[1]
-		desi.Xa = S[2]
 		desi.Xsold = S[3]
 		desi.Pold = S[4]
 		desi.RHold = FNRhtx(desi.Tsold, desi.Xsold)

@@ -1155,10 +1155,9 @@ func buildPolygon(in *PolygonInput, poly *[]*POLYGN) {
 
 		polyp := polyinit()
 
-		// ポリゴン種類・名前・壁名
+		// ポリゴン種類・名前(壁名 d.WallName は C版でも使われない)
 		polyp.polyknd = d.Kind
 		polyp.polyname = d.Name
-		polyp.wallname = d.WallName
 
 		// 頂点
 		polyp.P = make([]XYZ, len(d.Vertices))
@@ -1166,12 +1165,10 @@ func buildPolygon(in *PolygonInput, poly *[]*POLYGN) {
 			polyp.P[j] = XYZ{X: p.X, Y: p.Y, Z: p.Z}
 		}
 
-		// 反射率・前面地面の反射率(既定値 0.0 は polyinit が入れている)
+		// 反射率(既定値 0.0 は polyinit が入れている)。
+		// 前面地面の反射率 d.GroundReflectance は C版でも使われない。
 		if d.Reflectance != nil {
 			polyp.ref = *d.Reflectance
-		}
-		if d.GroundReflectance != nil {
-			polyp.refg = *d.GroundReflectance
 		}
 
 		// 前面地面の代表点までの距離の初期値
@@ -1216,14 +1213,8 @@ func polyinit() *POLYGN {
 	// 名前
 	polyp.polyname = ""
 
-	// 壁名
-	polyp.wallname = ""
-
 	// 反射率
 	polyp.ref = 0.0
-
-	// 前面地面の反射率
-	polyp.refg = 0.0
 
 	// 前面地面の代表点までの距離 = 1
 	polyp.grpx = 1.0
@@ -1406,10 +1397,7 @@ func buildCoordnt(in *CoordntInput, bp *[]*BBDP, Exsf *EXSFS) {
 			bbdp.y0 = d.Origin.Y
 			bbdp.z0 = d.Origin.Z
 		}
-		if d.Size != nil {
-			bbdp.exw = d.Size.W
-			bbdp.exh = d.Size.H
-		}
+		// d.Size(-WH 巾・高さ)は C版でも使われないので読み捨てる
 
 		// 外表面を検索して、Wa,Wbを設定
 		if d.ExsfName != "" {
@@ -1494,7 +1482,6 @@ func buildRmp(d *RmpDef) *RRMP {
 	rp := RRMPInit()
 
 	rp.rmpname = d.Name
-	rp.wallname = d.WallName
 
 	if d.Origin != nil {
 		rp.xb0 = d.Origin.X
@@ -1572,8 +1559,6 @@ bdpinit (Building Data Point Initialization)
 func bdpinit() *BBDP {
 	bbdp := new(BBDP)
 	bbdp.bdpname = ""
-	bbdp.exh = 0
-	bbdp.exw = 0.
 	bbdp.x0 = 0
 	bbdp.y0 = 0
 	bbdp.z0 = 0.
@@ -1609,9 +1594,6 @@ func RRMPInit() *RRMP {
 
 	// RMP名
 	rp.rmpname = ""
-
-	// 壁名称
-	rp.wallname = ""
 
 	// 反射率
 	rp.ref = 0.0

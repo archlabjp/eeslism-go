@@ -193,18 +193,14 @@ func TestHexcfv(t *testing.T) {
 			t.Errorf("CGh = %f, want %f", hex.CGh, expectedCGh)
 		}
 
-		// Check ECGmin is calculated
 		expectedECGmin := hex.Eff * math.Min(hex.CGc, hex.CGh)
-		if math.Abs(hex.ECGmin-expectedECGmin) > 1e-6 {
-			t.Errorf("ECGmin = %f, want %f", hex.ECGmin, expectedECGmin)
-		}
 
 		// Check Elout coefficients for cold side
 		eoc := hex.Cmp.Elouts[0]
 		if math.Abs(eoc.Coeffo-hex.CGc) > 1e-6 {
 			t.Errorf("Elouts[0].Coeffo = %f, want %f", eoc.Coeffo, hex.CGc)
 		}
-		expectedCoeffin0 := -hex.CGc + hex.ECGmin
+		expectedCoeffin0 := -hex.CGc + expectedECGmin
 		if math.Abs(eoc.Coeffin[0]-expectedCoeffin0) > 1e-6 {
 			t.Errorf("Elouts[0].Coeffin[0] = %f, want %f", eoc.Coeffin[0], expectedCoeffin0)
 		}

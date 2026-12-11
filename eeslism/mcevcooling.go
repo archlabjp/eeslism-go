@@ -482,12 +482,6 @@ func Evacene(Evac []*EVAC, Evacreset *int) {
 			Gdry = EoTdry.G
 			Gwet = EoTwet.G
 
-			// 相対湿度の計算
-			evac.RHdryi = FNRhtx(evac.Tdryi, evac.Xdryi)
-			evac.RHdryo = FNRhtx(evac.Tdryo, evac.Xdryo)
-			evac.RHweti = FNRhtx(evac.Tweti, evac.Xweti)
-			evac.RHweto = FNRhtx(evac.Tweto, evac.Xweto)
-
 			// 熱量の計算
 			evac.Qsdry = Ca * Gdry * (evac.Tdryo - evac.Tdryi)
 			evac.Qldry = Ro * Gdry * (evac.Xdryo - evac.Xdryi)

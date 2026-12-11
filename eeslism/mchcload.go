@@ -504,10 +504,8 @@ func Hcldene(_Hcload []*HCLOAD, LDrest *int, Wd *WDAT) {
 			elo = Hcload.Cmp.Elouts[2]
 			if elo.Elins[0].Upv != nil {
 				Hcload.Twin = elo.Elins[0].Upv.Sysv
-				Hcload.Twout = elo.Sysv
 			} else {
 				Hcload.Twin = FNAN
-				Hcload.Twout = FNAN
 			}
 		}
 

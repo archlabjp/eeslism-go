@@ -308,7 +308,6 @@ func plistcpy(mpath_t *MPATH, _Pelm *[]*PELM, _Plist *[]*PLIST, Compnt []*COMPNT
 
 	// 空気温度用経路
 	mpath_t.Fluid = AIRa_FLD // 流体種別を念のため上書き?
-	mpath_t.Mpair = mpath_x  // 空気湿度経路への参照(Mpair)を設定
 
 	// 末端経路についてループ
 	for i := range mpath_t.Plist {
@@ -321,7 +320,6 @@ func plistcpy(mpath_t *MPATH, _Pelm *[]*PELM, _Plist *[]*PLIST, Compnt []*COMPNT
 		// 相互参照設定
 		pli.Lpair = Plist
 		pli.Plistx = Plist
-		Plist.Plistt = pli
 
 		// コピー
 		Plist.Pelm = nil
@@ -459,7 +457,6 @@ func pflowstrct(_Mpath []*MPATH) {
 		}
 
 		Mpath.NGv = n
-		Mpath.NGv2 = n * n
 
 		n = 0
 
@@ -490,7 +487,6 @@ func pflowstrct(_Mpath []*MPATH) {
 					for j = 0; j < Plist.Pelm[0].Cmp.Nin; j++ {
 						Elin = Plist.Pelm[0].Cmp.Elins[j]
 
-						Plist.Upplist = Elin.Lpath
 						// 末端経路の先頭機器の上流の流量が未定義
 						if Elin.Lpath.UnknownFlow == 0 {
 							M++
@@ -505,7 +501,6 @@ func pflowstrct(_Mpath []*MPATH) {
 						for j = 0; j < Plist.Pelm[0].Cmp.Nout; j++ {
 							Elout = Plist.Pelm[0].Cmp.Elouts[j]
 
-							Plist.Dnplist = Elout.Lpath
 							// 末端経路の先頭機器の出口経路の流量が未知なら
 							if Elout.Lpath.UnknownFlow == 0 {
 								M++

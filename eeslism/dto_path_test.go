@@ -160,9 +160,6 @@ func pathGraphDump(mpath []*MPATH) string {
 	for i, mp := range mpath {
 		fmt.Fprintf(&sb, "MPATH[%d] name=%s sys=%c fluid=%c type=%c rate=%v ncv=%d nplist=%d",
 			i, mp.Name, rune(mp.Sys), rune(mp.Fluid), rune(mp.Type), mp.Rate, mp.Ncv, len(mp.Plist))
-		if mp.Mpair != nil {
-			fmt.Fprintf(&sb, " mpair=%s", mp.Mpair.Name)
-		}
 		sb.WriteString("\n")
 
 		for j, pl := range mp.Plist {
@@ -567,11 +564,8 @@ func TestBuildPath_AirPathCopiesHumidityPath(t *testing.T) {
 	if mx.Name != mt.Name+".x" {
 		t.Errorf("湿度経路名 = %q, want %q", mx.Name, mt.Name+".x")
 	}
-	if mt.Mpair != mx {
-		t.Errorf("温度経路から湿度経路への参照が張られていない")
-	}
 	plt, plx := mt.Plist[0], mx.Plist[0]
-	if plt.Plistx != plx || plx.Plistt != plt || plt.Lpair != plx {
+	if plt.Plistx != plx || plt.Lpair != plx {
 		t.Errorf("末端経路の温度⇔湿度の相互参照が張られていない")
 	}
 	if plt.Org != true || plx.Org != false {
@@ -754,9 +748,6 @@ func TestBuildPath_QmeasIdentifiers(t *testing.T) {
 	}
 	if q.G != &pl.G {
 		t.Errorf("カロリーメータの流量参照が張られていない")
-	}
-	if q.Fluid != WATER_FLD {
-		t.Errorf("カロリーメータの流体種別 = %c, want W", rune(q.Fluid))
 	}
 	// `[C]` は先頭から数えて1要素目の手前、`[H]` は2要素目の手前
 	if q.Nelmc != 1 || q.Nelmh != 2 {
@@ -951,9 +942,8 @@ func TestBuildPath_FlowStructureIsAnalysed(t *testing.T) {
 	if nUnknown != len(mp.Plist) {
 		t.Errorf("流量未知の末端経路の数 = %d, want %d", nUnknown, len(mp.Plist))
 	}
-	if mp.NGv != nUnknown || mp.NGv2 != nUnknown*nUnknown {
-		t.Errorf("未知流量の数 NGv=%d NGv2=%d, want %d/%d",
-			mp.NGv, mp.NGv2, nUnknown, nUnknown*nUnknown)
+	if mp.NGv != nUnknown {
+		t.Errorf("未知流量の数 NGv=%d, want %d", mp.NGv, nUnknown)
 	}
 	// 分岐機器が Cbcmp に登録される
 	found := false

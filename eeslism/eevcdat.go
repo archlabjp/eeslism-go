@@ -125,11 +125,8 @@ func buildVcfile(in *VcfileInput, vcfFS fs.FS, simcon *SIMCONTL) {
 					Nunit:    0,
 					Nrqlist:  0,
 					Nvreq:    0,
-					Npreq:    0,
-					Npprd:    0,
 					Ndata:    0,
 					Rq:       nil,
-					Prq:      nil,
 					Vreq:     []rune{},
 					Unit:     make([]string, VTYPEMAX),
 				},
@@ -158,13 +155,9 @@ func buildVcfile(in *VcfileInput, vcfFS fs.FS, simcon *SIMCONTL) {
 					Id:    "",
 					Unit:  "",
 					Fval:  nil,
-					Fstat: nil,
 					Ival:  nil,
-					Istat: nil,
 					Cval:  nil,
-					Cstat: nil,
 					Fmt:   "",
-					Pair:  nil,
 				}
 			}
 		}

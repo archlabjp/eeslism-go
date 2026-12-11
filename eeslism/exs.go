@@ -56,9 +56,8 @@ const (
 
 // 外表面方位デ－タ
 type EXSF struct {
-	Name    string
-	Alotype AloType  // 外表面熱伝達率の設定方法 V:風速から計算、F:23.0固定、S:スケジュール
-	Typ     EXSFType // 一般外表面'S',地下'E', 地表面'e'
+	Name string
+	Typ  EXSFType // 一般外表面'S',地下'E', 地表面'e'
 
 	// --- 事前計算する日射関連のパラメータ群 ---
 

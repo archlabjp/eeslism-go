@@ -11,9 +11,7 @@ func TestPOLYGN_BasicStructure(t *testing.T) {
 		polygon := &POLYGN{
 			polyknd:  "RMP",
 			polyname: "WallPanel1",
-			wallname: "ExteriorWall",
 			ref:      0.3,
-			refg:     0.2,
 			P: []XYZ{
 				{X: 0.0, Y: 0.0, Z: 0.0},   // 左下
 				{X: 4.0, Y: 0.0, Z: 0.0},   // 右下
@@ -30,17 +28,11 @@ func TestPOLYGN_BasicStructure(t *testing.T) {
 		if polygon.polyname != "WallPanel1" {
 			t.Errorf("Expected polyname='WallPanel1', got %s", polygon.polyname)
 		}
-		if polygon.wallname != "ExteriorWall" {
-			t.Errorf("Expected wallname='ExteriorWall', got %s", polygon.wallname)
-		}
 		if len(polygon.P) != 4 {
 			t.Errorf("Expected 4 vertices, got %d", len(polygon.P))
 		}
 		if polygon.ref != 0.3 {
 			t.Errorf("Expected ref=0.3, got %f", polygon.ref)
-		}
-		if polygon.refg != 0.2 {
-			t.Errorf("Expected refg=0.2, got %f", polygon.refg)
 		}
 	})
 
@@ -48,9 +40,7 @@ func TestPOLYGN_BasicStructure(t *testing.T) {
 		polygon := &POLYGN{
 			polyknd:  "OBS",
 			polyname: "BuildingFacade",
-			wallname: "",
 			ref:      0.25,
-			refg:     0.15,
 			P: []XYZ{
 				{X: 0.0, Y: 0.0, Z: 0.0},
 				{X: 2.0, Y: 0.0, Z: 0.0},
@@ -81,9 +71,7 @@ func TestPOLYGN_BasicStructure(t *testing.T) {
 		polygon := &POLYGN{
 			polyknd:  "RMP",
 			polyname: "TriangularPanel",
-			wallname: "RoofPanel",
 			ref:      0.4,
-			refg:     0.1,
 			P: []XYZ{
 				{X: 0.0, Y: 0.0, Z: 0.0},
 				{X: 5.0, Y: 0.0, Z: 0.0},
@@ -149,26 +137,19 @@ func TestPOLYGN_GeometryValidation(t *testing.T) {
 			polyknd:  "RMP",
 			polyname: "ReflectanceTest",
 			ref:      0.45, // 表面反射率
-			refg:     0.25, // 前面地面反射率
 		}
 		
 		// 反射率の範囲確認
 		if polygon.ref < 0.0 || polygon.ref > 1.0 {
 			t.Errorf("Surface reflectance should be in range [0, 1], got %f", polygon.ref)
 		}
-		if polygon.refg < 0.0 || polygon.refg > 1.0 {
-			t.Errorf("Ground reflectance should be in range [0, 1], got %f", polygon.refg)
-		}
 		
 		// 反射率の妥当性
 		if polygon.ref > 0.9 {
 			t.Logf("Warning: Very high surface reflectance: %.2f", polygon.ref)
 		}
-		if polygon.refg > 0.5 {
-			t.Logf("Warning: High ground reflectance: %.2f", polygon.refg)
-		}
 		
-		t.Logf("Reflectances: Surface=%.2f, Ground=%.2f", polygon.ref, polygon.refg)
+		t.Logf("Reflectance: Surface=%.2f", polygon.ref)
 	})
 
 	t.Run("Color validation", func(t *testing.T) {
@@ -215,12 +196,12 @@ func TestPOLYGN_PolygonTypes(t *testing.T) {
 	t.Run("RMP type polygons", func(t *testing.T) {
 		rmpPolygons := []POLYGN{
 			{
-				polyknd: "RMP", polyname: "WallPanel", wallname: "ExteriorWall",
-				ref: 0.3, refg: 0.2,
+				polyknd: "RMP", polyname: "WallPanel",
+				ref: 0.3,
 			},
 			{
-				polyknd: "RMP", polyname: "RoofPanel", wallname: "Roof",
-				ref: 0.4, refg: 0.15,
+				polyknd: "RMP", polyname: "RoofPanel",
+				ref: 0.4,
 			},
 		}
 		
@@ -228,24 +209,21 @@ func TestPOLYGN_PolygonTypes(t *testing.T) {
 			if polygon.polyknd != "RMP" {
 				t.Errorf("Expected RMP type, got %s", polygon.polyknd)
 			}
-			if polygon.wallname == "" {
-				t.Error("RMP polygon should have wallname")
-			}
 			
-			t.Logf("RMP: %s (wall: %s, %d vertices)", 
-				polygon.polyname, polygon.wallname, len(polygon.P))
+			t.Logf("RMP: %s (%d vertices)", 
+				polygon.polyname, len(polygon.P))
 		}
 	})
 
 	t.Run("OBS type polygons", func(t *testing.T) {
 		obsPolygons := []POLYGN{
 			{
-				polyknd: "OBS", polyname: "BuildingA", wallname: "",
-				ref: 0.25, refg: 0.2,
+				polyknd: "OBS", polyname: "BuildingA",
+				ref: 0.25,
 			},
 			{
-				polyknd: "OBS", polyname: "ComplexBuilding", wallname: "",
-				ref: 0.3, refg: 0.18,
+				polyknd: "OBS", polyname: "ComplexBuilding",
+				ref: 0.3,
 			},
 		}
 		
@@ -253,7 +231,6 @@ func TestPOLYGN_PolygonTypes(t *testing.T) {
 			if polygon.polyknd != "OBS" {
 				t.Errorf("Expected OBS type, got %s", polygon.polyknd)
 			}
-			// OBSタイプはwallnameが空でも良い
 			
 			t.Logf("OBS: %s (%d vertices)", polygon.polyname, len(polygon.P))
 		}
@@ -359,7 +336,6 @@ func TestPOLYGN_ComplexPolygons(t *testing.T) {
 			polyknd:  "OBS",
 			polyname: "PentagonBuilding",
 			ref:      0.35,
-			refg:     0.2,
 			P: []XYZ{
 				{X: 0.0, Y: 0.0, Z: 0.0},
 				{X: 3.0, Y: 0.0, Z: 0.0},
@@ -389,9 +365,7 @@ func TestPOLYGN_ComplexPolygons(t *testing.T) {
 		polygon := &POLYGN{
 			polyknd:  "RMP",
 			polyname: "HexagonalSkylight",
-			wallname: "Skylight",
 			ref:      0.1, // 低反射率（透明に近い）
-			refg:     0.2,
 			grpx:     1.0,
 			rgb:      [3]float64{0.8, 0.9, 1.0}, // 薄青色
 		}
@@ -428,7 +402,6 @@ func TestPOLYGN_BoundaryValues(t *testing.T) {
 			polyknd:  "RMP",
 			polyname: "MinTriangle",
 			ref:      0.0, // 最小反射率
-			refg:     0.0,
 			P: []XYZ{
 				{X: 0.0, Y: 0.0, Z: 0.0},
 				{X: 0.1, Y: 0.0, Z: 0.0},
@@ -456,7 +429,6 @@ func TestPOLYGN_BoundaryValues(t *testing.T) {
 			polyknd:  "OBS",
 			polyname: "ComplexBuilding",
 			ref:      1.0, // 最大反射率
-			refg:     1.0,
 			grpx:     100.0, // 大きな距離
 			rgb:      [3]float64{1.0, 1.0, 1.0}, // 白色
 		}
@@ -473,9 +445,9 @@ func TestPOLYGN_BoundaryValues(t *testing.T) {
 			polygon.P = append(polygon.P, vertex)
 		}
 		
-		if polygon.ref != 1.0 || polygon.refg != 1.0 {
-			t.Errorf("Expected maximum reflectance (1.0), got ref=%f, refg=%f", 
-				polygon.ref, polygon.refg)
+		if polygon.ref != 1.0 {
+			t.Errorf("Expected maximum reflectance (1.0), got ref=%f", 
+				polygon.ref)
 		}
 		
 		if len(polygon.P) != 6 {

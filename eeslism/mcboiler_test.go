@@ -20,8 +20,6 @@ func TestBoidata(t *testing.T) {
 			expected: func(boica *BOICA) bool {
 				return boica.name == "TestBoiler" &&
 					boica.unlimcap == 'n' &&
-					boica.ene == ' ' &&
-					boica.plf == ' ' &&
 					boica.Qo == nil &&
 					boica.eff == 1.0 &&
 					boica.Ph == FNAN &&
@@ -34,34 +32,6 @@ func TestBoidata(t *testing.T) {
 			input: "-U",
 			expected: func(boica *BOICA) bool {
 				return boica.unlimcap == 'y'
-			},
-		},
-		{
-			name:  "set partial load factor",
-			input: "p=C",
-			expected: func(boica *BOICA) bool {
-				return boica.plf == 'C'
-			},
-		},
-		{
-			name:  "set energy type gas",
-			input: "en=G",
-			expected: func(boica *BOICA) bool {
-				return boica.ene == 'G'
-			},
-		},
-		{
-			name:  "set energy type oil",
-			input: "en=O",
-			expected: func(boica *BOICA) bool {
-				return boica.ene == 'O'
-			},
-		},
-		{
-			name:  "set energy type electric",
-			input: "en=E",
-			expected: func(boica *BOICA) bool {
-				return boica.ene == 'E'
 			},
 		},
 		{
@@ -122,6 +92,31 @@ func TestBoidata(t *testing.T) {
 				t.Errorf("Boidata(%q) did not set expected values", tt.input)
 			}
 		})
+	}
+}
+
+// p=(部分負荷特性) と en=(使用燃料) は C版でもモデル側で使われないため、
+// DTO に読み込まれることだけを確かめる。
+func TestBoidata_PartLoadAndEnergyDTO(t *testing.T) {
+	tests := []struct {
+		input    string
+		partLoad string
+		energy   string
+	}{
+		{input: "p=C", partLoad: "C"},
+		{input: "en=G", energy: "G"},
+		{input: "en=O", energy: "O"},
+		{input: "en=E", energy: "E"},
+	}
+	for _, tt := range tests {
+		var d BoiCatDef
+		if result := Boidata(tt.input, &d); result != 0 {
+			t.Errorf("Boidata(%q) returned error code %d", tt.input, result)
+		}
+		if d.PartLoad != tt.partLoad || d.Energy != tt.energy {
+			t.Errorf("Boidata(%q): PartLoad=%q Energy=%q, want %q %q",
+				tt.input, d.PartLoad, d.Energy, tt.partLoad, tt.energy)
+		}
 	}
 }
 
@@ -272,7 +267,6 @@ func TestBoiene(t *testing.T) {
 		name: "TestBoiler",
 		eff:  0.85,
 		Qo:   &[]float64{10000.0}[0],
-		ene:  'G', // Gas
 	}
 
 	// Create COMPNT with proper initialization
@@ -359,7 +353,6 @@ func TestBoiene_UnlimitedCapacity(t *testing.T) {
 		name:     "UnlimitedBoiler",
 		eff:      0.9,
 		unlimcap: 'y', // Unlimited capacity
-		ene:      'E', // Electric
 	}
 
 	// Create COMPNT with proper initialization
@@ -411,7 +404,6 @@ func TestBoiene_MinimumOutput(t *testing.T) {
 		eff:      0.8,
 		Qmin:     2000.0,   // Minimum output
 		belowmin: OFF_SW,   // Turn off when below minimum
-		ene:      'O',      // Oil
 	}
 
 	// Create COMPNT with proper initialization
@@ -486,8 +478,8 @@ func TestBoiDataIntegration(t *testing.T) {
 	if boica.name != "TestIntegrationBoiler" {
 		t.Errorf("Name = %s, want TestIntegrationBoiler", boica.name)
 	}
-	if boica.ene != 'G' {
-		t.Errorf("Energy type = %c, want G", boica.ene)
+	if d.Energy != "G" {
+		t.Errorf("Energy type = %s, want G", d.Energy)
 	}
 	if boica.eff != 0.88 {
 		t.Errorf("Efficiency = %v, want 0.88", boica.eff)

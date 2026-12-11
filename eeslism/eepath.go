@@ -306,7 +306,6 @@ func parseTparmFloat(toks []string) (float64, error) {
 
 type ELOUT struct {
 	Id      ELIOType      // 出口の識別番号（熱交換器の'C'、'H'や全熱交換器の'E'、'O'など）
-	Pelmoid rune          // 終端の割り当てが完了していれば '-', そうでなければ 'x'
 	Fluid   FliudType     // 通過する流体の種類（a:空気（温度）、x:空気（湿度）、W:水））
 	Control ControlSWType // 経路の制御
 	Sysld   rune          // 負荷を計算する場合は'y'、成り行きの場合は'n'
@@ -393,12 +392,9 @@ type PLIST struct {
 	Pelm        []*PELM       // 末端経路内の機器（バルブ、カロリーメータを除く)　OMVAVも除くべき？
 	Plmvb       *PELM         // ??
 	Lpair       *PLIST
-	Plistt      *PLIST        // 空気系当時の温度系統
 	Plistx      *PLIST        // 空気系当時の湿度系統
 	Valv        *VALV         // 弁・ダンパーへの参照 (V,VT用)
 	Mpath       *MPATH        // システム経路 MPATH への逆参照
-	Upplist     *PLIST
-	Dnplist     *PLIST
 	OMvav       *OMVAV        // OMVAVへの参照 (OMVAV用)
 }
 
@@ -411,19 +407,16 @@ type MPATH struct {
 	Fluid   FliudType     // 流体種別
 	Control ControlSWType // 経路の制御情報
 	NGv     int           // ガス導管数
-	NGv2    int           // 開口率が2%未満のガス導管数
 	Ncv     int           // 制御弁数
 	Lvcmx   int           // 制御弁の接続数の最大値
 	Plist   []*PLIST      // 末端経路
 	Pl      []*PLIST      // 末端経路を格納する配列へのポインタ
 	Rate    bool          // 流量比率(Plist[x].Rate)が入力されている経路ならtrue
 	G0      *float64      // 流量比率設定時の既知流量へのポインタ
-	Mpair   *MPATH        // 温度経路から湿度経路への参照
 	Cbcmp   []*COMPNT     // 流量連立方程式を解くときに使用する分岐・合流機器
 }
 
 type SYSEQ struct {
-	A byte
 }
 
 type VALV struct {

@@ -11,7 +11,6 @@ func Syseqv(Simc *SIMCONTL, _Elout []*ELOUT, Syseq *SYSEQ) {
 	var i, m, n, Nsv int
 	var mrk []rune
 
-	Syseq.A = ' '
 	eleq = nil
 	elosv = nil
 	sysmcf = nil

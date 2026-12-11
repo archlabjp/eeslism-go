@@ -335,7 +335,6 @@ func Wallfdc(Simc *SIMCONTL, M int, mp int, res []float64, cap []float64,
 				} else {
 					lamda = FNPCMstate_table(&PCM.Chartable[1], Toldn, T, PCM.DivTemp)
 				}
-				pcmstate.OldLamdaR = lamda
 				pcmstate.LamdaR = lamda
 				resm = Wall.L[m] / lamda
 
@@ -401,7 +400,6 @@ func Wallfdc(Simc *SIMCONTL, M int, mp int, res []float64, cap []float64,
 				} else {
 					lamda = FNPCMstate_table(&PCM1.Chartable[1], Toldn, T, PCM1.DivTemp)
 				}
-				pcmstate1.OldLamdaL = lamda
 				pcmstate1.LamdaL = lamda
 				resm1 = Wall.L[m+1] / lamda
 

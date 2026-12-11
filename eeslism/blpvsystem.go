@@ -77,7 +77,6 @@ PVwallcatinit (PV Wall Category Initialization)
 太陽電池の物理的・電気的特性を定義するための初期設定を行う重要な役割を担います。
 */
 func PVwallcatinit(PVwallcat *PVWALLCAT) {
-	PVwallcat.Type = 'C'
 	PVwallcat.Apmax = -0.41
 	PVwallcat.KHD = 1.0
 	PVwallcat.KPD = 0.95

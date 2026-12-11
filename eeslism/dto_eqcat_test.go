@@ -367,7 +367,7 @@ func TestBuildEqcat_FromHandBuiltDTO(t *testing.T) {
 
 	// --- BOI: 実データに無いキー ---
 	b := e.Boica[0]
-	if b.unlimcap != 'y' || b.plf != 'L' || b.ene != 'G' || b.belowmin != ON_SW ||
+	if b.unlimcap != 'y' || b.belowmin != ON_SW ||
 		b.Qostr != "5000" || b.eff != 0.85 || b.Qmin != 500 || b.Ph != 30 {
 		t.Errorf("Boica[0] = %+v", *b)
 	}
@@ -395,7 +395,7 @@ func TestBuildEqcat_FromHandBuiltDTO(t *testing.T) {
 	if rf.rfc == nil {
 		t.Fatalf("Refaca[0].rfc が解決されていない")
 	}
-	if rf.rfc.cname != "R" || rf.rfc.name != "Recipro" {
+	if rf.rfc.cname != "R" || rf.rfc.Meff != 0.9 {
 		t.Errorf("Refaca[0].rfc = %+v", *rf.rfc)
 	}
 	if rf.Nmode != 2 || rf.mode[0] != COOLING_SW || rf.mode[1] != HEATING_SW {
@@ -407,16 +407,13 @@ func TestBuildEqcat_FromHandBuiltDTO(t *testing.T) {
 	if rf.heat == nil || rf.heat.Qo != 6000 || rf.heat.Tex != 7 {
 		t.Errorf("Refaca[0].heat = %+v", rf.heat)
 	}
-	if rf.awtyp != 'a' || rf.plf != 'L' || rf.unlimcap != 'y' || rf.Ph != 50 {
+	if rf.awtyp != 'a' || rf.unlimcap != 'y' || rf.Ph != 50 {
 		t.Errorf("Refaca[0] = %+v", *rf)
 	}
 
 	// --- STANK: -S はトークン列から tparm に戻る。gxr の既定は 0 ---
 	if e.Stankca[0].tparm != "N=5 C:1-5 D:5-1 *" {
 		t.Errorf("Stankca[0].tparm = %q", e.Stankca[0].tparm)
-	}
-	if e.Stankca[0].Type != 'C' {
-		t.Errorf("Stankca[0].Type = %q, want 'C'", e.Stankca[0].Type)
 	}
 	if e.Stankca[1].tparm != "" || e.Stankca[1].gxr != 0.1 {
 		t.Errorf("Stankca[1] tparm=%q gxr=%v", e.Stankca[1].tparm, e.Stankca[1].gxr)
@@ -454,7 +451,7 @@ func TestBuildEqcat_FromHandBuiltDTO(t *testing.T) {
 
 	// --- DESICCANT: テキストに構文の無い物性値は build が既定値を入れる ---
 	de := e.Desica[0]
-	if de.Vm != 18.0 || de.eps != 0.4764 || de.P0 != 0.4 || de.kp != 0.0012 || de.cps != 710.0 {
+	if de.eps != 0.4764 || de.P0 != 0.4 || de.cps != 710.0 {
 		t.Errorf("Desica[0] のシリカゲル物性既定値が異なる: %+v", *de)
 	}
 
@@ -592,7 +589,7 @@ func TestBuildEqcat_EmbeddedCatalogTakesPrecedence(t *testing.T) {
 	var e EQCAT
 	buildEqcat(in, eqcatTestCompressors(), nil, &e)
 
-	if e.Refaca[0].rfc == nil || e.Refaca[0].rfc.name != "Override" {
+	if e.Refaca[0].rfc == nil || e.Refaca[0].rfc.Meff != 0.5 {
 		t.Errorf("DTO 内蔵カタログが優先されていない: %+v", e.Refaca[0].rfc)
 	}
 	if len(e.Rfcmp) != 2 {

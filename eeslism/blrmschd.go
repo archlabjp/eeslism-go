@@ -63,8 +63,6 @@ func Windowschdlr(isw []ControlSWType, windows []*WINDOW, ds []*RMSRF) {
 			sd.Bn = w.Bn
 			sd.Rwall = w.Rwall
 			sd.CAPwall = 0.0
-
-			sd.fn = j
 		}
 	}
 }

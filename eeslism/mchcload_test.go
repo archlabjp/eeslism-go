@@ -538,7 +538,6 @@ func createWaterCoilHCLOAD() *HCLOAD {
 		Tain:    25.0,
 		Xain:    0.010,
 		Twin:    7.0,
-		Twout:   12.0,
 		RHout:   50.0,
 		Toset:   22.0,
 		Xoset:   0.009,

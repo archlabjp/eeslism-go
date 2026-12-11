@@ -325,7 +325,6 @@ func buildPath(
 
 		Mpath.Name = mpDef.Name         // 経路名称
 		Mpath.NGv = 0                   // ガス導管数
-		Mpath.NGv2 = 0                  // 開口率が2%未満のガス導管数
 		Mpath.Ncv = 0                   // 制御弁数
 		Mpath.Plist = make([]*PLIST, 0) // 末端経路
 
@@ -427,7 +426,6 @@ func buildPath(
 					case ELIO_G:
 						Qmeas.G = &Plist.G
 						Qmeas.PlistG = Plist
-						Qmeas.Fluid = Mpath.Fluid
 					case ELIO_H:
 						Qmeas.PlistTh = Plist
 						Qmeas.Nelmh = id

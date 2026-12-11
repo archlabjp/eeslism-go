@@ -155,7 +155,6 @@ func buildRefaCat(d *RefaCatDef, Rfcmp []*RFCMP) (*REFACA, bool) {
 		c.cool = nil
 		c.heat = nil
 		c.awtyp = ' '
-		c.plf = ' '
 		c.rfc = nil
 		c.Ph = FNAN
 	}
@@ -165,9 +164,7 @@ func buildRefaCat(d *RefaCatDef, Rfcmp []*RFCMP) (*REFACA, bool) {
 	if d.UnlimitedCapacity {
 		c.unlimcap = 'y'
 	}
-	if d.PartLoad != "" {
-		c.plf = rune(d.PartLoad[0])
-	}
+	// d.PartLoad(部分負荷特性)は C版でも使われない
 
 	resolved := true
 	if d.Compressor != "" {

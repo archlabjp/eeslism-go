@@ -18,7 +18,6 @@ type PVWALLCAT struct {
 	EffINO  float64 // インバータ実行効率[-]
 	Apmax   float64 // 最大出力温度係数[-]
 	Ap      float64 // 太陽電池裏面の熱伝達率[W/m2K]
-	Type    byte    // 結晶系：'C' アモルファス系：'A'
 	Rcoloff float64 // 集熱ファン停止時の太陽電池から集熱器裏面までの熱抵抗[m2K/W]
 	Kcoloff float64
 }
@@ -39,14 +38,12 @@ type PCMSTATE struct {
 	TempPCMave   float64 // PCM温度（平均温度）
 	//capm       float64 // PCM比熱[J/kgK]
 	//lamda      float64 // PCM熱伝導率[W/mK]
-	CapmL     float64 // PCM見かけの比熱（左側）[J/kgK]
-	CapmR     float64 // PCM見かけの比熱（右側）[J/kgK]
-	LamdaL    float64 // PCM熱伝導率（左側）[W/mK]
-	LamdaR    float64 // PCM熱伝導率（右側）[W/mK]
-	OldCapmL  float64 // 前時刻PCM見かけの比熱（左側）
-	OldCapmR  float64 // 前時刻PCM見かけの比熱（右側）
-	OldLamdaL float64 // 前時刻PCM熱伝導率（左側）
-	OldLamdaR float64 // 前時刻PCM熱伝導率（右側）
+	CapmL    float64 // PCM見かけの比熱（左側）[J/kgK]
+	CapmR    float64 // PCM見かけの比熱（右側）[J/kgK]
+	LamdaL   float64 // PCM熱伝導率（左側）[W/mK]
+	LamdaR   float64 // PCM熱伝導率（右側）[W/mK]
+	OldCapmL float64 // 前時刻PCM見かけの比熱（左側）
+	OldCapmR float64 // 前時刻PCM見かけの比熱（右側）
 }
 
 type RMSRFType rune
@@ -117,7 +114,6 @@ type rmsrfInput struct {
 	pcmpri   bool            // PCMの状態値出力フラグ
 	fnmrk    [10]rune        // 窓変更設定用窓コ－ド
 
-	dynamicwin  int    // 動的に窓を切り替える場合'Y'
 	DynamicCode string // 動的窓(動的カーテン) ex) "A > B" のような評価式
 
 	nxrmname string //隣室名
@@ -178,13 +174,9 @@ type rmsrfLinks struct {
 	nxn  int // 隣室室壁体番号
 	wd   int // 壁体定義番号
 	rmw  int // 重量壁体番号
-	lwd  int
-	dr   int // ドア定義番号
 	//		drd [4]int
-	fn               int     // 選択窓定義番号（窓は Windowschdlr が毎時更新）
-	fnd              [10]int // 窓定義番号
-	direct_heat_gain [10]int // 日射熱取得、窓部材熱抵抗を直接指定する場合の番号
-	fnsw             int     // 窓変更設定番号
+	fnd  [10]int // 窓定義番号
+	fnsw int     // 窓変更設定番号
 
 	sb int // 日除け定義番号
 }
@@ -220,10 +212,7 @@ type rmsrfState struct {
 	WSC     float64
 	Fsdworg float64 // SUNBRKで定義した日よけの影面積率
 	Fsdw    float64 /* 影面積  higuchi 070918 */ // KAGE-SUN用
-	Ihor    float64 /*higuchi 070918 */
-	Idre    float64 /*higuchi 070918 */
 	Idf     float64 /*higuchi 070918 */
-	Iw      float64 /*higuchi 070918 */
 	rn      float64 /*higuchi 070918 */
 
 	// ---- 室内表面に吸収される日射と内部発熱 ----
@@ -242,7 +231,6 @@ type rmsrfState struct {
 
 	/*設備機器発熱*/
 	eqrd float64
-	end  int
 	//ColTe  float64		// 建材一体型空気集熱器の相当外気温度[℃]
 	Tcole          float64 // 建材一体型空気集熱器の相当外気温度[℃] 記号変更
 	Tcoleu, Tcoled float64
@@ -500,13 +488,10 @@ type DFWL struct {
 // 重量壁体デ－タ
 type MWALL struct {
 	sd   *RMSRF
-	nxsd *RMSRF
 	wall *WALL
 	ns   int       // 壁体通し番号
 	rm   int       // 室番号
-	n    int       // 室壁体番号
 	nxrm int       // 隣室番号
-	nxn  int       // 隣室室壁体番号
 	UX   []float64 // [UX]の先頭位置
 
 	M     int
@@ -526,17 +511,11 @@ type MWALL struct {
 type WINDOW struct {
 	Name    string  // 名称
 	Cidtype string  // 入射角特性のタイプ。 'N':一般ガラス
-	K       float64 // !入力されてる？!
 	Rwall   float64 // 窓部材熱抵抗 [m2K/W]
 	Ei      float64 // 室内表面放射率(0.9) [-]
 	Eo      float64 // 外表面放射率(0.9)（ドアのみ） [-]
 	tgtn    float64 // 日射透過率 [-]
 	Bn      float64 // 吸収日射取得率 [-]
-	As      float64 // 日射吸収率（ドアのみ）[-]
-	Ag      float64 // 窓ガラス面積 !入力されてる？!
-	Ao      float64 // 開口面積 !入力されてる？!
-	W       float64 // 巾 !入力されてる？!
-	H       float64 // 高さ !入力されてる？!
 	RStrans bool    // 室内透過日射が窓室内側への入射日射を屋外に透過する場合はtrue
 }
 
@@ -544,17 +523,11 @@ func NewWINDOW() *WINDOW {
 	W := new(WINDOW)
 	W.Name = ""
 	W.Cidtype = "N" // 入射角特性のタイプは一般ガラスとする
-	W.K = 0.0
 	W.Rwall = 0.0
 	W.Ei = 0.9 // 室内表面放射率 デフォルト値
 	W.Eo = 0.9 // 外表面放射率 デフォルト値
 	W.tgtn = 0.0
 	W.Bn = 0.0
-	W.As = 0.0
-	W.Ag = 0.0
-	W.Ao = 0.0
-	W.W = 0.0
-	W.H = 0.0
 	W.RStrans = false // 室内透過日射が窓室内側への入射日射を屋外に透過しない
 	return W
 }
@@ -625,9 +598,8 @@ type TRNX struct {
 
 // 室についての輻射パネル
 type RPANEL struct {
-	pnl     *RDPNL
-	sd      *RMSRF
-	elinpnl int // 放射パネルの入力要素の先頭位置
+	pnl *RDPNL
+	sd  *RMSRF
 }
 
 // 輻射パネル
@@ -645,12 +617,11 @@ type RDPNL struct {
 
 // rdpnlInput は RDPNL のうち入力データ、および構築時に決まる値。
 type rdpnlInput struct {
-	Name    string
-	Type    rune // 建材一体型空気集熱器の場合：'C', それ以外：'P'
-	MC      int  // 専用壁のとき MC=1, 共用壁のとき MC=2
-	Ntrm    [2]int
-	Nrp     [2]int
-	control rune
+	Name string
+	Type rune // 建材一体型空気集熱器の場合：'C', それ以外：'P'
+	MC   int  // 専用壁のとき MC=1, 共用壁のとき MC=2
+	Ntrm [2]int
+	Nrp  [2]int
 
 	effpnl float64
 }
@@ -662,8 +633,6 @@ type rdpnlLinks struct {
 	sd      [2]*RMSRF
 	cmp     *COMPNT
 	elinpnl [2]int
-	eprmnx  int // 隣室EPRN[]の位置
-	epwtw   int // EPWの当該パネル入口水温の位置
 
 	OMvav *OMVAV // 吹出を制御する変風量ユニット
 }
@@ -685,9 +654,8 @@ type rdpnlState struct {
 	EPC   float64
 	Q     float64
 	// 2009/01/26 Satoh Debug
-	cG             float64 // 比熱×流量
-	Ec, FI, FO, FP float64
-	Ew             float64
+	cG float64 // 比熱×流量
+	Ec float64
 }
 
 // rdpnlSum は RDPNL の日・月集計。
@@ -921,7 +889,6 @@ type roomLinks struct {
 type roomState struct {
 	TM      float64
 	oldTM   float64
-	HM      float64
 	QM      float64
 	Srgm2   float64 // 家具の最終的な日射吸収割合
 	Qsolm   float64 // 家具の日射吸収量[W]

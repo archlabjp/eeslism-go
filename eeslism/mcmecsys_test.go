@@ -572,7 +572,6 @@ func createBasicBOI() *BOI {
 		Name: "TestBOI",
 		Cat: &BOICA{
 			name: "TestBOICA",
-			ene:  'G', // Gas
 			Qo:   &[]float64{10000.0}[0], // 10kW
 			eff:  0.85,
 		},

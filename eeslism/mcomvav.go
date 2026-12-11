@@ -182,8 +182,6 @@ func OMflowcalc(OMvav *OMVAV, Wd *WDAT) float64 {
 		G = math.Min(math.Max(OMvav.Cat.Gmin, G), OMvav.Cat.Gmax)
 	}
 
-	OMvav.G = G
-
 	return G
 }
 

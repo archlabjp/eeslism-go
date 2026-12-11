@@ -51,21 +51,20 @@ type LOCAT struct {
 
 // 気象デ－タ
 type WDAT struct {
-	T              float64 // 気温
-	X              float64 // 絶対湿度  [kg/kg]
-	RH             float64 // 相対湿度 [%]
-	H              float64 // エンタルピ [J/kg]
-	Idn            float64 // 法線面直逹日射 [W/m2]
-	Isky           float64 // 水平面天空日射 [W/m2]
-	Ihor           float64 // 水平面全日射   [W/m2]
-	sunalt, sunazm float64
-	Sh, Sw, Ss     float64 // 太陽光線の方向余弦
-	Solh, SolA     float64 // 太陽位置
-	CC             float64 // 雲量
-	RN             float64 // 夜間輻射 [W/m2]
-	Rsky           float64 // 大気放射量[W/m2] higuchi 070918
-	Wv             float64 // 風速 [m/s]
-	Wdre           float64 // 風向　１６方位
+	T          float64 // 気温
+	X          float64 // 絶対湿度  [kg/kg]
+	RH         float64 // 相対湿度 [%]
+	H          float64 // エンタルピ [J/kg]
+	Idn        float64 // 法線面直逹日射 [W/m2]
+	Isky       float64 // 水平面天空日射 [W/m2]
+	Ihor       float64 // 水平面全日射   [W/m2]
+	Sh, Sw, Ss float64 // 太陽光線の方向余弦
+	Solh, SolA float64 // 太陽位置
+	CC         float64 // 雲量
+	RN         float64 // 夜間輻射 [W/m2]
+	Rsky       float64 // 大気放射量[W/m2] higuchi 070918
+	Wv         float64 // 風速 [m/s]
+	Wdre       float64 // 風向　１６方位
 
 	RNtype rune // 気象データ項目  C:雲量　R:夜間放射量[W/m2]
 

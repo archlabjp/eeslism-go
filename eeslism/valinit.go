@@ -241,7 +241,6 @@ func NewElout() *ELOUT {
 
 	Eo.Coeffin = nil
 	Eo.Lpath = nil
-	Eo.Pelmoid = 'x'
 
 	return Eo
 }
@@ -343,9 +342,8 @@ func NewPLIST() *PLIST {
 	Pl.N = INAN
 	Pl.Valv = nil
 	Pl.Mpath = nil
-	Pl.Plistt, Pl.Plistx = nil, nil
+	Pl.Plistx = nil
 	Pl.Rate = nil
-	Pl.Upplist, Pl.Dnplist = nil, nil
 	Pl.NOMVAV = 0
 	// Pl.Pump = nil
 	Pl.OMvav = nil
@@ -413,11 +411,9 @@ func NewMPATH() *MPATH {
 	return &MPATH{
 		Name:    "",
 		NGv:     0,
-		NGv2:    0,
 		Ncv:     0,
 		Lvcmx:   0,
 		Plist:   nil,
-		Mpair:   nil,
 		Sys:     ' ',
 		Type:    ' ',
 		Fluid:   ' ',
@@ -470,7 +466,6 @@ func Exsfinit(e *EXSF) {
 	e.Erdff = 0.36e-6
 	e.Alo = CreateConstantValuePointer(0.0)
 	// e.alosch = nil
-	e.Alotype = Alotype_Fix
 }
 
 /*

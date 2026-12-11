@@ -177,8 +177,8 @@ func TestBuildExsrf_FromHandWrittenDTO(t *testing.T) {
 	if south.Typ != EXSFType_S || south.Wa != 0.0 || south.Wb != 90.0 || south.Rg != 0.2 {
 		t.Errorf("south: Typ=%c Wa=%v Wb=%v Rg=%v", south.Typ, south.Wa, south.Wb, south.Rg)
 	}
-	if south.Alotype != Alotype_Schedule || south.Alo == nil || *south.Alo != 25.0 {
-		t.Errorf("south.alo: type=%c val=%v", south.Alotype, south.Alo)
+	if south.Alo == nil || *south.Alo != 25.0 {
+		t.Errorf("south.alo: val=%v", south.Alo)
 	}
 	// 鉛直面: Fs=0.5, Wz=cos(90°)=0, Ws=sin(90°)*cos(0°)=1
 	// (mathCos/mathSin は C版互換の近似計算なので厳密には一致しない)
@@ -242,10 +242,10 @@ func TestBuildExsrf_ScheduleNameResolution(t *testing.T) {
 	if exsf.Alotype != Alotype_Schedule || exsf.Alosch != &schdl.Val[0] {
 		t.Fatalf("既定 alo がスケジュール aloA に解決されていない: type=%c", exsf.Alotype)
 	}
-	if exsf.Exs[0].Alo != &schdl.Val[0] || exsf.Exs[0].Alotype != Alotype_Schedule {
+	if exsf.Exs[0].Alo != &schdl.Val[0] {
 		t.Error("alo 未指定の面は既定スケジュールを継承すべき")
 	}
-	if exsf.Exs[1].Alo != &schdl.Val[1] || exsf.Exs[1].Alotype != Alotype_Schedule {
+	if exsf.Exs[1].Alo != &schdl.Val[1] {
 		t.Error("alo=aloB がスケジュール aloB に解決されていない")
 	}
 
@@ -270,11 +270,8 @@ func TestBuildExsrf_AloCalc(t *testing.T) {
 	if exsf.Alotype != Alotype_V {
 		t.Errorf("alo=Calc なら EXSFS.Alotype = %c, got %c", Alotype_V, exsf.Alotype)
 	}
-	if exsf.Exs[0].Alotype != Alotype_V {
-		t.Errorf("既定を継承する面は Alotype_V のはず: %c", exsf.Exs[0].Alotype)
-	}
-	if exsf.Exs[1].Alotype != Alotype_Schedule || *exsf.Exs[1].Alo != 25.0 {
-		t.Errorf("面ごとの alo=25 が優先されていない: %c", exsf.Exs[1].Alotype)
+	if *exsf.Exs[1].Alo != 25.0 {
+		t.Errorf("面ごとの alo=25 が優先されていない: %v", *exsf.Exs[1].Alo)
 	}
 }
 

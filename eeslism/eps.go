@@ -37,9 +37,6 @@ eps.go (Energy Performance Simulation Data Structures)
   - **選択項目 (RQLIST)**:
     `RQLIST`構造体は、シミュレーション結果から選択された項目を格納します。
     これにより、ユーザーが関心のある特定のデータのみを抽出できます。
-  - **作表項目・期間指定 (PRQLIST)**:
-    `PRQLIST`構造体は、作表項目や期間指定に関する情報を格納します。
-    これにより、シミュレーション結果を特定の期間や項目に絞って分析できます。
 
 このファイルは、建物のエネルギー性能シミュレーションの結果を効果的に分析し、
 省エネルギー設計、快適性評価、
@@ -66,11 +63,9 @@ type ESTL struct /* シミュレーション結果に関する注釈 */
 	dtm            int /* 計算時間間隔[s] */
 	Nunit          int /* 単位の定義数 */
 	Nrqlist, Nvreq int
-	Npreq, Npprd   int
 	Ndata          int // VCFILEにおける各時刻ごとのデータ個数
 
 	Rq   []RQLIST
-	Prq  []PRQLIST
 	Vreq []rune
 }
 
@@ -116,19 +111,16 @@ type TLIST struct /* シミュレーション結果 */
 	Ptype rune /* データ型  c:文字型  d:整数型  f:実数型 */
 	Req   rune
 
-	Fval, Fstat []float64
-	Ival, Istat []int
-	Cval, Cstat []rune
-	Fmt         string
-
-	Pair *TLIST
+	Fval []float64
+	Ival []int
+	Cval []rune
+	Fmt  string
 }
 
 type RQLIST struct /* 選択項目 */
 {
-	Rname string
-	Name  string
-	Id    string
+	Name string
+	Id   string
 }
 
 // type STATC struct /* 集計期間 */
@@ -143,11 +135,3 @@ type RQLIST struct /* 選択項目 */
 // 	Nday     int
 // 	Dymrk    [366]rune
 // }
-
-type PRQLIST struct /* 作表項目・期間指定 */
-{
-	Mark         rune
-	Prname       []string
-	Prid         []string
-	Npname, Npid int
-}

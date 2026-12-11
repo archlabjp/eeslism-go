@@ -1,8 +1,6 @@
 package eeslism
 
 type QMEAS struct {
-	Fluid   FliudType // 流体種別
-	Id      int
 	Name    string
 	Cmp     *COMPNT
 	Th      *float64
@@ -50,7 +48,6 @@ func NewQMEAS() *QMEAS {
 		Plistxh: nil,
 		Xc:      nil,
 		Xh:      nil,
-		Id:      0,
 		Nelmc:   INAN,
 		Nelmh:   INAN,
 	}
@@ -76,9 +73,6 @@ type EVAC struct {
 	Tweti, Tweto        float64   // Wet側出入口温度[℃]
 	Xdryi, Xdryo        float64   // Dry側出入口絶対湿度[kg/kg']
 	Xweti, Xweto        float64   // Wet側出入口絶対湿度[kg/kg']
-	RHdryi, RHdryo      float64   // Dri側出入口相対湿度[%]
-	RHweti, RHweto      float64   // Wet側出入口相対湿度[%]
-	Gdry, Gwet          float64   // Dry側、Wet側風量[kg/s]
 	M, Kx               []float64 // i層蒸発量[kg/m2 s]、物質移動係数[kg/m2 s (kg/kg')]
 	Tdry, Twet          []float64 // Dry側、Wet側の空気温度[℃]
 	Xdry, Xwet          []float64 // Dry側、Wet側の空気絶対湿度[kg/kg']
@@ -90,8 +84,6 @@ type EVAC struct {
 	UX, UXC             []float64
 	Count               int // 計算回数。１ステップで最低２回は計算する
 	//UXdry, UXwet, UXC []float64 // 状態値計算用行列
-	Tdryidy, Tdryody, Twetidy, Twetody                   SVDAY
-	Qsdrydy, Qldrydy, Qtdrydy, Qswetdy, Qlwetdy, Qtwetdy QDAY
 }
 
 // Satoh追加　バッチ式デシカント空調機 2013/10/20
@@ -102,10 +94,8 @@ type DESICA struct {
 	rows float64 // シリカゲル充填密度[g/cm3]
 	Uad  float64 // シリカゲル槽壁面の熱貫流率[W/m2K]
 	A    float64 // シリカゲル槽表面積[m2]
-	Vm   float64 // モル容量[cm3/mol]
 	eps  float64 // シリカゲルの空隙率
 	P0   float64 // シリカゲルの飽和吸湿量[kg(water)/kg(silica gel)]
-	kp   float64 // Polanyi DR 定数[cm3/(mol K)2
 	cps  float64 // シリカゲルの比熱[J/kgK]
 }
 
@@ -121,7 +111,6 @@ type DESI struct {
 	//Xs float64				// シリカゲル表面の絶対湿度[kg/kg']
 	Tsold, Xsold            float64 // 前時刻の状態値
 	Ta                      float64 // デシカント槽内空気温度[℃]
-	Xa                      float64 // デシカント槽内絶対湿度[kg/kg']
 	RHold                   float64 // 前時刻の相対湿度状態値
 	Pold                    float64 // 前時刻の吸湿量[kg(water)/kg(silica gel)]
 	CG                      float64
@@ -184,10 +173,6 @@ type THEX struct {
 	Toody    SVDAYDM
 	Xoidy    SVDAYDM
 	Xoody    SVDAYDM
-	Heidy    SVDAYDM
-	Heody    SVDAYDM
-	Hoidy    SVDAYDM
-	Hoody    SVDAYDM
 	Qdyes    QDAYDM // 日・月集計（C版 Qdyes / MQdyes）
 	Qdyel    QDAYDM
 	Qdyet    QDAYDM
@@ -230,8 +215,6 @@ type STHEAT struct {
 	Tin     float64  /* 入口（吸込）温度 [℃] */
 	Tout    float64  /* 出口（吹出）温度 [℃] */
 	Tenv    *float64 /* 周囲温度 [℃] */
-	Xin     float64  /* 入口絶対湿度 [kg/kg'] */
-	Xout    float64  /* 出口絶対湿度 [kg/kg'] */
 	Q       float64  /* 供給熱量 [W] */
 	E       float64  /* 電気ヒーター消費電力 [W] */
 	Qls     float64  /* 熱損失 [W] */
@@ -282,7 +265,6 @@ type OMVAV struct {
 	Omwall *RMSRF // 制御対象とする集熱屋根
 	Cmp    *COMPNT
 	Plist  *PLIST // 接続している末端経路への参照
-	G      float64
 	Rdpnl  [4]*RDPNL
 	Nrdpnl int
 }
@@ -326,12 +308,10 @@ type HCC struct {
 type BOICA struct /*ボイラ－機器仕様*/
 {
 	name     string        /*名称　　　　　　　　　　*/
-	ene      rune          /*使用燃料　G:ガス、O:灯油、E:電気*/
 	unlimcap rune          /*エネルギー計算で機器容量上限無いとき 'y' */
 	belowmin ControlSWType /* 最小出力以下の時にOFFかONかを指示 */
 	/*      ON : ON_SW    OFF : OFF_SW   */
 	/* ただし、Qmin > 0 の時のみ有効 */
-	plf rune /*部分負荷特性コ－ド　　　*/
 	//mode rune		// 温熱源の時は 'H'、冷熱源の時は 'C'
 	Qostr string   // 定格能力条件
 	Qo    *float64 /*定格加熱能力　　　　　　*/
@@ -365,7 +345,6 @@ type BOI struct {
 
 type RFCMP struct /*標準圧縮機特性　*/
 {
-	name  string     /*名称　　　　　　　　　　*/
 	cname string     /*圧縮機タイプ説明　　　　*/
 	e     [4]float64 /*蒸発器係数　　　　　　　*/
 	d     [4]float64 /*凝縮器係数　　　　　　　*/
@@ -395,7 +374,6 @@ type REFACA struct /*ヒートポンプ（圧縮式冷凍機）機器仕様*/
 	name  string /*名称　　　　　　　　　　*/
 	awtyp rune   /*空冷（空気熱源）=a、冷却塔使用=w */
 
-	plf      rune             /*部分負荷特性コ－ド　　　*/
 	unlimcap rune             /*エネルギー計算で機器容量上限無いとき 'y' */
 	mode     [2]ControlSWType /*冷房運転: C、暖房運転時: H */
 	Nmode    int              /*mode[]の数。1 のとき冷房専用または暖房専用　*/
@@ -515,7 +493,6 @@ type PIPE struct {
 type STANKCA struct /* 蓄熱槽機器仕様 */
 {
 	name   string
-	Type   rune   /* 形状  既定値 'C': 縦型 */
 	tparm  string /* 槽分割、流入口、流出口入力データ */
 	Vol    float64
 	KAside float64
@@ -605,7 +582,6 @@ type HEX struct {
 	Cat          *HEXCA
 	Cmp          *COMPNT
 	Eff          float64
-	ECGmin       float64
 	CGc, CGh     float64
 	Tcin         float64 // 流入温度?
 	Thin         float64 // 流入温度?
@@ -692,10 +668,9 @@ type HCLOAD struct {
 	/*---- Roh Debug for a constant outlet humidity model of wet coil  2003/4/25 ----*/
 	RHout float64
 
-	CGw   float64
-	Gw    float64
-	Twin  float64
-	Twout float64
+	CGw  float64
+	Gw   float64
+	Twin float64
 
 	Qfusoku float64
 	Ele     float64
@@ -746,8 +721,6 @@ type PVCA struct {
 	KPA         float64 // アレイ回路補正係数[-]
 	effINO      float64 // インバータ実行効率[-]
 	apmax       float64 // 最大出力温度係数[-]
-	ap          float64 // 太陽電池裏面の熱伝達率[W/m2K]
-	Type        rune    // 結晶系：'C'  アモルファス系：'A'
 	A, B        float64 // 設置方式別の太陽電池アレイ温度計算係数
 	InstallType rune    // 太陽電池パネル設置方法 'A':架台設置形、'B':屋根置き形、'C':屋根材形（裏面通風構造があるタイプ）
 }

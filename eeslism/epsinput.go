@@ -550,12 +550,6 @@ func esdatgt(fi io.Reader, i int, Ndata int, Tlist []TLIST) {
 				case 'c':
 					Tlist[j].Cval[i] = rune(s[0])
 				}
-				if j > 0 {
-					Tml := &Tlist[j-1]
-					if Tml.Vtype == 'h' || Tml.Vtype == 'H' {
-						Tlist[j].Pair = Tml
-					}
-				}
 			}
 		}
 	}

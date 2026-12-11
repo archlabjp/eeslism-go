@@ -375,9 +375,6 @@ func TestBuildCoordnt_Geometry(t *testing.T) {
 	if b.Wa != 180.0 || b.Wb != 90.0 {
 		t.Errorf("Wa,Wb: want 180,90 got %f,%f", b.Wa, b.Wb)
 	}
-	if b.exw != 4.0 || b.exh != 3.0 {
-		t.Errorf("exw,exh: want 4,3 got %f,%f", b.exw, b.exh)
-	}
 
 	if len(b.SBLK) != 4 {
 		t.Fatalf("len(SBLK): want 4, got %d", len(b.SBLK))
@@ -410,8 +407,8 @@ func TestBuildCoordnt_Geometry(t *testing.T) {
 		t.Fatalf("len(RMP): want 2, got %d", len(b.RMP))
 	}
 	rA := b.RMP[0]
-	if rA.rmpname != "rmpA" || rA.wallname != "wallA" {
-		t.Errorf("rmpA names: got %s,%s", rA.rmpname, rA.wallname)
+	if rA.rmpname != "rmpA" {
+		t.Errorf("rmpA name: got %s", rA.rmpname)
 	}
 	if rA.xb0 != 1.0 || rA.yb0 != 0.0 || rA.Rw != 2.0 || rA.Rh != 1.8 || rA.ref != 0.3 {
 		t.Errorf("rmpA geometry: got %f,%f,%f,%f,%f", rA.xb0, rA.yb0, rA.Rw, rA.Rh, rA.ref)
@@ -451,7 +448,7 @@ func TestBuildCoordnt_Defaults(t *testing.T) {
 	b := bp[0]
 
 	// BDP: すべて 0
-	if b.x0 != 0 || b.y0 != 0 || b.z0 != 0 || b.Wa != 0 || b.Wb != 0 || b.exw != 0 || b.exh != 0 {
+	if b.x0 != 0 || b.y0 != 0 || b.z0 != 0 || b.Wa != 0 || b.Wb != 0 {
 		t.Errorf("BDP defaults not zero: %+v", *b)
 	}
 	// SBLK: 4種とも rgb = (0, 0.2, 0)、ref = 0
@@ -808,8 +805,8 @@ func TestBuildPolygon_Geometry(t *testing.T) {
 		t.Fatalf("len(poly): want 2, got %d", len(poly))
 	}
 	p := poly[0]
-	if p.polyknd != PolygonKindObs || p.polyname != "tri1" || p.wallname != "shade1" {
-		t.Errorf("kind,name,wall: got %s,%s,%s", p.polyknd, p.polyname, p.wallname)
+	if p.polyknd != PolygonKindObs || p.polyname != "tri1" {
+		t.Errorf("kind,name: got %s,%s", p.polyknd, p.polyname)
 	}
 	if len(p.P) != 3 {
 		t.Errorf("len(P): want 3, got %d", len(p.P))
@@ -818,11 +815,11 @@ func TestBuildPolygon_Geometry(t *testing.T) {
 	if diff := cmp.Diff(want, p.P); diff != "" {
 		t.Errorf("vertices mismatch:\n%s", diff)
 	}
-	if p.ref != 0.3 || p.refg != 0.2 || p.grpx != 2.0 {
-		t.Errorf("ref,refg,grpx: got %f,%f,%f", p.ref, p.refg, p.grpx)
+	if p.ref != 0.3 || p.grpx != 2.0 {
+		t.Errorf("ref,grpx: got %f,%f", p.ref, p.grpx)
 	}
 
-	// 既定値: grpx=1.0, rgb=(0.9,0.9,0.9), ref=refg=0
+	// 既定値: grpx=1.0, rgb=(0.9,0.9,0.9), ref=0
 	q := poly[1]
 	if q.grpx != 1.0 {
 		t.Errorf("default grpx: want 1.0, got %f", q.grpx)
@@ -830,8 +827,8 @@ func TestBuildPolygon_Geometry(t *testing.T) {
 	if q.rgb != [3]float64{0.9, 0.9, 0.9} {
 		t.Errorf("default rgb: want (0.9,0.9,0.9), got %v", q.rgb)
 	}
-	if q.ref != 0.0 || q.refg != 0.0 {
-		t.Errorf("default ref,refg: got %f,%f", q.ref, q.refg)
+	if q.ref != 0.0 {
+		t.Errorf("default ref: got %f", q.ref)
 	}
 }
 

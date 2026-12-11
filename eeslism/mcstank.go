@@ -142,7 +142,6 @@ func buildStankCat(d *StankCatDef) *STANKCA {
 	if d.Name != "" {
 		// C 版はカタログ名トークンを読んだ時点で既定値を入れる
 		c.name = d.Name
-		c.Type = 'C'
 		c.tparm = ""
 		c.Vol = FNAN
 		c.KAside = FNAN

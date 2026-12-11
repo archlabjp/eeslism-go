@@ -30,7 +30,6 @@ type MADO struct {
 // RMP
 type RRMP struct {
 	rmpname  string     // RMP名称
-	wallname string     // 壁名称
 	ref      float64    // 反射率
 	xb0, yb0 float64    // 左下頂点座標
 	Rw, Rh   float64    // 巾、高さ
@@ -46,7 +45,6 @@ type BBDP struct {
 	x0, y0, z0 float64   // 左下頂点座標
 	Wa         float64   // 方位角 [deg]
 	Wb         float64   // 傾斜角 [deg]
-	exh, exw   float64   // 巾、高さ
 	RMP        []*RRMP   // RM/
 	SBLK       []*sunblk // 日よけ (SBLK)
 
@@ -125,8 +123,6 @@ type P_MENN struct {
 	Te                  float64      //面の表面温度
 	Teg                 float64      //前面地面の表面温度
 	shad                [366]float64 //面の日射遮蔽率
-	alo                 float64      //外表面総合熱伝達率 [W/m2K]
-	as                  float64      //日射吸収率 [-]
 	Eo                  float64      //放射率 [-]
 	Nopw                int
 	opw                 []WD_MENN
@@ -140,13 +136,12 @@ type P_MENN struct {
 
 //LP(ポリゴン)直接入力用
 type POLYGN struct {
-	polyknd   string     //ポリゴン種類(RMP or OBS or WD)-- NOTE: 読み込み時にはWDは考慮されずエラーになる */
-	polyname  string     //名前
-	wallname  string     //壁名称
-	ref, refg float64    //反射率、前面地面の反射率
-	P         []XYZ      //頂点(何角形か? 3,4,5,6 は len(P))
-	grpx      float64    //前面地面の代表点までの距離 初期値=1-
-	rgb       [3]float64 //色
+	polyknd  string     //ポリゴン種類(RMP or OBS or WD)-- NOTE: 読み込み時にはWDは考慮されずエラーになる */
+	polyname string     //名前
+	ref      float64    //反射率
+	P        []XYZ      //頂点(何角形か? 3,4,5,6 は len(P))
+	grpx     float64    //前面地面の代表点までの距離 初期値=1-
+	rgb      [3]float64 //色
 }
 
 //-Sdstr 影面積のストア 110413 higuchi add-

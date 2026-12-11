@@ -138,16 +138,12 @@ func TestWINDOW(t *testing.T) {
 	t.Run("WINDOW with properties", func(t *testing.T) {
 		window := NewWINDOW()
 		window.Name = "TestWindow"
-		window.K = 3.0
 		window.Rwall = 0.33
 		window.tgtn = 0.8
 		window.Bn = 0.1
 		
 		if window.Name != "TestWindow" {
 			t.Errorf("Expected name 'TestWindow', got %s", window.Name)
-		}
-		if window.K != 3.0 {
-			t.Errorf("Expected K=3.0, got %f", window.K)
 		}
 		if window.Rwall != 0.33 {
 			t.Errorf("Expected Rwall=0.33, got %f", window.Rwall)

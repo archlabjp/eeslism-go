@@ -179,7 +179,6 @@ func Hexcfv(Hex []*HEX, ferr *os.File) {
 			}
 
 			eCGmin := hex.Eff * math.Min(hex.CGc, hex.CGh)
-			hex.ECGmin = eCGmin
 			eoc.Coeffin[0] = -hex.CGc + eCGmin
 			eoc.Coeffin[1] = -eCGmin
 			eoc.Coeffo = hex.CGc

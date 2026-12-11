@@ -67,7 +67,6 @@ type DSCW struct {
 type SCH struct /*スケジュ－ル*/
 {
 	name string
-	Type rune
 	day  [366]int //インデックス0は使用しない
 }
 

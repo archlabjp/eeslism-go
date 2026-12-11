@@ -8,7 +8,6 @@ import (
 func TestRoomelm(t *testing.T) {
 	// Setup
 	room1 := &ROOM{
-		Nachr: 1,
 		achr:  []*ACHIR{{room: &ROOM{cmp: &COMPNT{Elouts: []*ELOUT{{}, {}}}}}},
 		Ntr:   1,
 		trnx:  []*TRNX{{nextroom: &ROOM{cmp: &COMPNT{Elouts: []*ELOUT{{}}}}}},
@@ -22,7 +21,7 @@ func TestRoomelm(t *testing.T) {
 		}},
 		cmp: &COMPNT{
 			Elins:  []*ELIN{{}, {}, {}, {}},
-			Elouts: []*ELOUT{{Ni: 2}},
+			Elouts: []*ELOUT{{Elins: make([]*ELIN, 2)}},
 		},
 	}
 	Room := []*ROOM{room1}
@@ -44,7 +43,6 @@ func TestRoomvar(t *testing.T) {
 		RMC:   20.0,
 		RMx:   30.0,
 		RMXC:  40.0,
-		Nachr: 1,
 		achr:  []*ACHIR{{Gvr: 1.0}},
 		Ntr:   1,
 		ARN:   []float64{0.5},

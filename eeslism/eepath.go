@@ -317,7 +317,6 @@ type ELOUT struct {
 	Co      float64       // 連立方程式の定数
 	Coeffo  float64       // 出口の係数
 	Coeffin []float64     // 入口の係数（入口複数の場合はそれぞれの係数）
-	Ni      int           // 入口の数
 	Sv      int
 	Sld     int
 	Cmp     *COMPNT       // 機器出口の構造体が属する機器(逆参照)

@@ -79,14 +79,15 @@ func Elmalloc(
 				Elout.Cmp = Compnt //逆参照の設定
 				Elout.Id = ELIOType(id[i])
 				Elout.Fluid = FliudType(id[i])
+				var ni int
 				if i == 0 {
 					// 空気温度の流入経路の数
-					Elout.Ni = room.Nachr + room.Ntr + room.Nrp + room.Nasup
+					ni = len(room.achr) + room.Ntr + room.Nrp + room.Nasup
 				} else if i == 1 {
 					// 空気湿度の流入経路の数
-					Elout.Ni = room.Nachr + room.Nasup
+					ni = len(room.achr) + room.Nasup
 				}
-				Elout.Elins = NewElinSlice(Elout.Ni)
+				Elout.Elins = NewElinSlice(ni)
 
 				*Elo = append(*Elo, Elout)
 				*Eli = append(*Eli, Elout.Elins...)
@@ -96,8 +97,8 @@ func Elmalloc(
 			}
 
 			// 空気温度・湿度それぞれの流入経路の設定
-			room.elinasup = Compnt.Elouts[0].Elins[room.Nachr+room.Ntr+room.Nrp:]
-			room.elinasupx = Compnt.Elouts[1].Elins[room.Nachr:]
+			room.elinasup = Compnt.Elouts[0].Elins[len(room.achr)+room.Ntr+room.Nrp:]
+			room.elinasupx = Compnt.Elouts[1].Elins[len(room.achr):]
 		} else if SIMUL_BUILDG && c == RDPANEL_TYPE {
 			rdpnl := Compnt.Eqp.(*RDPNL)
 			rdpnl.cmp = Compnt
@@ -107,12 +108,12 @@ func Elmalloc(
 			Elout_t := NewElout()
 			Elout_t.Cmp = Compnt
 			Elout_t.Id = ELIO_f
-			Elout_t.Ni = 1 + 1 + rdpnl.Ntrm[0] + rdpnl.Nrp[0]
+			ni := 1 + 1 + rdpnl.Ntrm[0] + rdpnl.Nrp[0]
 			if rdpnl.MC == 2 {
 				// 共用壁の場合
-				Elout_t.Ni += 1 + rdpnl.Ntrm[1] + rdpnl.Nrp[1]
+				ni += 1 + rdpnl.Ntrm[1] + rdpnl.Nrp[1]
 			}
-			Elout_t.Elins = make([]*ELIN, 0, Elout_t.Ni)
+			Elout_t.Elins = make([]*ELIN, 0, ni)
 
 			Elin := NewElin()
 			Elin.Id = ELIO_f
@@ -142,8 +143,7 @@ func Elmalloc(
 			Elout_x := NewElout()
 			Elout_x.Cmp = Compnt
 			Elout_x.Id = ELIO_x
-			Elout_x.Ni = 1
-			Elout_x.Elins = make([]*ELIN, 0, Elout_x.Ni)
+			Elout_x.Elins = make([]*ELIN, 0, 1)
 			Elin_x := NewElin()
 			Elin_x.Id = ELIO_x
 			Elout_x.Elins = append(Elout_x.Elins, Elin_x)
@@ -173,7 +173,6 @@ func Elmalloc(
 			for i := 0; i < Compnt.Nout; i++ {
 				Elout := NewElout()
 				Elout.Cmp = Compnt
-				Elout.Ni = Compnt.Nin
 				Elout.Elins = []*ELIN{Elin} //共通
 				Elout.Id = Compnt.Ido[i]
 				*Elo = append(*Elo, Elout)
@@ -195,8 +194,7 @@ func Elmalloc(
 			Elout := NewElout()
 			Elout.Id = ELIO_o
 			Elout.Cmp = Compnt
-			Elout.Ni = Compnt.Nin
-			Elout.Elins = make([]*ELIN, 0, Elout.Ni)
+			Elout.Elins = make([]*ELIN, 0, Compnt.Nin)
 
 			// 入口は複数
 			for i := 0; i < Compnt.Nin; i++ {
@@ -230,7 +228,6 @@ func Elmalloc(
 			for i = 0; i < Compnt.Nout; i++ {
 				Elout := NewElout()
 				Elout.Cmp = Compnt
-				Elout.Ni = Compnt.Nin
 				Elout.Elins = Compnt.Elins // 共有入力を参照
 				Elout.Id = Compnt.Ido[i]
 
@@ -256,7 +253,6 @@ func Elmalloc(
 			for i = 0; i < Compnt.Nout; i++ {
 				Elout := NewElout()
 				Elout.Cmp = Compnt
-				Elout.Ni = Compnt.Nin
 				Elout.Elins = Compnt.Elins // 共有入力を参照
 				Elout.Id = Compnt.Ido[i]
 
@@ -272,8 +268,7 @@ func Elmalloc(
 
 			Elout := NewElout()
 			Elout.Cmp = Compnt
-			Elout.Ni = Compnt.Nin
-			Elout.Elins = NewElinSlice(Elout.Ni)
+			Elout.Elins = NewElinSlice(Compnt.Nin)
 
 			*Elo = append(*Elo, Elout)
 			*Eli = append(*Eli, Elout.Elins...)
@@ -291,8 +286,7 @@ func Elmalloc(
 				Elout := NewElout()
 				Elout.Cmp = Compnt
 
-				Elout.Ni = 1
-				Elout.Elins = NewElinSlice(Elout.Ni)
+				Elout.Elins = NewElinSlice(1)
 
 				*Elo = append(*Elo, Elout)
 				*Eli = append(*Eli, Elout.Elins...)
@@ -306,7 +300,6 @@ func Elmalloc(
 					Elout.Cmp = Compnt
 					Elout.Id = ELIOType(idmrkc[i])
 					Elin.Id = ELIOType(idmrkc[i])
-					Elout.Ni = 1
 					Elout.Elins = []*ELIN{Elin}
 
 					*Elo = append(*Elo, Elout)
@@ -332,8 +325,7 @@ func Elmalloc(
 
 			Elout := NewElout()
 			Elout.Cmp = Compnt
-			Elout.Ni = Compnt.Nin
-			Elout.Elins = NewElinSlice(Elout.Ni)
+			Elout.Elins = NewElinSlice(Compnt.Nin)
 
 			*Elo = append(*Elo, Elout)
 			*Eli = append(*Eli, Elout.Elins...)
@@ -350,7 +342,6 @@ func Elmalloc(
 				Elout := NewElout()
 				Elout.Cmp = Compnt
 				Elout.Elins = NewElinSlice(1)
-				Elout.Ni = 1
 				*Elo = append(*Elo, Elout)
 				*Eli = append(*Eli, Elout.Elins...)
 				Compnt.Elouts = append(Compnt.Elouts, Elout)
@@ -364,7 +355,6 @@ func Elmalloc(
 					Elout.Id = ELIOType(idmrkc[i])
 					Elin.Id = ELIOType(idmrkc[i])
 					Elout.Elins = []*ELIN{Elin}
-					Elout.Ni = 1
 
 					*Elo = append(*Elo, Elout)
 					*Eli = append(*Eli, Elout.Elins...)
@@ -384,7 +374,6 @@ func Elmalloc(
 
 				Elout.Cmp = Compnt
 				Elout.Elins = NewElinSlice(1)
-				Elout.Ni = 1
 
 				*Elo = append(*Elo, Elout)
 				*Eli = append(*Eli, Elout.Elins...)
@@ -399,7 +388,6 @@ func Elmalloc(
 					Elout.Id = ELIOType(idmrkc[i])
 					Elin.Id = ELIOType(idmrkc[i])
 					Elout.Elins = []*ELIN{Elin}
-					Elout.Ni = 1
 
 					*Elo = append(*Elo, Elout)
 					*Eli = append(*Eli, Elout.Elins...)
@@ -434,7 +422,6 @@ func Elmalloc(
 				Elout := NewElout()
 
 				Elout.Cmp = Compnt
-				Elout.Ni = Compnt.Nin
 				Elout.Elins = Elins
 				Elout.Id = Stank.Pthcon[i]
 				Compnt.Ido[i] = Stank.Pthcon[i]
@@ -456,9 +443,8 @@ func Elmalloc(
 			for i = 0; i < Compnt.Nout; i++ {
 				Elout := NewElout()
 				Elout.Cmp = Compnt
-				Elout.Ni = Compnt.Nin
 				Elout.Elins = elins
-				//Elout.Elins = NewElinSlice(Elout.Ni)
+				//Elout.Elins = NewElinSlice(Compnt.Nin)
 				Elout.Id = Compnt.Ido[i]
 
 				*Elo = append(*Elo, Elout)
@@ -522,23 +508,23 @@ func Elmalloc(
 				Elout.Cmp = Compnt
 				Elout.Id = ELIOType(idmrkc[i])
 
-				Elout.Ni = 1
+				ni := 1
 				// 湿度出力の経路（i == 1）の場合、常に2つの係数が必要
 				// （入口絶対湿度と出口温度）
 				// 注: C版では非wetモードでもcoeffin[1]にアクセスするため、
 				// Ni=2を常に設定する必要がある
 				if i == 1 {
-					Elout.Ni = 2
+					ni = 2
 				} else if i == 2 && Hcload[hcloadIdx].Type == 'W' {
 					// 冷温水コイルで水側系統の場合
 					// 要素方程式の未知数は5個
 					// 水入口温度、空気入口温度、空気入口湿度
 					// 空気出口温度、空気出口湿度
-					Elout.Ni = 5
+					ni = 5
 				}
-				Elout.Elins = NewElinSlice(Elout.Ni)
+				Elout.Elins = NewElinSlice(ni)
 
-				for ii := 0; ii < Elout.Ni; ii++ {
+				for ii := 0; ii < ni; ii++ {
 					Elout.Elins[ii].Id = Elout.Id
 
 					// 空気出口絶対湿度の計算の2つ目の変数は空気出口温度
@@ -549,7 +535,7 @@ func Elmalloc(
 				*Eli = append(*Eli, Elout.Elins...)
 
 				/***** printf("xxx Elmalloc xxx   %s  i=%d  Elout.Ni=%d\n",
-				Hcload.name, i, Elout.Ni); *****/
+				Hcload.name, i, len(Elout.Elins)); *****/
 
 				*Elo = append(*Elo, Elout)
 
@@ -578,7 +564,6 @@ func Elmalloc(
 					Elout.Id = ELIOType(idmrkc[i])
 					Elin.Id = ELIOType(idmrkc[i])
 					Elout.Elins = []*ELIN{Elin}
-					Elout.Ni = 1
 
 					*Elo = append(*Elo, Elout)
 					*Eli = append(*Eli, Elout.Elins...)
@@ -595,7 +580,6 @@ func Elmalloc(
 				Elout.Id = ELIOType(idmrkc[0]) // 't' (temperature)
 				Elin.Id = ELIOType(idmrkc[0])
 				Elout.Elins = []*ELIN{Elin}
-				Elout.Ni = 1
 
 				*Elo = append(*Elo, Elout)
 				*Eli = append(*Eli, Elout.Elins...)
@@ -622,7 +606,6 @@ func Elmalloc(
 				Elout.Id = ELIOType(idmrkc[i])
 				Elin.Id = ELIOType(idmrkc[i])
 				Elout.Elins = []*ELIN{Elin}
-				Elout.Ni = 1
 
 				*Elo = append(*Elo, Elout)
 				*Eli = append(*Eli, Elout.Elins...)
@@ -647,10 +630,8 @@ func Elmalloc(
 				Elout.Cmp = Compnt
 				Elout.Id = ELIOType(idmrkc[i])
 				Elout.Elins = NewElinSlice(2)
-				Elout.Elins[0].Id = ELIOType(idmrkc[i])
-
 				// すべての出口状態計算のための変数は2つ（温度と湿度）
-				Elout.Ni = 2
+				Elout.Elins[0].Id = ELIOType(idmrkc[i])
 
 				*Elo = append(*Elo, Elout)
 				*Eli = append(*Eli, Elout.Elins...)
@@ -681,10 +662,9 @@ func Elmalloc(
 				Elout := NewElout()
 				Elout.Cmp = Compnt
 				Elout.Id = idd[i]
-				Elout.Elins = NewElinSlice(4)
 				// すべての出口状態計算のための変数は4つ（Wet、Dryの温度と湿度）
-				Elout.Ni = 4
 				// 出口状態計算のための変数分だけメモリを確保する
+				Elout.Elins = NewElinSlice(4)
 				Elout.Elins[0].Id = idd[i]
 
 				*Elo = append(*Elo, Elout)
@@ -749,8 +729,9 @@ func Elmalloc(
 				Elout.Id = Compnt.Ido[i]
 				//Elin.id = Compnt.idi[i] ;
 
+				var ni int
 				if Thex.Cat.eh > 0.0 {
-					Elout.Ni = 5
+					ni = 5
 					idxe = []ELIOType{
 						//"eE*Oo"
 						ELIO_e, ELIO_E, ELIO_ASTER, ELIO_O, ELIO_o,
@@ -760,7 +741,7 @@ func Elmalloc(
 						ELIO_o, ELIO_O, ELIO_ASTER, ELIO_E, ELIO_e,
 					}
 				} else {
-					Elout.Ni = 1
+					ni = 1
 					idxe = []ELIOType{ELIO_e}
 					idxo = []ELIOType{ELIO_o}
 				}
@@ -768,12 +749,12 @@ func Elmalloc(
 				//Elout.fluid = AIR_FLD ;
 
 				if i == 0 || i == 2 { // 温度の経路（要素方程式の変数は2つ）
-					Elout.Ni = 2
+					ni = 2
 				}
 
-				Elout.Elins = NewElinSlice(Elout.Ni)
+				Elout.Elins = NewElinSlice(ni)
 
-				for ii = 0; ii < Elout.Ni; ii++ {
+				for ii = 0; ii < ni; ii++ {
 					if i == 0 {
 						Elout.Elins[ii].Id = ELIOType(idTe[ii])
 					} else if i == 2 {
@@ -796,7 +777,7 @@ func Elmalloc(
 
 		for i = 0; i < Compnt.Nout; i++ {
 			elop := Compnt.Elouts[i]
-			elop.Coeffin = make([]float64, elop.Ni)
+			elop.Coeffin = make([]float64, len(elop.Elins))
 		}
 	}
 

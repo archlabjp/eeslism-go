@@ -76,7 +76,7 @@ func vcfileSampleInput() *VcfileInput {
 // VCFILE は io.ReadSeeker を持つため cmp で直接比較できない。
 func vcfileDump(simc *SIMCONTL) string {
 	var b strings.Builder
-	for i := 0; i < simc.Nvcfile; i++ {
+	for i := 0; i < len(simc.Vcfile); i++ {
 		v := &simc.Vcfile[i]
 		b.WriteString(v.Name + " fname=" + v.Fname)
 		b.WriteString(" flid=" + v.Estl.Flid)
@@ -178,8 +178,8 @@ func TestBuildVcfile_FromDTOWithoutFilesystem(t *testing.T) {
 	simc := new(SIMCONTL)
 	buildVcfile(in, nil, simc) // ★ fs.FS は nil
 
-	if simc.Nvcfile != 1 {
-		t.Fatalf("Nvcfile=%d, want 1", simc.Nvcfile)
+	if len(simc.Vcfile) != 1 {
+		t.Fatalf("len(Vcfile)=%d, want 1", len(simc.Vcfile))
 	}
 	v := &simc.Vcfile[0]
 
@@ -241,7 +241,7 @@ func TestBuildVcfile_FromArbitraryFS(t *testing.T) {
 		Vcfiles: []VcfileDef{{Name: "wd", File: "weather.es"}},
 	}, fsys, simc)
 
-	if simc.Nvcfile != 1 || simc.Vcfile[0].Estl.Tid != 'h' {
+	if len(simc.Vcfile) != 1 || simc.Vcfile[0].Estl.Tid != 'h' {
 		t.Fatalf("fs.FS からヘッダが読めていない: %+v", simc.Vcfile)
 	}
 	if simc.Vcfile[0].Ad <= 0 {
@@ -332,8 +332,8 @@ func TestBuildVcfile_EmptyInput(t *testing.T) {
 	simc := new(SIMCONTL)
 	buildVcfile(&VcfileInput{}, nil, simc)
 
-	if simc.Nvcfile != 0 || simc.Vcfile != nil {
-		t.Errorf("Nvcfile=%d Vcfile=%v", simc.Nvcfile, simc.Vcfile)
+	if simc.Vcfile != nil {
+		t.Errorf("Vcfile=%v", simc.Vcfile)
 	}
 }
 
@@ -381,8 +381,8 @@ func TestVcfdata_TextPathOpensFileThroughCwdFS(t *testing.T) {
 	Vcfdata(vcfileSection(t, "VCFILE\n\twd -f "+path+" ;\n*\n"), simc)
 	t.Cleanup(simc.eeflcloseInput)
 
-	if simc.Nvcfile != 1 {
-		t.Fatalf("Nvcfile=%d", simc.Nvcfile)
+	if len(simc.Vcfile) != 1 {
+		t.Fatalf("len(Vcfile)=%d", len(simc.Vcfile))
 	}
 	v := &simc.Vcfile[0]
 	if _, ok := v.Fi.(*os.File); ok {

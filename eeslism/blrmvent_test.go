@@ -40,7 +40,6 @@ func TestAichschdlr(t *testing.T) {
 	val := []float64{0.5, 0.2}
 	rooms := []*ROOM{
 		{
-			Nachr: 2,
 			achr: []*ACHIR{
 				{sch: 0},
 				{sch: 1},
@@ -65,7 +64,6 @@ func TestAichschdlr_ZeroNegativeValues(t *testing.T) {
 	val := []float64{0.0, -0.5, 0.3}
 	rooms := []*ROOM{
 		{
-			Nachr: 3,
 			achr: []*ACHIR{
 				{sch: 0, Gvr: 1.0}, // Should become 0.0
 				{sch: 1, Gvr: 2.0}, // Should become 0.0 (negative value)
@@ -95,21 +93,18 @@ func TestAichschdlr_MultipleRooms(t *testing.T) {
 	val := []float64{0.5, 0.0}
 	rooms := []*ROOM{
 		{
-			Nachr: 1,
 			achr: []*ACHIR{
 				{sch: 0},
 			},
 		},
 		{
-			Nachr: 2,
 			achr: []*ACHIR{
 				{sch: 0},
 				{sch: 1},
 			},
 		},
 		{
-			Nachr: 0, // No inter-room airflow
-			achr:  []*ACHIR{},
+			achr: []*ACHIR{},
 		},
 	}
 

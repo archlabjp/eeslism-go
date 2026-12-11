@@ -769,7 +769,6 @@ type ROOM struct {
 	// --- 家具の計算用パラメータ ----
 
 	Qgt         float64 // 透過日射熱取得 [W]
-	Nachr       int     //`achr`の数
 	Ntr         int     //内壁を共有する隣室数
 	Nrp         int     //輻射パネル数
 	Nflr        int     //床の部位数

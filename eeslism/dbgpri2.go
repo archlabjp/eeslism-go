@@ -235,7 +235,7 @@ func xprvent(Simc *SIMCONTL, R []*ROOM) {
 			Room = R[i]
 			fmt.Printf("  [%d] %-10s  Gvent=%f  -- Gvr:", i, Room.Name, Room.Gvent)
 
-			for j = 0; j < Room.Nachr; j++ {
+			for j = 0; j < len(Room.achr); j++ {
 				A = Room.achr[j]
 				fmt.Printf(" <%d>=%f", A.rm, A.Gvr)
 			}
@@ -250,7 +250,7 @@ func xprvent(Simc *SIMCONTL, R []*ROOM) {
 			Room = R[i]
 			fmt.Fprintf(Ferr, "\t[%d]\t%s\tGvent=%.3g\n\t\t", i, Room.Name, Room.Gvent)
 
-			for j = 0; j < Room.Nachr; j++ {
+			for j = 0; j < len(Room.achr); j++ {
 				A = Room.achr[j]
 				fmt.Fprintf(Ferr, "\t<%d>=%.2g", A.rm, A.Gvr)
 			}

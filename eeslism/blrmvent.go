@@ -229,8 +229,8 @@ buildVent は RAICH/VENT の DTO を内部モデルに反映する。
 # ACHIR の追加順
 
 C版 blrmvent.c の `case '-'` は **室2側 → 室1側の順**に ACHIR を1つずつ
-追加する。ACHIR の並び順は ROOM.Nachr を通して COMPNT.Elins の並び順を
-決める(eecmpdat_s.go の `Nin = 2*Nachr + Ntr + Nrp`)ため、順序に意味がある。
+追加する。ACHIR の並び順(ROOM.achr の添字)が COMPNT.Elins の並び順を
+決める(eecmpdat_s.go の `Nin = 2*len(achr) + Ntr + Nrp`)ため、順序に意味がある。
 buildRoom は `Rm.achr` を長さ0・容量 Nroom のスライスで用意するだけなので、
 ここで append する。
 */
@@ -282,10 +282,8 @@ func buildVent(in *VentInput, Schdl *SCHDL, Room []*ROOM, Simc *SIMCONTL) {
 
 		// C版 blrmvent.c `case '-'` と同じ順序(室2 → 室1)で追加する
 		Room[i2].achr = append(Room[i2].achr, &ACHIR{rm: i1, room: Room[i1], sch: v})
-		Room[i2].Nachr = len(Room[i2].achr)
 
 		Room[i1].achr = append(Room[i1].achr, &ACHIR{rm: i2, room: Room[i2], sch: v})
-		Room[i1].Nachr = len(Room[i1].achr)
 	}
 }
 
@@ -322,7 +320,7 @@ func Aichschdlr(val []float64, rooms []*ROOM) {
 	for i := range rooms {
 		room := rooms[i]
 
-		for j := 0; j < room.Nachr; j++ {
+		for j := 0; j < len(room.achr); j++ {
 			achr := room.achr[j]
 			v := val[achr.sch]
 			if v > 0.0 {

@@ -1318,7 +1318,6 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 			Ac.sch = 0
 			Ac.room = nil
 		}
-		Rm.Nachr = len(Rm.achr)
 
 		Rm.Arsp = nil
 		Rm.rmld = nil
@@ -1652,7 +1651,6 @@ func Roominit(N int, Room []*ROOM) {
 		B.PCMQl = FNAN
 		B.N = 0
 		B.Brs = 0
-		B.Nachr = 0
 		B.Ntr = 0
 		B.Nrp = 0
 		B.Nflr = 0

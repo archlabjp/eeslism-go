@@ -9,7 +9,7 @@ VCFILE セクション(境界条件・負荷仮想機器のデータファイル
 	    sch -f schedule.es ;
 	*
 
-対応する内部モデルは `SIMCONTL.Vcfile []VCFILE`(+`Nvcfile`)。
+対応する内部モデルは `SIMCONTL.Vcfile []VCFILE`。
 変換は buildVcfile (eevcdat.go) が行う。
 
 # データファイルの与え方(ファイル依存の切り離し)
@@ -53,7 +53,7 @@ package eeslism
 
 // VcfileInput は VCFILE セクション全体の入力を表す DTO。
 //
-// 内部モデルは `SIMCONTL.Vcfile` と `SIMCONTL.Nvcfile`。
+// 内部モデルは `SIMCONTL.Vcfile`。
 type VcfileInput struct {
 	// Contents は DTO に内蔵するデータファイルのカタログ。省略可
 	// (通常のテキスト経路では空で、中身はファイルから読まれる)。
@@ -65,7 +65,7 @@ type VcfileInput struct {
 	// Vcfiles はデータファイルの定義。記述順がそのまま
 	// `Simc.Vcfile` の順序になる。
 	//
-	// 内部フィールド: Simc.Vcfile / Simc.Nvcfile
+	// 内部フィールド: Simc.Vcfile
 	Vcfiles []VcfileDef `json:"vcfiles,omitempty"`
 }
 

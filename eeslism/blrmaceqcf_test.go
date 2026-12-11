@@ -336,7 +336,6 @@ func TestRmsurft(t *testing.T) {
 			RMx:       0.0,
 			RMXC:      0.0,
 			Gvent:     0.0,
-			Nachr:     0,
 			Ntr:       0,
 			Nrp:       0,
 			Nflr:      0,

@@ -173,7 +173,7 @@ func pelmci(pflow FliudType, Pelm *PELM, errkey string) {
 			// 修正: Elouts境界チェック追加
 			if len(cmp.Elouts) > 0 {
 				Elout_a := cmp.Elouts[0] // 温水または空気温度
-				for i := 0; i < Elout_a.Ni && i < len(cmp.Elins); i++ {
+				for i := 0; i < len(Elout_a.Elins) && i < len(cmp.Elins); i++ {
 					elmi := cmp.Elins[i]
 					if elmi.Id == ELIO_f {
 						Pelm.Ci = elmi.Id
@@ -244,7 +244,7 @@ func pelmci(pflow FliudType, Pelm *PELM, errkey string) {
 			N := 0
 			for i := 0; i < cmp.Nout; i++ {
 				Eo := cmp.Elouts[i]
-				N += Eo.Ni
+				N += len(Eo.Elins)
 			}
 
 			Nin = N
@@ -265,7 +265,7 @@ func pelmci(pflow FliudType, Pelm *PELM, errkey string) {
 			N := 0
 			for i := 0; i < cmp.Nout; i++ {
 				Eo := cmp.Elouts[i]
-				N += Eo.Ni
+				N += len(Eo.Elins)
 			}
 
 			Nin = N

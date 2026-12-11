@@ -572,7 +572,7 @@ func Entry(InFile string, efl_path string) error {
 			//if (day == 16 && Daytm.ttmm == 800)
 			//  fmt.Printf("xxxxxx\n")
 
-			Vcfinput(Simc, &Daytm, Simc.Nvcfile, Simc.Vcfile, Simc.Perio)
+			Vcfinput(Simc, &Daytm, Simc.Vcfile, Simc.Perio)
 			Weatherdt(Simc, &Daytm, Loc, &Wd, Exsf.Exs, Exsf.EarthSrfFlg)
 
 			if Simc.Runtime.DayprnNow && Ferr != nil {

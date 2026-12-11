@@ -137,8 +137,6 @@ func buildVcfile(in *VcfileInput, vcfFS fs.FS, simcon *SIMCONTL) {
 		}
 	}
 
-	simcon.Nvcfile = N
-
 	for i := 0; i < N; i++ {
 		vcfile := &simcon.Vcfile[i]
 
@@ -323,7 +321,7 @@ func vcfptr(key []string, Simc *SIMCONTL) (VPTR, error) {
 	var Ndata int = 1
 	var Tlist *TLIST
 
-	for j := 0; j < Simc.Nvcfile; j++ {
+	for j := 0; j < len(Simc.Vcfile); j++ {
 		Vcfile := &Simc.Vcfile[j]
 
 		if key[0] == Vcfile.Name {
@@ -353,12 +351,12 @@ type vcfinputStateT struct {
 	Time int
 }
 
-func Vcfinput(Simc *SIMCONTL, Daytm *DAYTM, Nvcfile int, Vcfile []VCFILE, perio rune) {
+func Vcfinput(Simc *SIMCONTL, Daytm *DAYTM, Vcfile []VCFILE, perio rune) {
 	var Tmdt TMDT
 	TMDTinit(&Tmdt)
 
 	var idend int
-	for i := 0; i < Nvcfile; i++ {
+	for i := 0; i < len(Vcfile); i++ {
 		iderr := 0
 		vcfile := &Vcfile[i]
 

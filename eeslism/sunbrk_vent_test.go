@@ -135,7 +135,6 @@ func TestRoomVentilation(t *testing.T) {
 			Name: "TestVentRoom",
 			Gve:  0.1,  // 換気量 [kg/s]
 			Gvi:  0.02, // 隙間風量 [kg/s]
-			Nachr: 2,   // 室間相互換気の数
 		}
 		
 		// 室間相互換気の設定
@@ -152,9 +151,6 @@ func TestRoomVentilation(t *testing.T) {
 		}
 		if room.Gvi != 0.02 {
 			t.Errorf("Expected Gvi=0.02, got %f", room.Gvi)
-		}
-		if room.Nachr != 2 {
-			t.Errorf("Expected Nachr=2, got %d", room.Nachr)
 		}
 		if len(room.achr) != 2 {
 			t.Errorf("Expected 2 ACHIR entries, got %d", len(room.achr))

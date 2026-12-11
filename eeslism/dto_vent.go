@@ -49,10 +49,10 @@ type VentInput struct {
 	Rooms []VentDef `json:"rooms,omitempty"`
 
 	// InterRooms は室間相互換気の結線。**記述順に意味がある**
-	// (ROOM.achr への追加順が ROOM.Nachr の添字、ひいては
+	// (ROOM.achr への追加順が ROOM.achr の添字、ひいては
 	// COMPNT.Elins の並び順になるため)。
 	//
-	// 内部フィールド: ROOM.achr / ROOM.Nachr
+	// 内部フィールド: ROOM.achr
 	InterRooms []InterRoomVentDef `json:"interRooms,omitempty"`
 }
 

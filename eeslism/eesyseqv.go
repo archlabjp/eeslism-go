@@ -96,12 +96,12 @@ func Syseqv(Simc *SIMCONTL, _Elout []*ELOUT, Syseq *SYSEQ) {
 
 		if Simc.Debug {
 			fmt.Printf("xxx syseqv Elout=%d %s Ni=%d cfo=%f\n",
-				i, elout.Cmp.Name, elout.Ni, elout.Coeffo)
+				i, elout.Cmp.Name, len(elout.Elins), elout.Coeffo)
 		}
 
 		if Simc.Runtime.DayprnNow && Ferr != nil {
 			fmt.Fprintf(Ferr, "xxx syseqv Elout=%d %s Ni=%d cfo=%f\n",
-				i, elout.Cmp.Name, elout.Ni, elout.Coeffo)
+				i, elout.Cmp.Name, len(elout.Elins), elout.Coeffo)
 		}
 
 		c := a
@@ -118,7 +118,7 @@ func Syseqv(Simc *SIMCONTL, _Elout []*ELOUT, Syseq *SYSEQ) {
 			b[0] -= elout.Coeffo * elout.Sysv
 		}
 
-		for j := 0; j < elout.Ni; j++ {
+		for j := 0; j < len(elout.Elins); j++ {
 			elin := elout.Elins[j]
 			cfin := elout.Coeffin[j]
 			elov := elin.Upv

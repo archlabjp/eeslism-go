@@ -113,7 +113,6 @@ type SIMCONTL struct {
 	Ntimehrprt int           // 時間別計算値出力回数
 	Ntimedyprt int           // 日別計算値出力回数
 	Nhelmsfpri int           // 要素別壁体表面温度出力回数
-	Nvcfile    int           // 境界条件、負荷入力用ファイルの数
 	Vcfile     []VCFILE      // 境界条件、負荷入力用ファイル等々???
 	Loc        *LOCAT        // 地域データ
 	Wdpt       WDPT          // 気象データ

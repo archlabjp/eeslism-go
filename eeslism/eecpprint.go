@@ -43,7 +43,7 @@ func eloutprint(id int, E []*ELOUT, cmp []*COMPNT) {
 		fmt.Printf("%3d (%-10s)     %c   %c   %c    %c  %4d [%5.3f]  %6.3f",
 			i, e.Cmp.Name, e.Id, e.Fluid, e.Control, e.Sysld, eCmpIdx, e.G, e.Coeffo)
 
-		for j := 0; j < e.Ni; j++ {
+		for j := 0; j < len(e.Elins); j++ {
 			fmt.Printf(" %6.3f", e.Coeffin[j])
 		}
 
@@ -66,7 +66,7 @@ func eloutfprint(id int, E []*ELOUT, cmp []*COMPNT) {
 		fmt.Fprintf(Ferr, "%3d (%-6s) %c   %c   %c    %c  %4d [%5.3f]  %6.3f",
 			i, e.Cmp.Name, e.Id, e.Fluid, e.Control, e.Sysld, cmp_idx, e.G, e.Coeffo)
 
-		for j := 0; j < e.Ni; j++ {
+		for j := 0; j < len(e.Elins); j++ {
 			fmt.Fprintf(Ferr, " %6.3f", e.Coeffin[j])
 		}
 
@@ -84,7 +84,7 @@ func elinprint(id int, C []*COMPNT, eo []*ELOUT, ei []*ELIN) {
 		for ii := 0; ii < C[i].Nout; ii++ {
 			Eo := C[i].Elouts[ii]
 
-			for j := 0; j < Eo.Ni; j++ {
+			for j := 0; j < len(Eo.Elins); j++ {
 				var o, v int
 
 				E := Eo.Elins[j]
@@ -148,7 +148,7 @@ func elinfprint(id int, C []*COMPNT, eo []*ELOUT, ei []*ELIN) {
 		for ii := 0; ii < Ci.Nout; ii++ {
 			Eo = Ci.Elouts[ii]
 
-			for j := 0; j < Eo.Ni; j++ {
+			for j := 0; j < len(Eo.Elins); j++ {
 				E = Eo.Elins[j]
 
 				if E.Upo != nil && eo != nil {

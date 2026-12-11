@@ -80,15 +80,11 @@ func TestSIMCONTLWithVCFILE(t *testing.T) {
 		
 		simcon := &SIMCONTL{
 			Wdtype: 'E', // VCFILE入力形式
-			Nvcfile: 2,
 			Vcfile: []VCFILE{weatherVCFile, scheduleVCFile},
 		}
 		
 		if simcon.Wdtype != 'E' {
 			t.Errorf("Expected Wdtype='E' (VCFILE), got %c", simcon.Wdtype)
-		}
-		if simcon.Nvcfile != 2 {
-			t.Errorf("Expected Nvcfile=2, got %d", simcon.Nvcfile)
 		}
 		if len(simcon.Vcfile) != 2 {
 			t.Errorf("Expected 2 VCFILE entries, got %d", len(simcon.Vcfile))
@@ -115,15 +111,11 @@ func TestSIMCONTLWithVCFILE(t *testing.T) {
 		// HASP形式の気象データ使用
 		simcon := &SIMCONTL{
 			Wdtype:  'H', // HASP標準形式
-			Nvcfile: 0,   // VCFILEは使用しない
 			Vcfile:  []VCFILE{},
 		}
 		
 		if simcon.Wdtype != 'H' {
 			t.Errorf("Expected Wdtype='H' (HASP), got %c", simcon.Wdtype)
-		}
-		if simcon.Nvcfile != 0 {
-			t.Errorf("Expected Nvcfile=0, got %d", simcon.Nvcfile)
 		}
 		if len(simcon.Vcfile) != 0 {
 			t.Errorf("Expected 0 VCFILE entries, got %d", len(simcon.Vcfile))
@@ -191,7 +183,6 @@ func TestVCFILEIntegration(t *testing.T) {
 		// システム設定
 		simcon := &SIMCONTL{
 			Wdtype:  'E', // VCFILE使用
-			Nvcfile: 1,
 			Vcfile:  []VCFILE{controlVCFile},
 		}
 		
@@ -224,13 +215,9 @@ func TestVCFILEIntegration(t *testing.T) {
 		
 		simcon := &SIMCONTL{
 			Wdtype:  'E',
-			Nvcfile: len(vcfiles),
 			Vcfile:  vcfiles,
 		}
 		
-		if simcon.Nvcfile != 3 {
-			t.Errorf("Expected Nvcfile=3, got %d", simcon.Nvcfile)
-		}
 		if len(simcon.Vcfile) != 3 {
 			t.Errorf("Expected 3 VCFILE entries, got %d", len(simcon.Vcfile))
 		}
@@ -311,7 +298,6 @@ func TestFofmt(t *testing.T) {
 func TestVcfptr(t *testing.T) {
 	fval := []float64{12.3}
 	simc := &SIMCONTL{
-		Nvcfile: 1,
 		Vcfile: []VCFILE{
 			{
 				Name: "wd",

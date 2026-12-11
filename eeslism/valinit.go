@@ -43,7 +43,6 @@ func NewSIMCONTL() *SIMCONTL {
 	S.Ntimedyprt = 0
 	S.Ntimehrprt = 0
 	S.Nhelmsfpri = 0
-	S.Nvcfile = 0
 	S.DTm = 0
 	S.Sttmm = 0
 	S.Vcfile = nil
@@ -205,7 +204,6 @@ NewElout (New ELOUT Object)
 
 建築環境工学的な観点:
 - **機器の出力ポートのモデル化**: 各機器の出口における熱媒の状態を定義します。
-  - `Ni`: 入口の数。
   - `G`: 流量。
   - `Co`, `Coeffo`, `Coeffin`: 連立方程式の係数。
   - `Control`: 経路の制御情報。
@@ -225,7 +223,6 @@ NewElout (New ELOUT Object)
 */
 func NewElout() *ELOUT {
 	Eo := new(ELOUT)
-	Eo.Ni = 0
 	Eo.G = 0.0
 	Eo.Co = 0.0
 	Eo.Coeffo = 0.0

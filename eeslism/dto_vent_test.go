@@ -263,14 +263,14 @@ func TestBuildVent_WiresInterRoomVentilation(t *testing.T) {
 
 	LD, Hall, Bed := f.Room[0], f.Room[1], f.Room[2]
 
-	// Nachr は achr の長さと一致する
+	// 各室の室間相互換気の数(achr の長さ)
 	for _, tc := range []struct {
 		rm   *ROOM
 		want int
 	}{{LD, 1}, {Hall, 2}, {Bed, 1}} {
-		if tc.rm.Nachr != tc.want || len(tc.rm.achr) != tc.want {
-			t.Errorf("%s: Nachr=%d len(achr)=%d, want %d",
-				tc.rm.Name, tc.rm.Nachr, len(tc.rm.achr), tc.want)
+		if len(tc.rm.achr) != tc.want {
+			t.Errorf("%s: len(achr)=%d, want %d",
+				tc.rm.Name, len(tc.rm.achr), tc.want)
 		}
 	}
 
@@ -310,8 +310,8 @@ func TestVentdata_WiresInterRoomVentilationFromText(t *testing.T) {
 
 	Ventdata(ventTokens(t, "VENT\n\tLD - Hall\tv=AchSch ;\n*\n"), f.Schdl, f.Room, f.Simc)
 
-	if f.Room[0].Nachr != 1 || f.Room[1].Nachr != 1 {
-		t.Fatalf("Nachr が結線されていない: LD=%d Hall=%d", f.Room[0].Nachr, f.Room[1].Nachr)
+	if len(f.Room[0].achr) != 1 || len(f.Room[1].achr) != 1 {
+		t.Fatalf("achr が結線されていない: LD=%d Hall=%d", len(f.Room[0].achr), len(f.Room[1].achr))
 	}
 	if f.Room[0].achr[0].room != f.Room[1] || f.Room[1].achr[0].room != f.Room[0] {
 		t.Error("双方向の参照になっていない")
@@ -326,9 +326,9 @@ func TestBuildVent_UnknownInterRoomScheduleIsNotWired(t *testing.T) {
 		{RoomName1: "LD", RoomName2: "Hall", ScheduleName: "NoSuchSchedule"},
 	}}, f.Schdl, f.Room, f.Simc)
 
-	if f.Room[0].Nachr != 0 || f.Room[1].Nachr != 0 {
+	if len(f.Room[0].achr) != 0 || len(f.Room[1].achr) != 0 {
 		t.Errorf("不正なスケジュール名で結線されている: LD=%d Hall=%d",
-			f.Room[0].Nachr, f.Room[1].Nachr)
+			len(f.Room[0].achr), len(f.Room[1].achr))
 	}
 }
 
@@ -356,9 +356,9 @@ func TestVent_TextAndProgrammaticPathsAgree(t *testing.T) {
 	}
 
 	// 念のため中身が空でないことを確認(空同士の一致で通っていないこと)
-	if fText.Room[1].Nachr != 2 || fText.Room[0].Gve != 0.04 {
-		t.Fatalf("テキスト経路が期待どおり構築できていない: Nachr=%d Gve=%v",
-			fText.Room[1].Nachr, fText.Room[0].Gve)
+	if len(fText.Room[1].achr) != 2 || fText.Room[0].Gve != 0.04 {
+		t.Fatalf("テキスト経路が期待どおり構築できていない: len(achr)=%d Gve=%v",
+			len(fText.Room[1].achr), fText.Room[0].Gve)
 	}
 }
 

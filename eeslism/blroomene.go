@@ -458,7 +458,7 @@ func Roomload(Room []*ROOM, LDreset *int) {
 					}
 				}
 
-				for j := 0; j < rm.Nachr; j++ {
+				for j := 0; j < len(rm.achr); j++ {
 					achr := rm.achr[j]
 					rmld.Qs -= Ca * achr.Gvr * (Room[achr.rm].Tr - rm.Tr)
 				}
@@ -480,7 +480,7 @@ func Roomload(Room []*ROOM, LDreset *int) {
 					}
 				}
 
-				for j := 0; j < rm.Nachr; j++ {
+				for j := 0; j < len(rm.achr); j++ {
 					achr := rm.achr[j]
 					rmld.Ql -= Ro * achr.Gvr * (Room[achr.rm].xr - rm.xr)
 				}
@@ -575,7 +575,7 @@ func rmqaprint(fo io.Writer, id int, Rooms []*ROOM) {
 			}
 
 			if Room.Nasup > 0 {
-				Ei := Room.cmp.Elins[Room.Nachr+Room.Nrp]
+				Ei := Room.cmp.Elins[len(Room.achr)+Room.Nrp]
 				for j := 0; j < Room.Nasup; j++ {
 					if Ei.Lpath == nil {
 						fmt.Fprintf(fo, "%s:%1d_G m f %s:%1d_Tin t f %s:%1d_Xin x f %s:%1d_Qas q f %s:%1d_Qat q f ",

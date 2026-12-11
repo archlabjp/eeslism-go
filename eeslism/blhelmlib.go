@@ -392,7 +392,7 @@ func helmq(Simc *SIMCONTL, _Room []*ROOM, Ta, xa float64) {
 
 	qh.vr = 0.0
 	qh.vrl = 0.0
-	for j := 0; j < Room.Nachr; j++ {
+	for j := 0; j < len(Room.achr); j++ {
 		achr = Room.achr[j]
 		qh.vr += Ca * achr.Gvr * (_Room[achr.rm].Tr - Room.Tr)
 		qh.vrl += Ro * achr.Gvr * (_Room[achr.rm].xr - Room.xr)

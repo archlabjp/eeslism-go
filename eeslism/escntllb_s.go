@@ -174,10 +174,10 @@ func kynameptr(s string, Simc *SIMCONTL, _Compnt []*COMPNT,
 			}
 
 			if err != nil {
-				if Simc.Nvcfile > 0 {
+				if len(Simc.Vcfile) > 0 {
 					vptr, err = vcfptr(key, Simc)
 				} else {
-					err = errors.New("Simc.Nvcfile == 0")
+					err = errors.New("len(Simc.Vcfile) == 0")
 				}
 			}
 

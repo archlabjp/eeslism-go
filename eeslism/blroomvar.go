@@ -27,7 +27,7 @@ Roomelm (Room Element Assignment)
 これにより、建物全体の熱・空気の流れを統合的にモデル化できます。
 
 建築環境工学的な観点:
-- **室間相互換気の割り当て**: `room.Nachr`は、
+- **室間相互換気の割り当て**: `len(room.achr)`は、
   室間相互換気（隣接する室間での空気の移動）の数を表します。
   `elin.Upo, elin.Upv = cmp.Elouts[0], cmp.Elouts[0]` のように、
   隣室の出口空気温度（`cmp.Elouts[0]`）と絶対湿度（`cmp.Elouts[1]`）を、
@@ -59,9 +59,9 @@ func Roomelm(Room []*ROOM, _Rdpnl []*RDPNL) {
 		compnt := room.cmp
 		var elin_idx = 0
 
-		for i := 0; i < room.Nachr; i++ {
+		for i := 0; i < len(room.achr); i++ {
 			var elin *ELIN = compnt.Elins[elin_idx]
-			var elinx *ELIN = compnt.Elins[elin_idx+compnt.Elouts[0].Ni]
+			var elinx *ELIN = compnt.Elins[elin_idx+len(compnt.Elouts[0].Elins)]
 			var achr *ACHIR = room.achr[i]
 
 			cmp := achr.room.cmp
@@ -138,7 +138,7 @@ Roomvar (Room System Equation Creation)
     室温や絶対湿度を上昇させる定数項です。
   - `elout.Coeffin`: 隣室からの熱伝達、放射パネルからの熱供給、
     空調機からの供給空気など、他の要素からの影響を表す係数です。
-- **室間相互換気**: `Room.Nachr`は、室間相互換気の数を表し、
+- **室間相互換気**: `len(Room.achr)`は、室間相互換気の数を表し、
   隣室の温度や湿度変化が現在の室に与える影響をモデル化します。
 - **透過熱伝達**: `Room.Ntr`は、透過熱伝達の数を表し、
   隣室の温度変化が現在の室に与える影響をモデル化します。
@@ -170,7 +170,7 @@ func Roomvar(_Room []*ROOM, _Rdpnl []*RDPNL) {
 		elout.Co = Room.RMC
 
 		// 室間相互換気量
-		for j := 0; j < Room.Nachr; j++ {
+		for j := 0; j < len(Room.achr); j++ {
 			Gvr := Ca * Room.achr[j].Gvr
 			elout.Coeffin[j] = -Gvr
 			elout.Coeffo += Gvr
@@ -178,18 +178,18 @@ func Roomvar(_Room []*ROOM, _Rdpnl []*RDPNL) {
 
 		// ARN
 		for j := 0; j < Room.Ntr; j++ {
-			elout.Coeffin[j+Room.Nachr] = -Room.ARN[j]
+			elout.Coeffin[j+len(Room.achr)] = -Room.ARN[j]
 		}
 
 		// RMP
 		for j := 0; j < Room.Nrp; j++ {
-			elout.Coeffin[j+Room.Nachr+Room.Ntr] = -Room.RMP[j]
+			elout.Coeffin[j+len(Room.achr)+Room.Ntr] = -Room.RMP[j]
 		}
 
 		// 流量
 		for j := 0; j < Room.Nasup; j++ {
-			G := Ca * compnt.Elins[j+Room.Nachr+Room.Ntr+Room.Nrp].Lpath.G
-			elout.Coeffin[j+Room.Nachr+Room.Ntr+Room.Nrp] = -G
+			G := Ca * compnt.Elins[j+len(Room.achr)+Room.Ntr+Room.Nrp].Lpath.G
+			elout.Coeffin[j+len(Room.achr)+Room.Ntr+Room.Nrp] = -G
 			elout.Coeffo += G
 		}
 
@@ -198,7 +198,7 @@ func Roomvar(_Room []*ROOM, _Rdpnl []*RDPNL) {
 		elout.Co = Room.RMXC
 
 		// 室間相互換気量
-		for j := 0; j < Room.Nachr; j++ {
+		for j := 0; j < len(Room.achr); j++ {
 			Gvr := Room.achr[j].Gvr
 			elout.Coeffin[j] = -Gvr
 			elout.Coeffo += Gvr
@@ -208,12 +208,12 @@ func Roomvar(_Room []*ROOM, _Rdpnl []*RDPNL) {
 		// 湿度用の入力配列はcompnt.Elouts[1].Elinsを使用（C版と同等）
 		elinsX := compnt.Elouts[1].Elins
 		for j := 0; j < Room.Nasup; j++ {
-			elin := elinsX[j+Room.Nachr]
+			elin := elinsX[j+len(Room.achr)]
 			var G float64 = 0.0
 			if elin.Lpath != nil {
 				G = elin.Lpath.G
 			}
-			elout.Coeffin[j+Room.Nachr] = -G
+			elout.Coeffin[j+len(Room.achr)] = -G
 			elout.Coeffo += G
 		}
 	}

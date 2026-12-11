@@ -295,7 +295,7 @@ func Rmdyprint(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, Rm []*ROO
 
 			if Room.Nasup > 0 {
 				for j := 0; j < Room.Nasup; j++ {
-					Ei := Room.cmp.Elins[Room.Nachr+Room.Nrp+j]
+					Ei := Room.cmp.Elins[len(Room.achr)+Room.Nrp+j]
 
 					if Ei.Lpath == nil {
 						fmt.Fprintf(fo, "%s:%d_Qash Q f %s:%d_Qasc Q f ",
@@ -467,7 +467,7 @@ func Rmmonprint(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, Rm []*RO
 
 			if Room.Nasup > 0 {
 				for j := 0; j < Room.Nasup; j++ {
-					Ei := Room.cmp.Elins[Room.Nachr+Room.Nrp+j]
+					Ei := Room.cmp.Elins[len(Room.achr)+Room.Nrp+j]
 
 					if Ei.Lpath == nil {
 						fmt.Fprintf(fo, "%s:%d_Qash Q f %s:%d_Qasc Q f ",

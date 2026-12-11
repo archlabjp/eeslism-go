@@ -8,7 +8,7 @@
 #
 # 使用法:
 #   tests/comparison/snapshot.sh save  [DIR]   # 出力を DIR に保存（既定: tests/comparison/.snapshot/baseline）
-#   tests/comparison/snapshot.sh check [DIR]   # 再実行して DIR とバイト比較。差分があれば非0終了
+#   tests/comparison/snapshot.sh check [DIR]   # 再実行して DIR と比較（LOOSE_FILES は行の多重集合比較）。差分があれば非0終了
 #   tests/comparison/snapshot.sh diff  DIR1 DIR2  # 保存済みスナップショット同士を比較（再実行なし）
 #
 # 環境変数:
@@ -28,6 +28,15 @@
 #   現状、正規化が必要なのは _stdout/_stderr のみ（panic 時のスタックトレース。
 #   下記 normalize 参照）。
 #   シミュレーション出力（.es 等）はそのままバイト比較する。
+#
+# 緩い比較（行の多重集合としての比較）:
+#   Eprint / Errprint のエラーメッセージ（書式 ERRFMTA "xxx %s xxx %s"、
+#   u_ees3lb.go）は出力順・タイミングを C版に合わせない方針のため、それらが
+#   出うるファイル（LOOSE_FILES: _stdout, _stderr, *.log）に限り、normalize 後の
+#   行を順不同の多重集合として比較する（重複行の数も一致を要求する。文言・数値の
+#   差は不一致になる）。バイト一致しなかったが多重集合として一致したファイルは
+#   check/diff の出力で "LOOSE" として「完全一致」と区別して表示する。
+#   baseline 側は書き換えず、比較時に両側を同じ方法で正規化する。
 
 set -u
 
@@ -63,6 +72,23 @@ normalize() {
             cat
             ;;
     esac
+}
+
+# 緩い比較（行の多重集合比較）を行うファイルの明示的なリスト（case パターン）。
+# Eprint / Errprint の出力先（stdout と SIMCONTL.Ferr = 標準エラー or <出力名>.log）。
+# ここに無いファイル（.es, .ewk, .gchi, _exit_code 等）は厳密なバイト比較。
+LOOSE_FILES=(_stdout _stderr '*.log')
+
+# is_loose <ファイル名>: LOOSE_FILES に該当すれば真
+is_loose() {
+    local pat
+    for pat in "${LOOSE_FILES[@]}"; do
+        # shellcheck disable=SC2254
+        case "$1" in
+            $pat) return 0 ;;
+        esac
+    done
+    return 1
 }
 
 list_cases() {
@@ -158,9 +184,9 @@ run_all() {
 # スナップショット同士の比較: compare <expected> <actual>
 compare() {
     local exp="$1" act="$2"
-    local fail=0 ncases=0 nfiles=0
-    local tmpa tmpb
-    tmpa="$(mktemp)"; tmpb="$(mktemp)"
+    local fail=0 ncases=0 nfiles=0 nloose=0
+    local tmpa tmpb loose_list
+    tmpa="$(mktemp)"; tmpb="$(mktemp)"; loose_list="$(mktemp)"
 
     # 比較対象の id 集合（FILTER 指定時は該当分のみ）
     local ids_exp ids_act
@@ -199,6 +225,19 @@ compare() {
             normalize "$fn" < "$exp/$id/$fn" > "$tmpa"
             normalize "$fn" < "$act/$id/$fn" > "$tmpb"
             cmp -s "$tmpa" "$tmpb" && continue
+            if is_loose "$fn"; then
+                # 行の多重集合として比較（sort で順序を消し、重複行は数ごと残す）
+                if cmp -s <(LC_ALL=C sort "$tmpa") <(LC_ALL=C sort "$tmpb"); then
+                    nloose=$((nloose + 1))
+                    echo "$id/$fn" >> "$loose_list"
+                    continue
+                fi
+                echo "DIFF: $id/$fn (loose: line multiset differs)"
+                diff <(LC_ALL=C sort "$tmpa") <(LC_ALL=C sort "$tmpb") | grep -E '^[<>]' |
+                    head -n "$MAX_DIFF_LINES" | cut -c1-200 | sed 's/^/    /'
+                case_bad=1
+                continue
+            fi
             echo "DIFF: $id/$fn"
             diff "$tmpa" "$tmpb" | grep -E '^[<>]' | head -n "$MAX_DIFF_LINES" | cut -c1-200 | sed 's/^/    /'
             case_bad=1
@@ -207,8 +246,14 @@ compare() {
     done
     rm -f "$tmpa" "$tmpb"
 
+    if [ "$nloose" -gt 0 ]; then
+        echo "LOOSE: $nloose files matched only as line multisets (order differs; ${LOOSE_FILES[*]}):"
+        sed 's/^/    /' "$loose_list"
+    fi
+    rm -f "$loose_list"
+
     if [ "$fail" -eq 0 ]; then
-        echo "OK: $ncases cases, $nfiles files identical"
+        echo "OK: $ncases cases, $nfiles files ($((nfiles - nloose)) identical, $nloose loose-matched with order differences)"
         return 0
     fi
     echo "NG: differences found ($ncases cases compared)"

@@ -1280,14 +1280,20 @@ NewHCLOAD (New Heating/Cooling Load Object)
 */
 func NewHCLOAD() *HCLOAD {
 	Hl := &HCLOAD{
-		Name:    "",
-		Loadt:   nil,
-		Loadx:   nil,
-		Cmp:     nil,
-		RMACFlg: RMACFlg_NONE,
-		Ga:      0.0,
-		Gw:      0.0,
-		RHout:   50.0,
+		hcloadInput: hcloadInput{
+			Name:    "",
+			RMACFlg: RMACFlg_NONE,
+			RHout:   50.0,
+		},
+		hcloadLinks: hcloadLinks{
+			Loadt: nil,
+			Loadx: nil,
+			Cmp:   nil,
+		},
+		hcloadState: hcloadState{
+			Ga: 0.0,
+			Gw: 0.0,
+		},
 	}
 	MtEdayinit(&Hl.mtEdy)
 	return Hl
@@ -1481,14 +1487,20 @@ NewTHEX (New Total Heat Exchanger Object)
 */
 func NewTHEX() *THEX {
 	return &THEX{
-		Name: "",
-		Cmp:  nil,
-		Cat:  nil,
-		Type: ' ',
-		CGe:  0.0,
-		Ge:   0.0,
-		Go:   0.0,
-		ET:   FNAN,
-		EH:   FNAN,
+		thexInput: thexInput{
+			Name: "",
+			Type: ' ',
+		},
+		thexLinks: thexLinks{
+			Cmp: nil,
+			Cat: nil,
+		},
+		thexState: thexState{
+			CGe: 0.0,
+			Ge:  0.0,
+			Go:  0.0,
+			ET:  FNAN,
+			EH:  FNAN,
+		},
 	}
 }

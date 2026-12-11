@@ -142,11 +142,33 @@ type THEXCA struct {
 	eh   float64 // エンタルピ効率
 }
 
+// THEX は全熱交換器。
+// フィールドは役割ごとに埋め込み型へ分けてある(参照は thex.ET のまま)。
+//   - thexInput: 入力データ、および構築時に決まる値
+//   - thexLinks: 他構造体へのポインタ
+//   - thexState: 時間ステップごとに更新される状態・計算中間値
+//   - thexSum:   日・月集計
 type THEX struct {
-	Name     string // 機器名称
-	Type     rune   // t:顕熱交換型　h：全熱交換型
-	Cat      *THEXCA
-	Cmp      *COMPNT
+	thexInput
+	thexLinks
+	thexState
+	thexSum // 日・月集計
+}
+
+// thexInput は THEX のうち入力データ、および構築時に決まる値。
+type thexInput struct {
+	Name string // 機器名称
+	Type rune   // t:顕熱交換型　h：全熱交換型
+}
+
+// thexLinks は THEX から他構造体へのポインタ。
+type thexLinks struct {
+	Cat *THEXCA
+	Cmp *COMPNT
+}
+
+// thexState は THEX のうち時間ステップごとに更新される状態・計算中間値。
+type thexState struct {
 	ET       float64 // 温度効率
 	EH       float64 // エンタルピ効率
 	CGe      float64 // 還気側熱容量流量 [W/K]
@@ -175,7 +197,6 @@ type THEX struct {
 	Qos      float64 // 交換顕熱 [W]
 	Qol      float64 // 交換潜熱 [W]
 	Qot      float64 // 交換全熱 [W]
-	thexSum          // 日・月集計
 }
 
 // thexSum は THEX の日・月集計。
@@ -716,38 +737,31 @@ const (
 	RMACFlg_RMACD                    // C版 'y': ルームエアコン(RMACD)
 )
 
+// HCLOAD は空調機負荷仮想機器。
+// フィールドは役割ごとに埋め込み型へ分けてある(参照は Hcload.Qs のまま)。
+//   - hcloadInput: 入力データ、および構築時に決まる値(ルームエアコンの機器特性を含む)
+//   - hcloadLinks: 他構造体へのポインタ(負荷計算指定の制御スイッチを含む)
+//   - hcloadState: 時間ステップごとに更新される状態・計算中間値
+//   - hcloadSum:   日・月集計
 type HCLOAD struct {
-	Name    string
-	Loadt   *ControlSWType
-	Loadx   *ControlSWType
-	RMACFlg RMACFlgType   // ルームエアコンの種別（C版 'N'/'Y'/'y'）。RMAC と RMACD はほぼ同じだが Hcldene 関数での負荷計算処理が違う
-	Chmode  ControlSWType // スケジュール等によって設定されている運転モード
-	//		opmode rune			// 実際の運転時のモード
-	Type    HCLoadType /* 'D':直膨コイル想定 'W':冷温水コイル想定　*/
-	Wetmode bool       /* 実際のコイル状態 */
-	Wet     bool       /*true: wet coil  false:dry coil */
+	hcloadInput
+	hcloadLinks
+	hcloadState
+	hcloadSum // 日・月集計
+}
 
-	CGa   float64
-	Ga    float64
-	Tain  float64
-	Xain  float64
-	Toset float64
-	Xoset float64
+// hcloadInput は HCLOAD のうち入力データ、および構築時に決まる値。
+// ルームエアコンの機器特性(Qcmax 以下)は構築時に rmacdat / rmacddat が設定する。
+type hcloadInput struct {
+	Name    string
+	RMACFlg RMACFlgType // ルームエアコンの種別（C版 'N'/'Y'/'y'）。RMAC と RMACD はほぼ同じだが Hcldene 関数での負荷計算処理が違う
+	//		opmode rune			// 実際の運転時のモード
+	Type HCLoadType /* 'D':直膨コイル想定 'W':冷温水コイル想定　*/
+	Wet  bool       /*true: wet coil  false:dry coil */
 
 	/*---- Roh Debug for a constant outlet humidity model of wet coil  2003/4/25 ----*/
 	RHout float64
 
-	CGw  float64
-	Gw   float64
-	Twin float64
-
-	Qfusoku float64
-	Ele     float64
-	COP     float64
-
-	Qs                                 float64
-	Ql                                 float64
-	Qt                                 float64
 	Qcmax, Qhmax, Qc, Qh, Qcmin, Qhmin float64
 	COPc, COPh                         float64 // COP（定格）
 	Ec, Eh, Ecmax, Ecmin               float64 // 消費電力[W]
@@ -758,9 +772,39 @@ type HCLOAD struct {
 	Pcc, Pch                           float64    // ファン等消費電力[W]
 	BFi, BFo                           float64    // 室内機、室外機のバイパスファクタ
 	rh, rc                             float64    // 定格能力と最大能力の比
-	hcloadSum                                     // 日・月集計
+}
+
+// hcloadLinks は HCLOAD から他構造体へのポインタ。
+type hcloadLinks struct {
+	Loadt *ControlSWType
+	Loadx *ControlSWType
 
 	Cmp *COMPNT
+}
+
+// hcloadState は HCLOAD のうち時間ステップごとに更新される状態・計算中間値。
+type hcloadState struct {
+	Chmode  ControlSWType // スケジュール等によって設定されている運転モード
+	Wetmode bool          /* 実際のコイル状態 */
+
+	CGa   float64
+	Ga    float64
+	Tain  float64
+	Xain  float64
+	Toset float64
+	Xoset float64
+
+	CGw  float64
+	Gw   float64
+	Twin float64
+
+	Qfusoku float64
+	Ele     float64
+	COP     float64
+
+	Qs float64
+	Ql float64
+	Qt float64
 }
 
 // hcloadSum は HCLOAD の日・月集計。

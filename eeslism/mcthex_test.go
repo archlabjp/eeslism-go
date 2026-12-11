@@ -466,21 +466,27 @@ func createBasicTHEX() *THEX {
 	}
 
 	return &THEX{
-		Name: "TestTHEX",
-		Cat: &THEXCA{
-			Name: "TestTHEXCA",
-			et:   0.75, // 75% sensible heat efficiency
-			eh:   0.65, // 65% latent heat efficiency
+		thexInput: thexInput{
+			Name: "TestTHEX",
+			Type: 'h', // Total heat exchanger
 		},
-		Cmp: &COMPNT{
-			Name:    "TestTHEXComponent",
-			Control: ON_SW,
-			Elouts:  elouts,
-			Elins:   elins,
+		thexLinks: thexLinks{
+			Cat: &THEXCA{
+				Name: "TestTHEXCA",
+				et:   0.75, // 75% sensible heat efficiency
+				eh:   0.65, // 65% latent heat efficiency
+			},
+			Cmp: &COMPNT{
+				Name:    "TestTHEXComponent",
+				Control: ON_SW,
+				Elouts:  elouts,
+				Elins:   elins,
+			},
 		},
-		Type: 'h', // Total heat exchanger
-		ET:   0.75,
-		EH:   0.65,
+		thexState: thexState{
+			ET:   0.75,
+			EH:   0.65,
+		},
 	}
 }
 

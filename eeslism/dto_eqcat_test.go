@@ -331,8 +331,8 @@ func TestBuildThexCat_EhDefaultMakesSensibleOnlyType(t *testing.T) {
 	}
 
 	thex := []*THEX{
-		{Name: "t1", Cat: e.Thexca[0]},
-		{Name: "t2", Cat: e.Thexca[1]},
+		{thexInput: thexInput{Name: "t1"}, thexLinks: thexLinks{Cat: e.Thexca[0]}},
+		{thexInput: thexInput{Name: "t2"}, thexLinks: thexLinks{Cat: e.Thexca[1]}},
 	}
 	Thexint(thex, os.Stderr)
 

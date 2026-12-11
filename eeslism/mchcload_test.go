@@ -406,23 +406,29 @@ func createBasicHCLOAD() *HCLOAD {
 	}
 
 	return &HCLOAD{
-		Name:    "TestHCLOAD",
-		Type:    HCLoadType_D, // Direct expansion coil
-		Wetmode: false,
-		Wet:     false,
-		Cmp: &COMPNT{
-			Name:    "TestHCLOADComponent",
-			Control: ON_SW,
-			Elouts:  elouts,
-			Elins:   elins,
+		hcloadInput: hcloadInput{
+			Name:    "TestHCLOAD",
+			Type:    HCLoadType_D, // Direct expansion coil
+			Wet:     false,
+			RHout: 50.0,
 		},
-		CGa:   1000.0,
-		Ga:    1.0,
-		Tain:  25.0,
-		Xain:  0.010,
-		RHout: 50.0,
-		Toset: 22.0,
-		Xoset: 0.009,
+		hcloadState: hcloadState{
+			Wetmode: false,
+			CGa:   1000.0,
+			Ga:    1.0,
+			Tain:  25.0,
+			Xain:  0.010,
+			Toset: 22.0,
+			Xoset: 0.009,
+		},
+		hcloadLinks: hcloadLinks{
+			Cmp: &COMPNT{
+				Name:    "TestHCLOADComponent",
+				Control: ON_SW,
+				Elouts:  elouts,
+				Elins:   elins,
+			},
+		},
 	}
 }
 
@@ -461,18 +467,24 @@ func createWetCoilHCLOAD() *HCLOAD {
 	}
 
 	return &HCLOAD{
-		Name:    "TestWetCoilHCLOAD",
-		Type:    HCLoadType_D,
-		Wet:     true,
-		Wetmode: true,
-		Cmp:     cmp,
-		CGa:     1000.0,
-		Ga:      1.0,
-		Tain:    25.0,
-		Xain:    0.010,
-		RHout:   50.0,
-		Toset:   22.0,
-		Xoset:   0.009,
+		hcloadInput: hcloadInput{
+			Name:    "TestWetCoilHCLOAD",
+			Type:    HCLoadType_D,
+			Wet:     true,
+			RHout:   50.0,
+		},
+		hcloadState: hcloadState{
+			Wetmode: true,
+			CGa:     1000.0,
+			Ga:      1.0,
+			Tain:    25.0,
+			Xain:    0.010,
+			Toset:   22.0,
+			Xoset:   0.009,
+		},
+		hcloadLinks: hcloadLinks{
+			Cmp:     cmp,
+		},
 	}
 }
 
@@ -526,21 +538,27 @@ func createWaterCoilHCLOAD() *HCLOAD {
 	}
 
 	return &HCLOAD{
-		Name:    "TestWaterCoilHCLOAD",
-		Type:    HCLoadType_W, // Water coil
-		Wet:     false,
-		Wetmode: false,
-		Cmp:     cmp,
-		CGa:     1000.0,
-		Ga:      1.0,
-		CGw:     4200.0,
-		Gw:      0.5,
-		Tain:    25.0,
-		Xain:    0.010,
-		Twin:    7.0,
-		RHout:   50.0,
-		Toset:   22.0,
-		Xoset:   0.009,
+		hcloadInput: hcloadInput{
+			Name:    "TestWaterCoilHCLOAD",
+			Type:    HCLoadType_W, // Water coil
+			Wet:     false,
+			RHout:   50.0,
+		},
+		hcloadState: hcloadState{
+			Wetmode: false,
+			CGa:     1000.0,
+			Ga:      1.0,
+			CGw:     4200.0,
+			Gw:      0.5,
+			Tain:    25.0,
+			Xain:    0.010,
+			Twin:    7.0,
+			Toset:   22.0,
+			Xoset:   0.009,
+		},
+		hcloadLinks: hcloadLinks{
+			Cmp:     cmp,
+		},
 	}
 }
 

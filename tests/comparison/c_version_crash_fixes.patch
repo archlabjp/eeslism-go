@@ -42,6 +42,31 @@ index 4800a6f..f38312e 100644
  				ToldPCMNodeL = Told[m];
  				ToldPCMNodeR = Told[m + 1];
  				// PCM温度
+diff --git a/Source/bl/dbgprip1.c b/Source/bl/dbgprip1.c
+index d901c2c..9a2abe4 100644
+--- a/Source/bl/dbgprip1.c
++++ b/Source/bl/dbgprip1.c
+@@ -415,12 +415,15 @@ void	dprwwdata(WALL *Wa, WINDOW *Wi)
+ 		
+ 		fprintf (ferr, "\nWINDOWdata\n" ) ;
+ 		
+-		N = Window->end ;
+-		for ( i = 0; i < N; i++, Window++ )
++		if ( Window != NULL )
+ 		{
+-			fprintf (ferr, "windows[%d]\t%s\n", i, Window->name ) ;
+-			fprintf (ferr, "\tR=%.3g\tt=%.2g\tB=%.2g\tEi=%.2g\tEo=%.2g\n", Window->Rwall,
+-				Window->tgtn, Window->Bn, Window->Ei, Window->Eo);
++			N = Window->end ;
++			for ( i = 0; i < N; i++, Window++ )
++			{
++				fprintf (ferr, "windows[%d]\t%s\n", i, Window->name ) ;
++				fprintf (ferr, "\tR=%.3g\tt=%.2g\tB=%.2g\tEi=%.2g\tEo=%.2g\n", Window->Rwall,
++					Window->tgtn, Window->Bn, Window->Ei, Window->Eo);
++			}
+ 		}
+ 	}
+ }
 diff --git a/Source/ee/eeinput_s.c b/Source/ee/eeinput_s.c
 index a660340..880d3a8 100644
 --- a/Source/ee/eeinput_s.c
@@ -222,7 +247,7 @@ index 7964b29..29a3c29 100644
  				Elout->Ni = 1 ;
  				Elout++ ;
 diff --git a/Source/ee/eesysupv_s.c b/Source/ee/eesysupv_s.c
-index c7b0485..121e594 100644
+index c7b0485..ab660fe 100644
 --- a/Source/ee/eesysupv_s.c
 +++ b/Source/ee/eesysupv_s.c
 @@ -97,10 +97,14 @@ void Sysupv(int Nmpath, MPATH *Mpath, RMVLS *Rmvls)
@@ -244,7 +269,32 @@ index c7b0485..121e594 100644
  					}
  					else if (Pelm->out->control != OFF_SW)
  					{
-@@ -168,11 +172,11 @@ void Sysupv(int Nmpath, MPATH *Mpath, RMVLS *Rmvls)
+@@ -122,12 +126,13 @@ void Sysupv(int Nmpath, MPATH *Mpath, RMVLS *Rmvls)
+ 						else
+ 						{
+ 							
+-							if ( DEBUG )
++							/* up が NULL（経路の最上流等）のときは出力しない（NULL 参照回避） */
++							if ( DEBUG && up != NULL )
+ 							{
+ 								printf ( "up->cmp->name=%s\n", up->cmp->name ) ;
+ 							}
+ 
+-							if ( dayprn && ferr )
++							if ( dayprn && ferr && up != NULL )
+ 							{
+ 								fprintf ( ferr, "up->cmp->name=%s\n", up->cmp->name ) ;
+ 							}
+@@ -136,7 +141,7 @@ void Sysupv(int Nmpath, MPATH *Mpath, RMVLS *Rmvls)
+ 							if ( Pelm->in != NULL )
+ 								Pelm->in->upv = up;
+ 							
+-							if ( DEBUG )
++							if ( DEBUG && Pelm->in != NULL && Pelm->in->upv != NULL )
+ 							{
+ 								printf("<< Sysupv >> pelm=%s up=%s\n",
+ 									Pelm->cmp->name, Pelm->in->upv->cmp->name);
+@@ -168,11 +173,11 @@ void Sysupv(int Nmpath, MPATH *Mpath, RMVLS *Rmvls)
  				}
  				if (Mpath->type == CIR_PTYP)
  				{
@@ -259,7 +309,7 @@ index c7b0485..121e594 100644
  							Pelm->in->upv = up;
  					}
  				}
-@@ -199,9 +203,10 @@ void Sysupv(int Nmpath, MPATH *Mpath, RMVLS *Rmvls)
+@@ -199,9 +204,10 @@ void Sysupv(int Nmpath, MPATH *Mpath, RMVLS *Rmvls)
  			if (Plist->type == DIVERG_LPTP)
  			{
  				Pelm = Plist->pelm;
@@ -273,7 +323,7 @@ index c7b0485..121e594 100644
  			}
  		}
 diff --git a/Source/ee/eevcdat.c b/Source/ee/eevcdat.c
-index a698fc1..72ce535 100644
+index a698fc1..d2746f6 100644
 --- a/Source/ee/eevcdat.c
 +++ b/Source/ee/eevcdat.c
 @@ -241,7 +241,9 @@ void Flinint(int Nflin, FLIN *Flin,
@@ -287,6 +337,25 @@ index a698fc1..72ce535 100644
  		Flin->vart = envptr(Flin->namet, Simc, Ncompnt, Compnt, Wd, NULL);
  		if (Flin->awtype == 'A')
  			Flin->varx = envptr(Flin->namex, Simc, Ncompnt, Compnt, Wd, NULL);
+@@ -382,6 +384,9 @@ void	Flinprt ( int N, FLIN *Fl )
+ 	{
+ 		for ( i = 0; i < N; i++, F++)
+ 		{
++			/* 要素に割り当てられない FLIN（vart が NULL）は出力しない（NULL 参照回避） */
++			if (F->vart == NULL)
++				continue;
+ 			printf("<< Flinprt >> Flin i=%d  %s %s = %.2g\n",
+ 				i, F->name, F->namet, *F->vart);
+ 		}
+@@ -392,6 +397,8 @@ void	Flinprt ( int N, FLIN *Fl )
+ 	{
+ 		for ( i = 0; i < N; i++, F++)
+ 		{
++			if (F->vart == NULL)
++				continue;
+ 			fprintf(ferr, "<< Flinprt >> Flin i=%d  %s %s = %.2g\n",
+ 				i, F->name, F->namet, *F->vart);
+ 		}
 diff --git a/Source/esy/escntllb_s.c b/Source/esy/escntllb_s.c
 index 2cc09d8..e2e7c71 100644
 --- a/Source/esy/escntllb_s.c

@@ -306,6 +306,12 @@ func Flinint(Flin []*FLIN, Simc *SIMCONTL, Compnt []*COMPNT, Wd *WDAT) {
 	for _, flin := range Flin {
 		// fmt.Printf("<<Flinint>>  i=%d  namet=%s\n", i, Flin[i].namet)
 
+		// どの要素にも割り当てられない FLIN（Flinprt のコメント参照）は Namet が空。
+		// C 版（パッチ適用済み）の `if (Flin->namet == NULL) continue;` に合わせて
+		// envptr を呼ばない（呼ぶと "<*envptr> " 等のエラー表示が出る）。
+		if flin.Namet == "" {
+			continue
+		}
 		flin.Vart = envptr(flin.Namet, Simc, Compnt, Wd, nil)
 		if flin.Awtype == 'A' {
 			flin.Varx = envptr(flin.Namex, Simc, Compnt, Wd, nil)

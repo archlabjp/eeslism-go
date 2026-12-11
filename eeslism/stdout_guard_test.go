@@ -83,6 +83,8 @@ var allowedStdoutPatterns = []*regexp.Regexp{
 	regexp.MustCompile(`^form_factor calcuration (start|end)(:shad\[\d+\]=-?[0-9.]+,shad\[\d+\]=-?[0-9.]+)?$`),
 	// モンテカルロ法による形態係数の結果 (MONTE_CARLO.go:220)
 	regexp.MustCompile(`^\S+ faia=-?[0-9.]+ faig=-?[0-9.]+ faib=-?[0-9.]+$`),
+	// 収束ループが LOOP_MAX 回で収束しなかったときの通知 (e79.go vavLoop、C版 e79.c:1193-1194)
+	regexp.MustCompile(`^収束しませんでした。 MAX=\d+$`),
 	// 空気集熱器一体型PVの総合熱伝達率収束計算 (blsolarwall.go:480, 487)
 	regexp.MustCompile(`^xxxxxx <FNKc> name=.* (acc|acr)=-?[0-9.]+$`),
 	// 集熱面温度異常時のC版由来の通知 (blsolarwall.go:575)

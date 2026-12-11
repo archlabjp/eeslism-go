@@ -1043,7 +1043,11 @@ func (r *simRun) vavLoop(nday, day, mt int) {
 		//hcldmodeinit(&Eqsys);
 
 		// 収束計算
-		for i := 0; i < r.LOOP_MAX; i++ {
+		// C版 e79.c と同じくループカウンタ i をループ外で保持し、ループ後の
+		// 未収束判定(i == LOOP_MAX)に使う。break で抜けた場合は i < LOOP_MAX、
+		// 回り切った場合は i == LOOP_MAX となる。
+		var i int
+		for i = 0; i < r.LOOP_MAX; i++ {
 			if i == 0 {
 				hcldwetmdreset(Eqsys)
 			}
@@ -1118,12 +1122,7 @@ func (r *simRun) vavLoop(nday, day, mt int) {
 			}
 		}
 
-		// NOTE: 旧 Entry ではこの判定の i が収束ループのカウンタではなく、Entry 冒頭で
-		// 宣言されて一度も代入されない別の変数(常に 0)だった(`for i := ...` が
-		// シャドーイングしていた)。そのため LOOP_MAX 回で収束しなくてもこの
-		// メッセージは出ない(LOOP_MAX == 0 のときだけ出る)。C版 e79.c は収束ループの
-		// カウンタを判定するので出力される。出力を変えないリファクタのため現状の挙動を保つ。
-		if r.LOOP_MAX == 0 {
+		if i == r.LOOP_MAX {
 			fmt.Printf("収束しませんでした。 MAX=%d\n", r.LOOP_MAX)
 		}
 

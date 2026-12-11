@@ -84,7 +84,7 @@ func LP_COORDNT(
 			for _, sblk := range BDP[i].SBLK {
 
 				switch sblk.sbfname {
-				case "HISASI":
+				case sunbrkType_HISASI:
 					a = 0.0
 					b = 0.0
 					c = 0.0
@@ -144,7 +144,7 @@ func LP_COORDNT(
 					//HOUSEN2(&lp_k.P[0],&lp_k.P[1],&lp_k.P[2],&lp_k.e)
 
 					lp = append(lp, lp_k)
-				case "BARUKONI":
+				case sunbrkType_BARUKONI:
 
 					a = 0.0
 					b = 0.0
@@ -368,7 +368,7 @@ func LP_COORDNT(
 					lp = append(lp, lp_3)
 					lp = append(lp, lp_4)
 					lp = append(lp, lp_5)
-				case "SODEKABE":
+				case sunbrkType_SODEKABE:
 
 					a = 0.0
 					b = 0.0
@@ -432,7 +432,7 @@ func LP_COORDNT(
 
 					lp = append(lp, lp_k)
 
-				case "MADOHIYOKE":
+				case sunbrkType_MADOHIYOKE:
 
 					a = 0.0
 					b = 0.0
@@ -504,7 +504,7 @@ func LP_COORDNT(
 
 	for i := range obs {
 		switch obs[i].fname {
-		case "rect":
+		case obsShape_RECT:
 			caWb = 0.0
 			saWa = 0.0
 			caWa = 0.0
@@ -555,7 +555,7 @@ func LP_COORDNT(
 			//HOUSEN2(&lp_k.P[0],&lp_k.P[1],&lp_k.P[2],&lp_k.e)
 
 			lp = append(lp, lp_k)
-		case "cube":
+		case obsShape_CUBE:
 			cbWa = 0.0
 			sbWa = 0.0
 
@@ -714,7 +714,7 @@ func LP_COORDNT(
 			lp = append(lp, lp_2)
 			lp = append(lp, lp_3)
 			lp = append(lp, lp_4)
-		case "r_tri":
+		case obsShape_R_TRI:
 
 			caWb = 0.0
 			saWa = 0.0
@@ -763,7 +763,7 @@ func LP_COORDNT(
 			//HOUSEN2(&lp_k.P[0],&lp_k.P[1],&lp_k.P[2],&lp_k.e)
 
 			lp = append(lp, lp_k)
-		case "i_tri":
+		case obsShape_I_TRI:
 
 			caWb = 0.0
 			saWa = 0.0
@@ -821,7 +821,7 @@ func LP_COORDNT(
 
 	/*--------------------------------------------------------*/
 	for i := range tree {
-		if tree[i].treetype == "treeA" {
+		if tree[i].treetype == treeType_A {
 			/*----1----*/
 			lp_1 := NewP_MENN()
 
@@ -1617,7 +1617,7 @@ func LP_COORDNT(
 	/*-------多角形の障害物の直接入力----------------------*/
 	for i := range poly {
 
-		if poly[i].polyknd == "OBS" {
+		if poly[i].polyknd == polyKind_OBS {
 			lp_k := NewP_MENN()
 			lp_k.opname = poly[i].polyname
 
@@ -1800,7 +1800,7 @@ func OP_COORDNT(BDP []*BBDP, poly []*POLYGN) []*P_MENN {
 	}
 
 	for _, p := range poly {
-		if p.polyknd == "RMP" {
+		if p.polyknd == polyKind_RMP {
 
 			op_sum := NewP_MENN()
 			op_sum.opname = p.polyname

@@ -8,7 +8,7 @@ import (
 func TestOBS_BasicStructure(t *testing.T) {
 	t.Run("OBS manual creation - rectangular obstacle", func(t *testing.T) {
 		obs := &OBS{
-			fname:   "rect",
+			fname:   obsShape_RECT,
 			obsname: "Building1",
 			x:       10.0,  // 左下頂点座標
 			y:       20.0,
@@ -22,7 +22,7 @@ func TestOBS_BasicStructure(t *testing.T) {
 			rgb:     [3]float64{0.8, 0.8, 0.8},      // 色 (灰色)
 		}
 		
-		if obs.fname != "rect" {
+		if obs.fname != obsShape_RECT {
 			t.Errorf("Expected fname='rect', got %s", obs.fname)
 		}
 		if obs.obsname != "Building1" {
@@ -50,7 +50,7 @@ func TestOBS_BasicStructure(t *testing.T) {
 
 	t.Run("OBS creation - cubic obstacle", func(t *testing.T) {
 		obs := &OBS{
-			fname:   "cube",
+			fname:   obsShape_CUBE,
 			obsname: "CubicBuilding",
 			x:       0.0,
 			y:       0.0,
@@ -64,7 +64,7 @@ func TestOBS_BasicStructure(t *testing.T) {
 			rgb:     [3]float64{0.6, 0.4, 0.2},        // 茶色
 		}
 		
-		if obs.fname != "cube" {
+		if obs.fname != obsShape_CUBE {
 			t.Errorf("Expected fname='cube', got %s", obs.fname)
 		}
 		if obs.obsname != "CubicBuilding" {
@@ -84,7 +84,7 @@ func TestOBS_BasicStructure(t *testing.T) {
 
 	t.Run("OBS creation - triangular obstacle", func(t *testing.T) {
 		obs := &OBS{
-			fname:   "r_tri", // 直角三角形
+			fname:   obsShape_R_TRI, // 直角三角形
 			obsname: "TriangularRoof",
 			x:       5.0,
 			y:       5.0,
@@ -98,7 +98,7 @@ func TestOBS_BasicStructure(t *testing.T) {
 			rgb:     [3]float64{0.5, 0.7, 0.3},      // 緑色
 		}
 		
-		if obs.fname != "r_tri" {
+		if obs.fname != obsShape_R_TRI {
 			t.Errorf("Expected fname='r_tri', got %s", obs.fname)
 		}
 		if obs.obsname != "TriangularRoof" {
@@ -117,7 +117,7 @@ func TestOBS_BasicStructure(t *testing.T) {
 func TestOBS_GeometryValidation(t *testing.T) {
 	t.Run("Dimension validation", func(t *testing.T) {
 		obs := &OBS{
-			fname:   "rect",
+			fname:   obsShape_RECT,
 			obsname: "TestBuilding",
 			H:       25.0, // 高さ
 			D:       40.0, // 奥行き
@@ -149,7 +149,7 @@ func TestOBS_GeometryValidation(t *testing.T) {
 
 	t.Run("Orientation validation", func(t *testing.T) {
 		obs := &OBS{
-			fname:   "rect",
+			fname:   obsShape_RECT,
 			obsname: "OrientedBuilding",
 			Wa:      135.0, // 方位角 [度]
 			Wb:      90.0,  // 傾斜角 [度]
@@ -166,7 +166,7 @@ func TestOBS_GeometryValidation(t *testing.T) {
 		}
 		
 		// 一般的な建物の傾斜角
-		if obs.Wb != 90.0 && obs.fname == "rect" {
+		if obs.Wb != 90.0 && obs.fname == obsShape_RECT {
 			t.Logf("Note: Rectangular building with non-vertical tilt: %.1f degrees", obs.Wb)
 		}
 		
@@ -175,7 +175,7 @@ func TestOBS_GeometryValidation(t *testing.T) {
 
 	t.Run("Reflectance validation", func(t *testing.T) {
 		obs := &OBS{
-			fname:   "cube",
+			fname:   obsShape_CUBE,
 			obsname: "ReflectiveBuilding",
 			ref:     [4]float64{0.1, 0.3, 0.5, 0.8}, // 各面の反射率
 		}
@@ -204,7 +204,7 @@ func TestOBS_GeometryValidation(t *testing.T) {
 
 	t.Run("Color validation", func(t *testing.T) {
 		obs := &OBS{
-			fname:   "rect",
+			fname:   obsShape_RECT,
 			obsname: "ColoredBuilding",
 			rgb:     [3]float64{0.8, 0.2, 0.1}, // 赤系
 		}
@@ -233,14 +233,14 @@ func TestOBS_GeometryValidation(t *testing.T) {
 func TestOBS_ObstacleTypes(t *testing.T) {
 	t.Run("Rectangular building", func(t *testing.T) {
 		obs := &OBS{
-			fname:   "rect",
+			fname:   obsShape_RECT,
 			obsname: "OfficeBuilding",
 			x: 0.0, y: 0.0, z: 0.0,
 			H: 50.0, D: 80.0, W: 40.0,
 			Wa: 0.0, Wb: 90.0,
 		}
 		
-		if obs.fname != "rect" {
+		if obs.fname != obsShape_RECT {
 			t.Errorf("Expected fname='rect', got %s", obs.fname)
 		}
 		
@@ -250,14 +250,14 @@ func TestOBS_ObstacleTypes(t *testing.T) {
 
 	t.Run("Cubic structure", func(t *testing.T) {
 		obs := &OBS{
-			fname:   "cube",
+			fname:   obsShape_CUBE,
 			obsname: "CubicPavilion",
 			x: 10.0, y: 10.0, z: 0.0,
 			H: 12.0, D: 12.0, W: 12.0,
 			Wa: 0.0, Wb: 90.0,
 		}
 		
-		if obs.fname != "cube" {
+		if obs.fname != obsShape_CUBE {
 			t.Errorf("Expected fname='cube', got %s", obs.fname)
 		}
 		
@@ -272,17 +272,17 @@ func TestOBS_ObstacleTypes(t *testing.T) {
 
 	t.Run("Triangular structures", func(t *testing.T) {
 		triangularTypes := []struct {
-			fname string
+			fname obsShape
 			desc  string
 		}{
-			{"r_tri", "Right triangle"},
-			{"i_tri", "Isosceles triangle"},
+			{obsShape_R_TRI, "Right triangle"},
+			{obsShape_I_TRI, "Isosceles triangle"},
 		}
 		
 		for _, triType := range triangularTypes {
 			obs := &OBS{
 				fname:   triType.fname,
-				obsname: "Triangular_" + triType.fname,
+				obsname: "Triangular_" + triType.fname.String(),
 				x: 20.0, y: 20.0, z: 0.0,
 				H: 8.0, D: 15.0, W: 10.0,
 				Wa: 45.0, Wb: 60.0, // 傾斜屋根
@@ -303,7 +303,7 @@ func TestOBS_MultipleObstacles(t *testing.T) {
 	t.Run("Urban environment simulation", func(t *testing.T) {
 		obstacles := []*OBS{
 			{
-				fname: "rect", obsname: "MainBuilding",
+				fname: obsShape_RECT, obsname: "MainBuilding",
 				x: 0.0, y: 0.0, z: 0.0,
 				H: 60.0, D: 100.0, W: 50.0,
 				Wa: 0.0, Wb: 90.0,
@@ -311,7 +311,7 @@ func TestOBS_MultipleObstacles(t *testing.T) {
 				rgb: [3]float64{0.7, 0.7, 0.7},
 			},
 			{
-				fname: "rect", obsname: "AdjacentBuilding",
+				fname: obsShape_RECT, obsname: "AdjacentBuilding",
 				x: 60.0, y: 0.0, z: 0.0,
 				H: 40.0, D: 80.0, W: 40.0,
 				Wa: 0.0, Wb: 90.0,
@@ -319,7 +319,7 @@ func TestOBS_MultipleObstacles(t *testing.T) {
 				rgb: [3]float64{0.8, 0.6, 0.4},
 			},
 			{
-				fname: "cube", obsname: "SmallPavilion",
+				fname: obsShape_CUBE, obsname: "SmallPavilion",
 				x: 120.0, y: 50.0, z: 0.0,
 				H: 8.0, D: 8.0, W: 8.0,
 				Wa: 45.0, Wb: 90.0,
@@ -371,7 +371,7 @@ func TestOBS_MultipleObstacles(t *testing.T) {
 func TestOBS_BoundaryValues(t *testing.T) {
 	t.Run("Minimum valid obstacle", func(t *testing.T) {
 		obs := &OBS{
-			fname:   "cube",
+			fname:   obsShape_CUBE,
 			obsname: "MinimalObstacle",
 			x: 0.0, y: 0.0, z: 0.0,
 			H: 0.1, D: 0.1, W: 0.1, // 最小寸法
@@ -389,7 +389,7 @@ func TestOBS_BoundaryValues(t *testing.T) {
 
 	t.Run("Large scale obstacle", func(t *testing.T) {
 		obs := &OBS{
-			fname:   "rect",
+			fname:   obsShape_RECT,
 			obsname: "MegaStructure",
 			x: 1000.0, y: 2000.0, z: 100.0,
 			H: 300.0, D: 500.0, W: 200.0, // 大規模建築

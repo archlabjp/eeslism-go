@@ -70,7 +70,7 @@ func TestSNBK(t *testing.T) {
 func TestSunblk(t *testing.T) {
 	t.Run("sunblk creation", func(t *testing.T) {
 		sb := &sunblk{
-			sbfname: "HISASI",
+			sbfname: sunbrkType_HISASI,
 			snbname: "TestHisasi",
 			rgb:     [3]float64{0.5, 0.5, 0.5}, // Gray color
 			x:       1.0,
@@ -83,7 +83,7 @@ func TestSunblk(t *testing.T) {
 			ref:     0.3,   // Reflectance
 		}
 		
-		if sb.sbfname != "HISASI" {
+		if sb.sbfname != sunbrkType_HISASI {
 			t.Errorf("Expected sbfname 'HISASI', got %s", sb.sbfname)
 		}
 		if sb.snbname != "TestHisasi" {

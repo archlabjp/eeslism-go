@@ -96,7 +96,7 @@ func TestCOORDNT_CoordinateTransformations(t *testing.T) {
 		// 簡単なOBSデータを作成
 		obs := []*OBS{
 			{
-				fname:   "rect",
+				fname:   obsShape_RECT,
 				obsname: "TestBuilding",
 				x:       10.0, y: 20.0, z: 0.0,
 				H:       15.0, D: 30.0, W: 20.0,
@@ -290,10 +290,10 @@ func TestLP_COORDNT_WithBDP_SBLK(t *testing.T) {
 			x0: 1, y0: 2, z0: 3,
 			Wa: 30, Wb: 60,
 			SBLK: []*sunblk{
-				{sbfname: "HISASI", snbname: "hisasi1", x: 0.5, y: 0.5, D: 1, W: 2, WA: 90, rgb: [3]float64{0.8, 0.8, 0.8}},
-				{sbfname: "BARUKONI", snbname: "barukoni1", x: 0.5, y: 0.5, D: 1, W: 2, H: 1, h: 0.5, WA: 90, ref: 0.2, rgb: [3]float64{0.7, 0.7, 0.7}},
-				{sbfname: "SODEKABE", snbname: "sodekabe1", x: 0.5, y: 0.5, D: 1, W: 2, H: 3, WA: 90, rgb: [3]float64{0.6, 0.6, 0.6}},
-				{sbfname: "MADOHIYOKE", snbname: "madohiyoke1", x: 0.5, y: 0.5, D: 1, W: 2, H: 1, WA: 90, rgb: [3]float64{0.5, 0.5, 0.5}},
+				{sbfname: sunbrkType_HISASI, snbname: "hisasi1", x: 0.5, y: 0.5, D: 1, W: 2, WA: 90, rgb: [3]float64{0.8, 0.8, 0.8}},
+				{sbfname: sunbrkType_BARUKONI, snbname: "barukoni1", x: 0.5, y: 0.5, D: 1, W: 2, H: 1, h: 0.5, WA: 90, ref: 0.2, rgb: [3]float64{0.7, 0.7, 0.7}},
+				{sbfname: sunbrkType_SODEKABE, snbname: "sodekabe1", x: 0.5, y: 0.5, D: 1, W: 2, H: 3, WA: 90, rgb: [3]float64{0.6, 0.6, 0.6}},
+				{sbfname: sunbrkType_MADOHIYOKE, snbname: "madohiyoke1", x: 0.5, y: 0.5, D: 1, W: 2, H: 1, WA: 90, rgb: [3]float64{0.5, 0.5, 0.5}},
 			},
 		},
 	}
@@ -308,10 +308,10 @@ func TestLP_COORDNT_WithBDP_SBLK(t *testing.T) {
 // TestLP_COORDNT_WithObs tests LP_COORDNT with OBS data.
 func TestLP_COORDNT_WithObs(t *testing.T) {
 	obs := []*OBS{
-		{fname: "rect", obsname: "rect1", x: 1, y: 2, z: 3, H: 4, D: 5, W: 6, Wa: 30, Wb: 60, ref: [4]float64{0.2, 0.2, 0.2, 0.2}, rgb: [3]float64{0.8, 0.8, 0.8}},
-		{fname: "cube", obsname: "cube1", x: 1, y: 2, z: 3, H: 4, D: 5, W: 6, Wa: 30, ref: [4]float64{0.2, 0.2, 0.2, 0.2}, rgb: [3]float64{0.7, 0.7, 0.7}},
-		{fname: "r_tri", obsname: "rtri1", x: 1, y: 2, z: 3, H: 4, W: 6, Wa: 30, Wb: 60, ref: [4]float64{0.2, 0.2, 0.2, 0.2}, rgb: [3]float64{0.6, 0.6, 0.6}},
-		{fname: "i_tri", obsname: "itri1", x: 1, y: 2, z: 3, H: 4, W: 6, Wa: 30, Wb: 60, ref: [4]float64{0.2, 0.2, 0.2, 0.2}, rgb: [3]float64{0.5, 0.5, 0.5}},
+		{fname: obsShape_RECT, obsname: "rect1", x: 1, y: 2, z: 3, H: 4, D: 5, W: 6, Wa: 30, Wb: 60, ref: [4]float64{0.2, 0.2, 0.2, 0.2}, rgb: [3]float64{0.8, 0.8, 0.8}},
+		{fname: obsShape_CUBE, obsname: "cube1", x: 1, y: 2, z: 3, H: 4, D: 5, W: 6, Wa: 30, ref: [4]float64{0.2, 0.2, 0.2, 0.2}, rgb: [3]float64{0.7, 0.7, 0.7}},
+		{fname: obsShape_R_TRI, obsname: "rtri1", x: 1, y: 2, z: 3, H: 4, W: 6, Wa: 30, Wb: 60, ref: [4]float64{0.2, 0.2, 0.2, 0.2}, rgb: [3]float64{0.6, 0.6, 0.6}},
+		{fname: obsShape_I_TRI, obsname: "itri1", x: 1, y: 2, z: 3, H: 4, W: 6, Wa: 30, Wb: 60, ref: [4]float64{0.2, 0.2, 0.2, 0.2}, rgb: [3]float64{0.5, 0.5, 0.5}},
 	}
 
 	lp := LP_COORDNT(nil, nil, obs, nil)
@@ -324,7 +324,7 @@ func TestLP_COORDNT_WithObs(t *testing.T) {
 // TestLP_COORDNT_WithTree tests LP_COORDNT with TREE data.
 func TestLP_COORDNT_WithTree(t *testing.T) {
 	tree := []*TREE{
-		{treetype: "treeA", treename: "tree1", x: 1, y: 2, z: 3, W1: 0.5, W2: 2, W3: 3, W4: 1, H1: 2, H2: 3, H3: 1},
+		{treetype: treeType_A, treename: "tree1", x: 1, y: 2, z: 3, W1: 0.5, W2: 2, W3: 3, W4: 1, H1: 2, H2: 3, H3: 1},
 	}
 
 	lp := LP_COORDNT(nil, tree, nil, nil)
@@ -338,7 +338,7 @@ func TestLP_COORDNT_WithTree(t *testing.T) {
 func TestLP_COORDNT_WithPoly(t *testing.T) {
 	poly := []*POLYGN{
 		{
-			polyknd:  "OBS",
+			polyknd:  polyKind_OBS,
 			polyname: "poly1",
 			ref:      0.2,
 			P:        []XYZ{{0, 0, 0}, {1, 0, 0}, {1, 1, 0}, {0, 1, 0}},
@@ -396,7 +396,7 @@ func TestOP_COORDNT_WithBDP_RMP_WD(t *testing.T) {
 func TestOP_COORDNT_WithPoly(t *testing.T) {
 	poly := []*POLYGN{
 		{
-			polyknd:  "RMP",
+			polyknd:  polyKind_RMP,
 			polyname: "poly1",
 			ref:      0.2,
 			P:        []XYZ{{0, 0, 0}, {1, 0, 0}, {1, 1, 0}, {0, 1, 0}},

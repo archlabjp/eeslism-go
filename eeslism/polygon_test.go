@@ -9,7 +9,7 @@ import (
 func TestPOLYGN_BasicStructure(t *testing.T) {
 	t.Run("POLYGN creation - RMP (Room Panel)", func(t *testing.T) {
 		polygon := &POLYGN{
-			polyknd:  "RMP",
+			polyknd:  polyKind_RMP,
 			polyname: "WallPanel1",
 			ref:      0.3,
 			P: []XYZ{
@@ -22,7 +22,7 @@ func TestPOLYGN_BasicStructure(t *testing.T) {
 			rgb:  [3]float64{0.8, 0.7, 0.6}, // ベージュ色
 		}
 		
-		if polygon.polyknd != "RMP" {
+		if polygon.polyknd != polyKind_RMP {
 			t.Errorf("Expected polyknd='RMP', got %s", polygon.polyknd)
 		}
 		if polygon.polyname != "WallPanel1" {
@@ -38,7 +38,7 @@ func TestPOLYGN_BasicStructure(t *testing.T) {
 
 	t.Run("POLYGN creation - OBS (Obstacle)", func(t *testing.T) {
 		polygon := &POLYGN{
-			polyknd:  "OBS",
+			polyknd:  polyKind_OBS,
 			polyname: "BuildingFacade",
 			ref:      0.25,
 			P: []XYZ{
@@ -53,7 +53,7 @@ func TestPOLYGN_BasicStructure(t *testing.T) {
 			rgb:  [3]float64{0.5, 0.5, 0.7}, // 青灰色
 		}
 		
-		if polygon.polyknd != "OBS" {
+		if polygon.polyknd != polyKind_OBS {
 			t.Errorf("Expected polyknd='OBS', got %s", polygon.polyknd)
 		}
 		if polygon.polyname != "BuildingFacade" {
@@ -69,7 +69,7 @@ func TestPOLYGN_BasicStructure(t *testing.T) {
 
 	t.Run("POLYGN creation - Triangle", func(t *testing.T) {
 		polygon := &POLYGN{
-			polyknd:  "RMP",
+			polyknd:  polyKind_RMP,
 			polyname: "TriangularPanel",
 			ref:      0.4,
 			P: []XYZ{
@@ -81,7 +81,7 @@ func TestPOLYGN_BasicStructure(t *testing.T) {
 			rgb:  [3]float64{0.6, 0.3, 0.2}, // 茶色
 		}
 		
-		if polygon.polyknd != "RMP" {
+		if polygon.polyknd != polyKind_RMP {
 			t.Errorf("Expected polyknd='RMP', got %s", polygon.polyknd)
 		}
 		if len(polygon.P) != 3 {
@@ -116,7 +116,7 @@ func TestPOLYGN_GeometryValidation(t *testing.T) {
 				}
 				
 				polygon := &POLYGN{
-					polyknd:  "RMP",
+					polyknd:  polyKind_RMP,
 					polyname: tc.name + "Test",
 					P:        vertices,
 				}
@@ -134,7 +134,7 @@ func TestPOLYGN_GeometryValidation(t *testing.T) {
 
 	t.Run("Reflectance validation", func(t *testing.T) {
 		polygon := &POLYGN{
-			polyknd:  "RMP",
+			polyknd:  polyKind_RMP,
 			polyname: "ReflectanceTest",
 			ref:      0.45, // 表面反射率
 		}
@@ -154,7 +154,7 @@ func TestPOLYGN_GeometryValidation(t *testing.T) {
 
 	t.Run("Color validation", func(t *testing.T) {
 		polygon := &POLYGN{
-			polyknd:  "OBS",
+			polyknd:  polyKind_OBS,
 			polyname: "ColorTest",
 			rgb:      [3]float64{0.2, 0.8, 0.3}, // 緑色
 		}
@@ -175,7 +175,7 @@ func TestPOLYGN_GeometryValidation(t *testing.T) {
 
 	t.Run("Ground point distance validation", func(t *testing.T) {
 		polygon := &POLYGN{
-			polyknd:  "RMP",
+			polyknd:  polyKind_RMP,
 			polyname: "GroundPointTest",
 			grpx:     3.5, // 前面地面代表点までの距離
 		}
@@ -196,17 +196,17 @@ func TestPOLYGN_PolygonTypes(t *testing.T) {
 	t.Run("RMP type polygons", func(t *testing.T) {
 		rmpPolygons := []POLYGN{
 			{
-				polyknd: "RMP", polyname: "WallPanel",
+				polyknd: polyKind_RMP, polyname: "WallPanel",
 				ref: 0.3,
 			},
 			{
-				polyknd: "RMP", polyname: "RoofPanel",
+				polyknd: polyKind_RMP, polyname: "RoofPanel",
 				ref: 0.4,
 			},
 		}
 		
 		for _, polygon := range rmpPolygons {
-			if polygon.polyknd != "RMP" {
+			if polygon.polyknd != polyKind_RMP {
 				t.Errorf("Expected RMP type, got %s", polygon.polyknd)
 			}
 			
@@ -218,17 +218,17 @@ func TestPOLYGN_PolygonTypes(t *testing.T) {
 	t.Run("OBS type polygons", func(t *testing.T) {
 		obsPolygons := []POLYGN{
 			{
-				polyknd: "OBS", polyname: "BuildingA",
+				polyknd: polyKind_OBS, polyname: "BuildingA",
 				ref: 0.25,
 			},
 			{
-				polyknd: "OBS", polyname: "ComplexBuilding",
+				polyknd: polyKind_OBS, polyname: "ComplexBuilding",
 				ref: 0.3,
 			},
 		}
 		
 		for _, polygon := range obsPolygons {
-			if polygon.polyknd != "OBS" {
+			if polygon.polyknd != polyKind_OBS {
 				t.Errorf("Expected OBS type, got %s", polygon.polyknd)
 			}
 			
@@ -242,7 +242,7 @@ func TestPOLYGN_GeometricCalculations(t *testing.T) {
 	t.Run("Rectangle area calculation", func(t *testing.T) {
 		// 4m × 3m の長方形
 		polygon := &POLYGN{
-			polyknd:  "RMP",
+			polyknd:  polyKind_RMP,
 			polyname: "Rectangle",
 			P: []XYZ{
 				{X: 0.0, Y: 0.0, Z: 0.0},
@@ -268,7 +268,7 @@ func TestPOLYGN_GeometricCalculations(t *testing.T) {
 	t.Run("Triangle area calculation", func(t *testing.T) {
 		// 直角三角形 (底辺4m、高さ3m)
 		polygon := &POLYGN{
-			polyknd:  "RMP",
+			polyknd:  polyKind_RMP,
 			polyname: "Triangle",
 			P: []XYZ{
 				{X: 0.0, Y: 0.0, Z: 0.0},
@@ -293,7 +293,7 @@ func TestPOLYGN_GeometricCalculations(t *testing.T) {
 	t.Run("Polygon centroid calculation", func(t *testing.T) {
 		// 正方形の重心計算
 		polygon := &POLYGN{
-			polyknd:  "RMP",
+			polyknd:  polyKind_RMP,
 			polyname: "Square",
 			P: []XYZ{
 				{X: 0.0, Y: 0.0, Z: 0.0},
@@ -333,7 +333,7 @@ func TestPOLYGN_GeometricCalculations(t *testing.T) {
 func TestPOLYGN_ComplexPolygons(t *testing.T) {
 	t.Run("Pentagon building facade", func(t *testing.T) {
 		polygon := &POLYGN{
-			polyknd:  "OBS",
+			polyknd:  polyKind_OBS,
 			polyname: "PentagonBuilding",
 			ref:      0.35,
 			P: []XYZ{
@@ -363,7 +363,7 @@ func TestPOLYGN_ComplexPolygons(t *testing.T) {
 
 	t.Run("Hexagonal skylight", func(t *testing.T) {
 		polygon := &POLYGN{
-			polyknd:  "RMP",
+			polyknd:  polyKind_RMP,
 			polyname: "HexagonalSkylight",
 			ref:      0.1, // 低反射率（透明に近い）
 			grpx:     1.0,
@@ -399,7 +399,7 @@ func TestPOLYGN_ComplexPolygons(t *testing.T) {
 func TestPOLYGN_BoundaryValues(t *testing.T) {
 	t.Run("Minimum triangle", func(t *testing.T) {
 		polygon := &POLYGN{
-			polyknd:  "RMP",
+			polyknd:  polyKind_RMP,
 			polyname: "MinTriangle",
 			ref:      0.0, // 最小反射率
 			P: []XYZ{
@@ -426,7 +426,7 @@ func TestPOLYGN_BoundaryValues(t *testing.T) {
 
 	t.Run("Maximum complexity polygon", func(t *testing.T) {
 		polygon := &POLYGN{
-			polyknd:  "OBS",
+			polyknd:  polyKind_OBS,
 			polyname: "ComplexBuilding",
 			ref:      1.0, // 最大反射率
 			grpx:     100.0, // 大きな距離

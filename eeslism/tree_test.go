@@ -17,7 +17,7 @@ func TestTREE_BasicStructure(t *testing.T) {
 		if tree.treename != "" {
 			t.Errorf("Expected empty treename, got %s", tree.treename)
 		}
-		if tree.treetype != "" {
+		if tree.treetype != treeType_NONE {
 			t.Errorf("Expected empty treetype, got %s", tree.treetype)
 		}
 		if tree.x != 0.0 {
@@ -58,7 +58,7 @@ func TestTREE_BasicStructure(t *testing.T) {
 
 	t.Run("TREE structure manual creation", func(t *testing.T) {
 		tree := &TREE{
-			treetype: "treeA",
+			treetype: treeType_A,
 			treename: "TestTree",
 			x:        10.0,
 			y:        20.0,
@@ -72,7 +72,7 @@ func TestTREE_BasicStructure(t *testing.T) {
 			H3:       3.0,  // 葉部上側高さ [m]
 		}
 		
-		if tree.treetype != "treeA" {
+		if tree.treetype != treeType_A {
 			t.Errorf("Expected treetype='treeA', got %s", tree.treetype)
 		}
 		if tree.treename != "TestTree" {
@@ -94,7 +94,7 @@ func TestTREE_BasicStructure(t *testing.T) {
 func TestTREE_GeometryValidation(t *testing.T) {
 	t.Run("Trunk geometry validation", func(t *testing.T) {
 		tree := &TREE{
-			treetype: "treeA",
+			treetype: treeType_A,
 			treename: "TrunkTest",
 			W1:       0.8,  // 幹太さ
 			H1:       4.0,  // 幹高さ
@@ -117,7 +117,7 @@ func TestTREE_GeometryValidation(t *testing.T) {
 
 	t.Run("Foliage geometry validation", func(t *testing.T) {
 		tree := &TREE{
-			treetype: "treeA",
+			treetype: treeType_A,
 			treename: "FoliageTest",
 			W2:       6.0,  // 葉部下面巾
 			W3:       8.0,  // 葉部中央巾
@@ -148,7 +148,7 @@ func TestTREE_GeometryValidation(t *testing.T) {
 
 	t.Run("Complete tree geometry", func(t *testing.T) {
 		tree := &TREE{
-			treetype: "treeA",
+			treetype: treeType_A,
 			treename: "CompleteTree",
 			x:        15.0,
 			y:        25.0,
@@ -198,16 +198,16 @@ func TestTREE_GeometryValidation(t *testing.T) {
 func TestTREE_TreeTypes(t *testing.T) {
 	t.Run("treeA type validation", func(t *testing.T) {
 		tree := &TREE{
-			treetype: "treeA",
+			treetype: treeType_A,
 			treename: "StandardTree",
 		}
 		
-		if tree.treetype != "treeA" {
+		if tree.treetype != treeType_A {
 			t.Errorf("Expected treetype='treeA', got %s", tree.treetype)
 		}
 		
 		// treeAが実際に使用される形状タイプであることを確認
-		validTypes := []string{"treeA"}
+		validTypes := []treeType{treeType_A}
 		isValid := false
 		for _, validType := range validTypes {
 			if tree.treetype == validType {
@@ -222,9 +222,9 @@ func TestTREE_TreeTypes(t *testing.T) {
 
 	t.Run("Multiple trees", func(t *testing.T) {
 		trees := []*TREE{
-			{treetype: "treeA", treename: "Tree1", x: 0.0, y: 0.0, z: 0.0},
-			{treetype: "treeA", treename: "Tree2", x: 10.0, y: 0.0, z: 0.0},
-			{treetype: "treeA", treename: "Tree3", x: 0.0, y: 10.0, z: 0.0},
+			{treetype: treeType_A, treename: "Tree1", x: 0.0, y: 0.0, z: 0.0},
+			{treetype: treeType_A, treename: "Tree2", x: 10.0, y: 0.0, z: 0.0},
+			{treetype: treeType_A, treename: "Tree3", x: 0.0, y: 10.0, z: 0.0},
 		}
 		
 		if len(trees) != 3 {
@@ -245,7 +245,7 @@ func TestTREE_TreeTypes(t *testing.T) {
 			if tree.treename == "" {
 				t.Errorf("Tree %d has empty name", i)
 			}
-			if tree.treetype != "treeA" {
+			if tree.treetype != treeType_A {
 				t.Errorf("Tree %d has invalid type: %s", i, tree.treetype)
 			}
 		}
@@ -256,7 +256,7 @@ func TestTREE_TreeTypes(t *testing.T) {
 func TestTREE_BoundaryValues(t *testing.T) {
 	t.Run("Minimum valid values", func(t *testing.T) {
 		tree := &TREE{
-			treetype: "treeA",
+			treetype: treeType_A,
 			treename: "MinTree",
 			x:        0.0,
 			y:        0.0,
@@ -283,7 +283,7 @@ func TestTREE_BoundaryValues(t *testing.T) {
 
 	t.Run("Large tree values", func(t *testing.T) {
 		tree := &TREE{
-			treetype: "treeA",
+			treetype: treeType_A,
 			treename: "LargeTree",
 			x:        100.0,
 			y:        200.0,
@@ -312,7 +312,7 @@ func TestTREE_BoundaryValues(t *testing.T) {
 
 	t.Run("Negative coordinate handling", func(t *testing.T) {
 		tree := &TREE{
-			treetype: "treeA",
+			treetype: treeType_A,
 			treename: "NegativeCoordTree",
 			x:        -10.0,  // 負の座標も有効
 			y:        -20.0,

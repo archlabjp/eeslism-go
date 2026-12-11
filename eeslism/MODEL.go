@@ -6,9 +6,91 @@ type bekt struct {
 
 //付設障害物
 
+// sunbrkType は日よけの種類の内部判定値。入力文字列そのものは DTO の SunbreakDef.Type が保持する。
+type sunbrkType int
+
+const (
+	sunbrkType_NONE       sunbrkType = iota // 未設定、または下記以外
+	sunbrkType_HISASI                       // SunbreakHisasi ("HISASI"): 庇
+	sunbrkType_BARUKONI                     // SunbreakBarukoni ("BARUKONI"): バルコニー
+	sunbrkType_SODEKABE                     // SunbreakSodekabe ("SODEKABE"): 袖壁
+	sunbrkType_MADOHIYOKE                   // SunbreakMadohiyoke ("MADOHIYOKE"): 窓日よけ
+)
+
+// sunbrkTypeOf は入力の日よけ種類文字列を sunbrkType に変換する。
+func sunbrkTypeOf(s string) sunbrkType {
+	switch s {
+	case SunbreakHisasi:
+		return sunbrkType_HISASI
+	case SunbreakBarukoni:
+		return sunbrkType_BARUKONI
+	case SunbreakSodekabe:
+		return sunbrkType_SODEKABE
+	case SunbreakMadohiyoke:
+		return sunbrkType_MADOHIYOKE
+	}
+	return sunbrkType_NONE
+}
+
+// String は C版の文字列表記を返す（未設定・その他は ""）。
+func (t sunbrkType) String() string {
+	switch t {
+	case sunbrkType_HISASI:
+		return SunbreakHisasi
+	case sunbrkType_BARUKONI:
+		return SunbreakBarukoni
+	case sunbrkType_SODEKABE:
+		return SunbreakSodekabe
+	case sunbrkType_MADOHIYOKE:
+		return SunbreakMadohiyoke
+	}
+	return ""
+}
+
+// obsShape は外部障害物の形状の内部判定値。入力文字列そのものは DTO の ObsDef.Shape が保持する。
+type obsShape int
+
+const (
+	obsShape_NONE  obsShape = iota // 未設定、または下記以外
+	obsShape_RECT                  // ObsShapeRect ("rect"): 長方形(平面)
+	obsShape_CUBE                  // ObsShapeCube ("cube"): 直方体
+	obsShape_R_TRI                 // ObsShapeRTri ("r_tri"): 直角三角形
+	obsShape_I_TRI                 // ObsShapeITri ("i_tri"): 二等辺三角形
+)
+
+// obsShapeOf は入力の障害物形状文字列を obsShape に変換する。
+func obsShapeOf(s string) obsShape {
+	switch s {
+	case ObsShapeRect:
+		return obsShape_RECT
+	case ObsShapeCube:
+		return obsShape_CUBE
+	case ObsShapeRTri:
+		return obsShape_R_TRI
+	case ObsShapeITri:
+		return obsShape_I_TRI
+	}
+	return obsShape_NONE
+}
+
+// String は C版の文字列表記を返す（未設定・その他は ""）。
+func (s obsShape) String() string {
+	switch s {
+	case obsShape_RECT:
+		return ObsShapeRect
+	case obsShape_CUBE:
+		return ObsShapeCube
+	case obsShape_R_TRI:
+		return ObsShapeRTri
+	case obsShape_I_TRI:
+		return ObsShapeITri
+	}
+	return ""
+}
+
 // 日よけ
 type sunblk struct {
-	sbfname    string     // 日よけの種類 := HISASI or BARUKONI or SODEKABE or MADOHIYOKE*/
+	sbfname    sunbrkType // 日よけの種類 := HISASI or BARUKONI or SODEKABE or MADOHIYOKE*/
 	snbname    string     // 付設障害物名
 	rgb        [3]float64 // 色
 	x, y       float64
@@ -54,7 +136,7 @@ type BBDP struct {
 
 // 外部障害物(OBStacle)
 type OBS struct {
-	fname   string     // rect or cube or r_tri or i_tri-- (r_triとi_triの違いは?) */
+	fname   obsShape   // rect or cube or r_tri or i_tri-- (r_triとi_triの違いは?) */
 	obsname string     // 名前
 	x, y, z float64    //左下頂点座標
 	H, D, W float64    //巾、奥行き、高さ
@@ -64,9 +146,33 @@ type OBS struct {
 	rgb     [3]float64 //色
 }
 
+// treeType は樹木の形状タイプの内部判定値。入力文字列そのものは DTO の TreeDef.Type が保持する。
+type treeType int
+
+const (
+	treeType_NONE treeType = iota // 未設定、または TreeTypeA 以外（形状を生成しない）
+	treeType_A                    // TreeTypeA ("treeA")
+)
+
+// treeTypeOf は入力の形状タイプ文字列を treeType に変換する。
+func treeTypeOf(s string) treeType {
+	if s == TreeTypeA {
+		return treeType_A
+	}
+	return treeType_NONE
+}
+
+// String は C版の文字列表記を返す（未設定・その他は ""）。
+func (t treeType) String() string {
+	if t == treeType_A {
+		return TreeTypeA
+	}
+	return ""
+}
+
 // 樹木 (TREE)
 type TREE struct {
-	treetype string  // 樹木の形Ａ，Ｂ，Ｃ NOTE: 実際には "treeA" しか使われていない？？
+	treetype treeType // 樹木の形（C版の文字列 "treeA" 等。テキスト入力は treeA 以外をエラーにする）
 	treename string  // 名前
 	x, y, z  float64 // 幹部下面の中心座標
 	W1       float64 // W1=幹太さ
@@ -134,9 +240,40 @@ type P_MENN struct {
 	wlflg               int   //外表面の種類 窓：1 壁：0
 }
 
+// polyKind はポリゴン種類の内部判定値。入力文字列そのものは DTO の PolygonDef.Kind が保持する。
+type polyKind int
+
+const (
+	polyKind_NONE polyKind = iota // 未設定、または RMP/OBS 以外
+	polyKind_RMP                  // PolygonKindRmp ("RMP"): 受照面(かつ被受照面)
+	polyKind_OBS                  // PolygonKindObs ("OBS"): 被受照面(障害物)
+)
+
+// polyKindOf は入力のポリゴン種類文字列を polyKind に変換する。
+func polyKindOf(s string) polyKind {
+	switch s {
+	case PolygonKindRmp:
+		return polyKind_RMP
+	case PolygonKindObs:
+		return polyKind_OBS
+	}
+	return polyKind_NONE
+}
+
+// String は C版の文字列表記を返す（未設定・その他は ""）。
+func (k polyKind) String() string {
+	switch k {
+	case polyKind_RMP:
+		return PolygonKindRmp
+	case polyKind_OBS:
+		return PolygonKindObs
+	}
+	return ""
+}
+
 //LP(ポリゴン)直接入力用
 type POLYGN struct {
-	polyknd  string     //ポリゴン種類(RMP or OBS or WD)-- NOTE: 読み込み時にはWDは考慮されずエラーになる */
+	polyknd  polyKind   //ポリゴン種類(RMP or OBS or WD)-- NOTE: 読み込み時にはWDは考慮されずエラーになる */
 	polyname string     //名前
 	ref      float64    //反射率
 	P        []XYZ      //頂点(何角形か? 3,4,5,6 は len(P))

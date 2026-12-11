@@ -381,7 +381,7 @@ func TestBuildCoordnt_Geometry(t *testing.T) {
 	}
 	// HISASI: -DW は D,W に入り H,h は 0 のまま
 	hs := b.SBLK[0]
-	if hs.sbfname != "HISASI" || hs.snbname != "hs1" {
+	if hs.sbfname != sunbrkType_HISASI || hs.snbname != "hs1" {
 		t.Errorf("HISASI names: got %s,%s", hs.sbfname, hs.snbname)
 	}
 	if hs.D != 0.9 || hs.W != 2.0 || hs.H != 0.0 || hs.h != 0.0 || hs.WA != 15.0 {
@@ -636,7 +636,7 @@ func TestBuildObs_Geometry(t *testing.T) {
 	if obs[2].W != 5.0 || obs[2].H != 6.0 || obs[2].ref[0] != 0.15 {
 		t.Errorf("r_tri: got W=%f H=%f ref0=%f", obs[2].W, obs[2].H, obs[2].ref[0])
 	}
-	if obs[3].fname != ObsShapeITri || obs[3].ref != [4]float64{} {
+	if obs[3].fname != obsShape_I_TRI || obs[3].ref != [4]float64{} {
 		t.Errorf("i_tri: fname=%s ref=%v", obs[3].fname, obs[3].ref)
 	}
 }
@@ -707,7 +707,7 @@ func TestBuildTree_Geometry(t *testing.T) {
 		t.Fatalf("len(tree): want 2, got %d", len(tree))
 	}
 	tr := tree[0]
-	if tr.treetype != TreeTypeA || tr.treename != "tree1" {
+	if tr.treetype != treeType_A || tr.treename != "tree1" {
 		t.Errorf("type,name: got %s,%s", tr.treetype, tr.treename)
 	}
 	if tr.x != 2.0 || tr.y != 15.0 || tr.z != 0.0 {
@@ -805,7 +805,7 @@ func TestBuildPolygon_Geometry(t *testing.T) {
 		t.Fatalf("len(poly): want 2, got %d", len(poly))
 	}
 	p := poly[0]
-	if p.polyknd != PolygonKindObs || p.polyname != "tri1" {
+	if p.polyknd != polyKind_OBS || p.polyname != "tri1" {
 		t.Errorf("kind,name: got %s,%s", p.polyknd, p.polyname)
 	}
 	if len(p.P) != 3 {

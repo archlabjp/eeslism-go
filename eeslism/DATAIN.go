@@ -963,7 +963,7 @@ func buildTree(in *TreeInput, tree *[]*TREE) {
 		d := &in.Trees[i]
 
 		tred := treeinit()
-		tred.treetype = d.Type
+		tred.treetype = treeTypeOf(d.Type)
 		tred.treename = d.Name
 
 		if d.Origin != nil {
@@ -1014,7 +1014,7 @@ func treeinit() *TREE {
 	tred := new(TREE)
 
 	tred.treename = ""
-	tred.treetype = ""
+	tred.treetype = treeType_NONE
 	tred.x = 0.0
 	tred.y = 0.0
 	tred.z = 0.0
@@ -1156,7 +1156,7 @@ func buildPolygon(in *PolygonInput, poly *[]*POLYGN) {
 		polyp := polyinit()
 
 		// ポリゴン種類・名前(壁名 d.WallName は C版でも使われない)
-		polyp.polyknd = d.Kind
+		polyp.polyknd = polyKindOf(d.Kind)
 		polyp.polyname = d.Name
 
 		// 頂点
@@ -1208,7 +1208,7 @@ func polyinit() *POLYGN {
 	polyp := new(POLYGN)
 
 	// ポリゴン種類
-	polyp.polyknd = ""
+	polyp.polyknd = polyKind_NONE
 
 	// 名前
 	polyp.polyname = ""
@@ -1448,7 +1448,7 @@ func buildCoordnt(in *CoordntInput, bp *[]*BBDP, Exsf *EXSFS) {
 func buildSunbreak(d *SunbreakDef) *sunblk {
 	sb := SBLKInit()
 
-	sb.sbfname = d.Type
+	sb.sbfname = sunbrkTypeOf(d.Type)
 	sb.snbname = d.Name
 
 	// 反射率の初期値
@@ -1651,7 +1651,7 @@ func SBLKInit() *sunblk {
 	sb.WA = 0.0
 	sb.x = 0.0
 	sb.y = 0.0
-	sb.sbfname = ""
+	sb.sbfname = sunbrkType_NONE
 	sb.snbname = ""
 	matinit(sb.rgb[:], 3)
 
@@ -1753,7 +1753,7 @@ func buildObs(in *ObsInput, obsn *int, obs *[]*OBS) {
 		d := &in.Obstacles[i]
 
 		obsp := obsinit()
-		obsp.fname = d.Shape
+		obsp.fname = obsShapeOf(d.Shape)
 		obsp.obsname = d.Name
 
 		// 反射率の初期化
@@ -1825,7 +1825,7 @@ func obsinit() *OBS {
 	obsp := new(OBS)
 
 	// 外部障害物の種類
-	obsp.fname = ""
+	obsp.fname = obsShape_NONE
 
 	// 名前
 	obsp.obsname = ""
@@ -1889,7 +1889,7 @@ func OPcount(_Bdp []*BBDP, _poly []*POLYGN) int {
 
 	// ポリゴン指定の受照面
 	for _, poly := range _poly {
-		if poly.polyknd == "RMP" {
+		if poly.polyknd == polyKind_RMP {
 			// OBS(Obstacle)は受光面に含まない
 			Nop++
 		}
@@ -1928,7 +1928,7 @@ func LPcount(_Bdp []*BBDP, _Obs []*OBS, _tree []*TREE, _poly []*POLYGN) int {
 	// BDPの被光面 = 日よけ
 	for _, Bdp := range _Bdp {
 		for _, snbk := range Bdp.SBLK {
-			if snbk.sbfname == "BARUKONI" {
+			if snbk.sbfname == sunbrkType_BARUKONI {
 				// 日よけの種類がバルコニーの場合
 				Nlp += 5
 			} else {
@@ -1939,7 +1939,7 @@ func LPcount(_Bdp []*BBDP, _Obs []*OBS, _tree []*TREE, _poly []*POLYGN) int {
 
 	// OBSの被光面
 	for _, Obs := range _Obs {
-		if Obs.fname == "cube" {
+		if Obs.fname == obsShape_CUBE {
 			// 外部依存障害物の種類が立方体の場合
 			Nlp += 4
 		} else {
@@ -1952,7 +1952,7 @@ func LPcount(_Bdp []*BBDP, _Obs []*OBS, _tree []*TREE, _poly []*POLYGN) int {
 
 	// ポリゴン指定の被照面
 	for _, poly := range _poly {
-		if poly.polyknd == "RMP" || poly.polyknd == "OBS" {
+		if poly.polyknd == polyKind_RMP || poly.polyknd == polyKind_OBS {
 			// RMPは受光面であり被受光面でもある
 			Nlp++
 		}

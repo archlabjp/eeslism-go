@@ -12,7 +12,7 @@ func TestQrmsum(t *testing.T) {
 	Day1 := 1
 	Day2 := 2
 	_Room := []*ROOM{
-		{roomState: roomState{Tr: 25.0}},
+		{roomState: roomState{roomAir: roomAir{Tr: 25.0}}},
 	}
 	Qrm := []*QRM{
 		{Tsol: 100, Asol: 50, Arn: 20, Hums: 10, Light: 30, Apls: 40, Huml: 5, Apll: 15, Qeqp: 5, Qinfs: 10, Qinfl: 2, Qsto: 5, Qstol: 1, AE: 10, AG: 2},

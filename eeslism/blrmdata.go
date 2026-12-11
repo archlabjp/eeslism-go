@@ -1653,12 +1653,18 @@ func Roominit(Room []*ROOM) {
 			flrsr: CreateConstantValuePointer(0.3),
 		}
 		B.roomState = roomState{
-			FunHcap: FNAN,
-			PCMQl:   FNAN,
-			mrk:     false,
-			TM:      15.0,
-			oldTM:   15.0,
-			SET:     FNAN,
+			roomFurn: roomFurn{
+				FunHcap: FNAN,
+				PCMQl:   FNAN,
+				TM:      15.0,
+				oldTM:   15.0,
+			},
+			roomSrfcf: roomSrfcf{
+				mrk: false,
+			},
+			roomComfort: roomComfort{
+				SET: FNAN,
+			},
 		}
 
 		Room[i] = B

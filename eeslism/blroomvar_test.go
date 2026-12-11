@@ -43,12 +43,14 @@ func TestRoomvar(t *testing.T) {
 	// Setup
 	room1 := &ROOM{
 		roomState: roomState{
-			RMt:   10.0,
-			RMC:   20.0,
-			RMx:   30.0,
-			RMXC:  40.0,
-			ARN:   []float64{0.5},
-			RMP:   []float64{0.2},
+			roomAircf: roomAircf{
+				RMt:   10.0,
+				RMC:   20.0,
+				RMx:   30.0,
+				RMXC:  40.0,
+				ARN:   []float64{0.5},
+				RMP:   []float64{0.2},
+			},
 		},
 		roomLinks: roomLinks{
 			achr:  []*ACHIR{{Gvr: 1.0}},

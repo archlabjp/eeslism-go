@@ -621,6 +621,7 @@ func TestBuildRoom_FormFactorsFromDTO(t *testing.T) {
 func roomCmpOptions() cmp.Option {
 	return cmp.AllowUnexported(
 		ROOM{}, roomInput{}, roomSchd{}, roomLinks{}, roomState{}, roomSum{},
+		roomFurn{}, roomSrfcf{}, roomSolar{}, roomGains{}, roomAircf{}, roomAir{}, roomComfort{},
 		RMSRF{}, rmsrfInput{}, rmsrfSchd{}, rmsrfLinks{}, rmsrfState{}, rmsrfSum{},
 		rmsrfRadShare{}, rmsrfHtcoef{}, rmsrfExterior{}, rmsrfAbsorbed{},
 		rmsrfCoeff{}, rmsrfSurface{}, rmsrfCollector{}, rmsrfDblSkin{},

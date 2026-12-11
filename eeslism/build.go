@@ -933,7 +933,28 @@ type roomLinks struct {
 }
 
 // roomState は ROOM のうち時間ステップごとに更新される状態・計算中間値。
+// 意味のまとまり(主に読み書きする関数群)ごとにさらに埋め込み型へ分けてある。
+//   - roomFurn:    家具・PCM内臓家具の熱容量と温度 (FunCoeff, Rmsurft)
+//   - roomSrfcf:   室内表面間の放射・熱伝達係数 (Rmhtrcf, RMcf)
+//   - roomSolar:   日射・夜間放射による熱取得と短波長放射比率 (Rmexct, Rmrdshfc)
+//   - roomGains:   室内発熱と換気量 (Qischdlr, Vtschdlr)
+//   - roomAircf:   室温・室湿度の係数 (RMcf, RMrc, Roomcf)
+//   - roomAir:     室内空気の温湿度
+//   - roomComfort: 平均表面温度・作用温度・快適性指標
 type roomState struct {
+	roomFurn
+	roomSrfcf
+	roomSolar
+	roomGains
+	roomAircf
+	roomAir
+	roomComfort
+}
+
+// roomFurn は家具(PCM内臓家具を含む)の熱容量と温度。
+type roomFurn struct {
+	// --- 家具の計算用パラメータ ----
+
 	TM      float64
 	oldTM   float64
 	QM      float64
@@ -943,20 +964,31 @@ type roomState struct {
 	FunHcap float64 // 家具の熱容量（顕熱とPCM内臓家具の合計）
 	// 室空気に加算したものは除く
 	FMT, FMC float64
+}
 
-	// --- 家具の計算用パラメータ ----
-
-	Qgt float64 // 透過日射熱取得 [W]
-
+// roomSrfcf は室内表面間の放射・熱伝達係数と、その再作成フラグ。
+type roomSrfcf struct {
 	alr   []float64
 	XA    []float64
 	Wradx []float64
 
 	mrk bool // 係数行列を作り直すとき true（C版 '*'。'C' は false）。C版同様、書き込みのみで読まれない
 
-	tfsol   float64 //部位に直接吸収される短波長放射比率の既定値合計（Sd->fsol、Rm->flrsr、Rm->fsolmの合計）
 	alrbold float64 //
+}
 
+// roomSolar は室の日射・夜間放射による熱取得と、部位に直接吸収される短波長放射比率。
+type roomSolar struct {
+	Qgt float64 // 透過日射熱取得 [W]
+
+	tfsol float64 //部位に直接吸収される短波長放射比率の既定値合計（Sd->fsol、Rm->flrsr、Rm->fsolmの合計）
+
+	Qsab  float64 // 吸収日射熱取得 [W]
+	Qrnab float64 // 夜間放射による熱損失 [W]
+}
+
+// roomGains は室内発熱(人体・照明・機器・設備機器)と換気量。
+type roomGains struct {
 	// --- 室内発熱 ---
 
 	Hc float64 //人体よりの対流  [W]
@@ -971,7 +1003,10 @@ type roomState struct {
 	/*設備機器発熱*/
 	Qeqp  float64 //設備機器からの発熱[W]
 	Gvent float64
+}
 
+// roomAircf は室温・室湿度の熱収支式の係数。
+type roomAircf struct {
 	RMt  float64
 	ARN  []float64
 	RMP  []float64
@@ -979,20 +1014,25 @@ type roomState struct {
 	RMx  float64
 	RMXC float64
 
+	HGc, CA, AR float64
+}
+
+// roomAir は室内空気の温湿度。
+type roomAir struct {
 	Tr    float64 //室内温度
 	Trold float64 //室内温度
 	xr    float64 //室内絶対湿度 [kg/kg]
 	xrold float64 //室内絶対湿度
 	RH    float64
-	Tsav  float64 // 平均表面温度
-	Tot   float64 // 作用温度
 	hr    float64 // エンタルピー
-	PMV   float64
-	SET   float64 // SET(体感温度)
+}
 
-	HGc, CA, AR float64
-	Qsab        float64 // 吸収日射熱取得 [W]
-	Qrnab       float64 // 夜間放射による熱損失 [W]
+// roomComfort は平均表面温度・作用温度と快適性指標。
+type roomComfort struct {
+	Tsav float64 // 平均表面温度
+	Tot  float64 // 作用温度
+	PMV  float64
+	SET  float64 // SET(体感温度)
 }
 
 // roomSum は ROOM の日・月集計。

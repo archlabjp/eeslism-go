@@ -40,7 +40,9 @@ func TestPanelce(t *testing.T) {
 				N:    3,
 			},
 			roomState: roomState{
-				alr:  make([]float64, 9), // N*N = 3*3 = 9
+				roomSrfcf: roomSrfcf{
+					alr:  make([]float64, 9), // N*N = 3*3 = 9
+				},
 			},
 			roomLinks: roomLinks{
 				rsrf: make([]*RMSRF, 3),
@@ -247,7 +249,9 @@ func TestPanelce(t *testing.T) {
 				N:    3,
 			},
 			roomState: roomState{
-				alr:  make([]float64, 9),
+				roomSrfcf: roomSrfcf{
+					alr:  make([]float64, 9),
+				},
 			},
 			roomLinks: roomLinks{
 				rsrf: make([]*RMSRF, 3),

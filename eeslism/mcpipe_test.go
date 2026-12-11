@@ -187,7 +187,9 @@ func TestPipeint(t *testing.T) {
 				Name: "TestRoom",
 			},
 			roomState: roomState{
-				Tot:  25.0, // Room temperature
+				roomComfort: roomComfort{
+					Tot:  25.0, // Room temperature
+				},
 			},
 		}
 		roomCmp := &COMPNT{
@@ -326,7 +328,9 @@ func TestPipecfv(t *testing.T) {
 				Name: "TestRoom",
 			},
 			roomState: roomState{
-				Tot:  22.0, // Room temperature
+				roomComfort: roomComfort{
+					Tot:  22.0, // Room temperature
+				},
 			},
 		}
 		pipe.L = 8.0
@@ -435,7 +439,9 @@ func TestPipeene(t *testing.T) {
 				Name: "TestRoom",
 			},
 			roomState: roomState{
-				Qeqp: 0.0,
+				roomGains: roomGains{
+					Qeqp: 0.0,
+				},
 			},
 		}
 

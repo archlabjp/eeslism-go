@@ -9,13 +9,17 @@ func TestRoomvptr(t *testing.T) {
 	// Setup
 	Room := &ROOM{
 		roomState: roomState{
-			Tr:   25.0,
-			xr:   0.01,
-			RH:   50.0,
-			PMV:  0.5,
-			Tsav: 24.0,
-			Tot:  24.5,
-			hr:   50.0,
+			roomAir: roomAir{
+				Tr:   25.0,
+				xr:   0.01,
+				RH:   50.0,
+				hr:   50.0,
+			},
+			roomComfort: roomComfort{
+				PMV:  0.5,
+				Tsav: 24.0,
+				Tot:  24.5,
+			},
 		},
 		roomInput: roomInput{
 			N:    1,
@@ -201,7 +205,9 @@ func TestRoomldschd(t *testing.T) {
 		eo1.Eldobj = eo1
 		Room := &ROOM{
 			roomState: roomState{
-				Tr: 25.0, // Room temperature for RH->x conversion
+				roomAir: roomAir{
+					Tr: 25.0, // Room temperature for RH->x conversion
+				},
 			},
 			roomLinks: roomLinks{
 				rmld: &RMLOAD{

@@ -29,10 +29,14 @@ func TestRMcf(t *testing.T) {
 			rsrf: make([]*RMSRF, 2),
 		},
 		roomState: roomState{
-			XA:   make([]float64, 4), // 2x2 matrix
-			alr:  make([]float64, 4), // 2x2 matrix
-			ARN:  make([]float64, 0), // Initialize ARN slice
-			RMP:  make([]float64, 0), // Initialize RMP slice
+			roomSrfcf: roomSrfcf{
+				XA:   make([]float64, 4), // 2x2 matrix
+				alr:  make([]float64, 4), // 2x2 matrix
+			},
+			roomAircf: roomAircf{
+				ARN:  make([]float64, 0), // Initialize ARN slice
+				RMP:  make([]float64, 0), // Initialize RMP slice
+			},
 		},
 	}
 
@@ -126,8 +130,12 @@ func TestFunCoeff(t *testing.T) {
 					MCAP:    &[]float64{5000.0}[0],
 				},
 				roomState: roomState{
-					FunHcap: 0.0,
-					AR:      100.0,
+					roomFurn: roomFurn{
+						FunHcap: 0.0,
+					},
+					roomAircf: roomAircf{
+						AR:      100.0,
+					},
 				},
 				roomInput: roomInput{
 					MRM:     2000.0,
@@ -142,8 +150,12 @@ func TestFunCoeff(t *testing.T) {
 					CM:      &[]float64{1000.0}[0],
 				},
 				roomState: roomState{
-					FunHcap: 0.0,
-					AR:      100.0,
+					roomFurn: roomFurn{
+						FunHcap: 0.0,
+					},
+					roomAircf: roomAircf{
+						AR:      100.0,
+					},
 				},
 				roomInput: roomInput{
 					MRM:     2000.0,
@@ -182,13 +194,21 @@ func TestRMrc(t *testing.T) {
 			rsrf: make([]*RMSRF, 2),
 		},
 		roomState: roomState{
-			XA:   make([]float64, 4), // 2x2 matrix
-			Hc:   100.0,
-			Lc:   50.0,
-			Ac:   25.0,
-			Qeqp: 200.0,
-			Trold: 20.0,
-			FunHcap: 0.0,
+			roomSrfcf: roomSrfcf{
+				XA:   make([]float64, 4), // 2x2 matrix
+			},
+			roomGains: roomGains{
+				Hc:   100.0,
+				Lc:   50.0,
+				Ac:   25.0,
+				Qeqp: 200.0,
+			},
+			roomAir: roomAir{
+				Trold: 20.0,
+			},
+			roomFurn: roomFurn{
+				FunHcap: 0.0,
+			},
 		},
 	}
 
@@ -262,8 +282,12 @@ func TestRMsrt(t *testing.T) {
 			rsrf: make([]*RMSRF, 2),
 		},
 		roomState: roomState{
-			alr:  make([]float64, 4), // 2x2 matrix
-			Tr:   22.0,
+			roomSrfcf: roomSrfcf{
+				alr:  make([]float64, 4), // 2x2 matrix
+			},
+			roomAir: roomAir{
+				Tr:   22.0,
+			},
 		},
 	}
 

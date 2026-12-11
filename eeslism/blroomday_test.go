@@ -19,7 +19,9 @@ func TestRoomday(t *testing.T) {
 					FArea: 20.0,  // 床面積
 				},
 				roomState: roomState{
-					Tr:    25.0,  // 室温
+					roomAir: roomAir{
+						Tr:    25.0, // 室温
+					},
 				},
 			},
 		}
@@ -59,7 +61,9 @@ func TestRoomday(t *testing.T) {
 				FArea: 25.0,
 			},
 			roomState: roomState{
-				Tr:    23.0,
+				roomAir: roomAir{
+					Tr:    23.0,
+				},
 			},
 		}
 		rooms := []*ROOM{room}
@@ -104,7 +108,9 @@ func TestRoomday(t *testing.T) {
 				FArea: 20.0,
 			},
 			roomState: roomState{
-				Tr:    20.0,
+				roomAir: roomAir{
+					Tr:    20.0,
+				},
 			},
 		}
 		rooms := []*ROOM{room}
@@ -169,7 +175,9 @@ func TestRoomdayEdgeCases(t *testing.T) {
 				FArea: 40.0,
 			},
 			roomState: roomState{
-				Tr:    25.0,
+				roomAir: roomAir{
+					Tr:    25.0,
+				},
 			},
 		}
 		rooms := []*ROOM{room}
@@ -198,7 +206,9 @@ func TestRoomdayEdgeCases(t *testing.T) {
 					FArea: 20.0 + float64(i)*2.0,
 				},
 				roomState: roomState{
-					Tr:    20.0 + float64(i)*1.0,
+					roomAir: roomAir{
+						Tr:    20.0 + float64(i)*1.0,
+					},
 				},
 			}
 		}
@@ -219,8 +229,8 @@ func TestRoomdayEdgeCases(t *testing.T) {
 	t.Run("Extreme temperature values", func(t *testing.T) {
 		// 極端な温度値でのテスト
 		rooms := []*ROOM{
-			{roomInput: roomInput{Name: "HotRoom", VRM: 50.0, FArea: 20.0}, roomState: roomState{Tr: 50.0}},   // 高温
-			{roomInput: roomInput{Name: "ColdRoom", VRM: 50.0, FArea: 20.0}, roomState: roomState{Tr: -10.0}}, // 低温
+			{roomInput: roomInput{Name: "HotRoom", VRM: 50.0, FArea: 20.0}, roomState: roomState{roomAir: roomAir{Tr: 50.0}}},   // 高温
+			{roomInput: roomInput{Name: "ColdRoom", VRM: 50.0, FArea: 20.0}, roomState: roomState{roomAir: roomAir{Tr: -10.0}}}, // 低温
 		}
 		rdpnls := []*RDPNL{}
 		
@@ -245,7 +255,9 @@ func TestRoomdayEdgeCases(t *testing.T) {
 				FArea: 20.0,
 			},
 			roomState: roomState{
-				Tr:    25.0,
+				roomAir: roomAir{
+					Tr:    25.0,
+				},
 			},
 		}
 		rooms := []*ROOM{room}
@@ -276,7 +288,9 @@ func TestRoomdayBoundaryValues(t *testing.T) {
 				FArea: 20.0,
 			},
 			roomState: roomState{
-				Tr:    25.0,
+				roomAir: roomAir{
+					Tr:    25.0,
+				},
 			},
 		}
 		rooms := []*ROOM{room}
@@ -316,7 +330,9 @@ func TestRoomdayBoundaryValues(t *testing.T) {
 				FArea: 20.0,
 			},
 			roomState: roomState{
-				Tr:    25.0,
+				roomAir: roomAir{
+					Tr:    25.0,
+				},
 			},
 		}
 		rooms := []*ROOM{room}
@@ -356,7 +372,7 @@ func TestRoomdayIntegration(t *testing.T) {
 	t.Run("Multi-room multi-panel scenario", func(t *testing.T) {
 		// 複数室・複数パネルのシナリオテスト
 		rooms := []*ROOM{
-			{roomInput: roomInput{Name: "LivingRoom", VRM: 80.0, FArea: 32.0}, roomState: roomState{Tr: 24.0}},
+			{roomInput: roomInput{Name: "LivingRoom", VRM: 80.0, FArea: 32.0}, roomState: roomState{roomAir: roomAir{Tr: 24.0}}},
 		}
 		
 		rdpnls := []*RDPNL{}
@@ -384,7 +400,9 @@ func TestRoomdayIntegration(t *testing.T) {
 				FArea: 20.0,
 			},
 			roomState: roomState{
-				Tr:    22.0,
+				roomAir: roomAir{
+					Tr:    22.0,
+				},
 			},
 		}
 		rooms := []*ROOM{room}

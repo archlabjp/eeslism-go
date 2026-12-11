@@ -92,9 +92,11 @@ func TestRESI(t *testing.T) {
 				Nhm:  2.0, // 2人
 			},
 			roomState: roomState{
-				Hc:   120.0, // 人体よりの対流 [W]
-				Hr:   80.0,  // 人体よりの輻射 [W]
-				HL:   60.0,  // 人体よりの潜熱 [W]
+				roomGains: roomGains{
+					Hc:   120.0, // 人体よりの対流 [W]
+					Hr:   80.0, // 人体よりの輻射 [W]
+					HL:   60.0, // 人体よりの潜熱 [W]
+				},
 			},
 		}
 		
@@ -126,8 +128,10 @@ func TestRESI(t *testing.T) {
 				setpri: true, // SET出力フラグ
 			},
 			roomState: roomState{
-				PMV:  0.2,  // PMV値
-				SET:  24.5, // SET(体感温度)
+				roomComfort: roomComfort{
+					PMV:  0.2, // PMV値
+					SET:  24.5, // SET(体感温度)
+				},
 			},
 		}
 		

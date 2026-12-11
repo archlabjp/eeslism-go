@@ -45,7 +45,7 @@ func TestPanelwp(t *testing.T) {
 					},
 				},
 				rm: [2]*ROOM{
-					{roomState: roomState{mrk: false}},
+					{roomState: roomState{roomSrfcf: roomSrfcf{mrk: false}}},
 				},
 				cmp: &COMPNT{
 					Elouts: []*ELOUT{
@@ -198,7 +198,7 @@ func TestPanelwp(t *testing.T) {
 		rdpnl := createTestRDPNL()
 		rdpnl.MC = 2 // 共用壁
 		rdpnl.sd[1] = &RMSRF{rmsrfState: rmsrfState{rmsrfCoeff: rmsrfCoeff{mrk: false}}}
-		rdpnl.rm[1] = &ROOM{roomState: roomState{mrk: false}}
+		rdpnl.rm[1] = &ROOM{roomState: roomState{roomSrfcf: roomSrfcf{mrk: false}}}
 		rdpnl.Wpold = 0.0
 		rdpnl.cmp.Elouts[0].Control = ON_SW
 		rdpnl.cmp.Elouts[0].G = 0.1

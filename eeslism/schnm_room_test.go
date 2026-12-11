@@ -182,16 +182,20 @@ func TestROOM(t *testing.T) {
 				setpri: true,  // SET出力フラグ
 			},
 			roomState: roomState{
-				Tr:     25.5,  // 室内温度 [℃]
-				Trold:  25.0,  // 前時刻室内温度
-				xr:     0.012, // 室内絶対湿度 [kg/kg]
-				xrold:  0.011, // 前時刻室内絶対湿度
-				RH:     60.0,  // 相対湿度 [%]
-				Tsav:   24.8,  // 平均表面温度 [℃]
-				Tot:    25.2,  // 作用温度 [℃]
-				hr:     52.5,  // エンタルピー [kJ/kg]
-				PMV:    0.1,   // PMV値
-				SET:    24.9,  // SET(体感温度) [℃]
+				roomAir: roomAir{
+					Tr:     25.5, // 室内温度 [℃]
+					Trold:  25.0, // 前時刻室内温度
+					xr:     0.012, // 室内絶対湿度 [kg/kg]
+					xrold:  0.011, // 前時刻室内絶対湿度
+					RH:     60.0, // 相対湿度 [%]
+					hr:     52.5, // エンタルピー [kJ/kg]
+				},
+				roomComfort: roomComfort{
+					Tsav:   24.8, // 平均表面温度 [℃]
+					Tot:    25.2, // 作用温度 [℃]
+					PMV:    0.1, // PMV値
+					SET:    24.9, // SET(体感温度) [℃]
+				},
 			},
 		}
 		
@@ -240,7 +244,9 @@ func TestROOM(t *testing.T) {
 				setpri: true, // SET出力フラグ
 			},
 			roomState: roomState{
-				mrk:    true,  // マーク
+				roomSrfcf: roomSrfcf{
+					mrk:    true, // マーク
+				},
 			},
 		}
 		

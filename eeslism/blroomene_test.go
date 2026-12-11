@@ -22,11 +22,13 @@ func TestRoomene(t *testing.T) {
 			},
 		},
 		roomState: roomState{
-			Tr:      22.0,
-			Trold:   21.0,
-			xr:      0.008,
-			RH:      50.0,
-			hr:      45.0,
+			roomAir: roomAir{
+				Tr:      22.0,
+				Trold:   21.0,
+				xr:      0.008,
+				RH:      50.0,
+				hr:      45.0,
+			},
 		},
 	}
 
@@ -100,11 +102,13 @@ func TestRoomene_EnergyBalance(t *testing.T) {
 			},
 		},
 		roomState: roomState{
-			Tr:    25.0,
-			Trold: 24.0,
-			xr:    0.010,
-			RH:    60.0,
-			hr:    50.0,
+			roomAir: roomAir{
+				Tr:    25.0,
+				Trold: 24.0,
+				xr:    0.010,
+				RH:    60.0,
+				hr:    50.0,
+			},
 		},
 	}
 
@@ -170,11 +174,13 @@ func TestRoomene_ZeroHeat(t *testing.T) {
 			},
 		},
 		roomState: roomState{
-			Tr:    20.0,
-			Trold: 20.0,
-			xr:    0.008,
-			RH:    50.0,
-			hr:    40.0,
+			roomAir: roomAir{
+				Tr:    20.0,
+				Trold: 20.0,
+				xr:    0.008,
+				RH:    50.0,
+				hr:    40.0,
+			},
 		},
 	}
 
@@ -236,11 +242,13 @@ func TestRoomene_MultiSurface(t *testing.T) {
 			},
 		},
 		roomState: roomState{
-			Tr:    22.0,
-			Trold: 21.5,
-			xr:    0.009,
-			RH:    55.0,
-			hr:    48.0,
+			roomAir: roomAir{
+				Tr:    22.0,
+				Trold: 21.5,
+				xr:    0.009,
+				RH:    55.0,
+				hr:    48.0,
+			},
 		},
 	}
 

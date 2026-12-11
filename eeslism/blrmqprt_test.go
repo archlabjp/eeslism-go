@@ -18,9 +18,11 @@ func TestRoomPrintFunctions(t *testing.T) {
 				N:    2,
 			},
 			roomState: roomState{
-				Tr:   22.0,
-				xr:   0.008,
-				RH:   50.0,
+				roomAir: roomAir{
+					Tr:   22.0,
+					xr:   0.008,
+					RH:   50.0,
+				},
 			},
 			roomLinks: roomLinks{
 				rsrf: make([]*RMSRF, 2),
@@ -70,9 +72,11 @@ func TestRoomOutputFormatting(t *testing.T) {
 					Name: "LivingRoom",
 				},
 				roomState: roomState{
-					Tr:   23.5,
-					xr:   0.009,
-					RH:   55.0,
+					roomAir: roomAir{
+						Tr:   23.5,
+						xr:   0.009,
+						RH:   55.0,
+					},
 				},
 			},
 			expected: []string{"LivingRoom", "23.5", "55.0"},
@@ -84,9 +88,11 @@ func TestRoomOutputFormatting(t *testing.T) {
 					Name: "ColdStorage",
 				},
 				roomState: roomState{
-					Tr:   5.0,
-					xr:   0.003,
-					RH:   80.0,
+					roomAir: roomAir{
+						Tr:   5.0,
+						xr:   0.003,
+						RH:   80.0,
+					},
 				},
 			},
 			expected: []string{"ColdStorage", "5.0", "80.0"},
@@ -189,9 +195,11 @@ func TestPrintDataValidation(t *testing.T) {
 					Name: "ValidRoom",
 				},
 				roomState: roomState{
-					Tr:   22.0,
-					xr:   0.008,
-					RH:   50.0,
+					roomAir: roomAir{
+						Tr:   22.0,
+						xr:   0.008,
+						RH:   50.0,
+					},
 				},
 			},
 			valid: true,
@@ -203,9 +211,11 @@ func TestPrintDataValidation(t *testing.T) {
 					Name: "",
 				},
 				roomState: roomState{
-					Tr:   22.0,
-					xr:   0.008,
-					RH:   50.0,
+					roomAir: roomAir{
+						Tr:   22.0,
+						xr:   0.008,
+						RH:   50.0,
+					},
 				},
 			},
 			valid: false,
@@ -217,9 +227,11 @@ func TestPrintDataValidation(t *testing.T) {
 					Name: "InvalidRoom",
 				},
 				roomState: roomState{
-					Tr:   -999.0,
-					xr:   0.008,
-					RH:   50.0,
+					roomAir: roomAir{
+						Tr:   -999.0,
+						xr:   0.008,
+						RH:   50.0,
+					},
 				},
 			},
 			valid: false,

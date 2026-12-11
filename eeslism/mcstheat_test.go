@@ -187,7 +187,7 @@ func TestStheatint(t *testing.T) {
 		stheats := []*STHEAT{stheat}
 
 		// Create a room component for roomptr to find
-		room := &ROOM{roomInput: roomInput{Name: "TestRoom"}, roomState: roomState{Tot: 20.0}}
+		room := &ROOM{roomInput: roomInput{Name: "TestRoom"}, roomState: roomState{roomComfort: roomComfort{Tot: 20.0}}}
 		roomCmp := &COMPNT{Name: "TestRoom", Eqp: room}
 		compnts := []*COMPNT{roomCmp}
 
@@ -430,7 +430,9 @@ func TestStheatcfv(t *testing.T) {
 				Name: "TestRoom",
 			},
 			roomState: roomState{
-				Tot: 22.0, // Room temperature
+				roomComfort: roomComfort{
+					Tot: 22.0, // Room temperature
+				},
 			},
 		}
 		stheat.Cmp.Envname = "" // No environment name
@@ -485,7 +487,9 @@ func TestStheatcfv(t *testing.T) {
 				Name: "TestRoom",
 			},
 			roomState: roomState{
-				Tot: 22.0,
+				roomComfort: roomComfort{
+					Tot: 22.0,
+				},
 			},
 		}
 
@@ -506,7 +510,9 @@ func TestStheatcfv(t *testing.T) {
 				Name: "TestRoom",
 			},
 			roomState: roomState{
-				Tot: 22.0,
+				roomComfort: roomComfort{
+					Tot: 22.0,
+				},
 			},
 		}
 
@@ -542,8 +548,12 @@ func TestStheatene(t *testing.T) {
 				Name: "TestRoom",
 			},
 			roomState: roomState{
-				Tot:  22.0,
-				Qeqp: 0.0,
+				roomComfort: roomComfort{
+					Tot: 22.0,
+				},
+				roomGains: roomGains{
+					Qeqp: 0.0,
+				},
 			},
 		}
 		stheat.Cmp.Envname = ""
@@ -588,8 +598,12 @@ func TestStheatene(t *testing.T) {
 				Name: "TestRoom",
 			},
 			roomState: roomState{
-				Tot:  22.0,
-				Qeqp: 0.0,
+				roomComfort: roomComfort{
+					Tot: 22.0,
+				},
+				roomGains: roomGains{
+					Qeqp: 0.0,
+				},
 			},
 		}
 		stheat.Cmp.Envname = ""

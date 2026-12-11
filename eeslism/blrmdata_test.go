@@ -17,9 +17,11 @@ func TestRoomDataStructures(t *testing.T) {
 				rsrf:  make([]*RMSRF, 3),
 			},
 			roomState: roomState{
-				Tr:    22.0,
-				xr:    0.008,
-				RH:    50.0,
+				roomAir: roomAir{
+					Tr:    22.0,
+					xr:    0.008,
+					RH:    50.0,
+				},
 			},
 		}
 
@@ -99,9 +101,11 @@ func TestRoomDataValidation(t *testing.T) {
 					N:    2,
 				},
 				roomState: roomState{
-					Tr:   22.0,
-					xr:   0.008,
-					RH:   50.0,
+					roomAir: roomAir{
+						Tr:   22.0,
+						xr:   0.008,
+						RH:   50.0,
+					},
 				},
 			},
 			valid: true,
@@ -114,9 +118,11 @@ func TestRoomDataValidation(t *testing.T) {
 					N:    2,
 				},
 				roomState: roomState{
-					Tr:   -60.0, // Invalid temperature (below -50)
-					xr:   0.008,
-					RH:   50.0,
+					roomAir: roomAir{
+						Tr:   -60.0, // Invalid temperature (below -50)
+						xr:   0.008,
+						RH:   50.0,
+					},
 				},
 			},
 			valid: false,
@@ -129,9 +135,11 @@ func TestRoomDataValidation(t *testing.T) {
 					N:    2,
 				},
 				roomState: roomState{
-					Tr:   22.0,
-					xr:   -0.001, // Invalid humidity
-					RH:   50.0,
+					roomAir: roomAir{
+						Tr:   22.0,
+						xr:   -0.001, // Invalid humidity
+						RH:   50.0,
+					},
 				},
 			},
 			valid: false,

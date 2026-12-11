@@ -13,3 +13,6 @@
 
 # C版リファレンス実装(独立したgitリポジトリ)
 /open_eeslism/
+
+# リファクタ用 Go 出力スナップショット (tests/comparison/snapshot.sh)
+.snapshot/

@@ -863,31 +863,41 @@ func stankivprt(fo io.Writer, id int, Stank []*STANK) {
 
 /* 日積算値に関する処理 */
 
+// dyint は STANK の日集計をリセットする。Stkdy は流入口数 Nin の長さで確保される。
+func (s *stankSum) dyint() {
+	s.Qlossdy.dyint()
+	s.Qstody.dyint()
+
+	for j := range s.Stkdy {
+		d := &s.Stkdy[j]
+		d.Tidy.dyint()
+		d.Tsdy.dyint()
+		d.Qdy.dyint()
+	}
+}
+
+// monint は STANK の月集計をリセットする。
+func (s *stankSum) monint() {
+	s.Qlossdy.monint()
+	s.Qstody.monint()
+
+	for j := range s.Stkdy {
+		d := &s.Stkdy[j]
+		d.Tidy.monint()
+		d.Tsdy.monint()
+		d.Qdy.monint()
+	}
+}
+
 func stankdyint(Stank []*STANK) {
 	for _, stank := range Stank {
-		stank.Qlossdy.dyint()
-		stank.Qstody.dyint()
-
-		for j := 0; j < stank.Nin; j++ {
-			s := &stank.Stkdy[j]
-			s.Tidy.dyint()
-			s.Tsdy.dyint()
-			s.Qdy.dyint()
-		}
+		stank.dyint()
 	}
 }
 
 func stankmonint(Stank []*STANK) {
 	for _, stank := range Stank {
-		stank.Qlossdy.monint()
-		stank.Qstody.monint()
-
-		for j := 0; j < stank.Nin; j++ {
-			s := &stank.Stkdy[j]
-			s.Tidy.monint()
-			s.Tsdy.monint()
-			s.Qdy.monint()
-		}
+		stank.monint()
 	}
 }
 

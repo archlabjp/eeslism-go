@@ -869,8 +869,10 @@ func createOutputTestPUMP() *PUMP {
 		Tin: 35.0,
 		Q:   2000.0,
 		E:   500.0,
-		Qdy: EDAYDM{Day: EDAY{Hrs: 8, D: 16000.0, Mx: 2500.0, Mxtime: 1200}},
-		Edy: EDAYDM{Day: EDAY{Hrs: 8, D: 4000.0, Mx: 600.0, Mxtime: 1200}},
+		pumpSum: pumpSum{
+			Qdy: EDAYDM{Day: EDAY{Hrs: 8, D: 16000.0, Mx: 2500.0, Mxtime: 1200}},
+			Edy: EDAYDM{Day: EDAY{Hrs: 8, D: 4000.0, Mx: 600.0, Mxtime: 1200}},
+		},
 	}
 }
 

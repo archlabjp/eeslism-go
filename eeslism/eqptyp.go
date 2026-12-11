@@ -1,30 +1,24 @@
 package eeslism
 
 type QMEAS struct {
-	Name    string
-	Cmp     *COMPNT
-	Th      *float64
-	Tc      *float64
-	G       *float64
-	Xh      *float64
-	Xc      *float64
-	PlistG  *PLIST // 接続している末端経路への参照 for `G`
-	PlistTh *PLIST // 接続している末端経路への参照 for `H`
-	Nelmh   int    // 接続している末端経路への参照時のインデックス番号 for `H`
-	PlistTc *PLIST // 接続している末端経路への参照 for `C`
-	Nelmc   int    // 接続している末端経路への参照時のインデックス番号 for `C`
-	Plistxh *PLIST
-	Plistxc *PLIST
-	Qs      float64
-	Ql      float64
-	Qt      float64
-	Thdy    SVDAYDM // 日・月集計（C版 Thdy / mThdy）
-	Tcdy    SVDAYDM
-	xhdy    SVDAYDM
-	xcdy    SVDAYDM
-	Qdys    QDAYDM // 日・月集計（C版 Qdys / mQdys）
-	Qdyl    QDAYDM
-	Qdyt    QDAYDM
+	Name     string
+	Cmp      *COMPNT
+	Th       *float64
+	Tc       *float64
+	G        *float64
+	Xh       *float64
+	Xc       *float64
+	PlistG   *PLIST // 接続している末端経路への参照 for `G`
+	PlistTh  *PLIST // 接続している末端経路への参照 for `H`
+	Nelmh    int    // 接続している末端経路への参照時のインデックス番号 for `H`
+	PlistTc  *PLIST // 接続している末端経路への参照 for `C`
+	Nelmc    int    // 接続している末端経路への参照時のインデックス番号 for `C`
+	Plistxh  *PLIST
+	Plistxc  *PLIST
+	Qs       float64
+	Ql       float64
+	Qt       float64
+	qmeasSum // 日・月集計
 	// Pelmh  *PELM
 	// Pelmc  *PELM
 	// idh rune
@@ -32,6 +26,17 @@ type QMEAS struct {
 	// cmph  *COMPNT
 	// cmpc  *COMPNT
 	// Plist  *PLIST
+}
+
+// qmeasSum は QMEAS の日・月集計。
+type qmeasSum struct {
+	Thdy SVDAYDM // 日・月集計（C版 Thdy / mThdy）
+	Tcdy SVDAYDM
+	xhdy SVDAYDM
+	xcdy SVDAYDM
+	Qdys QDAYDM // 日・月集計（C版 Qdys / mQdys）
+	Qdyl QDAYDM
+	Qdyt QDAYDM
 }
 
 func NewQMEAS() *QMEAS {
@@ -109,17 +114,22 @@ type DESI struct {
 	Asa         float64 // シリカゲルと槽内空気の熱伝達面積[m2]
 	//Ts float64				// シリカゲル温度[℃]
 	//Xs float64				// シリカゲル表面の絶対湿度[kg/kg']
-	Tsold, Xsold            float64 // 前時刻の状態値
-	Ta                      float64 // デシカント槽内空気温度[℃]
-	RHold                   float64 // 前時刻の相対湿度状態値
-	Pold                    float64 // 前時刻の吸湿量[kg(water)/kg(silica gel)]
-	CG                      float64
-	Qloss                   float64  // デシカント槽表面からの熱損失[W]
-	Qs, Ql, Qt              float64  // 顕熱、潜熱、全熱[W]
-	Tenv                    *float64 // 周囲温度のポインタ[℃]
-	UX                      []float64
-	UXC                     []float64
-	Room                    *ROOM // デシカント槽設置室構造体
+	Tsold, Xsold float64 // 前時刻の状態値
+	Ta           float64 // デシカント槽内空気温度[℃]
+	RHold        float64 // 前時刻の相対湿度状態値
+	Pold         float64 // 前時刻の吸湿量[kg(water)/kg(silica gel)]
+	CG           float64
+	Qloss        float64  // デシカント槽表面からの熱損失[W]
+	Qs, Ql, Qt   float64  // 顕熱、潜熱、全熱[W]
+	Tenv         *float64 // 周囲温度のポインタ[℃]
+	UX           []float64
+	UXC          []float64
+	Room         *ROOM // デシカント槽設置室構造体
+	desiSum            // 日集計（C版でも月集計なし）
+}
+
+// desiSum は DESI の日集計。C版にも月集計が無いため日集計のみを持つ。
+type desiSum struct {
 	Tidy, xidy              SVDAY // 入口温度日集計
 	Tody, xody              SVDAY // 出口温度日集計
 	Tsdy, xsdy              SVDAY // 蓄熱体温度日集計
@@ -165,20 +175,25 @@ type THEX struct {
 	Qos      float64 // 交換顕熱 [W]
 	Qol      float64 // 交換潜熱 [W]
 	Qot      float64 // 交換全熱 [W]
-	Teidy    SVDAYDM // 還気側入口温度 日・月集計（C版 Teidy / MTeidy）
-	Teody    SVDAYDM // 還気側出口温度 日・月集計（C版 Teody / MTeody）
-	Xeidy    SVDAYDM
-	Xeody    SVDAYDM
-	Toidy    SVDAYDM
-	Toody    SVDAYDM
-	Xoidy    SVDAYDM
-	Xoody    SVDAYDM
-	Qdyes    QDAYDM // 日・月集計（C版 Qdyes / MQdyes）
-	Qdyel    QDAYDM
-	Qdyet    QDAYDM
-	Qdyos    QDAYDM
-	Qdyol    QDAYDM
-	Qdyot    QDAYDM
+	thexSum          // 日・月集計
+}
+
+// thexSum は THEX の日・月集計。
+type thexSum struct {
+	Teidy SVDAYDM // 還気側入口温度 日・月集計（C版 Teidy / MTeidy）
+	Teody SVDAYDM // 還気側出口温度 日・月集計（C版 Teody / MTeody）
+	Xeidy SVDAYDM
+	Xeody SVDAYDM
+	Toidy SVDAYDM
+	Toody SVDAYDM
+	Xoidy SVDAYDM
+	Xoody SVDAYDM
+	Qdyes QDAYDM // 日・月集計（C版 Qdyes / MQdyes）
+	Qdyel QDAYDM
+	Qdyet QDAYDM
+	Qdyos QDAYDM
+	Qdyol QDAYDM
+	Qdyot QDAYDM
 }
 
 type VAVCA struct {
@@ -205,29 +220,33 @@ type STHEATCA struct {
 }
 
 type STHEAT struct {
-	Name  string
-	Cat   *STHEATCA
-	Cmp   *COMPNT
-	Pcm   *PCM     // 電気蓄熱暖房器内臓PCMのスペック構造体
-	CG    float64  /* 熱容量流量 [W/K] */
-	Ts    float64  /* 蓄熱体温度 [℃] */
-	Tsold float64  /* 前時間砕石温度 [℃] */
-	Tin   float64  /* 入口（吸込）温度 [℃] */
-	Tout  float64  /* 出口（吹出）温度 [℃] */
-	Tenv  *float64 /* 周囲温度 [℃] */
-	Q     float64  /* 供給熱量 [W] */
-	E     float64  /* 電気ヒーター消費電力 [W] */
-	Qls   float64  /* 熱損失 [W] */
-	Qsto  float64  /* 蓄熱量 [W] */
-	MPCM  float64  // 電気蓄熱暖房器内臓PCMの容量[m3]
-	Hcap  float64  // 熱容量（PCM潜熱も含む）
-	Room  *ROOM    /* 蓄熱暖房器設置室構造体 */
-	Tidy  SVDAYDM  /* 入口温度 日・月集計（C版 Tidy / MTidy） */
-	Tody  SVDAYDM  /* 出口温度 日・月集計 */
-	Tsdy  SVDAYDM  /* 蓄熱体温度 日・月集計 */
-	Qdy   QDAYDM   /* 室供給熱量 日・月集計 */
-	Edy   EDAYDM
-	//mtEdy [12][24]EDAY
+	Name      string
+	Cat       *STHEATCA
+	Cmp       *COMPNT
+	Pcm       *PCM     // 電気蓄熱暖房器内臓PCMのスペック構造体
+	CG        float64  /* 熱容量流量 [W/K] */
+	Ts        float64  /* 蓄熱体温度 [℃] */
+	Tsold     float64  /* 前時間砕石温度 [℃] */
+	Tin       float64  /* 入口（吸込）温度 [℃] */
+	Tout      float64  /* 出口（吹出）温度 [℃] */
+	Tenv      *float64 /* 周囲温度 [℃] */
+	Q         float64  /* 供給熱量 [W] */
+	E         float64  /* 電気ヒーター消費電力 [W] */
+	Qls       float64  /* 熱損失 [W] */
+	Qsto      float64  /* 蓄熱量 [W] */
+	MPCM      float64  // 電気蓄熱暖房器内臓PCMの容量[m3]
+	Hcap      float64  // 熱容量（PCM潜熱も含む）
+	Room      *ROOM    /* 蓄熱暖房器設置室構造体 */
+	stheatSum          // 日・月集計
+}
+
+// stheatSum は STHEAT の日・月集計。
+type stheatSum struct {
+	Tidy    SVDAYDM /* 入口温度 日・月集計（C版 Tidy / MTidy） */
+	Tody    SVDAYDM /* 出口温度 日・月集計 */
+	Tsdy    SVDAYDM /* 蓄熱体温度 日・月集計 */
+	Qdy     QDAYDM  /* 室供給熱量 日・月集計 */
+	Edy     EDAYDM
 	Qlossdy FDAYDM /* 熱損失 日・月積算（C版 Qlossdy / MQlossdy） */
 	Qstody  FDAYDM /* 蓄熱量 日・月積算（C版 Qstody / MQstody） */
 	MtEdy   EDAYMT // 月別時刻別消費電力[kWh]
@@ -277,28 +296,33 @@ type HCCCA struct {
 
 // システム使用冷温水コイル
 type HCC struct {
-	Name                string
-	Wet                 rune   // w:湿りコイル, d:乾きコイル
-	Etype               rune   // 温度効率の入力方法 e:et (定格(温度効率固定タイプ)) k:KA (変動タイプ)
-	Cat                 *HCCCA // 冷温水コイル機器仕様
-	Cmp                 *COMPNT
-	et                  float64 // 温度効率 [-]
-	eh                  float64 // エンタルピ効率 [-]
-	Et                  ACS     // 処理熱量(温度?)
-	Ex                  ACS     // 処理熱量(湿度?)
-	Ew                  ACS     // 処理熱量(水?)
-	cGa                 float64 // 排気熱量
-	Ga                  float64 // 排気量
-	cGw                 float64 // 排水熱量
-	Gw                  float64 // 排水量
-	Tain                float64 // <給気>空気温度 [C]
-	Taout               float64 // <排気>空気温度 [C]
-	Xain                float64 // <給気>絶対湿度 [kg/kg]
-	Twin                float64 // <給水>温水の温度 [C]
-	Twout               float64 // <排水>温水の温度 [C]
-	Qs                  float64 // 空気温度としての供給熱量
-	Ql                  float64 // 空気湿気としての供給熱量
-	Qt                  float64 // 温水温度としての供給熱量
+	Name   string
+	Wet    rune   // w:湿りコイル, d:乾きコイル
+	Etype  rune   // 温度効率の入力方法 e:et (定格(温度効率固定タイプ)) k:KA (変動タイプ)
+	Cat    *HCCCA // 冷温水コイル機器仕様
+	Cmp    *COMPNT
+	et     float64 // 温度効率 [-]
+	eh     float64 // エンタルピ効率 [-]
+	Et     ACS     // 処理熱量(温度?)
+	Ex     ACS     // 処理熱量(湿度?)
+	Ew     ACS     // 処理熱量(水?)
+	cGa    float64 // 排気熱量
+	Ga     float64 // 排気量
+	cGw    float64 // 排水熱量
+	Gw     float64 // 排水量
+	Tain   float64 // <給気>空気温度 [C]
+	Taout  float64 // <排気>空気温度 [C]
+	Xain   float64 // <給気>絶対湿度 [kg/kg]
+	Twin   float64 // <給水>温水の温度 [C]
+	Twout  float64 // <排水>温水の温度 [C]
+	Qs     float64 // 空気温度としての供給熱量
+	Ql     float64 // 空気湿気としての供給熱量
+	Qt     float64 // 温水温度としての供給熱量
+	hccSum         // 日・月集計
+}
+
+// hccSum は HCC の日・月集計。
+type hccSum struct {
 	Taidy, xaidy, Twidy SVDAYDM // 日・月集計（C版 Taidy / mTaidy 等）
 	Qdys, Qdyl, Qdyt    QDAYDM
 }
@@ -325,15 +349,20 @@ type BOI struct {
 	Mode rune /* 負荷制御以外での運転モード
 	最大能力：M
 	最小能力：m        */
-	HCmode    ControlSWType // 冷房モート゛、暖房モード
-	Load      *ControlSWType
-	Cat       *BOICA
-	Cmp       *COMPNT
-	Do, D1    float64
-	cG        float64
-	Tin       float64
-	Toset     float64
-	Q, E, Ph  float64
+	HCmode   ControlSWType // 冷房モート゛、暖房モード
+	Load     *ControlSWType
+	Cat      *BOICA
+	Cmp      *COMPNT
+	Do, D1   float64
+	cG       float64
+	Tin      float64
+	Toset    float64
+	Q, E, Ph float64
+	boiSum   // 日・月集計
+}
+
+// boiSum は BOI の日・月集計。
+type boiSum struct {
 	Tidy      SVDAYDM // 入口温度 日・月集計（C版 Tidy / mTidy）
 	Qdy       QDAYDM  // 熱量 日・月集計（C版 Qdy / mQdy）
 	Edy, Phdy EDAYDM  // エネルギー・補機 日・月集計（C版 Edy,Phdy / mEdy,mPhdy）
@@ -406,12 +435,17 @@ type REFA struct {
 	Te     float64 /*運転時蒸発温度　　　　　*/
 	Tc     float64 /*運転時凝縮温度　　　　　*/
 
-	Tin       float64
-	Toset     float64
-	Q         float64
-	Qmax      float64
-	E         float64
-	Ph        float64 /*冷温水ポンプ動力 [W] */
+	Tin     float64
+	Toset   float64
+	Q       float64
+	Qmax    float64
+	E       float64
+	Ph      float64 /*冷温水ポンプ動力 [W] */
+	refaSum         // 日・月集計
+}
+
+// refaSum は REFA の日・月集計。
+type refaSum struct {
 	Tidy      SVDAYDM // 日・月集計（C版 Tidy / mTidy）
 	Qdy       QDAYDM
 	Edy, Phdy EDAYDM
@@ -445,10 +479,15 @@ type COLL struct {
 	Tcb    float64 // 集熱板温度
 	//Ko float64					// 総合熱損失係数[W/(m2･K)]
 	//Fd float64					// 集熱器効率係数（=Kc / Ko）
-	Tin   float64 // 入口温度
-	Q     float64 // 集熱量[W]
-	Ac    float64 // 集熱器面積
-	Sol   float64 // 集熱面日射量[W]（短波のみ）
+	Tin     float64 // 入口温度
+	Q       float64 // 集熱量[W]
+	Ac      float64 // 集熱器面積
+	Sol     float64 // 集熱面日射量[W]（短波のみ）
+	collSum         // 日・月集計
+}
+
+// collSum は COLL の日・月集計。
+type collSum struct {
 	Tidy  SVDAYDM // 日・月集計（C版 Tidy / mTidy）
 	Qdy   QDAYDM
 	Soldy EDAYDM
@@ -482,10 +521,15 @@ type PIPE struct {
 	Xout   float64
 	RHout  float64
 
-	Toset float64
-	Xoset float64
-	Tidy  SVDAYDM // 日・月集計（C版 Tidy / MTidy）
-	Qdy   QDAYDM
+	Toset   float64
+	Xoset   float64
+	pipeSum // 日・月集計
+}
+
+// pipeSum は PIPE の日・月集計。
+type pipeSum struct {
+	Tidy SVDAYDM // 日・月集計（C版 Tidy / MTidy）
+	Qdy  QDAYDM
 }
 
 type STANKCA struct /* 蓄熱槽機器仕様 */
@@ -550,7 +594,12 @@ type STANK struct {
 	Qloss float64 /* 槽熱損失　*/
 	Qsto  float64 /*  槽蓄熱量 */
 
-	Tenv    *float64 /* 周囲温度のアドレス */
+	Tenv     *float64 /* 周囲温度のアドレス */
+	stankSum          // 日・月集計
+}
+
+// stankSum は STANK の日・月集計。
+type stankSum struct {
 	Stkdy   []STKDAY // 流入口ごとの日・月集計（C版 stkdy / mstkdy）
 	Qlossdy FDAYDM   // 熱損失 日・月積算（C版 Qlossdy / MQlossdy）
 	Qstody  FDAYDM   // 蓄熱量 日・月積算（C版 Qstody / MQstody）
@@ -575,13 +624,18 @@ type HEX struct {
 	Etype rune /* 温度効率の入力方法
 	　　e:et
 		k:KA	*/
-	Cat          *HEXCA
-	Cmp          *COMPNT
-	Eff          float64
-	CGc, CGh     float64
-	Tcin         float64 // 流入温度?
-	Thin         float64 // 流入温度?
-	Qci, Qhi     float64 // 交換熱量
+	Cat      *HEXCA
+	Cmp      *COMPNT
+	Eff      float64
+	CGc, CGh float64
+	Tcin     float64 // 流入温度?
+	Thin     float64 // 流入温度?
+	Qci, Qhi float64 // 交換熱量
+	hexSum           // 日・月集計
+}
+
+// hexSum は HEX の日・月集計。
+type hexSum struct {
 	Tcidy, Thidy SVDAYDM // 日・月集計（C版 Tcidy / MTcidy 等）
 	Qcidy, Qhidy QDAYDM
 }
@@ -612,14 +666,19 @@ type PUMP struct {
 	Cat  *PUMPCA
 	Cmp  *COMPNT
 	//pfcmp *PFCMP
-	Sol           *EXSF
-	Q             float64
-	G             float64
-	CG            float64
-	Tin           float64
-	E             float64
-	PLC           float64 // 部分負荷特性を考慮した入力率
-	Qdy, Gdy, Edy EDAYDM  // 日・月集計（C版 Qdy / MQdy 等）
+	Sol     *EXSF
+	Q       float64
+	G       float64
+	CG      float64
+	Tin     float64
+	E       float64
+	PLC     float64 // 部分負荷特性を考慮した入力率
+	pumpSum         // 日・月集計
+}
+
+// pumpSum は PUMP の日・月集計。
+type pumpSum struct {
+	Qdy, Gdy, Edy EDAYDM // 日・月集計（C版 Qdy / MQdy 等）
 	MtEdy         EDAYMT
 }
 
@@ -685,12 +744,17 @@ type HCLOAD struct {
 	Pcc, Pch                           float64    // ファン等消費電力[W]
 	BFi, BFo                           float64    // 室内機、室外機のバイパスファクタ
 	rh, rc                             float64    // 定格能力と最大能力の比
-	Taidy, xaidy                       SVDAYDM    // 日・月集計（C版 Taidy / mTaidy 等）
-	Qdys, Qdyl, Qdyt                   QDAYDM
-	Qdyfusoku, Edy                     QDAYDM
-	mtEdy                              EDAYMT
+	hcloadSum                                     // 日・月集計
 
 	Cmp *COMPNT
+}
+
+// hcloadSum は HCLOAD の日・月集計。
+type hcloadSum struct {
+	Taidy, xaidy     SVDAYDM // 日・月集計（C版 Taidy / mTaidy 等）
+	Qdys, Qdyl, Qdyt QDAYDM
+	Qdyfusoku, Edy   QDAYDM
+	mtEdy            EDAYMT
 }
 
 // // 入力負荷仮想機器
@@ -737,9 +801,14 @@ type PV struct {
 	Area     float64  // アレイ面積[m2]
 	Ta, V, I *float64 // 外気温、風速、日射量[W/m2]
 	Sol      *EXSF    // 設置方位
-	Edy      QDAYDM   // 日・月積算発電量[kWh]（C版 Edy / mEdy）
-	Soldy    EDAYDM
-	mtEdy    EDAYMT
+	pvSum             // 日・月集計
+}
+
+// pvSum は PV の日・月集計。
+type pvSum struct {
+	Edy   QDAYDM // 日・月積算発電量[kWh]（C版 Edy / mEdy）
+	Soldy EDAYDM
+	mtEdy EDAYMT
 }
 
 // カタログデータ（機器仕様データ一覧）

@@ -500,6 +500,20 @@ func pumpprint(fo io.Writer, id int, Pump []*PUMP) {
 
 /* --------------------------- */
 
+// dyint は PUMP の日集計をリセットする（月・時刻別集計 MtEdy は対象外）。
+func (s *pumpSum) dyint() {
+	s.Qdy.dyint()
+	s.Edy.dyint()
+	s.Gdy.dyint()
+}
+
+// monint は PUMP の月集計をリセットする（月・時刻別集計 MtEdy は対象外）。
+func (s *pumpSum) monint() {
+	s.Qdy.monint()
+	s.Edy.monint()
+	s.Gdy.monint()
+}
+
 /*
 pumpdyint (Pump/Fan Daily Integration Initialization)
 
@@ -527,9 +541,7 @@ pumpdyint (Pump/Fan Daily Integration Initialization)
 */
 func pumpdyint(Pump []*PUMP) {
 	for _, p := range Pump {
-		p.Qdy.dyint()
-		p.Edy.dyint()
-		p.Gdy.dyint()
+		p.dyint()
 	}
 }
 
@@ -560,9 +572,7 @@ pumpmonint (Pump/Fan Monthly Integration Initialization)
 */
 func pumpmonint(Pump []*PUMP) {
 	for _, p := range Pump {
-		p.Qdy.monint()
-		p.Edy.monint()
-		p.Gdy.monint()
+		p.monint()
 	}
 }
 

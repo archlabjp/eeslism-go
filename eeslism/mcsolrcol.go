@@ -272,19 +272,29 @@ func collprint(fo io.Writer, id int, Coll []*COLL) {
 
 /* 日積算値に関する処理 */
 
+// dyint は COLL の日集計をリセットする。
+func (s *collSum) dyint() {
+	s.Tidy.dyint()  // 温度の日次積分
+	s.Qdy.dyint()   // 熱量の日次積分
+	s.Soldy.dyint() // 経済性指標の日次積分
+}
+
+// monint は COLL の月集計をリセットする。
+func (s *collSum) monint() {
+	s.Tidy.monint()  // 温度の月次積分
+	s.Qdy.monint()   // 熱量の月次積分
+	s.Soldy.monint() // 経済性指標の月次積分
+}
+
 func colldyint(Coll []*COLL) {
 	for _, coll := range Coll {
-		coll.Tidy.dyint()  // 温度の日次積分
-		coll.Qdy.dyint()   // 熱量の日次積分
-		coll.Soldy.dyint() // 経済性指標の日次積分
+		coll.dyint()
 	}
 }
 
 func collmonint(Coll []*COLL) {
 	for _, coll := range Coll {
-		coll.Tidy.monint()  // 温度の月次積分
-		coll.Qdy.monint()   // 熱量の月次積分
-		coll.Soldy.monint() // 経済性指標の月次積分
+		coll.monint()
 	}
 }
 

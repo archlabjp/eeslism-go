@@ -447,6 +447,26 @@ func hccprint(fo io.Writer, id int, Hcc []*HCC) {
 
 /* ------------------------------ */
 
+// dyint は HCC の日集計をリセットする。
+func (s *hccSum) dyint() {
+	s.Taidy.dyint()
+	s.xaidy.dyint()
+	s.Twidy.dyint()
+	s.Qdys.dyint()
+	s.Qdyl.dyint()
+	s.Qdyt.dyint()
+}
+
+// monint は HCC の月集計をリセットする。
+func (s *hccSum) monint() {
+	s.Taidy.monint()
+	s.xaidy.monint()
+	s.Twidy.monint()
+	s.Qdys.monint()
+	s.Qdyl.monint()
+	s.Qdyt.monint()
+}
+
 /*
 hccdyint (Heating/Cooling Coil Daily Integration Initialization)
 
@@ -475,12 +495,7 @@ hccdyint (Heating/Cooling Coil Daily Integration Initialization)
 */
 func hccdyint(Hcc []*HCC) {
 	for _, hcc := range Hcc {
-		hcc.Taidy.dyint()
-		hcc.xaidy.dyint()
-		hcc.Twidy.dyint()
-		hcc.Qdys.dyint()
-		hcc.Qdyl.dyint()
-		hcc.Qdyt.dyint()
+		hcc.dyint()
 	}
 }
 
@@ -512,12 +527,7 @@ hccmonint (Heating/Cooling Coil Monthly Integration Initialization)
 */
 func hccmonint(Hcc []*HCC) {
 	for _, hcc := range Hcc {
-		hcc.Taidy.monint()
-		hcc.xaidy.monint()
-		hcc.Twidy.monint()
-		hcc.Qdys.monint()
-		hcc.Qdyl.monint()
-		hcc.Qdyt.monint()
+		hcc.monint()
 	}
 }
 

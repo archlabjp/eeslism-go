@@ -1141,7 +1141,6 @@ func NewSTANK() *STANK {
 		Twin:      nil,
 		Q:         nil,
 		Tenv:      nil,
-		Stkdy:     nil,
 		Ncalcihex: 0,
 	}
 }

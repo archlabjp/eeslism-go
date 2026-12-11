@@ -521,6 +521,48 @@ func Thexprint(fo io.Writer, id int, Thex []*THEX) {
 	}
 }
 
+// dyint は THEX の日集計をリセットする。
+func (s *thexSum) dyint() {
+	s.Teidy.dyint()
+	s.Teody.dyint()
+	s.Xeidy.dyint()
+	s.Xeody.dyint()
+
+	s.Toidy.dyint()
+	s.Toody.dyint()
+	s.Xoidy.dyint()
+	s.Xoody.dyint()
+
+	s.Qdyes.dyint()
+	s.Qdyel.dyint()
+	s.Qdyet.dyint()
+
+	s.Qdyos.dyint()
+	s.Qdyol.dyint()
+	s.Qdyot.dyint()
+}
+
+// monint は THEX の月集計をリセットする。
+func (s *thexSum) monint() {
+	s.Teidy.monint()
+	s.Teody.monint()
+	s.Xeidy.monint()
+	s.Xeody.monint()
+
+	s.Toidy.monint()
+	s.Toody.monint()
+	s.Xoidy.monint()
+	s.Xoody.monint()
+
+	s.Qdyes.monint()
+	s.Qdyel.monint()
+	s.Qdyet.monint()
+
+	s.Qdyos.monint()
+	s.Qdyol.monint()
+	s.Qdyot.monint()
+}
+
 /*
 Thexdyint (Total Heat Exchanger Daily Integration Initialization)
 
@@ -549,23 +591,7 @@ Thexdyint (Total Heat Exchanger Daily Integration Initialization)
 */
 func Thexdyint(Thex []*THEX) {
 	for _, thex := range Thex {
-		thex.Teidy.dyint()
-		thex.Teody.dyint()
-		thex.Xeidy.dyint()
-		thex.Xeody.dyint()
-
-		thex.Toidy.dyint()
-		thex.Toody.dyint()
-		thex.Xoidy.dyint()
-		thex.Xoody.dyint()
-
-		thex.Qdyes.dyint()
-		thex.Qdyel.dyint()
-		thex.Qdyet.dyint()
-
-		thex.Qdyos.dyint()
-		thex.Qdyol.dyint()
-		thex.Qdyot.dyint()
+		thex.dyint()
 	}
 }
 
@@ -597,23 +623,7 @@ Thexmonint (Total Heat Exchanger Monthly Integration Initialization)
 */
 func Thexmonint(Thex []*THEX) {
 	for _, thex := range Thex {
-		thex.Teidy.monint()
-		thex.Teody.monint()
-		thex.Xeidy.monint()
-		thex.Xeody.monint()
-
-		thex.Toidy.monint()
-		thex.Toody.monint()
-		thex.Xoidy.monint()
-		thex.Xoody.monint()
-
-		thex.Qdyes.monint()
-		thex.Qdyel.monint()
-		thex.Qdyet.monint()
-
-		thex.Qdyos.monint()
-		thex.Qdyol.monint()
-		thex.Qdyot.monint()
+		thex.monint()
 	}
 }
 

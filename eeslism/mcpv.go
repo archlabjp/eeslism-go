@@ -275,17 +275,27 @@ func PVprint(fo io.Writer, id int, PV []*PV) {
 
 /* 日積算値に関する処理 */
 
+// dyint は PV の日集計をリセットする（月・時刻別集計 mtEdy は対象外）。
+func (s *pvSum) dyint() {
+	s.Edy.dyint()
+	s.Soldy.dyint()
+}
+
+// monint は PV の月集計をリセットする（月・時刻別集計 mtEdy は対象外）。
+func (s *pvSum) monint() {
+	s.Edy.monint()
+	s.Soldy.monint()
+}
+
 func PVdyint(PV []*PV) {
 	for i := range PV {
-		PV[i].Edy.dyint()
-		PV[i].Soldy.dyint()
+		PV[i].dyint()
 	}
 }
 
 func PVmonint(PV []*PV) {
 	for i := range PV {
-		PV[i].Edy.monint()
-		PV[i].Soldy.monint()
+		PV[i].monint()
 	}
 }
 

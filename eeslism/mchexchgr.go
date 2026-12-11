@@ -272,6 +272,22 @@ func hexprint(fo io.Writer, id int, Hex []*HEX) {
 	}
 }
 
+// dyint は HEX の日集計をリセットする。
+func (s *hexSum) dyint() {
+	s.Tcidy.dyint()
+	s.Thidy.dyint()
+	s.Qcidy.dyint()
+	s.Qhidy.dyint()
+}
+
+// monint は HEX の月集計をリセットする。
+func (s *hexSum) monint() {
+	s.Tcidy.monint()
+	s.Thidy.monint()
+	s.Qcidy.monint()
+	s.Qhidy.monint()
+}
+
 /*
 hexdyint (Heat Exchanger Daily Integration Initialization)
 
@@ -299,10 +315,7 @@ hexdyint (Heat Exchanger Daily Integration Initialization)
 */
 func hexdyint(Hex []*HEX) {
 	for _, hex := range Hex {
-		hex.Tcidy.dyint()
-		hex.Thidy.dyint()
-		hex.Qcidy.dyint()
-		hex.Qhidy.dyint()
+		hex.dyint()
 	}
 }
 
@@ -333,10 +346,7 @@ hexmonint (Heat Exchanger Monthly Integration Initialization)
 */
 func hexmonint(Hex []*HEX) {
 	for _, hex := range Hex {
-		hex.Tcidy.monint()
-		hex.Thidy.monint()
-		hex.Qcidy.monint()
-		hex.Qhidy.monint()
+		hex.monint()
 	}
 }
 

@@ -485,6 +485,22 @@ func boiprint(fo io.Writer, id int, Boi []*BOI) {
 
 /* --------------------------- */
 
+// dyint は BOI の日集計をリセットする（月・時刻別集計 MtEdy/MtPhdy は対象外）。
+func (s *boiSum) dyint() {
+	s.Tidy.dyint()
+	s.Qdy.dyint()
+	s.Edy.dyint()
+	s.Phdy.dyint()
+}
+
+// monint は BOI の月集計をリセットする（月・時刻別集計 MtEdy/MtPhdy は対象外）。
+func (s *boiSum) monint() {
+	s.Tidy.monint()
+	s.Qdy.monint()
+	s.Edy.monint()
+	s.Phdy.monint()
+}
+
 /*
 boidyint (Boiler Daily Integration Initialization)
 
@@ -512,11 +528,7 @@ boidyint (Boiler Daily Integration Initialization)
 */
 func boidyint(Boi []*BOI) {
 	for _, boi := range Boi {
-		// 日集計のリセット
-		boi.Tidy.dyint()
-		boi.Qdy.dyint()
-		boi.Edy.dyint()
-		boi.Phdy.dyint()
+		boi.dyint()
 	}
 }
 
@@ -549,11 +561,7 @@ boimonint (Boiler Monthly Integration Initialization)
 */
 func boimonint(Boi []*BOI) {
 	for _, boi := range Boi {
-		// 日集計のリセット
-		boi.Tidy.monint()
-		boi.Qdy.monint()
-		boi.Edy.monint()
-		boi.Phdy.monint()
+		boi.monint()
 	}
 }
 

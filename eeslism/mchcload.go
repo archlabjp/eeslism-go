@@ -876,29 +876,39 @@ func hcldprint(fo io.Writer, id int, _Hcload []*HCLOAD) {
 
 /* 日積算値に関する処理 */
 
+// dyint は HCLOAD の日集計をリセットする（月・時刻別集計 mtEdy は対象外）。
+func (s *hcloadSum) dyint() {
+	s.Taidy.dyint()
+	s.xaidy.dyint()
+
+	s.Qdys.dyint()
+	s.Qdyl.dyint()
+	s.Qdyt.dyint()
+	s.Qdyfusoku.dyint()
+	s.Edy.dyint()
+}
+
+// monint は HCLOAD の月集計をリセットする（月・時刻別集計 mtEdy は対象外）。
+func (s *hcloadSum) monint() {
+	s.Taidy.monint()
+	s.xaidy.monint()
+
+	s.Qdys.monint()
+	s.Qdyl.monint()
+	s.Qdyt.monint()
+	s.Qdyfusoku.monint()
+	s.Edy.monint()
+}
+
 func hclddyint(_Hcload []*HCLOAD) {
 	for _, Hcload := range _Hcload {
-		Hcload.Taidy.dyint()
-		Hcload.xaidy.dyint()
-
-		Hcload.Qdys.dyint()
-		Hcload.Qdyl.dyint()
-		Hcload.Qdyt.dyint()
-		Hcload.Qdyfusoku.dyint()
-		Hcload.Edy.dyint()
+		Hcload.dyint()
 	}
 }
 
 func hcldmonint(_Hcload []*HCLOAD) {
 	for _, Hcload := range _Hcload {
-		Hcload.Taidy.monint()
-		Hcload.xaidy.monint()
-
-		Hcload.Qdys.monint()
-		Hcload.Qdyl.monint()
-		Hcload.Qdyt.monint()
-		Hcload.Qdyfusoku.monint()
-		Hcload.Edy.monint()
+		Hcload.monint()
 	}
 }
 

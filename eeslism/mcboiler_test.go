@@ -622,10 +622,12 @@ func TestBoidyprt(t *testing.T) {
 		Cat: &BOICA{
 			name: "TestBoilerCat",
 		},
-		Tidy: SVDAYDM{Day: SVDAY{M: 50.0, Mn: 45.0, Mx: 55.0, Hrs: 24, Mntime: 600, Mxtime: 1400}},
-		Qdy:  QDAYDM{Day: QDAY{H: 100000.0, C: 0.0, Hmx: 6000.0, Cmx: 0.0, Hhr: 20, Chr: 0, Hmxtime: 1200, Cmxtime: 0}},
-		Edy:  EDAYDM{Day: EDAY{D: 120000.0, Mx: 7000.0, Hrs: 20, Mxtime: 1200}},
-		Phdy: EDAYDM{Day: EDAY{D: 2000.0, Mx: 150.0, Hrs: 20, Mxtime: 1200}},
+		boiSum: boiSum{
+			Tidy: SVDAYDM{Day: SVDAY{M: 50.0, Mn: 45.0, Mx: 55.0, Hrs: 24, Mntime: 600, Mxtime: 1400}},
+			Qdy:  QDAYDM{Day: QDAY{H: 100000.0, C: 0.0, Hmx: 6000.0, Cmx: 0.0, Hhr: 20, Chr: 0, Hmxtime: 1200, Cmxtime: 0}},
+			Edy:  EDAYDM{Day: EDAY{D: 120000.0, Mx: 7000.0, Hrs: 20, Mxtime: 1200}},
+			Phdy: EDAYDM{Day: EDAY{D: 2000.0, Mx: 150.0, Hrs: 20, Mxtime: 1200}},
+		},
 	}
 	bois := []*BOI{boi}
 
@@ -668,10 +670,12 @@ func TestBoimonprt(t *testing.T) {
 		Cat: &BOICA{
 			name: "TestBoilerCat",
 		},
-		Tidy: SVDAYDM{Mon: SVDAY{M: 50.0, Mn: 40.0, Mx: 60.0, Hrs: 720, Mntime: 100, Mxtime: 1500}},
-		Qdy:  QDAYDM{Mon: QDAY{H: 3000000.0, C: 0.0, Hmx: 6500.0, Cmx: 0.0, Hhr: 600, Chr: 0}},
-		Edy:  EDAYDM{Mon: EDAY{D: 3600000.0, Mx: 7500.0, Hrs: 600}},
-		Phdy: EDAYDM{Mon: EDAY{D: 60000.0, Mx: 160.0, Hrs: 600}},
+		boiSum: boiSum{
+			Tidy: SVDAYDM{Mon: SVDAY{M: 50.0, Mn: 40.0, Mx: 60.0, Hrs: 720, Mntime: 100, Mxtime: 1500}},
+			Qdy:  QDAYDM{Mon: QDAY{H: 3000000.0, C: 0.0, Hmx: 6500.0, Cmx: 0.0, Hhr: 600, Chr: 0}},
+			Edy:  EDAYDM{Mon: EDAY{D: 3600000.0, Mx: 7500.0, Hrs: 600}},
+			Phdy: EDAYDM{Mon: EDAY{D: 60000.0, Mx: 160.0, Hrs: 600}},
+		},
 	}
 	bois := []*BOI{boi}
 

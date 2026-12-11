@@ -488,6 +488,30 @@ func stheatprint(fo io.Writer, id int, stheat []*STHEAT) {
 /* --------------------------- */
 /* 日積算値に関する処理 */
 
+// dyint は STHEAT の日集計をリセットする（月・時刻別集計 MtEdy は対象外）。
+func (s *stheatSum) dyint() {
+	s.Qlossdy.dyint()
+	s.Qstody.dyint()
+
+	s.Tidy.dyint()
+	s.Tsdy.dyint()
+	s.Tody.dyint()
+	s.Qdy.dyint()
+	s.Edy.dyint()
+}
+
+// monint は STHEAT の月集計をリセットする（月・時刻別集計 MtEdy は対象外）。
+func (s *stheatSum) monint() {
+	s.Qlossdy.monint()
+	s.Qstody.monint()
+
+	s.Tidy.monint()
+	s.Tsdy.monint()
+	s.Tody.monint()
+	s.Qdy.monint()
+	s.Edy.monint()
+}
+
 /*
 stheatdyint (Sensible Heat Storage Daily Integration Initialization)
 
@@ -516,14 +540,7 @@ stheatdyint (Sensible Heat Storage Daily Integration Initialization)
 */
 func stheatdyint(stheat []*STHEAT) {
 	for i := range stheat {
-		stheat[i].Qlossdy.dyint()
-		stheat[i].Qstody.dyint()
-
-		stheat[i].Tidy.dyint()
-		stheat[i].Tsdy.dyint()
-		stheat[i].Tody.dyint()
-		stheat[i].Qdy.dyint()
-		stheat[i].Edy.dyint()
+		stheat[i].dyint()
 	}
 }
 
@@ -555,14 +572,7 @@ stheatmonint (Sensible Heat Storage Monthly Integration Initialization)
 */
 func stheatmonint(stheat []*STHEAT) {
 	for i := range stheat {
-		stheat[i].Qlossdy.monint()
-		stheat[i].Qstody.monint()
-
-		stheat[i].Tidy.monint()
-		stheat[i].Tsdy.monint()
-		stheat[i].Tody.monint()
-		stheat[i].Qdy.monint()
-		stheat[i].Edy.monint()
+		stheat[i].monint()
 	}
 }
 

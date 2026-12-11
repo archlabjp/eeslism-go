@@ -282,17 +282,27 @@ func pipeprint(fo io.Writer, id int, Pipe []*PIPE) {
 
 /* 日積算値に関する処理 */
 
+// dyint は PIPE の日集計をリセットする。
+func (s *pipeSum) dyint() {
+	s.Tidy.dyint()
+	s.Qdy.dyint()
+}
+
+// monint は PIPE の月集計をリセットする。
+func (s *pipeSum) monint() {
+	s.Tidy.monint()
+	s.Qdy.monint()
+}
+
 func pipedyint(Pipe []*PIPE) {
 	for _, pipe := range Pipe {
-		pipe.Tidy.dyint()
-		pipe.Qdy.dyint()
+		pipe.dyint()
 	}
 }
 
 func pipemonint(Pipe []*PIPE) {
 	for _, pipe := range Pipe {
-		pipe.Tidy.monint()
-		pipe.Qdy.monint()
+		pipe.monint()
 	}
 }
 

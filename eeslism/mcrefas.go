@@ -525,21 +525,31 @@ func refaprint(fo io.Writer, id int, Refa []*REFA) {
 
 /* 日積算値に関する処理 */
 
+// dyint は REFA の日集計をリセットする（月・時刻別集計 mtEdy/mtPhdy は対象外）。
+func (s *refaSum) dyint() {
+	s.Tidy.dyint()
+	s.Qdy.dyint()
+	s.Edy.dyint()
+	s.Phdy.dyint()
+}
+
+// monint は REFA の月集計をリセットする（月・時刻別集計 mtEdy/mtPhdy は対象外）。
+func (s *refaSum) monint() {
+	s.Tidy.monint()
+	s.Qdy.monint()
+	s.Edy.monint()
+	s.Phdy.monint()
+}
+
 func refadyint(Refa []*REFA) {
 	for _, refa := range Refa {
-		refa.Tidy.dyint()
-		refa.Qdy.dyint()
-		refa.Edy.dyint()
-		refa.Phdy.dyint()
+		refa.dyint()
 	}
 }
 
 func refamonint(Refa []*REFA) {
 	for _, refa := range Refa {
-		refa.Tidy.monint()
-		refa.Qdy.monint()
-		refa.Edy.monint()
-		refa.Phdy.monint()
+		refa.monint()
 	}
 }
 

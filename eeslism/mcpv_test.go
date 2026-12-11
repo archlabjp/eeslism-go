@@ -489,13 +489,15 @@ func createOutputTestPV() *PV {
 		KPT:    0.94,
 
 		// Daily / Monthly aggregation
-		Edy: QDAYDM{
-			Day: QDAY{Hhr: 6, H: 21000.0, Chr: 0, C: 0.0, Hmxtime: 12, Hmx: 4500.0, Cmxtime: 0, Cmx: 0.0},
-			Mon: QDAY{Hhr: 180, H: 630000.0, Chr: 0, C: 0.0, Hmxtime: 15, Hmx: 5000.0, Cmxtime: 0, Cmx: 0.0},
-		},
-		Soldy: EDAYDM{
-			Day: EDAY{Hrs: 10, D: 150000.0, Mxtime: 12, Mx: 25000.0},
-			Mon: EDAY{Hrs: 250, D: 4500000.0, Mxtime: 15, Mx: 26000.0},
+		pvSum: pvSum{
+			Edy: QDAYDM{
+				Day: QDAY{Hhr: 6, H: 21000.0, Chr: 0, C: 0.0, Hmxtime: 12, Hmx: 4500.0, Cmxtime: 0, Cmx: 0.0},
+				Mon: QDAY{Hhr: 180, H: 630000.0, Chr: 0, C: 0.0, Hmxtime: 15, Hmx: 5000.0, Cmxtime: 0, Cmx: 0.0},
+			},
+			Soldy: EDAYDM{
+				Day: EDAY{Hrs: 10, D: 150000.0, Mxtime: 12, Mx: 25000.0},
+				Mon: EDAY{Hrs: 250, D: 4500000.0, Mxtime: 15, Mx: 26000.0},
+			},
 		},
 	}
 }

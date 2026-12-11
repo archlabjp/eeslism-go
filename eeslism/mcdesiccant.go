@@ -563,6 +563,20 @@ func Desiprint(fo io.Writer, id int, Desi []*DESI) {
 	}
 }
 
+// dyint は DESI の日集計をリセットする。
+func (s *desiSum) dyint() {
+	svdyint(&s.Tidy)
+	svdyint(&s.Tsdy)
+	svdyint(&s.Tody)
+	svdyint(&s.xidy)
+	svdyint(&s.xsdy)
+	svdyint(&s.xody)
+	qdyint(&s.Qsdy)
+	qdyint(&s.Qldy)
+	qdyint(&s.Qtdy)
+	qdyint(&s.Qlsdy)
+}
+
 /*
 Desidyint (Desiccant Daily Integration Initialization)
 
@@ -591,16 +605,7 @@ Desidyint (Desiccant Daily Integration Initialization)
 */
 func Desidyint(Desi []*DESI) {
 	for _, desi := range Desi {
-		svdyint(&desi.Tidy)
-		svdyint(&desi.Tsdy)
-		svdyint(&desi.Tody)
-		svdyint(&desi.xidy)
-		svdyint(&desi.xsdy)
-		svdyint(&desi.xody)
-		qdyint(&desi.Qsdy)
-		qdyint(&desi.Qldy)
-		qdyint(&desi.Qtdy)
-		qdyint(&desi.Qlsdy)
+		desi.dyint()
 	}
 }
 

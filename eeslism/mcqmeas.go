@@ -173,29 +173,39 @@ func Qmeasprint(fo io.Writer, id int, Qmeas []*QMEAS) {
 	}
 }
 
+// dyint は QMEAS の日集計をリセットする。
+func (s *qmeasSum) dyint() {
+	s.Tcdy.dyint()
+	s.Thdy.dyint()
+	s.xcdy.dyint()
+	s.xhdy.dyint()
+
+	s.Qdys.dyint()
+	s.Qdyl.dyint()
+	s.Qdyt.dyint()
+}
+
+// monint は QMEAS の月集計をリセットする。
+func (s *qmeasSum) monint() {
+	s.Tcdy.monint()
+	s.Thdy.monint()
+	s.xcdy.monint()
+	s.xhdy.monint()
+
+	s.Qdys.monint()
+	s.Qdyl.monint()
+	s.Qdyt.monint()
+}
+
 func Qmeasdyint(Qmeas []*QMEAS) {
 	for _, qmeas := range Qmeas {
-		qmeas.Tcdy.dyint()
-		qmeas.Thdy.dyint()
-		qmeas.xcdy.dyint()
-		qmeas.xhdy.dyint()
-
-		qmeas.Qdys.dyint()
-		qmeas.Qdyl.dyint()
-		qmeas.Qdyt.dyint()
+		qmeas.dyint()
 	}
 }
 
 func Qmeasmonint(Qmeas []*QMEAS) {
 	for _, qmeas := range Qmeas {
-		qmeas.Tcdy.monint()
-		qmeas.Thdy.monint()
-		qmeas.xcdy.monint()
-		qmeas.xhdy.monint()
-
-		qmeas.Qdys.monint()
-		qmeas.Qdyl.monint()
-		qmeas.Qdyt.monint()
+		qmeas.monint()
 	}
 }
 

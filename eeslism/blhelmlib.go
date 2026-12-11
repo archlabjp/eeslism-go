@@ -153,7 +153,7 @@ func helmwall(Room *ROOM, Ta float64) {
 			helmclear(&Te)
 			helmclear(&Tpe)
 
-			helmwlsft(i, Room.N, alr, Room.rmqe.rmsb, &Tm)
+			helmwlsft(i, alr, Room.rmqe.rmsb, &Tm)
 
 			helmsumpf(1, Sd.alir, &Tm, &Tie)
 
@@ -215,7 +215,8 @@ helmwlsft (Building Element Wall Surface Temperature Calculation for Mean Radian
 この関数は、室内の熱環境を詳細に把握し、
 居住者の快適性評価や、放射冷暖房システムの効果を評価するために不可欠な役割を果たします。
 */
-func helmwlsft(i, N int, alr []float64, rmsb []*RMSB, Tm *BHELM) {
+func helmwlsft(i int, alr []float64, rmsb []*RMSB, Tm *BHELM) {
+	N := len(rmsb)
 	Ralr := alr[i]
 
 	helmclear(Tm)

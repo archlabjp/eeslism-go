@@ -35,7 +35,7 @@ func TestSHADOW(t *testing.T) {
 	}
 
 	// Execute
-	SHADOW(g, DE, opn, lpn, ls, ms, ns, s, t_bekt, op, OP, LP, &wap, wip, nday)
+	SHADOW(g, DE, ls, ms, ns, s, t_bekt, op, OP, LP, &wap, wip, nday)
 
 	// Verify (simple check)
 	if op.sum > 1.0 || op.sum < 0.0 {
@@ -48,7 +48,6 @@ func TestSHADOWlp(t *testing.T) {
 	g := 0
 	DE := 100.0
 	lpn := 1
-	mpn := 0
 	ls, ms, ns := 0.0, 0.0, -1.0
 	s := &bekt{}
 	t_bekt := &bekt{}
@@ -73,7 +72,7 @@ func TestSHADOWlp(t *testing.T) {
 	}
 
 	// Execute
-	SHADOWlp(g, DE, lpn, mpn, ls, ms, ns, s, t_bekt, lp, LP, MP)
+	SHADOWlp(g, DE, ls, ms, ns, s, t_bekt, lp, LP, MP)
 
 	// Verify (simple check)
 	if lp.sum > 1.0 || lp.sum < 0.0 {

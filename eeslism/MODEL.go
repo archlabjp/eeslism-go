@@ -230,7 +230,6 @@ type P_MENN struct {
 	Teg                 float64      //前面地面の表面温度
 	shad                [366]float64 //面の日射遮蔽率
 	Eo                  float64      //放射率 [-]
-	Nopw                int
 	opw                 []WD_MENN
 	P                   []XYZ //頂点座標(頂点数=何角形か は len(P))
 	e                   XYZ   //法線ベクトル

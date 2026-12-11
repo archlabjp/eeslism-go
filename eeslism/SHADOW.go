@@ -49,8 +49,6 @@ SHADOW (Shading Calculation for Opening Planes)
 func SHADOW(
 	g int,
 	DE float64,
-	opn int,
-	lpn int,
 	ls float64,
 	ms float64,
 	ns float64,
@@ -63,6 +61,7 @@ func SHADOW(
 	wip []float64,
 	nday int,
 ) {
+	opn, lpn := len(OP), len(LP)
 	var Am, Bm, Amx, Amy, Amz, Bmx, Bmy, Bmz, A, B float64
 	var i, j, h, k int
 	var Px, Py, Pz, Qx, Qy, Qz, OX, OY, OZ, OX1, OY1, OZ1, SHITA float64
@@ -299,8 +298,6 @@ SHADOWlp (Shading Calculation for Light-Receiving Planes)
 func SHADOWlp(
 	g int,
 	DE float64,
-	lpn int,
-	mpn int,
 	ls float64,
 	ms float64,
 	ns float64,
@@ -310,6 +307,7 @@ func SHADOWlp(
 	LP []P_MENN,
 	MP []P_MENN,
 ) {
+	lpn, mpn := len(LP), len(MP)
 	var Am, Bm, Amx, Amy, Amz, Bmx, Bmy, Bmz, A, B, wap float64
 	var i, j, k, h int
 	var Px, Py, Pz, Qx, Qy, Qz float64

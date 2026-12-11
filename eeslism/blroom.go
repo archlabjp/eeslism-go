@@ -653,9 +653,9 @@ RTsav (Room Temperature of Surface - Average)
 この関数は、室内の熱環境の全体的な評価や、居住者の快適性評価、
 そして熱負荷計算の補助的な指標として利用されます。
 */
-func RTsav(N int, Sd []*RMSRF) float64 {
+func RTsav(Sd []*RMSRF) float64 {
 	var Tav, Aroom float64
-	for n := 0; n < N; n++ {
+	for n := range Sd {
 		Tav += Sd[n].Ts * Sd[n].A
 		Aroom += Sd[n].A
 	}

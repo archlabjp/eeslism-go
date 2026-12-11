@@ -58,12 +58,10 @@ type ESTL struct /* シミュレーション結果に関する注釈 */
 	Wdloc    string   /* 地域情報　地名　緯度　経度など */
 	Catnm    []CATNM
 
-	Ntimeid        int /* 時刻データ表示字数 */
-	Ntime          int /* 項目ごとの全データ数 */
-	dtm            int /* 計算時間間隔[s] */
-	Nunit          int /* 単位の定義数 */
-	Nrqlist, Nvreq int
-	Ndata          int // VCFILEにおける各時刻ごとのデータ個数
+	Ntime int /* 項目ごとの全データ数 */
+	dtm   int /* 計算時間間隔[s] */
+	Nunit int /* 単位の定義数 */
+	Ndata int // VCFILEにおける各時刻ごとのデータ個数
 
 	Rq   []RQLIST
 	Vreq []rune

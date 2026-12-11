@@ -56,7 +56,7 @@ func TestRoomvptr(t *testing.T) {
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
-			vptr, err := roomvptr(len(tc.key), tc.key, Room)
+			vptr, err := roomvptr(tc.key, Room)
 			if err != nil {
 				t.Errorf("roomvptr failed with error: %v", err)
 			}

@@ -55,7 +55,8 @@ Walli (Wall Initialization)
 熱負荷計算、エネルギー消費量予測、
 省エネルギー対策の検討、および快適性評価を行うための重要な初期設定機能を提供します。
 */
-func Walli(Nbm int, W []BMLST, Wl *WALL, pcm []*PCM, ferr *os.File) {
+func Walli(W []BMLST, Wl *WALL, pcm []*PCM, ferr *os.File) {
+	Nbm := len(W)
 	// int     i, j, k, m, N, M;
 	// double  Rwall, *C, *Rw, CAPwall;
 	var BM *BMLST

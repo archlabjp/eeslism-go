@@ -383,7 +383,6 @@ func buildWall(in *WallInput, catalog []WallMaterial, Wall *[]*WALL, dfwl *DFWL,
 	for _, m := range catalog {
 		W = append(W, BMLST{Mcode: m.Code, Cond: m.Cond, Cro: m.Cro})
 	}
-	Nbm := len(W)
 
 	for i := range in.Walls {
 		wd := &in.Walls[i]
@@ -606,7 +605,7 @@ func buildWall(in *WallInput, catalog []WallMaterial, Wall *[]*WALL, dfwl *DFWL,
 
 		// (5) 材料物性の引き当てと節点別の熱抵抗・熱容量への展開
 		Wa.N = jw + 1
-		Walli(Nbm, W, Wa, pcm, ferr)
+		Walli(W, Wa, pcm, ferr)
 
 		*Wall = append(*Wall, Wa)
 	}

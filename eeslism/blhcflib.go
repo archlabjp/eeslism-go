@@ -40,8 +40,9 @@ func mrkChar(mrk bool) rune {
 
 /*    熱伝達率に関する計算  */
 
-func Htrcf(Simc *SIMCONTL, alc, alo *float64, alotype AloType, Exs []*EXSF, Tr float64, N int, alr []float64, _Sd []*RMSRF, RMmrk *bool, Wd *WDAT) {
+func Htrcf(Simc *SIMCONTL, alc, alo *float64, alotype AloType, Exs []*EXSF, Tr float64, alr []float64, _Sd []*RMSRF, RMmrk *bool, Wd *WDAT) {
 	var n int
+	N := len(_Sd)
 	var alic float64
 	var hc *float64
 	//var dT float64
@@ -203,8 +204,9 @@ func alcvh(dT float64) float64 {
 
 /*  室内表面間放射熱伝達率の計算  */
 
-func Radcf0(Simc *SIMCONTL, Tsav float64, alrbold *float64, N int, Sd []*RMSRF, W, alr []float64) {
+func Radcf0(Simc *SIMCONTL, Tsav float64, alrbold *float64, Sd []*RMSRF, W, alr []float64) {
 	var n int
+	N := len(Sd)
 	var alir, TA float64
 
 	TA = Tsav + 273.15
@@ -236,7 +238,8 @@ func Radcf0(Simc *SIMCONTL, Tsav float64, alrbold *float64, N int, Sd []*RMSRF, 
 
 /*  放射伝達係数の計算  */
 
-func radex(Simc *SIMCONTL, N int, Sd []*RMSRF, F, W []float64) {
+func radex(Simc *SIMCONTL, Sd []*RMSRF, F, W []float64) {
+	N := len(Sd)
 	wk := make([]float64, N*N)
 	Ff := make([]float64, N*N)
 
@@ -296,8 +299,9 @@ func radex(Simc *SIMCONTL, N int, Sd []*RMSRF, F, W []float64) {
 
 /* 形態係数の近似計算　　*/
 
-func formfaprx(N int, Aroom float64, Sd []*RMSRF, F []float64) {
+func formfaprx(Aroom float64, Sd []*RMSRF, F []float64) {
 	var i, n int
+	N := len(Sd)
 
 	for n = 0; n < N; n++ {
 		F[n] = Sd[n].A / Aroom
@@ -312,7 +316,8 @@ func formfaprx(N int, Aroom float64, Sd []*RMSRF, F []float64) {
 
 /*  短波長放射吸収係数 */
 
-func Radshfc(N int, FArea, Aroom float64, Sd0 []*RMSRF, tfsol, eqcv float64, Rmname string, fsolm *float64) {
+func Radshfc(FArea, Aroom float64, Sd0 []*RMSRF, tfsol, eqcv float64, Rmname string, fsolm *float64) {
+	N := len(Sd0)
 	var Sumsrg2, dblTemp, Srgchk float64
 	Room := Sd0[0].room
 

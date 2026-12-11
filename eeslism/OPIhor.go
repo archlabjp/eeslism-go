@@ -63,8 +63,6 @@ func OPIhor(
 	Simc *SIMCONTL,
 	fp io.Writer, // _I.gchi : MPの日射量の出力
 	fp1 io.Writer, // _lwr.gchi : MPの長波長放射量の出力
-	lpn int,
-	mpn int,
 	mp []*P_MENN,
 	lp []*P_MENN,
 	Wd *WDAT,
@@ -74,6 +72,7 @@ func OPIhor(
 	nday int,
 	monten int,
 ) {
+	lpn, mpn := len(lp), len(mp)
 	var ls,
 		ms,
 		ns,

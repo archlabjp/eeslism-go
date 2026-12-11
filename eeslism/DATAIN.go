@@ -1689,8 +1689,8 @@ obsdata (Obstacle Data Input)
 日射熱取得の抑制、冷房負荷の軽減、
 昼光利用の最適化、および日影計算を行うための重要なデータ入力機能を提供します。
 */
-func obsdata(fi *EeTokens, obsn *int, obs *[]*OBS) {
-	buildObs(parseObs(fi), obsn, obs)
+func obsdata(fi *EeTokens, obs *[]*OBS) {
+	buildObs(parseObs(fi), obs)
 }
 
 // parseObs は OBS セクションのトークン列を解釈して DTO を返す。
@@ -1745,9 +1745,8 @@ func parseObs(section *EeTokens) *ObsInput {
 // (rect/r_tri/i_tri は ref[0]、cube は ref[0..2])で二重に行っているが、
 // 結果はいずれも「4面とも 0.0」で同じなのでここにまとめる。
 // 色の既定値 (0.7, 0.7, 0.7) も3形状で共通。
-func buildObs(in *ObsInput, obsn *int, obs *[]*OBS) {
+func buildObs(in *ObsInput, obs *[]*OBS) {
 	*obs = make([]*OBS, 0)
-	*obsn = 0
 
 	for i := range in.Obstacles {
 		d := &in.Obstacles[i]
@@ -1797,7 +1796,6 @@ func buildObs(in *ObsInput, obsn *int, obs *[]*OBS) {
 		applyColorRGB(obsp.rgb[:], d.Color, 0.7, 0.7, 0.7)
 
 		*obs = append(*obs, obsp)
-		(*obsn)++
 	}
 }
 

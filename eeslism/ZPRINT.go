@@ -28,7 +28,7 @@ import (
 	"os"
 )
 
-func ZPRINT(lp []P_MENN, op []P_MENN, lpn, opn int, name string) {
+func ZPRINT(lp []P_MENN, op []P_MENN, name string) {
 	name += ".gchi"
 	fp, err := os.Create(name)
 	if err != nil {
@@ -37,7 +37,7 @@ func ZPRINT(lp []P_MENN, op []P_MENN, lpn, opn int, name string) {
 	}
 	defer fp.Close()
 
-	for i := 0; i < opn; i++ {
+	for i := range op {
 		fmt.Fprintf(fp, "op[%d] %s\n", i, op[i].opname)
 		for j := 0; j < len(op[i].P); j++ {
 			fmt.Fprintf(fp, "    P[%d] X=%f Y=%f Z=%f\n", j, op[i].P[j].X, op[i].P[j].Y, op[i].P[j].Z)
@@ -51,7 +51,7 @@ func ZPRINT(lp []P_MENN, op []P_MENN, lpn, opn int, name string) {
 		fmt.Fprintln(fp)
 	}
 
-	for i := 0; i < lpn; i++ {
+	for i := range lp {
 		fmt.Fprintf(fp, "lp[%d] %s\n ", i, lp[i].opname)
 		fmt.Fprintf(fp, "      e.X=%f e.Y=%f e.Z=%f\n", lp[i].e.X, lp[i].e.Y, lp[i].e.Z)
 		for j := 0; j < len(lp[i].P); j++ {

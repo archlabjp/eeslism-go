@@ -192,7 +192,7 @@ DAINYUU_SMO2 (Assignment for Shaded Area from Previous Time Step)
 日射熱取得の抑制、冷房負荷の軽減、
 昼光利用の最適化、および日影計算を行うための重要なデータ更新機能を提供します。
 */
-func DAINYUU_SMO2(opn int, mpn int, op []*P_MENN, mp []*P_MENN, Sdstr []*SHADSTR, dcnt int, tm int) {
+func DAINYUU_SMO2(op []*P_MENN, mp []*P_MENN, Sdstr []*SHADSTR, dcnt int, tm int) {
 	k := 0
 
 	if dcnt == 1 {

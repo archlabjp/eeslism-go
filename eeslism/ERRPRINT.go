@@ -32,7 +32,7 @@ import (
 /*------計算中の面から見える面と見えない面を判別する際に必要となる
   ベクトルの値を出力する-------------------------*/
 
-func errbekt_print(n, m int, a []bekt, name string) {
+func errbekt_print(m int, a []bekt, name string) {
 	var i, j int
 	var fp *os.File
 
@@ -47,7 +47,7 @@ func errbekt_print(n, m int, a []bekt, name string) {
 
 	fmt.Fprintf(fp, "%s ", name)
 
-	for i = 0; i < n; i++ {
+	for i = 0; i < len(a); i++ {
 		for j = 0; j < m; j++ {
 			fmt.Fprintf(fp, "%f %f %f %f\n", a[i].ps[j][0], a[i].ps[j][1], a[i].ps[j][2], a[i].ps[j][3])
 		}
@@ -56,8 +56,9 @@ func errbekt_print(n, m int, a []bekt, name string) {
 }
 
 /*--形態係数の出力--*/
-func ffactor_printf(fp4 io.Writer, mpn, lpn int, mp, lp []*P_MENN, Mon, Day int) {
+func ffactor_printf(fp4 io.Writer, mp, lp []*P_MENN, Mon, Day int) {
 	var i, j, k int
+	mpn, lpn := len(mp), len(lp)
 
 	k = mpn + lpn
 
@@ -75,7 +76,7 @@ func ffactor_printf(fp4 io.Writer, mpn, lpn int, mp, lp []*P_MENN, Mon, Day int)
 }
 
 /*-----------法線ベクトルの出力-----------*/
-func e_printf(n int, p []P_MENN, name string) {
+func e_printf(p []P_MENN, name string) {
 	var i int
 	var fp *os.File
 
@@ -88,19 +89,19 @@ func e_printf(n int, p []P_MENN, name string) {
 	}
 	defer fp.Close()
 
-	for i = 0; i < n; i++ {
+	for i = 0; i < len(p); i++ {
 		fmt.Fprintf(fp, "%d x=%f y=%f z=%f\n", i, p[i].e.X, p[i].e.Y, p[i].e.Z)
 	}
 }
 
 /*---------------影面積の出力--------------------*/
 // <input>_shadow.gchi への出力
-func shadow_printf(fp io.Writer, M, D int, mt float64, mpn int, mp []*P_MENN) {
+func shadow_printf(fp io.Writer, M, D int, mt float64, mp []*P_MENN) {
 	var i int
 
 	fmt.Fprintf(fp, "%d %d %5.2f", M, D, mt)
 
-	for i = 0; i < mpn; i++ {
+	for i = 0; i < len(mp); i++ {
 		fmt.Fprintf(fp, " %1.2f", mp[i].sum)
 	}
 
@@ -108,7 +109,7 @@ func shadow_printf(fp io.Writer, M, D int, mt float64, mpn int, mp []*P_MENN) {
 }
 
 /*------MP面の情報出力----------------------*/
-func mp_printf(n int, mp []*P_MENN, name string) {
+func mp_printf(mp []*P_MENN, name string) {
 	var i int
 	var fp *os.File
 
@@ -121,7 +122,7 @@ func mp_printf(n int, mp []*P_MENN, name string) {
 	}
 	defer fp.Close()
 
-	for i = 0; i < n; i++ {
+	for i = 0; i < len(mp); i++ {
 		fmt.Fprintf(fp, "name=%s wlflg=%d\n", mp[i].opname, mp[i].wlflg)
 		fmt.Fprintf(fp, "mp[%d]    wb=%f    wa=%f   ref=%f\n", i, mp[i].wb, mp[i].wa, mp[i].ref)
 		fmt.Fprintf(fp, "         e.X=%f   e.Y=%f   e.Z=%f\n", mp[i].e.X, mp[i].e.Y, mp[i].e.Z)
@@ -132,7 +133,7 @@ func mp_printf(n int, mp []*P_MENN, name string) {
 }
 
 /*------MP面の前面地面のポイント座標出力---------------------*/
-func gp_printf(gp [][]XYZ, mp []P_MENN, mpn, lpn int, name string) {
+func gp_printf(gp [][]XYZ, mp []P_MENN, name string) {
 	var i, k int
 	var fp *os.File
 
@@ -145,7 +146,7 @@ func gp_printf(gp [][]XYZ, mp []P_MENN, mpn, lpn int, name string) {
 	}
 	defer fp.Close()
 
-	for i = 0; i < mpn; i++ {
+	for i = 0; i < len(mp); i++ {
 		fmt.Fprintf(fp, "mp[%d] %s\n", i, mp[i].opname)
 		k = 0
 		for gp[i][k].X != INAN {
@@ -156,7 +157,7 @@ func gp_printf(gp [][]XYZ, mp []P_MENN, mpn, lpn int, name string) {
 }
 
 /*------LP面の情報出力---------------------------*/
-func lp_printf(n int, lp []P_MENN, name string) {
+func lp_printf(lp []P_MENN, name string) {
 	var i int
 	var fp *os.File
 
@@ -169,7 +170,7 @@ func lp_printf(n int, lp []P_MENN, name string) {
 	}
 	defer fp.Close()
 
-	for i = 0; i < n; i++ {
+	for i = 0; i < len(lp); i++ {
 		fmt.Fprintf(fp, "mp[%d]    wb=%f    wa=%f   ref=%f\n", i, lp[i].wb, lp[i].wa, lp[i].ref)
 		fmt.Fprintf(fp, "         e.X=%f   e.Y=%f   e.Z=%f\n", lp[i].e.X, lp[i].e.Y, lp[i].e.Z)
 		fmt.Fprintf(fp, "         G.X=%f   G.Y=%f   G.Z=%f\n", lp[i].G.X, lp[i].G.Y, lp[i].G.Z)
@@ -178,9 +179,10 @@ func lp_printf(n int, lp []P_MENN, name string) {
 }
 
 /*--------------LP面毎の日射遮蔽率出力--------------*/
-func lp_shad_printf(lpn int, lp []P_MENN, name string) {
+func lp_shad_printf(lp []P_MENN, name string) {
 	var fp *os.File
 	var i, j int
+	lpn := len(lp)
 
 	name += ".gchi"
 

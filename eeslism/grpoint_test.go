@@ -9,7 +9,6 @@ func TestGRGPOINT(t *testing.T) {
 	tests := []struct {
 		name     string
 		mp       []*P_MENN
-		mpn      int
 		expected []XYZ // Expected grp values
 	}{
 		{
@@ -21,7 +20,6 @@ func TestGRGPOINT(t *testing.T) {
 					grpx: 0.0,
 				},
 			},
-			mpn:      1,
 			expected: []XYZ{{X: 0, Y: 0, Z: 0}},
 		},
 		{
@@ -41,7 +39,6 @@ func TestGRGPOINT(t *testing.T) {
 					grpx: 1.0,
 				},
 			},
-			mpn:      1,
 			expected: []XYZ{{X: -1.0, Y: 0.0, Z: 0.0}},
 		},
 		{
@@ -60,16 +57,15 @@ func TestGRGPOINT(t *testing.T) {
 					grpx: 1.0,
 				},
 			},
-			mpn:      1,
 			expected: []XYZ{{X: 0.0, Y: -1.0, Z: 0.0}},
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			GRGPOINT(tt.mp, tt.mpn)
+			GRGPOINT(tt.mp)
 
-			for i := 0; i < tt.mpn; i++ {
+			for i := range tt.mp {
 				// Use a small epsilon for float comparisons
 				const epsilon = 1e-9
 				if math.Abs(tt.mp[i].grp.X-tt.expected[i].X) > epsilon ||

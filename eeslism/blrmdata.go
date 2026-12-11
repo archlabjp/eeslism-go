@@ -494,7 +494,7 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 	if N > 0 {
 		Rmvls.Room = make([]*ROOM, N)
 
-		Roominit(N, Rmvls.Room)
+		Roominit(Rmvls.Room)
 	}
 
 	// 部屋を構成する壁、床、天井等の数。
@@ -1324,7 +1324,7 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 		if Rm.fij != 'F' {
 			Rm.fij = 'A'
 			// 形態係数の近似計算（面積割）
-			formfaprx(Rm.N, Area, Rmvls.Sd[Rm.Brs:], Rm.F)
+			formfaprx(Area, Rmvls.Sd[Rm.Brs:Rm.Brs+Rm.N], Rm.F)
 		}
 	}
 
@@ -1638,8 +1638,8 @@ func Roomcount(tokens *EeTokens) int {
 //	roomSum:   (C版では初期化しない。Roomday の dyint/monint で初期化される)
 //
 // Roominit は buildRoom から部屋配列の確保直後に一度だけ呼ばれる。
-func Roominit(N int, Room []*ROOM) {
-	for i := 0; i < N; i++ {
+func Roominit(Room []*ROOM) {
+	for i := range Room {
 		B := new(ROOM)
 
 		B.roomInput = roomInput{

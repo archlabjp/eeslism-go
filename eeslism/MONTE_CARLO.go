@@ -71,8 +71,6 @@ MONTE_CARLO (Monte Carlo Simulation for Shading and Form Factors)
 */
 func MONTE_CARLO(
 	Simc *SIMCONTL,
-	mpn int,
-	lpn int,
 	NUM int,
 	MP []*P_MENN,
 	LP []*P_MENN,
@@ -95,6 +93,7 @@ func MONTE_CARLO(
 	O.Z = 0.0
 
 	/*--------メモリーの確保-----------------*/
+	mpn, lpn := len(MP), len(LP)
 	mlpn = mpn + lpn
 	sumwall = make([]float64, mlpn)
 	mlp = make([]*P_MENN, mlpn)
@@ -188,7 +187,7 @@ func MONTE_CARLO(
 			ns = mathCos(va)
 
 			s = URA_M(ls, ms, ns, MP[j].wb)
-			KAUNT(mlpn, ls, ms, ns, &suma, &sumg, sumwall, s,
+			KAUNT(ls, ms, ns, &suma, &sumg, sumwall, s,
 				mlp, GP[j], OO, E, MP[j].wa, MP[j].wb, G, gpn,
 				nday, &gcnt, startday, MP[j].wlflg)
 		}
@@ -257,7 +256,7 @@ GR_MONTE_CARLO (Ground-Referenced Monte Carlo Simulation for Form Factors)
 熱負荷計算、エネルギー消費量予測、
 および省エネルギー対策の検討を行うための重要な役割を果たします。
 */
-func GR_MONTE_CARLO(Simc *SIMCONTL, mp []*P_MENN, mpn int, lp []*P_MENN, lpn int, monten int, day int) {
+func GR_MONTE_CARLO(Simc *SIMCONTL, mp []*P_MENN, lp []*P_MENN, monten int, day int) {
 	var rp int
 	var i, n, l, mlpn, k, h int
 	var ls, ms, ns float64
@@ -269,6 +268,7 @@ func GR_MONTE_CARLO(Simc *SIMCONTL, mp []*P_MENN, mpn int, lp []*P_MENN, lpn int
 
 	shad = 0.0
 	sum = 0.0
+	mpn, lpn := len(mp), len(lp)
 	mlpn = mpn + lpn
 	mlp = make([]*P_MENN, mlpn)
 

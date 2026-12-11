@@ -387,8 +387,8 @@ func TestOP_COORDNT_WithBDP_RMP_WD(t *testing.T) {
 	if len(op) != 1 {
 		t.Errorf("Expected 1 P_MENN object for BDP with RMP and WD, but got %d", len(op))
 	}
-	if op[0].Nopw != 1 {
-		t.Errorf("Expected 1 window in the P_MENN object, but got %d", op[0].Nopw)
+	if len(op[0].opw) != 1 {
+		t.Errorf("Expected 1 window in the P_MENN object, but got %d", len(op[0].opw))
 	}
 }
 

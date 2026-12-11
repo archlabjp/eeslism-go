@@ -47,9 +47,9 @@ URA (Under-Surface Relationship Analysis)
 日射熱取得の抑制、冷房負荷の軽減、
 昼光利用の最適化、および日影計算を行うための重要な幾何学的計算機能を提供します。
 */
-func URA(u, w int, LP []*P_MENN, t []*bekt, OP []*P_MENN) {
-	for j := 0; j < u; j++ {
-		for i := 0; i < w; i++ {
+func URA(LP []*P_MENN, t []*bekt, OP []*P_MENN) {
+	for j := range OP {
+		for i := range LP {
 			// len(LP[i].P) と len(OP[j].P) の最小値を使用
 			// C版は LP[i].polyd(= len(LP[i].P)) のみを使用しているが、OP[j].P[k] もアクセスするため
 			// len(OP[j].P) が小さい場合は範囲外アクセスになる（C版の潜在的バグ）

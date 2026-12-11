@@ -35,8 +35,8 @@ MATINIT (Matrix Initialization for P_MENN)
 日射熱取得の抑制、冷房負荷の軽減、
 昼光利用の最適化、および日影計算を行うための重要な役割を果たします。
 */
-func MATINIT(q []*P_MENN, n int) {
-	for i := 0; i < n; i++ {
+func MATINIT(q []*P_MENN) {
+	for i := range q {
 		q[i].e.X = 0.0
 		q[i].e.Y = 0.0
 		q[i].e.Z = 0.0
@@ -66,8 +66,8 @@ MATINIT_sum (Summation Initialization for P_MENN)
 日射熱取得の抑制、冷房負荷の軽減、
 昼光利用の最適化、および日影計算を行うための重要な役割を果たします。
 */
-func MATINIT_sum(opn int, op []*P_MENN) {
-	for j := 0; j < opn; j++ {
+func MATINIT_sum(op []*P_MENN) {
+	for j := range op {
 		op[j].sum = 0.0
 		for i := 0; i < op[j].wd; i++ {
 			op[j].opw[i].sumw = 0.0
@@ -92,9 +92,9 @@ MATINIT_sdstr (Shaded Data Structure Initialization)
 日射熱取得の抑制、冷房負荷の軽減、
 昼光利用の最適化、および日影計算を行うための重要な役割を果たします。
 */
-func MATINIT_sdstr(mpn, mtb int, Sdstr []*SHADSTR) {
-	for j := 0; j < mpn; j++ {
-		for i := 0; i < mtb; i++ {
+func MATINIT_sdstr(Sdstr []*SHADSTR) {
+	for j := range Sdstr {
+		for i := range Sdstr[j].sdsum {
 			Sdstr[j].sdsum[i] = 0.0
 		}
 	}

@@ -10,7 +10,7 @@ func TestMinval(t *testing.T) {
 	span1 := []float64{1.0, 2.0, 0.5, 3.0}
 	var min1 int
 	var val1 float64
-	minval(span1, len(span1), &min1, &val1)
+	minval(span1, &min1, &val1)
 	if min1 != 2 || math.Abs(val1-0.5) > 1e-9 {
 		t.Errorf("Test Case 1 Failed: Expected min=2, val=0.5, but got min=%d, val=%f", min1, val1)
 	}
@@ -19,7 +19,7 @@ func TestMinval(t *testing.T) {
 	span2 := []float64{-1.0, 2.0, 0.5, -3.0}
 	var min2 int
 	var val2 float64
-	minval(span2, len(span2), &min2, &val2)
+	minval(span2, &min2, &val2)
 	if min2 != 2 || math.Abs(val2-0.5) > 1e-9 {
 		t.Errorf("Test Case 2 Failed: Expected min=2, val=0.5, but got min=%d, val=%f", min2, val2)
 	}
@@ -28,7 +28,7 @@ func TestMinval(t *testing.T) {
 	span3 := []float64{-1.0, -2.0, -0.5, -3.0}
 	var min3 int
 	var val3 float64
-	minval(span3, len(span3), &min3, &val3)
+	minval(span3, &min3, &val3)
 	if min3 != -1 {
 		t.Errorf("Test Case 3 Failed: Expected min=-1, but got min=%d", min3)
 	}
@@ -61,7 +61,7 @@ func TestKAUNT(t *testing.T) {
 		wlflg := 0
 
 		// Execute
-		KAUNT(mlpn, ls, ms, ns, &suma, &sumg, sumwall, s, mlp, p, O, E, wa, wb, G, gpn, nday, &gcnt, startday, wlflg)
+		KAUNT(ls, ms, ns, &suma, &sumg, sumwall, s, mlp, p, O, E, wa, wb, G, gpn, nday, &gcnt, startday, wlflg)
 
 		// Verify based on observed behavior (k=0, no hit detected by KOUTEN/INOROUT)
 		// If k remains 0, then suma is incremented by 1 (because s > 0.0)
@@ -110,7 +110,7 @@ func TestKAUNT(t *testing.T) {
 		wlflg := 0
 
 		// Execute
-		KAUNT(mlpn, ls, ms, ns, &suma, &sumg, sumwall, s, mlp, p, O, E, wa, wb, G, gpn, nday, &gcnt, startday, wlflg)
+		KAUNT(ls, ms, ns, &suma, &sumg, sumwall, s, mlp, p, O, E, wa, wb, G, gpn, nday, &gcnt, startday, wlflg)
 
 		// Verify based on observed behavior (k=0, no hit detected by KOUTEN/INOROUT)
 		// If k remains 0, then suma is incremented by 1 (because s > 0.0)

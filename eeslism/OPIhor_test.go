@@ -112,7 +112,7 @@ func TestOPIhor(t *testing.T) {
 			Simc.Runtime.DayprnNow = tt.dayprn
 
 			// OPIhor関数を呼び出し
-			OPIhor(Simc, &bufFp, &bufFp1, len(lp), len(mp), mp, lp, tt.wd, ullp, ulmp, gp, 1, tt.monten)
+			OPIhor(Simc, &bufFp, &bufFp1, mp, lp, tt.wd, ullp, ulmp, gp, 1, tt.monten)
 
 			// 結果の検証
 			// ここでは、出力がエラーなく行われたことと、主要な計算結果が期待通りかを確認します。

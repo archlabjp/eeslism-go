@@ -200,8 +200,8 @@ func TestBuildVcfile_FromDTOWithoutFilesystem(t *testing.T) {
 	if v.Estl.Tid != 'h' {
 		t.Errorf("Tid=%c", v.Estl.Tid)
 	}
-	if v.Estl.Timeid != "MDT" || v.Estl.Ntimeid != 3 {
-		t.Errorf("Timeid=%q Ntimeid=%d", v.Estl.Timeid, v.Estl.Ntimeid)
+	if v.Estl.Timeid != "MDT" || len(v.Estl.Timeid) != 3 {
+		t.Errorf("Timeid=%q len(Timeid)=%d", v.Estl.Timeid, len(v.Estl.Timeid))
 	}
 	if v.Estl.Nunit != 2 || v.Estl.Unit[0] != "t_C" || v.Estl.Unit[1] != "x_kg/kg" {
 		t.Errorf("Nunit=%d Unit=%v", v.Estl.Nunit, v.Estl.Unit[:v.Estl.Nunit])

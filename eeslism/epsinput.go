@@ -98,7 +98,6 @@ func esondat(fi io.Reader, Estl *ESTL, ferr *os.File) {
 			// 時刻別データであることの指定
 			fmt.Fscanf(fi, "%s", &s)
 			Estl.Timeid = s
-			Estl.Ntimeid = len(Estl.Timeid)
 		case "-cat":
 			N := CATNMMAX
 			if N > 0 {
@@ -189,7 +188,7 @@ esoint (Energy Simulation Output Data Initialization)
     `fofmt`関数を呼び出すことで、
     各項目の出力形式（小数点以下の桁数など）を設定します。
     これにより、出力ファイルの可読性を向上させます。
-  - **選択項目の設定**: `Estl.Nrqlist`や`Estl.Nvreq`に基づいて、
+  - **選択項目の設定**: `Estl.Rq`や`Estl.Vreq`に基づいて、
     出力する項目を選択します。
     これにより、ユーザーが関心のある特定のデータのみを抽出できます。
 
@@ -255,11 +254,11 @@ func esoint(fi io.Reader, err string, Ntime int, Estl *ESTL, _Tlist []TLIST, fer
 		Tlist.Id = id
 		Tlist.Req = false
 
-		if Estl.Nrqlist == 0 && Estl.Nvreq == 0 {
+		if len(Estl.Rq) == 0 && len(Estl.Vreq) == 0 {
 			Tlist.Req = true
 		} else {
 			R = &Estl.Rq[rqIdx]
-			for j := 0; j < Estl.Nrqlist; j++ {
+			for j := 0; j < len(Estl.Rq); j++ {
 				if (Tlist.Name == R.Name || R.Name == "*") &&
 					(Tlist.Id == R.Id || R.Id == "*") {
 					Tlist.Req = true
@@ -273,7 +272,7 @@ func esoint(fi io.Reader, err string, Ntime int, Estl *ESTL, _Tlist []TLIST, fer
 				}
 			}
 
-			for j := 0; j < Estl.Nvreq; j++ {
+			for j := 0; j < len(Estl.Vreq); j++ {
 				V = &Estl.Vreq[j]
 				if *V == Tlist.Vtype {
 					Tlist.Req = true
@@ -414,7 +413,7 @@ func tmdata(Vcfile *VCFILE, Tmdt *TMDT, Daytm *DAYTM, perio bool) int {
 			}
 		} else {
 			D := 0
-			for i := 0; i < Estl.Ntimeid; i++ {
+			for i := 0; i < len(Estl.Timeid); i++ {
 				if i > 0 {
 					if scanner.Scan() {
 						s = scanner.Text()
@@ -478,7 +477,7 @@ func tmdata(Vcfile *VCFILE, Tmdt *TMDT, Daytm *DAYTM, perio bool) int {
 				}
 			}
 
-			if D == Estl.Ntimeid {
+			if D == len(Estl.Timeid) {
 				return 1
 			} else {
 				for i := 0; i < Estl.Ndata; i++ {

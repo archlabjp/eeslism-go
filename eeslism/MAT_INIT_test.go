@@ -19,7 +19,7 @@ func TestMATINIT(t *testing.T) {
 	}
 
 	// Execute
-	MATINIT(q, len(q))
+	MATINIT(q)
 
 	// Verify
 	for i, p := range q {
@@ -49,7 +49,7 @@ func TestMATINIT_sum(t *testing.T) {
 	}
 
 	// Execute
-	MATINIT_sum(len(op), op)
+	MATINIT_sum(op)
 
 	// Verify
 	if op[0].sum != 0.0 {
@@ -68,7 +68,7 @@ func TestMATINIT_sdstr(t *testing.T) {
 	}
 
 	// Execute
-	MATINIT_sdstr(len(Sdstr), 3, Sdstr)
+	MATINIT_sdstr(Sdstr)
 
 	// Verify
 	for i, s := range Sdstr {

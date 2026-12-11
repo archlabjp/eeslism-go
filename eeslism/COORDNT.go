@@ -1743,12 +1743,10 @@ func OP_COORDNT(BDP []*BBDP, poly []*POLYGN) []*P_MENN {
 			opj.e.X = -mathSin(opj.wb*M_rad) * mathSin(opj.wa*M_rad)
 			CAT(&opj.e.X, &opj.e.Y, &opj.e.Z)
 
-			opj.Nopw = len(rmp.WD)
-
 			// opw構造体のメモリ確保
-			if opj.Nopw > 0 {
-				opj.opw = make([]WD_MENN, opj.Nopw)
-				for m := 0; m < opj.Nopw; m++ {
+			if len(rmp.WD) > 0 {
+				opj.opw = make([]WD_MENN, len(rmp.WD))
+				for m := range opj.opw {
 					opw := opj.opw[m]
 
 					opw.opwname = ""

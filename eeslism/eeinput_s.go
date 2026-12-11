@@ -524,7 +524,7 @@ func Eeinput(Ipath string, efl_path string, bdata, week, schtba, schnma string, 
 	Ctlif *[]*CTLIF,
 	Ctlst *[]*CTLST,
 	Wd *WDAT, Daytm *DAYTM, key int,
-	obsn *int, bp *[]*BBDP,
+	bp *[]*BBDP,
 	obs *[]*OBS,
 	tree *[]*TREE,
 	shadtb *[]*SHADTB,
@@ -578,9 +578,6 @@ func Eeinput(Ipath string, efl_path string, bdata, week, schtba, schnma string, 
 	}
 	if Daytm == nil {
 		panic("Daytm is nil")
-	}
-	if obsn == nil {
-		panic("obsn is nil")
 	}
 	if bp == nil {
 		panic("bp is nil")
@@ -841,7 +838,7 @@ func Eeinput(Ipath string, efl_path string, bdata, week, schtba, schnma string, 
 		/*--障害物データ読み込み--*/
 		case "OBS":
 			section := tokens.GetSection()
-			obsdata(section, obsn, obs)
+			obsdata(section, obs)
 
 		/*--樹木データ読み込み--*/
 		case "TREE":

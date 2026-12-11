@@ -26,7 +26,7 @@ func TestURA(t *testing.T) {
 	bektSlice[0].ps[0] = make([]float64, 4)
 
 	// Execute
-	URA(1, 1, LP, bektSlice, OP)
+	URA(LP, bektSlice, OP)
 
 	// Verify
 	expected := -1.0

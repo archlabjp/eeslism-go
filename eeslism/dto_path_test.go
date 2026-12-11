@@ -1050,9 +1050,9 @@ func TestStrkey_MatchesCVersion(t *testing.T) {
 	}
 
 	for _, c := range cases {
-		got, nk := strkey(c.s)
-		if nk != len(c.want) {
-			t.Errorf("strkey(%q) の要素数 = %d, want %d (got=%q)", c.s, nk, len(c.want), got)
+		got := strkey(c.s)
+		if len(got) != len(c.want) {
+			t.Errorf("strkey(%q) の要素数 = %d, want %d (got=%q)", c.s, len(got), len(c.want), got)
 			continue
 		}
 		if diff := cmp.Diff(c.want, got); diff != "" {
@@ -1060,7 +1060,7 @@ func TestStrkey_MatchesCVersion(t *testing.T) {
 		}
 	}
 
-	if key, nk := strkey(""); nk != 0 || key != nil {
-		t.Errorf("strkey(\"\") = %q, %d, want nil, 0", key, nk)
+	if key := strkey(""); key != nil {
+		t.Errorf("strkey(\"\") = %q, want nil", key)
 	}
 }

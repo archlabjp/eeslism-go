@@ -56,8 +56,8 @@ CG（コンピュータグラフィックス）ソフトウェアで可視化す
 モデルの検証、日影・日射量分布の分析、
 および設計検討のための重要な可視化機能を提供します。
 */
-func HOUSING_PLACE(lpn, mpn int, lp, mp []*P_MENN, RET string) {
-
+func HOUSING_PLACE(lp, mp []*P_MENN, RET string) {
+	lpn, mpn := len(lp), len(mp)
 	mlpn := lpn + mpn
 
 	// LPの位置データ用ファイル fp1

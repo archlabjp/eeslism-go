@@ -583,16 +583,14 @@ func TestParseObs_AllShapesAllKeys(t *testing.T) {
 }
 
 func TestBuildObs_TextAndHandBuiltAgree(t *testing.T) {
-	var nText int
 	var fromText []*OBS
-	buildObs(parseObs(newShadowSection(obsSampleText)), &nText, &fromText)
+	buildObs(parseObs(newShadowSection(obsSampleText)), &fromText)
 
-	var nHand int
 	var byHand []*OBS
-	buildObs(obsSampleInput(), &nHand, &byHand)
+	buildObs(obsSampleInput(), &byHand)
 
-	if nText != nHand {
-		t.Errorf("obsn: text=%d hand=%d", nText, nHand)
+	if len(fromText) != len(byHand) {
+		t.Errorf("len(obs): text=%d hand=%d", len(fromText), len(byHand))
 	}
 	if diff := cmp.Diff(byHand, fromText, cmp.AllowUnexported(OBS{})); diff != "" {
 		t.Errorf("OBS mismatch (-hand +text):\n%s", diff)
@@ -600,12 +598,11 @@ func TestBuildObs_TextAndHandBuiltAgree(t *testing.T) {
 }
 
 func TestBuildObs_Geometry(t *testing.T) {
-	var n int
 	var obs []*OBS
-	buildObs(obsSampleInput(), &n, &obs)
+	buildObs(obsSampleInput(), &obs)
 
-	if n != 4 || len(obs) != 4 {
-		t.Fatalf("count: obsn=%d len=%d", n, len(obs))
+	if len(obs) != 4 {
+		t.Fatalf("count: len=%d", len(obs))
 	}
 
 	// rect: -WH は W,H。D は 0 のまま。-ref は ref[0]
@@ -642,12 +639,11 @@ func TestBuildObs_Geometry(t *testing.T) {
 }
 
 func TestBuildObs_Defaults(t *testing.T) {
-	var n int
 	var obs []*OBS
 	buildObs(&ObsInput{Obstacles: []ObsDef{
 		{Shape: ObsShapeRect, Name: "r"},
 		{Shape: ObsShapeCube, Name: "c"},
-	}}, &n, &obs)
+	}}, &obs)
 
 	for _, o := range obs {
 		if o.rgb != [3]float64{0.7, 0.7, 0.7} {

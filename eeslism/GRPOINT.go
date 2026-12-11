@@ -57,10 +57,10 @@ GRGPOINT (Ground Representative Point Calculation)
 熱負荷計算、エネルギー消費量予測、
 および省エネルギー対策の検討を行うための重要な役割を果たします。
 */
-func GRGPOINT(mp []*P_MENN, mpn int) {
+func GRGPOINT(mp []*P_MENN) {
 	const M_rad = math.Pi / 180.0
 
-	for i := 0; i < mpn; i++ {
+	for i := range mp {
 		// Calculate the center of gravity of the polygon.
 		mp[i].G = GDATA(mp[i])
 

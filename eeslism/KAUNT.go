@@ -42,11 +42,11 @@ minval (Minimum Value and Index Finding)
 この関数は、建物の日射環境を正確にモデル化し、
 日影計算の効率と精度を向上させるための重要な役割を果たします。
 */
-func minval(span []float64, u int, min *int, val *float64) {
+func minval(span []float64, min *int, val *float64) {
 	*val = 10000.0
 	*min = -1
 
-	for i := 0; i < u; i++ {
+	for i := range span {
 		if span[i] > 0.0 && *val >= span[i] {
 			*val = span[i]
 			*min = i
@@ -89,7 +89,6 @@ KAUNT (Count of Points Hitting Obstacles)
 昼光利用の最適化、および日影計算を行うための重要な役割を果たします。
 */
 func KAUNT(
-	mlpn int,
 	ls float64,
 	ms float64,
 	ns float64,
@@ -110,6 +109,7 @@ func KAUNT(
 	startday int,
 	wlflg int,
 ) {
+	mlpn := len(mlp)
 	var rp, h int
 	var l int
 	var sdsum float64

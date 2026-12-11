@@ -87,7 +87,7 @@ func TestDAINYUU_SMO2(t *testing.T) {
 	}
 
 	// Execute (dcnt == 1)
-	DAINYUU_SMO2(1, 2, op, mp, Sdstr, 1, 10)
+	DAINYUU_SMO2(op, mp, Sdstr, 1, 10)
 
 	// Verify (dcnt == 1)
 	if mp[0].sum != 10.0 || Sdstr[0].sdsum[10] != 10.0 {
@@ -100,7 +100,7 @@ func TestDAINYUU_SMO2(t *testing.T) {
 	// Execute (dcnt != 1)
 	Sdstr[0].sdsum[12] = 20.0
 	Sdstr[1].sdsum[12] = 15.0
-	DAINYUU_SMO2(1, 2, op, mp, Sdstr, 0, 12)
+	DAINYUU_SMO2(op, mp, Sdstr, 0, 12)
 
 	// Verify (dcnt != 1)
 	if mp[0].sum != 20.0 {

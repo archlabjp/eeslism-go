@@ -46,11 +46,11 @@ roomvptr (Room Variable Pointer Setting)
 この関数は、室の熱的挙動を詳細に分析し、
 快適性向上や省エネルギー対策の効果評価を行うための重要な役割を果たします。
 */
-func roomvptr(Nk int, key []string, Room *ROOM) (VPTR, error) {
+func roomvptr(key []string, Room *ROOM) (VPTR, error) {
 	var vptr VPTR
 	vptr.V = nil
 
-	if Nk == 2 {
+	if len(key) == 2 {
 		switch string(key[1]) {
 		case "Tr":
 			vptr.V = &Room.Tr
@@ -74,7 +74,7 @@ func roomvptr(Nk int, key []string, Room *ROOM) (VPTR, error) {
 			vptr.V = &Room.hr
 			vptr.Type = VAL_CTYPE
 		}
-	} else if Nk == 3 {
+	} else if len(key) == 3 {
 		for i := 0; i < Room.N; i++ {
 			Sd := Room.rsrf[i]
 			if string(key[1]) == Sd.Name {

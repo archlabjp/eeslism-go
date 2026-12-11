@@ -92,10 +92,6 @@ func Entry(InFile string, efl_path string) error {
 
 	/*---------------higuchi add-------------------start*/
 
-	var obsn int = 0      // OBSの総数
-	var lpn int = 0       // LP(被受照面)の総数
-	var opn int = 0       // OP(受照面)の総数
-	var mpn int = 0       // MP(受照面)の総数　(OP+OPW)
 	var monten int = 1000 // モンテカルロ法の際の射出数
 
 	var DE float64 = 100.0 // 壁面の分割による微小四角形の辺の長さ
@@ -217,7 +213,7 @@ func Entry(InFile string, efl_path string) error {
 		&Ctlst,
 		&Wd,
 		&Daytm, key,
-		&obsn, &BDP, &obs, &tree, &shadtb, &poly, &monten, &gpn, &DE, &Noplpmp)
+		&BDP, &obs, &tree, &shadtb, &poly, &monten, &gpn, &DE, &Noplpmp)
 
 	// 最大収束回数のセット
 	LOOP_MAX := Simc.MaxIterate
@@ -266,9 +262,6 @@ func Entry(InFile string, efl_path string) error {
 		lp = LP_COORDNT(poly, tree, obs, BDP)
 		op = OP_COORDNT(BDP, poly)
 
-		lpn = len(lp)
-		opn = len(op)
-
 		// LPの構造体に日毎の日射遮蔽率を代入
 		for _, _lp := range lp {
 			for _, _shadtb := range shadtb {
@@ -285,72 +278,63 @@ func Entry(InFile string, efl_path string) error {
 			}
 		}
 
-		//---- mpの総数をカウント mpは、OP面+OPW面 ---------------
-		// OP面 = 授照面、OPW面 = 受照窓面
-		mpn = 0
-		for i := 0; i < opn; i++ {
-			mpn += 1
-			for j := 0; j < op[i].wd; j++ {
-				mpn += 1
-			}
-		}
-
 		//---窓壁のカウンター変数の初期化---
-		wap = make([]float64, opn)
-		wip = make([][]float64, opn)
-		for i := 0; i < opn; i++ {
+		wap = make([]float64, len(op))
+		wip = make([][]float64, len(op))
+		for i := range op {
 			if op[i].wd != 0 {
 				wip[i] = make([]float64, op[i].wd)
 			}
 		}
 
+		// //---領域の確保 mp---
+		// mp = make([]*P_MENN, Noplpmp.Nmp)
+		// P_MENNinit(mp)
+
+		//----OP,OPWの構造体をMPへ代入する----
+		// mp は OP面+OPW面(OP面 = 授照面、OPW面 = 受照窓面)
+		mp = DAINYUU_MP(op)
+
 		//---領域の確保   gp 地面の座標(X,Y,Z)---
-		gp = make([][]XYZ, mpn)
-		for i := 0; i < mpn; i++ {
+		gp = make([][]XYZ, len(mp))
+		for i := range mp {
 			gp[i] = make([]XYZ, gpn+1)
 		}
 
-		// //---領域の確保 mp---
-		// mp = make([]*P_MENN, Noplpmp.Nmp)
-		// P_MENNinit(mp, mpn)
-
-		//----OP,OPWの構造体をMPへ代入する----
-		mp = DAINYUU_MP(op)
-
-		for i := 0; i < mpn; i++ {
+		for i := range mp {
 			fmt.Fprintf(fp1, "%s\n", mp[i].opname)
 		}
 
 		//---ベクトルの向きを判別する変数の初期化---
 		//---opから見たopの位置---
-		uop = make([]*bekt, opn)
+		uop = make([]*bekt, len(op))
 		for i := range op {
 			uop[i] = Newbekt(op)
 		}
 
 		//---opから見たlpの位置---
-		ulp = make([]*bekt, opn)
+		ulp = make([]*bekt, len(op))
 		for i := range op {
 			ulp[i] = Newbekt(lp)
 		}
 
 		//---lpから見たlpの位置---
-		ullp = make([]*bekt, lpn)
+		ullp = make([]*bekt, len(lp))
 		for i := range lp {
 			ullp[i] = Newbekt(lp)
 		}
 
 		//---lpから見たmpの位置---
-		ulmp = make([]*bekt, lpn)
+		ulmp = make([]*bekt, len(lp))
 		for i := range lp {
 			ulmp[i] = Newbekt(mp)
 		}
 
 		//------CG確認用データ作成-------
-		HOUSING_PLACE(lpn, mpn, lp, mp, RET15)
+		HOUSING_PLACE(lp, mp, RET15)
 
 		//----前面地面代表点および壁面の中心点Gを求める--------
-		GRGPOINT(mp, mpn)
+		GRGPOINT(mp)
 		for _, _lp := range lp {
 			_lp.G = GDATA(_lp)
 		}
@@ -373,27 +357,27 @@ func Entry(InFile string, efl_path string) error {
 		}
 
 		// 前面地面の反射率を取得
-		for i := 0; i < mpn; i++ {
+		for i := range mp {
 			mp[i].refg = Exsf.Exs[mp[i].exs].Rg
 			//fmt.Printf("mp[%d].refg=%f\n", i, mp[i].refg)
 		}
 
 		//---面の裏か表かの判断をするためのベクトル値の算出--
-		URA(opn, opn, op, uop, op)  //--opから見たopの位置--
-		URA(lpn, lpn, lp, ullp, lp) //--lpから見たlpの位置--
-		URA(lpn, mpn, mp, ulmp, lp) //--lpから見たmpの位置--
-		URA(opn, lpn, lp, ulp, op)  //--opから見たlpの位置--
+		URA(op, uop, op)  //--opから見たopの位置--
+		URA(lp, ullp, lp) //--lpから見たlpの位置--
+		URA(mp, ulmp, lp) //--lpから見たmpの位置--
+		URA(lp, ulp, op)  //--opから見たlpの位置--
 
 		// if test {
 		// 	/*---op,lp座標の確認-------*/
-		// 	ZPRINT(lp, op, lpn, opn, RET13)
-		// 	ZPRINT(mp, op, mpn, opn, RET6)
-		// 	mp_printf(mpn, mp, RET7)
-		// 	lp_printf(lpn, lp, RET8)
-		// 	e_printf(lpn, lp, RET9)
-		// 	e_printf(mpn, mp, RET10)
-		// 	errbekt_printf(lpn, lpn, ullp, RET11)
-		// 	errbekt_printf(lpn, mpn, ulmp, RET12)
+		// 	ZPRINT(lp, op, RET13)
+		// 	ZPRINT(mp, op, RET6)
+		// 	mp_printf(mp, RET7)
+		// 	lp_printf(lp, RET8)
+		// 	e_printf(lp, RET9)
+		// 	e_printf(mp, RET10)
+		// 	errbekt_printf(len(lp), ullp, RET11)
+		// 	errbekt_printf(len(mp), ulmp, RET12)
 		// }
 
 		fmt.Fprintf(fp2, "M\nD\nmt\nname\ngl_shadow\nIsky\nIg\nIb\nIdf\nIdre\n")
@@ -503,8 +487,8 @@ func Entry(InFile string, efl_path string) error {
 	mtb := (24 * 60) / dminute
 	//mtb = 12;
 	// 110413 higuchi add  影面積をストアして、影計算を10日おきにする
-	Sdstr := make([]*SHADSTR, mpn)
-	for i := 0; i < mpn; i++ {
+	Sdstr := make([]*SHADSTR, len(mp))
+	for i := range Sdstr {
 		Sdstr[i] = new(SHADSTR)
 		Sdstr[i].sdsum = make([]float64, mtb)
 		for jj := 0; jj < mtb; jj++ {
@@ -517,7 +501,7 @@ func Entry(InFile string, efl_path string) error {
 	for nday := Simc.Daystartx; nday <= Simc.Dayend; nday++ {
 		if dcnt == Datintvl {
 			dcnt = 0
-			MATINIT_sdstr(mpn, mtb, Sdstr)
+			MATINIT_sdstr(Sdstr)
 		}
 		dcnt++
 
@@ -609,21 +593,21 @@ func Entry(InFile string, efl_path string) error {
 				if len(BDP) != 0 && monten > 0 {
 					if nday == Simc.Daystartx {
 						fmt.Printf("form_factor calcuration start\n")
-						GR_MONTE_CARLO(Simc, mp, mpn, lp, lpn, monten, day)
-						MONTE_CARLO(Simc, mpn, lpn, monten, mp, lp, gp, gpn, day)
-						ffactor_printf(fp4, mpn, lpn, mp, lp, Daytm.Mon, Daytm.Day)
+						GR_MONTE_CARLO(Simc, mp, lp, monten, day)
+						MONTE_CARLO(Simc, monten, mp, lp, gp, gpn, day)
+						ffactor_printf(fp4, mp, lp, Daytm.Mon, Daytm.Day)
 						fmt.Printf("form_factor calcuration end\n")
 					} else {
-						for i := 0; i < lpn; i++ {
+						for i := range lp {
 							k := day - 1
 							if k == 0 {
 								k = 365
 							}
 							if lp[i].shad[day] != lp[i].shad[k] {
 								fmt.Printf("form_factor calcuration start:shad[%d]=%f,shad[%d]=%f\n", nday, lp[i].shad[day], k, lp[i].shad[k])
-								GR_MONTE_CARLO(Simc, mp, mpn, lp, lpn, monten, day)
-								MONTE_CARLO(Simc, mpn, lpn, monten, mp, lp, gp, gpn, day)
-								ffactor_printf(fp4, mpn, lpn, mp, lp, Daytm.Mon, Daytm.Day)
+								GR_MONTE_CARLO(Simc, mp, lp, monten, day)
+								MONTE_CARLO(Simc, monten, mp, lp, gp, gpn, day)
+								ffactor_printf(fp4, mp, lp, Daytm.Mon, Daytm.Day)
 								fmt.Printf("form_factor calcuration end\n")
 								break
 							}
@@ -645,9 +629,9 @@ func Entry(InFile string, efl_path string) error {
 			/*==transplantation to eeslism from KAGExSUN by higuchi 070918==start*/
 			if len(BDP) != 0 {
 
-				MATINIT_sum(opn, op)
-				MATINIT_sum(mpn, mp)
-				MATINIT_sum(lpn, lp)
+				MATINIT_sum(op)
+				MATINIT_sum(mp)
+				MATINIT_sum(lp)
 
 				ls := -Wd.Sw
 				ms := -Wd.Ss
@@ -658,7 +642,7 @@ func Entry(InFile string, efl_path string) error {
 					// 110413 higuchi add 下の条件
 					if dcnt == 1 {
 
-						for j := 0; j < opn; j++ {
+						for j := range op {
 
 							wap[j] = 0.0
 							for i := 0; i < op[j].wd; i++ {
@@ -666,7 +650,7 @@ func Entry(InFile string, efl_path string) error {
 							}
 							CINC(op[j], ls, ms, ns, &co)
 							if co > 0.0 {
-								SHADOW(j, DE, opn, lpn, ls, ms, ns, uop[j], ulp[j], op[j], op, lp, &wap[j], wip[j], day)
+								SHADOW(j, DE, ls, ms, ns, uop[j], ulp[j], op[j], op, lp, &wap[j], wip[j], day)
 							} else {
 								op[j].sum = 1.0
 								for i := 0; i < op[j].wd; i++ {
@@ -675,21 +659,21 @@ func Entry(InFile string, efl_path string) error {
 							}
 						}
 						//fmt.Printf("dcnt1=%d\n",dcnt) ;
-						DAINYUU_SMO2(opn, mpn, op, mp, Sdstr, dcnt, mt)
+						DAINYUU_SMO2(op, mp, Sdstr, dcnt, mt)
 
 						// 20170426 higuchi add 条件追加
 						if Simc.Runtime.DayprnNow {
 							// 陰面積の出力
-							shadow_printf(fp1, Daytm.Mon, Daytm.Day, Daytm.Time, mpn, mp)
+							shadow_printf(fp1, Daytm.Mon, Daytm.Day, Daytm.Time, mp)
 						}
 
 					} else {
 						//fmt.Printf("dcnt2=%d\n",dcnt) ;
-						DAINYUU_SMO2(opn, mpn, op, mp, Sdstr, dcnt, mt)
+						DAINYUU_SMO2(op, mp, Sdstr, dcnt, mt)
 						// 20170426 higuchi add 条件追加
 						if Simc.Runtime.DayprnNow {
 							// 陰面積の出力
-							shadow_printf(fp1, Daytm.Mon, Daytm.Day, Daytm.Time, mpn, mp)
+							shadow_printf(fp1, Daytm.Mon, Daytm.Day, Daytm.Time, mp)
 						}
 					}
 
@@ -710,10 +694,10 @@ func Entry(InFile string, efl_path string) error {
 				}
 
 				// 20170426 higuchi add 引数追加 dayprn,monten
-				OPIhor(Simc, fp2, fp3, lpn, mpn, mp, lp, &Wd, ullp, ulmp, gp, day, monten)
+				OPIhor(Simc, fp2, fp3, mp, lp, &Wd, ullp, ulmp, gp, day, monten)
 				for i := range Rmvls.Sd {
 					if Rmvls.Sd[i].Sname != "" {
-						for j := 0; j < mpn; j++ {
+						for j := range mp {
 							if Rmvls.Sd[i].Sname == mp[j].opname {
 								Rmvls.Sd[i].Fsdw = mp[j].sum
 								//fmt.Printf("Sd->Fswd=%f\n", Rmvls.Sd[i].Fsdw)
@@ -1180,8 +1164,8 @@ P_MENNinit (P_MENN Initialization)
 日射熱取得の抑制、冷房負荷の軽減、
 昼光利用の最適化、および日影計算を行うための重要な役割を果たします。
 */
-func P_MENNinit(_pm []*P_MENN, N int) {
-	for i := 0; i < N; i++ {
+func P_MENNinit(_pm []*P_MENN) {
+	for i := range _pm {
 		_pm[i] = NewP_MENN()
 	}
 }
@@ -1224,7 +1208,6 @@ func NewP_MENN() *P_MENN {
 	const pmax = 200
 
 	pm := new(P_MENN)
-	pm.Nopw = 0
 	pm.opname = ""
 	matinit(pm.rgb[:], 3)
 	matinit(pm.faiwall[:], pmax)

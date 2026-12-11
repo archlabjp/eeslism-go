@@ -76,9 +76,9 @@ func ctlvptr(s string, Simc *SIMCONTL, Compnt []*COMPNT, Mpath []*MPATH, Wd *WDA
 //     `a__b` は `a` と `_b` の2つになる(Split は3つ)。
 //
 // どちらも C版に合わせる。
-func strkey(s string) ([]string, int) {
+func strkey(s string) []string {
 	if len(s) == 0 {
-		return nil, 0
+		return nil
 	}
 
 	key := make([]string, 0, 4)
@@ -92,7 +92,7 @@ func strkey(s string) ([]string, int) {
 	}
 	key = append(key, s[start:])
 
-	return key, len(key)
+	return key
 }
 
 /* ----------------------------------------------------------------- */
@@ -104,9 +104,9 @@ func kynameptr(s string, Simc *SIMCONTL, _Compnt []*COMPNT,
 	var vptr VPTR
 	var vpath CTLPATH
 
-	key, nk := strkey(s)
+	key := strkey(s)
 
-	if nk > 0 {
+	if len(key) > 0 {
 		switch key[0] {
 		case "Ta":
 			vptr = VPTR{
@@ -171,7 +171,7 @@ func kynameptr(s string, Simc *SIMCONTL, _Compnt []*COMPNT,
 			}
 
 			if len(Mpath) > 0 {
-				vptr, vpath, err = pathvptr(nk, key, Mpath)
+				vptr, vpath, err = pathvptr(key, Mpath)
 			} else {
 				err = errors.New("Nmpath == 0")
 			}
@@ -188,13 +188,13 @@ func kynameptr(s string, Simc *SIMCONTL, _Compnt []*COMPNT,
 				for i := range _Compnt {
 					Compnt := _Compnt[i]
 					if key[0] == Compnt.Name {
-						vptr, err = compntvptr(nk, key, Compnt)
+						vptr, err = compntvptr(key, Compnt)
 						if err != nil {
 							e := Compnt.Eqptype
 							switch e {
 							case ROOM_TYPE:
 								if SIMUL_BUILDG {
-									vptr, err = roomvptr(nk, key, Compnt.Eqp.(*ROOM))
+									vptr, err = roomvptr(key, Compnt.Eqp.(*ROOM))
 								}
 							case REFACOMP_TYPE:
 								vptr, err = refaswptr(key, Compnt.Eqp.(*REFA))
@@ -241,7 +241,7 @@ func kynameptr(s string, Simc *SIMCONTL, _Compnt []*COMPNT,
 /* ----------------------------------------------------------------- */
 
 // 経路名のポインター
-func pathvptr(nk int, key []string, Mpath []*MPATH) (VPTR, CTLPATH, error) {
+func pathvptr(key []string, Mpath []*MPATH) (VPTR, CTLPATH, error) {
 	var err error
 	var vptr VPTR
 	var vpath CTLPATH
@@ -254,7 +254,7 @@ func pathvptr(nk int, key []string, Mpath []*MPATH) (VPTR, CTLPATH, error) {
 				Mpath: Mp,
 			}
 
-			if nk == 1 || string(key[1]) == "control" {
+			if len(key) == 1 || string(key[1]) == "control" {
 				vptr = VPTR{
 					Type: SW_CTYPE,
 					S:    &Mp.Control,
@@ -278,7 +278,7 @@ func pathvptr(nk int, key []string, Mpath []*MPATH) (VPTR, CTLPATH, error) {
 						Plist: Plist,
 					}
 
-					if nk == 1 || key[1] == "control" {
+					if len(key) == 1 || key[1] == "control" {
 						vptr = VPTR{
 							Type: SW_CTYPE,
 							S:    &Plist.Control,
@@ -314,12 +314,12 @@ func Compntptr(name string, Compnt []*COMPNT) *COMPNT {
 /* ----------------------------------------------------------------- */
 
 // システム要素出口温度、湿度のポインター
-func compntvptr(nk int, key []string, Compnt *COMPNT) (VPTR, error) {
+func compntvptr(key []string, Compnt *COMPNT) (VPTR, error) {
 	var i int
 	var err error
 	var vptr VPTR
 
-	if nk == 1 || key[1] == "control" {
+	if len(key) == 1 || key[1] == "control" {
 		etype := Compnt.Eqptype
 		if etype != VALV_TYPE && etype != TVALV_TYPE {
 			// ボイラなど機器自体の停止ではなく、燃焼の停止とする
@@ -370,9 +370,9 @@ func loadptr(loadcmp *COMPNT, load *ControlSWType, s string, _Compnt []*COMPNT, 
 	var err error
 	var vptr VPTR
 
-	key, nk := strkey(s)
+	key = strkey(s)
 
-	if nk != 0 {
+	if len(key) != 0 {
 		for i := range _Compnt {
 			Compnt := _Compnt[i]
 			if key[0] == Compnt.Name {
@@ -409,7 +409,7 @@ func loadptr(loadcmp *COMPNT, load *ControlSWType, s string, _Compnt []*COMPNT, 
 								Ercalloc(ferr, 1, "roomldptr")
 							}
 
-							key, _ = strkey(s)
+							key = strkey(s)
 
 							R := Room.rmld
 							R.loadt = nil

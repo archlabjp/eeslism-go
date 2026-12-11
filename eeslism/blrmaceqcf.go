@@ -31,13 +31,13 @@ func Rmhtrcf(Simc *SIMCONTL, exs *EXSFS, emrk []bool, rooms []*ROOM, sds []*RMSR
 
 			// 放射熱交換係数の計算
 			if Simc.Runtime.RmhtrcfState.count == 0 || emrk[0] {
-				radex(Simc, n, sds, room.F, room.Wradx)
+				radex(Simc, sds, room.F, room.Wradx)
 			}
 
 			// 放射熱伝達率の入れ替え
-			Radcf0(Simc, room.Tsav, &room.alrbold, n, sds, room.Wradx, room.alr)
+			Radcf0(Simc, room.Tsav, &room.alrbold, sds, room.Wradx, room.alr)
 
-			Htrcf(Simc, room.alc, exs.Alosch, exs.Alotype, exs.Exs, room.Tr, n, room.alr, sds, &room.mrk, wd)
+			Htrcf(Simc, room.alc, exs.Alosch, exs.Alotype, exs.Exs, room.Tr, room.alr, sds, &room.mrk, wd)
 		}
 
 		Simc.Runtime.RmhtrcfState.count++
@@ -63,9 +63,9 @@ func Rmrdshfc(_Room []*ROOM, Sd []*RMSRF) {
 	for i := range _Room {
 		Room := _Room[i]
 		brs := Room.Brs
-		sd := Sd[brs:]
+		sd := Sd[brs : brs+Room.N]
 
-		Radshfc(Room.N, Room.FArea, Room.Area, sd, Room.tfsol, Room.eqcv, Room.Name, Room.fsolm)
+		Radshfc(Room.FArea, Room.Area, sd, Room.tfsol, Room.eqcv, Room.Name, Room.fsolm)
 	}
 }
 
@@ -414,7 +414,7 @@ func Rmsurft(rooms []*ROOM, sd []*RMSRF) {
 		// 室内表面温度の計算
 		RMsrt(room)
 
-		room.Tsav = RTsav(n, sdr)                // 平均表面温度 Ts,av
+		room.Tsav = RTsav(sdr[:n])               // 平均表面温度 Ts,av
 		room.Tot = r*room.Tr + (1.0-r)*room.Tsav // 作用温度 Tot
 	}
 }
@@ -441,12 +441,12 @@ func Rmsurftd(_Room []*ROOM, Sd []*RMSRF) {
 
 		N := Room.N
 		brs := Room.Brs
-		sd := Sd[brs:]
+		sd := Sd[brs : brs+N]
 
 		// 室内表面温度の計算
 		RMsrt(Room)
 
-		Room.Tsav = RTsav(N, sd)
+		Room.Tsav = RTsav(sd)
 		Room.Tot = r*Room.Tr + (1.0-r)*Room.Tsav
 	}
 }

@@ -300,7 +300,7 @@ func TestRTsav(t *testing.T) {
 	}
 
 	// Execute
-	avgTemp := RTsav(3, surfaces)
+	avgTemp := RTsav(surfaces)
 
 	// Calculate expected average
 	expectedAvg := (20.0*10.0 + 22.0*15.0 + 18.0*5.0) / (10.0 + 15.0 + 5.0)
@@ -316,7 +316,7 @@ func TestRTsav_SingleSurface(t *testing.T) {
 		{rmsrfState: rmsrfState{Ts: 25.0}, rmsrfInput: rmsrfInput{A: 20.0}},
 	}
 
-	avgTemp := RTsav(1, surfaces)
+	avgTemp := RTsav(surfaces)
 
 	if avgTemp != 25.0 {
 		t.Errorf("RTsav() with single surface = %f, want 25.0", avgTemp)
@@ -325,7 +325,7 @@ func TestRTsav_SingleSurface(t *testing.T) {
 
 func TestRTsav_EmptySurfaces(t *testing.T) {
 	// Test with empty surfaces (should return 0 or handle gracefully)
-	avgTemp := RTsav(0, []*RMSRF{})
+	avgTemp := RTsav([]*RMSRF{})
 	
 	// The function should handle empty surfaces gracefully
 	// (exact behavior depends on implementation)

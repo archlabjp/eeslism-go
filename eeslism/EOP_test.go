@@ -15,7 +15,7 @@ func TestEOP(t *testing.T) {
 	}
 
 	// Execute
-	EOP(len(p), p)
+	EOP(p)
 
 	// Verify
 	// Case 1

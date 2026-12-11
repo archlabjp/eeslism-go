@@ -25,9 +25,9 @@ package eeslism
 
 import "math"
 
-func EOP(u int, p []*P_MENN) {
+func EOP(p []*P_MENN) {
 	const M_rad = math.Pi / 180
-	for j := 0; j < u; j++ {
+	for j := range p {
 		p[j].e.Z = math.Cos(p[j].wb * M_rad)
 		p[j].e.Y = -math.Sin(p[j].wb*M_rad) * math.Cos(p[j].wa*M_rad)
 		p[j].e.X = -math.Sin(p[j].wb*M_rad) * math.Sin(p[j].wa*M_rad)

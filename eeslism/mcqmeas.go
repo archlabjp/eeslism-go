@@ -131,12 +131,6 @@ func Qmeasene(Qmeas []*QMEAS, ferr *os.File) {
 
 func Qmeasprint(fo io.Writer, id int, Qmeas []*QMEAS) {
 	for _, qmeas := range Qmeas {
-		// QMEASはEloutsを持たないので、PlistGからControlを取得
-		var control ControlSWType = OFF_SW
-		if qmeas.PlistG != nil {
-			control = qmeas.PlistG.Control
-		}
-
 		switch id {
 		case 0:
 			if len(Qmeas) > 0 {
@@ -159,14 +153,15 @@ func Qmeasprint(fo io.Writer, id int, Qmeas []*QMEAS) {
 				fmt.Fprintf(fo, "%s_Qt q f\n", qmeas.Name)
 			}
 		default:
+			el := qmeas.el
 			if qmeas.Plistxc != nil && qmeas.Plistxh != nil {
 				fmt.Fprintf(fo, "%c %6.4g %4.1f %4.1f %.3f %.3f ",
-					control, *qmeas.G, *qmeas.Th, *qmeas.Tc, *qmeas.Xh, *qmeas.Xc)
+					el.Control, *qmeas.G, *qmeas.Th, *qmeas.Tc, *qmeas.Xh, *qmeas.Xc)
 				fmt.Fprintf(fo, "%.0f %.0f %.0f\n",
 					qmeas.Qs, qmeas.Ql, qmeas.Qt)
 			} else {
 				fmt.Fprintf(fo, "%c %6.4g %4.1f %4.1f ",
-					control, *qmeas.G, *qmeas.Th, *qmeas.Tc)
+					el.Control, *qmeas.G, *qmeas.Th, *qmeas.Tc)
 				fmt.Fprintf(fo, "%.0f\n", qmeas.Qt)
 			}
 		}

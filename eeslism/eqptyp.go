@@ -3,6 +3,7 @@ package eeslism
 type QMEAS struct {
 	Name     string
 	Cmp      *COMPNT
+	el       *ELOUT // C版 Qmeas->cmp->elouts。QMEASはELOUTを持たないため、次に割り付けられた機器の先頭ELOUTを指す（Elmallocで設定）
 	Th       *float64
 	Tc       *float64
 	G        *float64

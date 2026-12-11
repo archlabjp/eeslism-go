@@ -41,6 +41,12 @@ func Elmalloc(
 	var name string
 
 	var Nvalv, NQmeas, NOMvav int
+	// QMEAS と、C版でその Compnt->elouts が指す *Elo 上の位置
+	type qmeasEloRef struct {
+		qmeas *QMEAS
+		idx   int
+	}
+	var qmeasElo []qmeasEloRef
 	idTe := "EO"
 	idTo := "OE"
 	var idxe, idxo []ELIOType
@@ -705,8 +711,10 @@ func Elmalloc(
 
 			NOMvav++
 		} else if c == QMEAS_TYPE {
-			// QMEASは測定機器なので、入出力要素を持たない
-			// C言語版ではNout/Ninはデフォルト0だが、Go版のNewCOMPNT()は3に設定するため明示的に0にする
+			// QMEASは測定機器なので、入出力要素を持たない。
+			// C版では Nout/Nin は既定値3のまま残り、ELOUTを割り付けないのに cmp->elouts を
+			// Nout 個ぶん走査するループ（Contlschdlr の初期化など）が次の割り付け位置を触る。
+			// Go版では要素を持たないことを明示して0にし、印字で参照する要素だけ qmeas.el で再現する。
 			Compnt.Nout = 0
 			Compnt.Nin = 0
 
@@ -714,6 +722,11 @@ func Elmalloc(
 			Compnt.Eqp = Qmeas
 			Qmeas.Name = name
 			Qmeas.Cmp = Compnt
+
+			// C版では全機器（PV以外）について Compnt->elouts = Elout（現在の割り付け位置）とするが、
+			// QMEASはELOUTを消費しないため、Compnt->elouts は次に割り付けられる機器の先頭ELOUTを指す。
+			// Qmeasprint はこれを制御状態として印字するので、ループ後に同じ要素を参照させる。
+			qmeasElo = append(qmeasElo, qmeasEloRef{Qmeas, len(*Elo)})
 
 			NQmeas++
 		} else if c == THEX_TYPE {
@@ -781,6 +794,16 @@ func Elmalloc(
 		for i = 0; i < Compnt.Nout; i++ {
 			elop := Compnt.Elouts[i]
 			elop.Coeffin = make([]float64, len(elop.Elins))
+		}
+	}
+
+	// QMEAS の Compnt->elouts 相当を解決する。割り付け済みELOUTの末尾を越える場合、
+	// C版では Eloutinit で初期化されただけの未使用領域を指す（control=' '）。
+	for _, r := range qmeasElo {
+		if r.idx < len(*Elo) {
+			r.qmeas.el = (*Elo)[r.idx]
+		} else {
+			r.qmeas.el = NewElout()
 		}
 	}
 

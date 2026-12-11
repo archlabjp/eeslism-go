@@ -43,6 +43,14 @@ func Contlschdlr(Simc *SIMCONTL, _Contl []*CONTL, Mpath []*MPATH, _Compnt []*COM
 			Eo.Sysld = false
 			Eo.Control = OFF_SW
 		}
+
+		// C版ではQMEASの Nout は既定値3のままで、cmp->elouts は次に割り付けられる位置を指す。
+		// このため上のループで（Qmeasprint が制御状態として印字する）その要素も停止に初期化される。
+		// Go版ではQMEASの Nout=0 としているので、印字に使う要素だけ同じ初期化を行う。
+		if q, ok := Compnt.Eqp.(*QMEAS); ok && q.el != nil {
+			q.el.Sysld = false
+			q.el.Control = OFF_SW
+		}
 	}
 
 	// CONTLの制御情報を反映

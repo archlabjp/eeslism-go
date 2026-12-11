@@ -6,8 +6,8 @@ simcon.go (Simulation Control Data Structures)
 および気象データや入力ファイルに関する情報などを管理するために用いられます。
 
 建築環境工学的な観点:
-- **シミュレーションの基本設定 (SIMCONTL)**:
-  `SIMCONTL`構造体は、シミュレーションの全体的な設定を格納します。
+  - **シミュレーションの基本設定 (SIMCONTL)**:
+    `SIMCONTL`構造体は、シミュレーションの全体的な設定を格納します。
   - `File`, `Title`: 入力ファイル名とシミュレーションのタイトル。
   - `Wfname`, `Wdtype`: 気象データファイル名とその種別。
   - `Ofname`: 出力ファイル名。
@@ -19,17 +19,17 @@ simcon.go (Simulation Control Data Structures)
   - `Dayprn`: データ出力日。特定の日のみ詳細な結果を出力する際に用いられます。
   - `Loc`: 地域データ（緯度、経度など）。
   - `Wdpt`: 気象データ。
-- **出力設定の制御 (PrintType, FLOUT)**:
-  `PrintType`は、出力するデータの種類を識別するための定数です。
-  `FLOUT`構造体は、各出力ファイルの設定情報（ファイル名、ファイルポインター、出力タイプ）を格納します。
-  これにより、ユーザーは必要な情報を効率的に取得し、
-  分析や検証を容易にします。
-- **時間管理 (DAYTM)**:
-  `DAYTM`構造体は、通日、年、月、日、時刻などの時間情報を格納します。
-  これにより、シミュレーション結果を時間軸に沿って分析できます。
-- **外部ファイルとの連携 (VCFILE)**:
-  `VCFILE`構造体は、境界条件や負荷入力用ファイルに関する情報を格納します。
-  これにより、外部ファイルから動的にデータを読み込むことが可能になります。
+  - **出力設定の制御 (PrintType, FLOUT)**:
+    `PrintType`は、出力するデータの種類を識別するための定数です。
+    `FLOUT`構造体は、各出力ファイルの設定情報（ファイル名、ファイルポインター、出力タイプ）を格納します。
+    これにより、ユーザーは必要な情報を効率的に取得し、
+    分析や検証を容易にします。
+  - **時間管理 (DAYTM)**:
+    `DAYTM`構造体は、通日、年、月、日、時刻などの時間情報を格納します。
+    これにより、シミュレーション結果を時間軸に沿って分析できます。
+  - **外部ファイルとの連携 (VCFILE)**:
+    `VCFILE`構造体は、境界条件や負荷入力用ファイルに関する情報を格納します。
+    これにより、外部ファイルから動的にデータを読み込むことが可能になります。
 
 このファイルは、建物のエネルギーシミュレーションの実行を制御し、
 シミュレーションの正確性、効率性、および出力内容を決定するための重要な役割を果たします。
@@ -121,6 +121,21 @@ type SIMCONTL struct {
 	Sttmm      int           // 計算開始時刻 (GDAT.RUN.Stime)
 	MaxIterate int           // 最大収束回数 (GDAT.RUN.MaxIterate)
 
+	Fbmlist  string  // 部材リスト出力対象(旧グローバル変数Fbmlist)
+	SETprint bool    // SET*出力フラグ(旧グローバル変数SETprint、死コード常にfalse)
+	CffKWh   float64 // J→kWh変換係数(旧グローバル変数CffKWh)
+	Debug    bool    // デバッグモード(旧グローバル変数Debug)
+
+	// Runtime は実行中に変化する状態(C 版の関数内 static 変数・旧パッケージ変数)。
+	// パース・初期化後に不変な上記の設定とは区別する。NewSIMCONTL が newSimRuntime() で初期化する。
+	Runtime simRuntimeT
+}
+
+// simRuntimeT はシミュレーション実行中に変化する状態をまとめたもの。
+// いずれも C 版では関数内 static 変数またはグローバル変数であり、
+// Go 版では再入可能化(同一プロセスで複数回・並行に Entry を呼べるようにする)のため
+// SIMCONTL 1 個ごとに持たせている。初期値は newSimRuntime() を参照。
+type simRuntimeT struct {
 	RoomdayState   roomdayStateT   // Roomday の日集計状態（旧パッケージ変数から移設）
 	HelmdyState    helmdyStateT    // Helmdy の日集計状態
 	CompodayState  compodayStateT  // Compoday の日集計状態
@@ -161,11 +176,14 @@ type SIMCONTL struct {
 	GtsupwState     gtsupwStateT     // gtsupw の状態
 	LocState        locStateT        // 緯度経度キャッシュ(旧locState)
 	CRand           *glibcRand       // glibc互換乱数生成器(旧cRand)
-	Fbmlist         string           // 部材リスト出力対象(旧グローバル変数Fbmlist)
-	SETprint        bool             // SET*出力フラグ(旧グローバル変数SETprint、死コード常にfalse)
-	CffKWh          float64          // J→kWh変換係数(旧グローバル変数CffKWh)
-	Debug           bool             // デバッグモード(旧グローバル変数Debug)
 	DayprnNow       bool             // 当日が詳細出力日か(旧グローバル変数Dayprn、Simc.Dayprn[day]!=0のキャッシュ)
+
+	// 日集計・気象データ読み込みの状態(旧パッケージ変数、resetPrintStates でリセットしていたもの)
+	WdtsumState    wdtsumStateT    // Wdtsum の日・月集計状態
+	QrmsumState    qrmsumStateT    // Qrmsum の日集計状態
+	WdtprintState  wdtprintStateT  // Wdtprint の出力状態
+	WeatherdtState weatherdtStateT // Weatherdt の気象データ日次キャッシュ
+	HspwdreadState hspwdreadStateT // hspwdread のレコード位置(Fwdata/Fwdata2 で共有、C 版と同じ)
 }
 
 // 出力ファイルの設定情報

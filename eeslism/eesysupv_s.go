@@ -25,7 +25,7 @@ func Sysupv(Simc *SIMCONTL, Mpath []*MPATH, Rmvls *RMVLS) {
 				fmt.Printf("\n<<Sysupv>  i=%d  iMAX=%d\n", i, len(mpath.Plist))
 				fmt.Printf("OFF_SW=%c  Plist->control=%c\n", OFF_SW, plist.Control)
 			}
-			if Simc.DayprnNow && Ferr != nil {
+			if Simc.Runtime.DayprnNow && Ferr != nil {
 				fmt.Fprintf(Ferr, "\n<<Sysupv>  i=%d  iMAX=%d\n", i, len(mpath.Plist))
 				fmt.Fprintf(Ferr, "OFF_SW=%c  Plist->control=%c\n", OFF_SW, plist.Control)
 			}
@@ -58,7 +58,7 @@ func Sysupv(Simc *SIMCONTL, Mpath []*MPATH, Rmvls *RMVLS) {
 							fmt.Printf("<< Sysupv >> Pelm->out->control=%c\n", pelm.Out.Control)
 						}
 					}
-					if Simc.DayprnNow && Ferr != nil {
+					if Simc.Runtime.DayprnNow && Ferr != nil {
 						fmt.Fprintf(Ferr, "\n<< sysupv >> pelm=%d %s  MAX=%d\n", j, pelm.Cmp.Name, len(plist.Pelm))
 						if pelm.Out != nil {
 							fmt.Fprintf(Ferr, "<< Sysupv >> Pelm->out->control=%c\n", pelm.Out.Control)
@@ -77,7 +77,7 @@ func Sysupv(Simc *SIMCONTL, Mpath []*MPATH, Rmvls *RMVLS) {
 						if Simc.Debug {
 							fmt.Printf("<<<<<< Pelm->out->control=%c FLWIN_SW=%c\n", pelm.Out.Control, FLWIN_SW)
 						}
-						if Simc.DayprnNow && Ferr != nil {
+						if Simc.Runtime.DayprnNow && Ferr != nil {
 							fmt.Fprintf(Ferr, "<<<<<< Pelm->out->control=%c FLWIN_SW=%c\n", pelm.Out.Control, FLWIN_SW)
 						}
 						if pelm.Out.Control == FLWIN_SW {
@@ -87,7 +87,7 @@ func Sysupv(Simc *SIMCONTL, Mpath []*MPATH, Rmvls *RMVLS) {
 								fmt.Printf("up->cmp->name=%s\n", up.Cmp.Name)
 							}
 
-							if Simc.DayprnNow && Ferr != nil {
+							if Simc.Runtime.DayprnNow && Ferr != nil {
 								fmt.Fprintf(Ferr, "up->cmp->name=%s\n", up.Cmp.Name)
 							}
 

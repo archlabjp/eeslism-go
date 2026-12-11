@@ -30,7 +30,7 @@ type pmvprintStateT struct {
 
 func Pmvprint(Simc *SIMCONTL, fpout io.Writer, title string, Room []*ROOM, Mon, Day int, time float64) {
 	var Nr int
-	if Simc.PmvprintState.count == 0 && Room != nil {
+	if Simc.Runtime.PmvprintState.count == 0 && Room != nil {
 		for i := range Room {
 			Rm := Room[i]
 			if Rm.Metsch != nil {
@@ -50,7 +50,7 @@ func Pmvprint(Simc *SIMCONTL, fpout io.Writer, title string, Room []*ROOM, Mon, 
 
 		fmt.Fprintf(fpout, "\n")
 
-		Simc.PmvprintState.count = 1
+		Simc.Runtime.PmvprintState.count = 1
 	}
 
 	fmt.Fprintf(fpout, "%02d %02d %5.2f ", Mon, Day, time)
@@ -74,7 +74,7 @@ type rmevprintStateT struct {
 }
 
 func Rmevprint(Simc *SIMCONTL, fpout io.Writer, title string, Room []*ROOM, Mon, Day int, time float64) {
-	if Simc.RmevprintState.count == 0 {
+	if Simc.Runtime.RmevprintState.count == 0 {
 		fmt.Fprintf(fpout, "%s ;\n", title)
 		fmt.Fprintf(fpout, "%d室\t\t\t", len(Room))
 
@@ -84,7 +84,7 @@ func Rmevprint(Simc *SIMCONTL, fpout io.Writer, title string, Room []*ROOM, Mon,
 		}
 		fmt.Fprintf(fpout, "\n")
 
-		Simc.RmevprintState.count = 1
+		Simc.Runtime.RmevprintState.count = 1
 	}
 	/*======================================= */
 	fmt.Fprintf(fpout, "%d\t%d\t%.2f\t", Mon, Day, time)

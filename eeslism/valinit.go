@@ -67,53 +67,71 @@ func NewSIMCONTL() *SIMCONTL {
 		S.Dayprn[i] = 0
 	}
 
-	S.RoomdayState = roomdayStateT{oldday: INAN, oldMon: INAN}
-	S.HelmdyState = helmdyStateT{oldday: -1}
-	S.CompodayState = compodayStateT{OldDay: 0, OldMon: 0}
-	S.RmsfprintState = rmsfprintStateT{}
-	S.SolposState = solposStateT{Ttprev: 25.0}
-
-	S.HelmprintState = helmprintStateT{}
-	S.HelmsurfprintState = helmsurfprintStateT{}
-	S.HelmdyprintState = helmdyprintStateT{}
-	S.RmpnlprintState = rmpnlprintStateT{}
-	S.RmdyprintState = rmdyprintStateT{}
-	S.RmmonprintState = rmmonprintStateT{}
-	S.CompodyprtState = compodyprtStateT{}
-	S.CompomonprtState = compomonprtStateT{}
-	S.CompomtprtState = compomtprtStateT{}
-	S.HcmpprintState = hcmpprintStateT{}
-	S.EeprintdState = eeprintdStateT{}
-
-	S.RmsfqprintState = rmsfqprintStateT{}
-	S.RmsfaprintState = rmsfaprintStateT{}
-	S.DysfprintState = dysfprintStateT{}
-	S.ShdprintState = shdprintStateT{}
-	S.WallprintState = wallprintStateT{}
-	S.PCMprintState = pcmprintStateT{}
-	S.QrmprintState = qrmprintStateT{}
-	S.DyqrmprintState = dyqrmprintStateT{}
-	S.PmvprintState = pmvprintStateT{}
-	S.RmevprintState = rmevprintStateT{}
-	S.WdtdprintState = wdtdprintStateT{}
-	S.WdtmprintState = wdtmprintStateT{}
-	S.RmhtrcfState = rmhtrcfStateT{}
-	S.RmotsetState = rmotsetStateT{}
-	S.FotinitState = fotinitStateT{init: 'i'}
-	S.HstkprintState = hstkprintStateT{}
-	S.PathprintState = pathprintStateT{}
-	S.VcfinputState = vcfinputStateT{}
-	S.IntgtsupState = intgtsupStateT{}
-	S.GtsupwState = gtsupwStateT{}
-	S.LocState = locStateT{}
-	S.CRand = newGlibcRand()
 	S.Fbmlist = ""
 	S.SETprint = false
 	S.CffKWh = 0
 	S.Debug = false
-	S.DayprnNow = false
+
+	S.Runtime = newSimRuntime()
 
 	return S
+}
+
+// newSimRuntime は実行時状態を初期値で生成する。
+// ゼロ値と異なる初期値(INAN, Ttprev=25, init='i', ptt=25 など)を持つものがあるため、
+// SIMCONTL を new(SIMCONTL) で作った場合はこの関数を経由しないと C 版の static 初期値と一致しない。
+func newSimRuntime() simRuntimeT {
+	var R simRuntimeT
+	R.RoomdayState = roomdayStateT{oldday: INAN, oldMon: INAN}
+	R.HelmdyState = helmdyStateT{oldday: -1}
+	R.CompodayState = compodayStateT{OldDay: 0, OldMon: 0}
+	R.RmsfprintState = rmsfprintStateT{}
+	R.SolposState = solposStateT{Ttprev: 25.0}
+
+	R.HelmprintState = helmprintStateT{}
+	R.HelmsurfprintState = helmsurfprintStateT{}
+	R.HelmdyprintState = helmdyprintStateT{}
+	R.RmpnlprintState = rmpnlprintStateT{}
+	R.RmdyprintState = rmdyprintStateT{}
+	R.RmmonprintState = rmmonprintStateT{}
+	R.CompodyprtState = compodyprtStateT{}
+	R.CompomonprtState = compomonprtStateT{}
+	R.CompomtprtState = compomtprtStateT{}
+	R.HcmpprintState = hcmpprintStateT{}
+	R.EeprintdState = eeprintdStateT{}
+
+	R.RmsfqprintState = rmsfqprintStateT{}
+	R.RmsfaprintState = rmsfaprintStateT{}
+	R.DysfprintState = dysfprintStateT{}
+	R.ShdprintState = shdprintStateT{}
+	R.WallprintState = wallprintStateT{}
+	R.PCMprintState = pcmprintStateT{}
+	R.QrmprintState = qrmprintStateT{}
+	R.DyqrmprintState = dyqrmprintStateT{}
+	R.PmvprintState = pmvprintStateT{}
+	R.RmevprintState = rmevprintStateT{}
+	R.WdtdprintState = wdtdprintStateT{}
+	R.WdtmprintState = wdtmprintStateT{}
+	R.RmhtrcfState = rmhtrcfStateT{}
+	R.RmotsetState = rmotsetStateT{}
+	R.FotinitState = fotinitStateT{init: 'i'}
+	R.HstkprintState = hstkprintStateT{}
+	R.PathprintState = pathprintStateT{}
+	R.VcfinputState = vcfinputStateT{}
+	R.IntgtsupState = intgtsupStateT{}
+	R.GtsupwState = gtsupwStateT{}
+	R.LocState = locStateT{}
+	R.CRand = newGlibcRand()
+	R.DayprnNow = false
+
+	// 旧パッケージ変数(resetPrintStates でリセットしていたもの)
+	R.WdtsumState = wdtsumStateT{}
+	R.QrmsumState = qrmsumStateT{}
+	R.WdtprintState = wdtprintStateT{ic: 0}
+	R.WeatherdtState = weatherdtStateT{ptt: 25, nc: 0}
+	R.HspwdreadState = hspwdreadStateT{}
+
+	return R
 }
 
 /*

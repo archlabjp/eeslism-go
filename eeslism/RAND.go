@@ -131,8 +131,8 @@ aは方位角、vは仰角です。
 func RAND(Simc *SIMCONTL, a, v *float64) {
 	// a is azimuth, v is elevation
 	// glibc互換乱数生成器を使用（C版と同じ乱数シーケンス）
-	*a = 2.0 * math.Pi * Simc.CRand.Float64()
-	*v = mathAcos(mathSqrt(1.0 - Simc.CRand.Float64()))
+	*a = 2.0 * math.Pi * Simc.Runtime.CRand.Float64()
+	*v = mathAcos(mathSqrt(1.0 - Simc.Runtime.CRand.Float64()))
 
 	//TEST
 	// *a = math.Pi

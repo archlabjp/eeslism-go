@@ -8,7 +8,7 @@ import (
 func TestFotinit(t *testing.T) {
 	// Setup
 	Simc := NewSIMCONTL()
-	Simc.FotinitState.init = 'i'
+	Simc.Runtime.FotinitState.init = 'i'
 	Room := []*ROOM{
 		{
 			rmld: &RMLOAD{},

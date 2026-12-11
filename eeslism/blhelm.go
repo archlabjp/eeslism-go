@@ -245,7 +245,7 @@ Helmprint (Building Element Heat Loss/Gain Time-Series Output)
   - **運用改善の検討**: 実際の運用におけるエネルギー消費量と、
     シミュレーション結果を比較することで、
     運用改善のためのヒントを得ることができます。
-- **出力形式の制御**: `Simc.HelmprintState.id`によって出力形式を制御し、
+- **出力形式の制御**: `Simc.Runtime.HelmprintState.id`によって出力形式を制御し、
   ヘッダー情報（`ttlprint`）やカテゴリ情報（`-cat`）を出力します。
   これにより、出力データを解析ツールなどで利用しやすくなります。
 - **室ごとの詳細データ**: `helmrmprint`関数を呼び出すことで、
@@ -260,23 +260,23 @@ func Helmprint(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, time floa
 	Room []*ROOM, Qetotal *QETOTAL) {
 	var j int
 
-	if Simc.HelmprintState.id == 0 {
+	if Simc.Runtime.HelmprintState.id == 0 {
 		ttlprint(fo, mrk, Simc)
 
 		for j = 0; j < 2; j++ {
 			if j == 0 {
 				fmt.Fprintf(fo, "-cat\n")
 			}
-			helmrmprint(fo, Simc.HelmprintState.id, Room, Qetotal)
+			helmrmprint(fo, Simc.Runtime.HelmprintState.id, Room, Qetotal)
 			if j == 0 {
 				fmt.Fprintf(fo, "*\n#\n")
 			}
-			Simc.HelmprintState.id++
+			Simc.Runtime.HelmprintState.id++
 		}
 	}
 
 	fmt.Fprintf(fo, "%02d %02d %5.2f\n", mon, day, time)
-	helmrmprint(fo, Simc.HelmprintState.id, Room, Qetotal)
+	helmrmprint(fo, Simc.Runtime.HelmprintState.id, Room, Qetotal)
 }
 
 /* ----------------------------------------------------- */
@@ -415,7 +415,7 @@ Helmsurfprint (Building Element Surface Heat Loss/Gain Time-Series Output)
     結露の発生リスクを評価できます。
   - **快適性評価**: 表面温度は、居住者の放射快適性に直接影響します。
     このデータは、快適性評価の基礎となります。
-- **出力形式の制御**: `Simc.HelmsurfprintState.id`によって出力形式を制御し、
+- **出力形式の制御**: `Simc.Runtime.HelmsurfprintState.id`によって出力形式を制御し、
   ヘッダー情報（`ttlprint`）やカテゴリ情報（`-cat`）を出力します。
   これにより、出力データを解析ツールなどで利用しやすくなります。
 - **室ごとの詳細データ**: `helmsfprint`関数を呼び出すことで、
@@ -429,23 +429,23 @@ Helmsurfprint (Building Element Surface Heat Loss/Gain Time-Series Output)
 func Helmsurfprint(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, time float64, Room []*ROOM) {
 	var j int
 
-	if Simc.HelmsurfprintState.id == 0 {
+	if Simc.Runtime.HelmsurfprintState.id == 0 {
 		ttlprint(fo, mrk, Simc)
 
 		for j = 0; j < 2; j++ {
 			if j == 0 {
 				fmt.Fprintf(fo, "-cat\n")
 			}
-			helmsfprint(fo, Simc.HelmsurfprintState.id, Room)
+			helmsfprint(fo, Simc.Runtime.HelmsurfprintState.id, Room)
 			if j == 0 {
 				fmt.Fprintf(fo, "*\n#\n")
 			}
-			Simc.HelmsurfprintState.id++
+			Simc.Runtime.HelmsurfprintState.id++
 		}
 	}
 
 	fmt.Fprintf(fo, "%02d %02d %5.2f\n", mon, day, time)
-	helmsfprint(fo, Simc.HelmsurfprintState.id, Room)
+	helmsfprint(fo, Simc.Runtime.HelmsurfprintState.id, Room)
 }
 
 /* ----------------------------------------------------- */
@@ -555,7 +555,7 @@ Helmdy (Building Element Heat Loss/Gain Daily Aggregation)
   例えば、休日や夜間のエネルギー消費量が過剰でないかを確認したり、
   外気温度や日射量などの気象条件とエネルギー消費量の関係を分析したりすることで、
   より効率的な運用方法を見つけることができます。
-- **データ集計の準備**: `if day != Simc.HelmdyState.oldday` の条件は、
+- **データ集計の準備**: `if day != Simc.Runtime.HelmdyState.oldday` の条件は、
   新しい日になった場合に日積算値をリセットする（`helmdyint`）ことを意味します。
   これにより、日ごとの正確な集計が可能になります。
 - **建物全体の集計**: 各室で計算された要素別熱損失・熱取得の日積算値は、
@@ -566,9 +566,9 @@ Helmdy (Building Element Heat Loss/Gain Daily Aggregation)
 運用改善や省エネルギー対策の効果評価を行うための基礎的な役割を果たします。
 */
 func Helmdy(Simc *SIMCONTL, day int, Room []*ROOM, Qetotal *QETOTAL) {
-	if day != Simc.HelmdyState.oldday {
+	if day != Simc.Runtime.HelmdyState.oldday {
 		helmdyint(Room, Qetotal)
-		Simc.HelmdyState.oldday = day
+		Simc.Runtime.HelmdyState.oldday = day
 	}
 
 	for i := range Room {
@@ -628,7 +628,7 @@ Helmdyprint (Building Element Heat Loss/Gain Daily Output)
   各要素からの熱損失・熱取得の割合を把握できます。
   これにより、特定の日のエネルギー消費が多かった原因を分析したり、
   省エネルギー対策の効果を日単位で評価したりすることが可能になります。
-- **出力形式の制御**: `Simc.HelmdyprintState.id`によって出力形式を制御し、
+- **出力形式の制御**: `Simc.Runtime.HelmdyprintState.id`によって出力形式を制御し、
   ヘッダー情報（`tttldyprint`）やカテゴリ情報（`-cat`）を出力します。
   これにより、出力データを解析ツールなどで利用しやすくなります。
 - **室ごとの詳細データ**: `helmrmdyprint`関数を呼び出すことで、
@@ -642,23 +642,23 @@ Helmdyprint (Building Element Heat Loss/Gain Daily Output)
 func Helmdyprint(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, Room []*ROOM, Qetotal *QETOTAL) {
 	var j int
 
-	if Simc.HelmdyprintState.id == 0 {
+	if Simc.Runtime.HelmdyprintState.id == 0 {
 		ttldyprint(fo, mrk, Simc)
 
 		for j = 0; j < 2; j++ {
 			if j == 0 {
 				fmt.Fprintf(fo, "-cat\n")
 			}
-			helmrmdyprint(Simc, fo, Simc.HelmdyprintState.id, Room, Qetotal)
+			helmrmdyprint(Simc, fo, Simc.Runtime.HelmdyprintState.id, Room, Qetotal)
 			if j == 0 {
 				fmt.Fprintf(fo, "*\n#\n")
 			}
-			Simc.HelmdyprintState.id++
+			Simc.Runtime.HelmdyprintState.id++
 		}
 	}
 
 	fmt.Fprintf(fo, "%02d %02d\n", mon, day)
-	helmrmdyprint(Simc, fo, Simc.HelmdyprintState.id, Room, Qetotal)
+	helmrmdyprint(Simc, fo, Simc.Runtime.HelmdyprintState.id, Room, Qetotal)
 }
 
 /* ----------------------------------------------------- */

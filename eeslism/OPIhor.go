@@ -268,7 +268,7 @@ func OPIhor(
 			}
 
 			// ↓ 20170426 higuchi add 条件追加
-			if Simc.DayprnNow {
+			if Simc.Runtime.DayprnNow {
 				fmt.Fprintf(fp, "%s %f %f %f %f %f %f\n",
 					mp[i].opname, sg, Isky, Igref, sum, mp[i].Idf, mp[i].Idre)
 				fmt.Fprintf(fp1, "%s %f %f %f %f %f %f\n", mp[i].opname, Esky, Rsky, reff, reffg, mp[i].Reff, mp[i].rn)
@@ -326,7 +326,7 @@ func OPIhor(
 			}
 			// 20170426 higuchi add 形態係数を考慮しないパターン追加 end
 
-			if Simc.DayprnNow {
+			if Simc.Runtime.DayprnNow {
 				fmt.Fprintf(fp1, "%s %f %f %f %f %f %f\n", mp[i].opname, Esky, Rsky, reff, reffg, mp[i].Reff, mp[i].rn)
 			}
 		}

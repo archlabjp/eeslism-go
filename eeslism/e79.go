@@ -520,7 +520,7 @@ func Entry(InFile string, efl_path string) error {
 		}
 		dcnt++
 
-		if Simc.DayprnNow && Ferr != nil {
+		if Simc.Runtime.DayprnNow && Ferr != nil {
 			fmt.Fprintf(Ferr, "\n\n\t===== Dayly Loop =====\n\n")
 		}
 
@@ -530,7 +530,7 @@ func Entry(InFile string, efl_path string) error {
 		}
 		Daytm.DayOfYear = day
 
-		Simc.DayprnNow = Simc.Dayprn[day] != 0
+		Simc.Runtime.DayprnNow = Simc.Dayprn[day] != 0
 
 		if Simc.Perio != 'y' && nday > Simc.Daystartx {
 			Daytm.Mon, Daytm.Day = monthday(Daytm.Mon, Daytm.Day)
@@ -548,7 +548,7 @@ func Entry(InFile string, efl_path string) error {
 		}
 
 		for mt := mta; mt <= mtb; mt++ {
-			if Simc.DayprnNow && Ferr != nil {
+			if Simc.Runtime.DayprnNow && Ferr != nil {
 				fmt.Fprintf(Ferr, "\n\n\t===== Timely Loop =====\n\n")
 			}
 
@@ -575,7 +575,7 @@ func Entry(InFile string, efl_path string) error {
 			Vcfinput(Simc, &Daytm, Simc.Nvcfile, Simc.Vcfile, Simc.Perio)
 			Weatherdt(Simc, &Daytm, Loc, &Wd, Exsf.Exs, Exsf.EarthSrfFlg)
 
-			if Simc.DayprnNow && Ferr != nil {
+			if Simc.Runtime.DayprnNow && Ferr != nil {
 				fmt.Fprintf(Ferr, "\n\n\n---- date=%2d/%2d nday=%d day=%d time=%5.2f ----\n",
 					Daytm.Mon, Daytm.Day, nday, day, Daytm.Time)
 			}
@@ -585,7 +585,7 @@ func Entry(InFile string, efl_path string) error {
 					Daytm.Mon, Daytm.Day, nday, day, Daytm.Time)
 			}
 
-			if Simc.DayprnNow && Ferr != nil {
+			if Simc.Runtime.DayprnNow && Ferr != nil {
 				Flinprt(Simc, Eqsys.Flin)
 			}
 
@@ -677,7 +677,7 @@ func Entry(InFile string, efl_path string) error {
 						DAINYUU_SMO2(opn, mpn, op, mp, Sdstr, dcnt, mt)
 
 						// 20170426 higuchi add 条件追加
-						if Simc.DayprnNow {
+						if Simc.Runtime.DayprnNow {
 							// 陰面積の出力
 							shadow_printf(fp1, Daytm.Mon, Daytm.Day, Daytm.Time, mpn, mp)
 						}
@@ -686,7 +686,7 @@ func Entry(InFile string, efl_path string) error {
 						//fmt.Printf("dcnt2=%d\n",dcnt) ;
 						DAINYUU_SMO2(opn, mpn, op, mp, Sdstr, dcnt, mt)
 						// 20170426 higuchi add 条件追加
-						if Simc.DayprnNow {
+						if Simc.Runtime.DayprnNow {
 							// 陰面積の出力
 							shadow_printf(fp1, Daytm.Mon, Daytm.Day, Daytm.Time, mpn, mp)
 						}
@@ -703,7 +703,7 @@ func Entry(InFile string, efl_path string) error {
 				}
 
 				// 20170426 higuchi add 条件追加
-				if Simc.DayprnNow {
+				if Simc.Runtime.DayprnNow {
 					fmt.Fprintf(fp2, "%d %d %5.2f\n", Daytm.Mon, Daytm.Day, Daytm.Time)
 					fmt.Fprintf(fp3, "%d %d %5.2f\n", Daytm.Mon, Daytm.Day, Daytm.Time)
 				}
@@ -729,7 +729,7 @@ func Entry(InFile string, efl_path string) error {
 			}
 
 			/*===============higuchi 070918============================end*/
-			if Simc.DayprnNow && Ferr != nil {
+			if Simc.Runtime.DayprnNow && Ferr != nil {
 				xprsolrd(Simc, Exsf.Exs)
 			}
 
@@ -775,7 +775,7 @@ func Entry(InFile string, efl_path string) error {
 				if Simc.Debug {
 					fmt.Printf("\n\n====== VAV LOOP Count=%d ======\n\n\n", j)
 				}
-				if Simc.DayprnNow && Ferr != nil {
+				if Simc.Runtime.DayprnNow && Ferr != nil {
 					fmt.Fprintf(Ferr, "\n\n====== VAV LOOP Count=%d ======\n\n\n", j)
 				}
 
@@ -799,7 +799,7 @@ func Entry(InFile string, efl_path string) error {
 					fmt.Println("<<main>> Pflow")
 				}
 
-				if Simc.DayprnNow && Ferr != nil {
+				if Simc.Runtime.DayprnNow && Ferr != nil {
 					fmt.Fprintln(Ferr, "<<main>> Pflow")
 				}
 
@@ -813,7 +813,7 @@ func Entry(InFile string, efl_path string) error {
 					fmt.Println("<<main>> Sysupv")
 				}
 
-				if Simc.DayprnNow && Ferr != nil {
+				if Simc.Runtime.DayprnNow && Ferr != nil {
 					fmt.Fprintln(Ferr, "<<main>> Sysupv")
 				}
 
@@ -859,7 +859,7 @@ func Entry(InFile string, efl_path string) error {
 					elinprint(1, Compnt, Elout, Elin)
 				}
 
-				if Simc.DayprnNow && Ferr != nil {
+				if Simc.Runtime.DayprnNow && Ferr != nil {
 					fmt.Fprintf(Ferr, "<<main>> Roomvar\n")
 					eloutfprint(1, Elout, Compnt)
 					elinfprint(1, Compnt, Elout, Elin)
@@ -878,7 +878,7 @@ func Entry(InFile string, efl_path string) error {
 						fmt.Printf("再計算が必要な機器のループ %d\n", i)
 					}
 
-					if Simc.DayprnNow && Ferr != nil {
+					if Simc.Runtime.DayprnNow && Ferr != nil {
 						fmt.Fprintf(Ferr, "再計算が必要な機器のループ %d\n\n\n", i)
 					}
 

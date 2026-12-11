@@ -9,7 +9,6 @@ func TestQrmsum(t *testing.T) {
 	// Setup
 	Simc := NewSIMCONTL()
 	Simc.DTm = 3600 // 1 hour
-	qrmsumState.oldday = 0
 	Day1 := 1
 	Day2 := 2
 	_Room := []*ROOM{

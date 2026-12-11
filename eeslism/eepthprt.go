@@ -43,8 +43,8 @@ Pathprint (Path Print)
 */
 func Pathprint(Simc *SIMCONTL, fo io.Writer, title string, mon int, day int, time float64, _Mpath []*MPATH) {
 	// ** ヘッダーの出力 **
-	if Simc.PathprintState.id == 0 {
-		Simc.PathprintState.id++
+	if Simc.Runtime.PathprintState.id == 0 {
+		Simc.Runtime.PathprintState.id++
 		fmt.Fprintf(fo, "%s ;\n", title)
 		fmt.Fprintf(fo, "%d\n", len(_Mpath))
 

@@ -55,9 +55,9 @@ func Rmotset(Simc *SIMCONTL, _Room []*ROOM) {
 					rmpnl := Room.rmpnl[j]
 
 					var Twi float64
-					if Simc.RmotsetState.Pint == 0 {
+					if Simc.Runtime.RmotsetState.Pint == 0 {
 						Twi = rmpnl.sd.mw.Tw[rmpnl.sd.mw.mp]
-						Simc.RmotsetState.Pint = 1
+						Simc.Runtime.RmotsetState.Pint = 1
 					} else {
 						Twi = rmpnl.pnl.Tpi
 					}
@@ -87,7 +87,7 @@ type fotinitStateT struct {
 }
 
 func Fotinit(Simc *SIMCONTL, _Room []*ROOM) {
-	if Simc.FotinitState.init == 'i' {
+	if Simc.Runtime.FotinitState.init == 'i' {
 		for i := range _Room {
 			Room := _Room[i]
 			if Room.rmld != nil {
@@ -98,7 +98,7 @@ func Fotinit(Simc *SIMCONTL, _Room []*ROOM) {
 				Room.rmld.FOPL = make([]float64, Room.Nrp)
 			}
 		}
-		Simc.FotinitState.init = 'x'
+		Simc.Runtime.FotinitState.init = 'x'
 	}
 }
 

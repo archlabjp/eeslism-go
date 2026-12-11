@@ -43,13 +43,13 @@ Sunint (Sun Initialization)
 */
 func Sunint(Simc *SIMCONTL) {
 	var Rd float64 = math.Pi / 180.0
-	Simc.LocState.Slat = mathSin(Simc.LocState.Lat * Rd)
-	Simc.LocState.Clat = mathCos(Simc.LocState.Lat * Rd)
-	Simc.LocState.Tlat = mathTan(Simc.LocState.Lat * Rd)
+	Simc.Runtime.LocState.Slat = mathSin(Simc.Runtime.LocState.Lat * Rd)
+	Simc.Runtime.LocState.Clat = mathCos(Simc.Runtime.LocState.Lat * Rd)
+	Simc.Runtime.LocState.Tlat = mathTan(Simc.Runtime.LocState.Lat * Rd)
 	if UNIT == "SI" {
-		Simc.LocState.Isc = 1370.0
+		Simc.Runtime.LocState.Isc = 1370.0
 	} else {
-		Simc.LocState.Isc = 1178.0
+		Simc.Runtime.LocState.Isc = 1178.0
 	}
 }
 
@@ -145,7 +145,7 @@ FNSro (Function for Extraterrestrial Solar Radiation)
 そして太陽光発電システムの発電量予測を行うための基礎的な役割を果たします。
 */
 func FNSro(Simc *SIMCONTL, N int) float64 {
-	return Simc.LocState.Isc * (1.0 + 0.033*mathCos(2.0*math.Pi*float64(N)/365.0))
+	return Simc.Runtime.LocState.Isc * (1.0 + 0.033*mathCos(2.0*math.Pi*float64(N)/365.0))
 }
 
 /*
@@ -233,7 +233,7 @@ FNTtd (Function for Day Length)
 */
 func FNTtd(Simc *SIMCONTL, Decl float64) float64 {
 	var Cws, Ttd float64
-	Cws = -Simc.LocState.Tlat * mathTan(Decl)
+	Cws = -Simc.Runtime.LocState.Tlat * mathTan(Decl)
 	if 1.0 > Cws && Cws > -1.0 {
 		Ttd = 7.6394 * mathAcos(Cws)
 	} else {
@@ -288,19 +288,19 @@ func Solpos(Simc *SIMCONTL, Ttas float64, Decl float64) (Sh float64, Sw float64,
 	const PI float64 = math.Pi
 	var Ch, Ca, Sa, W float64
 
-	if Ttas < Simc.SolposState.Ttprev {
-		Simc.SolposState.Sdecl = mathSin(Decl)
-		Simc.SolposState.Sld = Simc.LocState.Slat * Simc.SolposState.Sdecl
-		Simc.SolposState.Cld = Simc.LocState.Clat * mathCos(Decl)
+	if Ttas < Simc.Runtime.SolposState.Ttprev {
+		Simc.Runtime.SolposState.Sdecl = mathSin(Decl)
+		Simc.Runtime.SolposState.Sld = Simc.Runtime.LocState.Slat * Simc.Runtime.SolposState.Sdecl
+		Simc.Runtime.SolposState.Cld = Simc.Runtime.LocState.Clat * mathCos(Decl)
 	}
 
 	W = (Ttas - 12.0) * 0.2618
-	Sh = Simc.SolposState.Sld + Simc.SolposState.Cld*mathCos(W)
+	Sh = Simc.Runtime.SolposState.Sld + Simc.Runtime.SolposState.Cld*mathCos(W)
 	solh = mathAsin(Sh) / PI * 180.0
 
 	if Sh > 0.0 {
 		Ch = mathSqrt(1.0 - Sh*Sh)
-		Ca = (Sh*Simc.LocState.Slat - Simc.SolposState.Sdecl) / (Ch * Simc.LocState.Clat)
+		Ca = (Sh*Simc.Runtime.LocState.Slat - Simc.Runtime.SolposState.Sdecl) / (Ch * Simc.Runtime.LocState.Clat)
 		var fW0 float64
 		if W > 0.0 {
 			fW0 = 1.0
@@ -319,7 +319,7 @@ func Solpos(Simc *SIMCONTL, Ttas float64, Decl float64) (Sh float64, Sw float64,
 		solA = 0.0
 	}
 
-	Simc.SolposState.Ttprev = Ttas
+	Simc.Runtime.SolposState.Ttprev = Ttas
 
 	return Sh, Sw, Ss, solh, solA
 }

@@ -72,7 +72,7 @@ func Roomday(Simc *SIMCONTL, Mon int, Day int, Nday int, ttmm int, Rm []*ROOM, R
 	tt := ConvertHour(ttmm)
 
 	// 日集計
-	if Nday != Simc.RoomdayState.oldday {
+	if Nday != Simc.Runtime.RoomdayState.oldday {
 		for i := range Rm {
 			Room := Rm[i]
 
@@ -112,11 +112,11 @@ func Roomday(Simc *SIMCONTL, Mon int, Day int, Nday int, ttmm int, Rm []*ROOM, R
 			qdyint(&Rdpnl.PVdy)
 		}
 
-		Simc.RoomdayState.oldday = Nday
+		Simc.Runtime.RoomdayState.oldday = Nday
 	}
 
 	// 月集計
-	if Mon != Simc.RoomdayState.oldMon {
+	if Mon != Simc.Runtime.RoomdayState.oldMon {
 		//printf("リセット\n") ;
 		for i := range Rm {
 			Room := Rm[i]
@@ -157,7 +157,7 @@ func Roomday(Simc *SIMCONTL, Mon int, Day int, Nday int, ttmm int, Rm []*ROOM, R
 			qdyint(&Rdpnl.mPVdy)
 		}
 
-		Simc.RoomdayState.oldMon = Mon
+		Simc.Runtime.RoomdayState.oldMon = Mon
 	}
 
 	// 日集計
@@ -270,7 +270,7 @@ Rmdyprint (Room Daily Output)
     日ごとの室温や湿度の変動、暖房・冷房負荷の推移などを把握できます。
     これにより、特定の日の熱負荷特性を分析したり、
     空調システムの運転状況を評価したりすることが可能になります。
-  - **出力形式の制御**: `Simc.RmdyprintState.id`によって出力形式を制御し、
+  - **出力形式の制御**: `Simc.Runtime.RmdyprintState.id`によって出力形式を制御し、
     ヘッダー情報（`tttldyprint`）やカテゴリ情報（`-cat`）を出力します。
     これにより、出力データを解析ツールなどで利用しやすくなります。
   - **熱負荷の分類**: 出力されるデータには、
@@ -287,8 +287,8 @@ Rmdyprint (Room Daily Output)
 快適性向上や省エネルギー対策の効果評価を行うための重要なデータ出力機能を提供します。
 */
 func Rmdyprint(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, Rm []*ROOM) {
-	if Simc.RmdyprintState.id == 0 && len(Rm) > 0 {
-		Simc.RmdyprintState.id++
+	if Simc.Runtime.RmdyprintState.id == 0 && len(Rm) > 0 {
+		Simc.Runtime.RmdyprintState.id++
 
 		ttldyprint(fo, mrk, Simc)
 		fmt.Fprintf(fo, "-cat\n")
@@ -311,8 +311,8 @@ func Rmdyprint(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, Rm []*ROO
 		fmt.Fprintf(fo, "*\n#\n")
 	}
 
-	if Simc.RmdyprintState.id == 1 && len(Rm) > 0 {
-		Simc.RmdyprintState.id++
+	if Simc.Runtime.RmdyprintState.id == 1 && len(Rm) > 0 {
+		Simc.Runtime.RmdyprintState.id++
 
 		for i := range Rm {
 			Room := Rm[i]
@@ -440,7 +440,7 @@ Rmmonprint (Room Monthly Output)
     月ごとの室温や湿度の変動、暖房・冷房負荷の推移などを把握できます。
     これにより、特定の月の熱負荷特性を分析したり、
     空調システムの運転状況を評価したりすることが可能になります。
-  - **出力形式の制御**: `Simc.RmmonprintState.id`によって出力形式を制御し、
+  - **出力形式の制御**: `Simc.Runtime.RmmonprintState.id`によって出力形式を制御し、
     ヘッダー情報（`tttldyprint`）やカテゴリ情報（`-cat`）を出力します。
     これにより、出力データを解析ツールなどで利用しやすくなります。
   - **熱負荷の分類**: 出力されるデータには、
@@ -460,8 +460,8 @@ func Rmmonprint(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, Rm []*RO
 
 	Nroom := len(Rm)
 
-	if Simc.RmmonprintState.id == 0 && Nroom > 0 {
-		Simc.RmmonprintState.id++
+	if Simc.Runtime.RmmonprintState.id == 0 && Nroom > 0 {
+		Simc.Runtime.RmmonprintState.id++
 
 		ttldyprint(fo, mrk, Simc)
 		fmt.Fprintf(fo, "-cat\n")
@@ -483,8 +483,8 @@ func Rmmonprint(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, Rm []*RO
 		fmt.Fprintf(fo, "*\n#\n")
 	}
 
-	if Simc.RmmonprintState.id == 1 && Nroom > 0 {
-		Simc.RmmonprintState.id++
+	if Simc.Runtime.RmmonprintState.id == 1 && Nroom > 0 {
+		Simc.Runtime.RmmonprintState.id++
 
 		for i := 0; i < Nroom; i++ {
 			Room := Rm[i]

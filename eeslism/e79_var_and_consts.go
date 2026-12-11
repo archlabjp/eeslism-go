@@ -96,7 +96,4 @@ func ResetGlobalState() {
 		Ferr.Close()
 	}
 	Ferr = os.Stderr
-
-	// 印刷・日集計状態変数
-	resetPrintStates()
 }

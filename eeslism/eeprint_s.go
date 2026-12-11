@@ -156,9 +156,9 @@ func Eeprintd(Daytm *DAYTM, Simc *SIMCONTL, flout []*FLOUT, Rmvls *RMVLS, Exs []
 				Wdtdprint(Simc, flo.F, title, Mon, Day, Wdd, Exs, Soldy)
 			case PRTWK:
 				// 計算年月日出力
-				if Simc.EeprintdState.ic == 0 {
+				if Simc.Runtime.EeprintdState.ic == 0 {
 					fmt.Fprintf(flo.F, "Mo Nd Day Week\n")
-					Simc.EeprintdState.ic = 1
+					Simc.Runtime.EeprintdState.ic = 1
 				}
 
 				fmt.Fprintf(flo.F, "%2d %2d %3d %s\n", Mon, Day, Daytm.DayOfYear, DAYweek[Simc.Daywk[Daytm.DayOfYear]])

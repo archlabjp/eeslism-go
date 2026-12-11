@@ -26,7 +26,7 @@ Hcmpprint (Hourly Component Output)
     様々な設備機器の運転データを出力します。
     これにより、各機器が熱負荷にどのように応答しているか、
     また、その際のエネルギー消費量がどうなっているかを詳細に把握できます。
-  - **出力形式の制御**: `Simc.HcmpprintState.id`によって出力形式を制御し、
+  - **出力形式の制御**: `Simc.Runtime.HcmpprintState.id`によって出力形式を制御し、
     ヘッダー情報（`ttlprint`）やカテゴリ情報（`-cat`）を出力します。
     これにより、出力データを解析ツールなどで利用しやすくなります。
   - **熱負荷への対応と省エネルギー**: 各機器の供給熱量や消費エネルギーを出力することで、
@@ -43,7 +43,7 @@ Hcmpprint (Hourly Component Output)
 func Hcmpprint(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, time float64, Eqsys *EQSYS, Rdpnl []*RDPNL) {
 	var j int
 
-	if Simc.HcmpprintState.id == 0 {
+	if Simc.Runtime.HcmpprintState.id == 0 {
 		ttlprint(fo, mrk, Simc)
 
 		for j = 0; j < 2; j++ {
@@ -51,25 +51,25 @@ func Hcmpprint(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, time floa
 				fmt.Fprintln(fo, "-cat")
 			}
 
-			boiprint(fo, Simc.HcmpprintState.id, Eqsys.Boi)
-			refaprint(fo, Simc.HcmpprintState.id, Eqsys.Refa)
-			collprint(fo, Simc.HcmpprintState.id, Eqsys.Coll)
-			hccprint(fo, Simc.HcmpprintState.id, Eqsys.Hcc)
-			pipeprint(fo, Simc.HcmpprintState.id, Eqsys.Pipe)
-			hexprint(fo, Simc.HcmpprintState.id, Eqsys.Hex)
-			stankcmpprt(fo, Simc.HcmpprintState.id, Eqsys.Stank)
-			pumpprint(fo, Simc.HcmpprintState.id, Eqsys.Pump)
-			hcldprint(fo, Simc.HcmpprintState.id, Eqsys.Hcload)
-			vavprint(fo, Simc.HcmpprintState.id, Eqsys.Vav)
-			stheatprint(fo, Simc.HcmpprintState.id, Eqsys.Stheat)
-			Thexprint(fo, Simc.HcmpprintState.id, Eqsys.Thex)
-			Qmeasprint(fo, Simc.HcmpprintState.id, Eqsys.Qmeas)
-			PVprint(fo, Simc.HcmpprintState.id, Eqsys.PVcmp)
-			Desiprint(fo, Simc.HcmpprintState.id, Eqsys.Desi)
-			Evacprint(fo, Simc.HcmpprintState.id, Eqsys.Evac)
+			boiprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Boi)
+			refaprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Refa)
+			collprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Coll)
+			hccprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Hcc)
+			pipeprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Pipe)
+			hexprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Hex)
+			stankcmpprt(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Stank)
+			pumpprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Pump)
+			hcldprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Hcload)
+			vavprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Vav)
+			stheatprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Stheat)
+			Thexprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Thex)
+			Qmeasprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Qmeas)
+			PVprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.PVcmp)
+			Desiprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Desi)
+			Evacprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Evac)
 
 			if SIMUL_BUILDG {
-				panelprint(fo, Simc.HcmpprintState.id, Rdpnl)
+				panelprint(fo, Simc.Runtime.HcmpprintState.id, Rdpnl)
 			}
 
 			if j == 0 {
@@ -77,30 +77,30 @@ func Hcmpprint(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, time floa
 				fmt.Fprintln(fo, "#")
 			}
 
-			Simc.HcmpprintState.id++
+			Simc.Runtime.HcmpprintState.id++
 		}
 	}
 
 	fmt.Fprintf(fo, "%02d %02d %5.2f\n", mon, day, time)
-	boiprint(fo, Simc.HcmpprintState.id, Eqsys.Boi)
-	refaprint(fo, Simc.HcmpprintState.id, Eqsys.Refa)
-	collprint(fo, Simc.HcmpprintState.id, Eqsys.Coll)
-	hccprint(fo, Simc.HcmpprintState.id, Eqsys.Hcc)
-	pipeprint(fo, Simc.HcmpprintState.id, Eqsys.Pipe)
-	hexprint(fo, Simc.HcmpprintState.id, Eqsys.Hex)
-	stankcmpprt(fo, Simc.HcmpprintState.id, Eqsys.Stank)
-	pumpprint(fo, Simc.HcmpprintState.id, Eqsys.Pump)
-	hcldprint(fo, Simc.HcmpprintState.id, Eqsys.Hcload)
-	vavprint(fo, Simc.HcmpprintState.id, Eqsys.Vav)
-	stheatprint(fo, Simc.HcmpprintState.id, Eqsys.Stheat)
-	Thexprint(fo, Simc.HcmpprintState.id, Eqsys.Thex)
-	Qmeasprint(fo, Simc.HcmpprintState.id, Eqsys.Qmeas)
-	PVprint(fo, Simc.HcmpprintState.id, Eqsys.PVcmp)
-	Desiprint(fo, Simc.HcmpprintState.id, Eqsys.Desi)
-	Evacprint(fo, Simc.HcmpprintState.id, Eqsys.Evac)
+	boiprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Boi)
+	refaprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Refa)
+	collprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Coll)
+	hccprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Hcc)
+	pipeprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Pipe)
+	hexprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Hex)
+	stankcmpprt(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Stank)
+	pumpprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Pump)
+	hcldprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Hcload)
+	vavprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Vav)
+	stheatprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Stheat)
+	Thexprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Thex)
+	Qmeasprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Qmeas)
+	PVprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.PVcmp)
+	Desiprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Desi)
+	Evacprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Evac)
 
 	if SIMUL_BUILDG {
-		panelprint(fo, Simc.HcmpprintState.id, Rdpnl)
+		panelprint(fo, Simc.Runtime.HcmpprintState.id, Rdpnl)
 	}
 
 }
@@ -122,7 +122,7 @@ Hstkprint (Hourly Storage Tank Output)
     熱負荷平準化の効果を評価する上で重要です。
     例えば、夜間に蓄熱された熱が昼間にどのように放熱されているか、
     あるいはピーク負荷時に蓄熱槽がどれだけ熱需要を賄っているかなどを分析できます。
-  - **出力形式の制御**: `Simc.HstkprintState.id`によって出力形式を制御し、
+  - **出力形式の制御**: `Simc.Runtime.HstkprintState.id`によって出力形式を制御し、
     ヘッダー情報（`title`）を出力します。
     これにより、出力データを解析ツールなどで利用しやすくなります。
 
@@ -131,14 +131,14 @@ Hstkprint (Hourly Storage Tank Output)
 および省エネルギー対策の検討を行うための重要なデータ出力機能を提供します。
 */
 func Hstkprint(Simc *SIMCONTL, fo io.Writer, title string, mon int, day int, time float64, Eqsys *EQSYS) {
-	if Simc.HstkprintState.id == 0 {
+	if Simc.Runtime.HstkprintState.id == 0 {
 		fmt.Fprintf(fo, "%s ;\n", title)
-		stankivprt(fo, Simc.HstkprintState.id, Eqsys.Stank)
-		Simc.HstkprintState.id++
+		stankivprt(fo, Simc.Runtime.HstkprintState.id, Eqsys.Stank)
+		Simc.Runtime.HstkprintState.id++
 	}
 	if len(Eqsys.Stank) > 0 {
 		fmt.Fprintf(fo, "%02d %02d %5.2f  ", mon, day, time)
-		stankivprt(fo, Simc.HstkprintState.id, Eqsys.Stank)
+		stankivprt(fo, Simc.Runtime.HstkprintState.id, Eqsys.Stank)
 	}
 	fmt.Fprintln(fo, " ;")
 }

@@ -32,7 +32,7 @@ Intgtsup (Interpolate Ground Temperature for Supply Water)
     与えられた離散的なデータ点（各月の給水温度）から、
     連続的な給水温度の曲線を作成し、
     任意の日の給水温度を推定します。
-  - **初期化の考慮**: `Simc.IntgtsupState.ic == 0` の条件は、
+  - **初期化の考慮**: `Simc.Runtime.IntgtsupState.ic == 0` の条件は、
     スプライン補間のための初期設定（`x`, `y`配列の準備）を一度だけ行うことを意味します。
     これにより、計算効率を向上させます。
 
@@ -46,7 +46,7 @@ func Intgtsup(Simc *SIMCONTL, Nday int, Tsupw []float64) float64 {
 	var Mo int
 	var y1 float64
 
-	st := &Simc.IntgtsupState
+	st := &Simc.Runtime.IntgtsupState
 
 	if st.ic == 0 {
 		st.n = 13

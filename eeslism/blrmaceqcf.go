@@ -30,7 +30,7 @@ func Rmhtrcf(Simc *SIMCONTL, exs *EXSFS, emrk []rune, rooms []*ROOM, sds []*RMSR
 			sds := sds[brs : brs+n]
 
 			// 放射熱交換係数の計算
-			if Simc.RmhtrcfState.count == 0 || emrk[0] == '*' {
+			if Simc.Runtime.RmhtrcfState.count == 0 || emrk[0] == '*' {
 				radex(Simc, n, sds, room.F, room.Wradx)
 			}
 
@@ -40,7 +40,7 @@ func Rmhtrcf(Simc *SIMCONTL, exs *EXSFS, emrk []rune, rooms []*ROOM, sds []*RMSR
 			Htrcf(Simc, room.alc, exs.Alosch, exs.Alotype, exs.Exs, room.Tr, n, room.alr, sds, &room.mrk, wd)
 		}
 
-		Simc.RmhtrcfState.count++
+		Simc.Runtime.RmhtrcfState.count++
 	}
 
 	for _, sd := range sds {

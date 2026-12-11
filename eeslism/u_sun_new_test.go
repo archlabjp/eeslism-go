@@ -9,24 +9,24 @@ func TestSunint(t *testing.T) {
 	Simc := NewSIMCONTL()
 
 	// Store original values
-	origLat := Simc.LocState.Lat
-	origSlat := Simc.LocState.Slat
-	origClat := Simc.LocState.Clat
-	origTlat := Simc.LocState.Tlat
-	origIsc := Simc.LocState.Isc
+	origLat := Simc.Runtime.LocState.Lat
+	origSlat := Simc.Runtime.LocState.Slat
+	origClat := Simc.Runtime.LocState.Clat
+	origTlat := Simc.Runtime.LocState.Tlat
+	origIsc := Simc.Runtime.LocState.Isc
 
 	// Restore original values after test
 	defer func() {
-		Simc.LocState.Lat = origLat
-		Simc.LocState.Slat = origSlat
-		Simc.LocState.Clat = origClat
-		Simc.LocState.Tlat = origTlat
-		Simc.LocState.Isc = origIsc
+		Simc.Runtime.LocState.Lat = origLat
+		Simc.Runtime.LocState.Slat = origSlat
+		Simc.Runtime.LocState.Clat = origClat
+		Simc.Runtime.LocState.Tlat = origTlat
+		Simc.Runtime.LocState.Isc = origIsc
 	}()
 
 	t.Run("SI unit initialization", func(t *testing.T) {
 		// Set test latitude (Tokyo: approximately 35.7°N)
-		Simc.LocState.Lat = 35.7
+		Simc.Runtime.LocState.Lat = 35.7
 
 		Sunint(Simc)
 
@@ -37,17 +37,17 @@ func TestSunint(t *testing.T) {
 		expectedIsc := 1370.0 // SI unit
 
 		tolerance := 1e-6
-		if math.Abs(Simc.LocState.Slat-expectedSlat) > tolerance {
-			t.Errorf("Sunint() Slat = %v, want %v", Simc.LocState.Slat, expectedSlat)
+		if math.Abs(Simc.Runtime.LocState.Slat-expectedSlat) > tolerance {
+			t.Errorf("Sunint() Slat = %v, want %v", Simc.Runtime.LocState.Slat, expectedSlat)
 		}
-		if math.Abs(Simc.LocState.Clat-expectedClat) > tolerance {
-			t.Errorf("Sunint() Clat = %v, want %v", Simc.LocState.Clat, expectedClat)
+		if math.Abs(Simc.Runtime.LocState.Clat-expectedClat) > tolerance {
+			t.Errorf("Sunint() Clat = %v, want %v", Simc.Runtime.LocState.Clat, expectedClat)
 		}
-		if math.Abs(Simc.LocState.Tlat-expectedTlat) > tolerance {
-			t.Errorf("Sunint() Tlat = %v, want %v", Simc.LocState.Tlat, expectedTlat)
+		if math.Abs(Simc.Runtime.LocState.Tlat-expectedTlat) > tolerance {
+			t.Errorf("Sunint() Tlat = %v, want %v", Simc.Runtime.LocState.Tlat, expectedTlat)
 		}
-		if math.Abs(Simc.LocState.Isc-expectedIsc) > tolerance {
-			t.Errorf("Sunint() Isc = %v, want %v", Simc.LocState.Isc, expectedIsc)
+		if math.Abs(Simc.Runtime.LocState.Isc-expectedIsc) > tolerance {
+			t.Errorf("Sunint() Isc = %v, want %v", Simc.Runtime.LocState.Isc, expectedIsc)
 		}
 	})
 }
@@ -330,15 +330,15 @@ func TestFNTtd(t *testing.T) {
 
 	// FNTtd uses the Tlat set by Sunint().
 	// Save and restore state so this test does not affect others.
-	origLat := Simc.LocState.Lat
-	origTlat := Simc.LocState.Tlat
+	origLat := Simc.Runtime.LocState.Lat
+	origTlat := Simc.Runtime.LocState.Tlat
 	defer func() {
-		Simc.LocState.Lat = origLat
-		Simc.LocState.Tlat = origTlat
+		Simc.Runtime.LocState.Lat = origLat
+		Simc.Runtime.LocState.Tlat = origTlat
 	}()
 
 	t.Run("Tokyo latitude spring equinox 12h", func(t *testing.T) {
-		Simc.LocState.Lat = 35.7
+		Simc.Runtime.LocState.Lat = 35.7
 		Sunint(Simc)
 		// Decl=0 → Cws=0 → Ttd = 7.6394 * acos(0) ≈ 12.0
 		Ttd := FNTtd(Simc, 0.0)
@@ -348,7 +348,7 @@ func TestFNTtd(t *testing.T) {
 	})
 
 	t.Run("Tokyo latitude summer solstice ~14.42h", func(t *testing.T) {
-		Simc.LocState.Lat = 35.7
+		Simc.Runtime.LocState.Lat = 35.7
 		Sunint(Simc)
 		Decl := 23.45 * math.Pi / 180.0
 		Ttd := FNTtd(Simc, Decl)
@@ -359,7 +359,7 @@ func TestFNTtd(t *testing.T) {
 	})
 
 	t.Run("Tokyo latitude winter solstice ~9.58h", func(t *testing.T) {
-		Simc.LocState.Lat = 35.7
+		Simc.Runtime.LocState.Lat = 35.7
 		Sunint(Simc)
 		Decl := -23.45 * math.Pi / 180.0
 		Ttd := FNTtd(Simc, Decl)
@@ -370,7 +370,7 @@ func TestFNTtd(t *testing.T) {
 	})
 
 	t.Run("Polar day Lat=80 Decl=20deg returns 24h", func(t *testing.T) {
-		Simc.LocState.Lat = 80.0
+		Simc.Runtime.LocState.Lat = 80.0
 		Sunint(Simc)
 		Decl := 20.0 * math.Pi / 180.0
 		Ttd := FNTtd(Simc, Decl)
@@ -381,7 +381,7 @@ func TestFNTtd(t *testing.T) {
 	})
 
 	t.Run("Polar night Lat=80 Decl=-20deg returns 0h", func(t *testing.T) {
-		Simc.LocState.Lat = 80.0
+		Simc.Runtime.LocState.Lat = 80.0
 		Sunint(Simc)
 		Decl := -20.0 * math.Pi / 180.0
 		Ttd := FNTtd(Simc, Decl)
@@ -392,7 +392,7 @@ func TestFNTtd(t *testing.T) {
 	})
 
 	t.Run("summer > winter day length", func(t *testing.T) {
-		Simc.LocState.Lat = 35.7
+		Simc.Runtime.LocState.Lat = 35.7
 		Sunint(Simc)
 		summer := FNTtd(Simc, 23.45*math.Pi/180.0)
 		winter := FNTtd(Simc, -23.45*math.Pi/180.0)

@@ -109,7 +109,7 @@ func TestOPIhor(t *testing.T) {
 
 			// dayprnの値を設定 (SIMCONTL経由で渡す)
 			Simc := NewSIMCONTL()
-			Simc.DayprnNow = tt.dayprn
+			Simc.Runtime.DayprnNow = tt.dayprn
 
 			// OPIhor関数を呼び出し
 			OPIhor(Simc, &bufFp, &bufFp1, len(lp), len(mp), mp, lp, tt.wd, ullp, ulmp, gp, 1, tt.monten)

@@ -362,7 +362,7 @@ func Vcfinput(Simc *SIMCONTL, Daytm *DAYTM, Nvcfile int, Vcfile []VCFILE, perio 
 		iderr := 0
 		vcfile := &Vcfile[i]
 
-		if vcfile.Estl.Tid == 'M' && Simc.VcfinputState.Mon != Daytm.Mon {
+		if vcfile.Estl.Tid == 'M' && Simc.Runtime.VcfinputState.Mon != Daytm.Mon {
 			idend = tmdata(vcfile, &Tmdt, Daytm, perio)
 			if idend != 0 {
 				if Daytm.Mon == Tmdt.Mon {
@@ -371,7 +371,7 @@ func Vcfinput(Simc *SIMCONTL, Daytm *DAYTM, Nvcfile int, Vcfile []VCFILE, perio 
 					iderr = 1
 				}
 			}
-		} else if vcfile.Estl.Tid == 'd' && Simc.VcfinputState.Day != Daytm.Day {
+		} else if vcfile.Estl.Tid == 'd' && Simc.Runtime.VcfinputState.Day != Daytm.Day {
 			idend = tmdata(vcfile, &Tmdt, Daytm, perio)
 			if idend != 0 {
 				if Daytm.Day == Tmdt.Day {
@@ -380,7 +380,7 @@ func Vcfinput(Simc *SIMCONTL, Daytm *DAYTM, Nvcfile int, Vcfile []VCFILE, perio 
 					iderr = 1
 				}
 			}
-		} else if vcfile.Estl.Tid == 'h' && Simc.VcfinputState.Time != Daytm.Ttmm {
+		} else if vcfile.Estl.Tid == 'h' && Simc.Runtime.VcfinputState.Time != Daytm.Ttmm {
 			idend = tmdata(vcfile, &Tmdt, Daytm, perio)
 			if idend != 0 {
 				if Daytm.Mon == Tmdt.Mon && Daytm.Day == Tmdt.Day && Daytm.Ttmm == Tmdt.Time {
@@ -402,7 +402,7 @@ func Vcfinput(Simc *SIMCONTL, Daytm *DAYTM, Nvcfile int, Vcfile []VCFILE, perio 
 		}
 	}
 
-	Simc.VcfinputState.Mon, Simc.VcfinputState.Day, Simc.VcfinputState.Time = Daytm.Mon, Daytm.Day, Daytm.Ttmm
+	Simc.Runtime.VcfinputState.Mon, Simc.Runtime.VcfinputState.Day, Simc.Runtime.VcfinputState.Time = Daytm.Mon, Daytm.Day, Daytm.Ttmm
 }
 
 /********************************************************************/

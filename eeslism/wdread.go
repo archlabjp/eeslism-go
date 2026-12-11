@@ -85,8 +85,6 @@ type weatherdtStateT struct {
 	dtL    [7][25]float64
 }
 
-var weatherdtState = weatherdtStateT{ptt: 25, nc: 0}
-
 /*
 Weatherdt (Weather Data Processing)
 
@@ -124,14 +122,14 @@ func Weatherdt(Simc *SIMCONTL, Daytm *DAYTM, Loc *LOCAT, Wd *WDAT, Exs []*EXSF, 
 
 	tt = Daytm.Tt
 
-	if tt < weatherdtState.ptt {
+	if tt < Simc.Runtime.WeatherdtState.ptt {
 		if Simc.Wdtype == 'H' {
 			if Simc.DTm < 3600 {
-				_, Mon, Day, _ = hspwdread(Simc, Simc.Fwdata, Daytm.DayOfYear-1, Loc, &weatherdtState.dtL)
+				_, Mon, Day, _ = hspwdread(Simc, Simc.Fwdata, Daytm.DayOfYear-1, Loc, &Simc.Runtime.WeatherdtState.dtL)
 				fmt.Printf("Mon=%d  Day=%d\n", Mon, Day)
 			}
 
-			_, Mon, Day, _ = hspwdread(Simc, Simc.Fwdata, Daytm.DayOfYear, Loc, &weatherdtState.dt)
+			_, Mon, Day, _ = hspwdread(Simc, Simc.Fwdata, Daytm.DayOfYear, Loc, &Simc.Runtime.WeatherdtState.dt)
 			if Daytm.Mon != Mon || Daytm.Day != Day {
 				s := fmt.Sprintf("loop Mon/Day=%d/%d - data Mon/Day=%d/%d", Daytm.Mon, Daytm.Day, Mon, Day)
 				Eprint("<Weatherdt>", s)
@@ -140,10 +138,10 @@ func Weatherdt(Simc *SIMCONTL, Daytm *DAYTM, Loc *LOCAT, Wd *WDAT, Exs []*EXSF, 
 			}
 		}
 
-		if weatherdtState.nc == 0 {
-			Simc.LocState.Lat = Loc.Lat
-			Simc.LocState.Lon = Loc.Lon
-			Simc.LocState.Ls = Loc.Ls
+		if Simc.Runtime.WeatherdtState.nc == 0 {
+			Simc.Runtime.LocState.Lat = Loc.Lat
+			Simc.Runtime.LocState.Lon = Loc.Lon
+			Simc.Runtime.LocState.Ls = Loc.Ls
 			Sunint(Simc)
 			Psyint()
 			if Simc.Wdtype == 'H' {
@@ -156,11 +154,11 @@ func Weatherdt(Simc *SIMCONTL, Daytm *DAYTM, Loc *LOCAT, Wd *WDAT, Exs []*EXSF, 
 				Wd.EarthSurface = make([]float64, 366*25)
 				EarthSrfTempInit(Simc, Loc, Wd)
 			}
-			weatherdtState.nc = 1
+			Simc.Runtime.WeatherdtState.nc = 1
 		}
 
-		weatherdtState.decl = FNDecl(Daytm.DayOfYear)
-		weatherdtState.E = FNE(Daytm.DayOfYear)
+		Simc.Runtime.WeatherdtState.decl = FNDecl(Daytm.DayOfYear)
+		Simc.Runtime.WeatherdtState.E = FNE(Daytm.DayOfYear)
 
 		if Wd.Intgtsupw == 'N' {
 			Wd.Twsup = Loc.Twsup[Daytm.Mon-1]
@@ -170,17 +168,17 @@ func Weatherdt(Simc *SIMCONTL, Daytm *DAYTM, Loc *LOCAT, Wd *WDAT, Exs []*EXSF, 
 	}
 
 	Exsfter(Daytm.DayOfYear, Loc.Daymxert, Loc.Tgrav, Loc.DTgr, Exs, Wd, tt)
-	weatherdtState.timedg = float64(Daytm.Tt) + math.Mod(float64(Daytm.Ttmm), 100.0)/60.0
+	Simc.Runtime.WeatherdtState.timedg = float64(Daytm.Tt) + math.Mod(float64(Daytm.Ttmm), 100.0)/60.0
 
-	weatherdtState.tas = FNTtas(weatherdtState.timedg, weatherdtState.E, Simc.LocState.Lon, Simc.LocState.Ls)
-	Wd.Sh, Wd.Sw, Wd.Ss, Wd.Solh, Wd.SolA = Solpos(Simc, weatherdtState.tas, weatherdtState.decl)
+	Simc.Runtime.WeatherdtState.tas = FNTtas(Simc.Runtime.WeatherdtState.timedg, Simc.Runtime.WeatherdtState.E, Simc.Runtime.LocState.Lon, Simc.Runtime.LocState.Ls)
+	Wd.Sh, Wd.Sw, Wd.Ss, Wd.Solh, Wd.SolA = Solpos(Simc, Simc.Runtime.WeatherdtState.tas, Simc.Runtime.WeatherdtState.decl)
 
 	if Simc.Wdtype == 'H' {
 		// 計算時間間隔が1時間未満の場合には直線補完する
 		if Simc.DTm < 3600 {
-			wdatadiv(Daytm, Wd, weatherdtState.dt, weatherdtState.dtL)
+			wdatadiv(Daytm, Wd, Simc.Runtime.WeatherdtState.dt, Simc.Runtime.WeatherdtState.dtL)
 		} else {
-			dt2wdata(Wd, tt, weatherdtState.dt)
+			dt2wdata(Wd, tt, Simc.Runtime.WeatherdtState.dt)
 		}
 	} else {
 		// VCFILE形式の気象データの読み込み
@@ -195,7 +193,7 @@ func Weatherdt(Simc *SIMCONTL, Daytm *DAYTM, Loc *LOCAT, Wd *WDAT, Exs []*EXSF, 
 		fmt.Printf("\th=%.0f\n==================\n", Wd.H)
 	}
 
-	if Simc.DayprnNow && Ferr != nil {
+	if Simc.Runtime.DayprnNow && Ferr != nil {
 		fmt.Fprintln(Ferr, "\n\n<Weatherdt>  ***** Wdata *****\n\n=================")
 		fmt.Fprintf(Ferr, "\tT=%.1f\n\tx=%.4f\n\tRH=%.0f\n", Wd.T, Wd.X, Wd.RH)
 		fmt.Fprintf(Ferr, "\tIdn=%.0f\n\tIsky=%.0f\n\tIhor=%.0f\n", Wd.Idn, Wd.Isky, Wd.Ihor)
@@ -203,7 +201,7 @@ func Weatherdt(Simc *SIMCONTL, Daytm *DAYTM, Loc *LOCAT, Wd *WDAT, Exs []*EXSF, 
 		fmt.Fprintf(Ferr, "\th=%.0f\n==================\n", Wd.H)
 	}
 
-	weatherdtState.ptt = tt
+	Simc.Runtime.WeatherdtState.ptt = tt
 }
 
 type gtsupwStateT struct {
@@ -225,7 +223,7 @@ gtsupw (Ground Temperature for Supply Water)
   - **地盤温度の考慮**: `Tgrav`（地盤温度）や`DTgr`（地盤温度の時定数）は、
     地盤からの熱伝達をモデル化する際に用いられます。
     これは、地下室や基礎からの熱損失・熱取得を評価する上で重要です。
-  - **データ読み込みの効率化**: `Simc.GtsupwState.ic == 0` の条件は、
+  - **データ読み込みの効率化**: `Simc.Runtime.GtsupwState.ic == 0` の条件は、
     ファイルからのデータ読み込みを一度だけ行うことを意味します。
     これにより、計算効率を向上させます。
   - **エラーハンドリング**: 指定された地域名が見つからない場合、
@@ -242,7 +240,7 @@ func gtsupw(Simc *SIMCONTL, fp []byte, loc string, nmx *int, Tgrav, DTgr *float6
 	var flg int
 	var s string
 
-	if Simc.GtsupwState.ic == 0 {
+	if Simc.Runtime.GtsupwState.ic == 0 {
 		reader := strings.NewReader(string(fp))
 		scanner := bufio.NewScanner(reader)
 		scanner.Split(bufio.ScanWords)
@@ -278,7 +276,7 @@ func gtsupw(Simc *SIMCONTL, fp []byte, loc string, nmx *int, Tgrav, DTgr *float6
 		*Tgrav = values[13]
 		*DTgr = values[14]
 
-		Simc.GtsupwState.ic = 1
+		Simc.Runtime.GtsupwState.ic = 1
 
 		if flg == 0 {
 			E := fmt.Sprintf("supw.eflに%sが登録されていません。\n", s)
@@ -293,8 +291,6 @@ type hspwdreadStateT struct {
 	ic   int
 	recl int
 }
-
-var hspwdreadState = hspwdreadStateT{}
 
 /*
 hspwdread (HASP Weather Data Read)
@@ -338,7 +334,7 @@ func hspwdread(Simc *SIMCONTL, fp io.ReadSeeker, nday int, Loc *LOCAT, dt *[7][2
 		nday = nday + 365
 	}
 
-	if hspwdreadState.ic == 0 {
+	if Simc.Runtime.HspwdreadState.ic == 0 {
 		// NOTE: 独自のHASPフォーマットになっている
 		fmt.Fscanf(fp, "%s %f %f %f %f %f %f ", &s, &Loc.Lat, &Loc.Lon, &Loc.Ls, &a, &b, &c)
 		Loc.Name = s
@@ -352,16 +348,16 @@ func hspwdread(Simc *SIMCONTL, fp io.ReadSeeker, nday int, Loc *LOCAT, dt *[7][2
 		//改行コードの判定
 		fp.Seek(0, io.SeekEnd)
 		fsize, _ := fp.Seek(0, io.SeekCurrent)
-		hspwdreadState.recl = int(fsize / 2556)
+		Simc.Runtime.HspwdreadState.recl = int(fsize / 2556)
 		//recl=82 -> Windows (CRLF)
 		//recl=81 -> Linux/Mac(CR or LF)
 	}
 
-	if hspwdreadState.ic != nday {
-		fp.Seek(int64(hspwdreadState.recl*7*(nday-1)+hspwdreadState.recl), 0)
+	if Simc.Runtime.HspwdreadState.ic != nday {
+		fp.Seek(int64(Simc.Runtime.HspwdreadState.recl*7*(nday-1)+Simc.Runtime.HspwdreadState.recl), 0)
 	}
 
-	if hspwdreadState.ic > 0 {
+	if Simc.Runtime.HspwdreadState.ic > 0 {
 		for k = 0; k < 7; k++ {
 			dt[k][0] = dt[k][24]
 		}
@@ -404,12 +400,12 @@ func hspwdread(Simc *SIMCONTL, fp io.ReadSeeker, nday int, Loc *LOCAT, dt *[7][2
 	day, _ = strconv.Atoi(strings.TrimSpace(string(Day[:])))
 	wkdy, _ = strconv.Atoi(strings.TrimSpace(string(Wk[:])))
 
-	if hspwdreadState.ic == 0 {
+	if Simc.Runtime.HspwdreadState.ic == 0 {
 		for k = 0; k < 7; k++ {
 			dt[k][0] = dt[k][1]
 		}
 	}
-	hspwdreadState.ic = nday + 1
+	Simc.Runtime.HspwdreadState.ic = nday + 1
 
 	if Simc.Debug {
 		for t = 0; t < 25; t++ {
@@ -651,7 +647,7 @@ func EarthSrfTempInit(Simc *SIMCONTL, Loc *LOCAT, Wd *WDAT) {
 			for tt = 1; tt <= 24; tt++ {
 				matinit(T, 20)
 
-				tas = FNTtas(float64(tt), E, Simc.LocState.Lon, Simc.LocState.Ls)
+				tas = FNTtas(float64(tt), E, Simc.Runtime.LocState.Lon, Simc.Runtime.LocState.Ls)
 				var Sh float64
 				Sh, _, _, Wd.Solh, Wd.Solh = Solpos(Simc, tas, decl)
 				dt2wdata(Wd, tt, dt)

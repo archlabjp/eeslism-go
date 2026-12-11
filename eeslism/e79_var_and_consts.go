@@ -28,7 +28,7 @@ e79_var_and_consts.go (Global Variables and Constants for Building Energy Simula
 - **デバッグと出力制御**:
   - `DEBUG`: デバッグモードのON/OFFを切り替えるフラグ。
   - `dayprn`: 日ごとの詳細出力のON/OFFを切り替えるフラグ。
-  - `Ferr`: エラーメッセージの出力先。
+  - `eprintFerr`: Eprint のエラーメッセージの出力先(ログの出力先は SIMCONTL.Ferr)。
   - `SETprint`: SET（作用温度）の出力のON/OFFを切り替えるフラグ。
     これらのフラグは、シミュレーションの実行中に詳細な情報を取得し、
     モデルの検証や問題の特定を効率的に行うために用いられます。
@@ -40,7 +40,10 @@ e79_var_and_consts.go (Global Variables and Constants for Building Energy Simula
 */
 package eeslism
 
-import "os"
+import (
+	"os"
+	"sync/atomic"
+)
 
 const (
 	ALO = 23.0
@@ -70,9 +73,26 @@ var (
 	G = 9.8
 
 	DAYweek = [8]string{"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun", "Hol"}
-
-	Ferr = os.Stderr // Assuming you want to write errors to standard error
 )
+
+// eprintFerr は Eprint / Errprint が stdout に加えてエラーメッセージを書き出す先。
+// nil のときは stdout だけに出す。
+//
+// ログの出力先そのものは実行ごとの SIMCONTL.Ferr が持つ。Eprint は SIMCONTL を
+// 受け取らない関数(入力パーサ・Spcheat・Matinv など約 60 関数、約 100 箇所)から
+// 呼ばれており、出力先を引数で渡すとシグネチャ変更が呼び出し階層全体に波及するため、
+// Eprint の書き出し先だけはパッケージ変数として残し、SIMCONTL.Ferr と同じ時点
+// (Entry 冒頭の ResetGlobalState・Gdata・Eeflclose)で同じ値に揃える。
+// 単独実行では旧パッケージ変数 Ferr と完全に同じ値をとる。
+//
+// Entry を並行に呼んだ場合にデータ競合にならないよう atomic.Pointer にしている。
+// ただし値はプロセスで 1 つなので、並行実行中の Eprint の書き出し先は
+// 最後に設定した実行のものになる(計算結果・.es 出力には影響しない)。
+var eprintFerr atomic.Pointer[os.File]
+
+func init() {
+	eprintFerr.Store(os.Stderr)
+}
 
 // 月の末日かどうかをチェックする
 func IsEndDay(Mon, Day, Dayend, SimDayend int) bool {
@@ -91,9 +111,9 @@ func IsEndDay(Mon, Day, Dayend, SimDayend int) bool {
 // ResetGlobalState はグローバル変数を初期状態にリセットします。
 // テスト間での状態分離を確保するためにテストで使用されます。
 func ResetGlobalState() {
-	// ログファイルハンドル: 開いていれば閉じて標準エラーに戻す
-	if Ferr != nil && Ferr != os.Stderr {
-		Ferr.Close()
-	}
-	Ferr = os.Stderr
+	// Eprint の書き出し先を標準エラーに戻す。
+	// ログファイル自体は実行ごとの SIMCONTL.Ferr が所有し、Eeflclose(正常終了時)
+	// または Entry の defer(エラー返却・panic 時)が閉じる。ここで閉じると
+	// 並行実行中の別の Entry のログファイルを閉じてしまうため閉じない。
+	eprintFerr.Store(os.Stderr)
 }

@@ -1,12 +1,15 @@
 package eeslism
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -72,6 +75,115 @@ func TestEntry_TwiceProducesIdenticalOutput(t *testing.T) {
 	second := run("2nd run")
 
 	assertSnapshotsEqual(t, first, second)
+}
+
+// TestEntry_ConcurrentRunsProduceIdenticalOutput は、Entry() を 2 つの goroutine で
+// 同時に実行しても、それぞれの出力(.es とログファイル .log)が単独実行と
+// 完全に一致することを検証する。`go test -race` で実行し、データ競合が
+// 報告されないことも合わせて確認する。
+//
+// 実行時状態は SIMCONTL(Runtime を含む)に、ログの出力先も SIMCONTL.Ferr に
+// 持たせているため、並行実行の間で共有される可変状態は無いはずである。
+// `*log` を付けてログファイルを開かせ、日別詳細出力(Dayprn)のデバッグ出力を
+// 書かせることで、ログの出力先が実行間で混ざらないことも確かめる。
+//
+// ただし Eprint / Errprint のログへの書き出し先(eprintFerr)はプロセスで 1 つの
+// ままなので(eprintFerr のコメント参照)、並行実行ではそれらのメッセージが
+// 別の実行のログに入りうる。この既知の制限のため、ログの比較では
+// Eprint / Errprint 形式(ERRFMTA)の行を除いて比較する(.es は全量比較)。
+//
+// 作業ディレクトリはプロセスで共有されるため os.Chdir は使わず、
+// 入力ファイルを実行ごとの一時ディレクトリに置いて絶対パスで渡す
+// (出力ファイルは入力ファイルと同じディレクトリに作られる)。
+func TestEntry_ConcurrentRunsProduceIdenticalOutput(t *testing.T) {
+	const srcInput = "../tests/comparison/testdata/L1_basic/simple_room_vent/simple_room_vent_test.txt"
+	const runs = 2
+
+	absEflPath, err := filepath.Abs("../Base")
+	if err != nil {
+		t.Fatalf("failed to resolve efl path: %v", err)
+	}
+	data, err := os.ReadFile(srcInput)
+	if err != nil {
+		t.Fatalf("failed to read input: %v", err)
+	}
+	const printLine = "PRINT 1/1-1/7 *wd ;"
+	if !strings.Contains(string(data), printLine) {
+		t.Fatalf("input does not contain %q", printLine)
+	}
+	data = []byte(strings.Replace(string(data), printLine, "PRINT 1/1-1/7 *wd *log ;", 1))
+
+	inputName := filepath.Base(srcInput)
+	prepare := func() string {
+		dir := t.TempDir()
+		p := filepath.Join(dir, inputName)
+		if err := os.WriteFile(p, data, 0644); err != nil {
+			t.Fatalf("failed to write input copy: %v", err)
+		}
+		return p
+	}
+
+	// 基準: 単独実行
+	single := prepare()
+	var singleErr error
+	captureStdout(t, func() {
+		singleErr = Entry(single, absEflPath)
+	})
+	if singleErr != nil {
+		t.Fatalf("single run: Entry failed: %v", singleErr)
+	}
+	want := snapshotOutputFilesIn(t, filepath.Dir(single))
+	if len(want) == 0 {
+		t.Fatal("single run: no output was generated")
+	}
+	logName := strings.TrimSuffix(inputName, ".txt") + ".log"
+	if want[logName] == "" {
+		t.Fatal("single run: log file is empty (*log が効いていない)")
+	}
+	want[logName] = dropEprintLines(want[logName])
+
+	// 並行実行
+	inputs := make([]string, runs)
+	for i := range inputs {
+		inputs[i] = prepare()
+	}
+	errs := make([]error, runs)
+	captureStdout(t, func() {
+		var wg sync.WaitGroup
+		for i := range inputs {
+			wg.Add(1)
+			go func(i int) {
+				defer wg.Done()
+				defer func() {
+					if r := recover(); r != nil {
+						errs[i] = fmt.Errorf("panic: %v", r)
+					}
+				}()
+				errs[i] = Entry(inputs[i], absEflPath)
+			}(i)
+		}
+		wg.Wait()
+	})
+
+	for i := range inputs {
+		if errs[i] != nil {
+			t.Errorf("concurrent run %d: Entry failed: %v", i, errs[i])
+			continue
+		}
+		got := snapshotOutputFilesIn(t, filepath.Dir(inputs[i]))
+		got[logName] = dropEprintLines(got[logName])
+		assertSnapshotsEqual(t, want, got)
+	}
+}
+
+// eprintLineRe は Eprint / Errprint が書き出す ERRFMTA ("xxx %s xxx %s\n") 形式の
+// メッセージ。別の実行のメッセージは書き込みの途中(行の途中)に割り込みうるので
+// 行頭に限定しない。
+var eprintLineRe = regexp.MustCompile(`xxx [^\n]*? xxx [^\n]*\n`)
+
+// dropEprintLines はログから Eprint / Errprint 形式のメッセージを取り除く
+func dropEprintLines(log string) string {
+	return eprintLineRe.ReplaceAllString(log, "")
 }
 
 // TestEntry_DoesNotLeakFileDescriptors は Entry() を繰り返し呼んでも
@@ -204,6 +316,39 @@ func snapshotESFiles(t *testing.T, dir string) map[string]string {
 		t.Fatalf("glob failed: %v", err)
 	}
 	snapshot := make(map[string]string, len(paths))
+	for _, p := range paths {
+		content, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatalf("failed to read %s: %v", p, err)
+		}
+		snapshot[filepath.Base(p)] = string(content)
+	}
+	return snapshot
+}
+
+// snapshotOutputFilesIn は dir 直下の .es とログファイル(.log)を {ファイル名: 内容} で読み取る。
+// 出力には入力ファイルのパス(区切りは '\\' に変換されている)が含まれるため、
+// 実行ごとに異なる dir を "<DIR>" に置き換えて比較できるようにする。
+func snapshotOutputFilesIn(t *testing.T, dir string) map[string]string {
+	t.Helper()
+
+	snapshot := snapshotOutputFiles(t, dir)
+	r := strings.NewReplacer(dir, "<DIR>", strings.ReplaceAll(dir, "/", "\\"), "<DIR>")
+	for name, content := range snapshot {
+		snapshot[name] = r.Replace(content)
+	}
+	return snapshot
+}
+
+// snapshotOutputFiles は dir 直下の .es とログファイル(.log)を {ファイル名: 内容} で読み取る
+func snapshotOutputFiles(t *testing.T, dir string) map[string]string {
+	t.Helper()
+
+	snapshot := snapshotESFiles(t, dir)
+	paths, err := filepath.Glob(filepath.Join(dir, "*.log"))
+	if err != nil {
+		t.Fatalf("glob failed: %v", err)
+	}
 	for _, p := range paths {
 		content, err := os.ReadFile(p)
 		if err != nil {

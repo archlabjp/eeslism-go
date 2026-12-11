@@ -63,16 +63,14 @@ type gdatOutputs struct {
 	DaytmDay   int
 }
 
-// withCleanFerr は buildGdat がログファイルを開いてグローバル Ferr を
-// 書き換えるので、テストの前後で元に戻す。
+// withCleanFerr は buildGdat が Eprint の書き出し先(eprintFerr)を
+// この実行のログに書き換えるので、テストの前後で元に戻す。
+// ログファイル自体(SIMCONTL.Ferr)は runBuildGdatSimc が閉じる。
 func withCleanFerr(t *testing.T) {
 	t.Helper()
-	old := Ferr
+	old := eprintFerr.Load()
 	t.Cleanup(func() {
-		if Ferr != nil && Ferr != os.Stderr {
-			Ferr.Close()
-		}
-		Ferr = old
+		eprintFerr.Store(old)
 	})
 }
 
@@ -81,17 +79,36 @@ func withCleanFerr(t *testing.T) {
 // `<出力名>.log` を必ず作るため、リポジトリを汚さないようにする)。
 func runBuildGdat(t *testing.T, in *RunOptions) *gdatOutputs {
 	t.Helper()
+	o, _ := runBuildGdatSimc(t, in)
+	return o
+}
+
+// runBuildGdatSimc は runBuildGdat と同じだが、ログの出力先(SIMCONTL.Ferr)を
+// 確認できるよう SIMCONTL も返す。
+func runBuildGdatSimc(t *testing.T, in *RunOptions) (*gdatOutputs, *SIMCONTL) {
+	t.Helper()
 	withCleanFerr(t)
 
 	file := filepath.Join(t.TempDir(), "case.txt")
-	return runBuildGdatWithFile(t, in, file)
+	return runBuildGdatWithFileSimc(t, in, file)
 }
 
 func runBuildGdatWithFile(t *testing.T, in *RunOptions, file string) *gdatOutputs {
 	t.Helper()
+	o, _ := runBuildGdatWithFileSimc(t, in, file)
+	return o
+}
+
+func runBuildGdatWithFileSimc(t *testing.T, in *RunOptions, file string) (*gdatOutputs, *SIMCONTL) {
+	t.Helper()
 
 	o := &gdatOutputs{Pday: make([]int, 366), Perio: 'n'}
 	simc := new(SIMCONTL)
+	t.Cleanup(func() {
+		if simc.Ferr != nil && simc.Ferr != os.Stderr {
+			simc.Ferr.Close()
+		}
+	})
 	wd := &WDAT{RNtype: 'C', Intgtsupw: 'N'}
 	daytm := new(DAYTM)
 
@@ -105,7 +122,7 @@ func runBuildGdatWithFile(t *testing.T, in *RunOptions, file string) *gdatOutput
 	o.Intgtsupw = wd.Intgtsupw
 	o.DaytmMon = daytm.Mon
 	o.DaytmDay = daytm.Day
-	return o
+	return o, simc
 }
 
 // gdatSampleText は書式仕様(format/GDAT.md)のキーをひととおり含む GDAT。
@@ -388,7 +405,7 @@ func TestParseGdat_UnknownSectionKeyIsIgnored(t *testing.T) {
 func TestBuildGdat_FromHandWrittenDTO(t *testing.T) {
 	dir := t.TempDir()
 	out := filepath.Join(dir, "result")
-	o := runBuildGdat(t, gdatSampleOptions(out))
+	o, simc := runBuildGdatSimc(t, gdatSampleOptions(out))
 
 	if o.Wfname != "tokyo_3column_SI.has" {
 		t.Errorf("Wfname=%q", o.Wfname)
@@ -443,8 +460,11 @@ func TestBuildGdat_FromHandWrittenDTO(t *testing.T) {
 	}
 
 	// *log 指定があるのでログファイルが開かれたまま残る
-	if Ferr == nil {
+	if simc.Ferr == nil {
 		t.Error("*log 指定なのに Ferr が nil")
+	}
+	if eprintFerr.Load() != simc.Ferr {
+		t.Error("Eprint の書き出し先がログファイルに揃っていない")
 	}
 	if _, err := os.Stat(out + ".log"); err != nil {
 		t.Errorf("ログファイルが作られていない: %v", err)
@@ -453,7 +473,7 @@ func TestBuildGdat_FromHandWrittenDTO(t *testing.T) {
 
 // 何も指定しない DTO でも既定値が入ること。
 func TestBuildGdat_Defaults(t *testing.T) {
-	o := runBuildGdat(t, &RunOptions{})
+	o, simc := runBuildGdatSimc(t, &RunOptions{})
 
 	if o.Dtm != 3600 {
 		t.Errorf("dtm=%d, want 3600", o.Dtm)
@@ -471,8 +491,11 @@ func TestBuildGdat_Defaults(t *testing.T) {
 		t.Errorf("RUN が無いので Tini は触られないはずが %v", o.Tini)
 	}
 	// `*log` 無しなので Ferr は閉じられて nil
-	if Ferr != nil {
+	if simc.Ferr != nil {
 		t.Error("*log 無しなのに Ferr が残っている")
+	}
+	if eprintFerr.Load() != nil {
+		t.Error("*log 無しなのに Eprint の書き出し先が残っている")
 	}
 }
 

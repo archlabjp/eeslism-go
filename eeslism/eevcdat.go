@@ -412,11 +412,11 @@ func Flinprt(Simc *SIMCONTL, Fl []*FLIN) {
 		}
 	}
 	for i, f := range Fl {
-		if Ferr != nil {
-			fmt.Fprintf(Ferr, "<< Flinprt >> Flin i=%d  %s %s = %.2g\n", i, f.Name, f.Namet, *f.Vart)
+		if Simc.Ferr != nil {
+			fmt.Fprintf(Simc.Ferr, "<< Flinprt >> Flin i=%d  %s %s = %.2g\n", i, f.Name, f.Namet, *f.Vart)
 		}
 	}
-	if Ferr != nil {
-		fmt.Fprintf(Ferr, "\n\n")
+	if Simc.Ferr != nil {
+		fmt.Fprintf(Simc.Ferr, "\n\n")
 	}
 }

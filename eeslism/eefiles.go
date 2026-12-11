@@ -124,6 +124,25 @@ func (Simc *SIMCONTL) eeflcloseInput() {
 	}
 }
 
+// SIMCONTL.Ferr はログ(デバッグ出力)の出力先(旧パッケージ変数 Ferr、C 版の ferr)。
+// NewSIMCONTL で os.Stderr、Gdata が `<出力名>.log` を開いて差し替え(`*log` 無しなら nil)、
+// Eeflclose(またはエラー時の Entry の defer)がこの closeLogFile で閉じて os.Stderr に戻す。
+// Fwdata と同じく入力処理中に開いて終了時に閉じるファイルハンドルであり、
+// 計算中に変化する状態ではないので、Runtime ではなく SIMCONTL 直下に置いている。
+//
+// closeLogFile は Gdata が開いたログファイル(Simc.Ferr)を閉じて os.Stderr に戻す。
+// nil(`*log` 無し)や os.Stderr のときは何もしない。Eprint の書き出し先
+// (eprintFerr)がこのファイルを指していれば同じく os.Stderr に戻す。
+// 並行実行中の別の Entry が設定した書き出し先は書き換えない。
+func (Simc *SIMCONTL) closeLogFile() {
+	f := Simc.Ferr
+	if f != nil && f != os.Stderr {
+		f.Close()
+		Simc.Ferr = os.Stderr
+		eprintFerr.CompareAndSwap(f, os.Stderr)
+	}
+}
+
 /*
 Eeflclose (Energy Simulation File Close)
 
@@ -146,17 +165,14 @@ Eeflclose (Energy Simulation File Close)
 この関数は、建物のエネルギーシミュレーションのデータ入出力の最終ステップであり、
 シミュレーション結果の完全性と信頼性を確保するための重要な役割を果たします。
 */
-func Eeflclose(Flout []*FLOUT) {
+func Eeflclose(Simc *SIMCONTL, Flout []*FLOUT) {
 	var fl *FLOUT
 
 	// C版は `if (ferr) fclose(ferr)`。C版の ferr は未オープン時 NULL なので
 	// 標準エラーを閉じることはないが、Go版は既定値が os.Stderr のため
 	// そのまま移植するとプロセスの stderr を閉じてしまう。
 	// ログファイル(Gdata が開く <ofname>.log)のときだけ閉じる。
-	if Ferr != nil && Ferr != os.Stderr {
-		Ferr.Close()
-		Ferr = os.Stderr
-	}
+	Simc.closeLogFile()
 
 	for _, fl = range Flout {
 		fo, err := os.Create(fl.Fname)

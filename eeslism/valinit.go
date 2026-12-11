@@ -1,5 +1,7 @@
 package eeslism
 
+import "os"
+
 /*
 NewSIMCONTL (New Simulation Control Object)
 
@@ -32,6 +34,7 @@ func NewSIMCONTL() *SIMCONTL {
 	S.Unitdy = ""
 	S.Fwdata = nil
 	S.Fwdata2 = nil
+	S.Ferr = os.Stderr
 	S.Ftsupw = nil
 	S.Timeid = []rune{' ', ' ', ' ', ' ', ' '}
 	S.Helmkey = ' '

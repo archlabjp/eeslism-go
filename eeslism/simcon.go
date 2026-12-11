@@ -38,6 +38,7 @@ package eeslism
 
 import (
 	"io"
+	"os"
 )
 
 const EEVERSION = "ES4.6"
@@ -103,6 +104,7 @@ type SIMCONTL struct {
 	Perio      rune          // 周期定常計算の時'y'
 	Fwdata     io.ReadSeeker // 気象データファイルのファイルポインタ
 	Fwdata2    io.ReadSeeker // 気象データファイルのファイルポインタ(なぜ2つあるのか?)
+	Ferr       *os.File      // ログ(デバッグ出力)の出力先。旧パッケージ変数 Ferr。nil なら出さない(closeLogFile 参照)
 	Ftsupw     []byte        // 給水温度データのファイル(バイナリ)
 	Daystartx  int           // 助走計算開始日
 	Daystart   int           // 本計算開始日

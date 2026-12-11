@@ -154,64 +154,64 @@ func (Schdl *SCHDL) dprschtable(Simc *SIMCONTL) {
 		}
 	}
 
-	if Ferr != nil {
-		fmt.Fprintf(Ferr, "\n*** dprschtable  ***\n")
-		fmt.Fprintf(Ferr, "\n=== Schtable end  is=%d  iw=%d  sc=%d  sw=%d\n", Ns, Nw, Nsc, Nsw)
+	if Simc.Ferr != nil {
+		fmt.Fprintf(Simc.Ferr, "\n*** dprschtable  ***\n")
+		fmt.Fprintf(Simc.Ferr, "\n=== Schtable end  is=%d  iw=%d  sc=%d  sw=%d\n", Ns, Nw, Nsc, Nsw)
 
 		// 季節設定の出力
 		for _, Seasn := range Ssn {
-			fmt.Fprintf(Ferr, "\n\t%s", Seasn.name)
+			fmt.Fprintf(Simc.Ferr, "\n\t%s", Seasn.name)
 
 			for js := range Seasn.sday {
 				sday := Seasn.sday[js]
 				eday := Seasn.eday[js]
-				fmt.Fprintf(Ferr, "\t%d-%d", sday, eday)
+				fmt.Fprintf(Simc.Ferr, "\t%d-%d", sday, eday)
 			}
 		}
 
 		// 曜日の出力
 		for j := range DAYweek {
-			fmt.Fprintf(Ferr, "\t%s", DAYweek[j])
+			fmt.Fprintf(Simc.Ferr, "\t%s", DAYweek[j])
 		}
 
 		// 曜日設定の出力
 		for _, Wkdy := range Wkd {
-			fmt.Fprintf(Ferr, "\n%s", Wkdy.name)
+			fmt.Fprintf(Simc.Ferr, "\n%s", Wkdy.name)
 
 			for _, wday := range Wkdy.wday {
 				if wday {
-					fmt.Fprintf(Ferr, "\t1")
+					fmt.Fprintf(Simc.Ferr, "\t1")
 				} else {
-					fmt.Fprintf(Ferr, "\t0")
+					fmt.Fprintf(Simc.Ferr, "\t0")
 				}
 			}
 		}
 
 		// 1日の設定値スケジュールの出力
 		for sc, Dsch := range Dh {
-			fmt.Fprintf(Ferr, "\nVL\t%s\t[%d]", Dsch.name, sc)
+			fmt.Fprintf(Simc.Ferr, "\nVL\t%s\t[%d]", Dsch.name, sc)
 
 			for jsc := range Dsch.stime {
 				stime := Dsch.stime[jsc]
 				val := Dsch.val[jsc]
 				etime := Dsch.etime[jsc]
-				fmt.Fprintf(Ferr, "\t%d-(%.2g)-%d", stime, val, etime)
+				fmt.Fprintf(Simc.Ferr, "\t%d-(%.2g)-%d", stime, val, etime)
 			}
 		}
 
 		// 1日の切替スケジュールの出力
 		for sw, Dscw := range Dw {
-			fmt.Fprintf(Ferr, "\nSW\t%s\t[%d]", Dscw.name, sw)
+			fmt.Fprintf(Simc.Ferr, "\nSW\t%s\t[%d]", Dscw.name, sw)
 
 			for jsw := range Dscw.stime {
 				stime := Dscw.stime[jsw]
 				mode := Dscw.mode[jsw]
 				etime := Dscw.etime[jsw]
-				fmt.Fprintf(Ferr, "\t%d-(%c)-%d", stime, mode, etime)
+				fmt.Fprintf(Simc.Ferr, "\t%d-(%c)-%d", stime, mode, etime)
 			}
 		}
 
-		fmt.Fprintf(Ferr, "\n\n")
+		fmt.Fprintf(Simc.Ferr, "\n\n")
 	}
 }
 
@@ -256,12 +256,12 @@ func (exsfs *EXSFS) dprexsf(Simc *SIMCONTL) {
 		}
 	}
 
-	if Ferr != nil {
-		fmt.Fprintln(Ferr, "\n*** dprexsf ***")
-		fmt.Fprintln(Ferr, "\tNo.\tName\ttyp\tWa\tWb\tRg\tz\tedf")
+	if Simc.Ferr != nil {
+		fmt.Fprintln(Simc.Ferr, "\n*** dprexsf ***")
+		fmt.Fprintln(Simc.Ferr, "\tNo.\tName\ttyp\tWa\tWb\tRg\tz\tedf")
 
 		for i, Exs := range exsfs.Exs {
-			fmt.Fprintf(Ferr, "\t%d\t%s\t%c\t%.4g\t%.4g\t%.2g\t%.2g\t%.2g\n",
+			fmt.Fprintf(Simc.Ferr, "\t%d\t%s\t%c\t%.4g\t%.4g\t%.2g\t%.2g\t%.2g\n",
 				i, Exs.Name, Exs.Typ, Exs.Wa, Exs.Wb, Exs.Rg, Exs.Z, Exs.Erdff)
 		}
 	}
@@ -317,25 +317,25 @@ func (Rmvls *RMVLS) dprwwdata(Simc *SIMCONTL) {
 		}
 	}
 
-	if Ferr != nil {
-		fmt.Fprintf(Ferr, "\n*** dprwwdata ***\nWALLdata\n")
+	if Simc.Ferr != nil {
+		fmt.Fprintf(Simc.Ferr, "\n*** dprwwdata ***\nWALLdata\n")
 
 		for i, Wall := range Rmvls.Wall {
-			fmt.Fprintf(Ferr, "\nWall[%d]\t%s\tR=%.3g\tIP=%d\tEi=%.2g\tEo=%.2g\tas=%.2g\n", i, Wall.name, Wall.Rwall, Wall.Ip, Wall.Ei, Wall.Eo, Wall.as)
+			fmt.Fprintf(Simc.Ferr, "\nWall[%d]\t%s\tR=%.3g\tIP=%d\tEi=%.2g\tEo=%.2g\tas=%.2g\n", i, Wall.name, Wall.Rwall, Wall.Ip, Wall.Ei, Wall.Eo, Wall.as)
 
-			fmt.Fprintf(Ferr, "\tNo.\tcode\tL\tND\n")
+			fmt.Fprintf(Simc.Ferr, "\tNo.\tcode\tL\tND\n")
 
 			for j := 0; j < Wall.N; j++ {
 				w := &Wall.welm[j]
-				fmt.Fprintf(Ferr, "\t%d\t%s\t%.3g\t%d\n", j, w.Code, w.L, w.ND)
+				fmt.Fprintf(Simc.Ferr, "\t%d\t%s\t%.3g\t%d\n", j, w.Code, w.L, w.ND)
 			}
 		}
 
-		fmt.Fprintf(Ferr, "\nWINDOWdata\n")
+		fmt.Fprintf(Simc.Ferr, "\nWINDOWdata\n")
 
 		for i, Window := range Rmvls.Window {
-			fmt.Fprintf(Ferr, "windows[%d]\t%s\n", i, Window.Name)
-			fmt.Fprintf(Ferr, "\tR=%.3g\tt=%.2g\tB=%.2g\tEi=%.2g\tEo=%.2g\n", Window.Rwall,
+			fmt.Fprintf(Simc.Ferr, "windows[%d]\t%s\n", i, Window.Name)
+			fmt.Fprintf(Simc.Ferr, "\tR=%.3g\tt=%.2g\tB=%.2g\tEi=%.2g\tEo=%.2g\n", Window.Rwall,
 				Window.tgtn, Window.Bn, Window.Ei, Window.Eo)
 		}
 	}
@@ -399,27 +399,27 @@ func (Rmvls *RMVLS) dprroomdata(Simc *SIMCONTL) {
 		}
 	}
 
-	if Ferr != nil {
-		fmt.Fprintf(Ferr, "\n*** dprroomdata ***\n")
+	if Simc.Ferr != nil {
+		fmt.Fprintf(Simc.Ferr, "\n*** dprroomdata ***\n")
 
 		for i, Room := range Rmvls.Room {
-			fmt.Fprintf(Ferr, "\n==room=(%d)\t%s\tN=%d\tNtr=%d\tNrp=%d\tV=%.3g\tMRM=%.2g\n",
+			fmt.Fprintf(Simc.Ferr, "\n==room=(%d)\t%s\tN=%d\tNtr=%d\tNrp=%d\tV=%.3g\tMRM=%.2g\n",
 				i, Room.Name, Room.N, Room.Ntr, Room.Nrp, Room.VRM, Room.MRM)
-			fmt.Fprintf(Ferr, "\tFloor_area=%.3g\tTotal_surface_area=%.2g\n", Room.FArea, Room.Area)
+			fmt.Fprintf(Simc.Ferr, "\tFloor_area=%.3g\tTotal_surface_area=%.2g\n", Room.FArea, Room.Area)
 
-			fmt.Fprintf(Ferr, "\tGve=%.2g\tGvi=%.2g\n", Room.Gve, Room.Gvi)
-			fmt.Fprintf(Ferr, "\tLight=%.2g\tLtyp=%c", Room.Light, Room.Ltyp)
-			fmt.Fprintf(Ferr, "\tNhm=%.2g\n", Room.Nhm)
-			fmt.Fprintf(Ferr, "\tApsc=%.2g\tApsr=%.2g", Room.Apsc, Room.Apsr)
-			fmt.Fprintf(Ferr, "\tApl=%.2g\n", Room.Apl)
+			fmt.Fprintf(Simc.Ferr, "\tGve=%.2g\tGvi=%.2g\n", Room.Gve, Room.Gvi)
+			fmt.Fprintf(Simc.Ferr, "\tLight=%.2g\tLtyp=%c", Room.Light, Room.Ltyp)
+			fmt.Fprintf(Simc.Ferr, "\tNhm=%.2g\n", Room.Nhm)
+			fmt.Fprintf(Simc.Ferr, "\tApsc=%.2g\tApsr=%.2g", Room.Apsc, Room.Apsr)
+			fmt.Fprintf(Simc.Ferr, "\tApl=%.2g\n", Room.Apl)
 
-			fmt.Fprintf(Ferr, "\tNo.\tble\ttyp\tname\texs\tnxrmd\tnxn\t")
-			fmt.Fprintf(Ferr, "wd\tNfn\tA\tmwside\tmwtype\tEi\tEo\n")
+			fmt.Fprintf(Simc.Ferr, "\tNo.\tble\ttyp\tname\texs\tnxrmd\tnxn\t")
+			fmt.Fprintf(Simc.Ferr, "wd\tNfn\tA\tmwside\tmwtype\tEi\tEo\n")
 
 			for j := 0; j < Room.N; j++ {
 				Sdd := Rmvls.Sd[Room.Brs+j]
-				fmt.Fprintf(Ferr, "\t%d\t%c\t%c\t%s\t%d\t%d\t%d\t", Room.Brs+j, Sdd.ble, Sdd.typ, Sdd.Name, Sdd.exs, Sdd.nxrm, Sdd.nxn)
-				fmt.Fprintf(Ferr, "%d\t%d\t%.3g\t%c\t%c\t%.2f\t%.2f\n", Sdd.wd, Sdd.Nfn, Sdd.A, Sdd.mwside, Sdd.mwtype, Sdd.Ei, Sdd.Eo)
+				fmt.Fprintf(Simc.Ferr, "\t%d\t%c\t%c\t%s\t%d\t%d\t%d\t", Room.Brs+j, Sdd.ble, Sdd.typ, Sdd.Name, Sdd.exs, Sdd.nxrm, Sdd.nxn)
+				fmt.Fprintf(Simc.Ferr, "%d\t%d\t%.3g\t%c\t%c\t%.2f\t%.2f\n", Sdd.wd, Sdd.Nfn, Sdd.A, Sdd.mwside, Sdd.mwtype, Sdd.Ei, Sdd.Eo)
 			}
 		}
 	}
@@ -463,13 +463,13 @@ func (Rmvls *RMVLS) dprballoc(Simc *SIMCONTL) {
 				mw, Mw.ns, Mw.rm, Mw.nxrm, id, get_string_or_null(Mw.wall.name), Mw.M, Mw.sd.A)
 		}
 	}
-	if Ferr != nil {
-		fmt.Fprintln(Ferr, "\n*** dprballoc ***")
-		fmt.Fprintln(Ferr, "\tNo.\tn\trm\tnxrm\twd\twall\tM\tA")
+	if Simc.Ferr != nil {
+		fmt.Fprintln(Simc.Ferr, "\n*** dprballoc ***")
+		fmt.Fprintln(Simc.Ferr, "\tNo.\tn\trm\tnxrm\twd\twall\tM\tA")
 
 		for mw, Mw := range Rmvls.Mw {
 			id := Rmvls.Sd[Mw.ns].wd
-			fmt.Fprintf(Ferr, "\t%d\t%d\t%d\t%d\t%d\t%s\t%d\t%.2g\n",
+			fmt.Fprintf(Simc.Ferr, "\t%d\t%d\t%d\t%d\t%d\t%s\t%d\t%.2g\n",
 				mw, Mw.ns, Mw.rm, Mw.nxrm, id, Mw.wall.name, Mw.M, Mw.sd.A)
 		}
 	}

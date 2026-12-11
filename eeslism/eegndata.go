@@ -409,14 +409,16 @@ func buildGdat(in *RunOptions, Simc *SIMCONTL, File string, wfname *string,
 
 	// Open the file for writing
 	var err error
-	Ferr, err = os.Create(s)
+	Simc.Ferr, err = os.Create(s)
 	if err != nil {
 		// Handle error
 	}
 
 	if !in.Print.Log {
 		// Close the file and set ferr to nil if `*log` is not specified
-		Ferr.Close()
-		Ferr = nil
+		Simc.Ferr.Close()
+		Simc.Ferr = nil
 	}
+	// Eprint の書き出し先もこの実行のログに揃える(eprintFerr 参照)
+	eprintFerr.Store(Simc.Ferr)
 }

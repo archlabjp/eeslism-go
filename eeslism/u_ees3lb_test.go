@@ -139,17 +139,17 @@ func TestCAtof(t *testing.T) {
 }
 
 func TestErrprint(t *testing.T) {
-	// Store original Ferr
-	origFerr := Ferr
-	defer func() { Ferr = origFerr }()
+	// Store original eprintFerr
+	origFerr := eprintFerr.Load()
+	defer func() { eprintFerr.Store(origFerr) }()
 
 	// Capture stdout
 	oldStdout := os.Stdout
 	r, w, _ := os.Pipe()
 	os.Stdout = w
 
-	// Set Ferr to nil for testing (since it's *os.File)
-	Ferr = nil
+	// Set eprintFerr to nil for testing (since it's *os.File)
+	eprintFerr.Store(nil)
 
 	// Test with error condition
 	Errprint(1, "TEST_KEY", "test error message")
@@ -168,21 +168,21 @@ func TestErrprint(t *testing.T) {
 		t.Errorf("Errprint stdout = %q, want %q", stdoutStr, expectedStdout)
 	}
 
-	// Note: Ferr is set to nil, so no file output to check
+	// Note: eprintFerr is set to nil, so no file output to check
 }
 
 func TestErrprint_NoError(t *testing.T) {
-	// Store original Ferr
-	origFerr := Ferr
-	defer func() { Ferr = origFerr }()
+	// Store original eprintFerr
+	origFerr := eprintFerr.Load()
+	defer func() { eprintFerr.Store(origFerr) }()
 
 	// Capture stdout
 	oldStdout := os.Stdout
 	r, w, _ := os.Pipe()
 	os.Stdout = w
 
-	// Set Ferr to nil for testing (since it's *os.File)
-	Ferr = nil
+	// Set eprintFerr to nil for testing (since it's *os.File)
+	eprintFerr.Store(nil)
 
 	// Test with no error condition
 	Errprint(0, "TEST_KEY", "test error message")
@@ -200,21 +200,21 @@ func TestErrprint_NoError(t *testing.T) {
 		t.Errorf("Errprint with err=0 should produce no output, got %q", stdoutStr)
 	}
 
-	// Note: Ferr is set to nil, so no file output to check
+	// Note: eprintFerr is set to nil, so no file output to check
 }
 
 func TestEprint(t *testing.T) {
-	// Store original Ferr
-	origFerr := Ferr
-	defer func() { Ferr = origFerr }()
+	// Store original eprintFerr
+	origFerr := eprintFerr.Load()
+	defer func() { eprintFerr.Store(origFerr) }()
 
 	// Capture stdout
 	oldStdout := os.Stdout
 	r, w, _ := os.Pipe()
 	os.Stdout = w
 
-	// Set Ferr to nil for testing (since it's *os.File)
-	Ferr = nil
+	// Set eprintFerr to nil for testing (since it's *os.File)
+	eprintFerr.Store(nil)
 
 	// Test Eprint
 	Eprint("TEST_KEY", "test error message")
@@ -233,21 +233,21 @@ func TestEprint(t *testing.T) {
 		t.Errorf("Eprint stdout = %q, want %q", stdoutStr, expectedOutput)
 	}
 
-	// Note: Ferr is set to nil, so no file output to check
+	// Note: eprintFerr is set to nil, so no file output to check
 }
 
 func TestErcalloc(t *testing.T) {
-	// Store original Ferr
-	origFerr := Ferr
-	defer func() { Ferr = origFerr }()
+	// Store original eprintFerr
+	origFerr := eprintFerr.Load()
+	defer func() { eprintFerr.Store(origFerr) }()
 
 	// Capture stdout
 	oldStdout := os.Stdout
 	r, w, _ := os.Pipe()
 	os.Stdout = w
 
-	// Set Ferr to nil for testing (since it's *os.File)
-	Ferr = nil
+	// Set eprintFerr to nil for testing (since it's *os.File)
+	eprintFerr.Store(nil)
 
 	// Test Ercalloc
 	Ercalloc(100, "MEMORY_ERROR")
@@ -266,7 +266,7 @@ func TestErcalloc(t *testing.T) {
 		t.Errorf("Ercalloc stdout = %q, want %q", stdoutStr, expectedOutput)
 	}
 
-	// Note: Ferr is set to nil, so no file output to check
+	// Note: eprintFerr is set to nil, so no file output to check
 }
 
 func TestLineardiv(t *testing.T) {

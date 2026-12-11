@@ -231,7 +231,7 @@ type RunPrintOptions struct {
 
 	// Log は `*log` 処理経過をログファイル `<出力名>.log` に出力する。
 	//
-	// 内部フィールド: グローバル Ferr
+	// 内部フィールド: Simc.Ferr
 	//
 	// 注意: この指定の有無にかかわらず buildGdat はログファイルを
 	// **必ず一度作成する**(C 版と同じ)。false のときは直後に閉じるだけで、

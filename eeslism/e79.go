@@ -167,6 +167,9 @@ func Entry(InFile string, efl_path string) error {
 	// panic のいずれの経路でも確実に閉じる。Eeflclose() は成功経路の最後でしか
 	// 呼ばれない上に出力ファイル専用のため、入力側はここで defer して分離する。
 	defer Simc.eeflcloseInput()
+	// Gdata が開いたログファイル(Simc.Ferr)も、エラー返却・panic の経路で閉じる。
+	// 正常終了時は Eeflclose が閉じて os.Stderr に戻しているので何もしない。
+	defer Simc.closeLogFile()
 
 	Eqsys = NewEQSYS()
 	Loc = NewLOCAT()
@@ -449,8 +452,8 @@ func Entry(InFile string, efl_path string) error {
 		fmt.Println("<<main>> eeflopen ")
 	}
 
-	if Ferr != nil {
-		fmt.Fprintln(Ferr, "\n<<main>> eeflopen end")
+	if Simc.Ferr != nil {
+		fmt.Fprintln(Simc.Ferr, "\n<<main>> eeflopen end")
 	}
 
 	// 壁体内部温度の初期値設定
@@ -460,8 +463,8 @@ func Entry(InFile string, efl_path string) error {
 		fmt.Println("<<main>> Tinit")
 	}
 
-	if Ferr != nil {
-		fmt.Fprintln(Ferr, "\n<<main>> Tinit")
+	if Simc.Ferr != nil {
+		fmt.Fprintln(Simc.Ferr, "\n<<main>> Tinit")
 	}
 
 	// ボイラ機器仕様の初期化
@@ -474,8 +477,8 @@ func Entry(InFile string, efl_path string) error {
 		fmt.Println("<<main>> Mecsinit")
 	}
 
-	if Ferr != nil {
-		fmt.Fprintln(Ferr, "\n<<main>> Mecsinit")
+	if Simc.Ferr != nil {
+		fmt.Fprintln(Simc.Ferr, "\n<<main>> Mecsinit")
 	}
 
 	/*******************
@@ -520,8 +523,8 @@ func Entry(InFile string, efl_path string) error {
 		}
 		dcnt++
 
-		if Simc.Runtime.DayprnNow && Ferr != nil {
-			fmt.Fprintf(Ferr, "\n\n\t===== Dayly Loop =====\n\n")
+		if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
+			fmt.Fprintf(Simc.Ferr, "\n\n\t===== Dayly Loop =====\n\n")
 		}
 
 		day := ((nday - 1) % 365) + 1
@@ -548,8 +551,8 @@ func Entry(InFile string, efl_path string) error {
 		}
 
 		for mt := mta; mt <= mtb; mt++ {
-			if Simc.Runtime.DayprnNow && Ferr != nil {
-				fmt.Fprintf(Ferr, "\n\n\t===== Timely Loop =====\n\n")
+			if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
+				fmt.Fprintf(Simc.Ferr, "\n\n\t===== Timely Loop =====\n\n")
 			}
 
 			if mm >= 60 {
@@ -575,8 +578,8 @@ func Entry(InFile string, efl_path string) error {
 			Vcfinput(Simc, &Daytm, Simc.Vcfile, Simc.Perio)
 			Weatherdt(Simc, &Daytm, Loc, &Wd, Exsf.Exs, Exsf.EarthSrfFlg)
 
-			if Simc.Runtime.DayprnNow && Ferr != nil {
-				fmt.Fprintf(Ferr, "\n\n\n---- date=%2d/%2d nday=%d day=%d time=%5.2f ----\n",
+			if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
+				fmt.Fprintf(Simc.Ferr, "\n\n\n---- date=%2d/%2d nday=%d day=%d time=%5.2f ----\n",
 					Daytm.Mon, Daytm.Day, nday, day, Daytm.Time)
 			}
 
@@ -585,7 +588,7 @@ func Entry(InFile string, efl_path string) error {
 					Daytm.Mon, Daytm.Day, nday, day, Daytm.Time)
 			}
 
-			if Simc.Runtime.DayprnNow && Ferr != nil {
+			if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
 				Flinprt(Simc, Eqsys.Flin)
 			}
 
@@ -729,7 +732,7 @@ func Entry(InFile string, efl_path string) error {
 			}
 
 			/*===============higuchi 070918============================end*/
-			if Simc.Runtime.DayprnNow && Ferr != nil {
+			if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
 				xprsolrd(Simc, Exsf.Exs)
 			}
 
@@ -775,8 +778,8 @@ func Entry(InFile string, efl_path string) error {
 				if Simc.Debug {
 					fmt.Printf("\n\n====== VAV LOOP Count=%d ======\n\n\n", j)
 				}
-				if Simc.Runtime.DayprnNow && Ferr != nil {
-					fmt.Fprintf(Ferr, "\n\n====== VAV LOOP Count=%d ======\n\n\n", j)
+				if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
+					fmt.Fprintf(Simc.Ferr, "\n\n====== VAV LOOP Count=%d ======\n\n\n", j)
 				}
 
 				VAVreset := 0
@@ -789,8 +792,8 @@ func Entry(InFile string, efl_path string) error {
 					fmt.Println("<<main>> Pumpflow")
 				}
 
-				if Simc.Dayprn[day] != 0 && Ferr != nil {
-					fmt.Fprintln(Ferr, "<<main>> Pumpflow")
+				if Simc.Dayprn[day] != 0 && Simc.Ferr != nil {
+					fmt.Fprintln(Simc.Ferr, "<<main>> Pumpflow")
 				}
 
 				Pflow(Simc, Mpath, &Wd)
@@ -799,8 +802,8 @@ func Entry(InFile string, efl_path string) error {
 					fmt.Println("<<main>> Pflow")
 				}
 
-				if Simc.Runtime.DayprnNow && Ferr != nil {
-					fmt.Fprintln(Ferr, "<<main>> Pflow")
+				if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
+					fmt.Fprintln(Simc.Ferr, "<<main>> Pflow")
 				}
 
 				/************
@@ -813,8 +816,8 @@ func Entry(InFile string, efl_path string) error {
 					fmt.Println("<<main>> Sysupv")
 				}
 
-				if Simc.Runtime.DayprnNow && Ferr != nil {
-					fmt.Fprintln(Ferr, "<<main>> Sysupv")
+				if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
+					fmt.Fprintln(Simc.Ferr, "<<main>> Sysupv")
 				}
 
 				/*****
@@ -859,10 +862,10 @@ func Entry(InFile string, efl_path string) error {
 					elinprint(1, Compnt, Elout, Elin)
 				}
 
-				if Simc.Runtime.DayprnNow && Ferr != nil {
-					fmt.Fprintf(Ferr, "<<main>> Roomvar\n")
-					eloutfprint(1, Elout, Compnt)
-					elinfprint(1, Compnt, Elout, Elin)
+				if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
+					fmt.Fprintf(Simc.Ferr, "<<main>> Roomvar\n")
+					eloutfprint(Simc.Ferr, 1, Elout, Compnt)
+					elinfprint(Simc.Ferr, 1, Compnt, Elout, Elin)
 				}
 				//eloutprint(1, Nelout, Elout, Compnt);
 
@@ -878,8 +881,8 @@ func Entry(InFile string, efl_path string) error {
 						fmt.Printf("再計算が必要な機器のループ %d\n", i)
 					}
 
-					if Simc.Runtime.DayprnNow && Ferr != nil {
-						fmt.Fprintf(Ferr, "再計算が必要な機器のループ %d\n\n\n", i)
+					if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
+						fmt.Fprintf(Simc.Ferr, "再計算が必要な機器のループ %d\n\n\n", i)
 					}
 
 					LDreset := 0
@@ -1094,7 +1097,7 @@ func Entry(InFile string, efl_path string) error {
 		fmt.Printf("メモリ領域の解放\n")
 	}
 
-	Eeflclose(Flout)
+	Eeflclose(Simc, Flout)
 
 	/*------------------higuchi add---------------------start*/
 	if len(BDP) != 0 {

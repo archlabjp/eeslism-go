@@ -45,8 +45,8 @@ func Syseqv(Simc *SIMCONTL, _Elout []*ELOUT, Syseq *SYSEQ) {
 				Elout.Cmp.Name, Elout.Control, Elout.Sysld, i, Nelout)
 		}
 
-		if Simc.Runtime.DayprnNow && Ferr != nil {
-			fmt.Fprintf(Ferr, "xxx syseqv  Eo name=%s control=%c sysld=%c i=%d MAX=%d\n",
+		if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
+			fmt.Fprintf(Simc.Ferr, "xxx syseqv  Eo name=%s control=%c sysld=%c i=%d MAX=%d\n",
 				Elout.Cmp.Name, Elout.Control, Elout.Sysld, i, Nelout)
 		}
 
@@ -99,8 +99,8 @@ func Syseqv(Simc *SIMCONTL, _Elout []*ELOUT, Syseq *SYSEQ) {
 				i, elout.Cmp.Name, len(elout.Elins), elout.Coeffo)
 		}
 
-		if Simc.Runtime.DayprnNow && Ferr != nil {
-			fmt.Fprintf(Ferr, "xxx syseqv Elout=%d %s Ni=%d cfo=%f\n",
+		if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
+			fmt.Fprintf(Simc.Ferr, "xxx syseqv Elout=%d %s Ni=%d cfo=%f\n",
 				i, elout.Cmp.Name, len(elout.Elins), elout.Coeffo)
 		}
 
@@ -141,8 +141,8 @@ func Syseqv(Simc *SIMCONTL, _Elout []*ELOUT, Syseq *SYSEQ) {
 						elov.Cmp.Name, elov.Control, elov.Sysv)
 				}
 
-				if Simc.Runtime.DayprnNow && Ferr != nil {
-					fmt.Fprintf(Ferr, "xxx syseqv Elout=%d %s  in=%d elov=%s  control=%c sys=%f\n",
+				if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
+					fmt.Fprintf(Simc.Ferr, "xxx syseqv Elout=%d %s  in=%d elov=%s  control=%c sys=%f\n",
 						i, elout.Cmp.Name, j,
 						elov.Cmp.Name, elov.Control, elov.Sysv)
 				}
@@ -161,8 +161,8 @@ func Syseqv(Simc *SIMCONTL, _Elout []*ELOUT, Syseq *SYSEQ) {
 							elov.Cmp.Name, elov.Control, elov.Sysv)
 					}
 
-					if Simc.Runtime.DayprnNow && Ferr != nil {
-						fmt.Fprintf(Ferr, "xxx syseqv elov=%s  control=%c sys=%f\n",
+					if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
+						fmt.Fprintf(Simc.Ferr, "xxx syseqv elov=%s  control=%c sys=%f\n",
 							elov.Cmp.Name, elov.Control, elov.Sysv)
 					}
 
@@ -224,11 +224,11 @@ func Syseqv(Simc *SIMCONTL, _Elout []*ELOUT, Syseq *SYSEQ) {
 		fmt.Printf("\n")
 	}
 
-	if Simc.Runtime.DayprnNow && Ferr != nil {
+	if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
 		for i = 0; i < Nsv; i++ {
-			fmt.Fprintf(Ferr, "Y[%d]=%6.3f  mrk=%c  Elo=%s\n",
+			fmt.Fprintf(Simc.Ferr, "Y[%d]=%6.3f  mrk=%c  Elo=%s\n",
 				i, Y[i], mrk[i], elosv[i].Cmp.Name)
 		}
-		fmt.Fprintf(Ferr, "\n")
+		fmt.Fprintf(Simc.Ferr, "\n")
 	}
 }

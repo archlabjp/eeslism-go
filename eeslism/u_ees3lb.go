@@ -94,16 +94,16 @@ func cAtof(s string) float64 {
 func Errprint(err int, key string, s string) {
 	if err != 0 {
 		fmt.Printf(ERRFMTA, key, s)
-		if Ferr != nil {
-			fmt.Fprintf(Ferr, ERRFMTA, key, s)
+		if ferr := eprintFerr.Load(); ferr != nil {
+			fmt.Fprintf(ferr, ERRFMTA, key, s)
 		}
 	}
 }
 
 func Eprint(key string, s string) {
 	fmt.Printf(ERRFMTA, key, s)
-	if Ferr != nil {
-		fmt.Fprintf(Ferr, ERRFMTA, key, s)
+	if ferr := eprintFerr.Load(); ferr != nil {
+		fmt.Fprintf(ferr, ERRFMTA, key, s)
 	}
 }
 

@@ -517,11 +517,11 @@ func stheatdyint(stheat []*STHEAT) {
 		stheat[i].Qlossdy = 0.0
 		stheat[i].Qstody = 0.0
 
-		svdyint(&stheat[i].Tidy)
-		svdyint(&stheat[i].Tsdy)
-		svdyint(&stheat[i].Tody)
-		qdyint(&stheat[i].Qdy)
-		edyint(&stheat[i].Edy)
+		stheat[i].Tidy.dyint()
+		stheat[i].Tsdy.dyint()
+		stheat[i].Tody.dyint()
+		stheat[i].Qdy.dyint()
+		stheat[i].Edy.dyint()
 	}
 }
 
@@ -556,11 +556,11 @@ func stheatmonint(stheat []*STHEAT) {
 		stheat[i].MQlossdy = 0.0
 		stheat[i].MQstody = 0.0
 
-		svdyint(&stheat[i].MTidy)
-		svdyint(&stheat[i].MTsdy)
-		svdyint(&stheat[i].MTody)
-		qdyint(&stheat[i].MQdy)
-		edyint(&stheat[i].MEdy)
+		stheat[i].Tidy.monint()
+		stheat[i].Tsdy.monint()
+		stheat[i].Tody.monint()
+		stheat[i].Qdy.monint()
+		stheat[i].Edy.monint()
 	}
 }
 
@@ -598,89 +598,35 @@ stheatday (Sensible Heat Storage Daily and Monthly Data Aggregation)
 蓄熱システムの運用改善や省エネルギー対策の効果評価を行うための重要なデータ集計機能を提供します。
 */
 func stheatday(Simc *SIMCONTL, Mon, Day, ttmm int, stheat []*STHEAT, Nday, SimDayend int) {
-	Mo := Mon - 1
-	tt := ConvertHour(ttmm)
-
 	for i := range stheat {
-		// 日集計
+		// 日集計・月集計
 		stheat[i].Qlossdy += stheat[i].Qls
 		stheat[i].Qstody += stheat[i].Qsto
-		svdaysum(int64(ttmm), stheat[i].Cmp.Control, stheat[i].Tin, &stheat[i].Tidy)
-		svdaysum(int64(ttmm), stheat[i].Cmp.Control, stheat[i].Tout, &stheat[i].Tody)
-		svdaysum(int64(ttmm), stheat[i].Cmp.Control, stheat[i].Ts, &stheat[i].Tsdy)
-		qdaysum(Simc, int64(ttmm), stheat[i].Cmp.Control, stheat[i].Q, &stheat[i].Qdy)
-		edaysum(Simc, ttmm, stheat[i].Cmp.Control, stheat[i].E, &stheat[i].Edy)
+		stheat[i].Tidy.sum(Mon, Day, ttmm, stheat[i].Cmp.Control, stheat[i].Tin, Nday, SimDayend)
+		stheat[i].Tody.sum(Mon, Day, ttmm, stheat[i].Cmp.Control, stheat[i].Tout, Nday, SimDayend)
+		stheat[i].Tsdy.sum(Mon, Day, ttmm, stheat[i].Cmp.Control, stheat[i].Ts, Nday, SimDayend)
+		stheat[i].Qdy.sum(Simc, Mon, Day, ttmm, stheat[i].Cmp.Control, stheat[i].Q, Nday, SimDayend)
+		stheat[i].Edy.sum(Simc, Mon, Day, ttmm, stheat[i].Cmp.Control, stheat[i].E, Nday, SimDayend)
 
 		// 月集計
 		stheat[i].MQlossdy += stheat[i].Qls
 		stheat[i].MQstody += stheat[i].Qsto
-		svmonsum(Mon, Day, ttmm, stheat[i].Cmp.Control, stheat[i].Tin, &stheat[i].MTidy, Nday, SimDayend)
-		svmonsum(Mon, Day, ttmm, stheat[i].Cmp.Control, stheat[i].Tout, &stheat[i].MTody, Nday, SimDayend)
-		svmonsum(Mon, Day, ttmm, stheat[i].Cmp.Control, stheat[i].Ts, &stheat[i].MTsdy, Nday, SimDayend)
-		qmonsum(Simc, Mon, Day, ttmm, stheat[i].Cmp.Control, stheat[i].Q, &stheat[i].MQdy, Nday, SimDayend)
-		emonsum(Simc, Mon, Day, ttmm, stheat[i].Cmp.Control, stheat[i].E, &stheat[i].MEdy, Nday, SimDayend)
 
 		// 月・時刻のクロス集計
-		emtsum(Mon, Day, ttmm, stheat[i].Cmp.Control, stheat[i].E, &stheat[i].MtEdy[Mo][tt])
+		stheat[i].MtEdy.sum(Mon, Day, ttmm, stheat[i].Cmp.Control, stheat[i].E)
 	}
 }
 
 func stheatdyprt(Simc *SIMCONTL, fo io.Writer, id int, stheat []*STHEAT) {
-	switch id {
-	case 0:
-		if len(stheat) > 0 {
-			fmt.Fprintf(fo, "%s %d\n", STHEAT_TYPE, len(stheat))
-		}
-		for i := range stheat {
-			fmt.Fprintf(fo, " %s 1 32\n", stheat[i].Name)
-		}
-	case 1:
-		for i := range stheat {
-			fmt.Fprintf(fo, "%s_Ht H d %s_Ti T f ", stheat[i].Name, stheat[i].Name)
-			fmt.Fprintf(fo, "%s_ttn h d %s_Tin t f %s_ttm h d %s_Tim t f\n",
-				stheat[i].Name, stheat[i].Name, stheat[i].Name, stheat[i].Name)
-			fmt.Fprintf(fo, "%s_Ht H d %s_To T f ", stheat[i].Name, stheat[i].Name)
-			fmt.Fprintf(fo, "%s_ttn h d %s_Ton t f %s_ttm h d %s_Tom t f\n",
-				stheat[i].Name, stheat[i].Name, stheat[i].Name, stheat[i].Name)
-			fmt.Fprintf(fo, "%s_Ht H d %s_Ts T f ", stheat[i].Name, stheat[i].Name)
-			fmt.Fprintf(fo, "%s_ttn h d %s_Tsn t f %s_ttm h d %s_Tsm t f\n",
-				stheat[i].Name, stheat[i].Name, stheat[i].Name, stheat[i].Name)
-			fmt.Fprintf(fo, "%s_Hh H d %s_Qh Q f %s_Hc H d %s_Qc Q f\n",
-				stheat[i].Name, stheat[i].Name, stheat[i].Name, stheat[i].Name)
-			fmt.Fprintf(fo, "%s_th h d %s_qh q f %s_tc h d %s_qc q f\n",
-				stheat[i].Name, stheat[i].Name, stheat[i].Name, stheat[i].Name)
-			fmt.Fprintf(fo, "%s_He H d %s_E E f %s_te h d %s_Em e f\n",
-				stheat[i].Name, stheat[i].Name, stheat[i].Name, stheat[i].Name)
-			fmt.Fprintf(fo, "%s_Qls Q f %s_Qst Q f\n\n",
-				stheat[i].Name, stheat[i].Name)
-		}
-	default:
-		for i := range stheat {
-			fmt.Fprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
-				stheat[i].Tidy.Hrs, stheat[i].Tidy.M,
-				stheat[i].Tidy.Mntime, stheat[i].Tidy.Mn,
-				stheat[i].Tidy.Mxtime, stheat[i].Tidy.Mx)
-			fmt.Fprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
-				stheat[i].Tody.Hrs, stheat[i].Tody.M,
-				stheat[i].Tody.Mntime, stheat[i].Tody.Mn,
-				stheat[i].Tody.Mxtime, stheat[i].Tody.Mx)
-			fmt.Fprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
-				stheat[i].Tsdy.Hrs, stheat[i].Tsdy.M,
-				stheat[i].Tsdy.Mntime, stheat[i].Tsdy.Mn,
-				stheat[i].Tsdy.Mxtime, stheat[i].Tsdy.Mx)
-			fmt.Fprintf(fo, "%1d %3.1f ", stheat[i].Qdy.Hhr, stheat[i].Qdy.H)
-			fmt.Fprintf(fo, "%1d %3.1f ", stheat[i].Qdy.Chr, stheat[i].Qdy.C)
-			fmt.Fprintf(fo, "%1d %2.0f ", stheat[i].Qdy.Hmxtime, stheat[i].Qdy.Hmx)
-			fmt.Fprintf(fo, "%1d %2.0f ", stheat[i].Qdy.Cmxtime, stheat[i].Qdy.Cmx)
-			fmt.Fprintf(fo, "%1d %3.1f ", stheat[i].Edy.Hrs, stheat[i].Edy.D)
-			fmt.Fprintf(fo, "%1d %2.0f ", stheat[i].Edy.Mxtime, stheat[i].Edy.Mx)
-			fmt.Fprintf(fo, " %3.1f %3.1f\n",
-				stheat[i].Qlossdy*Simc.CffKWh, stheat[i].Qstody*Simc.CffKWh)
-		}
-	}
+	stheatdmprt(Simc, fo, id, stheat, dmDay)
 }
 
 func stheatmonprt(Simc *SIMCONTL, fo io.Writer, id int, stheat []*STHEAT) {
+	stheatdmprt(Simc, fo, id, stheat, dmMon)
+}
+
+// stheatdmprt は stheatdyprt（k=dmDay）と stheatmonprt（k=dmMon）の共通本体。
+func stheatdmprt(Simc *SIMCONTL, fo io.Writer, id int, stheat []*STHEAT, k dmKind) {
 	switch id {
 	case 0:
 		if len(stheat) > 0 {
@@ -712,25 +658,29 @@ func stheatmonprt(Simc *SIMCONTL, fo io.Writer, id int, stheat []*STHEAT) {
 	default:
 		for i := range stheat {
 			fmt.Fprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
-				stheat[i].MTidy.Hrs, stheat[i].MTidy.M,
-				stheat[i].MTidy.Mntime, stheat[i].MTidy.Mn,
-				stheat[i].MTidy.Mxtime, stheat[i].MTidy.Mx)
+				stheat[i].Tidy.at(k).Hrs, stheat[i].Tidy.at(k).M,
+				stheat[i].Tidy.at(k).Mntime, stheat[i].Tidy.at(k).Mn,
+				stheat[i].Tidy.at(k).Mxtime, stheat[i].Tidy.at(k).Mx)
 			fmt.Fprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
-				stheat[i].MTody.Hrs, stheat[i].MTody.M,
-				stheat[i].MTody.Mntime, stheat[i].MTody.Mn,
-				stheat[i].MTody.Mxtime, stheat[i].MTody.Mx)
+				stheat[i].Tody.at(k).Hrs, stheat[i].Tody.at(k).M,
+				stheat[i].Tody.at(k).Mntime, stheat[i].Tody.at(k).Mn,
+				stheat[i].Tody.at(k).Mxtime, stheat[i].Tody.at(k).Mx)
 			fmt.Fprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
-				stheat[i].MTsdy.Hrs, stheat[i].MTsdy.M,
-				stheat[i].MTsdy.Mntime, stheat[i].MTsdy.Mn,
-				stheat[i].MTsdy.Mxtime, stheat[i].MTsdy.Mx)
-			fmt.Fprintf(fo, "%1d %3.1f ", stheat[i].MQdy.Hhr, stheat[i].MQdy.H)
-			fmt.Fprintf(fo, "%1d %3.1f ", stheat[i].MQdy.Chr, stheat[i].MQdy.C)
-			fmt.Fprintf(fo, "%1d %2.0f ", stheat[i].MQdy.Hmxtime, stheat[i].MQdy.Hmx)
-			fmt.Fprintf(fo, "%1d %2.0f ", stheat[i].MQdy.Cmxtime, stheat[i].MQdy.Cmx)
-			fmt.Fprintf(fo, "%1d %3.1f ", stheat[i].MEdy.Hrs, stheat[i].MEdy.D)
-			fmt.Fprintf(fo, "%1d %2.0f ", stheat[i].MEdy.Mxtime, stheat[i].MEdy.Mx)
+				stheat[i].Tsdy.at(k).Hrs, stheat[i].Tsdy.at(k).M,
+				stheat[i].Tsdy.at(k).Mntime, stheat[i].Tsdy.at(k).Mn,
+				stheat[i].Tsdy.at(k).Mxtime, stheat[i].Tsdy.at(k).Mx)
+			fmt.Fprintf(fo, "%1d %3.1f ", stheat[i].Qdy.at(k).Hhr, stheat[i].Qdy.at(k).H)
+			fmt.Fprintf(fo, "%1d %3.1f ", stheat[i].Qdy.at(k).Chr, stheat[i].Qdy.at(k).C)
+			fmt.Fprintf(fo, "%1d %2.0f ", stheat[i].Qdy.at(k).Hmxtime, stheat[i].Qdy.at(k).Hmx)
+			fmt.Fprintf(fo, "%1d %2.0f ", stheat[i].Qdy.at(k).Cmxtime, stheat[i].Qdy.at(k).Cmx)
+			fmt.Fprintf(fo, "%1d %3.1f ", stheat[i].Edy.at(k).Hrs, stheat[i].Edy.at(k).D)
+			fmt.Fprintf(fo, "%1d %2.0f ", stheat[i].Edy.at(k).Mxtime, stheat[i].Edy.at(k).Mx)
+			Qloss, Qsto := stheat[i].Qlossdy, stheat[i].Qstody
+			if k == dmMon {
+				Qloss, Qsto = stheat[i].MQlossdy, stheat[i].MQstody
+			}
 			fmt.Fprintf(fo, " %3.1f %3.1f\n",
-				stheat[i].MQlossdy*Simc.CffKWh, stheat[i].MQstody*Simc.CffKWh)
+				Qloss*Simc.CffKWh, Qsto*Simc.CffKWh)
 		}
 	}
 }

@@ -566,9 +566,9 @@ func TestCollprint(t *testing.T) {
 func TestColldyprt(t *testing.T) {
 	coll := createTestCOLL()
 	// Initialize daily aggregation data
-	coll.Tidy = SVDAY{Hrs: 8, M: 45.0, Mn: 38.0, Mx: 52.0, Mntime: 600, Mxtime: 1400}
-	coll.Qdy = QDAY{Hhr: 8, H: 24000.0, Chr: 0, C: 0.0, Hmx: 4000.0, Cmx: 0.0, Hmxtime: 1200, Cmxtime: 0}
-	coll.Soldy = EDAY{Hrs: 10, D: 80000.0, Mx: 9000.0, Mxtime: 1200}
+	coll.Tidy.Day = SVDAY{Hrs: 8, M: 45.0, Mn: 38.0, Mx: 52.0, Mntime: 600, Mxtime: 1400}
+	coll.Qdy.Day = QDAY{Hhr: 8, H: 24000.0, Chr: 0, C: 0.0, Hmx: 4000.0, Cmx: 0.0, Hmxtime: 1200, Cmxtime: 0}
+	coll.Soldy.Day = EDAY{Hrs: 10, D: 80000.0, Mx: 9000.0, Mxtime: 1200}
 	colls := []*COLL{coll}
 
 	t.Run("Header1_id0", func(t *testing.T) {
@@ -610,9 +610,9 @@ func TestColldyprt(t *testing.T) {
 func TestCollmonprt(t *testing.T) {
 	coll := createTestCOLL()
 	// Initialize monthly aggregation data
-	coll.mTidy = SVDAY{Hrs: 240, M: 44.0, Mn: 35.0, Mx: 55.0, Mntime: 600, Mxtime: 1400}
-	coll.mQdy = QDAY{Hhr: 240, H: 720000.0, Chr: 0, C: 0.0, Hmx: 4500.0, Cmx: 0.0, Hmxtime: 1200, Cmxtime: 0}
-	coll.mSoldy = EDAY{Hrs: 300, D: 2400000.0, Mx: 9500.0, Mxtime: 1200}
+	coll.Tidy.Mon = SVDAY{Hrs: 240, M: 44.0, Mn: 35.0, Mx: 55.0, Mntime: 600, Mxtime: 1400}
+	coll.Qdy.Mon = QDAY{Hhr: 240, H: 720000.0, Chr: 0, C: 0.0, Hmx: 4500.0, Cmx: 0.0, Hmxtime: 1200, Cmxtime: 0}
+	coll.Soldy.Mon = EDAY{Hrs: 300, D: 2400000.0, Mx: 9500.0, Mxtime: 1200}
 	colls := []*COLL{coll}
 
 	t.Run("Header1_id0", func(t *testing.T) {
@@ -640,44 +640,44 @@ func TestCollmonprt(t *testing.T) {
 func TestColldyint(t *testing.T) {
 	coll := createTestCOLL()
 	// Set some initial values
-	coll.Tidy = SVDAY{Hrs: 10, M: 50.0}
-	coll.Qdy = QDAY{Hhr: 10, H: 10000.0}
-	coll.Soldy = EDAY{Hrs: 10, D: 50000.0}
+	coll.Tidy.Day = SVDAY{Hrs: 10, M: 50.0}
+	coll.Qdy.Day = QDAY{Hhr: 10, H: 10000.0}
+	coll.Soldy.Day = EDAY{Hrs: 10, D: 50000.0}
 	colls := []*COLL{coll}
 
 	colldyint(colls)
 
 	// After init, values should be reset
-	if coll.Tidy.Hrs != 0 {
-		t.Errorf("Tidy.Hrs should be reset to 0, got %d", coll.Tidy.Hrs)
+	if coll.Tidy.Day.Hrs != 0 {
+		t.Errorf("Tidy.Hrs should be reset to 0, got %d", coll.Tidy.Day.Hrs)
 	}
-	if coll.Qdy.Hhr != 0 {
-		t.Errorf("Qdy.Hhr should be reset to 0, got %d", coll.Qdy.Hhr)
+	if coll.Qdy.Day.Hhr != 0 {
+		t.Errorf("Qdy.Hhr should be reset to 0, got %d", coll.Qdy.Day.Hhr)
 	}
-	if coll.Soldy.Hrs != 0 {
-		t.Errorf("Soldy.Hrs should be reset to 0, got %d", coll.Soldy.Hrs)
+	if coll.Soldy.Day.Hrs != 0 {
+		t.Errorf("Soldy.Hrs should be reset to 0, got %d", coll.Soldy.Day.Hrs)
 	}
 }
 
 func TestCollmonint(t *testing.T) {
 	coll := createTestCOLL()
 	// Set some initial values
-	coll.mTidy = SVDAY{Hrs: 100, M: 45.0}
-	coll.mQdy = QDAY{Hhr: 100, H: 100000.0}
-	coll.mSoldy = EDAY{Hrs: 100, D: 500000.0}
+	coll.Tidy.Mon = SVDAY{Hrs: 100, M: 45.0}
+	coll.Qdy.Mon = QDAY{Hhr: 100, H: 100000.0}
+	coll.Soldy.Mon = EDAY{Hrs: 100, D: 500000.0}
 	colls := []*COLL{coll}
 
 	collmonint(colls)
 
 	// After init, values should be reset
-	if coll.mTidy.Hrs != 0 {
-		t.Errorf("mTidy.Hrs should be reset to 0, got %d", coll.mTidy.Hrs)
+	if coll.Tidy.Mon.Hrs != 0 {
+		t.Errorf("mTidy.Hrs should be reset to 0, got %d", coll.Tidy.Mon.Hrs)
 	}
-	if coll.mQdy.Hhr != 0 {
-		t.Errorf("mQdy.Hhr should be reset to 0, got %d", coll.mQdy.Hhr)
+	if coll.Qdy.Mon.Hhr != 0 {
+		t.Errorf("mQdy.Hhr should be reset to 0, got %d", coll.Qdy.Mon.Hhr)
 	}
-	if coll.mSoldy.Hrs != 0 {
-		t.Errorf("mSoldy.Hrs should be reset to 0, got %d", coll.mSoldy.Hrs)
+	if coll.Soldy.Mon.Hrs != 0 {
+		t.Errorf("mSoldy.Hrs should be reset to 0, got %d", coll.Soldy.Mon.Hrs)
 	}
 }
 
@@ -701,14 +701,14 @@ func TestCollday(t *testing.T) {
 		}
 
 		// Verify daily aggregation was performed
-		if coll.Tidy.Hrs != 4 {
-			t.Errorf("Expected Tidy.Hrs=4, got %d", coll.Tidy.Hrs)
+		if coll.Tidy.Day.Hrs != 4 {
+			t.Errorf("Expected Tidy.Hrs=4, got %d", coll.Tidy.Day.Hrs)
 		}
-		if coll.Qdy.Hhr != 4 {
-			t.Errorf("Expected Qdy.Hhr=4, got %d", coll.Qdy.Hhr)
+		if coll.Qdy.Day.Hhr != 4 {
+			t.Errorf("Expected Qdy.Hhr=4, got %d", coll.Qdy.Day.Hhr)
 		}
-		if coll.Soldy.Hrs != 4 {
-			t.Errorf("Expected Soldy.Hrs=4, got %d", coll.Soldy.Hrs)
+		if coll.Soldy.Day.Hrs != 4 {
+			t.Errorf("Expected Soldy.Hrs=4, got %d", coll.Soldy.Day.Hrs)
 		}
 	})
 
@@ -724,8 +724,8 @@ func TestCollday(t *testing.T) {
 		collday(Simc, 7, 15, 1200, colls, 31, 365)
 
 		// Solar should not be aggregated when Sol = 0
-		if coll.Soldy.Hrs != 0 {
-			t.Errorf("Expected Soldy.Hrs=0 when Sol=0, got %d", coll.Soldy.Hrs)
+		if coll.Soldy.Day.Hrs != 0 {
+			t.Errorf("Expected Soldy.Hrs=0 when Sol=0, got %d", coll.Soldy.Day.Hrs)
 		}
 	})
 
@@ -741,12 +741,12 @@ func TestCollday(t *testing.T) {
 		collday(Simc, 7, 15, 1200, colls, 31, 365)
 
 		// Temperature and heat should not be aggregated when OFF
-		if coll.Tidy.Hrs != 0 {
-			t.Errorf("Expected Tidy.Hrs=0 when OFF, got %d", coll.Tidy.Hrs)
+		if coll.Tidy.Day.Hrs != 0 {
+			t.Errorf("Expected Tidy.Hrs=0 when OFF, got %d", coll.Tidy.Day.Hrs)
 		}
 		// But solar is still aggregated if Sol > 0
-		if coll.Soldy.Hrs != 1 {
-			t.Errorf("Expected Soldy.Hrs=1 even when OFF (Sol > 0), got %d", coll.Soldy.Hrs)
+		if coll.Soldy.Day.Hrs != 1 {
+			t.Errorf("Expected Soldy.Hrs=1 even when OFF (Sol > 0), got %d", coll.Soldy.Day.Hrs)
 		}
 	})
 

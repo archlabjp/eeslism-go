@@ -201,11 +201,9 @@ type RMSRF struct {
 	Tcole          float64 // 建材一体型空気集熱器の相当外気温度[℃] 記号変更
 	Tcoleu, Tcoled float64
 	Tf             float64 // 建材一体型空気集熱器の熱媒平均温度[℃]
-	SQi            QDAY    // 日積算壁体貫流熱取得
-	Tsdy           SVDAY
-	PVwall         PVWALL // 太陽電池一体型壁体
-	mSQi           QDAY
-	mTsdy          SVDAY
+	SQi            QDAYDM  // 日・月積算壁体貫流熱取得（C版 SQi / mSQi）
+	Tsdy           SVDAYDM // 表面温度 日・月集計（C版 Tsdy / mTsdy）
+	PVwall         PVWALL  // 太陽電池一体型壁体
 
 	// ---- 集熱器一体型壁体用計算結果 ----
 
@@ -626,18 +624,16 @@ type RDPNL struct {
 	Ec, FI, FO, FP float64
 	Ew             float64
 
-	/* 日集計 */
-	Tpody  SVDAY
-	Tpidy  SVDAY
-	Qdy    QDAY
-	Scoldy QDAY
-	PVdy   QDAY
-	TPVdy  SVDAY
+	/* 日集計・月集計（C版 Tpody / mTpody 等） */
+	Tpody  SVDAYDM
+	Tpidy  SVDAYDM
+	Qdy    QDAYDM
+	Scoldy QDAYDM
+	PVdy   QDAYDM
+	TPVdy  SVDAYDM
 
-	// 月集計
-	mTpody, mTpidy, mTPVdy SVDAY
-	mQdy, mScoldy, mPVdy   QDAY
-	mtPVdy                 [12][24]EDAY
+	// 月・時刻別集計
+	mtPVdy EDAYMT
 
 	OMvav *OMVAV // 吹出を制御する変風量ユニット
 
@@ -645,16 +641,15 @@ type RDPNL struct {
 
 // 室への冷温風供給熱量
 type AIRSUP struct {
-	Qs                  float64
-	Ql                  float64
-	Qt                  float64
-	G                   float64
-	Tin                 float64
-	Xin                 float64
-	Qdys                QDAY // 日積算暖冷房
-	Qdyl                QDAY
-	Qdyt                QDAY
-	mQdys, mQdyl, mQdyt QDAY
+	Qs   float64
+	Ql   float64
+	Qt   float64
+	G    float64
+	Tin  float64
+	Xin  float64
+	Qdys QDAYDM // 日・月積算暖冷房（C版 Qdys / mQdys）
+	Qdyl QDAYDM
+	Qdyt QDAYDM
 }
 
 // 室負荷
@@ -674,10 +669,9 @@ type RMLOAD struct {
 	FOPL []float64
 	FOC  float64
 
-	Qdys                QDAY /* 日積算暖冷房 */
-	Qdyl                QDAY
-	Qdyt                QDAY
-	mQdys, mQdyl, mQdyt QDAY
+	Qdys QDAYDM /* 日・月積算暖冷房（C版 Qdys / mQdys） */
+	Qdyl QDAYDM
+	Qdyt QDAYDM
 }
 
 /* ---------------------------------------------------------- */
@@ -877,14 +871,13 @@ type ROOM struct {
 	SET    float64 // SET(体感温度)
 	setpri bool    // SET(体感温度)の出力フラグ
 
-	Trdy   SVDAY
-	xrdy   SVDAY
-	RHdy   SVDAY
-	Tsavdy SVDAY
+	Trdy   SVDAYDM // 日・月集計（C版 Trdy / mTrdy）
+	xrdy   SVDAYDM
+	RHdy   SVDAYDM
+	Tsavdy SVDAYDM
 
-	mTrdy, mxrdy, mRHdy, mTsavdy SVDAY
-	VAVcontrl                    *VAV
-	OTsetCwgt                    *float64 // 作用温度設定時の対流成分重み係数
+	VAVcontrl *VAV
+	OTsetCwgt *float64 // 作用温度設定時の対流成分重み係数
 	// デフォルトは0.5
 	HGc, CA, AR float64
 	Qsab        float64 // 吸収日射熱取得 [W]

@@ -719,7 +719,7 @@ MtEdayinit (Monthly-Time-of-Day Energy Data Initialization)
 この関数は、建物のエネルギー消費量を月・時刻別で詳細に分析し、
 運用改善や省エネルギー対策の効果評価を行うための重要な役割を果たします。
 */
-func MtEdayinit(mtEday *[12][24]EDAY) {
+func MtEdayinit(mtEday *EDAYMT) {
 	for i := 0; i < 12; i++ {
 		for j := 0; j < 24; j++ {
 			mtEday[i][j].D = 0.0

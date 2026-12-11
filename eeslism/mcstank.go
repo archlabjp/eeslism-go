@@ -349,9 +349,6 @@ func Stankmemloc(errkey string, Stank *STANK) {
 	if Nin > 0 {
 		Stank.Stkdy = make([]STKDAY, Nin)
 	}
-	if Nin > 0 {
-		Stank.Mstkdy = make([]STKDAY, Nin)
-	}
 }
 
 /*
@@ -873,9 +870,9 @@ func stankdyint(Stank []*STANK) {
 
 		for j := 0; j < stank.Nin; j++ {
 			s := &stank.Stkdy[j]
-			svdyint(&s.Tidy)
-			svdyint(&s.Tsdy)
-			qdyint(&s.Qdy)
+			s.Tidy.dyint()
+			s.Tsdy.dyint()
+			s.Qdy.dyint()
 		}
 	}
 }
@@ -886,10 +883,10 @@ func stankmonint(Stank []*STANK) {
 		stank.MQstody = 0.0
 
 		for j := 0; j < stank.Nin; j++ {
-			s := &stank.Mstkdy[j]
-			svdyint(&s.Tidy)
-			svdyint(&s.Tsdy)
-			qdyint(&s.Qdy)
+			s := &stank.Stkdy[j]
+			s.Tidy.monint()
+			s.Tsdy.monint()
+			s.Qdy.monint()
 		}
 	}
 }
@@ -898,43 +895,41 @@ func stankmonint(Stank []*STANK) {
 func stankday(Simc *SIMCONTL, Mon, Day, ttmm int, Stank []*STANK, Nday, SimDayend int) {
 	for _, stank := range Stank {
 
-		// 日集計
+		// 日集計・月集計
 		Ts := 0.0
 
 		S := &stank.Stkdy[0]
 		for j := 0; j < stank.Ndiv; j++ {
 			Ts += stank.Tss[j] / float64(stank.Ndiv)
 		}
-		svdaysum(int64(ttmm), ON_SW, Ts, &S.Tsdy)
+		S.Tsdy.sum(Mon, Day, ttmm, ON_SW, Ts, Nday, SimDayend)
 
 		stank.Qlossdy += stank.Qloss
 		stank.Qstody += stank.Qsto
-
-		for j := 0; j < stank.Nin; j++ {
-			Ei := stank.Cmp.Elins[j]
-			S := &stank.Stkdy[j]
-			svdaysum(int64(ttmm), Ei.Lpath.Control, stank.Twin[j], &S.Tidy)
-			qdaysum(Simc, int64(ttmm), Ei.Lpath.Control, stank.Q[j], &S.Qdy)
-		}
-
-		// 月集計
-		S = &stank.Mstkdy[0]
-		svmonsum(Mon, Day, ttmm, ON_SW, Ts, &S.Tsdy, Nday, SimDayend)
-
 		stank.MQlossdy += stank.Qloss
 		stank.MQstody += stank.Qsto
 
 		for j := 0; j < stank.Nin; j++ {
 			Ei := stank.Cmp.Elins[j]
-			S := &stank.Mstkdy[j]
-			svmonsum(Mon, Day, ttmm, Ei.Lpath.Control, stank.Twin[j], &S.Tidy, Nday, SimDayend)
-			qmonsum(Simc, Mon, Day, ttmm, Ei.Lpath.Control, stank.Q[j], &S.Qdy, Nday, SimDayend)
+			S := &stank.Stkdy[j]
+			S.Tidy.sum(Mon, Day, ttmm, Ei.Lpath.Control, stank.Twin[j], Nday, SimDayend)
+			S.Qdy.sum(Simc, Mon, Day, ttmm, Ei.Lpath.Control, stank.Q[j], Nday, SimDayend)
 		}
 	}
 }
 
 // 日集計の出力
 func stankdyprt(Simc *SIMCONTL, fo io.Writer, id int, Stank []*STANK) {
+	stankdmprt(Simc, fo, id, Stank, dmDay)
+}
+
+// 月集計の出力
+func stankmonprt(Simc *SIMCONTL, fo io.Writer, id int, Stank []*STANK) {
+	stankdmprt(Simc, fo, id, Stank, dmMon)
+}
+
+// stankdmprt は stankdyprt（k=dmDay）と stankmonprt（k=dmMon）の共通本体。
+func stankdmprt(Simc *SIMCONTL, fo io.Writer, id int, Stank []*STANK, k dmKind) {
 	switch id {
 	case 0:
 		if len(Stank) > 0 {
@@ -972,81 +967,26 @@ func stankdyprt(Simc *SIMCONTL, fo io.Writer, id int, Stank []*STANK) {
 		for _, stank := range Stank {
 			S := &stank.Stkdy[0]
 
-			fmt.Fprintf(fo, "%.1f\n", S.Tsdy.M)
+			fmt.Fprintf(fo, "%.1f\n", S.Tsdy.at(k).M)
 			for j := 0; j < stank.Nin; j++ {
 				S := &stank.Stkdy[j]
 
 				fmt.Fprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
-					S.Tidy.Hrs, S.Tidy.M,
-					S.Tidy.Mntime, S.Tidy.Mn,
-					S.Tidy.Mxtime, S.Tidy.Mx)
+					S.Tidy.at(k).Hrs, S.Tidy.at(k).M,
+					S.Tidy.at(k).Mntime, S.Tidy.at(k).Mn,
+					S.Tidy.at(k).Mxtime, S.Tidy.at(k).Mx)
 
-				fmt.Fprintf(fo, "%1d %3.1f ", S.Qdy.Hhr, S.Qdy.H)
-				fmt.Fprintf(fo, "%1d %3.1f ", S.Qdy.Chr, S.Qdy.C)
-				fmt.Fprintf(fo, "%1d %2.0f ", S.Qdy.Hmxtime, S.Qdy.Hmx)
-				fmt.Fprintf(fo, "%1d %2.0f ", S.Qdy.Cmxtime, S.Qdy.Cmx)
+				fmt.Fprintf(fo, "%1d %3.1f ", S.Qdy.at(k).Hhr, S.Qdy.at(k).H)
+				fmt.Fprintf(fo, "%1d %3.1f ", S.Qdy.at(k).Chr, S.Qdy.at(k).C)
+				fmt.Fprintf(fo, "%1d %2.0f ", S.Qdy.at(k).Hmxtime, S.Qdy.at(k).Hmx)
+				fmt.Fprintf(fo, "%1d %2.0f ", S.Qdy.at(k).Cmxtime, S.Qdy.at(k).Cmx)
+			}
+			Qloss, Qsto := stank.Qlossdy, stank.Qstody
+			if k == dmMon {
+				Qloss, Qsto = stank.MQlossdy, stank.MQstody
 			}
 			fmt.Fprintf(fo, " %3.1f %3.1f\n",
-				stank.Qlossdy*Simc.CffKWh, stank.Qstody*Simc.CffKWh)
-		}
-	}
-}
-
-// 月集計の出力
-func stankmonprt(Simc *SIMCONTL, fo io.Writer, id int, Stank []*STANK) {
-	switch id {
-	case 0:
-		if len(Stank) > 0 {
-			fmt.Fprintf(fo, "%s %d\n", STANK_TYPE, len(Stank))
-		}
-
-		for _, stank := range Stank {
-			fmt.Fprintf(fo, "%s:%d", stank.Name, stank.Nin)
-
-			for i := 0; i < stank.Nin; i++ {
-				fmt.Fprintf(fo, "%c", stank.Cmp.Idi[i])
-			}
-
-			fmt.Fprintf(fo, " 1 %d\n", stank.Nin*14+2+1)
-		}
-
-	case 1:
-		for _, stank := range Stank {
-			fmt.Fprintf(fo, "%s_Ts t f \n", stank.Name)
-
-			for i := 0; i < stank.Nin; i++ {
-				c := stank.Cmp.Idi[i]
-				fmt.Fprintf(fo, "%s:%c_Ht H d %s:%c_T T f ", stank.Name, c, stank.Name, c)
-				fmt.Fprintf(fo, "%s:%c_ttn h d %s:%c_Tn t f %s:%c_ttm h d %s:%c_Tm t f\n",
-					stank.Name, c, stank.Name, c, stank.Name, c, stank.Name, c)
-				fmt.Fprintf(fo, "%s:%c_Hh H d %s:%c_Qh Q f %s:%c_Hc H d %s:%c_Qc Q f\n",
-					stank.Name, c, stank.Name, c, stank.Name, c, stank.Name, c)
-				fmt.Fprintf(fo, "%s:%c_th h d %s:%c_qh q f %s:%c_tc h d %s:%c_qc q f\n",
-					stank.Name, c, stank.Name, c, stank.Name, c, stank.Name, c)
-			}
-			fmt.Fprintf(fo, "%s_Qls Q f %s_Qst Q f\n\n", stank.Name, stank.Name)
-		}
-
-	default:
-		for _, stank := range Stank {
-			S := &stank.Mstkdy[0]
-
-			fmt.Fprintf(fo, "%.1f\n", S.Tsdy.M)
-			for j := 0; j < stank.Nin; j++ {
-				S := &stank.Mstkdy[j]
-
-				fmt.Fprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
-					S.Tidy.Hrs, S.Tidy.M,
-					S.Tidy.Mntime, S.Tidy.Mn,
-					S.Tidy.Mxtime, S.Tidy.Mx)
-
-				fmt.Fprintf(fo, "%1d %3.1f ", S.Qdy.Hhr, S.Qdy.H)
-				fmt.Fprintf(fo, "%1d %3.1f ", S.Qdy.Chr, S.Qdy.C)
-				fmt.Fprintf(fo, "%1d %2.0f ", S.Qdy.Hmxtime, S.Qdy.Hmx)
-				fmt.Fprintf(fo, "%1d %2.0f ", S.Qdy.Cmxtime, S.Qdy.Cmx)
-			}
-			fmt.Fprintf(fo, " %3.1f %3.1f\n",
-				stank.MQlossdy*Simc.CffKWh, stank.MQstody*Simc.CffKWh)
+				Qloss*Simc.CffKWh, Qsto*Simc.CffKWh)
 		}
 	}
 }

@@ -486,10 +486,10 @@ func TestHexday(t *testing.T) {
 		}
 
 		// Verify aggregation results
-		if hex.Tcidy.Hrs == 0 {
+		if hex.Tcidy.Day.Hrs == 0 {
 			t.Error("Tcidy.Hrs should be > 0 after aggregation")
 		}
-		if hex.Qcidy.Hhr == 0 && hex.Qcidy.Chr == 0 {
+		if hex.Qcidy.Day.Hhr == 0 && hex.Qcidy.Day.Chr == 0 {
 			t.Error("Qcidy should have some hours after aggregation")
 		}
 	})
@@ -555,10 +555,10 @@ func TestHexdyprt(t *testing.T) {
 
 	t.Run("Data_id99", func(t *testing.T) {
 		hex := createBasicHEX()
-		hex.Tcidy = SVDAY{Hrs: 10, M: 15.0, Mn: 10.0, Mx: 20.0}
-		hex.Thidy = SVDAY{Hrs: 10, M: 45.0, Mn: 40.0, Mx: 50.0}
-		hex.Qcidy = QDAY{Hhr: 5, H: 50000.0, Chr: 0, C: 0}
-		hex.Qhidy = QDAY{Hhr: 0, H: 0, Chr: 5, C: 50000.0}
+		hex.Tcidy.Day = SVDAY{Hrs: 10, M: 15.0, Mn: 10.0, Mx: 20.0}
+		hex.Thidy.Day = SVDAY{Hrs: 10, M: 45.0, Mn: 40.0, Mx: 50.0}
+		hex.Qcidy.Day = QDAY{Hhr: 5, H: 50000.0, Chr: 0, C: 0}
+		hex.Qhidy.Day = QDAY{Hhr: 0, H: 0, Chr: 5, C: 50000.0}
 		hexs := []*HEX{hex}
 
 		var buf bytes.Buffer
@@ -588,10 +588,10 @@ func TestHexmonprt(t *testing.T) {
 
 	t.Run("Data_id99", func(t *testing.T) {
 		hex := createBasicHEX()
-		hex.MTcidy = SVDAY{Hrs: 100, M: 15.0, Mn: 5.0, Mx: 25.0}
-		hex.MThidy = SVDAY{Hrs: 100, M: 45.0, Mn: 35.0, Mx: 55.0}
-		hex.MQcidy = QDAY{Hhr: 50, H: 500000.0, Chr: 0, C: 0}
-		hex.MQhidy = QDAY{Hhr: 0, H: 0, Chr: 50, C: 500000.0}
+		hex.Tcidy.Mon = SVDAY{Hrs: 100, M: 15.0, Mn: 5.0, Mx: 25.0}
+		hex.Thidy.Mon = SVDAY{Hrs: 100, M: 45.0, Mn: 35.0, Mx: 55.0}
+		hex.Qcidy.Mon = QDAY{Hhr: 50, H: 500000.0, Chr: 0, C: 0}
+		hex.Qhidy.Mon = QDAY{Hhr: 0, H: 0, Chr: 50, C: 500000.0}
 		hexs := []*HEX{hex}
 
 		var buf bytes.Buffer

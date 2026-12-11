@@ -487,13 +487,15 @@ func createOutputTestPV() *PV {
 		KConst: 0.85,
 		KPT:    0.94,
 
-		// Daily aggregation
-		Edy:   QDAY{Hhr: 6, H: 21000.0, Chr: 0, C: 0.0, Hmxtime: 12, Hmx: 4500.0, Cmxtime: 0, Cmx: 0.0},
-		Soldy: EDAY{Hrs: 10, D: 150000.0, Mxtime: 12, Mx: 25000.0},
-
-		// Monthly aggregation
-		mEdy:   QDAY{Hhr: 180, H: 630000.0, Chr: 0, C: 0.0, Hmxtime: 15, Hmx: 5000.0, Cmxtime: 0, Cmx: 0.0},
-		mSoldy: EDAY{Hrs: 250, D: 4500000.0, Mxtime: 15, Mx: 26000.0},
+		// Daily / Monthly aggregation
+		Edy: QDAYDM{
+			Day: QDAY{Hhr: 6, H: 21000.0, Chr: 0, C: 0.0, Hmxtime: 12, Hmx: 4500.0, Cmxtime: 0, Cmx: 0.0},
+			Mon: QDAY{Hhr: 180, H: 630000.0, Chr: 0, C: 0.0, Hmxtime: 15, Hmx: 5000.0, Cmxtime: 0, Cmx: 0.0},
+		},
+		Soldy: EDAYDM{
+			Day: EDAY{Hrs: 10, D: 150000.0, Mxtime: 12, Mx: 25000.0},
+			Mon: EDAY{Hrs: 250, D: 4500000.0, Mxtime: 15, Mx: 26000.0},
+		},
 	}
 }
 
@@ -676,17 +678,17 @@ func TestPVdyint(t *testing.T) {
 		pvs := []*PV{pv}
 
 		// Verify values are set before initialization
-		if pv.Edy.Hhr == 0 {
+		if pv.Edy.Day.Hhr == 0 {
 			t.Error("Test data not properly set up")
 		}
 
 		PVdyint(pvs)
 
 		// After initialization, values should be reset
-		if pv.Edy.Hhr != 0 {
+		if pv.Edy.Day.Hhr != 0 {
 			t.Error("Edy.Hhr should be reset to 0")
 		}
-		if pv.Soldy.Hrs != 0 {
+		if pv.Soldy.Day.Hrs != 0 {
 			t.Error("Soldy.Hrs should be reset to 0")
 		}
 	})
@@ -706,7 +708,7 @@ func TestPVdyint(t *testing.T) {
 		PVdyint(pvs)
 
 		for i, pv := range pvs {
-			if pv.Edy.Hhr != 0 {
+			if pv.Edy.Day.Hhr != 0 {
 				t.Errorf("PV[%d] Edy.Hhr should be reset to 0", i)
 			}
 		}
@@ -720,17 +722,17 @@ func TestPVmonint(t *testing.T) {
 		pvs := []*PV{pv}
 
 		// Verify values are set before initialization
-		if pv.mEdy.Hhr == 0 {
+		if pv.Edy.Mon.Hhr == 0 {
 			t.Error("Test data not properly set up")
 		}
 
 		PVmonint(pvs)
 
 		// After initialization, values should be reset
-		if pv.mEdy.Hhr != 0 {
+		if pv.Edy.Mon.Hhr != 0 {
 			t.Error("mEdy.Hhr should be reset to 0")
 		}
-		if pv.mSoldy.Hrs != 0 {
+		if pv.Soldy.Mon.Hrs != 0 {
 			t.Error("mSoldy.Hrs should be reset to 0")
 		}
 	})
@@ -750,7 +752,7 @@ func TestPVmonint(t *testing.T) {
 		PVmonint(pvs)
 
 		for i, pv := range pvs {
-			if pv.mEdy.Hhr != 0 {
+			if pv.Edy.Mon.Hhr != 0 {
 				t.Errorf("PV[%d] mEdy.Hhr should be reset to 0", i)
 			}
 		}
@@ -799,13 +801,13 @@ func TestPVday(t *testing.T) {
 		}
 
 		// After 4 time steps with positive power, Edy.Hhr should be 4
-		if pv.Edy.Hhr != 4 {
-			t.Errorf("Edy.Hhr = %d, want 4", pv.Edy.Hhr)
+		if pv.Edy.Day.Hhr != 4 {
+			t.Errorf("Edy.Hhr = %d, want 4", pv.Edy.Day.Hhr)
 		}
 
 		// With positive solar radiation, Soldy.Hrs should be 4
-		if pv.Soldy.Hrs != 4 {
-			t.Errorf("Soldy.Hrs = %d, want 4", pv.Soldy.Hrs)
+		if pv.Soldy.Day.Hrs != 4 {
+			t.Errorf("Soldy.Hrs = %d, want 4", pv.Soldy.Day.Hrs)
 		}
 	})
 
@@ -842,12 +844,12 @@ func TestPVday(t *testing.T) {
 		PVday(Simc, 7, 15, 1200, pvs, 31, 365)
 
 		// No power = no aggregation
-		if pv.Edy.Hhr != 0 {
-			t.Errorf("Edy.Hhr should be 0 when no power, got %d", pv.Edy.Hhr)
+		if pv.Edy.Day.Hhr != 0 {
+			t.Errorf("Edy.Hhr should be 0 when no power, got %d", pv.Edy.Day.Hhr)
 		}
 		// No solar radiation = no solar aggregation
-		if pv.Soldy.Hrs != 0 {
-			t.Errorf("Soldy.Hrs should be 0 when no solar, got %d", pv.Soldy.Hrs)
+		if pv.Soldy.Day.Hrs != 0 {
+			t.Errorf("Soldy.Hrs should be 0 when no solar, got %d", pv.Soldy.Day.Hrs)
 		}
 	})
 
@@ -884,12 +886,12 @@ func TestPVday(t *testing.T) {
 		PVday(Simc, 7, 15, 1200, pvs, 31, 365)
 
 		// No power = no power aggregation
-		if pv.Edy.Hhr != 0 {
-			t.Errorf("Edy.Hhr should be 0 when no output, got %d", pv.Edy.Hhr)
+		if pv.Edy.Day.Hhr != 0 {
+			t.Errorf("Edy.Hhr should be 0 when no output, got %d", pv.Edy.Day.Hhr)
 		}
 		// But solar should still aggregate
-		if pv.Soldy.Hrs != 1 {
-			t.Errorf("Soldy.Hrs should be 1 with solar, got %d", pv.Soldy.Hrs)
+		if pv.Soldy.Day.Hrs != 1 {
+			t.Errorf("Soldy.Hrs should be 1 with solar, got %d", pv.Soldy.Day.Hrs)
 		}
 	})
 
@@ -934,8 +936,8 @@ func TestPVday(t *testing.T) {
 
 		// Verify each PV has independent aggregation
 		for i, pv := range pvs {
-			if pv.Edy.Hhr != 1 {
-				t.Errorf("PV[%d] Edy.Hhr = %d, want 1", i, pv.Edy.Hhr)
+			if pv.Edy.Day.Hhr != 1 {
+				t.Errorf("PV[%d] Edy.Hhr = %d, want 1", i, pv.Edy.Day.Hhr)
 			}
 		}
 	})
@@ -976,8 +978,8 @@ func TestPVday(t *testing.T) {
 		PVday(Simc, 7, 31, 2400, pvs, 31, 365)
 
 		// Daily values should be aggregated
-		if pv.Edy.Hhr != 1 {
-			t.Errorf("Edy.Hhr = %d, want 1", pv.Edy.Hhr)
+		if pv.Edy.Day.Hhr != 1 {
+			t.Errorf("Edy.Hhr = %d, want 1", pv.Edy.Day.Hhr)
 		}
 	})
 

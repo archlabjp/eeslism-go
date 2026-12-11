@@ -697,16 +697,16 @@ func createOutputTestREFA() *REFA {
 	refa.Ph = 500.0
 
 	// Set up daily aggregation values
-	refa.Tidy = SVDAY{Hrs: 8, M: 11.0, Mn: 7.0, Mx: 15.0, Mntime: 6, Mxtime: 14}
-	refa.Qdy = QDAY{Hhr: 0, H: 0.0, Chr: 8, C: 400000.0, Hmxtime: 0, Hmx: 0.0, Cmxtime: 14, Cmx: 60000.0}
-	refa.Edy = EDAY{Hrs: 8, D: 120000.0, Mxtime: 14, Mx: 20000.0}
-	refa.Phdy = EDAY{Hrs: 8, D: 4000.0, Mxtime: 14, Mx: 600.0}
+	refa.Tidy.Day = SVDAY{Hrs: 8, M: 11.0, Mn: 7.0, Mx: 15.0, Mntime: 6, Mxtime: 14}
+	refa.Qdy.Day = QDAY{Hhr: 0, H: 0.0, Chr: 8, C: 400000.0, Hmxtime: 0, Hmx: 0.0, Cmxtime: 14, Cmx: 60000.0}
+	refa.Edy.Day = EDAY{Hrs: 8, D: 120000.0, Mxtime: 14, Mx: 20000.0}
+	refa.Phdy.Day = EDAY{Hrs: 8, D: 4000.0, Mxtime: 14, Mx: 600.0}
 
 	// Set up monthly aggregation values
-	refa.mTidy = SVDAY{Hrs: 200, M: 10.5, Mn: 5.0, Mx: 16.0, Mntime: 1, Mxtime: 15}
-	refa.mQdy = QDAY{Hhr: 0, H: 0.0, Chr: 200, C: 10000000.0, Hmxtime: 0, Hmx: 0.0, Cmxtime: 15, Cmx: 65000.0}
-	refa.mEdy = EDAY{Hrs: 200, D: 3000000.0, Mxtime: 15, Mx: 22000.0}
-	refa.mPhdy = EDAY{Hrs: 200, D: 100000.0, Mxtime: 15, Mx: 700.0}
+	refa.Tidy.Mon = SVDAY{Hrs: 200, M: 10.5, Mn: 5.0, Mx: 16.0, Mntime: 1, Mxtime: 15}
+	refa.Qdy.Mon = QDAY{Hhr: 0, H: 0.0, Chr: 200, C: 10000000.0, Hmxtime: 0, Hmx: 0.0, Cmxtime: 15, Cmx: 65000.0}
+	refa.Edy.Mon = EDAY{Hrs: 200, D: 3000000.0, Mxtime: 15, Mx: 22000.0}
+	refa.Phdy.Mon = EDAY{Hrs: 200, D: 100000.0, Mxtime: 15, Mx: 700.0}
 
 	return refa
 }
@@ -900,17 +900,17 @@ func TestRefadyint(t *testing.T) {
 		refas := []*REFA{refa}
 
 		// Verify values are set before initialization
-		if refa.Tidy.Hrs == 0 {
+		if refa.Tidy.Day.Hrs == 0 {
 			t.Error("Test data not properly set up")
 		}
 
 		refadyint(refas)
 
 		// After initialization, values should be reset
-		if refa.Tidy.Hrs != 0 {
+		if refa.Tidy.Day.Hrs != 0 {
 			t.Error("Tidy.Hrs should be reset to 0")
 		}
-		if refa.Edy.Hrs != 0 {
+		if refa.Edy.Day.Hrs != 0 {
 			t.Error("Edy.Hrs should be reset to 0")
 		}
 	})
@@ -930,7 +930,7 @@ func TestRefadyint(t *testing.T) {
 		refadyint(refas)
 
 		for i, refa := range refas {
-			if refa.Tidy.Hrs != 0 {
+			if refa.Tidy.Day.Hrs != 0 {
 				t.Errorf("REFA[%d] Tidy.Hrs should be reset to 0", i)
 			}
 		}
@@ -944,17 +944,17 @@ func TestRefamonint(t *testing.T) {
 		refas := []*REFA{refa}
 
 		// Verify values are set before initialization
-		if refa.mTidy.Hrs == 0 {
+		if refa.Tidy.Mon.Hrs == 0 {
 			t.Error("Test data not properly set up")
 		}
 
 		refamonint(refas)
 
 		// After initialization, values should be reset
-		if refa.mTidy.Hrs != 0 {
+		if refa.Tidy.Mon.Hrs != 0 {
 			t.Error("mTidy.Hrs should be reset to 0")
 		}
-		if refa.mEdy.Hrs != 0 {
+		if refa.Edy.Mon.Hrs != 0 {
 			t.Error("mEdy.Hrs should be reset to 0")
 		}
 	})
@@ -974,7 +974,7 @@ func TestRefamonint(t *testing.T) {
 		refamonint(refas)
 
 		for i, refa := range refas {
-			if refa.mTidy.Hrs != 0 {
+			if refa.Tidy.Mon.Hrs != 0 {
 				t.Errorf("REFA[%d] mTidy.Hrs should be reset to 0", i)
 			}
 		}
@@ -1004,17 +1004,17 @@ func TestRefaday(t *testing.T) {
 		}
 
 		// After 4 time steps, verify aggregation
-		if refa.Tidy.Hrs != 4 {
-			t.Errorf("Tidy.Hrs = %d, want 4", refa.Tidy.Hrs)
+		if refa.Tidy.Day.Hrs != 4 {
+			t.Errorf("Tidy.Hrs = %d, want 4", refa.Tidy.Day.Hrs)
 		}
-		if refa.Qdy.Chr != 4 {
-			t.Errorf("Qdy.Chr = %d, want 4 (cooling)", refa.Qdy.Chr)
+		if refa.Qdy.Day.Chr != 4 {
+			t.Errorf("Qdy.Chr = %d, want 4 (cooling)", refa.Qdy.Day.Chr)
 		}
-		if refa.Edy.Hrs != 4 {
-			t.Errorf("Edy.Hrs = %d, want 4", refa.Edy.Hrs)
+		if refa.Edy.Day.Hrs != 4 {
+			t.Errorf("Edy.Hrs = %d, want 4", refa.Edy.Day.Hrs)
 		}
-		if refa.Phdy.Hrs != 4 {
-			t.Errorf("Phdy.Hrs = %d, want 4", refa.Phdy.Hrs)
+		if refa.Phdy.Day.Hrs != 4 {
+			t.Errorf("Phdy.Hrs = %d, want 4", refa.Phdy.Day.Hrs)
 		}
 	})
 
@@ -1032,8 +1032,8 @@ func TestRefaday(t *testing.T) {
 		refaday(Simc, 7, 15, 1200, refas, 31, 365)
 
 		// Heating should aggregate to Hhr
-		if refa.Qdy.Hhr != 1 {
-			t.Errorf("Qdy.Hhr = %d, want 1 (heating)", refa.Qdy.Hhr)
+		if refa.Qdy.Day.Hhr != 1 {
+			t.Errorf("Qdy.Hhr = %d, want 1 (heating)", refa.Qdy.Day.Hhr)
 		}
 	})
 
@@ -1051,11 +1051,11 @@ func TestRefaday(t *testing.T) {
 		refaday(Simc, 7, 15, 1200, refas, 31, 365)
 
 		// OFF control should not aggregate
-		if refa.Tidy.Hrs != 0 {
-			t.Errorf("Tidy.Hrs should be 0 when OFF, got %d", refa.Tidy.Hrs)
+		if refa.Tidy.Day.Hrs != 0 {
+			t.Errorf("Tidy.Hrs should be 0 when OFF, got %d", refa.Tidy.Day.Hrs)
 		}
-		if refa.Edy.Hrs != 0 {
-			t.Errorf("Edy.Hrs should be 0 when OFF, got %d", refa.Edy.Hrs)
+		if refa.Edy.Day.Hrs != 0 {
+			t.Errorf("Edy.Hrs should be 0 when OFF, got %d", refa.Edy.Day.Hrs)
 		}
 	})
 
@@ -1076,8 +1076,8 @@ func TestRefaday(t *testing.T) {
 		refaday(Simc, 7, 31, 2400, refas, 31, 365)
 
 		// Daily values should be aggregated
-		if refa.Tidy.Hrs != 1 {
-			t.Errorf("Tidy.Hrs = %d, want 1", refa.Tidy.Hrs)
+		if refa.Tidy.Day.Hrs != 1 {
+			t.Errorf("Tidy.Hrs = %d, want 1", refa.Tidy.Day.Hrs)
 		}
 	})
 
@@ -1103,11 +1103,11 @@ func TestRefaday(t *testing.T) {
 
 		// Verify each refa has independent aggregation
 		for i, refa := range refas {
-			if refa.Tidy.Hrs != 1 {
-				t.Errorf("REFA[%d] Tidy.Hrs = %d, want 1", i, refa.Tidy.Hrs)
+			if refa.Tidy.Day.Hrs != 1 {
+				t.Errorf("REFA[%d] Tidy.Hrs = %d, want 1", i, refa.Tidy.Day.Hrs)
 			}
-			if refa.Edy.Hrs != 1 {
-				t.Errorf("REFA[%d] Edy.Hrs = %d, want 1", i, refa.Edy.Hrs)
+			if refa.Edy.Day.Hrs != 1 {
+				t.Errorf("REFA[%d] Edy.Hrs = %d, want 1", i, refa.Edy.Day.Hrs)
 			}
 		}
 	})

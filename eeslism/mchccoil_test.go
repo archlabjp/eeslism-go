@@ -466,40 +466,40 @@ func TestHccprint(t *testing.T) {
 
 func TestHccdyint(t *testing.T) {
 	hcc := createOutputTestHCC()
-	hcc.Taidy = SVDAY{Hrs: 8, M: 24.0}
-	hcc.xaidy = SVDAY{Hrs: 8, M: 0.010}
-	hcc.Twidy = SVDAY{Hrs: 8, M: 8.0}
-	hcc.Qdys = QDAY{Hhr: 8, H: 64000.0}
-	hcc.Qdyl = QDAY{Hhr: 8, H: 24000.0}
-	hcc.Qdyt = QDAY{Hhr: 8, H: 88000.0}
+	hcc.Taidy.Day = SVDAY{Hrs: 8, M: 24.0}
+	hcc.xaidy.Day = SVDAY{Hrs: 8, M: 0.010}
+	hcc.Twidy.Day = SVDAY{Hrs: 8, M: 8.0}
+	hcc.Qdys.Day = QDAY{Hhr: 8, H: 64000.0}
+	hcc.Qdyl.Day = QDAY{Hhr: 8, H: 24000.0}
+	hcc.Qdyt.Day = QDAY{Hhr: 8, H: 88000.0}
 	hccs := []*HCC{hcc}
 
 	hccdyint(hccs)
 
-	if hcc.Taidy.Hrs != 0 {
-		t.Errorf("Taidy.Hrs should be reset to 0, got %d", hcc.Taidy.Hrs)
+	if hcc.Taidy.Day.Hrs != 0 {
+		t.Errorf("Taidy.Hrs should be reset to 0, got %d", hcc.Taidy.Day.Hrs)
 	}
-	if hcc.Qdys.Hhr != 0 {
-		t.Errorf("Qdys.Hhr should be reset to 0, got %d", hcc.Qdys.Hhr)
+	if hcc.Qdys.Day.Hhr != 0 {
+		t.Errorf("Qdys.Hhr should be reset to 0, got %d", hcc.Qdys.Day.Hhr)
 	}
 }
 
 func TestHccmonint(t *testing.T) {
 	hcc := createOutputTestHCC()
-	hcc.mTaidy = SVDAY{Hrs: 240, M: 23.0}
-	hcc.mxaidy = SVDAY{Hrs: 240, M: 0.009}
-	hcc.mTwidy = SVDAY{Hrs: 240, M: 7.5}
-	hcc.mQdys = QDAY{Hhr: 240, H: 1920000.0}
-	hcc.mQdyl = QDAY{Hhr: 240, H: 720000.0}
-	hcc.mQdyt = QDAY{Hhr: 240, H: 2640000.0}
+	hcc.Taidy.Mon = SVDAY{Hrs: 240, M: 23.0}
+	hcc.xaidy.Mon = SVDAY{Hrs: 240, M: 0.009}
+	hcc.Twidy.Mon = SVDAY{Hrs: 240, M: 7.5}
+	hcc.Qdys.Mon = QDAY{Hhr: 240, H: 1920000.0}
+	hcc.Qdyl.Mon = QDAY{Hhr: 240, H: 720000.0}
+	hcc.Qdyt.Mon = QDAY{Hhr: 240, H: 2640000.0}
 	hccs := []*HCC{hcc}
 
 	hccmonint(hccs)
 
-	if hcc.mTaidy.Hrs != 0 {
-		t.Errorf("mTaidy.Hrs should be reset to 0, got %d", hcc.mTaidy.Hrs)
+	if hcc.Taidy.Mon.Hrs != 0 {
+		t.Errorf("mTaidy.Hrs should be reset to 0, got %d", hcc.Taidy.Mon.Hrs)
 	}
-	if hcc.mQdys.Hhr != 0 {
-		t.Errorf("mQdys.Hhr should be reset to 0, got %d", hcc.mQdys.Hhr)
+	if hcc.Qdys.Mon.Hhr != 0 {
+		t.Errorf("mQdys.Hhr should be reset to 0, got %d", hcc.Qdys.Mon.Hhr)
 	}
 }

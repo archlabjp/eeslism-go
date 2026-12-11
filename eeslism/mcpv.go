@@ -276,22 +276,19 @@ func PVprint(fo io.Writer, id int, PV []*PV) {
 
 func PVdyint(PV []*PV) {
 	for i := range PV {
-		qdyint(&PV[i].Edy)
-		edyint(&PV[i].Soldy)
+		PV[i].Edy.dyint()
+		PV[i].Soldy.dyint()
 	}
 }
 
 func PVmonint(PV []*PV) {
 	for i := range PV {
-		qdyint(&PV[i].mEdy)
-		edyint(&PV[i].mSoldy)
+		PV[i].Edy.monint()
+		PV[i].Soldy.monint()
 	}
 }
 
 func PVday(Simc *SIMCONTL, Mon int, Day int, ttmm int, PV []*PV, Nday int, SimDayend int) {
-	Mo := Mon - 1
-	tt := ConvertHour(ttmm)
-
 	for i := range PV {
 		var sw ControlSWType
 		if PV[i].Power > 0.0 {
@@ -300,64 +297,32 @@ func PVday(Simc *SIMCONTL, Mon int, Day int, ttmm int, PV []*PV, Nday int, SimDa
 			sw = OFF_SW
 		}
 
-		// 日間集計
-		qdaysum(Simc, int64(ttmm), sw, PV[i].Power, &PV[i].Edy)
+		// 日間・月間集計
+		PV[i].Edy.sum(Simc, Mon, Day, ttmm, sw, PV[i].Power, Nday, SimDayend)
 
 		if *PV[i].I > 0.0 {
 			sw = ON_SW
 		} else {
 			sw = OFF_SW
 		}
-		// 時間集計
-		edaysum(Simc, ttmm, sw, *PV[i].I, &PV[i].Soldy)
+		// 日射量の日間・月間集計
+		PV[i].Soldy.sum(Simc, Mon, Day, ttmm, sw, *PV[i].I, Nday, SimDayend)
 
-		// 月間集計
-		sw = OFF_SW
-		if PV[i].Power > 0.0 {
-			sw = ON_SW
-		}
-		qmonsum(Simc, Mon, Day, ttmm, sw, PV[i].Power, &PV[i].mEdy, Nday, SimDayend)
-
-		if *PV[i].I > 0.0 {
-			sw = ON_SW
-		} else {
-			sw = OFF_SW
-		}
-		// 時間集計
-		emonsum(Simc, Mon, Day, ttmm, sw, *PV[i].I, &PV[i].mSoldy, Nday, SimDayend)
-
-		// 月・時刻のクロス集計
-		emtsum(Mon, Day, ttmm, sw, PV[i].Power, &PV[i].mtEdy[Mo][tt])
+		// 月・時刻のクロス集計（C版同様、sw は日射量による判定のまま）
+		PV[i].mtEdy.sum(Mon, Day, ttmm, sw, PV[i].Power)
 	}
 }
 
 func PVdyprt(fo io.Writer, id int, PV []*PV) {
-	switch id {
-	case 0:
-		if len(PV) > 0 {
-			fmt.Fprintf(fo, "%s %d\n", PV_TYPE, len(PV))
-		}
-		for i := range PV {
-			fmt.Fprintf(fo, " %s 1 8\n", PV[i].Name)
-		}
-	case 1:
-		for i := range PV {
-			fmt.Fprintf(fo, "%s_Hh H d %s_E E f\n", PV[i].Name, PV[i].Name)
-			fmt.Fprintf(fo, "%s_th h d %s_Em e f\n", PV[i].Name, PV[i].Name)
-			fmt.Fprintf(fo, "%s_He H d %s_S E f %s_te h d %s_Sm e f\n\n", PV[i].Name, PV[i].Name, PV[i].Name, PV[i].Name)
-		}
-	default:
-		for i := range PV {
-			fmt.Fprintf(fo, "%1d %3.1f ", PV[i].Edy.Hhr, PV[i].Edy.H)
-			fmt.Fprintf(fo, "%1d %2.0f\n", PV[i].Edy.Hmxtime, PV[i].Edy.Hmx)
-
-			fmt.Fprintf(fo, "%1d %3.1f ", PV[i].Soldy.Hrs, PV[i].Soldy.D)
-			fmt.Fprintf(fo, "%1d %2.0f\n", PV[i].Soldy.Mxtime, PV[i].Soldy.Mx)
-		}
-	}
+	PVdmprt(fo, id, PV, dmDay)
 }
 
 func PVmonprt(fo io.Writer, id int, PV []*PV) {
+	PVdmprt(fo, id, PV, dmMon)
+}
+
+// PVdmprt は PVdyprt（k=dmDay）と PVmonprt（k=dmMon）の共通本体。
+func PVdmprt(fo io.Writer, id int, PV []*PV, k dmKind) {
 	switch id {
 	case 0:
 		if len(PV) > 0 {
@@ -374,11 +339,11 @@ func PVmonprt(fo io.Writer, id int, PV []*PV) {
 		}
 	default:
 		for i := range PV {
-			fmt.Fprintf(fo, "%1d %3.1f ", PV[i].mEdy.Hhr, PV[i].mEdy.H)
-			fmt.Fprintf(fo, "%1d %2.0f\n", PV[i].mEdy.Hmxtime, PV[i].mEdy.Hmx)
+			fmt.Fprintf(fo, "%1d %3.1f ", PV[i].Edy.at(k).Hhr, PV[i].Edy.at(k).H)
+			fmt.Fprintf(fo, "%1d %2.0f\n", PV[i].Edy.at(k).Hmxtime, PV[i].Edy.at(k).Hmx)
 
-			fmt.Fprintf(fo, "%1d %3.1f ", PV[i].mSoldy.Hrs, PV[i].mSoldy.D)
-			fmt.Fprintf(fo, "%1d %2.0f\n", PV[i].mSoldy.Mxtime, PV[i].mSoldy.Mx)
+			fmt.Fprintf(fo, "%1d %3.1f ", PV[i].Soldy.at(k).Hrs, PV[i].Soldy.at(k).D)
+			fmt.Fprintf(fo, "%1d %2.0f\n", PV[i].Soldy.at(k).Mxtime, PV[i].Soldy.at(k).Mx)
 		}
 	}
 }

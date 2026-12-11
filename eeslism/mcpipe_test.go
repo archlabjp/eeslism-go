@@ -629,8 +629,8 @@ func TestPipedyprt(t *testing.T) {
 
 	t.Run("Data_id99", func(t *testing.T) {
 		pipe := createBasicPIPE()
-		pipe.Tidy = SVDAY{Hrs: 10, M: 25.0, Mn: 20.0, Mx: 30.0}
-		pipe.Qdy = QDAY{Hhr: 5, H: 100.0, Chr: 3, C: 50.0}
+		pipe.Tidy.Day = SVDAY{Hrs: 10, M: 25.0, Mn: 20.0, Mx: 30.0}
+		pipe.Qdy.Day = QDAY{Hhr: 5, H: 100.0, Chr: 3, C: 50.0}
 		pipes := []*PIPE{pipe}
 
 		var buf bytes.Buffer
@@ -660,8 +660,8 @@ func TestPipemonprt(t *testing.T) {
 
 	t.Run("Data_id99", func(t *testing.T) {
 		pipe := createBasicPIPE()
-		pipe.MTidy = SVDAY{Hrs: 100, M: 25.0, Mn: 15.0, Mx: 35.0}
-		pipe.MQdy = QDAY{Hhr: 50, H: 1000.0, Chr: 30, C: 500.0}
+		pipe.Tidy.Mon = SVDAY{Hrs: 100, M: 25.0, Mn: 15.0, Mx: 35.0}
+		pipe.Qdy.Mon = QDAY{Hhr: 50, H: 1000.0, Chr: 30, C: 500.0}
 		pipes := []*PIPE{pipe}
 
 		var buf bytes.Buffer
@@ -695,10 +695,10 @@ func TestPipeday(t *testing.T) {
 		}
 
 		// Verify aggregation results
-		if pipe.Tidy.Hrs == 0 {
+		if pipe.Tidy.Day.Hrs == 0 {
 			t.Error("Tidy.Hrs should be > 0 after aggregation")
 		}
-		if pipe.Qdy.Hhr == 0 && pipe.Qdy.Chr == 0 {
+		if pipe.Qdy.Day.Hhr == 0 && pipe.Qdy.Day.Chr == 0 {
 			t.Error("Qdy should have some hours after aggregation")
 		}
 	})

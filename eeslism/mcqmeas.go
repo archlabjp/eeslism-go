@@ -174,115 +174,60 @@ func Qmeasprint(fo io.Writer, id int, Qmeas []*QMEAS) {
 
 func Qmeasdyint(Qmeas []*QMEAS) {
 	for _, qmeas := range Qmeas {
-		svdyint(&qmeas.Tcdy)
-		svdyint(&qmeas.Thdy)
-		svdyint(&qmeas.xcdy)
-		svdyint(&qmeas.xhdy)
+		qmeas.Tcdy.dyint()
+		qmeas.Thdy.dyint()
+		qmeas.xcdy.dyint()
+		qmeas.xhdy.dyint()
 
-		qdyint(&qmeas.Qdys)
-		qdyint(&qmeas.Qdyl)
-		qdyint(&qmeas.Qdyt)
+		qmeas.Qdys.dyint()
+		qmeas.Qdyl.dyint()
+		qmeas.Qdyt.dyint()
 	}
 }
 
 func Qmeasmonint(Qmeas []*QMEAS) {
 	for _, qmeas := range Qmeas {
-		svdyint(&qmeas.mTcdy)
-		svdyint(&qmeas.mThdy)
-		svdyint(&qmeas.mxcdy)
-		svdyint(&qmeas.mxhdy)
+		qmeas.Tcdy.monint()
+		qmeas.Thdy.monint()
+		qmeas.xcdy.monint()
+		qmeas.xhdy.monint()
 
-		qdyint(&qmeas.mQdys)
-		qdyint(&qmeas.mQdyl)
-		qdyint(&qmeas.mQdyt)
+		qmeas.Qdys.monint()
+		qmeas.Qdyl.monint()
+		qmeas.Qdyt.monint()
 	}
 }
 
 func Qmeasday(Simc *SIMCONTL, Mon, Day, ttmm int, Qmeas []*QMEAS, Nday, SimDayend int) {
 	for _, qmeas := range Qmeas {
-		// 日次集計
-		svdaysum(int64(ttmm), qmeas.PlistG.Control, *qmeas.Th, &qmeas.Thdy) // 温度
-		svdaysum(int64(ttmm), qmeas.PlistG.Control, *qmeas.Tc, &qmeas.Tcdy) // 温度
+		// 日次・月次集計
+		qmeas.Thdy.sum(Mon, Day, ttmm, qmeas.PlistG.Control, *qmeas.Th, Nday, SimDayend) // 温度
+		qmeas.Tcdy.sum(Mon, Day, ttmm, qmeas.PlistG.Control, *qmeas.Tc, Nday, SimDayend) // 温度
 
 		if qmeas.Xh != nil {
-			svdaysum(int64(ttmm), qmeas.PlistG.Control, *qmeas.Xh, &qmeas.xhdy) // 出口湿度
+			qmeas.xhdy.sum(Mon, Day, ttmm, qmeas.PlistG.Control, *qmeas.Xh, Nday, SimDayend) // 出口湿度
 		}
 
 		if qmeas.Xc != nil {
-			svdaysum(int64(ttmm), qmeas.PlistG.Control, *qmeas.Xc, &qmeas.xcdy) // 入口湿度
+			qmeas.xcdy.sum(Mon, Day, ttmm, qmeas.PlistG.Control, *qmeas.Xc, Nday, SimDayend) // 入口湿度
 		}
 
-		qdaysum(Simc, int64(ttmm), qmeas.PlistG.Control, qmeas.Qs, &qmeas.Qdys) // 流量
-		qdaysum(Simc, int64(ttmm), qmeas.PlistG.Control, qmeas.Ql, &qmeas.Qdyl) // 湿度流量
-		qdaysum(Simc, int64(ttmm), qmeas.PlistG.Control, qmeas.Qt, &qmeas.Qdyt) // 総熱量
-
-		// 月次集計
-		svmonsum(Mon, Day, ttmm, qmeas.PlistG.Control, *qmeas.Th, &qmeas.mThdy, Nday, SimDayend) // 温度
-		svmonsum(Mon, Day, ttmm, qmeas.PlistG.Control, *qmeas.Tc, &qmeas.mTcdy, Nday, SimDayend) // 温度
-
-		if qmeas.Xh != nil {
-			svmonsum(Mon, Day, ttmm, qmeas.PlistG.Control, *qmeas.Xh, &qmeas.mxhdy, Nday, SimDayend) // 出口湿度
-		}
-
-		if qmeas.Xc != nil {
-			svmonsum(Mon, Day, ttmm, qmeas.PlistG.Control, *qmeas.Xc, &qmeas.mxcdy, Nday, SimDayend) // 入口湿度
-		}
-
-		qmonsum(Simc, Mon, Day, ttmm, qmeas.PlistG.Control, qmeas.Qs, &qmeas.mQdys, Nday, SimDayend) // 流量
-		qmonsum(Simc, Mon, Day, ttmm, qmeas.PlistG.Control, qmeas.Ql, &qmeas.mQdyl, Nday, SimDayend) // 湿度流量
-		qmonsum(Simc, Mon, Day, ttmm, qmeas.PlistG.Control, qmeas.Qt, &qmeas.mQdyt, Nday, SimDayend) // 総熱量
+		qmeas.Qdys.sum(Simc, Mon, Day, ttmm, qmeas.PlistG.Control, qmeas.Qs, Nday, SimDayend) // 流量
+		qmeas.Qdyl.sum(Simc, Mon, Day, ttmm, qmeas.PlistG.Control, qmeas.Ql, Nday, SimDayend) // 湿度流量
+		qmeas.Qdyt.sum(Simc, Mon, Day, ttmm, qmeas.PlistG.Control, qmeas.Qt, Nday, SimDayend) // 総熱量
 	}
 }
 
 func Qmeasdyprt(fo io.Writer, id int, Qmeas []*QMEAS) {
-	for _, qmeas := range Qmeas {
-		switch id {
-		case 0:
-			if len(Qmeas) > 0 {
-				fmt.Fprintf(fo, "%s %d\n", QMEAS_TYPE, len(Qmeas))
-			}
-			if qmeas.Plistxc != nil && qmeas.Plistxh != nil {
-				fmt.Fprintf(fo, " %s 1 24\n", qmeas.Name)
-			} else {
-				fmt.Fprintf(fo, " %s 1 8\n", qmeas.Name)
-			}
-		case 1:
-			if qmeas.Plistxc != nil && qmeas.Plistxh != nil {
-				fmt.Fprintf(fo, "%s_Hhs H d %s_Qsh Q f %s_Hcs H d %s_Qsc Q f\n",
-					qmeas.Name, qmeas.Name, qmeas.Name, qmeas.Name)
-				fmt.Fprintf(fo, "%s_ths h d %s_qsh q f %s_tcs h d %s_qsc q f\n",
-					qmeas.Name, qmeas.Name, qmeas.Name, qmeas.Name)
-				fmt.Fprintf(fo, "%s_Hhl H d %s_Qlh Q f %s_Hcl H d %s_Qlc Q f\n",
-					qmeas.Name, qmeas.Name, qmeas.Name, qmeas.Name)
-				fmt.Fprintf(fo, "%s_thl h d %s_qlh q f %s_tcl h d %s_qlc q f\n",
-					qmeas.Name, qmeas.Name, qmeas.Name, qmeas.Name)
-			}
-			fmt.Fprintf(fo, "%s_Hht H d %s_Qth Q f %s_Hct H d %s_Qtc Q f\n",
-				qmeas.Name, qmeas.Name, qmeas.Name, qmeas.Name)
-			fmt.Fprintf(fo, "%s_tht h d %s_qth q f %s_tct h d %s_qtc q f\n\n",
-				qmeas.Name, qmeas.Name, qmeas.Name, qmeas.Name)
-		default:
-			if qmeas.Plistxc != nil && qmeas.Plistxh != nil {
-				fmt.Fprintf(fo, "%1d %3.1f ", qmeas.Qdys.Hhr, qmeas.Qdys.H)
-				fmt.Fprintf(fo, "%1d %3.1f ", qmeas.Qdys.Chr, qmeas.Qdys.C)
-				fmt.Fprintf(fo, "%1d %2.0f ", qmeas.Qdys.Hmxtime, qmeas.Qdys.Hmx)
-				fmt.Fprintf(fo, "%1d %2.0f\n", qmeas.Qdys.Cmxtime, qmeas.Qdys.Cmx)
-
-				fmt.Fprintf(fo, "%1d %3.1f ", qmeas.Qdyl.Hhr, qmeas.Qdyl.H)
-				fmt.Fprintf(fo, "%1d %3.1f ", qmeas.Qdyl.Chr, qmeas.Qdyl.C)
-				fmt.Fprintf(fo, "%1d %2.0f ", qmeas.Qdyl.Hmxtime, qmeas.Qdyl.Hmx)
-				fmt.Fprintf(fo, "%1d %2.0f\n", qmeas.Qdyl.Cmxtime, qmeas.Qdyl.Cmx)
-			}
-
-			fmt.Fprintf(fo, "%1d %3.1f ", qmeas.Qdyt.Hhr, qmeas.Qdyt.H)
-			fmt.Fprintf(fo, "%1d %3.1f ", qmeas.Qdyt.Chr, qmeas.Qdyt.C)
-			fmt.Fprintf(fo, "%1d %2.0f ", qmeas.Qdyt.Hmxtime, qmeas.Qdyt.Hmx)
-			fmt.Fprintf(fo, "%1d %2.0f\n", qmeas.Qdyt.Cmxtime, qmeas.Qdyt.Cmx)
-		}
-	}
+	Qmeasdmprt(fo, id, Qmeas, dmDay)
 }
 
 func Qmeasmonprt(fo io.Writer, id int, Qmeas []*QMEAS) {
+	Qmeasdmprt(fo, id, Qmeas, dmMon)
+}
+
+// Qmeasdmprt は Qmeasdyprt（k=dmDay）と Qmeasmonprt（k=dmMon）の共通本体。
+func Qmeasdmprt(fo io.Writer, id int, Qmeas []*QMEAS, k dmKind) {
 	for _, qmeas := range Qmeas {
 		switch id {
 		case 0:
@@ -311,21 +256,21 @@ func Qmeasmonprt(fo io.Writer, id int, Qmeas []*QMEAS) {
 				qmeas.Name, qmeas.Name, qmeas.Name, qmeas.Name)
 		default:
 			if qmeas.Plistxc != nil && qmeas.Plistxh != nil {
-				fmt.Fprintf(fo, "%1d %3.1f ", qmeas.mQdys.Hhr, qmeas.mQdys.H)
-				fmt.Fprintf(fo, "%1d %3.1f ", qmeas.mQdys.Chr, qmeas.mQdys.C)
-				fmt.Fprintf(fo, "%1d %2.0f ", qmeas.mQdys.Hmxtime, qmeas.mQdys.Hmx)
-				fmt.Fprintf(fo, "%1d %2.0f\n", qmeas.mQdys.Cmxtime, qmeas.mQdys.Cmx)
+				fmt.Fprintf(fo, "%1d %3.1f ", qmeas.Qdys.at(k).Hhr, qmeas.Qdys.at(k).H)
+				fmt.Fprintf(fo, "%1d %3.1f ", qmeas.Qdys.at(k).Chr, qmeas.Qdys.at(k).C)
+				fmt.Fprintf(fo, "%1d %2.0f ", qmeas.Qdys.at(k).Hmxtime, qmeas.Qdys.at(k).Hmx)
+				fmt.Fprintf(fo, "%1d %2.0f\n", qmeas.Qdys.at(k).Cmxtime, qmeas.Qdys.at(k).Cmx)
 
-				fmt.Fprintf(fo, "%1d %3.1f ", qmeas.mQdyl.Hhr, qmeas.mQdyl.H)
-				fmt.Fprintf(fo, "%1d %3.1f ", qmeas.mQdyl.Chr, qmeas.mQdyl.C)
-				fmt.Fprintf(fo, "%1d %2.0f ", qmeas.mQdyl.Hmxtime, qmeas.mQdyl.Hmx)
-				fmt.Fprintf(fo, "%1d %2.0f\n", qmeas.mQdyl.Cmxtime, qmeas.mQdyl.Cmx)
+				fmt.Fprintf(fo, "%1d %3.1f ", qmeas.Qdyl.at(k).Hhr, qmeas.Qdyl.at(k).H)
+				fmt.Fprintf(fo, "%1d %3.1f ", qmeas.Qdyl.at(k).Chr, qmeas.Qdyl.at(k).C)
+				fmt.Fprintf(fo, "%1d %2.0f ", qmeas.Qdyl.at(k).Hmxtime, qmeas.Qdyl.at(k).Hmx)
+				fmt.Fprintf(fo, "%1d %2.0f\n", qmeas.Qdyl.at(k).Cmxtime, qmeas.Qdyl.at(k).Cmx)
 			}
 
-			fmt.Fprintf(fo, "%1d %3.1f ", qmeas.mQdyt.Hhr, qmeas.mQdyt.H)
-			fmt.Fprintf(fo, "%1d %3.1f ", qmeas.mQdyt.Chr, qmeas.mQdyt.C)
-			fmt.Fprintf(fo, "%1d %2.0f ", qmeas.mQdyt.Hmxtime, qmeas.mQdyt.Hmx)
-			fmt.Fprintf(fo, "%1d %2.0f\n", qmeas.mQdyt.Cmxtime, qmeas.mQdyt.Cmx)
+			fmt.Fprintf(fo, "%1d %3.1f ", qmeas.Qdyt.at(k).Hhr, qmeas.Qdyt.at(k).H)
+			fmt.Fprintf(fo, "%1d %3.1f ", qmeas.Qdyt.at(k).Chr, qmeas.Qdyt.at(k).C)
+			fmt.Fprintf(fo, "%1d %2.0f ", qmeas.Qdyt.at(k).Hmxtime, qmeas.Qdyt.at(k).Hmx)
+			fmt.Fprintf(fo, "%1d %2.0f\n", qmeas.Qdyt.at(k).Cmxtime, qmeas.Qdyt.at(k).Cmx)
 		}
 	}
 }

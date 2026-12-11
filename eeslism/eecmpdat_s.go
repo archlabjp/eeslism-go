@@ -1142,7 +1142,6 @@ func NewSTANK() *STANK {
 		Q:         nil,
 		Tenv:      nil,
 		Stkdy:     nil,
-		Mstkdy:    nil,
 		MQlossdy:  0.0,
 		MQstody:   0.0,
 		Ncalcihex: 0,

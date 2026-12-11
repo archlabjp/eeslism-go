@@ -273,17 +273,17 @@ func collprint(fo io.Writer, id int, Coll []*COLL) {
 
 func colldyint(Coll []*COLL) {
 	for _, coll := range Coll {
-		svdyint(&coll.Tidy) // 温度の日次積分
-		qdyint(&coll.Qdy)   // 熱量の日次積分
-		edyint(&coll.Soldy) // 経済性指標の日次積分
+		coll.Tidy.dyint()  // 温度の日次積分
+		coll.Qdy.dyint()   // 熱量の日次積分
+		coll.Soldy.dyint() // 経済性指標の日次積分
 	}
 }
 
 func collmonint(Coll []*COLL) {
 	for _, coll := range Coll {
-		svdyint(&coll.mTidy) // 温度の月次積分
-		qdyint(&coll.mQdy)   // 熱量の月次積分
-		edyint(&coll.mSoldy) // 経済性指標の月次積分
+		coll.Tidy.monint()  // 温度の月次積分
+		coll.Qdy.monint()   // 熱量の月次積分
+		coll.Soldy.monint() // 経済性指標の月次積分
 	}
 }
 
@@ -291,63 +291,29 @@ func collday(Simc *SIMCONTL, Mon, Day, ttmm int, Coll []*COLL, Nday, SimDayend i
 	var sw ControlSWType
 
 	for _, coll := range Coll {
-		// 日次集計
-		svdaysum(int64(ttmm), coll.Cmp.Control, coll.Tin, &coll.Tidy)   // 温度の日次集計
-		qdaysum(Simc, int64(ttmm), coll.Cmp.Control, coll.Q, &coll.Qdy) // 熱量の日次集計
+		// 日次・月次集計
+		coll.Tidy.sum(Mon, Day, ttmm, coll.Cmp.Control, coll.Tin, Nday, SimDayend)    // 温度の日次・月次集計
+		coll.Qdy.sum(Simc, Mon, Day, ttmm, coll.Cmp.Control, coll.Q, Nday, SimDayend) // 熱量の日次・月次集計
 
 		if coll.Sol > 0.0 {
 			sw = ON_SW
 		} else {
 			sw = OFF_SW
 		}
-		edaysum(Simc, ttmm, sw, coll.Sol, &coll.Soldy)
-
-		// 月次集計
-		svmonsum(Mon, Day, ttmm, coll.Cmp.Control, coll.Tin, &coll.mTidy, Nday, SimDayend)   // 温度の月次集計
-		qmonsum(Simc, Mon, Day, ttmm, coll.Cmp.Control, coll.Q, &coll.mQdy, Nday, SimDayend) // 熱量の月次集計
-
-		if coll.Sol > 0.0 {
-			sw = ON_SW
-		} else {
-			sw = OFF_SW
-		}
-		emonsum(Simc, Mon, Day, ttmm, sw, coll.Sol, &coll.mSoldy, Nday, SimDayend)
+		coll.Soldy.sum(Simc, Mon, Day, ttmm, sw, coll.Sol, Nday, SimDayend)
 	}
 }
 
 func colldyprt(fo io.Writer, id int, Coll []*COLL) {
-	switch id {
-	case 0:
-		if len(Coll) > 0 {
-			fmt.Fprintf(fo, "%s %d\n", COLLECTOR_TYPE, len(Coll))
-		}
-		for _, coll := range Coll {
-			fmt.Fprintf(fo, " %s 1 18\n", coll.Name)
-		}
-	case 1:
-		for _, coll := range Coll {
-			fmt.Fprintf(fo, "%s_Ht H d %s_T T f ", coll.Name, coll.Name)
-			fmt.Fprintf(fo, "%s_ttn h d %s_Tn t f %s_ttm h d %s_Tm t f\n", coll.Name, coll.Name, coll.Name, coll.Name)
-			fmt.Fprintf(fo, "%s_Hh H d %s_Qh Q f %s_Hc H d %s_Qc Q f\n", coll.Name, coll.Name, coll.Name, coll.Name)
-			fmt.Fprintf(fo, "%s_th h d %s_qh q f %s_tc h d %s_qc q f\n", coll.Name, coll.Name, coll.Name, coll.Name)
-			fmt.Fprintf(fo, "%s_He H d %s_S E f %s_te h d %s_Sm e f\n\n", coll.Name, coll.Name, coll.Name, coll.Name)
-		}
-	default:
-		for _, coll := range Coll {
-			fmt.Fprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
-				coll.Tidy.Hrs, coll.Tidy.M, coll.Tidy.Mntime, coll.Tidy.Mn,
-				coll.Tidy.Mxtime, coll.Tidy.Mx)
-			fmt.Fprintf(fo, "%1d %3.1f ", coll.Qdy.Hhr, coll.Qdy.H)
-			fmt.Fprintf(fo, "%1d %3.1f ", coll.Qdy.Chr, coll.Qdy.C)
-			fmt.Fprintf(fo, "%1d %2.0f ", coll.Qdy.Hmxtime, coll.Qdy.Hmx)
-			fmt.Fprintf(fo, "%1d %2.0f ", coll.Qdy.Cmxtime, coll.Qdy.Cmx)
-			fmt.Fprintf(fo, "%1d %3.1f ", coll.Soldy.Hrs, coll.Soldy.D)
-			fmt.Fprintf(fo, "%1d %2.0f\n", coll.Soldy.Mxtime, coll.Soldy.Mx)
-		}
-	}
+	colldmprt(fo, id, Coll, dmDay)
 }
 
 func collmonprt(fo io.Writer, id int, Coll []*COLL) {
+	colldmprt(fo, id, Coll, dmMon)
+}
+
+// colldmprt は colldyprt（k=dmDay）と collmonprt（k=dmMon）の共通本体。
+func colldmprt(fo io.Writer, id int, Coll []*COLL, k dmKind) {
 	switch id {
 	case 0:
 		if len(Coll) > 0 {
@@ -367,14 +333,14 @@ func collmonprt(fo io.Writer, id int, Coll []*COLL) {
 	default:
 		for _, coll := range Coll {
 			fmt.Fprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
-				coll.mTidy.Hrs, coll.mTidy.M, coll.mTidy.Mntime,
-				coll.mTidy.Mn, coll.mTidy.Mxtime, coll.mTidy.Mx)
-			fmt.Fprintf(fo, "%1d %3.1f ", coll.mQdy.Hhr, coll.mQdy.H)
-			fmt.Fprintf(fo, "%1d %3.1f ", coll.mQdy.Chr, coll.mQdy.C)
-			fmt.Fprintf(fo, "%1d %2.0f ", coll.mQdy.Hmxtime, coll.mQdy.Hmx)
-			fmt.Fprintf(fo, "%1d %2.0f ", coll.mQdy.Cmxtime, coll.mQdy.Cmx)
-			fmt.Fprintf(fo, "%1d %3.1f ", coll.mSoldy.Hrs, coll.mSoldy.D)
-			fmt.Fprintf(fo, "%1d %2.0f\n", coll.mSoldy.Mxtime, coll.mSoldy.Mx)
+				coll.Tidy.at(k).Hrs, coll.Tidy.at(k).M, coll.Tidy.at(k).Mntime, coll.Tidy.at(k).Mn,
+				coll.Tidy.at(k).Mxtime, coll.Tidy.at(k).Mx)
+			fmt.Fprintf(fo, "%1d %3.1f ", coll.Qdy.at(k).Hhr, coll.Qdy.at(k).H)
+			fmt.Fprintf(fo, "%1d %3.1f ", coll.Qdy.at(k).Chr, coll.Qdy.at(k).C)
+			fmt.Fprintf(fo, "%1d %2.0f ", coll.Qdy.at(k).Hmxtime, coll.Qdy.at(k).Hmx)
+			fmt.Fprintf(fo, "%1d %2.0f ", coll.Qdy.at(k).Cmxtime, coll.Qdy.at(k).Cmx)
+			fmt.Fprintf(fo, "%1d %3.1f ", coll.Soldy.at(k).Hrs, coll.Soldy.at(k).D)
+			fmt.Fprintf(fo, "%1d %2.0f\n", coll.Soldy.at(k).Mxtime, coll.Soldy.at(k).Mx)
 		}
 	}
 }

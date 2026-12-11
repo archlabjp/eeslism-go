@@ -55,3 +55,40 @@ type EDAY struct {
 	Hrs    int64   // 運転時間回数
 	Mxtime int64
 }
+
+// 日集計と月集計の組
+//
+// C版では各機器が「日集計 Xdy」「月集計 mXdy」を別々のフィールドとして持ち、
+// 初期化・集計・印字で同じ呼び出しを2回ずつ並べている。Go版ではこれを
+// Day（C版 Xdy）と Mon（C版 mXdy）の組にまとめる。
+// 集計処理そのものは C版対応の関数（svdyint/svdaysum/svmonsum 等）が担い、
+// メソッドはそれらを呼ぶだけの薄いラッパである。
+
+// SVDAYDM は SVDAY の日集計(Day)と月集計(Mon)の組。
+type SVDAYDM struct {
+	Day SVDAY // 日集計（C版 Xdy）
+	Mon SVDAY // 月集計（C版 mXdy）
+}
+
+// QDAYDM は QDAY の日集計(Day)と月集計(Mon)の組。
+type QDAYDM struct {
+	Day QDAY // 日集計（C版 Xdy）
+	Mon QDAY // 月集計（C版 mXdy）
+}
+
+// EDAYDM は EDAY の日集計(Day)と月集計(Mon)の組。
+type EDAYDM struct {
+	Day EDAY // 日集計（C版 Xdy）
+	Mon EDAY // 月集計（C版 mXdy）
+}
+
+// EDAYMT は月別・時刻別の集計（C版 mtXdy[12][24]）。
+type EDAYMT [12][24]EDAY
+
+// dmKind は日集計・月集計のどちらを参照するかを表す（印字関数の共通化用）。
+type dmKind int
+
+const (
+	dmDay dmKind = iota // 日集計
+	dmMon               // 月集計
+)

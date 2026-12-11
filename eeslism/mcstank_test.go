@@ -772,9 +772,9 @@ func TestStankdyprt(t *testing.T) {
 	stank.Stkdy = make([]STKDAY, stank.Nin)
 	for i := 0; i < stank.Nin; i++ {
 		stank.Stkdy[i] = STKDAY{
-			Tidy: SVDAY{Hrs: 8, M: 42.0, Mn: 38.0, Mx: 46.0, Mntime: 600, Mxtime: 1400},
-			Tsdy: SVDAY{Hrs: 8, M: 52.0, Mn: 48.0, Mx: 56.0, Mntime: 600, Mxtime: 1400},
-			Qdy:  QDAY{Hhr: 8, H: 40000.0, Chr: 0, C: 0.0, Hmx: 6000.0, Cmx: 0.0, Hmxtime: 1200, Cmxtime: 0},
+			Tidy: SVDAYDM{Day: SVDAY{Hrs: 8, M: 42.0, Mn: 38.0, Mx: 46.0, Mntime: 600, Mxtime: 1400}},
+			Tsdy: SVDAYDM{Day: SVDAY{Hrs: 8, M: 52.0, Mn: 48.0, Mx: 56.0, Mntime: 600, Mxtime: 1400}},
+			Qdy:  QDAYDM{Day: QDAY{Hhr: 8, H: 40000.0, Chr: 0, C: 0.0, Hmx: 6000.0, Cmx: 0.0, Hmxtime: 1200, Cmxtime: 0}},
 		}
 	}
 	stank.Qlossdy = 4000.0
@@ -820,12 +820,12 @@ func TestStankmonprt(t *testing.T) {
 	Simc := NewSIMCONTL()
 	stank := createOutputTestSTANK()
 	// Initialize monthly aggregation data
-	stank.Mstkdy = make([]STKDAY, stank.Nin)
+	stank.Stkdy = make([]STKDAY, stank.Nin)
 	for i := 0; i < stank.Nin; i++ {
-		stank.Mstkdy[i] = STKDAY{
-			Tidy: SVDAY{Hrs: 240, M: 43.0, Mn: 35.0, Mx: 50.0, Mntime: 600, Mxtime: 1400},
-			Tsdy: SVDAY{Hrs: 240, M: 51.0, Mn: 45.0, Mx: 58.0, Mntime: 600, Mxtime: 1400},
-			Qdy:  QDAY{Hhr: 240, H: 1200000.0, Chr: 0, C: 0.0, Hmx: 6500.0, Cmx: 0.0, Hmxtime: 1200, Cmxtime: 0},
+		stank.Stkdy[i] = STKDAY{
+			Tidy: SVDAYDM{Mon: SVDAY{Hrs: 240, M: 43.0, Mn: 35.0, Mx: 50.0, Mntime: 600, Mxtime: 1400}},
+			Tsdy: SVDAYDM{Mon: SVDAY{Hrs: 240, M: 51.0, Mn: 45.0, Mx: 58.0, Mntime: 600, Mxtime: 1400}},
+			Qdy:  QDAYDM{Mon: QDAY{Hhr: 240, H: 1200000.0, Chr: 0, C: 0.0, Hmx: 6500.0, Cmx: 0.0, Hmxtime: 1200, Cmxtime: 0}},
 		}
 	}
 	stank.MQlossdy = 120000.0
@@ -858,8 +858,8 @@ func TestStankdyint(t *testing.T) {
 	stank.Stkdy = make([]STKDAY, stank.Nin)
 	for i := 0; i < stank.Nin; i++ {
 		stank.Stkdy[i] = STKDAY{
-			Tidy: SVDAY{Hrs: 10, M: 45.0},
-			Qdy:  QDAY{Hhr: 10, H: 50000.0},
+			Tidy: SVDAYDM{Day: SVDAY{Hrs: 10, M: 45.0}},
+			Qdy:  QDAYDM{Day: QDAY{Hhr: 10, H: 50000.0}},
 		}
 	}
 	stank.Qlossdy = 5000.0
@@ -876,19 +876,19 @@ func TestStankdyint(t *testing.T) {
 		t.Errorf("Qstody should be reset to 0, got %f", stank.Qstody)
 	}
 	for i := 0; i < stank.Nin; i++ {
-		if stank.Stkdy[i].Tidy.Hrs != 0 {
-			t.Errorf("Stkdy[%d].Tidy.Hrs should be reset to 0, got %d", i, stank.Stkdy[i].Tidy.Hrs)
+		if stank.Stkdy[i].Tidy.Day.Hrs != 0 {
+			t.Errorf("Stkdy[%d].Tidy.Hrs should be reset to 0, got %d", i, stank.Stkdy[i].Tidy.Day.Hrs)
 		}
 	}
 }
 
 func TestStankmonint(t *testing.T) {
 	stank := createOutputTestSTANK()
-	stank.Mstkdy = make([]STKDAY, stank.Nin)
+	stank.Stkdy = make([]STKDAY, stank.Nin)
 	for i := 0; i < stank.Nin; i++ {
-		stank.Mstkdy[i] = STKDAY{
-			Tidy: SVDAY{Hrs: 100, M: 44.0},
-			Qdy:  QDAY{Hhr: 100, H: 500000.0},
+		stank.Stkdy[i] = STKDAY{
+			Tidy: SVDAYDM{Mon: SVDAY{Hrs: 100, M: 44.0}},
+			Qdy:  QDAYDM{Mon: QDAY{Hhr: 100, H: 500000.0}},
 		}
 	}
 	stank.MQlossdy = 50000.0
@@ -905,8 +905,8 @@ func TestStankmonint(t *testing.T) {
 		t.Errorf("MQstody should be reset to 0, got %f", stank.MQstody)
 	}
 	for i := 0; i < stank.Nin; i++ {
-		if stank.Mstkdy[i].Tidy.Hrs != 0 {
-			t.Errorf("Mstkdy[%d].Tidy.Hrs should be reset to 0, got %d", i, stank.Mstkdy[i].Tidy.Hrs)
+		if stank.Stkdy[i].Tidy.Mon.Hrs != 0 {
+			t.Errorf("Stkdy[%d].Tidy.Mon.Hrs should be reset to 0, got %d", i, stank.Stkdy[i].Tidy.Mon.Hrs)
 		}
 	}
 }
@@ -946,7 +946,6 @@ func TestStankday(t *testing.T) {
 			Qsto:  2000.0,
 		}
 		stank.Stkdy = make([]STKDAY, nin)
-		stank.Mstkdy = make([]STKDAY, nin)
 		stanks := []*STANK{stank}
 
 		// Initialize daily aggregation
@@ -960,8 +959,8 @@ func TestStankday(t *testing.T) {
 
 		// After 4 time steps, verify aggregation values
 		// Average tank temperature = (55 + 52 + 48) / 3 = 51.67
-		if stank.Stkdy[0].Tsdy.Hrs != 4 {
-			t.Errorf("Stkdy[0].Tsdy.Hrs = %d, want 4", stank.Stkdy[0].Tsdy.Hrs)
+		if stank.Stkdy[0].Tsdy.Day.Hrs != 4 {
+			t.Errorf("Stkdy[0].Tsdy.Hrs = %d, want 4", stank.Stkdy[0].Tsdy.Day.Hrs)
 		}
 
 		// Qlossdy should accumulate: 500 * 4 = 2000
@@ -978,11 +977,11 @@ func TestStankday(t *testing.T) {
 
 		// Check inlet aggregation
 		for i := 0; i < nin; i++ {
-			if stank.Stkdy[i].Tidy.Hrs != 4 {
-				t.Errorf("Stkdy[%d].Tidy.Hrs = %d, want 4", i, stank.Stkdy[i].Tidy.Hrs)
+			if stank.Stkdy[i].Tidy.Day.Hrs != 4 {
+				t.Errorf("Stkdy[%d].Tidy.Hrs = %d, want 4", i, stank.Stkdy[i].Tidy.Day.Hrs)
 			}
-			if stank.Stkdy[i].Qdy.Hhr != 4 {
-				t.Errorf("Stkdy[%d].Qdy.Hhr = %d, want 4", i, stank.Stkdy[i].Qdy.Hhr)
+			if stank.Stkdy[i].Qdy.Day.Hhr != 4 {
+				t.Errorf("Stkdy[%d].Qdy.Hhr = %d, want 4", i, stank.Stkdy[i].Qdy.Day.Hhr)
 			}
 		}
 	})
@@ -1014,7 +1013,6 @@ func TestStankday(t *testing.T) {
 			Qsto:  1500.0,
 		}
 		stank.Stkdy = make([]STKDAY, nin)
-		stank.Mstkdy = make([]STKDAY, nin)
 		stanks := []*STANK{stank}
 
 		stankdyint(stanks)
@@ -1058,7 +1056,6 @@ func TestStankday(t *testing.T) {
 			Qsto:  0.0,
 		}
 		stank.Stkdy = make([]STKDAY, nin)
-		stank.Mstkdy = make([]STKDAY, nin)
 		stanks := []*STANK{stank}
 
 		stankdyint(stanks)
@@ -1067,13 +1064,13 @@ func TestStankday(t *testing.T) {
 		stankday(Simc, 1, 15, 1200, stanks, 31, 365)
 
 		// Tank temperature should still be aggregated (uses ON_SW always)
-		if stank.Stkdy[0].Tsdy.Hrs != 1 {
-			t.Errorf("Tsdy should still aggregate even when off, got Hrs=%d", stank.Stkdy[0].Tsdy.Hrs)
+		if stank.Stkdy[0].Tsdy.Day.Hrs != 1 {
+			t.Errorf("Tsdy should still aggregate even when off, got Hrs=%d", stank.Stkdy[0].Tsdy.Day.Hrs)
 		}
 
 		// Inlet with OFF control should not aggregate
-		if stank.Stkdy[0].Tidy.Hrs != 0 {
-			t.Errorf("Tidy.Hrs should be 0 when inlet is OFF, got %d", stank.Stkdy[0].Tidy.Hrs)
+		if stank.Stkdy[0].Tidy.Day.Hrs != 0 {
+			t.Errorf("Tidy.Hrs should be 0 when inlet is OFF, got %d", stank.Stkdy[0].Tidy.Day.Hrs)
 		}
 	})
 
@@ -1108,7 +1105,6 @@ func TestStankday(t *testing.T) {
 				Qsto:  1000.0 + float64(i)*500,
 			}
 			stanks[i].Stkdy = make([]STKDAY, 1)
-			stanks[i].Mstkdy = make([]STKDAY, 1)
 		}
 
 		stankdyint(stanks)
@@ -1118,8 +1114,8 @@ func TestStankday(t *testing.T) {
 
 		// Verify each stank has independent aggregation
 		for i, stank := range stanks {
-			if stank.Stkdy[0].Tsdy.Hrs != 1 {
-				t.Errorf("Stank[%d] Tsdy.Hrs = %d, want 1", i, stank.Stkdy[0].Tsdy.Hrs)
+			if stank.Stkdy[0].Tsdy.Day.Hrs != 1 {
+				t.Errorf("Stank[%d] Tsdy.Hrs = %d, want 1", i, stank.Stkdy[0].Tsdy.Day.Hrs)
 			}
 			expectedQloss := 300.0 + float64(i)*100
 			if stank.Qlossdy != expectedQloss {

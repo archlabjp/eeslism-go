@@ -520,9 +520,9 @@ pumpdyint (Pump/Fan Daily Integration Initialization)
 */
 func pumpdyint(Pump []*PUMP) {
 	for _, p := range Pump {
-		edyint(&p.Qdy)
-		edyint(&p.Edy)
-		edyint(&p.Gdy)
+		p.Qdy.dyint()
+		p.Edy.dyint()
+		p.Gdy.dyint()
 	}
 }
 
@@ -553,9 +553,9 @@ pumpmonint (Pump/Fan Monthly Integration Initialization)
 */
 func pumpmonint(Pump []*PUMP) {
 	for _, p := range Pump {
-		edyint(&p.MQdy)
-		edyint(&p.MEdy)
-		edyint(&p.MGdy)
+		p.Qdy.monint()
+		p.Edy.monint()
+		p.Gdy.monint()
 	}
 }
 
@@ -592,56 +592,27 @@ pumpday (Pump/Fan Daily and Monthly Data Aggregation)
 熱搬送システムの運用改善や省エネルギー対策の効果評価を行うための重要なデータ集計機能を提供します。
 */
 func pumpday(Simc *SIMCONTL, Mon, Day, ttmm int, Pump []*PUMP, Nday, SimDayend int) {
-	Mo := Mon - 1
-	tt := ConvertHour(ttmm)
-
 	for _, p := range Pump {
-		// 日集計
-		edaysum(Simc, ttmm, p.Cmp.Elouts[0].Control, p.Q, &p.Qdy)
-		edaysum(Simc, ttmm, p.Cmp.Elouts[0].Control, p.E, &p.Edy)
-		edaysum(Simc, ttmm, p.Cmp.Elouts[0].Control, p.G, &p.Gdy)
-
-		// 月集計
-		emonsum(Simc, Mon, Day, ttmm, p.Cmp.Elouts[0].Control, p.Q, &p.MQdy, Nday, SimDayend)
-		emonsum(Simc, Mon, Day, ttmm, p.Cmp.Elouts[0].Control, p.E, &p.MEdy, Nday, SimDayend)
-		emonsum(Simc, Mon, Day, ttmm, p.Cmp.Elouts[0].Control, p.G, &p.MGdy, Nday, SimDayend)
+		// 日集計・月集計
+		p.Qdy.sum(Simc, Mon, Day, ttmm, p.Cmp.Elouts[0].Control, p.Q, Nday, SimDayend)
+		p.Edy.sum(Simc, Mon, Day, ttmm, p.Cmp.Elouts[0].Control, p.E, Nday, SimDayend)
+		p.Gdy.sum(Simc, Mon, Day, ttmm, p.Cmp.Elouts[0].Control, p.G, Nday, SimDayend)
 
 		// 月・時刻のクロス集計
-		emtsum(Mon, Day, ttmm, p.Cmp.Elouts[0].Control, p.E, &p.MtEdy[Mo][tt])
+		p.MtEdy.sum(Mon, Day, ttmm, p.Cmp.Elouts[0].Control, p.E)
 	}
 }
 
 func pumpdyprt(fo io.Writer, id int, Pump []*PUMP) {
-	switch id {
-	case 0:
-		if len(Pump) > 0 {
-			fmt.Fprintf(fo, "%s  %d\n", PUMP_TYPE, len(Pump))
-		}
-		for _, p := range Pump {
-			fmt.Fprintf(fo, " %s 1 12\n", p.Name)
-		}
-	case 1:
-		for _, p := range Pump {
-			fmt.Fprintf(fo, "%s_Hq H d %s_Q Q f %s_tq h d %s_Qm q f\n",
-				p.Name, p.Name, p.Name, p.Name)
-			fmt.Fprintf(fo, "%s_He H d %s_E E f %s_te h d %s_Em e f\n",
-				p.Name, p.Name, p.Name, p.Name)
-			fmt.Fprintf(fo, "%s_Hg H d %s_G M f %s_tg h d %s_Gm m f\n\n",
-				p.Name, p.Name, p.Name, p.Name)
-		}
-	default:
-		for _, p := range Pump {
-			fmt.Fprintf(fo, "%1d %3.1f ", p.Qdy.Hrs, p.Qdy.D)
-			fmt.Fprintf(fo, "%1d %2.0f ", p.Qdy.Mxtime, p.Qdy.Mx)
-			fmt.Fprintf(fo, "%1d %3.1f ", p.Edy.Hrs, p.Edy.D)
-			fmt.Fprintf(fo, "%1d %2.0f ", p.Edy.Mxtime, p.Edy.Mx)
-			fmt.Fprintf(fo, "%1d %3.1f ", p.Gdy.Hrs, p.Gdy.D)
-			fmt.Fprintf(fo, "%1d %2.0f\n", p.Gdy.Mxtime, p.Gdy.Mx)
-		}
-	}
+	pumpdmprt(fo, id, Pump, dmDay)
 }
 
 func pumpmonprt(fo io.Writer, id int, Pump []*PUMP) {
+	pumpdmprt(fo, id, Pump, dmMon)
+}
+
+// pumpdmprt は pumpdyprt（k=dmDay）と pumpmonprt（k=dmMon）の共通本体。
+func pumpdmprt(fo io.Writer, id int, Pump []*PUMP, k dmKind) {
 	switch id {
 	case 0:
 		if len(Pump) > 0 {
@@ -661,12 +632,12 @@ func pumpmonprt(fo io.Writer, id int, Pump []*PUMP) {
 		}
 	default:
 		for _, p := range Pump {
-			fmt.Fprintf(fo, "%1d %3.1f ", p.MQdy.Hrs, p.MQdy.D)
-			fmt.Fprintf(fo, "%1d %2.0f ", p.MQdy.Mxtime, p.MQdy.Mx)
-			fmt.Fprintf(fo, "%1d %3.1f ", p.MEdy.Hrs, p.MEdy.D)
-			fmt.Fprintf(fo, "%1d %2.0f ", p.MEdy.Mxtime, p.MEdy.Mx)
-			fmt.Fprintf(fo, "%1d %3.1f ", p.MGdy.Hrs, p.MGdy.D)
-			fmt.Fprintf(fo, "%1d %2.0f\n", p.MGdy.Mxtime, p.MGdy.Mx)
+			fmt.Fprintf(fo, "%1d %3.1f ", p.Qdy.at(k).Hrs, p.Qdy.at(k).D)
+			fmt.Fprintf(fo, "%1d %2.0f ", p.Qdy.at(k).Mxtime, p.Qdy.at(k).Mx)
+			fmt.Fprintf(fo, "%1d %3.1f ", p.Edy.at(k).Hrs, p.Edy.at(k).D)
+			fmt.Fprintf(fo, "%1d %2.0f ", p.Edy.at(k).Mxtime, p.Edy.at(k).Mx)
+			fmt.Fprintf(fo, "%1d %3.1f ", p.Gdy.at(k).Hrs, p.Gdy.at(k).D)
+			fmt.Fprintf(fo, "%1d %2.0f\n", p.Gdy.at(k).Mxtime, p.Gdy.at(k).Mx)
 		}
 	}
 }

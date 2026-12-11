@@ -283,62 +283,36 @@ func pipeprint(fo io.Writer, id int, Pipe []*PIPE) {
 
 func pipedyint(Pipe []*PIPE) {
 	for _, pipe := range Pipe {
-		svdyint(&pipe.Tidy)
-		qdyint(&pipe.Qdy)
+		pipe.Tidy.dyint()
+		pipe.Qdy.dyint()
 	}
 }
 
 func pipemonint(Pipe []*PIPE) {
 	for _, pipe := range Pipe {
-		svdyint(&pipe.MTidy)
-		qdyint(&pipe.MQdy)
+		pipe.Tidy.monint()
+		pipe.Qdy.monint()
 	}
 }
 
 func pipeday(Simc *SIMCONTL, Mon int, Day int, ttmm int, Pipe []*PIPE, Nday int, SimDayend int) {
 	for _, pipe := range Pipe {
-		// 日集計
-		svdaysum(int64(ttmm), pipe.Cmp.Elouts[0].Control, pipe.Tin, &pipe.Tidy)
-		qdaysum(Simc, int64(ttmm), pipe.Cmp.Elouts[0].Control, pipe.Q, &pipe.Qdy)
-
-		// 月集計
-		svmonsum(Mon, Day, ttmm, pipe.Cmp.Elouts[0].Control, pipe.Tin, &pipe.MTidy, Nday, SimDayend)
-		qmonsum(Simc, Mon, Day, ttmm, pipe.Cmp.Elouts[0].Control, pipe.Q, &pipe.MQdy, Nday, SimDayend)
+		// 日集計・月集計
+		pipe.Tidy.sum(Mon, Day, ttmm, pipe.Cmp.Elouts[0].Control, pipe.Tin, Nday, SimDayend)
+		pipe.Qdy.sum(Simc, Mon, Day, ttmm, pipe.Cmp.Elouts[0].Control, pipe.Q, Nday, SimDayend)
 	}
 }
 
 func pipedyprt(fo io.Writer, id int, Pipe []*PIPE) {
-	switch id {
-	case 0:
-		if len(Pipe) > 0 {
-			fmt.Fprintf(fo, "%s %d\n", PIPEDUCT_TYPE, len(Pipe))
-		}
-		for _, pipe := range Pipe {
-			fmt.Fprintf(fo, " %s 1 14\n", pipe.Name)
-		}
-
-	case 1:
-		for _, pipe := range Pipe {
-			fmt.Fprintf(fo, "%s_Ht H d %s_T T f ", pipe.Name, pipe.Name)
-			fmt.Fprintf(fo, "%s_ttn h d %s_Tn t f %s_ttm h d %s_Tm t f\n", pipe.Name, pipe.Name, pipe.Name, pipe.Name)
-			fmt.Fprintf(fo, "%s_Hh H d %s_Qh Q f %s_Hc H d %s_Qc Q f\n", pipe.Name, pipe.Name, pipe.Name, pipe.Name)
-			fmt.Fprintf(fo, "%s_th h d %s_qh q f %s_tc h d %s_qc q f\n\n", pipe.Name, pipe.Name, pipe.Name, pipe.Name)
-		}
-
-	default:
-		for _, pipe := range Pipe {
-			fmt.Fprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
-				pipe.Tidy.Hrs, pipe.Tidy.M, pipe.Tidy.Mntime,
-				pipe.Tidy.Mn, pipe.Tidy.Mxtime, pipe.Tidy.Mx)
-			fmt.Fprintf(fo, "%1d %3.1f ", pipe.Qdy.Hhr, pipe.Qdy.H)
-			fmt.Fprintf(fo, "%1d %3.1f ", pipe.Qdy.Chr, pipe.Qdy.C)
-			fmt.Fprintf(fo, "%1d %2.0f ", pipe.Qdy.Hmxtime, pipe.Qdy.Hmx)
-			fmt.Fprintf(fo, "%1d %2.0f\n", pipe.Qdy.Cmxtime, pipe.Qdy.Cmx)
-		}
-	}
+	pipedmprt(fo, id, Pipe, dmDay)
 }
 
 func pipemonprt(fo io.Writer, id int, Pipe []*PIPE) {
+	pipedmprt(fo, id, Pipe, dmMon)
+}
+
+// pipedmprt は pipedyprt（k=dmDay）と pipemonprt（k=dmMon）の共通本体。
+func pipedmprt(fo io.Writer, id int, Pipe []*PIPE, k dmKind) {
 	switch id {
 	case 0:
 		if len(Pipe) > 0 {
@@ -359,12 +333,12 @@ func pipemonprt(fo io.Writer, id int, Pipe []*PIPE) {
 	default:
 		for _, pipe := range Pipe {
 			fmt.Fprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
-				pipe.MTidy.Hrs, pipe.MTidy.M, pipe.MTidy.Mntime,
-				pipe.MTidy.Mn, pipe.MTidy.Mxtime, pipe.MTidy.Mx)
-			fmt.Fprintf(fo, "%1d %3.1f ", pipe.MQdy.Hhr, pipe.MQdy.H)
-			fmt.Fprintf(fo, "%1d %3.1f ", pipe.MQdy.Chr, pipe.MQdy.C)
-			fmt.Fprintf(fo, "%1d %2.0f ", pipe.MQdy.Hmxtime, pipe.MQdy.Hmx)
-			fmt.Fprintf(fo, "%1d %2.0f\n", pipe.MQdy.Cmxtime, pipe.MQdy.Cmx)
+				pipe.Tidy.at(k).Hrs, pipe.Tidy.at(k).M, pipe.Tidy.at(k).Mntime,
+				pipe.Tidy.at(k).Mn, pipe.Tidy.at(k).Mxtime, pipe.Tidy.at(k).Mx)
+			fmt.Fprintf(fo, "%1d %3.1f ", pipe.Qdy.at(k).Hhr, pipe.Qdy.at(k).H)
+			fmt.Fprintf(fo, "%1d %3.1f ", pipe.Qdy.at(k).Chr, pipe.Qdy.at(k).C)
+			fmt.Fprintf(fo, "%1d %2.0f ", pipe.Qdy.at(k).Hmxtime, pipe.Qdy.at(k).Hmx)
+			fmt.Fprintf(fo, "%1d %2.0f\n", pipe.Qdy.at(k).Cmxtime, pipe.Qdy.at(k).Cmx)
 		}
 	}
 }

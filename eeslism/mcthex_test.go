@@ -642,38 +642,38 @@ func createOutputTestTHEX() *THEX {
 	thex.Qot = 8500.0
 
 	// Set up daily aggregation values
-	thex.Teidy = SVDAY{Hrs: 8, M: 24.0, Mn: 20.0, Mx: 28.0, Mntime: 6, Mxtime: 14}
-	thex.Teody = SVDAY{Hrs: 8, M: 17.0, Mn: 14.0, Mx: 20.0, Mntime: 6, Mxtime: 14}
-	thex.Xeidy = SVDAY{Hrs: 8, M: 0.009, Mn: 0.007, Mx: 0.011, Mntime: 6, Mxtime: 14}
-	thex.Xeody = SVDAY{Hrs: 8, M: 0.007, Mn: 0.005, Mx: 0.009, Mntime: 6, Mxtime: 14}
-	thex.Toidy = SVDAY{Hrs: 8, M: 6.0, Mn: 2.0, Mx: 10.0, Mntime: 6, Mxtime: 14}
-	thex.Toody = SVDAY{Hrs: 8, M: 13.0, Mn: 9.0, Mx: 17.0, Mntime: 6, Mxtime: 14}
-	thex.Xoidy = SVDAY{Hrs: 8, M: 0.004, Mn: 0.003, Mx: 0.005, Mntime: 6, Mxtime: 14}
-	thex.Xoody = SVDAY{Hrs: 8, M: 0.006, Mn: 0.005, Mx: 0.007, Mntime: 6, Mxtime: 14}
+	thex.Teidy.Day = SVDAY{Hrs: 8, M: 24.0, Mn: 20.0, Mx: 28.0, Mntime: 6, Mxtime: 14}
+	thex.Teody.Day = SVDAY{Hrs: 8, M: 17.0, Mn: 14.0, Mx: 20.0, Mntime: 6, Mxtime: 14}
+	thex.Xeidy.Day = SVDAY{Hrs: 8, M: 0.009, Mn: 0.007, Mx: 0.011, Mntime: 6, Mxtime: 14}
+	thex.Xeody.Day = SVDAY{Hrs: 8, M: 0.007, Mn: 0.005, Mx: 0.009, Mntime: 6, Mxtime: 14}
+	thex.Toidy.Day = SVDAY{Hrs: 8, M: 6.0, Mn: 2.0, Mx: 10.0, Mntime: 6, Mxtime: 14}
+	thex.Toody.Day = SVDAY{Hrs: 8, M: 13.0, Mn: 9.0, Mx: 17.0, Mntime: 6, Mxtime: 14}
+	thex.Xoidy.Day = SVDAY{Hrs: 8, M: 0.004, Mn: 0.003, Mx: 0.005, Mntime: 6, Mxtime: 14}
+	thex.Xoody.Day = SVDAY{Hrs: 8, M: 0.006, Mn: 0.005, Mx: 0.007, Mntime: 6, Mxtime: 14}
 
-	thex.Qdyes = QDAY{Hhr: 4, H: 28000.0, Chr: 0, C: 0.0, Hmxtime: 14, Hmx: 8000.0, Cmxtime: 0, Cmx: 0.0}
-	thex.Qdyel = QDAY{Hhr: 4, H: 12000.0, Chr: 0, C: 0.0, Hmxtime: 14, Hmx: 4000.0, Cmxtime: 0, Cmx: 0.0}
-	thex.Qdyet = QDAY{Hhr: 4, H: 40000.0, Chr: 0, C: 0.0, Hmxtime: 14, Hmx: 12000.0, Cmxtime: 0, Cmx: 0.0}
-	thex.Qdyos = QDAY{Hhr: 4, H: 24000.0, Chr: 0, C: 0.0, Hmxtime: 14, Hmx: 7000.0, Cmxtime: 0, Cmx: 0.0}
-	thex.Qdyol = QDAY{Hhr: 4, H: 10000.0, Chr: 0, C: 0.0, Hmxtime: 14, Hmx: 3000.0, Cmxtime: 0, Cmx: 0.0}
-	thex.Qdyot = QDAY{Hhr: 4, H: 34000.0, Chr: 0, C: 0.0, Hmxtime: 14, Hmx: 10000.0, Cmxtime: 0, Cmx: 0.0}
+	thex.Qdyes.Day = QDAY{Hhr: 4, H: 28000.0, Chr: 0, C: 0.0, Hmxtime: 14, Hmx: 8000.0, Cmxtime: 0, Cmx: 0.0}
+	thex.Qdyel.Day = QDAY{Hhr: 4, H: 12000.0, Chr: 0, C: 0.0, Hmxtime: 14, Hmx: 4000.0, Cmxtime: 0, Cmx: 0.0}
+	thex.Qdyet.Day = QDAY{Hhr: 4, H: 40000.0, Chr: 0, C: 0.0, Hmxtime: 14, Hmx: 12000.0, Cmxtime: 0, Cmx: 0.0}
+	thex.Qdyos.Day = QDAY{Hhr: 4, H: 24000.0, Chr: 0, C: 0.0, Hmxtime: 14, Hmx: 7000.0, Cmxtime: 0, Cmx: 0.0}
+	thex.Qdyol.Day = QDAY{Hhr: 4, H: 10000.0, Chr: 0, C: 0.0, Hmxtime: 14, Hmx: 3000.0, Cmxtime: 0, Cmx: 0.0}
+	thex.Qdyot.Day = QDAY{Hhr: 4, H: 34000.0, Chr: 0, C: 0.0, Hmxtime: 14, Hmx: 10000.0, Cmxtime: 0, Cmx: 0.0}
 
 	// Set up monthly aggregation values
-	thex.MTeidy = SVDAY{Hrs: 200, M: 24.5, Mn: 18.0, Mx: 30.0, Mntime: 1, Mxtime: 15}
-	thex.MTeody = SVDAY{Hrs: 200, M: 17.5, Mn: 12.0, Mx: 22.0, Mntime: 1, Mxtime: 15}
-	thex.MXeidy = SVDAY{Hrs: 200, M: 0.0095, Mn: 0.006, Mx: 0.012, Mntime: 1, Mxtime: 15}
-	thex.MXeody = SVDAY{Hrs: 200, M: 0.0075, Mn: 0.004, Mx: 0.010, Mntime: 1, Mxtime: 15}
-	thex.MToidy = SVDAY{Hrs: 200, M: 8.0, Mn: 0.0, Mx: 15.0, Mntime: 1, Mxtime: 15}
-	thex.MToody = SVDAY{Hrs: 200, M: 15.0, Mn: 7.0, Mx: 22.0, Mntime: 1, Mxtime: 15}
-	thex.MXoidy = SVDAY{Hrs: 200, M: 0.005, Mn: 0.002, Mx: 0.008, Mntime: 1, Mxtime: 15}
-	thex.MXoody = SVDAY{Hrs: 200, M: 0.007, Mn: 0.004, Mx: 0.010, Mntime: 1, Mxtime: 15}
+	thex.Teidy.Mon = SVDAY{Hrs: 200, M: 24.5, Mn: 18.0, Mx: 30.0, Mntime: 1, Mxtime: 15}
+	thex.Teody.Mon = SVDAY{Hrs: 200, M: 17.5, Mn: 12.0, Mx: 22.0, Mntime: 1, Mxtime: 15}
+	thex.Xeidy.Mon = SVDAY{Hrs: 200, M: 0.0095, Mn: 0.006, Mx: 0.012, Mntime: 1, Mxtime: 15}
+	thex.Xeody.Mon = SVDAY{Hrs: 200, M: 0.0075, Mn: 0.004, Mx: 0.010, Mntime: 1, Mxtime: 15}
+	thex.Toidy.Mon = SVDAY{Hrs: 200, M: 8.0, Mn: 0.0, Mx: 15.0, Mntime: 1, Mxtime: 15}
+	thex.Toody.Mon = SVDAY{Hrs: 200, M: 15.0, Mn: 7.0, Mx: 22.0, Mntime: 1, Mxtime: 15}
+	thex.Xoidy.Mon = SVDAY{Hrs: 200, M: 0.005, Mn: 0.002, Mx: 0.008, Mntime: 1, Mxtime: 15}
+	thex.Xoody.Mon = SVDAY{Hrs: 200, M: 0.007, Mn: 0.004, Mx: 0.010, Mntime: 1, Mxtime: 15}
 
-	thex.MQdyes = QDAY{Hhr: 100, H: 700000.0, Chr: 0, C: 0.0, Hmxtime: 15, Hmx: 9000.0, Cmxtime: 0, Cmx: 0.0}
-	thex.MQdyel = QDAY{Hhr: 100, H: 300000.0, Chr: 0, C: 0.0, Hmxtime: 15, Hmx: 5000.0, Cmxtime: 0, Cmx: 0.0}
-	thex.MQdyet = QDAY{Hhr: 100, H: 1000000.0, Chr: 0, C: 0.0, Hmxtime: 15, Hmx: 14000.0, Cmxtime: 0, Cmx: 0.0}
-	thex.MQdyos = QDAY{Hhr: 100, H: 600000.0, Chr: 0, C: 0.0, Hmxtime: 15, Hmx: 8000.0, Cmxtime: 0, Cmx: 0.0}
-	thex.MQdyol = QDAY{Hhr: 100, H: 250000.0, Chr: 0, C: 0.0, Hmxtime: 15, Hmx: 4000.0, Cmxtime: 0, Cmx: 0.0}
-	thex.MQdyot = QDAY{Hhr: 100, H: 850000.0, Chr: 0, C: 0.0, Hmxtime: 15, Hmx: 12000.0, Cmxtime: 0, Cmx: 0.0}
+	thex.Qdyes.Mon = QDAY{Hhr: 100, H: 700000.0, Chr: 0, C: 0.0, Hmxtime: 15, Hmx: 9000.0, Cmxtime: 0, Cmx: 0.0}
+	thex.Qdyel.Mon = QDAY{Hhr: 100, H: 300000.0, Chr: 0, C: 0.0, Hmxtime: 15, Hmx: 5000.0, Cmxtime: 0, Cmx: 0.0}
+	thex.Qdyet.Mon = QDAY{Hhr: 100, H: 1000000.0, Chr: 0, C: 0.0, Hmxtime: 15, Hmx: 14000.0, Cmxtime: 0, Cmx: 0.0}
+	thex.Qdyos.Mon = QDAY{Hhr: 100, H: 600000.0, Chr: 0, C: 0.0, Hmxtime: 15, Hmx: 8000.0, Cmxtime: 0, Cmx: 0.0}
+	thex.Qdyol.Mon = QDAY{Hhr: 100, H: 250000.0, Chr: 0, C: 0.0, Hmxtime: 15, Hmx: 4000.0, Cmxtime: 0, Cmx: 0.0}
+	thex.Qdyot.Mon = QDAY{Hhr: 100, H: 850000.0, Chr: 0, C: 0.0, Hmxtime: 15, Hmx: 12000.0, Cmxtime: 0, Cmx: 0.0}
 
 	return thex
 }
@@ -889,17 +889,17 @@ func TestThexdyint(t *testing.T) {
 		thexs := []*THEX{thex}
 
 		// Verify values are set before initialization
-		if thex.Teidy.Hrs == 0 {
+		if thex.Teidy.Day.Hrs == 0 {
 			t.Error("Test data not properly set up")
 		}
 
 		Thexdyint(thexs)
 
 		// After initialization, values should be reset
-		if thex.Teidy.Hrs != 0 {
+		if thex.Teidy.Day.Hrs != 0 {
 			t.Error("Teidy.Hrs should be reset to 0")
 		}
-		if thex.Qdyes.Hhr != 0 {
+		if thex.Qdyes.Day.Hhr != 0 {
 			t.Error("Qdyes.Hhr should be reset to 0")
 		}
 	})
@@ -919,7 +919,7 @@ func TestThexdyint(t *testing.T) {
 		Thexdyint(thexs)
 
 		for i, thex := range thexs {
-			if thex.Teidy.Hrs != 0 {
+			if thex.Teidy.Day.Hrs != 0 {
 				t.Errorf("THEX[%d] Teidy.Hrs should be reset to 0", i)
 			}
 		}
@@ -933,17 +933,17 @@ func TestThexmonint(t *testing.T) {
 		thexs := []*THEX{thex}
 
 		// Verify values are set before initialization
-		if thex.MTeidy.Hrs == 0 {
+		if thex.Teidy.Mon.Hrs == 0 {
 			t.Error("Test data not properly set up")
 		}
 
 		Thexmonint(thexs)
 
 		// After initialization, values should be reset
-		if thex.MTeidy.Hrs != 0 {
+		if thex.Teidy.Mon.Hrs != 0 {
 			t.Error("MTeidy.Hrs should be reset to 0")
 		}
-		if thex.MQdyes.Hhr != 0 {
+		if thex.Qdyes.Mon.Hhr != 0 {
 			t.Error("MQdyes.Hhr should be reset to 0")
 		}
 	})
@@ -963,7 +963,7 @@ func TestThexmonint(t *testing.T) {
 		Thexmonint(thexs)
 
 		for i, thex := range thexs {
-			if thex.MTeidy.Hrs != 0 {
+			if thex.Teidy.Mon.Hrs != 0 {
 				t.Errorf("THEX[%d] MTeidy.Hrs should be reset to 0", i)
 			}
 		}
@@ -1077,25 +1077,25 @@ func TestThexday(t *testing.T) {
 		}
 
 		// After 4 time steps, verify aggregation
-		if thex.Teidy.Hrs != 4 {
-			t.Errorf("Teidy.Hrs = %d, want 4", thex.Teidy.Hrs)
+		if thex.Teidy.Day.Hrs != 4 {
+			t.Errorf("Teidy.Hrs = %d, want 4", thex.Teidy.Day.Hrs)
 		}
-		if thex.Toidy.Hrs != 4 {
-			t.Errorf("Toidy.Hrs = %d, want 4", thex.Toidy.Hrs)
+		if thex.Toidy.Day.Hrs != 4 {
+			t.Errorf("Toidy.Hrs = %d, want 4", thex.Toidy.Day.Hrs)
 		}
-		if thex.Xeidy.Hrs != 4 {
-			t.Errorf("Xeidy.Hrs = %d, want 4", thex.Xeidy.Hrs)
+		if thex.Xeidy.Day.Hrs != 4 {
+			t.Errorf("Xeidy.Hrs = %d, want 4", thex.Xeidy.Day.Hrs)
 		}
-		if thex.Xoidy.Hrs != 4 {
-			t.Errorf("Xoidy.Hrs = %d, want 4", thex.Xoidy.Hrs)
+		if thex.Xoidy.Day.Hrs != 4 {
+			t.Errorf("Xoidy.Hrs = %d, want 4", thex.Xoidy.Day.Hrs)
 		}
 
 		// Check heat quantity aggregation
-		if thex.Qdyes.Hhr != 4 {
-			t.Errorf("Qdyes.Hhr = %d, want 4", thex.Qdyes.Hhr)
+		if thex.Qdyes.Day.Hhr != 4 {
+			t.Errorf("Qdyes.Hhr = %d, want 4", thex.Qdyes.Day.Hhr)
 		}
-		if thex.Qdyos.Hhr != 4 {
-			t.Errorf("Qdyos.Hhr = %d, want 4", thex.Qdyos.Hhr)
+		if thex.Qdyos.Day.Hhr != 4 {
+			t.Errorf("Qdyos.Hhr = %d, want 4", thex.Qdyos.Day.Hhr)
 		}
 	})
 
@@ -1111,8 +1111,8 @@ func TestThexday(t *testing.T) {
 		Thexday(Simc, 7, 15, 1200, thexs, 31, 365)
 
 		// OFF control should not aggregate
-		if thex.Teidy.Hrs != 0 {
-			t.Errorf("Teidy.Hrs should be 0 when OFF, got %d", thex.Teidy.Hrs)
+		if thex.Teidy.Day.Hrs != 0 {
+			t.Errorf("Teidy.Hrs should be 0 when OFF, got %d", thex.Teidy.Day.Hrs)
 		}
 	})
 
@@ -1132,8 +1132,8 @@ func TestThexday(t *testing.T) {
 		Thexday(Simc, 7, 31, 2400, thexs, 31, 365)
 
 		// Daily values should be aggregated
-		if thex.Teidy.Hrs != 1 {
-			t.Errorf("Teidy.Hrs = %d, want 1", thex.Teidy.Hrs)
+		if thex.Teidy.Day.Hrs != 1 {
+			t.Errorf("Teidy.Hrs = %d, want 1", thex.Teidy.Day.Hrs)
 		}
 	})
 
@@ -1157,8 +1157,8 @@ func TestThexday(t *testing.T) {
 
 		// Verify each thex has independent aggregation
 		for i, thex := range thexs {
-			if thex.Teidy.Hrs != 1 {
-				t.Errorf("THEX[%d] Teidy.Hrs = %d, want 1", i, thex.Teidy.Hrs)
+			if thex.Teidy.Day.Hrs != 1 {
+				t.Errorf("THEX[%d] Teidy.Hrs = %d, want 1", i, thex.Teidy.Day.Hrs)
 			}
 		}
 	})
@@ -1188,49 +1188,49 @@ func TestThexday(t *testing.T) {
 		Thexday(Simc, 7, 15, 1200, thexs, 31, 365)
 
 		// Verify all temperature fields aggregated
-		if thex.Teidy.Hrs != 1 {
-			t.Errorf("Teidy.Hrs = %d, want 1", thex.Teidy.Hrs)
+		if thex.Teidy.Day.Hrs != 1 {
+			t.Errorf("Teidy.Hrs = %d, want 1", thex.Teidy.Day.Hrs)
 		}
-		if thex.Teody.Hrs != 1 {
-			t.Errorf("Teody.Hrs = %d, want 1", thex.Teody.Hrs)
+		if thex.Teody.Day.Hrs != 1 {
+			t.Errorf("Teody.Hrs = %d, want 1", thex.Teody.Day.Hrs)
 		}
-		if thex.Toidy.Hrs != 1 {
-			t.Errorf("Toidy.Hrs = %d, want 1", thex.Toidy.Hrs)
+		if thex.Toidy.Day.Hrs != 1 {
+			t.Errorf("Toidy.Hrs = %d, want 1", thex.Toidy.Day.Hrs)
 		}
-		if thex.Toody.Hrs != 1 {
-			t.Errorf("Toody.Hrs = %d, want 1", thex.Toody.Hrs)
+		if thex.Toody.Day.Hrs != 1 {
+			t.Errorf("Toody.Hrs = %d, want 1", thex.Toody.Day.Hrs)
 		}
-		if thex.Xeidy.Hrs != 1 {
-			t.Errorf("Xeidy.Hrs = %d, want 1", thex.Xeidy.Hrs)
+		if thex.Xeidy.Day.Hrs != 1 {
+			t.Errorf("Xeidy.Hrs = %d, want 1", thex.Xeidy.Day.Hrs)
 		}
-		if thex.Xeody.Hrs != 1 {
-			t.Errorf("Xeody.Hrs = %d, want 1", thex.Xeody.Hrs)
+		if thex.Xeody.Day.Hrs != 1 {
+			t.Errorf("Xeody.Hrs = %d, want 1", thex.Xeody.Day.Hrs)
 		}
-		if thex.Xoidy.Hrs != 1 {
-			t.Errorf("Xoidy.Hrs = %d, want 1", thex.Xoidy.Hrs)
+		if thex.Xoidy.Day.Hrs != 1 {
+			t.Errorf("Xoidy.Hrs = %d, want 1", thex.Xoidy.Day.Hrs)
 		}
-		if thex.Xoody.Hrs != 1 {
-			t.Errorf("Xoody.Hrs = %d, want 1", thex.Xoody.Hrs)
+		if thex.Xoody.Day.Hrs != 1 {
+			t.Errorf("Xoody.Hrs = %d, want 1", thex.Xoody.Day.Hrs)
 		}
 
 		// Verify all heat quantity fields aggregated
-		if thex.Qdyes.Hhr != 1 {
-			t.Errorf("Qdyes.Hhr = %d, want 1", thex.Qdyes.Hhr)
+		if thex.Qdyes.Day.Hhr != 1 {
+			t.Errorf("Qdyes.Hhr = %d, want 1", thex.Qdyes.Day.Hhr)
 		}
-		if thex.Qdyel.Hhr != 1 {
-			t.Errorf("Qdyel.Hhr = %d, want 1", thex.Qdyel.Hhr)
+		if thex.Qdyel.Day.Hhr != 1 {
+			t.Errorf("Qdyel.Hhr = %d, want 1", thex.Qdyel.Day.Hhr)
 		}
-		if thex.Qdyet.Hhr != 1 {
-			t.Errorf("Qdyet.Hhr = %d, want 1", thex.Qdyet.Hhr)
+		if thex.Qdyet.Day.Hhr != 1 {
+			t.Errorf("Qdyet.Hhr = %d, want 1", thex.Qdyet.Day.Hhr)
 		}
-		if thex.Qdyos.Hhr != 1 {
-			t.Errorf("Qdyos.Hhr = %d, want 1", thex.Qdyos.Hhr)
+		if thex.Qdyos.Day.Hhr != 1 {
+			t.Errorf("Qdyos.Hhr = %d, want 1", thex.Qdyos.Day.Hhr)
 		}
-		if thex.Qdyol.Hhr != 1 {
-			t.Errorf("Qdyol.Hhr = %d, want 1", thex.Qdyol.Hhr)
+		if thex.Qdyol.Day.Hhr != 1 {
+			t.Errorf("Qdyol.Hhr = %d, want 1", thex.Qdyol.Day.Hhr)
 		}
-		if thex.Qdyot.Hhr != 1 {
-			t.Errorf("Qdyot.Hhr = %d, want 1", thex.Qdyot.Hhr)
+		if thex.Qdyot.Day.Hhr != 1 {
+			t.Errorf("Qdyot.Hhr = %d, want 1", thex.Qdyot.Day.Hhr)
 		}
 	})
 }

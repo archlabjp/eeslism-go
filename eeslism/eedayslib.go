@@ -504,3 +504,78 @@ func maxmark(maxval *float64, timemax *int64, v float64, time int64) {
 		*maxval = v
 	}
 }
+
+// ---- 日集計・月集計の組（daysum.go の SVDAYDM/QDAYDM/EDAYDM/EDAYMT）のメソッド ----
+// いずれも C版対応の関数を呼ぶだけの薄いラッパ。
+
+// dyint は日集計を初期化する（svdyint）。
+func (s *SVDAYDM) dyint() { svdyint(&s.Day) }
+
+// monint は月集計を初期化する（svdyint）。
+func (s *SVDAYDM) monint() { svdyint(&s.Mon) }
+
+// sum は日集計（svdaysum）と月集計（svmonsum）を行う。
+func (s *SVDAYDM) sum(Mon, Day, ttmm int, control ControlSWType, v float64, Nday, SimDayend int) {
+	svdaysum(int64(ttmm), control, v, &s.Day)
+	svmonsum(Mon, Day, ttmm, control, v, &s.Mon, Nday, SimDayend)
+}
+
+// dyint は日集計を初期化する（qdyint）。
+func (q *QDAYDM) dyint() { qdyint(&q.Day) }
+
+// monint は月集計を初期化する（qdyint）。
+func (q *QDAYDM) monint() { qdyint(&q.Mon) }
+
+// sum は日集計（qdaysum）と月集計（qmonsum）を行う。
+func (q *QDAYDM) sum(Simc *SIMCONTL, Mon, Day, ttmm int, control ControlSWType, Q float64, Nday, SimDayend int) {
+	qdaysum(Simc, int64(ttmm), control, Q, &q.Day)
+	qmonsum(Simc, Mon, Day, ttmm, control, Q, &q.Mon, Nday, SimDayend)
+}
+
+// sumNotOpe は運転状態によらない日集計（qdaysumNotOpe）と月集計（qmonsumNotOpe）を行う。
+func (q *QDAYDM) sumNotOpe(Simc *SIMCONTL, Mon, Day, ttmm int, Q float64, Nday, SimDayend int) {
+	qdaysumNotOpe(Simc, int64(ttmm), Q, &q.Day)
+	qmonsumNotOpe(Simc, Mon, Day, ttmm, Q, &q.Mon, Nday, SimDayend)
+}
+
+// dyint は日集計を初期化する（edyint）。
+func (e *EDAYDM) dyint() { edyint(&e.Day) }
+
+// monint は月集計を初期化する（edyint）。
+func (e *EDAYDM) monint() { edyint(&e.Mon) }
+
+// sum は日集計（edaysum）と月集計（emonsum）を行う。
+func (e *EDAYDM) sum(Simc *SIMCONTL, Mon, Day, ttmm int, control ControlSWType, E float64, Nday, SimDayend int) {
+	edaysum(Simc, ttmm, control, E, &e.Day)
+	emonsum(Simc, Mon, Day, ttmm, control, E, &e.Mon, Nday, SimDayend)
+}
+
+// sum は月・時刻別集計（emtsum）を行う。添字は C版と同じく
+// Mo = Mon-1, tt = ConvertHour(ttmm)。
+func (m *EDAYMT) sum(Mon, Day, ttmm int, control ControlSWType, E float64) {
+	emtsum(Mon, Day, ttmm, control, E, &m[Mon-1][ConvertHour(ttmm)])
+}
+
+// at は k に応じて日集計または月集計を返す。
+func (s *SVDAYDM) at(k dmKind) *SVDAY {
+	if k == dmMon {
+		return &s.Mon
+	}
+	return &s.Day
+}
+
+// at は k に応じて日集計または月集計を返す。
+func (q *QDAYDM) at(k dmKind) *QDAY {
+	if k == dmMon {
+		return &q.Mon
+	}
+	return &q.Day
+}
+
+// at は k に応じて日集計または月集計を返す。
+func (e *EDAYDM) at(k dmKind) *EDAY {
+	if k == dmMon {
+		return &e.Mon
+	}
+	return &e.Day
+}

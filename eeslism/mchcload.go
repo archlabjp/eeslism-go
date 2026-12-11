@@ -879,124 +879,59 @@ func hcldprint(fo io.Writer, id int, _Hcload []*HCLOAD) {
 
 func hclddyint(_Hcload []*HCLOAD) {
 	for _, Hcload := range _Hcload {
-		svdyint(&Hcload.Taidy)
-		svdyint(&Hcload.xaidy)
+		Hcload.Taidy.dyint()
+		Hcload.xaidy.dyint()
 
-		qdyint(&Hcload.Qdys)
-		qdyint(&Hcload.Qdyl)
-		qdyint(&Hcload.Qdyt)
-		qdyint(&Hcload.Qdyfusoku)
-		qdyint(&Hcload.Edy)
+		Hcload.Qdys.dyint()
+		Hcload.Qdyl.dyint()
+		Hcload.Qdyt.dyint()
+		Hcload.Qdyfusoku.dyint()
+		Hcload.Edy.dyint()
 	}
 }
 
 func hcldmonint(_Hcload []*HCLOAD) {
 	for _, Hcload := range _Hcload {
-		svdyint(&Hcload.mTaidy)
-		svdyint(&Hcload.mxaidy)
+		Hcload.Taidy.monint()
+		Hcload.xaidy.monint()
 
-		qdyint(&Hcload.mQdys)
-		qdyint(&Hcload.mQdyl)
-		qdyint(&Hcload.mQdyt)
-		qdyint(&Hcload.mQdyfusoku)
-		qdyint(&Hcload.mEdy)
+		Hcload.Qdys.monint()
+		Hcload.Qdyl.monint()
+		Hcload.Qdyt.monint()
+		Hcload.Qdyfusoku.monint()
+		Hcload.Edy.monint()
 	}
 }
 
 func hcldday(Simc *SIMCONTL, Mon, Day, ttmm, Nday, SimDayend int, _Hcload []*HCLOAD) {
-	Mo := Mon - 1
-	tt := ConvertHour(ttmm)
-
 	for _, Hcload := range _Hcload {
 
-		// 日集計
-		svdaysum(int64(ttmm), Hcload.Cmp.Control, Hcload.Tain, &Hcload.Taidy)
-		svdaysum(int64(ttmm), Hcload.Cmp.Control, Hcload.Xain, &Hcload.xaidy)
+		// 日集計・月集計
+		Hcload.Taidy.sum(Mon, Day, ttmm, Hcload.Cmp.Control, Hcload.Tain, Nday, SimDayend)
+		Hcload.xaidy.sum(Mon, Day, ttmm, Hcload.Cmp.Control, Hcload.Xain, Nday, SimDayend)
 
-		qdaysum(Simc, int64(ttmm), Hcload.Cmp.Control, Hcload.Qs, &Hcload.Qdys)
-		qdaysum(Simc, int64(ttmm), Hcload.Cmp.Control, Hcload.Ql, &Hcload.Qdyl)
-		qdaysum(Simc, int64(ttmm), Hcload.Cmp.Control, Hcload.Qt, &Hcload.Qdyt)
+		Hcload.Qdys.sum(Simc, Mon, Day, ttmm, Hcload.Cmp.Control, Hcload.Qs, Nday, SimDayend)
+		Hcload.Qdyl.sum(Simc, Mon, Day, ttmm, Hcload.Cmp.Control, Hcload.Ql, Nday, SimDayend)
+		Hcload.Qdyt.sum(Simc, Mon, Day, ttmm, Hcload.Cmp.Control, Hcload.Qt, Nday, SimDayend)
 
-		qdaysum(Simc, int64(ttmm), Hcload.Cmp.Control, Hcload.Qfusoku, &Hcload.Qdyfusoku)
-		qdaysum(Simc, int64(ttmm), Hcload.Cmp.Control, Hcload.Ele, &Hcload.Edy)
-
-		// 月集計
-		svmonsum(Mon, Day, ttmm, Hcload.Cmp.Control, Hcload.Tain, &Hcload.mTaidy, Nday, SimDayend)
-		svmonsum(Mon, Day, ttmm, Hcload.Cmp.Control, Hcload.Xain, &Hcload.mxaidy, Nday, SimDayend)
-
-		qmonsum(Simc, Mon, Day, ttmm, Hcload.Cmp.Control, Hcload.Qs, &Hcload.mQdys, Nday, SimDayend)
-		qmonsum(Simc, Mon, Day, ttmm, Hcload.Cmp.Control, Hcload.Ql, &Hcload.mQdyl, Nday, SimDayend)
-		qmonsum(Simc, Mon, Day, ttmm, Hcload.Cmp.Control, Hcload.Qt, &Hcload.mQdyt, Nday, SimDayend)
-
-		qmonsum(Simc, Mon, Day, ttmm, Hcload.Cmp.Control, Hcload.Qfusoku, &Hcload.mQdyfusoku, Nday, SimDayend)
-		qmonsum(Simc, Mon, Day, ttmm, Hcload.Cmp.Control, Hcload.Ele, &Hcload.mEdy, Nday, SimDayend)
+		Hcload.Qdyfusoku.sum(Simc, Mon, Day, ttmm, Hcload.Cmp.Control, Hcload.Qfusoku, Nday, SimDayend)
+		Hcload.Edy.sum(Simc, Mon, Day, ttmm, Hcload.Cmp.Control, Hcload.Ele, Nday, SimDayend)
 
 		// 月・時刻のクロス集計
-		emtsum(Mon, Day, ttmm, Hcload.Cmp.Control, Hcload.Ele, &Hcload.mtEdy[Mo][tt])
+		Hcload.mtEdy.sum(Mon, Day, ttmm, Hcload.Cmp.Control, Hcload.Ele)
 	}
 }
 
 func hclddyprt(fo io.Writer, id int, _Hcload []*HCLOAD) {
-	switch id {
-	case 0:
-		if len(_Hcload) > 0 {
-			fmt.Fprintf(fo, "%s %d\n", HCLOAD_TYPE, len(_Hcload))
-		}
-		for _, Hcload := range _Hcload {
-			fmt.Fprintf(fo, "%s 4 36 14 14 8\n", Hcload.Name)
-		}
-
-	case 1:
-		for _, Hcload := range _Hcload {
-			fmt.Fprintf(fo, "%s_Ht H d %s_T T f ", Hcload.Name, Hcload.Name)
-			fmt.Fprintf(fo, "%s_ttn h d %s_Tn t f %s_ttm h d %s_Tm t f\n",
-				Hcload.Name, Hcload.Name, Hcload.Name, Hcload.Name)
-			fmt.Fprintf(fo, "%s_Hsh H d %s_Qsh Q f %s_Hsc H d %s_Qsc Q f\n",
-				Hcload.Name, Hcload.Name, Hcload.Name, Hcload.Name)
-			fmt.Fprintf(fo, "%s_tsh h d %s_qsh q f %s_tsc h d %s_qsc q f\n",
-				Hcload.Name, Hcload.Name, Hcload.Name, Hcload.Name)
-			fmt.Fprintf(fo, "%s_Hx H d %s_x X f ", Hcload.Name, Hcload.Name)
-			fmt.Fprintf(fo, "%s_txn h d %s_xn x f %s_txm h d %s_xm c f\n",
-				Hcload.Name, Hcload.Name, Hcload.Name, Hcload.Name)
-			fmt.Fprintf(fo, "%s_Hlh H d %s_Qlh Q f %s_Hlc H d %s_Qlc Q f\n",
-				Hcload.Name, Hcload.Name, Hcload.Name, Hcload.Name)
-			fmt.Fprintf(fo, "%s_tlh h d %s_qlh q f %s_tlc h d %s_qlc q f\n",
-				Hcload.Name, Hcload.Name, Hcload.Name, Hcload.Name)
-			fmt.Fprintf(fo, "%s_Hth H d %s_Qth Q f %s_Htc H d %s_Qtc Q f\n",
-				Hcload.Name, Hcload.Name, Hcload.Name, Hcload.Name)
-			fmt.Fprintf(fo, "%s_tth h d %s_qth q f %s_ttc h d %s_qtc q f\n\n",
-				Hcload.Name, Hcload.Name, Hcload.Name, Hcload.Name)
-		}
-
-	default:
-		for _, Hcload := range _Hcload {
-			fmt.Fprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
-				Hcload.Taidy.Hrs, Hcload.Taidy.M,
-				Hcload.Taidy.Mntime, Hcload.Taidy.Mn,
-				Hcload.Taidy.Mxtime, Hcload.Taidy.Mx)
-			fmt.Fprintf(fo, "%1d %3.1f ", Hcload.Qdys.Hhr, Hcload.Qdys.H)
-			fmt.Fprintf(fo, "%1d %3.1f ", Hcload.Qdys.Chr, Hcload.Qdys.C)
-			fmt.Fprintf(fo, "%1d %2.0f ", Hcload.Qdys.Hmxtime, Hcload.Qdys.Hmx)
-			fmt.Fprintf(fo, "%1d %2.0f ", Hcload.Qdys.Cmxtime, Hcload.Qdys.Cmx)
-
-			fmt.Fprintf(fo, "%1d %5.4f %1d %5.4f %1d %5.4f ",
-				Hcload.xaidy.Hrs, Hcload.xaidy.M,
-				Hcload.xaidy.Mntime, Hcload.xaidy.Mn,
-				Hcload.xaidy.Mxtime, Hcload.xaidy.Mx)
-			fmt.Fprintf(fo, "%1d %3.1f ", Hcload.Qdyl.Hhr, Hcload.Qdyl.H)
-			fmt.Fprintf(fo, "%1d %3.1f ", Hcload.Qdyl.Chr, Hcload.Qdyl.C)
-			fmt.Fprintf(fo, "%1d %2.0f ", Hcload.Qdyl.Hmxtime, Hcload.Qdyl.Hmx)
-			fmt.Fprintf(fo, "%1d %2.0f ", Hcload.Qdyl.Cmxtime, Hcload.Qdyl.Cmx)
-
-			fmt.Fprintf(fo, "%1d %3.1f ", Hcload.Qdyt.Hhr, Hcload.Qdyt.H)
-			fmt.Fprintf(fo, "%1d %3.1f ", Hcload.Qdyt.Chr, Hcload.Qdyt.C)
-			fmt.Fprintf(fo, "%1d %2.0f ", Hcload.Qdyt.Hmxtime, Hcload.Qdyt.Hmx)
-			fmt.Fprintf(fo, "%1d %2.0f\n", Hcload.Qdyt.Cmxtime, Hcload.Qdyt.Cmx)
-		}
-	}
+	hclddmprt(fo, id, _Hcload, dmDay)
 }
 
 func hcldmonprt(fo io.Writer, id int, _Hcload []*HCLOAD) {
+	hclddmprt(fo, id, _Hcload, dmMon)
+}
+
+// hclddmprt は hclddyprt（k=dmDay）と hcldmonprt（k=dmMon）の共通本体。
+func hclddmprt(fo io.Writer, id int, _Hcload []*HCLOAD, k dmKind) {
 	switch id {
 	case 0:
 		if len(_Hcload) > 0 {
@@ -1031,27 +966,27 @@ func hcldmonprt(fo io.Writer, id int, _Hcload []*HCLOAD) {
 	default:
 		for _, Hcload := range _Hcload {
 			fmt.Fprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
-				Hcload.mTaidy.Hrs, Hcload.mTaidy.M,
-				Hcload.mTaidy.Mntime, Hcload.mTaidy.Mn,
-				Hcload.mTaidy.Mxtime, Hcload.mTaidy.Mx)
-			fmt.Fprintf(fo, "%1d %3.1f ", Hcload.mQdys.Hhr, Hcload.mQdys.H)
-			fmt.Fprintf(fo, "%1d %3.1f ", Hcload.mQdys.Chr, Hcload.mQdys.C)
-			fmt.Fprintf(fo, "%1d %2.0f ", Hcload.mQdys.Hmxtime, Hcload.mQdys.Hmx)
-			fmt.Fprintf(fo, "%1d %2.0f ", Hcload.mQdys.Cmxtime, Hcload.mQdys.Cmx)
+				Hcload.Taidy.at(k).Hrs, Hcload.Taidy.at(k).M,
+				Hcload.Taidy.at(k).Mntime, Hcload.Taidy.at(k).Mn,
+				Hcload.Taidy.at(k).Mxtime, Hcload.Taidy.at(k).Mx)
+			fmt.Fprintf(fo, "%1d %3.1f ", Hcload.Qdys.at(k).Hhr, Hcload.Qdys.at(k).H)
+			fmt.Fprintf(fo, "%1d %3.1f ", Hcload.Qdys.at(k).Chr, Hcload.Qdys.at(k).C)
+			fmt.Fprintf(fo, "%1d %2.0f ", Hcload.Qdys.at(k).Hmxtime, Hcload.Qdys.at(k).Hmx)
+			fmt.Fprintf(fo, "%1d %2.0f ", Hcload.Qdys.at(k).Cmxtime, Hcload.Qdys.at(k).Cmx)
 
 			fmt.Fprintf(fo, "%1d %5.4f %1d %5.4f %1d %5.4f ",
-				Hcload.mxaidy.Hrs, Hcload.mxaidy.M,
-				Hcload.mxaidy.Mntime, Hcload.mxaidy.Mn,
-				Hcload.mxaidy.Mxtime, Hcload.mxaidy.Mx)
-			fmt.Fprintf(fo, "%1d %3.1f ", Hcload.mQdyl.Hhr, Hcload.mQdyl.H)
-			fmt.Fprintf(fo, "%1d %3.1f ", Hcload.mQdyl.Chr, Hcload.mQdyl.C)
-			fmt.Fprintf(fo, "%1d %2.0f ", Hcload.mQdyl.Hmxtime, Hcload.mQdyl.Hmx)
-			fmt.Fprintf(fo, "%1d %2.0f ", Hcload.mQdyl.Cmxtime, Hcload.mQdyl.Cmx)
+				Hcload.xaidy.at(k).Hrs, Hcload.xaidy.at(k).M,
+				Hcload.xaidy.at(k).Mntime, Hcload.xaidy.at(k).Mn,
+				Hcload.xaidy.at(k).Mxtime, Hcload.xaidy.at(k).Mx)
+			fmt.Fprintf(fo, "%1d %3.1f ", Hcload.Qdyl.at(k).Hhr, Hcload.Qdyl.at(k).H)
+			fmt.Fprintf(fo, "%1d %3.1f ", Hcload.Qdyl.at(k).Chr, Hcload.Qdyl.at(k).C)
+			fmt.Fprintf(fo, "%1d %2.0f ", Hcload.Qdyl.at(k).Hmxtime, Hcload.Qdyl.at(k).Hmx)
+			fmt.Fprintf(fo, "%1d %2.0f ", Hcload.Qdyl.at(k).Cmxtime, Hcload.Qdyl.at(k).Cmx)
 
-			fmt.Fprintf(fo, "%1d %3.1f ", Hcload.mQdyt.Hhr, Hcload.mQdyt.H)
-			fmt.Fprintf(fo, "%1d %3.1f ", Hcload.mQdyt.Chr, Hcload.mQdyt.C)
-			fmt.Fprintf(fo, "%1d %2.0f ", Hcload.mQdyt.Hmxtime, Hcload.mQdyt.Hmx)
-			fmt.Fprintf(fo, "%1d %2.0f\n", Hcload.mQdyt.Cmxtime, Hcload.mQdyt.Cmx)
+			fmt.Fprintf(fo, "%1d %3.1f ", Hcload.Qdyt.at(k).Hhr, Hcload.Qdyt.at(k).H)
+			fmt.Fprintf(fo, "%1d %3.1f ", Hcload.Qdyt.at(k).Chr, Hcload.Qdyt.at(k).C)
+			fmt.Fprintf(fo, "%1d %2.0f ", Hcload.Qdyt.at(k).Hmxtime, Hcload.Qdyt.at(k).Hmx)
+			fmt.Fprintf(fo, "%1d %2.0f\n", Hcload.Qdyt.at(k).Cmxtime, Hcload.Qdyt.at(k).Cmx)
 		}
 	}
 }

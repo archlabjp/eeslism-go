@@ -20,20 +20,13 @@ type QMEAS struct {
 	Qs      float64
 	Ql      float64
 	Qt      float64
-	Thdy    SVDAY
-	Tcdy    SVDAY
-	xhdy    SVDAY
-	xcdy    SVDAY
-	Qdys    QDAY
-	Qdyl    QDAY
-	Qdyt    QDAY
-	mThdy   SVDAY
-	mTcdy   SVDAY
-	mxhdy   SVDAY
-	mxcdy   SVDAY
-	mQdys   QDAY
-	mQdyl   QDAY
-	mQdyt   QDAY
+	Thdy    SVDAYDM // 日・月集計（C版 Thdy / mThdy）
+	Tcdy    SVDAYDM
+	xhdy    SVDAYDM
+	xcdy    SVDAYDM
+	Qdys    QDAYDM // 日・月集計（C版 Qdys / mQdys）
+	Qdyl    QDAYDM
+	Qdyt    QDAYDM
 	// Pelmh  *PELM
 	// Pelmc  *PELM
 	// idh rune
@@ -183,42 +176,24 @@ type THEX struct {
 	Qos      float64 // 交換顕熱 [W]
 	Qol      float64 // 交換潜熱 [W]
 	Qot      float64 // 交換全熱 [W]
-	Teidy    SVDAY   // 還気側入口温度日集計
-	Teody    SVDAY   // 還気側出口温度日集計
-	Xeidy    SVDAY
-	Xeody    SVDAY
-	Toidy    SVDAY
-	Toody    SVDAY
-	Xoidy    SVDAY
-	Xoody    SVDAY
-	Heidy    SVDAY
-	Heody    SVDAY
-	Hoidy    SVDAY
-	Hoody    SVDAY
-	Qdyes    QDAY
-	Qdyel    QDAY
-	Qdyet    QDAY
-	Qdyos    QDAY
-	Qdyol    QDAY
-	Qdyot    QDAY
-	MTeidy   SVDAY // 還気側入口温度日集計
-	MTeody   SVDAY // 還気側出口温度日集計
-	MXeidy   SVDAY
-	MXeody   SVDAY
-	MToidy   SVDAY
-	MToody   SVDAY
-	MXoidy   SVDAY
-	MXoody   SVDAY
-	MHeidy   SVDAY
-	MHeody   SVDAY
-	MHoidy   SVDAY
-	MHoody   SVDAY
-	MQdyes   QDAY
-	MQdyel   QDAY
-	MQdyet   QDAY
-	MQdyos   QDAY
-	MQdyol   QDAY
-	MQdyot   QDAY
+	Teidy    SVDAYDM // 還気側入口温度 日・月集計（C版 Teidy / MTeidy）
+	Teody    SVDAYDM // 還気側出口温度 日・月集計（C版 Teody / MTeody）
+	Xeidy    SVDAYDM
+	Xeody    SVDAYDM
+	Toidy    SVDAYDM
+	Toody    SVDAYDM
+	Xoidy    SVDAYDM
+	Xoody    SVDAYDM
+	Heidy    SVDAYDM
+	Heody    SVDAYDM
+	Hoidy    SVDAYDM
+	Hoody    SVDAYDM
+	Qdyes    QDAYDM // 日・月集計（C版 Qdyes / MQdyes）
+	Qdyel    QDAYDM
+	Qdyet    QDAYDM
+	Qdyos    QDAYDM
+	Qdyol    QDAYDM
+	Qdyot    QDAYDM
 }
 
 type VAVCA struct {
@@ -266,20 +241,15 @@ type STHEAT struct {
 	MPCM    float64  // 電気蓄熱暖房器内臓PCMの容量[m3]
 	Hcap    float64  // 熱容量（PCM潜熱も含む）
 	Room    *ROOM    /* 蓄熱暖房器設置室構造体 */
-	Tidy    SVDAY    /* 入口温度日集計 */
-	Tody    SVDAY    /* 出口温度日集計 */
-	Tsdy    SVDAY    /* 蓄熱体温度日集計 */
-	Qdy     QDAY     /* 室供給熱量日集計 */
-	Edy     EDAY
+	Tidy    SVDAYDM  /* 入口温度 日・月集計（C版 Tidy / MTidy） */
+	Tody    SVDAYDM  /* 出口温度 日・月集計 */
+	Tsdy    SVDAYDM  /* 蓄熱体温度 日・月集計 */
+	Qdy     QDAYDM   /* 室供給熱量 日・月集計 */
+	Edy     EDAYDM
 	//mtEdy [12][24]EDAY
-	MTidy    SVDAY /* 入口温度日集計 */
-	MTody    SVDAY /* 出口温度日集計 */
-	MTsdy    SVDAY /* 蓄熱体温度日集計 */
-	MQdy     QDAY  /* 室供給熱量日集計 */
-	MEdy     EDAY
-	MQlossdy float64      /* 日積算熱損失 [kWh] */
-	MQstody  float64      /* 日積算蓄熱量 [kWh] */
-	MtEdy    [12][24]EDAY // 月別時刻別消費電力[kWh]
+	MQlossdy float64 /* 日積算熱損失 [kWh] */
+	MQstody  float64 /* 日積算蓄熱量 [kWh] */
+	MtEdy    EDAYMT  // 月別時刻別消費電力[kWh]
 }
 
 /*---- Satoh Debug VAV  2000/10/30 ----*/
@@ -327,32 +297,30 @@ type HCCCA struct {
 
 // システム使用冷温水コイル
 type HCC struct {
-	Name                   string
-	Wet                    rune   // w:湿りコイル, d:乾きコイル
-	Etype                  rune   // 温度効率の入力方法 e:et (定格(温度効率固定タイプ)) k:KA (変動タイプ)
-	Cat                    *HCCCA // 冷温水コイル機器仕様
-	Cmp                    *COMPNT
-	et                     float64 // 温度効率 [-]
-	eh                     float64 // エンタルピ効率 [-]
-	Et                     ACS     // 処理熱量(温度?)
-	Ex                     ACS     // 処理熱量(湿度?)
-	Ew                     ACS     // 処理熱量(水?)
-	cGa                    float64 // 排気熱量
-	Ga                     float64 // 排気量
-	cGw                    float64 // 排水熱量
-	Gw                     float64 // 排水量
-	Tain                   float64 // <給気>空気温度 [C]
-	Taout                  float64 // <排気>空気温度 [C]
-	Xain                   float64 // <給気>絶対湿度 [kg/kg]
-	Twin                   float64 // <給水>温水の温度 [C]
-	Twout                  float64 // <排水>温水の温度 [C]
-	Qs                     float64 // 空気温度としての供給熱量
-	Ql                     float64 // 空気湿気としての供給熱量
-	Qt                     float64 // 温水温度としての供給熱量
-	Taidy, xaidy, Twidy    SVDAY
-	Qdys, Qdyl, Qdyt       QDAY
-	mTaidy, mxaidy, mTwidy SVDAY
-	mQdys, mQdyl, mQdyt    QDAY
+	Name                string
+	Wet                 rune   // w:湿りコイル, d:乾きコイル
+	Etype               rune   // 温度効率の入力方法 e:et (定格(温度効率固定タイプ)) k:KA (変動タイプ)
+	Cat                 *HCCCA // 冷温水コイル機器仕様
+	Cmp                 *COMPNT
+	et                  float64 // 温度効率 [-]
+	eh                  float64 // エンタルピ効率 [-]
+	Et                  ACS     // 処理熱量(温度?)
+	Ex                  ACS     // 処理熱量(湿度?)
+	Ew                  ACS     // 処理熱量(水?)
+	cGa                 float64 // 排気熱量
+	Ga                  float64 // 排気量
+	cGw                 float64 // 排水熱量
+	Gw                  float64 // 排水量
+	Tain                float64 // <給気>空気温度 [C]
+	Taout               float64 // <排気>空気温度 [C]
+	Xain                float64 // <給気>絶対湿度 [kg/kg]
+	Twin                float64 // <給水>温水の温度 [C]
+	Twout               float64 // <排水>温水の温度 [C]
+	Qs                  float64 // 空気温度としての供給熱量
+	Ql                  float64 // 空気湿気としての供給熱量
+	Qt                  float64 // 温水温度としての供給熱量
+	Taidy, xaidy, Twidy SVDAYDM // 日・月集計（C版 Taidy / mTaidy 等）
+	Qdys, Qdyl, Qdyt    QDAYDM
 }
 
 type BOICA struct /*ボイラ－機器仕様*/
@@ -379,23 +347,20 @@ type BOI struct {
 	Mode rune /* 負荷制御以外での運転モード
 	最大能力：M
 	最小能力：m        */
-	HCmode      ControlSWType // 冷房モート゛、暖房モード
-	Load        *ControlSWType
-	Cat         *BOICA
-	Cmp         *COMPNT
-	Do, D1      float64
-	cG          float64
-	Tin         float64
-	Toset       float64
-	Q, E, Ph    float64
-	Tidy        SVDAY
-	Qdy         QDAY
-	Edy, Phdy   EDAY
-	MtEdy       [12][24]EDAY
-	MtPhdy      [12][24]EDAY
-	mTidy       SVDAY
-	mQdy        QDAY
-	mEdy, mPhdy EDAY
+	HCmode    ControlSWType // 冷房モート゛、暖房モード
+	Load      *ControlSWType
+	Cat       *BOICA
+	Cmp       *COMPNT
+	Do, D1    float64
+	cG        float64
+	Tin       float64
+	Toset     float64
+	Q, E, Ph  float64
+	Tidy      SVDAYDM // 入口温度 日・月集計（C版 Tidy / mTidy）
+	Qdy       QDAYDM  // 熱量 日・月集計（C版 Qdy / mQdy）
+	Edy, Phdy EDAYDM  // エネルギー・補機 日・月集計（C版 Edy,Phdy / mEdy,mPhdy）
+	MtEdy     EDAYMT  // 月・時刻別（C版 mtEdy）
+	MtPhdy    EDAYMT  // 月・時刻別（C版 mtPhdy）
 }
 
 type RFCMP struct /*標準圧縮機特性　*/
@@ -465,20 +430,17 @@ type REFA struct {
 	Te     float64 /*運転時蒸発温度　　　　　*/
 	Tc     float64 /*運転時凝縮温度　　　　　*/
 
-	Tin         float64
-	Toset       float64
-	Q           float64
-	Qmax        float64
-	E           float64
-	Ph          float64 /*冷温水ポンプ動力 [W] */
-	Tidy        SVDAY
-	Qdy         QDAY
-	Edy, Phdy   EDAY
-	mtEdy       [12][24]EDAY
-	mtPhdy      [12][24]EDAY
-	mTidy       SVDAY
-	mQdy        QDAY
-	mEdy, mPhdy EDAY
+	Tin       float64
+	Toset     float64
+	Q         float64
+	Qmax      float64
+	E         float64
+	Ph        float64 /*冷温水ポンプ動力 [W] */
+	Tidy      SVDAYDM // 日・月集計（C版 Tidy / mTidy）
+	Qdy       QDAYDM
+	Edy, Phdy EDAYDM
+	mtEdy     EDAYMT
+	mtPhdy    EDAYMT
 }
 
 type COLLCA struct /*太陽熱集熱器機器仕様*/
@@ -507,16 +469,13 @@ type COLL struct {
 	Tcb    float64 // 集熱板温度
 	//Ko float64					// 総合熱損失係数[W/(m2･K)]
 	//Fd float64					// 集熱器効率係数（=Kc / Ko）
-	Tin    float64 // 入口温度
-	Q      float64 // 集熱量[W]
-	Ac     float64 // 集熱器面積
-	Sol    float64 // 集熱面日射量[W]（短波のみ）
-	Tidy   SVDAY
-	Qdy    QDAY
-	Soldy  EDAY
-	mTidy  SVDAY
-	mQdy   QDAY
-	mSoldy EDAY
+	Tin   float64 // 入口温度
+	Q     float64 // 集熱量[W]
+	Ac    float64 // 集熱器面積
+	Sol   float64 // 集熱面日射量[W]（短波のみ）
+	Tidy  SVDAYDM // 日・月集計（C版 Tidy / mTidy）
+	Qdy   QDAYDM
+	Soldy EDAYDM
 }
 
 type PIPECA struct /*配管・ダクト仕様*/
@@ -549,10 +508,8 @@ type PIPE struct {
 
 	Toset float64
 	Xoset float64
-	Tidy  SVDAY
-	Qdy   QDAY
-	MTidy SVDAY
-	MQdy  QDAY
+	Tidy  SVDAYDM // 日・月集計（C版 Tidy / MTidy）
+	Qdy   QDAYDM
 }
 
 type STANKCA struct /* 蓄熱槽機器仕様 */
@@ -619,8 +576,7 @@ type STANK struct {
 	Qsto  float64 /*  槽蓄熱量 */
 
 	Tenv     *float64 /* 周囲温度のアドレス */
-	Stkdy    []STKDAY
-	Mstkdy   []STKDAY
+	Stkdy    []STKDAY // 流入口ごとの日・月集計（C版 stkdy / mstkdy）
 	Qlossdy  float64
 	Qstody   float64
 	MQlossdy float64
@@ -628,8 +584,8 @@ type STANK struct {
 }
 
 type STKDAY struct {
-	Tidy, Tsdy SVDAY
-	Qdy        QDAY
+	Tidy, Tsdy SVDAYDM // 日・月集計（C版 stkdy[].Tidy / mstkdy[].Tidy 等）
+	Qdy        QDAYDM
 }
 
 type HEXCA struct /* 熱交換器機器仕様 */
@@ -646,18 +602,16 @@ type HEX struct {
 	Etype rune /* 温度効率の入力方法
 	　　e:et
 		k:KA	*/
-	Cat            *HEXCA
-	Cmp            *COMPNT
-	Eff            float64
-	ECGmin         float64
-	CGc, CGh       float64
-	Tcin           float64 // 流入温度?
-	Thin           float64 // 流入温度?
-	Qci, Qhi       float64 // 交換熱量
-	Tcidy, Thidy   SVDAY
-	Qcidy, Qhidy   QDAY
-	MTcidy, MThidy SVDAY
-	MQcidy, MQhidy QDAY
+	Cat          *HEXCA
+	Cmp          *COMPNT
+	Eff          float64
+	ECGmin       float64
+	CGc, CGh     float64
+	Tcin         float64 // 流入温度?
+	Thin         float64 // 流入温度?
+	Qci, Qhi     float64 // 交換熱量
+	Tcidy, Thidy SVDAYDM // 日・月集計（C版 Tcidy / MTcidy 等）
+	Qcidy, Qhidy QDAYDM
 }
 
 type PFCMP struct /* ポンプ・ファンの部分負荷特性の近似式係数 */
@@ -686,16 +640,15 @@ type PUMP struct {
 	Cat  *PUMPCA
 	Cmp  *COMPNT
 	//pfcmp *PFCMP
-	Sol              *EXSF
-	Q                float64
-	G                float64
-	CG               float64
-	Tin              float64
-	E                float64
-	PLC              float64 // 部分負荷特性を考慮した入力率
-	Qdy, Gdy, Edy    EDAY
-	MtEdy            [12][24]EDAY
-	MQdy, MGdy, MEdy EDAY
+	Sol           *EXSF
+	Q             float64
+	G             float64
+	CG            float64
+	Tin           float64
+	E             float64
+	PLC           float64 // 部分負荷特性を考慮した入力率
+	Qdy, Gdy, Edy EDAYDM  // 日・月集計（C版 Qdy / MQdy 等）
+	MtEdy         EDAYMT
 }
 
 // 境界条件設定用仮想機器
@@ -761,13 +714,10 @@ type HCLOAD struct {
 	Pcc, Pch                           float64    // ファン等消費電力[W]
 	BFi, BFo                           float64    // 室内機、室外機のバイパスファクタ
 	rh, rc                             float64    // 定格能力と最大能力の比
-	Taidy, xaidy                       SVDAY
-	Qdys, Qdyl, Qdyt                   QDAY
-	Qdyfusoku, Edy                     QDAY
-	mtEdy                              [12][24]EDAY
-	mTaidy, mxaidy                     SVDAY
-	mQdys, mQdyl, mQdyt                QDAY
-	mQdyfusoku, mEdy                   QDAY
+	Taidy, xaidy                       SVDAYDM    // 日・月集計（C版 Taidy / mTaidy 等）
+	Qdys, Qdyl, Qdyt                   QDAYDM
+	Qdyfusoku, Edy                     QDAYDM
+	mtEdy                              EDAYMT
 
 	Cmp *COMPNT
 }
@@ -818,11 +768,9 @@ type PV struct {
 	Area     float64  // アレイ面積[m2]
 	Ta, V, I *float64 // 外気温、風速、日射量[W/m2]
 	Sol      *EXSF    // 設置方位
-	Edy      QDAY     // 日積算発電量[kWh]
-	Soldy    EDAY
-	mEdy     QDAY // 日積算発電量[kWh]
-	mtEdy    [12][24]EDAY
-	mSoldy   EDAY
+	Edy      QDAYDM   // 日・月積算発電量[kWh]（C版 Edy / mEdy）
+	Soldy    EDAYDM
+	mtEdy    EDAYMT
 }
 
 // カタログデータ（機器仕様データ一覧）

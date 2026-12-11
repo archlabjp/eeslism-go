@@ -697,7 +697,7 @@ func TestStheatday(t *testing.T) {
 		}
 
 		// Verify aggregation results
-		if stheat.Tidy.Hrs == 0 {
+		if stheat.Tidy.Day.Hrs == 0 {
 			t.Error("Tidy.Hrs should be > 0 after aggregation")
 		}
 		if stheat.Qlossdy == 0 {
@@ -756,11 +756,11 @@ func TestStheatdyprt(t *testing.T) {
 
 	t.Run("Data_id99", func(t *testing.T) {
 		stheat := createBasicSTHEAT()
-		stheat.Tidy = SVDAY{Hrs: 10, M: 20.0, Mn: 18.0, Mx: 22.0}
-		stheat.Tody = SVDAY{Hrs: 10, M: 30.0, Mn: 28.0, Mx: 32.0}
-		stheat.Tsdy = SVDAY{Hrs: 10, M: 35.0, Mn: 30.0, Mx: 40.0}
-		stheat.Qdy = QDAY{Hhr: 8, H: 8000.0, Chr: 0, C: 0}
-		stheat.Edy = EDAY{Hrs: 10, D: 30000.0, Mx: 3500.0}
+		stheat.Tidy.Day = SVDAY{Hrs: 10, M: 20.0, Mn: 18.0, Mx: 22.0}
+		stheat.Tody.Day = SVDAY{Hrs: 10, M: 30.0, Mn: 28.0, Mx: 32.0}
+		stheat.Tsdy.Day = SVDAY{Hrs: 10, M: 35.0, Mn: 30.0, Mx: 40.0}
+		stheat.Qdy.Day = QDAY{Hhr: 8, H: 8000.0, Chr: 0, C: 0}
+		stheat.Edy.Day = EDAY{Hrs: 10, D: 30000.0, Mx: 3500.0}
 		stheat.Qlossdy = 1000.0
 		stheat.Qstody = 5000.0
 		stheats := []*STHEAT{stheat}
@@ -793,11 +793,11 @@ func TestStheatmonprt(t *testing.T) {
 
 	t.Run("Data_id99", func(t *testing.T) {
 		stheat := createBasicSTHEAT()
-		stheat.MTidy = SVDAY{Hrs: 100, M: 20.0, Mn: 15.0, Mx: 25.0}
-		stheat.MTody = SVDAY{Hrs: 100, M: 30.0, Mn: 25.0, Mx: 35.0}
-		stheat.MTsdy = SVDAY{Hrs: 100, M: 35.0, Mn: 25.0, Mx: 45.0}
-		stheat.MQdy = QDAY{Hhr: 80, H: 80000.0, Chr: 0, C: 0}
-		stheat.MEdy = EDAY{Hrs: 100, D: 300000.0, Mx: 4000.0}
+		stheat.Tidy.Mon = SVDAY{Hrs: 100, M: 20.0, Mn: 15.0, Mx: 25.0}
+		stheat.Tody.Mon = SVDAY{Hrs: 100, M: 30.0, Mn: 25.0, Mx: 35.0}
+		stheat.Tsdy.Mon = SVDAY{Hrs: 100, M: 35.0, Mn: 25.0, Mx: 45.0}
+		stheat.Qdy.Mon = QDAY{Hhr: 80, H: 80000.0, Chr: 0, C: 0}
+		stheat.Edy.Mon = EDAY{Hrs: 100, D: 300000.0, Mx: 4000.0}
 		stheat.MQlossdy = 10000.0
 		stheat.MQstody = 50000.0
 		stheats := []*STHEAT{stheat}

@@ -548,23 +548,23 @@ Thexdyint (Total Heat Exchanger Daily Integration Initialization)
 */
 func Thexdyint(Thex []*THEX) {
 	for _, thex := range Thex {
-		svdyint(&thex.Teidy)
-		svdyint(&thex.Teody)
-		svdyint(&thex.Xeidy)
-		svdyint(&thex.Xeody)
+		thex.Teidy.dyint()
+		thex.Teody.dyint()
+		thex.Xeidy.dyint()
+		thex.Xeody.dyint()
 
-		svdyint(&thex.Toidy)
-		svdyint(&thex.Toody)
-		svdyint(&thex.Xoidy)
-		svdyint(&thex.Xoody)
+		thex.Toidy.dyint()
+		thex.Toody.dyint()
+		thex.Xoidy.dyint()
+		thex.Xoody.dyint()
 
-		qdyint(&thex.Qdyes)
-		qdyint(&thex.Qdyel)
-		qdyint(&thex.Qdyet)
+		thex.Qdyes.dyint()
+		thex.Qdyel.dyint()
+		thex.Qdyet.dyint()
 
-		qdyint(&thex.Qdyos)
-		qdyint(&thex.Qdyol)
-		qdyint(&thex.Qdyot)
+		thex.Qdyos.dyint()
+		thex.Qdyol.dyint()
+		thex.Qdyot.dyint()
 	}
 }
 
@@ -596,23 +596,23 @@ Thexmonint (Total Heat Exchanger Monthly Integration Initialization)
 */
 func Thexmonint(Thex []*THEX) {
 	for _, thex := range Thex {
-		svdyint(&thex.MTeidy)
-		svdyint(&thex.MTeody)
-		svdyint(&thex.MXeidy)
-		svdyint(&thex.MXeody)
+		thex.Teidy.monint()
+		thex.Teody.monint()
+		thex.Xeidy.monint()
+		thex.Xeody.monint()
 
-		svdyint(&thex.MToidy)
-		svdyint(&thex.MToody)
-		svdyint(&thex.MXoidy)
-		svdyint(&thex.MXoody)
+		thex.Toidy.monint()
+		thex.Toody.monint()
+		thex.Xoidy.monint()
+		thex.Xoody.monint()
 
-		qdyint(&thex.MQdyes)
-		qdyint(&thex.MQdyel)
-		qdyint(&thex.MQdyet)
+		thex.Qdyes.monint()
+		thex.Qdyel.monint()
+		thex.Qdyet.monint()
 
-		qdyint(&thex.MQdyos)
-		qdyint(&thex.MQdyol)
-		qdyint(&thex.MQdyot)
+		thex.Qdyos.monint()
+		thex.Qdyol.monint()
+		thex.Qdyot.monint()
 	}
 }
 
@@ -643,120 +643,36 @@ Thexday (Total Heat Exchanger Daily and Monthly Data Aggregation)
 */
 func Thexday(Simc *SIMCONTL, Mon, Day, ttmm int, Thex []*THEX, Nday, SimDayend int) {
 	for _, thex := range Thex {
-		// 日集計
-		svdaysum(int64(ttmm), thex.Cmp.Control, thex.Tein, &thex.Teidy)
-		svdaysum(int64(ttmm), thex.Cmp.Control, thex.Teout, &thex.Teody)
-		svdaysum(int64(ttmm), thex.Cmp.Control, thex.Xein, &thex.Xeidy)
-		svdaysum(int64(ttmm), thex.Cmp.Control, thex.Xeout, &thex.Xeody)
+		// 日集計・月集計
+		thex.Teidy.sum(Mon, Day, ttmm, thex.Cmp.Control, thex.Tein, Nday, SimDayend)
+		thex.Teody.sum(Mon, Day, ttmm, thex.Cmp.Control, thex.Teout, Nday, SimDayend)
+		thex.Xeidy.sum(Mon, Day, ttmm, thex.Cmp.Control, thex.Xein, Nday, SimDayend)
+		thex.Xeody.sum(Mon, Day, ttmm, thex.Cmp.Control, thex.Xeout, Nday, SimDayend)
 
-		svdaysum(int64(ttmm), thex.Cmp.Control, thex.Toin, &thex.Toidy)
-		svdaysum(int64(ttmm), thex.Cmp.Control, thex.Toout, &thex.Toody)
-		svdaysum(int64(ttmm), thex.Cmp.Control, thex.Xoin, &thex.Xoidy)
-		svdaysum(int64(ttmm), thex.Cmp.Control, thex.Xoout, &thex.Xoody)
+		thex.Toidy.sum(Mon, Day, ttmm, thex.Cmp.Control, thex.Toin, Nday, SimDayend)
+		thex.Toody.sum(Mon, Day, ttmm, thex.Cmp.Control, thex.Toout, Nday, SimDayend)
+		thex.Xoidy.sum(Mon, Day, ttmm, thex.Cmp.Control, thex.Xoin, Nday, SimDayend)
+		thex.Xoody.sum(Mon, Day, ttmm, thex.Cmp.Control, thex.Xoout, Nday, SimDayend)
 
-		qdaysum(Simc, int64(ttmm), thex.Cmp.Control, thex.Qes, &thex.Qdyes)
-		qdaysum(Simc, int64(ttmm), thex.Cmp.Control, thex.Qel, &thex.Qdyel)
-		qdaysum(Simc, int64(ttmm), thex.Cmp.Control, thex.Qet, &thex.Qdyet)
+		thex.Qdyes.sum(Simc, Mon, Day, ttmm, thex.Cmp.Control, thex.Qes, Nday, SimDayend)
+		thex.Qdyel.sum(Simc, Mon, Day, ttmm, thex.Cmp.Control, thex.Qel, Nday, SimDayend)
+		thex.Qdyet.sum(Simc, Mon, Day, ttmm, thex.Cmp.Control, thex.Qet, Nday, SimDayend)
 
-		qdaysum(Simc, int64(ttmm), thex.Cmp.Control, thex.Qos, &thex.Qdyos)
-		qdaysum(Simc, int64(ttmm), thex.Cmp.Control, thex.Qol, &thex.Qdyol)
-		qdaysum(Simc, int64(ttmm), thex.Cmp.Control, thex.Qot, &thex.Qdyot)
-
-		// 月集計
-		svmonsum(Mon, Day, ttmm, thex.Cmp.Control, thex.Tein, &thex.MTeidy, Nday, SimDayend)
-		svmonsum(Mon, Day, ttmm, thex.Cmp.Control, thex.Teout, &thex.MTeody, Nday, SimDayend)
-		svmonsum(Mon, Day, ttmm, thex.Cmp.Control, thex.Xein, &thex.MXeidy, Nday, SimDayend)
-		svmonsum(Mon, Day, ttmm, thex.Cmp.Control, thex.Xeout, &thex.MXeody, Nday, SimDayend)
-
-		svmonsum(Mon, Day, ttmm, thex.Cmp.Control, thex.Toin, &thex.MToidy, Nday, SimDayend)
-		svmonsum(Mon, Day, ttmm, thex.Cmp.Control, thex.Toout, &thex.MToody, Nday, SimDayend)
-		svmonsum(Mon, Day, ttmm, thex.Cmp.Control, thex.Xoin, &thex.MXoidy, Nday, SimDayend)
-		svmonsum(Mon, Day, ttmm, thex.Cmp.Control, thex.Xoout, &thex.MXoody, Nday, SimDayend)
-
-		qmonsum(Simc, Mon, Day, ttmm, thex.Cmp.Control, thex.Qes, &thex.MQdyes, Nday, SimDayend)
-		qmonsum(Simc, Mon, Day, ttmm, thex.Cmp.Control, thex.Qel, &thex.MQdyel, Nday, SimDayend)
-		qmonsum(Simc, Mon, Day, ttmm, thex.Cmp.Control, thex.Qet, &thex.MQdyet, Nday, SimDayend)
-
-		qmonsum(Simc, Mon, Day, ttmm, thex.Cmp.Control, thex.Qos, &thex.MQdyos, Nday, SimDayend)
-		qmonsum(Simc, Mon, Day, ttmm, thex.Cmp.Control, thex.Qol, &thex.MQdyol, Nday, SimDayend)
-		qmonsum(Simc, Mon, Day, ttmm, thex.Cmp.Control, thex.Qot, &thex.MQdyot, Nday, SimDayend)
+		thex.Qdyos.sum(Simc, Mon, Day, ttmm, thex.Cmp.Control, thex.Qos, Nday, SimDayend)
+		thex.Qdyol.sum(Simc, Mon, Day, ttmm, thex.Cmp.Control, thex.Qol, Nday, SimDayend)
+		thex.Qdyot.sum(Simc, Mon, Day, ttmm, thex.Cmp.Control, thex.Qot, Nday, SimDayend)
 	}
 }
 
 func Thexdyprt(fo io.Writer, id int, Thex []*THEX) {
-	switch id {
-	case 0:
-		if len(Thex) > 0 {
-			fmt.Fprintf(fo, "%s %d\n", THEX_TYPE, len(Thex))
-		}
-		for _, thex := range Thex {
-			fmt.Fprintf(fo, " %s 1 48\n", thex.Name)
-		}
-	case 1:
-		for _, thex := range Thex {
-			fmt.Fprintf(fo, "%s_Hte H d %s_Te T f ", thex.Name, thex.Name)
-			fmt.Fprintf(fo, "%s_ttne h d %s_Ten t f %s_ttme h d %s_Tem t f\n",
-				thex.Name, thex.Name, thex.Name, thex.Name)
-			fmt.Fprintf(fo, "%s_Hto H d %s_To T f ", thex.Name, thex.Name)
-			fmt.Fprintf(fo, "%s_ttno h d %s_Ton t f %s_ttmo h d %s_Tom t f\n",
-				thex.Name, thex.Name, thex.Name, thex.Name)
-
-			fmt.Fprintf(fo, "%s_Hxe H d %s_xe T f ", thex.Name, thex.Name)
-			fmt.Fprintf(fo, "%s_txne h d %s_xen t f %s_txme h d %s_xem t f\n",
-				thex.Name, thex.Name, thex.Name, thex.Name)
-			fmt.Fprintf(fo, "%s_Hxo H d %s_xo T f ", thex.Name, thex.Name)
-			fmt.Fprintf(fo, "%s_txno h d %s_xon t f %s_txmo h d %s_xom t f\n",
-				thex.Name, thex.Name, thex.Name, thex.Name)
-
-			fmt.Fprintf(fo, "%s_Hhs H d %s_Qsh Q f %s_Hcs H d %s_Qsc Q f\n",
-				thex.Name, thex.Name, thex.Name, thex.Name)
-			fmt.Fprintf(fo, "%s_ths h d %s_qsh q f %s_tcs h d %s_qsc q f\n\n",
-				thex.Name, thex.Name, thex.Name, thex.Name)
-			fmt.Fprintf(fo, "%s_Hhl H d %s_Qlh Q f %s_Hcl H d %s_Qlc Q f\n",
-				thex.Name, thex.Name, thex.Name, thex.Name)
-			fmt.Fprintf(fo, "%s_thl h d %s_qlh q f %s_tcl h d %s_qlc q f\n\n",
-				thex.Name, thex.Name, thex.Name, thex.Name)
-			fmt.Fprintf(fo, "%s_Hht H d %s_Qth Q f %s_Hct H d %s_Qtc Q f\n",
-				thex.Name, thex.Name, thex.Name, thex.Name)
-			fmt.Fprintf(fo, "%s_tht h d %s_qth q f %s_tct h d %s_qtc q f\n\n",
-				thex.Name, thex.Name, thex.Name, thex.Name)
-		}
-	default:
-		for _, thex := range Thex {
-			fmt.Fprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
-				thex.Teidy.Hrs, thex.Teidy.M,
-				thex.Teidy.Mntime, thex.Teidy.Mn,
-				thex.Teidy.Mxtime, thex.Teidy.Mx)
-			fmt.Fprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f\n",
-				thex.Toidy.Hrs, thex.Toidy.M,
-				thex.Toidy.Mntime, thex.Toidy.Mn,
-				thex.Toidy.Mxtime, thex.Toidy.Mx)
-			fmt.Fprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
-				thex.Xeidy.Hrs, thex.Xeidy.M,
-				thex.Xeidy.Mntime, thex.Xeidy.Mn,
-				thex.Xeidy.Mxtime, thex.Xeidy.Mx)
-			fmt.Fprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f\n",
-				thex.Xoidy.Hrs, thex.Xoidy.M,
-				thex.Xoidy.Mntime, thex.Xoidy.Mn,
-				thex.Xoidy.Mxtime, thex.Xoidy.Mx)
-			fmt.Fprintf(fo, "%1d %3.1f ", thex.Qdyes.Hhr, thex.Qdyes.H)
-			fmt.Fprintf(fo, "%1d %3.1f ", thex.Qdyes.Chr, thex.Qdyes.C)
-			fmt.Fprintf(fo, "%1d %2.0f ", thex.Qdyes.Hmxtime, thex.Qdyes.Hmx)
-			fmt.Fprintf(fo, "%1d %2.0f\n", thex.Qdyes.Cmxtime, thex.Qdyes.Cmx)
-
-			fmt.Fprintf(fo, "%1d %3.1f ", thex.Qdyel.Hhr, thex.Qdyel.H)
-			fmt.Fprintf(fo, "%1d %3.1f ", thex.Qdyel.Chr, thex.Qdyel.C)
-			fmt.Fprintf(fo, "%1d %2.0f ", thex.Qdyel.Hmxtime, thex.Qdyel.Hmx)
-			fmt.Fprintf(fo, "%1d %2.0f\n", thex.Qdyel.Cmxtime, thex.Qdyel.Cmx)
-
-			fmt.Fprintf(fo, "%1d %3.1f ", thex.Qdyet.Hhr, thex.Qdyet.H)
-			fmt.Fprintf(fo, "%1d %3.1f ", thex.Qdyet.Chr, thex.Qdyet.C)
-			fmt.Fprintf(fo, "%1d %2.0f ", thex.Qdyet.Hmxtime, thex.Qdyet.Hmx)
-			fmt.Fprintf(fo, "%1d %2.0f\n", thex.Qdyet.Cmxtime, thex.Qdyet.Cmx)
-		}
-	}
+	Thexdmprt(fo, id, Thex, dmDay)
 }
 func Thexmonprt(fo io.Writer, id int, Thex []*THEX) {
+	Thexdmprt(fo, id, Thex, dmMon)
+}
+
+// Thexdmprt は Thexdyprt（k=dmDay）と Thexmonprt（k=dmMon）の共通本体。
+func Thexdmprt(fo io.Writer, id int, Thex []*THEX, k dmKind) {
 	switch id {
 	case 0:
 		if len(Thex) > 0 {
@@ -797,35 +713,35 @@ func Thexmonprt(fo io.Writer, id int, Thex []*THEX) {
 	default:
 		for _, thex := range Thex {
 			fmt.Fprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
-				thex.MTeidy.Hrs, thex.MTeidy.M,
-				thex.MTeidy.Mntime, thex.MTeidy.Mn,
-				thex.MTeidy.Mxtime, thex.MTeidy.Mx)
+				thex.Teidy.at(k).Hrs, thex.Teidy.at(k).M,
+				thex.Teidy.at(k).Mntime, thex.Teidy.at(k).Mn,
+				thex.Teidy.at(k).Mxtime, thex.Teidy.at(k).Mx)
 			fmt.Fprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f\n",
-				thex.MToidy.Hrs, thex.MToidy.M,
-				thex.MToidy.Mntime, thex.MToidy.Mn,
-				thex.MToidy.Mxtime, thex.MToidy.Mx)
+				thex.Toidy.at(k).Hrs, thex.Toidy.at(k).M,
+				thex.Toidy.at(k).Mntime, thex.Toidy.at(k).Mn,
+				thex.Toidy.at(k).Mxtime, thex.Toidy.at(k).Mx)
 			fmt.Fprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
-				thex.MXeidy.Hrs, thex.MXeidy.M,
-				thex.MXeidy.Mntime, thex.MXeidy.Mn,
-				thex.MXeidy.Mxtime, thex.MXeidy.Mx)
+				thex.Xeidy.at(k).Hrs, thex.Xeidy.at(k).M,
+				thex.Xeidy.at(k).Mntime, thex.Xeidy.at(k).Mn,
+				thex.Xeidy.at(k).Mxtime, thex.Xeidy.at(k).Mx)
 			fmt.Fprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f\n",
-				thex.MXoidy.Hrs, thex.MXoidy.M,
-				thex.MXoidy.Mntime, thex.MXoidy.Mn,
-				thex.MXoidy.Mxtime, thex.MXoidy.Mx)
-			fmt.Fprintf(fo, "%1d %3.1f ", thex.MQdyes.Hhr, thex.MQdyes.H)
-			fmt.Fprintf(fo, "%1d %3.1f ", thex.MQdyes.Chr, thex.MQdyes.C)
-			fmt.Fprintf(fo, "%1d %2.0f ", thex.MQdyes.Hmxtime, thex.MQdyes.Hmx)
-			fmt.Fprintf(fo, "%1d %2.0f\n", thex.MQdyes.Cmxtime, thex.MQdyes.Cmx)
+				thex.Xoidy.at(k).Hrs, thex.Xoidy.at(k).M,
+				thex.Xoidy.at(k).Mntime, thex.Xoidy.at(k).Mn,
+				thex.Xoidy.at(k).Mxtime, thex.Xoidy.at(k).Mx)
+			fmt.Fprintf(fo, "%1d %3.1f ", thex.Qdyes.at(k).Hhr, thex.Qdyes.at(k).H)
+			fmt.Fprintf(fo, "%1d %3.1f ", thex.Qdyes.at(k).Chr, thex.Qdyes.at(k).C)
+			fmt.Fprintf(fo, "%1d %2.0f ", thex.Qdyes.at(k).Hmxtime, thex.Qdyes.at(k).Hmx)
+			fmt.Fprintf(fo, "%1d %2.0f\n", thex.Qdyes.at(k).Cmxtime, thex.Qdyes.at(k).Cmx)
 
-			fmt.Fprintf(fo, "%1d %3.1f ", thex.MQdyel.Hhr, thex.MQdyel.H)
-			fmt.Fprintf(fo, "%1d %3.1f ", thex.MQdyel.Chr, thex.MQdyel.C)
-			fmt.Fprintf(fo, "%1d %2.0f ", thex.MQdyel.Hmxtime, thex.MQdyel.Hmx)
-			fmt.Fprintf(fo, "%1d %2.0f\n", thex.MQdyel.Cmxtime, thex.MQdyel.Cmx)
+			fmt.Fprintf(fo, "%1d %3.1f ", thex.Qdyel.at(k).Hhr, thex.Qdyel.at(k).H)
+			fmt.Fprintf(fo, "%1d %3.1f ", thex.Qdyel.at(k).Chr, thex.Qdyel.at(k).C)
+			fmt.Fprintf(fo, "%1d %2.0f ", thex.Qdyel.at(k).Hmxtime, thex.Qdyel.at(k).Hmx)
+			fmt.Fprintf(fo, "%1d %2.0f\n", thex.Qdyel.at(k).Cmxtime, thex.Qdyel.at(k).Cmx)
 
-			fmt.Fprintf(fo, "%1d %3.1f ", thex.MQdyet.Hhr, thex.MQdyet.H)
-			fmt.Fprintf(fo, "%1d %3.1f ", thex.MQdyet.Chr, thex.MQdyet.C)
-			fmt.Fprintf(fo, "%1d %2.0f ", thex.MQdyet.Hmxtime, thex.MQdyet.Hmx)
-			fmt.Fprintf(fo, "%1d %2.0f\n", thex.MQdyet.Cmxtime, thex.MQdyet.Cmx)
+			fmt.Fprintf(fo, "%1d %3.1f ", thex.Qdyet.at(k).Hhr, thex.Qdyet.at(k).H)
+			fmt.Fprintf(fo, "%1d %3.1f ", thex.Qdyet.at(k).Chr, thex.Qdyet.at(k).C)
+			fmt.Fprintf(fo, "%1d %2.0f ", thex.Qdyet.at(k).Hmxtime, thex.Qdyet.at(k).Hmx)
+			fmt.Fprintf(fo, "%1d %2.0f\n", thex.Qdyet.at(k).Cmxtime, thex.Qdyet.at(k).Cmx)
 		}
 	}
 }

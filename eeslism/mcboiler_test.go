@@ -629,10 +629,10 @@ func TestBoidyprt(t *testing.T) {
 		Cat: &BOICA{
 			name: "TestBoilerCat",
 		},
-		Tidy: SVDAY{M: 50.0, Mn: 45.0, Mx: 55.0, Hrs: 24, Mntime: 600, Mxtime: 1400},
-		Qdy:  QDAY{H: 100000.0, C: 0.0, Hmx: 6000.0, Cmx: 0.0, Hhr: 20, Chr: 0, Hmxtime: 1200, Cmxtime: 0},
-		Edy:  EDAY{D: 120000.0, Mx: 7000.0, Hrs: 20, Mxtime: 1200},
-		Phdy: EDAY{D: 2000.0, Mx: 150.0, Hrs: 20, Mxtime: 1200},
+		Tidy: SVDAYDM{Day: SVDAY{M: 50.0, Mn: 45.0, Mx: 55.0, Hrs: 24, Mntime: 600, Mxtime: 1400}},
+		Qdy:  QDAYDM{Day: QDAY{H: 100000.0, C: 0.0, Hmx: 6000.0, Cmx: 0.0, Hhr: 20, Chr: 0, Hmxtime: 1200, Cmxtime: 0}},
+		Edy:  EDAYDM{Day: EDAY{D: 120000.0, Mx: 7000.0, Hrs: 20, Mxtime: 1200}},
+		Phdy: EDAYDM{Day: EDAY{D: 2000.0, Mx: 150.0, Hrs: 20, Mxtime: 1200}},
 	}
 	bois := []*BOI{boi}
 
@@ -675,10 +675,10 @@ func TestBoimonprt(t *testing.T) {
 		Cat: &BOICA{
 			name: "TestBoilerCat",
 		},
-		mTidy: SVDAY{M: 50.0, Mn: 40.0, Mx: 60.0, Hrs: 720, Mntime: 100, Mxtime: 1500},
-		mQdy:  QDAY{H: 3000000.0, C: 0.0, Hmx: 6500.0, Cmx: 0.0, Hhr: 600, Chr: 0},
-		mEdy:  EDAY{D: 3600000.0, Mx: 7500.0, Hrs: 600},
-		mPhdy: EDAY{D: 60000.0, Mx: 160.0, Hrs: 600},
+		Tidy: SVDAYDM{Mon: SVDAY{M: 50.0, Mn: 40.0, Mx: 60.0, Hrs: 720, Mntime: 100, Mxtime: 1500}},
+		Qdy:  QDAYDM{Mon: QDAY{H: 3000000.0, C: 0.0, Hmx: 6500.0, Cmx: 0.0, Hhr: 600, Chr: 0}},
+		Edy:  EDAYDM{Mon: EDAY{D: 3600000.0, Mx: 7500.0, Hrs: 600}},
+		Phdy: EDAYDM{Mon: EDAY{D: 60000.0, Mx: 160.0, Hrs: 600}},
 	}
 	bois := []*BOI{boi}
 
@@ -734,14 +734,14 @@ func TestBoiday(t *testing.T) {
 		}
 
 		// Verify daily aggregation was performed
-		if boi.Tidy.Hrs != 6 {
-			t.Errorf("Expected Tidy.Hrs=6, got %d", boi.Tidy.Hrs)
+		if boi.Tidy.Day.Hrs != 6 {
+			t.Errorf("Expected Tidy.Hrs=6, got %d", boi.Tidy.Day.Hrs)
 		}
-		if boi.Qdy.Hhr != 6 {
-			t.Errorf("Expected Qdy.Hhr=6, got %d", boi.Qdy.Hhr)
+		if boi.Qdy.Day.Hhr != 6 {
+			t.Errorf("Expected Qdy.Hhr=6, got %d", boi.Qdy.Day.Hhr)
 		}
-		if boi.Edy.Hrs != 6 {
-			t.Errorf("Expected Edy.Hrs=6, got %d", boi.Edy.Hrs)
+		if boi.Edy.Day.Hrs != 6 {
+			t.Errorf("Expected Edy.Hrs=6, got %d", boi.Edy.Day.Hrs)
 		}
 	})
 
@@ -775,8 +775,8 @@ func TestBoiday(t *testing.T) {
 
 		// Verify end-of-day processing
 		// At 2400, svdaysum divides M by Hrs to get average
-		if boi.Tidy.Hrs < 2 {
-			t.Errorf("Expected Tidy.Hrs >= 2, got %d", boi.Tidy.Hrs)
+		if boi.Tidy.Day.Hrs < 2 {
+			t.Errorf("Expected Tidy.Hrs >= 2, got %d", boi.Tidy.Day.Hrs)
 		}
 	})
 
@@ -805,8 +805,8 @@ func TestBoiday(t *testing.T) {
 		boiday(Simc, 1, 15, 1200, bois, 31, 365)
 
 		// Verify monthly aggregation was performed
-		if boi.mTidy.Hrs != 1 {
-			t.Errorf("Expected mTidy.Hrs=1, got %d", boi.mTidy.Hrs)
+		if boi.Tidy.Mon.Hrs != 1 {
+			t.Errorf("Expected mTidy.Hrs=1, got %d", boi.Tidy.Mon.Hrs)
 		}
 	})
 
@@ -835,11 +835,11 @@ func TestBoiday(t *testing.T) {
 		boiday(Simc, 1, 15, 1200, bois, 31, 365)
 
 		// Verify no aggregation when control is OFF
-		if boi.Tidy.Hrs != 0 {
-			t.Errorf("Expected Tidy.Hrs=0 when OFF, got %d", boi.Tidy.Hrs)
+		if boi.Tidy.Day.Hrs != 0 {
+			t.Errorf("Expected Tidy.Hrs=0 when OFF, got %d", boi.Tidy.Day.Hrs)
 		}
-		if boi.Qdy.Hhr != 0 {
-			t.Errorf("Expected Qdy.Hhr=0 when OFF, got %d", boi.Qdy.Hhr)
+		if boi.Qdy.Day.Hhr != 0 {
+			t.Errorf("Expected Qdy.Hhr=0 when OFF, got %d", boi.Qdy.Day.Hhr)
 		}
 	})
 
@@ -868,8 +868,8 @@ func TestBoiday(t *testing.T) {
 
 		// Verify both boilers were aggregated
 		for i, boi := range bois {
-			if boi.Tidy.Hrs != 1 {
-				t.Errorf("Boiler[%d] expected Tidy.Hrs=1, got %d", i, boi.Tidy.Hrs)
+			if boi.Tidy.Day.Hrs != 1 {
+				t.Errorf("Boiler[%d] expected Tidy.Hrs=1, got %d", i, boi.Tidy.Day.Hrs)
 			}
 		}
 	})

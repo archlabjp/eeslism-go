@@ -858,8 +858,8 @@ func createOutputTestPUMP() *PUMP {
 		Tin: 35.0,
 		Q:   2000.0,
 		E:   500.0,
-		Qdy: EDAY{Hrs: 8, D: 16000.0, Mx: 2500.0, Mxtime: 1200},
-		Edy: EDAY{Hrs: 8, D: 4000.0, Mx: 600.0, Mxtime: 1200},
+		Qdy: EDAYDM{Day: EDAY{Hrs: 8, D: 16000.0, Mx: 2500.0, Mxtime: 1200}},
+		Edy: EDAYDM{Day: EDAY{Hrs: 8, D: 4000.0, Mx: 600.0, Mxtime: 1200}},
 	}
 }
 
@@ -917,8 +917,8 @@ func TestPumpprint(t *testing.T) {
 
 func TestPumpdyprt(t *testing.T) {
 	pump := createOutputTestPUMP()
-	pump.Qdy = EDAY{Hrs: 8, D: 16000.0, Mx: 2500.0, Mxtime: 1200}
-	pump.Edy = EDAY{Hrs: 8, D: 4000.0, Mx: 600.0, Mxtime: 1200}
+	pump.Qdy.Day = EDAY{Hrs: 8, D: 16000.0, Mx: 2500.0, Mxtime: 1200}
+	pump.Edy.Day = EDAY{Hrs: 8, D: 4000.0, Mx: 600.0, Mxtime: 1200}
 	pumps := []*PUMP{pump}
 
 	t.Run("Header1_id0", func(t *testing.T) {
@@ -958,8 +958,8 @@ func TestPumpdyprt(t *testing.T) {
 
 func TestPumpmonprt(t *testing.T) {
 	pump := createOutputTestPUMP()
-	pump.MQdy = EDAY{Hrs: 240, D: 480000.0, Mx: 2800.0, Mxtime: 1200}
-	pump.MEdy = EDAY{Hrs: 240, D: 120000.0, Mx: 650.0, Mxtime: 1200}
+	pump.Qdy.Mon = EDAY{Hrs: 240, D: 480000.0, Mx: 2800.0, Mxtime: 1200}
+	pump.Edy.Mon = EDAY{Hrs: 240, D: 120000.0, Mx: 650.0, Mxtime: 1200}
 	pumps := []*PUMP{pump}
 
 	t.Run("Header1_id0", func(t *testing.T) {
@@ -985,33 +985,33 @@ func TestPumpmonprt(t *testing.T) {
 
 func TestPumpdyint(t *testing.T) {
 	pump := createOutputTestPUMP()
-	pump.Qdy = EDAY{Hrs: 8, D: 16000.0}
-	pump.Edy = EDAY{Hrs: 8, D: 4000.0}
+	pump.Qdy.Day = EDAY{Hrs: 8, D: 16000.0}
+	pump.Edy.Day = EDAY{Hrs: 8, D: 4000.0}
 	pumps := []*PUMP{pump}
 
 	pumpdyint(pumps)
 
-	if pump.Qdy.Hrs != 0 {
-		t.Errorf("Qdy.Hrs should be reset to 0, got %d", pump.Qdy.Hrs)
+	if pump.Qdy.Day.Hrs != 0 {
+		t.Errorf("Qdy.Hrs should be reset to 0, got %d", pump.Qdy.Day.Hrs)
 	}
-	if pump.Edy.Hrs != 0 {
-		t.Errorf("Edy.Hrs should be reset to 0, got %d", pump.Edy.Hrs)
+	if pump.Edy.Day.Hrs != 0 {
+		t.Errorf("Edy.Hrs should be reset to 0, got %d", pump.Edy.Day.Hrs)
 	}
 }
 
 func TestPumpmonint(t *testing.T) {
 	pump := createOutputTestPUMP()
-	pump.MQdy = EDAY{Hrs: 240, D: 480000.0}
-	pump.MEdy = EDAY{Hrs: 240, D: 120000.0}
+	pump.Qdy.Mon = EDAY{Hrs: 240, D: 480000.0}
+	pump.Edy.Mon = EDAY{Hrs: 240, D: 120000.0}
 	pumps := []*PUMP{pump}
 
 	pumpmonint(pumps)
 
-	if pump.MQdy.Hrs != 0 {
-		t.Errorf("MQdy.Hrs should be reset to 0, got %d", pump.MQdy.Hrs)
+	if pump.Qdy.Mon.Hrs != 0 {
+		t.Errorf("MQdy.Hrs should be reset to 0, got %d", pump.Qdy.Mon.Hrs)
 	}
-	if pump.MEdy.Hrs != 0 {
-		t.Errorf("MEdy.Hrs should be reset to 0, got %d", pump.MEdy.Hrs)
+	if pump.Edy.Mon.Hrs != 0 {
+		t.Errorf("MEdy.Hrs should be reset to 0, got %d", pump.Edy.Mon.Hrs)
 	}
 }
 
@@ -1064,14 +1064,14 @@ func TestPumpday(t *testing.T) {
 		}
 
 		// After 4 time steps, verify aggregation
-		if pump.Qdy.Hrs != 4 {
-			t.Errorf("Qdy.Hrs = %d, want 4", pump.Qdy.Hrs)
+		if pump.Qdy.Day.Hrs != 4 {
+			t.Errorf("Qdy.Hrs = %d, want 4", pump.Qdy.Day.Hrs)
 		}
-		if pump.Edy.Hrs != 4 {
-			t.Errorf("Edy.Hrs = %d, want 4", pump.Edy.Hrs)
+		if pump.Edy.Day.Hrs != 4 {
+			t.Errorf("Edy.Hrs = %d, want 4", pump.Edy.Day.Hrs)
 		}
-		if pump.Gdy.Hrs != 4 {
-			t.Errorf("Gdy.Hrs = %d, want 4", pump.Gdy.Hrs)
+		if pump.Gdy.Day.Hrs != 4 {
+			t.Errorf("Gdy.Hrs = %d, want 4", pump.Gdy.Day.Hrs)
 		}
 	})
 
@@ -1114,8 +1114,8 @@ func TestPumpday(t *testing.T) {
 		pumpday(Simc, 7, 15, 1200, pumps, 31, 365)
 
 		// OFF control should not aggregate
-		if pump.Qdy.Hrs != 0 {
-			t.Errorf("Qdy.Hrs should be 0 when OFF, got %d", pump.Qdy.Hrs)
+		if pump.Qdy.Day.Hrs != 0 {
+			t.Errorf("Qdy.Hrs should be 0 when OFF, got %d", pump.Qdy.Day.Hrs)
 		}
 	})
 
@@ -1162,8 +1162,8 @@ func TestPumpday(t *testing.T) {
 
 		// Monthly aggregation should happen at end of day
 		// After single call, Hrs should be 1 for daily
-		if pump.Qdy.Hrs != 1 {
-			t.Errorf("Qdy.Hrs = %d, want 1", pump.Qdy.Hrs)
+		if pump.Qdy.Day.Hrs != 1 {
+			t.Errorf("Qdy.Hrs = %d, want 1", pump.Qdy.Day.Hrs)
 		}
 	})
 
@@ -1213,11 +1213,11 @@ func TestPumpday(t *testing.T) {
 
 		// Verify each pump aggregates independently
 		for i, pump := range pumps {
-			if pump.Qdy.Hrs != 1 {
-				t.Errorf("Pump[%d] Qdy.Hrs = %d, want 1", i, pump.Qdy.Hrs)
+			if pump.Qdy.Day.Hrs != 1 {
+				t.Errorf("Pump[%d] Qdy.Hrs = %d, want 1", i, pump.Qdy.Day.Hrs)
 			}
-			if pump.Edy.Hrs != 1 {
-				t.Errorf("Pump[%d] Edy.Hrs = %d, want 1", i, pump.Edy.Hrs)
+			if pump.Edy.Day.Hrs != 1 {
+				t.Errorf("Pump[%d] Edy.Hrs = %d, want 1", i, pump.Edy.Day.Hrs)
 			}
 		}
 	})

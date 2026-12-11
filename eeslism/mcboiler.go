@@ -519,10 +519,10 @@ boidyint (Boiler Daily Integration Initialization)
 func boidyint(Boi []*BOI) {
 	for _, boi := range Boi {
 		// 日集計のリセット
-		svdyint(&boi.Tidy)
-		qdyint(&boi.Qdy)
-		edyint(&boi.Edy)
-		edyint(&boi.Phdy)
+		boi.Tidy.dyint()
+		boi.Qdy.dyint()
+		boi.Edy.dyint()
+		boi.Phdy.dyint()
 	}
 }
 
@@ -556,10 +556,10 @@ boimonint (Boiler Monthly Integration Initialization)
 func boimonint(Boi []*BOI) {
 	for _, boi := range Boi {
 		// 日集計のリセット
-		svdyint(&boi.mTidy)
-		qdyint(&boi.mQdy)
-		edyint(&boi.mEdy)
-		edyint(&boi.mPhdy)
+		boi.Tidy.monint()
+		boi.Qdy.monint()
+		boi.Edy.monint()
+		boi.Phdy.monint()
 	}
 }
 
@@ -596,74 +596,29 @@ boiday (Boiler Daily and Monthly Data Aggregation)
 運用改善や省エネルギー対策の効果評価を行うための重要なデータ集計機能を提供します。
 */
 func boiday(Simc *SIMCONTL, Mon, Day, ttmm int, Boi []*BOI, Nday, SimDayend int) {
-	var Mo, tt int
-
-	Mo = Mon - 1
-	tt = ConvertHour(ttmm)
 	for _, boi := range Boi {
-		// 日集計
-		svdaysum(int64(ttmm), boi.Cmp.Control, boi.Tin, &boi.Tidy)
-		qdaysum(Simc, int64(ttmm), boi.Cmp.Control, boi.Q, &boi.Qdy)
-		edaysum(Simc, ttmm, boi.Cmp.Control, boi.E, &boi.Edy)
-		edaysum(Simc, ttmm, boi.Cmp.Control, boi.Ph, &boi.Phdy)
+		// 日集計・月集計
+		boi.Tidy.sum(Mon, Day, ttmm, boi.Cmp.Control, boi.Tin, Nday, SimDayend)
+		boi.Qdy.sum(Simc, Mon, Day, ttmm, boi.Cmp.Control, boi.Q, Nday, SimDayend)
+		boi.Edy.sum(Simc, Mon, Day, ttmm, boi.Cmp.Control, boi.E, Nday, SimDayend)
+		boi.Phdy.sum(Simc, Mon, Day, ttmm, boi.Cmp.Control, boi.Ph, Nday, SimDayend)
 
-		// 月集計
-		svmonsum(Mon, Day, ttmm, boi.Cmp.Control, boi.Tin, &boi.mTidy, Nday, SimDayend)
-		qmonsum(Simc, Mon, Day, ttmm, boi.Cmp.Control, boi.Q, &boi.mQdy, Nday, SimDayend)
-		emonsum(Simc, Mon, Day, ttmm, boi.Cmp.Control, boi.E, &boi.mEdy, Nday, SimDayend)
-		emonsum(Simc, Mon, Day, ttmm, boi.Cmp.Control, boi.Ph, &boi.mPhdy, Nday, SimDayend)
-
-		// 月・時刻のクロス集計
-		emtsum(Mon, Day, ttmm, boi.Cmp.Control, boi.E, &boi.MtEdy[Mo][tt])
-		emtsum(Mon, Day, ttmm, boi.Cmp.Control, boi.E, &boi.MtPhdy[Mo][tt])
+		// 月・時刻のクロス集計（C版同様 MtPhdy にも E を積算する）
+		boi.MtEdy.sum(Mon, Day, ttmm, boi.Cmp.Control, boi.E)
+		boi.MtPhdy.sum(Mon, Day, ttmm, boi.Cmp.Control, boi.E)
 	}
 }
 
 func boidyprt(fo io.Writer, id int, Boi []*BOI) {
-	switch id {
-	case 0:
-		if len(Boi) > 0 {
-			fmt.Fprintf(fo, "%s  %d\n", BOILER_TYPE, len(Boi))
-		}
-		for _, boi := range Boi {
-			fmt.Fprintf(fo, " %s 1 22\n", boi.Name)
-		}
-	case 1:
-		for _, boi := range Boi {
-			fmt.Fprintf(fo, "%s_Ht H d %s_T T f ", boi.Name, boi.Name)
-			fmt.Fprintf(fo, "%s_ttn h d %s_Tn t f %s_ttm h d %s_Tm t f\n",
-				boi.Name, boi.Name, boi.Name, boi.Name)
-			fmt.Fprintf(fo, "%s_Hh H d %s_Qh Q f %s_Hc H d %s_Qc Q f\n",
-				boi.Name, boi.Name, boi.Name, boi.Name)
-			fmt.Fprintf(fo, "%s_th h d %s_qh q f %s_tc h d %s_qc q f\n",
-				boi.Name, boi.Name, boi.Name, boi.Name)
-			fmt.Fprintf(fo, "%s_He H d %s_E E f %s_te h d %s_Em e f\n",
-				boi.Name, boi.Name, boi.Name, boi.Name)
-			fmt.Fprintf(fo, "%s_Hp H d %s_P E f %s_tp h d %s_Pm e f\n\n",
-				boi.Name, boi.Name, boi.Name, boi.Name)
-		}
-	default:
-		for _, boi := range Boi {
-			fmt.Fprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
-				boi.Tidy.Hrs, boi.Tidy.M,
-				boi.Tidy.Mntime, boi.Tidy.Mn,
-				boi.Tidy.Mxtime, boi.Tidy.Mx)
-
-			fmt.Fprintf(fo, "%1d %3.1f ", boi.Qdy.Hhr, boi.Qdy.H)
-			fmt.Fprintf(fo, "%1d %3.1f ", boi.Qdy.Chr, boi.Qdy.C)
-			fmt.Fprintf(fo, "%1d %2.0f ", boi.Qdy.Hmxtime, boi.Qdy.Hmx)
-			fmt.Fprintf(fo, "%1d %2.0f ", boi.Qdy.Cmxtime, boi.Qdy.Cmx)
-
-			fmt.Fprintf(fo, "%1d %3.1f ", boi.Edy.Hrs, boi.Edy.D)
-			fmt.Fprintf(fo, "%1d %2.0f ", boi.Edy.Mxtime, boi.Edy.Mx)
-
-			fmt.Fprintf(fo, "%1d %3.1f ", boi.Phdy.Hrs, boi.Phdy.D)
-			fmt.Fprintf(fo, "%1d %2.0f\n", boi.Phdy.Mxtime, boi.Phdy.Mx)
-		}
-	}
+	boidmprt(fo, id, Boi, dmDay)
 }
 
 func boimonprt(fo io.Writer, id int, Boi []*BOI) {
+	boidmprt(fo, id, Boi, dmMon)
+}
+
+// boidmprt は boidyprt（k=dmDay）と boimonprt（k=dmMon）の共通本体。
+func boidmprt(fo io.Writer, id int, Boi []*BOI, k dmKind) {
 	switch id {
 	case 0:
 		if len(Boi) > 0 {
@@ -689,20 +644,20 @@ func boimonprt(fo io.Writer, id int, Boi []*BOI) {
 	default:
 		for _, boi := range Boi {
 			fmt.Fprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
-				boi.mTidy.Hrs, boi.mTidy.M,
-				boi.mTidy.Mntime, boi.mTidy.Mn,
-				boi.mTidy.Mxtime, boi.mTidy.Mx)
+				boi.Tidy.at(k).Hrs, boi.Tidy.at(k).M,
+				boi.Tidy.at(k).Mntime, boi.Tidy.at(k).Mn,
+				boi.Tidy.at(k).Mxtime, boi.Tidy.at(k).Mx)
 
-			fmt.Fprintf(fo, "%1d %3.1f ", boi.mQdy.Hhr, boi.mQdy.H)
-			fmt.Fprintf(fo, "%1d %3.1f ", boi.mQdy.Chr, boi.mQdy.C)
-			fmt.Fprintf(fo, "%1d %2.0f ", boi.mQdy.Hmxtime, boi.mQdy.Hmx)
-			fmt.Fprintf(fo, "%1d %2.0f ", boi.mQdy.Cmxtime, boi.mQdy.Cmx)
+			fmt.Fprintf(fo, "%1d %3.1f ", boi.Qdy.at(k).Hhr, boi.Qdy.at(k).H)
+			fmt.Fprintf(fo, "%1d %3.1f ", boi.Qdy.at(k).Chr, boi.Qdy.at(k).C)
+			fmt.Fprintf(fo, "%1d %2.0f ", boi.Qdy.at(k).Hmxtime, boi.Qdy.at(k).Hmx)
+			fmt.Fprintf(fo, "%1d %2.0f ", boi.Qdy.at(k).Cmxtime, boi.Qdy.at(k).Cmx)
 
-			fmt.Fprintf(fo, "%1d %3.1f ", boi.mEdy.Hrs, boi.mEdy.D)
-			fmt.Fprintf(fo, "%1d %2.0f ", boi.mEdy.Mxtime, boi.mEdy.Mx)
+			fmt.Fprintf(fo, "%1d %3.1f ", boi.Edy.at(k).Hrs, boi.Edy.at(k).D)
+			fmt.Fprintf(fo, "%1d %2.0f ", boi.Edy.at(k).Mxtime, boi.Edy.at(k).Mx)
 
-			fmt.Fprintf(fo, "%1d %3.1f ", boi.mPhdy.Hrs, boi.mPhdy.D)
-			fmt.Fprintf(fo, "%1d %2.0f\n", boi.mPhdy.Mxtime, boi.mPhdy.Mx)
+			fmt.Fprintf(fo, "%1d %3.1f ", boi.Phdy.at(k).Hrs, boi.Phdy.at(k).D)
+			fmt.Fprintf(fo, "%1d %2.0f\n", boi.Phdy.at(k).Mxtime, boi.Phdy.at(k).Mx)
 		}
 	}
 }

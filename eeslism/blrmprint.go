@@ -244,7 +244,7 @@ func Dysfprint(Simc *SIMCONTL, fo io.Writer, title string, Mon, Day int, Room []
 			for n := 0; n < Rm.N; n++ {
 				Sd := Rm.rsrf[n]
 				fmt.Fprintf(fo, "%.2f\t%.2f\t%.2f\t%.3g\t%.3g\t",
-					Sd.Tsdy.M, Sd.Tsdy.Mx, Sd.Tsdy.Mn, Sd.SQi.H, Sd.SQi.C)
+					Sd.Tsdy.Day.M, Sd.Tsdy.Day.Mx, Sd.Tsdy.Day.Mn, Sd.SQi.Day.H, Sd.SQi.Day.C)
 			}
 		}
 	}

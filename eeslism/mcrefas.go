@@ -530,90 +530,47 @@ func refaprint(fo io.Writer, id int, Refa []*REFA) {
 
 func refadyint(Refa []*REFA) {
 	for _, refa := range Refa {
-		svdyint(&refa.Tidy)
-		qdyint(&refa.Qdy)
-		edyint(&refa.Edy)
-		edyint(&refa.Phdy)
+		refa.Tidy.dyint()
+		refa.Qdy.dyint()
+		refa.Edy.dyint()
+		refa.Phdy.dyint()
 	}
 }
 
 func refamonint(Refa []*REFA) {
 	for _, refa := range Refa {
-		svdyint(&refa.mTidy)
-		qdyint(&refa.mQdy)
-		edyint(&refa.mEdy)
-		edyint(&refa.mPhdy)
+		refa.Tidy.monint()
+		refa.Qdy.monint()
+		refa.Edy.monint()
+		refa.Phdy.monint()
 	}
 }
 
 func refaday(Simc *SIMCONTL, Mon int, Day int, ttmm int, Refa []*REFA, Nday int, SimDayend int) {
-	Mo := Mon - 1
-	tt := ConvertHour(ttmm)
 	for _, refa := range Refa {
 
-		// 日集計
-		svdaysum(int64(ttmm), refa.Cmp.Control, refa.Tin, &refa.Tidy)
-		qdaysum(Simc, int64(ttmm), refa.Cmp.Control, refa.Q, &refa.Qdy)
-		edaysum(Simc, ttmm, refa.Cmp.Control, refa.E, &refa.Edy)
-		edaysum(Simc, ttmm, refa.Cmp.Control, refa.Ph, &refa.Phdy)
-
-		// 月集計
-		svmonsum(Mon, Day, ttmm, refa.Cmp.Control, refa.Tin, &refa.mTidy, Nday, SimDayend)
-		qmonsum(Simc, Mon, Day, ttmm, refa.Cmp.Control, refa.Q, &refa.mQdy, Nday, SimDayend)
-		emonsum(Simc, Mon, Day, ttmm, refa.Cmp.Control, refa.E, &refa.mEdy, Nday, SimDayend)
-		emonsum(Simc, Mon, Day, ttmm, refa.Cmp.Control, refa.Ph, &refa.mPhdy, Nday, SimDayend)
+		// 日集計・月集計
+		refa.Tidy.sum(Mon, Day, ttmm, refa.Cmp.Control, refa.Tin, Nday, SimDayend)
+		refa.Qdy.sum(Simc, Mon, Day, ttmm, refa.Cmp.Control, refa.Q, Nday, SimDayend)
+		refa.Edy.sum(Simc, Mon, Day, ttmm, refa.Cmp.Control, refa.E, Nday, SimDayend)
+		refa.Phdy.sum(Simc, Mon, Day, ttmm, refa.Cmp.Control, refa.Ph, Nday, SimDayend)
 
 		// 月・時刻のクロス集計
-		emtsum(Mon, Day, ttmm, refa.Cmp.Control, refa.E, &refa.mtEdy[Mo][tt])
-		emtsum(Mon, Day, ttmm, refa.Cmp.Control, refa.E, &refa.mtPhdy[Mo][tt])
+		refa.mtEdy.sum(Mon, Day, ttmm, refa.Cmp.Control, refa.E)
+		refa.mtPhdy.sum(Mon, Day, ttmm, refa.Cmp.Control, refa.E)
 	}
 }
 
 func refadyprt(fo io.Writer, id int, Refa []*REFA) {
-	switch id {
-	case 0:
-		if len(Refa) > 0 {
-			fmt.Fprintf(fo, "%s %d\n", REFACOMP_TYPE, len(Refa))
-		}
-		for _, refa := range Refa {
-			fmt.Fprintf(fo, " %s 1 22\n", refa.Name)
-		}
-	case 1:
-		for _, refa := range Refa {
-			fmt.Fprintf(fo, "%s_Ht H d %s_T T f ", refa.Name, refa.Name)
-			fmt.Fprintf(fo, "%s_ttn h d %s_Tn t f %s_ttm h d %s_Tm t f\n",
-				refa.Name, refa.Name, refa.Name, refa.Name)
-			fmt.Fprintf(fo, "%s_Hh H d %s_Qh Q f %s_Hc H d %s_Qc Q f\n",
-				refa.Name, refa.Name, refa.Name, refa.Name)
-			fmt.Fprintf(fo, "%s_th h d %s_qh q f %s_tc h d %s_qc q f\n",
-				refa.Name, refa.Name, refa.Name, refa.Name)
-			fmt.Fprintf(fo, "%s_He H d %s_E E f %s_te h d %s_Em e f\n",
-				refa.Name, refa.Name, refa.Name, refa.Name)
-			fmt.Fprintf(fo, "%s_Hp H d %s_P E f %s_tp h d %s_Pm e f\n\n",
-				refa.Name, refa.Name, refa.Name, refa.Name)
-		}
-	default:
-		for _, refa := range Refa {
-			fmt.Fprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
-				refa.Tidy.Hrs, refa.Tidy.M,
-				refa.Tidy.Mntime, refa.Tidy.Mn,
-				refa.Tidy.Mxtime, refa.Tidy.Mx)
-
-			fmt.Fprintf(fo, "%1d %3.1f ", refa.Qdy.Hhr, refa.Qdy.H)
-			fmt.Fprintf(fo, "%1d %3.1f ", refa.Qdy.Chr, refa.Qdy.C)
-			fmt.Fprintf(fo, "%1d %2.0f ", refa.Qdy.Hmxtime, refa.Qdy.Hmx)
-			fmt.Fprintf(fo, "%1d %2.0f ", refa.Qdy.Cmxtime, refa.Qdy.Cmx)
-
-			fmt.Fprintf(fo, "%1d %3.1f ", refa.Edy.Hrs, refa.Edy.D)
-			fmt.Fprintf(fo, "%1d %2.0f ", refa.Edy.Mxtime, refa.Edy.Mx)
-
-			fmt.Fprintf(fo, "%1d %3.1f ", refa.Phdy.Hrs, refa.Phdy.D)
-			fmt.Fprintf(fo, "%1d %2.0f\n", refa.Phdy.Mxtime, refa.Phdy.Mx)
-		}
-	}
+	refadmprt(fo, id, Refa, dmDay)
 }
 
 func refamonprt(fo io.Writer, id int, Refa []*REFA) {
+	refadmprt(fo, id, Refa, dmMon)
+}
+
+// refadmprt は refadyprt（k=dmDay）と refamonprt（k=dmMon）の共通本体。
+func refadmprt(fo io.Writer, id int, Refa []*REFA, k dmKind) {
 	switch id {
 	case 0:
 		if len(Refa) > 0 {
@@ -639,20 +596,20 @@ func refamonprt(fo io.Writer, id int, Refa []*REFA) {
 	default:
 		for _, refa := range Refa {
 			fmt.Fprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
-				refa.mTidy.Hrs, refa.mTidy.M,
-				refa.mTidy.Mntime, refa.mTidy.Mn,
-				refa.mTidy.Mxtime, refa.mTidy.Mx)
+				refa.Tidy.at(k).Hrs, refa.Tidy.at(k).M,
+				refa.Tidy.at(k).Mntime, refa.Tidy.at(k).Mn,
+				refa.Tidy.at(k).Mxtime, refa.Tidy.at(k).Mx)
 
-			fmt.Fprintf(fo, "%1d %3.1f ", refa.mQdy.Hhr, refa.mQdy.H)
-			fmt.Fprintf(fo, "%1d %3.1f ", refa.mQdy.Chr, refa.mQdy.C)
-			fmt.Fprintf(fo, "%1d %2.0f ", refa.mQdy.Hmxtime, refa.mQdy.Hmx)
-			fmt.Fprintf(fo, "%1d %2.0f ", refa.mQdy.Cmxtime, refa.mQdy.Cmx)
+			fmt.Fprintf(fo, "%1d %3.1f ", refa.Qdy.at(k).Hhr, refa.Qdy.at(k).H)
+			fmt.Fprintf(fo, "%1d %3.1f ", refa.Qdy.at(k).Chr, refa.Qdy.at(k).C)
+			fmt.Fprintf(fo, "%1d %2.0f ", refa.Qdy.at(k).Hmxtime, refa.Qdy.at(k).Hmx)
+			fmt.Fprintf(fo, "%1d %2.0f ", refa.Qdy.at(k).Cmxtime, refa.Qdy.at(k).Cmx)
 
-			fmt.Fprintf(fo, "%1d %3.1f ", refa.mEdy.Hrs, refa.mEdy.D)
-			fmt.Fprintf(fo, "%1d %2.0f ", refa.mEdy.Mxtime, refa.mEdy.Mx)
+			fmt.Fprintf(fo, "%1d %3.1f ", refa.Edy.at(k).Hrs, refa.Edy.at(k).D)
+			fmt.Fprintf(fo, "%1d %2.0f ", refa.Edy.at(k).Mxtime, refa.Edy.at(k).Mx)
 
-			fmt.Fprintf(fo, "%1d %3.1f ", refa.mPhdy.Hrs, refa.mPhdy.D)
-			fmt.Fprintf(fo, "%1d %2.0f\n", refa.mPhdy.Mxtime, refa.mPhdy.Mx)
+			fmt.Fprintf(fo, "%1d %3.1f ", refa.Phdy.at(k).Hrs, refa.Phdy.at(k).D)
+			fmt.Fprintf(fo, "%1d %2.0f\n", refa.Phdy.at(k).Mxtime, refa.Phdy.at(k).Mx)
 		}
 	}
 }

@@ -299,10 +299,10 @@ hexdyint (Heat Exchanger Daily Integration Initialization)
 */
 func hexdyint(Hex []*HEX) {
 	for _, hex := range Hex {
-		svdyint(&hex.Tcidy)
-		svdyint(&hex.Thidy)
-		qdyint(&hex.Qcidy)
-		qdyint(&hex.Qhidy)
+		hex.Tcidy.dyint()
+		hex.Thidy.dyint()
+		hex.Qcidy.dyint()
+		hex.Qhidy.dyint()
 	}
 }
 
@@ -333,10 +333,10 @@ hexmonint (Heat Exchanger Monthly Integration Initialization)
 */
 func hexmonint(Hex []*HEX) {
 	for _, hex := range Hex {
-		svdyint(&hex.MTcidy)
-		svdyint(&hex.MThidy)
-		qdyint(&hex.MQcidy)
-		qdyint(&hex.MQhidy)
+		hex.Tcidy.monint()
+		hex.Thidy.monint()
+		hex.Qcidy.monint()
+		hex.Qhidy.monint()
 	}
 }
 
@@ -367,71 +367,24 @@ hexday (Heat Exchanger Daily and Monthly Data Aggregation)
 */
 func hexday(Simc *SIMCONTL, Mon, Day, ttmm int, Hex []*HEX, Nday, SimDayend int) {
 	for _, hex := range Hex {
-		// 日集計
-		svdaysum(int64(ttmm), hex.Cmp.Control, hex.Tcin, &hex.Tcidy)
-		svdaysum(int64(ttmm), hex.Cmp.Control, hex.Thin, &hex.Thidy)
-		qdaysum(Simc, int64(ttmm), hex.Cmp.Control, hex.Qci, &hex.Qcidy)
-		qdaysum(Simc, int64(ttmm), hex.Cmp.Control, hex.Qhi, &hex.Qhidy)
-
-		// 月集計
-		svmonsum(Mon, Day, ttmm, hex.Cmp.Control, hex.Tcin, &hex.MTcidy, Nday, SimDayend)
-		svmonsum(Mon, Day, ttmm, hex.Cmp.Control, hex.Thin, &hex.MThidy, Nday, SimDayend)
-		qmonsum(Simc, Mon, Day, ttmm, hex.Cmp.Control, hex.Qci, &hex.MQcidy, Nday, SimDayend)
-		qmonsum(Simc, Mon, Day, ttmm, hex.Cmp.Control, hex.Qhi, &hex.MQhidy, Nday, SimDayend)
+		// 日集計・月集計
+		hex.Tcidy.sum(Mon, Day, ttmm, hex.Cmp.Control, hex.Tcin, Nday, SimDayend)
+		hex.Thidy.sum(Mon, Day, ttmm, hex.Cmp.Control, hex.Thin, Nday, SimDayend)
+		hex.Qcidy.sum(Simc, Mon, Day, ttmm, hex.Cmp.Control, hex.Qci, Nday, SimDayend)
+		hex.Qhidy.sum(Simc, Mon, Day, ttmm, hex.Cmp.Control, hex.Qhi, Nday, SimDayend)
 	}
 }
 
 func hexdyprt(fo io.Writer, id int, Hex []*HEX) {
-	var c byte
-
-	switch id {
-	case 0:
-		if len(Hex) > 0 {
-			fmt.Fprintf(fo, "%s %d\n", HEXCHANGR_TYPE, len(Hex))
-		}
-		for _, hex := range Hex {
-			fmt.Fprintf(fo, " %s 1 28\n", hex.Name)
-		}
-	case 1:
-		for _, hex := range Hex {
-			for j := 0; j < 2; j++ {
-				if j == 0 {
-					c = 'c'
-				} else {
-					c = 'h'
-				}
-				fmt.Fprintf(fo, "%s:%c_Ht H d %s:%c_T T f ", hex.Name, c, hex.Name, c)
-				fmt.Fprintf(fo, "%s:%c_ttn h d %s:%c_Tn t f %s:%c_ttm h d %s:%c_Tm t f\n",
-					hex.Name, c, hex.Name, c, hex.Name, c, hex.Name, c)
-				fmt.Fprintf(fo, "%s:%c_Hh H d %s:%c_Qh Q f %s:%c_Hc H d %s:%c_Qc Q f\n",
-					hex.Name, c, hex.Name, c, hex.Name, c, hex.Name, c)
-				fmt.Fprintf(fo, "%s:%c_th h d %s:%c_qh q f %s:%c_tc h d %s:%c_qc q f\n",
-					hex.Name, c, hex.Name, c, hex.Name, c, hex.Name, c)
-			}
-		}
-	default:
-		for _, hex := range Hex {
-			fmt.Fprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
-				hex.Tcidy.Hrs, hex.Tcidy.M,
-				hex.Tcidy.Mntime, hex.Tcidy.Mn,
-				hex.Tcidy.Mxtime, hex.Tcidy.Mx)
-			fmt.Fprintf(fo, "%1d %3.1f ", hex.Qcidy.Hhr, hex.Qcidy.H)
-			fmt.Fprintf(fo, "%1d %3.1f ", hex.Qcidy.Chr, hex.Qcidy.C)
-			fmt.Fprintf(fo, "%1d %2.0f ", hex.Qcidy.Hmxtime, hex.Qcidy.Hmx)
-			fmt.Fprintf(fo, "%1d %2.0f ", hex.Qcidy.Cmxtime, hex.Qcidy.Cmx)
-			fmt.Fprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
-				hex.Thidy.Hrs, hex.Thidy.M,
-				hex.Thidy.Mntime, hex.Thidy.Mn,
-				hex.Thidy.Mxtime, hex.Thidy.Mx)
-			fmt.Fprintf(fo, "%1d %3.1f ", hex.Qhidy.Hhr, hex.Qhidy.H)
-			fmt.Fprintf(fo, "%1d %3.1f ", hex.Qhidy.Chr, hex.Qhidy.C)
-			fmt.Fprintf(fo, "%1d %2.0f ", hex.Qhidy.Hmxtime, hex.Qhidy.Hmx)
-			fmt.Fprintf(fo, "%1d %2.0f\n", hex.Qhidy.Cmxtime, hex.Qhidy.Cmx)
-		}
-	}
+	hexdmprt(fo, id, Hex, dmDay)
 }
 
 func hexmonprt(fo io.Writer, id int, Hex []*HEX) {
+	hexdmprt(fo, id, Hex, dmMon)
+}
+
+// hexdmprt は hexdyprt（k=dmDay）と hexmonprt（k=dmMon）の共通本体。
+func hexdmprt(fo io.Writer, id int, Hex []*HEX, k dmKind) {
 	var c byte
 
 	switch id {
@@ -462,21 +415,21 @@ func hexmonprt(fo io.Writer, id int, Hex []*HEX) {
 	default:
 		for _, hex := range Hex {
 			fmt.Fprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
-				hex.MTcidy.Hrs, hex.MTcidy.M,
-				hex.MTcidy.Mntime, hex.MTcidy.Mn,
-				hex.MTcidy.Mxtime, hex.MTcidy.Mx)
-			fmt.Fprintf(fo, "%1d %3.1f ", hex.MQcidy.Hhr, hex.MQcidy.H)
-			fmt.Fprintf(fo, "%1d %3.1f ", hex.MQcidy.Chr, hex.MQcidy.C)
-			fmt.Fprintf(fo, "%1d %2.0f ", hex.MQcidy.Hmxtime, hex.MQcidy.Hmx)
-			fmt.Fprintf(fo, "%1d %2.0f ", hex.MQcidy.Cmxtime, hex.MQcidy.Cmx)
+				hex.Tcidy.at(k).Hrs, hex.Tcidy.at(k).M,
+				hex.Tcidy.at(k).Mntime, hex.Tcidy.at(k).Mn,
+				hex.Tcidy.at(k).Mxtime, hex.Tcidy.at(k).Mx)
+			fmt.Fprintf(fo, "%1d %3.1f ", hex.Qcidy.at(k).Hhr, hex.Qcidy.at(k).H)
+			fmt.Fprintf(fo, "%1d %3.1f ", hex.Qcidy.at(k).Chr, hex.Qcidy.at(k).C)
+			fmt.Fprintf(fo, "%1d %2.0f ", hex.Qcidy.at(k).Hmxtime, hex.Qcidy.at(k).Hmx)
+			fmt.Fprintf(fo, "%1d %2.0f ", hex.Qcidy.at(k).Cmxtime, hex.Qcidy.at(k).Cmx)
 			fmt.Fprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
-				hex.MThidy.Hrs, hex.MThidy.M,
-				hex.MThidy.Mntime, hex.MThidy.Mn,
-				hex.MThidy.Mxtime, hex.MThidy.Mx)
-			fmt.Fprintf(fo, "%1d %3.1f ", hex.MQhidy.Hhr, hex.MQhidy.H)
-			fmt.Fprintf(fo, "%1d %3.1f ", hex.MQhidy.Chr, hex.MQhidy.C)
-			fmt.Fprintf(fo, "%1d %2.0f ", hex.MQhidy.Hmxtime, hex.MQhidy.Hmx)
-			fmt.Fprintf(fo, "%1d %2.0f\n", hex.MQhidy.Cmxtime, hex.MQhidy.Cmx)
+				hex.Thidy.at(k).Hrs, hex.Thidy.at(k).M,
+				hex.Thidy.at(k).Mntime, hex.Thidy.at(k).Mn,
+				hex.Thidy.at(k).Mxtime, hex.Thidy.at(k).Mx)
+			fmt.Fprintf(fo, "%1d %3.1f ", hex.Qhidy.at(k).Hhr, hex.Qhidy.at(k).H)
+			fmt.Fprintf(fo, "%1d %3.1f ", hex.Qhidy.at(k).Chr, hex.Qhidy.at(k).C)
+			fmt.Fprintf(fo, "%1d %2.0f ", hex.Qhidy.at(k).Hmxtime, hex.Qhidy.at(k).Hmx)
+			fmt.Fprintf(fo, "%1d %2.0f\n", hex.Qhidy.at(k).Cmxtime, hex.Qhidy.at(k).Cmx)
 		}
 	}
 }

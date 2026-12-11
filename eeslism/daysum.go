@@ -85,6 +85,13 @@ type EDAYDM struct {
 // EDAYMT は月別・時刻別の集計（C版 mtXdy[12][24]）。
 type EDAYMT [12][24]EDAY
 
+// FDAYDM は単純な積算値（float64）の日集計(Day)と月集計(Mon)の組。
+// C版 Qlossdy / MQlossdy のように最大値・時刻を持たない積算値に用いる。
+type FDAYDM struct {
+	Day float64 // 日積算（C版 Xdy）
+	Mon float64 // 月積算（C版 MXdy）
+}
+
 // dmKind は日集計・月集計のどちらを参照するかを表す（印字関数の共通化用）。
 type dmKind int
 

@@ -516,8 +516,8 @@ stheatdyint (Sensible Heat Storage Daily Integration Initialization)
 */
 func stheatdyint(stheat []*STHEAT) {
 	for i := range stheat {
-		stheat[i].Qlossdy = 0.0
-		stheat[i].Qstody = 0.0
+		stheat[i].Qlossdy.dyint()
+		stheat[i].Qstody.dyint()
 
 		stheat[i].Tidy.dyint()
 		stheat[i].Tsdy.dyint()
@@ -555,8 +555,8 @@ stheatmonint (Sensible Heat Storage Monthly Integration Initialization)
 */
 func stheatmonint(stheat []*STHEAT) {
 	for i := range stheat {
-		stheat[i].MQlossdy = 0.0
-		stheat[i].MQstody = 0.0
+		stheat[i].Qlossdy.monint()
+		stheat[i].Qstody.monint()
 
 		stheat[i].Tidy.monint()
 		stheat[i].Tsdy.monint()
@@ -602,17 +602,13 @@ stheatday (Sensible Heat Storage Daily and Monthly Data Aggregation)
 func stheatday(Simc *SIMCONTL, Mon, Day, ttmm int, stheat []*STHEAT, Nday, SimDayend int) {
 	for i := range stheat {
 		// 日集計・月集計
-		stheat[i].Qlossdy += stheat[i].Qls
-		stheat[i].Qstody += stheat[i].Qsto
+		stheat[i].Qlossdy.sum(stheat[i].Qls)
+		stheat[i].Qstody.sum(stheat[i].Qsto)
 		stheat[i].Tidy.sum(Mon, Day, ttmm, stheat[i].Cmp.Control, stheat[i].Tin, Nday, SimDayend)
 		stheat[i].Tody.sum(Mon, Day, ttmm, stheat[i].Cmp.Control, stheat[i].Tout, Nday, SimDayend)
 		stheat[i].Tsdy.sum(Mon, Day, ttmm, stheat[i].Cmp.Control, stheat[i].Ts, Nday, SimDayend)
 		stheat[i].Qdy.sum(Simc, Mon, Day, ttmm, stheat[i].Cmp.Control, stheat[i].Q, Nday, SimDayend)
 		stheat[i].Edy.sum(Simc, Mon, Day, ttmm, stheat[i].Cmp.Control, stheat[i].E, Nday, SimDayend)
-
-		// 月集計
-		stheat[i].MQlossdy += stheat[i].Qls
-		stheat[i].MQstody += stheat[i].Qsto
 
 		// 月・時刻のクロス集計
 		stheat[i].MtEdy.sum(Mon, Day, ttmm, stheat[i].Cmp.Control, stheat[i].E)
@@ -677,12 +673,8 @@ func stheatdmprt(Simc *SIMCONTL, fo io.Writer, id int, stheat []*STHEAT, k dmKin
 			fmt.Fprintf(fo, "%1d %2.0f ", stheat[i].Qdy.at(k).Cmxtime, stheat[i].Qdy.at(k).Cmx)
 			fmt.Fprintf(fo, "%1d %3.1f ", stheat[i].Edy.at(k).Hrs, stheat[i].Edy.at(k).D)
 			fmt.Fprintf(fo, "%1d %2.0f ", stheat[i].Edy.at(k).Mxtime, stheat[i].Edy.at(k).Mx)
-			Qloss, Qsto := stheat[i].Qlossdy, stheat[i].Qstody
-			if k == dmMon {
-				Qloss, Qsto = stheat[i].MQlossdy, stheat[i].MQstody
-			}
 			fmt.Fprintf(fo, " %3.1f %3.1f\n",
-				Qloss*Simc.CffKWh, Qsto*Simc.CffKWh)
+				*stheat[i].Qlossdy.at(k)*Simc.CffKWh, *stheat[i].Qstody.at(k)*Simc.CffKWh)
 		}
 	}
 }

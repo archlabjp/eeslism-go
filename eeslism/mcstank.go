@@ -865,8 +865,8 @@ func stankivprt(fo io.Writer, id int, Stank []*STANK) {
 
 func stankdyint(Stank []*STANK) {
 	for _, stank := range Stank {
-		stank.Qlossdy = 0.0
-		stank.Qstody = 0.0
+		stank.Qlossdy.dyint()
+		stank.Qstody.dyint()
 
 		for j := 0; j < stank.Nin; j++ {
 			s := &stank.Stkdy[j]
@@ -879,8 +879,8 @@ func stankdyint(Stank []*STANK) {
 
 func stankmonint(Stank []*STANK) {
 	for _, stank := range Stank {
-		stank.MQlossdy = 0.0
-		stank.MQstody = 0.0
+		stank.Qlossdy.monint()
+		stank.Qstody.monint()
 
 		for j := 0; j < stank.Nin; j++ {
 			s := &stank.Stkdy[j]
@@ -904,10 +904,8 @@ func stankday(Simc *SIMCONTL, Mon, Day, ttmm int, Stank []*STANK, Nday, SimDayen
 		}
 		S.Tsdy.sum(Mon, Day, ttmm, ON_SW, Ts, Nday, SimDayend)
 
-		stank.Qlossdy += stank.Qloss
-		stank.Qstody += stank.Qsto
-		stank.MQlossdy += stank.Qloss
-		stank.MQstody += stank.Qsto
+		stank.Qlossdy.sum(stank.Qloss)
+		stank.Qstody.sum(stank.Qsto)
 
 		for j := 0; j < stank.Nin; j++ {
 			Ei := stank.Cmp.Elins[j]
@@ -981,12 +979,8 @@ func stankdmprt(Simc *SIMCONTL, fo io.Writer, id int, Stank []*STANK, k dmKind) 
 				fmt.Fprintf(fo, "%1d %2.0f ", S.Qdy.at(k).Hmxtime, S.Qdy.at(k).Hmx)
 				fmt.Fprintf(fo, "%1d %2.0f ", S.Qdy.at(k).Cmxtime, S.Qdy.at(k).Cmx)
 			}
-			Qloss, Qsto := stank.Qlossdy, stank.Qstody
-			if k == dmMon {
-				Qloss, Qsto = stank.MQlossdy, stank.MQstody
-			}
 			fmt.Fprintf(fo, " %3.1f %3.1f\n",
-				Qloss*Simc.CffKWh, Qsto*Simc.CffKWh)
+				*stank.Qlossdy.at(k)*Simc.CffKWh, *stank.Qstody.at(k)*Simc.CffKWh)
 		}
 	}
 }

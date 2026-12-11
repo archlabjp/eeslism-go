@@ -778,8 +778,8 @@ func TestStankdyprt(t *testing.T) {
 			Qdy:  QDAYDM{Day: QDAY{Hhr: 8, H: 40000.0, Chr: 0, C: 0.0, Hmx: 6000.0, Cmx: 0.0, Hmxtime: 1200, Cmxtime: 0}},
 		}
 	}
-	stank.Qlossdy = 4000.0
-	stank.Qstody = 16000.0
+	stank.Qlossdy.Day = 4000.0
+	stank.Qstody.Day = 16000.0
 	stanks := []*STANK{stank}
 
 	t.Run("Header1_id0", func(t *testing.T) {
@@ -829,8 +829,8 @@ func TestStankmonprt(t *testing.T) {
 			Qdy:  QDAYDM{Mon: QDAY{Hhr: 240, H: 1200000.0, Chr: 0, C: 0.0, Hmx: 6500.0, Cmx: 0.0, Hmxtime: 1200, Cmxtime: 0}},
 		}
 	}
-	stank.MQlossdy = 120000.0
-	stank.MQstody = 480000.0
+	stank.Qlossdy.Mon = 120000.0
+	stank.Qstody.Mon = 480000.0
 	stanks := []*STANK{stank}
 
 	t.Run("Header1_id0", func(t *testing.T) {
@@ -863,18 +863,18 @@ func TestStankdyint(t *testing.T) {
 			Qdy:  QDAYDM{Day: QDAY{Hhr: 10, H: 50000.0}},
 		}
 	}
-	stank.Qlossdy = 5000.0
-	stank.Qstody = 20000.0
+	stank.Qlossdy.Day = 5000.0
+	stank.Qstody.Day = 20000.0
 	stanks := []*STANK{stank}
 
 	stankdyint(stanks)
 
 	// After init, values should be reset
-	if stank.Qlossdy != 0.0 {
-		t.Errorf("Qlossdy should be reset to 0, got %f", stank.Qlossdy)
+	if stank.Qlossdy.Day != 0.0 {
+		t.Errorf("Qlossdy should be reset to 0, got %f", stank.Qlossdy.Day)
 	}
-	if stank.Qstody != 0.0 {
-		t.Errorf("Qstody should be reset to 0, got %f", stank.Qstody)
+	if stank.Qstody.Day != 0.0 {
+		t.Errorf("Qstody should be reset to 0, got %f", stank.Qstody.Day)
 	}
 	for i := 0; i < stank.Nin; i++ {
 		if stank.Stkdy[i].Tidy.Day.Hrs != 0 {
@@ -892,18 +892,18 @@ func TestStankmonint(t *testing.T) {
 			Qdy:  QDAYDM{Mon: QDAY{Hhr: 100, H: 500000.0}},
 		}
 	}
-	stank.MQlossdy = 50000.0
-	stank.MQstody = 200000.0
+	stank.Qlossdy.Mon = 50000.0
+	stank.Qstody.Mon = 200000.0
 	stanks := []*STANK{stank}
 
 	stankmonint(stanks)
 
 	// After init, values should be reset
-	if stank.MQlossdy != 0.0 {
-		t.Errorf("MQlossdy should be reset to 0, got %f", stank.MQlossdy)
+	if stank.Qlossdy.Mon != 0.0 {
+		t.Errorf("MQlossdy should be reset to 0, got %f", stank.Qlossdy.Mon)
 	}
-	if stank.MQstody != 0.0 {
-		t.Errorf("MQstody should be reset to 0, got %f", stank.MQstody)
+	if stank.Qstody.Mon != 0.0 {
+		t.Errorf("MQstody should be reset to 0, got %f", stank.Qstody.Mon)
 	}
 	for i := 0; i < stank.Nin; i++ {
 		if stank.Stkdy[i].Tidy.Mon.Hrs != 0 {
@@ -966,14 +966,14 @@ func TestStankday(t *testing.T) {
 
 		// Qlossdy should accumulate: 500 * 4 = 2000
 		expectedQloss := 500.0 * 4
-		if stank.Qlossdy != expectedQloss {
-			t.Errorf("Qlossdy = %f, want %f", stank.Qlossdy, expectedQloss)
+		if stank.Qlossdy.Day != expectedQloss {
+			t.Errorf("Qlossdy = %f, want %f", stank.Qlossdy.Day, expectedQloss)
 		}
 
 		// Qstody should accumulate: 2000 * 4 = 8000
 		expectedQsto := 2000.0 * 4
-		if stank.Qstody != expectedQsto {
-			t.Errorf("Qstody = %f, want %f", stank.Qstody, expectedQsto)
+		if stank.Qstody.Day != expectedQsto {
+			t.Errorf("Qstody = %f, want %f", stank.Qstody.Day, expectedQsto)
 		}
 
 		// Check inlet aggregation
@@ -1024,7 +1024,7 @@ func TestStankday(t *testing.T) {
 		stankday(Simc, 7, 31, 2400, stanks, 31, 365)
 
 		// Monthly values should be copied at end of day
-		if stank.MQlossdy == 0.0 && stank.Qlossdy > 0.0 {
+		if stank.Qlossdy.Mon == 0.0 && stank.Qlossdy.Day > 0.0 {
 			// This is expected because monthly copy only happens at end of day
 		}
 	})
@@ -1119,8 +1119,8 @@ func TestStankday(t *testing.T) {
 				t.Errorf("Stank[%d] Tsdy.Hrs = %d, want 1", i, stank.Stkdy[0].Tsdy.Day.Hrs)
 			}
 			expectedQloss := 300.0 + float64(i)*100
-			if stank.Qlossdy != expectedQloss {
-				t.Errorf("Stank[%d] Qlossdy = %f, want %f", i, stank.Qlossdy, expectedQloss)
+			if stank.Qlossdy.Day != expectedQloss {
+				t.Errorf("Stank[%d] Qlossdy = %f, want %f", i, stank.Qlossdy.Day, expectedQloss)
 			}
 		}
 	})

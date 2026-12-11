@@ -205,34 +205,32 @@ type STHEATCA struct {
 }
 
 type STHEAT struct {
-	Name    string
-	Cat     *STHEATCA
-	Cmp     *COMPNT
-	Pcm     *PCM     // 電気蓄熱暖房器内臓PCMのスペック構造体
-	CG      float64  /* 熱容量流量 [W/K] */
-	Ts      float64  /* 蓄熱体温度 [℃] */
-	Tsold   float64  /* 前時間砕石温度 [℃] */
-	Tin     float64  /* 入口（吸込）温度 [℃] */
-	Tout    float64  /* 出口（吹出）温度 [℃] */
-	Tenv    *float64 /* 周囲温度 [℃] */
-	Q       float64  /* 供給熱量 [W] */
-	E       float64  /* 電気ヒーター消費電力 [W] */
-	Qls     float64  /* 熱損失 [W] */
-	Qsto    float64  /* 蓄熱量 [W] */
-	Qlossdy float64  /* 日積算熱損失 [kWh] */
-	Qstody  float64  /* 日積算蓄熱量 [kWh] */
-	MPCM    float64  // 電気蓄熱暖房器内臓PCMの容量[m3]
-	Hcap    float64  // 熱容量（PCM潜熱も含む）
-	Room    *ROOM    /* 蓄熱暖房器設置室構造体 */
-	Tidy    SVDAYDM  /* 入口温度 日・月集計（C版 Tidy / MTidy） */
-	Tody    SVDAYDM  /* 出口温度 日・月集計 */
-	Tsdy    SVDAYDM  /* 蓄熱体温度 日・月集計 */
-	Qdy     QDAYDM   /* 室供給熱量 日・月集計 */
-	Edy     EDAYDM
+	Name  string
+	Cat   *STHEATCA
+	Cmp   *COMPNT
+	Pcm   *PCM     // 電気蓄熱暖房器内臓PCMのスペック構造体
+	CG    float64  /* 熱容量流量 [W/K] */
+	Ts    float64  /* 蓄熱体温度 [℃] */
+	Tsold float64  /* 前時間砕石温度 [℃] */
+	Tin   float64  /* 入口（吸込）温度 [℃] */
+	Tout  float64  /* 出口（吹出）温度 [℃] */
+	Tenv  *float64 /* 周囲温度 [℃] */
+	Q     float64  /* 供給熱量 [W] */
+	E     float64  /* 電気ヒーター消費電力 [W] */
+	Qls   float64  /* 熱損失 [W] */
+	Qsto  float64  /* 蓄熱量 [W] */
+	MPCM  float64  // 電気蓄熱暖房器内臓PCMの容量[m3]
+	Hcap  float64  // 熱容量（PCM潜熱も含む）
+	Room  *ROOM    /* 蓄熱暖房器設置室構造体 */
+	Tidy  SVDAYDM  /* 入口温度 日・月集計（C版 Tidy / MTidy） */
+	Tody  SVDAYDM  /* 出口温度 日・月集計 */
+	Tsdy  SVDAYDM  /* 蓄熱体温度 日・月集計 */
+	Qdy   QDAYDM   /* 室供給熱量 日・月集計 */
+	Edy   EDAYDM
 	//mtEdy [12][24]EDAY
-	MQlossdy float64 /* 日積算熱損失 [kWh] */
-	MQstody  float64 /* 日積算蓄熱量 [kWh] */
-	MtEdy    EDAYMT  // 月別時刻別消費電力[kWh]
+	Qlossdy FDAYDM /* 熱損失 日・月積算（C版 Qlossdy / MQlossdy） */
+	Qstody  FDAYDM /* 蓄熱量 日・月積算（C版 Qstody / MQstody） */
+	MtEdy   EDAYMT // 月別時刻別消費電力[kWh]
 }
 
 /*---- Satoh Debug VAV  2000/10/30 ----*/
@@ -552,12 +550,10 @@ type STANK struct {
 	Qloss float64 /* 槽熱損失　*/
 	Qsto  float64 /*  槽蓄熱量 */
 
-	Tenv     *float64 /* 周囲温度のアドレス */
-	Stkdy    []STKDAY // 流入口ごとの日・月集計（C版 stkdy / mstkdy）
-	Qlossdy  float64
-	Qstody   float64
-	MQlossdy float64
-	MQstody  float64
+	Tenv    *float64 /* 周囲温度のアドレス */
+	Stkdy   []STKDAY // 流入口ごとの日・月集計（C版 stkdy / mstkdy）
+	Qlossdy FDAYDM   // 熱損失 日・月積算（C版 Qlossdy / MQlossdy）
+	Qstody  FDAYDM   // 蓄熱量 日・月積算（C版 Qstody / MQstody）
 }
 
 type STKDAY struct {

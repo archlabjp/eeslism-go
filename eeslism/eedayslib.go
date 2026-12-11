@@ -556,6 +556,26 @@ func (m *EDAYMT) sum(Mon, Day, ttmm int, control ControlSWType, E float64) {
 	emtsum(Mon, Day, ttmm, control, E, &m[Mon-1][ConvertHour(ttmm)])
 }
 
+// dyint は日積算を 0 に戻す。
+func (f *FDAYDM) dyint() { f.Day = 0.0 }
+
+// monint は月積算を 0 に戻す。
+func (f *FDAYDM) monint() { f.Mon = 0.0 }
+
+// sum は v を日積算と月積算に加える。
+func (f *FDAYDM) sum(v float64) {
+	f.Day += v
+	f.Mon += v
+}
+
+// at は k に応じて日積算または月積算を返す。
+func (f *FDAYDM) at(k dmKind) *float64 {
+	if k == dmMon {
+		return &f.Mon
+	}
+	return &f.Day
+}
+
 // at は k に応じて日集計または月集計を返す。
 func (s *SVDAYDM) at(k dmKind) *SVDAY {
 	if k == dmMon {

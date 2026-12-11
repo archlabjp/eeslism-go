@@ -367,14 +367,14 @@ func buildGdat(in *RunOptions, Simc *SIMCONTL, Daytm *DAYTM, Wd *WDAT) GdatResul
 			}
 		}
 		if r.Periodic != nil {
-			Simc.Perio = 'y' // 周期定常計算フラグの変更
+			Simc.Perio = true // 周期定常計算フラグの変更
 			out.Days = FNNday(r.Periodic.Month, r.Periodic.Day)
 			out.Dayxs = out.Days // 助走計算開始日
 			Daytm.Mon = r.Periodic.Month
 			Daytm.Day = r.Periodic.Day
 		}
 		if r.RepeatDays != nil {
-			if Simc.Perio != 'y' {
+			if !Simc.Perio {
 				fmt.Println("周期定常計算の指定がされていません")
 			}
 			out.Daye = out.Days + *r.RepeatDays - 1
@@ -394,7 +394,7 @@ func buildGdat(in *RunOptions, Simc *SIMCONTL, Daytm *DAYTM, Wd *WDAT) GdatResul
 		out.Pmvpri = 1
 	}
 	if in.Print.HeatElements {
-		Simc.Helmkey = 'y'
+		Simc.Helmkey = true
 	}
 	if in.Print.Debug {
 		Simc.Debug = true

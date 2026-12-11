@@ -161,7 +161,7 @@ type RunSpec struct {
 	End   *MonthDay `json:"end,omitempty"`
 
 	// Periodic は `-periodic mm/dd` 周期定常計算とその計算日。
-	// nil なら通常計算。非 nil なら `Simc.Perio = 'y'` となり、
+	// nil なら通常計算。非 nil なら `Simc.Perio = true` となり、
 	// 計算開始日・助走開始日ともにこの日になる。
 	//
 	// 内部フィールド: Simc.Perio
@@ -226,7 +226,7 @@ type RunPrintOptions struct {
 
 	// HeatElements は `*helm` 要素別熱損失・熱取得の出力指定。
 	//
-	// 内部フィールド: Simc.Helmkey ('y')
+	// 内部フィールド: Simc.Helmkey (true)
 	HeatElements bool `json:"heatElements,omitempty"`
 
 	// Log は `*log` 処理経過をログファイル `<出力名>.log` に出力する。

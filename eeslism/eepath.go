@@ -308,7 +308,7 @@ type ELOUT struct {
 	Id      ELIOType      // 出口の識別番号（熱交換器の'C'、'H'や全熱交換器の'E'、'O'など）
 	Fluid   FliudType     // 通過する流体の種類（a:空気（温度）、x:空気（湿度）、W:水））
 	Control ControlSWType // 経路の制御
-	Sysld   rune          // 負荷を計算する場合は'y'、成り行きの場合は'n'
+	Sysld   bool          // 負荷を計算する場合は true、成り行きの場合は false（C版 'y'/'n'）
 	G       float64       // 流量
 	Q       float64       // 熱量
 	Sysv    float64       // 連立方程式の答え
@@ -424,7 +424,7 @@ type VALV struct {
 	Count    int
 	X        float64       // バルブ開度
 	Xinit    *float64      // バルブ開度の初期値
-	Org      byte          // CONTRLで指定されているとき'y' それ以外は'n'
+	Org      bool          // CONTRLで指定されているとき true
 	Cmp      *COMPNT
 	Cmb      *COMPNT
 	Mon      *COMPNT

@@ -94,7 +94,7 @@ func Pflow(Simc *SIMCONTL, _Mpath []*MPATH, Wd *WDAT) {
 						// 二方弁の計算
 						Plist.G = *Plist.Go
 						vc = Plist.Valv
-						if vc == nil || vc.Org == 'y' {
+						if vc == nil || vc.Org {
 							if vc.X < 0.0 {
 								s = fmt.Sprintf("%s のバルブ開度 %f が不正です。", vc.Name, vc.X)
 								Eprint(Simc.Ferr, "<Pflow>", s)
@@ -111,7 +111,7 @@ func Pflow(Simc *SIMCONTL, _Mpath []*MPATH, Wd *WDAT) {
 						vc = Plist.Valv
 						vcmb = vc.Cmb.Eqp.(*VALV)
 
-						if vc.Org == 'y' {
+						if vc.Org {
 							Plist.G = vc.X * *vc.MGo
 						} else {
 							Plist.G = (1.0 - vcmb.X) * *vc.MGo

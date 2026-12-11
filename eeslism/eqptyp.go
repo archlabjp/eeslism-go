@@ -558,9 +558,9 @@ type STANK struct {
 	Ncalcihex int // 内径と長さから計算される内蔵熱交のモデルの数
 	Pthcon    []ELIOType
 	Batchcon  []ControlSWType /* バッチ給水、排出スケジュール　'F':給水 'D':排出 */
-	Ihex      []rune          /* 内蔵熱交換器のある経路のとき ihex[i]='y' */
-	Cfcalc    rune            /* cfcalc = 'y':要素モデル係数の計算する。
-							'n':要素モデル係数の計算しない。
+	Ihex      []bool          /* 内蔵熱交換器のある経路のとき ihex[i]=true */
+	Cfcalc    bool            /* cfcalc = true:要素モデル係数の計算する。
+							false:要素モデル係数の計算しない。
 	(温度分布の逆転時再計算指定のときに使用*/
 	B   []float64
 	R   []float64
@@ -702,11 +702,20 @@ const (
 )
 
 // 空調機負荷仮想機器
+// RMACFlgType は HCLOAD がルームエアコンかどうかとその種別（C版 RMACFlg の文字）。
+type RMACFlgType int
+
+const (
+	RMACFlg_NONE  RMACFlgType = iota // C版 'N': ルームエアコンではない
+	RMACFlg_RMAC                     // C版 'Y': ルームエアコン(RMAC)
+	RMACFlg_RMACD                    // C版 'y': ルームエアコン(RMACD)
+)
+
 type HCLOAD struct {
 	Name    string
 	Loadt   *ControlSWType
 	Loadx   *ControlSWType
-	RMACFlg rune          // 'Y': ルームエアコン(RMAC), 'y':ルームエアコン(RMACD) ←ほぼ同じだが Hcldene 関数での負荷計算処理が違う
+	RMACFlg RMACFlgType   // ルームエアコンの種別（C版 'N'/'Y'/'y'）。RMAC と RMACD はほぼ同じだが Hcldene 関数での負荷計算処理が違う
 	Chmode  ControlSWType // スケジュール等によって設定されている運転モード
 	//		opmode rune			// 実際の運転時のモード
 	Type    HCLoadType /* 'D':直膨コイル想定 'W':冷温水コイル想定　*/

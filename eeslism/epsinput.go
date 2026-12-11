@@ -253,21 +253,21 @@ func esoint(fi io.Reader, err string, Ntime int, Estl *ESTL, _Tlist []TLIST, fer
 
 		Tlist.Name = nm
 		Tlist.Id = id
-		Tlist.Req = 'n'
+		Tlist.Req = false
 
 		if Estl.Nrqlist == 0 && Estl.Nvreq == 0 {
-			Tlist.Req = 'y'
+			Tlist.Req = true
 		} else {
 			R = &Estl.Rq[rqIdx]
 			for j := 0; j < Estl.Nrqlist; j++ {
 				if (Tlist.Name == R.Name || R.Name == "*") &&
 					(Tlist.Id == R.Id || R.Id == "*") {
-					Tlist.Req = 'y'
+					Tlist.Req = true
 					break
 				} else if st = strings.IndexRune(Tlist.Name, ':'); st != -1 {
 
 					if Tlist.Name[:st] == R.Name[:st] && R.Id == "*" {
-						Tlist.Req = 'y'
+						Tlist.Req = true
 						break
 					}
 				}
@@ -276,7 +276,7 @@ func esoint(fi io.Reader, err string, Ntime int, Estl *ESTL, _Tlist []TLIST, fer
 			for j := 0; j < Estl.Nvreq; j++ {
 				V = &Estl.Vreq[j]
 				if *V == Tlist.Vtype {
-					Tlist.Req = 'y'
+					Tlist.Req = true
 					break
 				}
 			}
@@ -392,7 +392,7 @@ tmdata (Time Data Input for Simulation Results)
 省エネルギー設計、快適性評価、
 および運用改善のための意思決定を支援するための重要な役割を果たします。
 */
-func tmdata(Vcfile *VCFILE, Tmdt *TMDT, Daytm *DAYTM, perio rune) int {
+func tmdata(Vcfile *VCFILE, Tmdt *TMDT, Daytm *DAYTM, perio bool) int {
 	var err error
 	fi := Vcfile.Fi
 	Estl := &Vcfile.Estl
@@ -403,7 +403,7 @@ func tmdata(Vcfile *VCFILE, Tmdt *TMDT, Daytm *DAYTM, perio rune) int {
 		s := scanner.Text()
 
 		if s == "INAN" || s == "end" {
-			if Vcfile.Ic != 2 || perio == 'y' {
+			if Vcfile.Ic != 2 || perio {
 				_, err := fi.Seek(Vcfile.Ad, io.SeekStart)
 				if err != nil {
 					panic(err)
@@ -509,7 +509,7 @@ esdatgt (Energy Simulation Data Get)
     文字列を浮動小数点数（`float64`）、整数（`int`）、
     または文字（`rune`）に変換し、
     対応する`Fval`, `Ival`, `Cval`配列に格納します。
-  - **選択項目の考慮**: `Tlist[j].Req == 'y'` の条件は、
+  - **選択項目の考慮**: `Tlist[j].Req` の条件は、
     ユーザーが選択した項目のみを読み込むことを意味します。
     これにより、必要なデータのみを効率的に抽出し、
     メモリ使用量を削減できます。
@@ -529,7 +529,7 @@ func esdatgt(fi io.Reader, i int, Ndata int, Tlist []TLIST) {
 	for j := 0; j < Ndata; j++ {
 		if scanner.Scan() {
 			s := scanner.Text()
-			if Tlist[j].Req == 'y' || Tlist[j].Vtype == 'h' || Tlist[j].Vtype == 'H' {
+			if Tlist[j].Req || Tlist[j].Vtype == 'h' || Tlist[j].Vtype == 'H' {
 				switch Tlist[j].Ptype {
 				case 'f':
 					fval, err := strconv.ParseFloat(s, 64)

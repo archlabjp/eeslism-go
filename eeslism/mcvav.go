@@ -258,7 +258,7 @@ func VAVene(Simc *SIMCONTL, vav []*VAV, VAVrest *int) {
 			}
 
 			elo.Control = ON_SW
-			elo.Sysld = 'n'
+			elo.Sysld = false
 
 			if v.Mon != 'h' && elo.Emonitr != nil {
 				elo.Emonitr.Control = ON_SW

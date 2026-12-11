@@ -40,7 +40,7 @@ func Contlschdlr(Simc *SIMCONTL, _Contl []*CONTL, Mpath []*MPATH, _Compnt []*COM
 
 		for m := 0; m < Compnt.Nout; m++ {
 			Eo := Compnt.Elouts[m]
-			Eo.Sysld = 'n'
+			Eo.Sysld = false
 			Eo.Control = OFF_SW
 		}
 	}
@@ -144,7 +144,7 @@ func Contlschdlr(Simc *SIMCONTL, _Contl []*CONTL, Mpath []*MPATH, _Compnt []*COM
 		for m := 0; m < Compnt.Nout; m++ {
 			Eo := Compnt.Elouts[m]
 			if Eo.Control == LOAD_SW {
-				Eo.Eldobj.Sysld = 'y'
+				Eo.Eldobj.Sysld = true
 			}
 		}
 	}
@@ -346,11 +346,11 @@ func (Plist *PLIST) lpathschbat(Simc *SIMCONTL) {
 暖房時冷房負荷または冷房時暖房負荷のときは自然室温計算　*/
 
 func rmloadreset(Qload float64, loadsw ControlSWType, Eo *ELOUT, SWITCH ControlSWType) int {
-	if Eo.Sysld == 'y' {
+	if Eo.Sysld {
 		if (loadsw == HEATING_LOAD && Qload < 0.0) ||
 			(loadsw == COOLING_LOAD && Qload > 0.0) {
 			Eo.Control = SWITCH
-			Eo.Sysld = 'n'
+			Eo.Sysld = false
 			return 1
 		} else {
 			return 0
@@ -372,7 +372,7 @@ func chswreset(Qload float64, chmode ControlSWType, Eo *ELOUT) int {
 		(chmode == COOLING_SW && Qload > 0.0) {
 		Elo = Eo
 		Elo.Control = ON_SW
-		Elo.Sysld = 'n'
+		Elo.Sysld = false
 		Elo.Emonitr.Control = ON_SW
 		return 1
 	} else {
@@ -397,7 +397,7 @@ func chqlreset(Hcload *HCLOAD) int {
 	if (wet && Ql > Q_EPSILON) || (wet && Qs >= Q_EPSILON) {
 		Hcload.Wetmode = false
 		Elo.Control = ON_SW
-		Elo.Sysld = 'n'
+		Elo.Sysld = false
 
 		if Elo.Emonitr != nil {
 			Elo.Emonitr.Control = ON_SW
@@ -410,7 +410,7 @@ func chqlreset(Hcload *HCLOAD) int {
 	if chmode == COOLING_SW && (Ql > Q_EPSILON || Qs >= Q_EPSILON) {
 		Elo.Control = ON_SW
 		Hcload.Wetmode = false
-		Elo.Sysld = 'n'
+		Elo.Sysld = false
 		if Elo.Emonitr != nil {
 			Elo.Emonitr.Control = ON_SW
 		}
@@ -424,7 +424,7 @@ func chqlreset(Hcload *HCLOAD) int {
 /* 過負荷運転ための再設定 */
 
 func maxcapreset(Qload, Qmax float64, chmode ControlSWType, Eo *ELOUT) int {
-	var Eosysld rune
+	var Eosysld bool
 	var Eocontrol, Eoemonitrcontrol, Eqpcmpcntrol ControlSWType
 	var eqpModeChanged bool
 
@@ -458,7 +458,7 @@ func maxcapreset(Qload, Qmax float64, chmode ControlSWType, Eo *ELOUT) int {
 		(chmode == COOLING_SW && Qload < Qmax) {
 		// 過負荷なので最大能力で再計算する
 		Eo.Control = ON_SW
-		Eo.Sysld = 'n'
+		Eo.Sysld = false
 		Eo.Emonitr.Control = ON_SW
 		Eo.Cmp.Control = ON_SW
 

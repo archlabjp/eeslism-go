@@ -174,7 +174,7 @@ func TestHcldene(t *testing.T) {
 		Hcldene(hcloads, &LDrest, wd)
 
 		// Verify RMAC specific calculations
-		if hcload.RMACFlg == 'Y' || hcload.RMACFlg == 'y' {
+		if hcload.RMACFlg == RMACFlg_RMAC || hcload.RMACFlg == RMACFlg_RMACD {
 			t.Logf("RMAC calculation results - Qt: %.1f, Ele: %.1f, COP: %.2f", 
 				hcload.Qt, hcload.Ele, hcload.COP)
 		}
@@ -579,7 +579,7 @@ func createEnergyTestHCLOAD() *HCLOAD {
 
 func createRMACTestHCLOAD() *HCLOAD {
 	hcload := createBasicHCLOAD()
-	hcload.RMACFlg = 'Y'
+	hcload.RMACFlg = RMACFlg_RMAC
 	hcload.Qc = -5000.0  // 5kW cooling
 	hcload.COPc = 3.0
 	hcload.rc = 1.2

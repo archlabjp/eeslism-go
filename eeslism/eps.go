@@ -109,7 +109,7 @@ type TLIST struct /* シミュレーション結果 */
 	Stype rune /* データ処理種別 t:積算値  a:平均値  n:最小値  m;最大値  */
 
 	Ptype rune /* データ型  c:文字型  d:整数型  f:実数型 */
-	Req   rune
+	Req   bool /* 出力対象として要求されているとき true */
 
 	Fval []float64
 	Ival []int

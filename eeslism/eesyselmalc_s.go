@@ -469,12 +469,12 @@ func Elmalloc(
 			// ルームエアコンの場合
 			switch c {
 			case RMAC_TYPE:
-				Hcload[hcloadIdx].RMACFlg = 'Y'
+				Hcload[hcloadIdx].RMACFlg = RMACFlg_RMAC
 
 				// エアコンの機器スペックを読み込む
 				rmacdat(Hcload[hcloadIdx], ferr)
 			case RMACD_TYPE:
-				Hcload[hcloadIdx].RMACFlg = 'y'
+				Hcload[hcloadIdx].RMACFlg = RMACFlg_RMACD
 
 				// エアコンの機器スペックを読み込む
 				rmacddat(Hcload[hcloadIdx], ferr)

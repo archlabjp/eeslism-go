@@ -526,21 +526,21 @@ func Entry(InFile string, efl_path string) error {
 		}
 
 		day := ((nday - 1) % 365) + 1
-		if Simc.Perio == 'y' {
+		if Simc.Perio {
 			day = Simc.Daystart
 		}
 		Daytm.DayOfYear = day
 
 		Simc.Runtime.DayprnNow = Simc.Dayprn[day] != 0
 
-		if Simc.Perio != 'y' && nday > Simc.Daystartx {
+		if !Simc.Perio && nday > Simc.Daystartx {
 			Daytm.Mon, Daytm.Day = monthday(Daytm.Mon, Daytm.Day)
 		}
 
 		if nday >= Simc.Daystart {
 			Daytm.Ddpri = 1
 		}
-		if Simc.Perio == 'y' && nday != Simc.Dayend {
+		if Simc.Perio && nday != Simc.Dayend {
 			Daytm.Ddpri = 0
 		}
 
@@ -916,7 +916,7 @@ func Entry(InFile string, efl_path string) error {
 					PCMfunchk(Simc, Rmvls.Room, &Wd, &PCMfunreset)
 
 					// 壁体内部温度の計算と収束計算のチェック
-					if Rmvls.Pcmiterate == 'y' {
+					if Rmvls.Pcmiterate {
 						PCMwlchk(Simc, i, Rmvls, &Exsf, &Wd, &LDreset)
 					}
 
@@ -970,7 +970,7 @@ func Entry(InFile string, efl_path string) error {
 			// 太陽電池内蔵壁体の発電量計算
 			CalcPowerOutput(Rmvls.Sd, &Wd, &Exsf)
 
-			if Simc.Helmkey == 'y' {
+			if Simc.Helmkey {
 				Helmroom(Simc, Rmvls.Room, Rmvls.Qrm, &Rmvls.Qetotal, Wd.T, Wd.X)
 			}
 
@@ -1042,7 +1042,7 @@ func Entry(InFile string, efl_path string) error {
 			if Daytm.Ddpri != 0 {
 				// 室の日集計、月集計
 				Roomday(Simc, Daytm.Mon, Daytm.Day, day, Daytm.Ttmm, Rmvls.Room, Rmvls.Rdpnl)
-				if Simc.Helmkey == 'y' {
+				if Simc.Helmkey {
 					Helmdy(Simc, day, Rmvls.Room, &Rmvls.Qetotal)
 				}
 

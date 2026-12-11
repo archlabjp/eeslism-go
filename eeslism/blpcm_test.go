@@ -14,7 +14,7 @@ func TestPCMdata(t *testing.T) {
 		fi := NewEeTokens(input)
 
 		var pcm []*PCM
-		var pcmiterate rune
+		var pcmiterate bool
 
 		PCMdata(fi, "test", &pcm, &pcmiterate, os.Stderr)
 
@@ -65,7 +65,7 @@ func TestPCMdata(t *testing.T) {
 		fi := NewEeTokens(input)
 
 		var pcm []*PCM
-		var pcmiterate rune
+		var pcmiterate bool
 
 		PCMdata(fi, "test", &pcm, &pcmiterate, os.Stderr)
 
@@ -141,7 +141,7 @@ func TestPCMdata(t *testing.T) {
 		fi := NewEeTokens(input)
 
 		var pcm []*PCM
-		var pcmiterate rune
+		var pcmiterate bool
 
 		PCMdata(fi, "test", &pcm, &pcmiterate, os.Stderr)
 

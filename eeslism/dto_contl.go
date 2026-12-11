@@ -216,7 +216,7 @@ type ContlLoad struct {
 type ContlValv struct {
 	// Name は温調弁の機器名(SYSCMP で `-type VT` として定義したもの)。
 	//
-	// 内部フィールド: COMPNT.Eqp.(*VALV)(と VALV.Org='y')
+	// 内部フィールド: COMPNT.Eqp.(*VALV)(と VALV.Org=true)
 	Name string `json:"name"`
 
 	// Init は `-init <初期開度>` の値。設定値スケジュール名または

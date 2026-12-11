@@ -317,7 +317,7 @@ func Refacfv(Refa []*REFA, ferr *os.File) {
 			Eo1.Coeffo = cG
 
 			if Eo1.Control != OFF_SW {
-				if Eo1.Sysld == 'y' {
+				if Eo1.Sysld {
 					Eo1.Co = 0.0
 					Eo1.Coeffin[0] = -cG
 				} else {
@@ -391,7 +391,7 @@ func Refaene(Refa []*REFA, LDreset *int, ferr *os.File) {
 			refa.Ph = refa.Cat.Ph
 			refa.Q = refa.cG * (Eo.Sysv - refa.Tin)
 
-			if Eo.Sysld == 'n' {
+			if !Eo.Sysld {
 				refa.Qmax = refa.Q
 
 				if refa.Cat.Nmode > 0 {

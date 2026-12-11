@@ -237,7 +237,7 @@ func TestWallfdc(t *testing.T) {
 			Conds:    0.5,       // Solid conductivity
 			Condl:    0.3,       // Liquid conductivity
 			Condtype: 'm',
-			AveTemp:  'y',
+			AveTemp:  true,
 		}
 
 		wall := &WALL{

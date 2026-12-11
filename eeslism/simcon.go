@@ -99,9 +99,9 @@ type SIMCONTL struct {
 	Unit       string        // 単位系
 	Unitdy     string        //
 	Timeid     []rune        // 時間別計算値出力識別子 ?
-	Helmkey    rune          // 要素別熱取得、熱損失計算 'y'
+	Helmkey    bool          // 要素別熱取得、熱損失計算のとき true
 	Wdtype     rune          // 気象データファイル種別 'H':HASP標準形式　'E':VCFILE入力形式 */
-	Perio      rune          // 周期定常計算の時'y'
+	Perio      bool          // 周期定常計算の時 true
 	Fwdata     io.ReadSeeker // 気象データファイルのファイルポインタ
 	Fwdata2    io.ReadSeeker // 気象データファイルのファイルポインタ(なぜ2つあるのか?)
 	Ferr       *os.File      // ログ(デバッグ出力)と Eprint/Errprint のエラーメッセージの出力先。旧パッケージ変数 Ferr。nil なら出さない(closeLogFile 参照)

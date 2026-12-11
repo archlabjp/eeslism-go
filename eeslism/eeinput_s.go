@@ -698,7 +698,7 @@ func Eeinput(Ipath string, efl_path string, bdata, week, schtba, schnma string, 
 			section := tokens.GetSection()
 			Wd.RNtype = 'C'
 			Wd.Intgtsupw = 'N'
-			Simc.Perio = 'n' // 周期定常計算フラグを'n'に初期化
+			Simc.Perio = false // 周期定常計算フラグを false に初期化
 			g := Gdata(Simc, section, Daytm, Wd)
 			daystartx, daystart, dayend = g.Dayxs, g.Days, g.Daye
 			Twallinit = g.Tini
@@ -962,7 +962,7 @@ func Eeinput(Ipath string, efl_path string, bdata, week, schtba, schnma string, 
 	// 要素別熱損失・熱取得（記憶域確保）
 	Helminit("Helminit", Simc.Helmkey, Rmvls.Room, &Rmvls.Qetotal)
 
-	if Simc.Helmkey == 'y' {
+	if Simc.Helmkey {
 		addFlout(PRTHELM)   // 時間別計算値(要素別熱損失・熱取得)
 		addFlout(PRTDYHELM) // 日別計算値(要素別熱損失・熱取得)
 

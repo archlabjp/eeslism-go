@@ -212,7 +212,7 @@ type PCMDef struct {
 	// ------------------------------------------------------------------
 
 	// Iterate は `-iterate` PCM 状態値を収束計算させるかどうか。
-	// 1 つでも true の PCM があれば `Rmvls.Pcmiterate` が 'y' になる。
+	// 1 つでも true の PCM があれば `Rmvls.Pcmiterate` が true になる。
 	//
 	// 内部フィールド: PCM.Iterate
 	Iterate bool `json:"iterate,omitempty"`
@@ -220,7 +220,7 @@ type PCMDef struct {
 	// PCMNode は `-pcmnode` PCM 温度を節点温度で代表するかどうか。
 	// false(既定)なら両側の節点温度の平均で計算する。
 	//
-	// 内部フィールド: PCM.AveTemp('y'=平均、'n'=節点)
+	// 内部フィールド: PCM.AveTemp(true=平均、false=節点)
 	PCMNode bool `json:"pcmnode,omitempty"`
 
 	// NWeight は `nWeight=<v>` 収束計算時の現在ステップ温度の重み係数。nil なら 0.5。

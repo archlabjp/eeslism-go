@@ -90,7 +90,7 @@ stofc (Storage Tank Coefficient Calculation)
 - **熱媒の流入・流出の考慮**: `Jcin`（流入層）、`Jcout`（流出層）、
   `cGwin`（流入熱容量流量）、`EGwin`（有効熱容量流量）などのパラメータを用いて、
   熱媒の流入・流出が蓄熱槽内部の温度分布に与える影響をモデル化します。
-  特に、内蔵熱交換器（`ihex == 'y'`）がある場合は、
+  特に、内蔵熱交換器（`ihex[k]` が true）がある場合は、
   その効率（`ihxeff`）も考慮されます。
 - **温度分布の計算**: 係数行列`B`の逆行列を計算し（`Matinv`）、
   定数行列`R`と乗算する（`Matmalv`）ことで、
@@ -104,7 +104,7 @@ stofc (Storage Tank Coefficient Calculation)
 および省エネルギー対策の検討を行うための重要な役割を果たします。
 */
 func stofc(N, Nin int, Jcin, Jcout []int,
-	ihex []rune, ihxeff []float64, Jva, Jvb int, Mdt, KS []float64,
+	ihex []bool, ihxeff []float64, Jva, Jvb int, Mdt, KS []float64,
 	gxr float64, Tenv *float64, Tssold, cGwin, EGwin, B, R, d, fg []float64, ferr *os.File) {
 	N2 := N * N
 	for j := 0; j < N2; j++ {
@@ -158,7 +158,7 @@ func stofc(N, Nin int, Jcin, Jcout []int,
 	fgIndex := 0
 	for k := 0; k < Nin; k++ {
 		Jo := Jcout[k]
-		if ihex[k] == 'y' {
+		if ihex[k] {
 			d[Jo] *= ihxeff[k]
 			for i := 0; i < Nin; i++ {
 				Jin := Jcin[i]
@@ -238,7 +238,7 @@ stotsexm (Storage Tank Temperature Stratification Examination)
 - **シミュレーションの安定性**: 水温分布の逆転は、
   シミュレーションモデルの不安定性を示す場合があり、
   正確な結果を得るためには、この問題を解決する必要があります。
-  `*cfcalc = 'y'` と設定されることで、
+  `*cfcalc = true` と設定されることで、
   シミュレーションの再計算が必要であることを示します。
 - **運用改善への示唆**: 水温分布の逆転が頻繁に発生する場合、
   それは蓄熱槽の設計（例: 入出力ポートの位置、槽の形状）や、
@@ -249,7 +249,7 @@ stotsexm (Storage Tank Temperature Stratification Examination)
 熱負荷平準化、エネルギー消費量予測、
 および省エネルギー対策の検討を行うための重要な役割を果たします。
 */
-func stotsexm(N int, Tss []float64, Jva, Jvb *int, dtankF []rune, cfcalc *rune) {
+func stotsexm(N int, Tss []float64, Jva, Jvb *int, dtankF []rune, cfcalc *bool) {
 	*Jvb = -1
 	*Jva = -1
 
@@ -278,9 +278,9 @@ func stotsexm(N int, Tss []float64, Jva, Jvb *int, dtankF []rune, cfcalc *rune) 
 	}
 
 	if *Jva < 0 {
-		*cfcalc = 'n'
+		*cfcalc = false
 	} else {
-		*cfcalc = 'y'
+		*cfcalc = true
 	}
 }
 

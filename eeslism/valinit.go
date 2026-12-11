@@ -37,7 +37,7 @@ func NewSIMCONTL() *SIMCONTL {
 	S.Ferr = os.Stderr
 	S.Ftsupw = nil
 	S.Timeid = []rune{' ', ' ', ' ', ' ', ' '}
-	S.Helmkey = ' '
+	S.Helmkey = false
 	S.Wdtype = ' '
 	S.Daystartx = 0
 	S.Daystart = 0
@@ -231,7 +231,7 @@ func NewElout() *ELOUT {
 	Eo.Coeffo = 0.0
 	Eo.Control = ' '
 	Eo.Id = ' '
-	Eo.Fluid, Eo.Sysld = ' ', ' '
+	Eo.Fluid, Eo.Sysld = ' ', false
 	Eo.Q, Eo.Sysv, Eo.Load = 0.0, 0.0, 0.0
 	Eo.Sv, Eo.Sld = 0, 0
 
@@ -558,7 +558,7 @@ func NewRMVLS() *RMVLS {
 	R.Sd = nil
 	R.PCM = nil
 	// R.airflow = nil
-	R.Pcmiterate = 'n'
+	R.Pcmiterate = false
 
 	R.Mw = nil
 	R.Room = nil

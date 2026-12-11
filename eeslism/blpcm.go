@@ -52,7 +52,7 @@ DTO から直接モデルを組み立てたい場合は buildPCM を単独で呼
 引数 dsn は入力ファイルのパスで、`spcheattable=` / `conducttable=` に
 書かれたテーブル名を解決する起点ディレクトリとしてのみ使う。
 */
-func PCMdata(fi *EeTokens, dsn string, pcm *[]*PCM, pcmiterate *rune, ferr *os.File) {
+func PCMdata(fi *EeTokens, dsn string, pcm *[]*PCM, pcmiterate *bool, ferr *os.File) {
 	buildPCM(parsePCM(fi, ferr), pcmTableDir(filepath.Dir(dsn)), pcm, pcmiterate)
 }
 
@@ -217,7 +217,7 @@ func (d *PCMDef) params() *PCMParams {
 // tableFS はテーブル名をパスとして解決する読み取り専用ファイルシステム。
 // テキスト経路では入力ファイルのあるディレクトリが渡される。
 // ファイルを使わない場合は nil を渡し、`in.Tables` にテーブルの中身を置けばよい。
-func buildPCM(in *PCMInput, tableFS fs.FS, pcm *[]*PCM, pcmiterate *rune) {
+func buildPCM(in *PCMInput, tableFS fs.FS, pcm *[]*PCM, pcmiterate *bool) {
 	if len(in.PCMs) == 0 {
 		return
 	}
@@ -244,7 +244,7 @@ func buildPCM(in *PCMInput, tableFS fs.FS, pcm *[]*PCM, pcmiterate *rune) {
 		//PCMa.iterateTemp = false	// デフォルトは見かけの比熱だけで収束
 		PCMa.IterateTemp = true
 		PCMa.NWeight = 0.5 // 収束計算時の現在ステップ温度の重み係数
-		PCMa.AveTemp = 'y'
+		PCMa.AveTemp = true
 		PCMa.DivTemp = 1
 		PCMa.Ctype = 2 // 二等辺三角形がデフォルト
 		// パラメータの初期化
@@ -321,10 +321,10 @@ func buildPCM(in *PCMInput, tableFS fs.FS, pcm *[]*PCM, pcmiterate *rune) {
 		}
 		if d.Iterate {
 			PCMa.Iterate = true
-			*pcmiterate = 'y'
+			*pcmiterate = true
 		}
 		if d.PCMNode {
-			PCMa.AveTemp = 'n'
+			PCMa.AveTemp = false
 		}
 
 		if p := d.Params; p != nil {

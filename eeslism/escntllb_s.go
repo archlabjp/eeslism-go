@@ -336,7 +336,7 @@ func compntvptr(nk int, key []string, Compnt *COMPNT) (VPTR, error) {
 				V:    &v.X,
 				Type: VAL_CTYPE,
 			}
-			v.Org = 'y'
+			v.Org = true
 		}
 	} else {
 		for i = 0; i < Compnt.Nout; i++ {

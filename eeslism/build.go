@@ -311,7 +311,7 @@ type PCM struct {
 	DivTemp      int          // 比熱の数値積分時の温度分割数
 	Ctype        int          // 比熱
 	PCMp         PCMPARAM     // 見かけの比熱計算用パラメータ
-	AveTemp      rune         // PCM温度を両側の節点温度の平均で計算する場合は'y'（デフォルト）
+	AveTemp      bool         // PCM温度を両側の節点温度の平均で計算する場合は true（デフォルト）
 	NWeight      float64      // 収束計算時の現在ステップの重み係数
 	IterateJudge float64      // 収束計算時の前ステップ見かけの比熱の収束判定[%]
 	Chartable    [2]CHARTABLE // 0:見かけの比熱またはエンタルピー、1:熱伝導率
@@ -974,5 +974,5 @@ type RMVLS struct {
 	Qrm, Qrmd  []*QRM    // 日射、室内発熱熱取得
 	Qetotal    QETOTAL   // 合計空調負荷
 	Trdav      []float64
-	Pcmiterate rune // PCM建材を使用し、かつ収束計算を行う場合は'y'
+	Pcmiterate bool // PCM建材を使用し、かつ収束計算を行う場合は true
 }

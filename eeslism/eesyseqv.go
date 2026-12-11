@@ -41,12 +41,12 @@ func Syseqv(Simc *SIMCONTL, _Elout []*ELOUT, Syseq *SYSEQ) {
 
 		if Simc.Debug {
 			fmt.Printf("xxx syseqv  Eo name=%s control=%c sysld=%c i=%d MAX=%d\n",
-				Elout.Cmp.Name, Elout.Control, Elout.Sysld, i, Nelout)
+				Elout.Cmp.Name, Elout.Control, ynChar(Elout.Sysld), i, Nelout)
 		}
 
 		if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
 			fmt.Fprintf(Simc.Ferr, "xxx syseqv  Eo name=%s control=%c sysld=%c i=%d MAX=%d\n",
-				Elout.Cmp.Name, Elout.Control, Elout.Sysld, i, Nelout)
+				Elout.Cmp.Name, Elout.Control, ynChar(Elout.Sysld), i, Nelout)
 		}
 
 		if Elout.Control != LOAD_SW &&
@@ -68,14 +68,14 @@ func Syseqv(Simc *SIMCONTL, _Elout []*ELOUT, Syseq *SYSEQ) {
 			Elout.Sld = -1
 			n++
 
-			if Elout.Sysld == 'y' {
+			if Elout.Sysld {
 				elosv[n] = Elout
 				mrk[n] = LOAD_EQV
 				Elout.Sld = n
 				n++
 			}
 			m++
-		} else if Elout.Control == LOAD_SW && Elout.Sysld != 'y' {
+		} else if Elout.Control == LOAD_SW && !Elout.Sysld {
 			eleq[m] = Elout
 			Elout.Sv = -1
 			Elout.Sld = -1

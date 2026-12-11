@@ -248,7 +248,7 @@ func PCMwlchk(Simc *SIMCONTL, counter int, Rmvls *RMVLS, Exsfs *EXSFS, Wd *WDAT,
 							ToldPCMave := (Told[m-1] + Told[m]) * 0.5
 							//ToldPCMNodeL := Told[m-1]
 							ToldPCMNodeR := Told[m]
-							if PCM.AveTemp == 'y' {
+							if PCM.AveTemp {
 								T = pcmstate.TempPCMave
 								Toldn = ToldPCMave
 							} else {
@@ -277,7 +277,7 @@ func PCMwlchk(Simc *SIMCONTL, counter int, Rmvls *RMVLS, Exsfs *EXSFS, Wd *WDAT,
 							ToldPCMave := (Told[m] + Told[m+1]) * 0.5
 							ToldPCMNodeL := Told[m]
 							//ToldPCMNodeR := Told[m+1]
-							if PCM1.AveTemp == 'y' {
+							if PCM1.AveTemp {
 								T = pcmstate_p1.TempPCMave
 								Toldn = ToldPCMave
 							} else {
@@ -488,7 +488,7 @@ func Roomload(Room []*ROOM, LDreset *int) {
 				resetl = rmloadreset(rmld.Ql, *rmld.loadt, Eo, ON_SW)
 				if reset != 0 || resetl != 0 {
 					Eo.Control = ON_SW
-					Eo.Eldobj.Sysld = 'n'
+					Eo.Eldobj.Sysld = false
 					(*LDreset)++
 					//fmt.Printf("resetting...\n")
 				}

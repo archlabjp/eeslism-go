@@ -195,7 +195,7 @@ Boicfv (Boiler Characteristic Function Value Calculation)
     システムによっては熱源として冷房サイクルにも関与する場合があります。
   - **制御ロジック**: `boi.Cmp.Control != OFF_SW` の条件は、
     ボイラーが運転中であることを示し、その後の制御ロジックが実行されます。
-  - **出口温度制御**: `Eo1.Sysld == 'y'` の場合、
+  - **出口温度制御**: `Eo1.Sysld` の場合、
     ボイラーの出口温度を設定温度に制御するモードを示唆します。
     これは、熱需要に応じて熱媒の温度を調整することで、
     熱供給の安定化や省エネルギー化を図る制御です。
@@ -241,7 +241,7 @@ func Boicfv(Boi []*BOI, ferr *os.File) {
 			Eo1.Coeffo = cG
 
 			if Eo1.Control != OFF_SW {
-				if Eo1.Sysld == 'y' {
+				if Eo1.Sysld {
 					// 出口を設定温度に制御
 					Eo1.Co = 0.0
 					Eo1.Coeffin[0] = -cG
@@ -324,7 +324,7 @@ func Boiene(Boi []*BOI, BOIreset *int, ferr *os.File) {
 				boi.Cmp.Control = OFF_SW
 				Eo.Control = ON_SW
 				Eo.Emonitr.Control = ON_SW
-				Eo.Sysld = 'n'
+				Eo.Sysld = false
 
 				reset = 1
 			} else if Qmin > 0.0 && Qcheck < Qmin {
@@ -334,11 +334,11 @@ func Boiene(Boi []*BOI, BOIreset *int, ferr *os.File) {
 					boi.Cmp.Control = OFF_SW
 					Eo.Control = ON_SW
 					Eo.Emonitr.Control = ON_SW
-					Eo.Sysld = 'n'
+					Eo.Sysld = false
 				} else {
 					Eo.Control = ON_SW
 					Eo.Emonitr.Control = ON_SW
-					Eo.Sysld = 'n'
+					Eo.Sysld = false
 					boi.Mode = 'm'
 				}
 

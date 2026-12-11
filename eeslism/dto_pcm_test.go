@@ -252,7 +252,7 @@ func TestBuildPCM_FromHandWrittenDTO(t *testing.T) {
 	}
 
 	var pcm []*PCM
-	pcmiterate := 'n'
+	pcmiterate := false
 	buildPCM(in, nil, &pcm, &pcmiterate)
 
 	if len(pcm) != 1 {
@@ -268,11 +268,11 @@ func TestBuildPCM_FromHandWrittenDTO(t *testing.T) {
 	if p.PCMp.B != 2.0 || p.PCMp.T != 1.5 {
 		t.Errorf("大文字パラメータ B/T = %v/%v, want 2.0/1.5", p.PCMp.B, p.PCMp.T)
 	}
-	if !p.Iterate || pcmiterate != 'y' {
-		t.Errorf("-iterate が反映されていない: Iterate=%v pcmiterate=%c", p.Iterate, pcmiterate)
+	if !p.Iterate || !pcmiterate {
+		t.Errorf("-iterate が反映されていない: Iterate=%v pcmiterate=%v", p.Iterate, pcmiterate)
 	}
 	// 既定値
-	if p.AveTemp != 'y' || p.NWeight != 0.5 || p.IterateJudge != 0.05 ||
+	if !p.AveTemp || p.NWeight != 0.5 || p.IterateJudge != 0.05 ||
 		p.Spctype != 'm' || p.Condtype != 'm' || !p.IterateTemp {
 		t.Errorf("既定値が適用されていない: %+v", p)
 	}
@@ -291,7 +291,7 @@ func TestBuildPCM_LowerAndUpperCaseParamsAreDistinct(t *testing.T) {
 	}}}
 
 	var pcm []*PCM
-	pcmiterate := 'n'
+	pcmiterate := false
 	buildPCM(in, nil, &pcm, &pcmiterate)
 
 	p := pcm[0]
@@ -303,7 +303,7 @@ func TestBuildPCM_LowerAndUpperCaseParamsAreDistinct(t *testing.T) {
 // PCM が 1 つも無いときは出力先を書き換えない(C版の N==0 と同じ)。
 func TestBuildPCM_EmptyInputLeavesTargetUntouched(t *testing.T) {
 	pcm := []*PCM{{Name: "keepme"}}
-	pcmiterate := 'n'
+	pcmiterate := false
 	buildPCM(&PCMInput{}, nil, &pcm, &pcmiterate)
 
 	if len(pcm) != 1 || pcm[0].Name != "keepme" {
@@ -329,7 +329,7 @@ func TestBuildPCM_TableFromDTOWithoutFilesystem(t *testing.T) {
 	}
 
 	var pcm []*PCM
-	pcmiterate := 'n'
+	pcmiterate := false
 	buildPCM(in, nil, &pcm, &pcmiterate) // ← fs.FS を渡さない
 
 	p := pcm[0]
@@ -389,11 +389,11 @@ func TestBuildPCM_TableFromArbitraryFS(t *testing.T) {
 	}
 
 	var fromFS []*PCM
-	it1 := 'n'
+	it1 := false
 	buildPCM(&PCMInput{PCMs: []PCMDef{def}}, fsys, &fromFS, &it1)
 
 	var fromDTO []*PCM
-	it2 := 'n'
+	it2 := false
 	buildPCM(&PCMInput{Tables: pcmSampleTables(), PCMs: []PCMDef{def}}, nil, &fromDTO, &it2)
 
 	if diff := cmp.Diff(fromFS, fromDTO, pcmCmpOpt()); diff != "" {
@@ -415,7 +415,7 @@ func TestBuildPCM_DTOTableTakesPrecedenceOverFS(t *testing.T) {
 	}
 
 	var pcm []*PCM
-	it := 'n'
+	it := false
 	buildPCM(in, fsys, &pcm, &it)
 
 	if got := pcm[0].Chartable[0].Chara[1]; got != 9999 {
@@ -440,29 +440,29 @@ func TestPCM_TextAndProgrammaticPathsAgree(t *testing.T) {
 
 	// (a) テキスト経路: PCMdata(= parsePCM → buildPCM)
 	var fromText []*PCM
-	iterText := 'n'
+	iterText := false
 	PCMdata(pcmSection(t, pcmSampleText), filepath.Join(dir, "case"), &fromText, &iterText, os.Stderr)
 
 	// (b) プログラマティック経路: 手で組んだ DTO(テーブルも値で持つ) → buildPCM
 	in := pcmSampleInput()
 	in.Tables = pcmSampleTables()
 	var fromDTO []*PCM
-	iterDTO := 'n'
+	iterDTO := false
 	buildPCM(in, nil, &fromDTO, &iterDTO)
 
 	if diff := cmp.Diff(fromText, fromDTO, pcmCmpOpt()); diff != "" {
 		t.Errorf("テキスト経路と DTO 経路で PCM が一致しない (-text +dto):\n%s", diff)
 	}
 	if iterText != iterDTO {
-		t.Errorf("pcmiterate が一致しない: text=%c dto=%c", iterText, iterDTO)
+		t.Errorf("pcmiterate が一致しない: text=%v dto=%v", iterText, iterDTO)
 	}
 
 	// 念のため中身が空でないことを確認(空同士の一致で通っていないこと)
 	if len(fromText) != 4 {
 		t.Fatalf("PCM 数 = %d, want 4", len(fromText))
 	}
-	if iterText != 'y' {
-		t.Errorf("pcmiterate = %c, want y", iterText)
+	if !iterText {
+		t.Errorf("pcmiterate = %v, want true", iterText)
 	}
 	if fromText[3].Chartable[0].itablerow != 4 || fromText[3].Chartable[1].itablerow != 3 {
 		t.Errorf("テキスト経路でテーブルが読めていない: %d, %d",
@@ -501,7 +501,7 @@ func TestPCMInput_JSONRoundTrip(t *testing.T) {
 
 	// 往復後の DTO からも同じ PCM が組める
 	var fromOrig, fromBack []*PCM
-	i1, i2 := 'n', 'n'
+	i1, i2 := false, false
 	buildPCM(orig, nil, &fromOrig, &i1)
 	buildPCM(&back, nil, &fromBack, &i2)
 	if diff := cmp.Diff(fromOrig, fromBack, pcmCmpOpt()); diff != "" {
@@ -517,7 +517,7 @@ func TestPCMInput_JSONRoundTrip(t *testing.T) {
 // WALL 側は WallLayerPCM.Name で参照しているので変更不要であることの確認。
 func TestBuildPCM_ResolvedByWallLayerName(t *testing.T) {
 	var pcm []*PCM
-	it := 'n'
+	it := false
 	buildPCM(&PCMInput{PCMs: []PCMDef{{
 		Name:  "PCMtest",
 		Ql:    Float64Ptr(1.7e8),

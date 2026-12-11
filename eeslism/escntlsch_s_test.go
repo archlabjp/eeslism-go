@@ -10,7 +10,7 @@ func TestRmloadreset(t *testing.T) {
 		// Heating mode with negative (cooling) load should reset
 		eo := &ELOUT{
 			Control: LOAD_SW,
-			Sysld:   'y',
+			Sysld:   true,
 		}
 
 		result := rmloadreset(-1000.0, HEATING_LOAD, eo, ON_SW)
@@ -21,8 +21,8 @@ func TestRmloadreset(t *testing.T) {
 		if eo.Control != ON_SW {
 			t.Errorf("Expected Control=ON_SW after reset, got %v", eo.Control)
 		}
-		if eo.Sysld != 'n' {
-			t.Errorf("Expected Sysld='n' after reset, got %c", eo.Sysld)
+		if eo.Sysld {
+			t.Errorf("Expected Sysld=false after reset, got %v", eo.Sysld)
 		}
 	})
 
@@ -30,7 +30,7 @@ func TestRmloadreset(t *testing.T) {
 		// Cooling mode with positive (heating) load should reset
 		eo := &ELOUT{
 			Control: LOAD_SW,
-			Sysld:   'y',
+			Sysld:   true,
 		}
 
 		result := rmloadreset(1000.0, COOLING_LOAD, eo, ON_SW)
@@ -47,7 +47,7 @@ func TestRmloadreset(t *testing.T) {
 		// Heating mode with heating load should NOT reset
 		eo := &ELOUT{
 			Control: LOAD_SW,
-			Sysld:   'y',
+			Sysld:   true,
 		}
 
 		result := rmloadreset(1000.0, HEATING_LOAD, eo, ON_SW)
@@ -64,7 +64,7 @@ func TestRmloadreset(t *testing.T) {
 		// Cooling mode with cooling load should NOT reset
 		eo := &ELOUT{
 			Control: LOAD_SW,
-			Sysld:   'y',
+			Sysld:   true,
 		}
 
 		result := rmloadreset(-1000.0, COOLING_LOAD, eo, ON_SW)
@@ -75,16 +75,16 @@ func TestRmloadreset(t *testing.T) {
 	})
 
 	t.Run("SysldNotY", func(t *testing.T) {
-		// When Sysld != 'y', should not reset
+		// When Sysld is false, should not reset
 		eo := &ELOUT{
 			Control: LOAD_SW,
-			Sysld:   'n',
+			Sysld:   false,
 		}
 
 		result := rmloadreset(-1000.0, HEATING_LOAD, eo, ON_SW)
 
 		if result != 0 {
-			t.Errorf("Expected result=0 when Sysld='n', got %d", result)
+			t.Errorf("Expected result=0 when Sysld=false, got %d", result)
 		}
 	})
 }
@@ -96,7 +96,7 @@ func TestChswreset(t *testing.T) {
 		emonitr := &ELOUT{Control: OFF_SW}
 		eo := &ELOUT{
 			Control: LOAD_SW,
-			Sysld:   'y',
+			Sysld:   true,
 			Emonitr: emonitr,
 		}
 
@@ -108,8 +108,8 @@ func TestChswreset(t *testing.T) {
 		if eo.Control != ON_SW {
 			t.Errorf("Expected Control=ON_SW after reset, got %v", eo.Control)
 		}
-		if eo.Sysld != 'n' {
-			t.Errorf("Expected Sysld='n' after reset, got %c", eo.Sysld)
+		if eo.Sysld {
+			t.Errorf("Expected Sysld=false after reset, got %v", eo.Sysld)
 		}
 		if eo.Emonitr.Control != ON_SW {
 			t.Errorf("Expected Emonitr.Control=ON_SW after reset, got %v", eo.Emonitr.Control)
@@ -121,7 +121,7 @@ func TestChswreset(t *testing.T) {
 		emonitr := &ELOUT{Control: OFF_SW}
 		eo := &ELOUT{
 			Control: LOAD_SW,
-			Sysld:   'y',
+			Sysld:   true,
 			Emonitr: emonitr,
 		}
 
@@ -140,7 +140,7 @@ func TestChswreset(t *testing.T) {
 		emonitr := &ELOUT{Control: OFF_SW}
 		eo := &ELOUT{
 			Control: LOAD_SW,
-			Sysld:   'y',
+			Sysld:   true,
 			Emonitr: emonitr,
 		}
 		origControl := eo.Control
@@ -160,7 +160,7 @@ func TestChswreset(t *testing.T) {
 		emonitr := &ELOUT{Control: OFF_SW}
 		eo := &ELOUT{
 			Control: LOAD_SW,
-			Sysld:   'y',
+			Sysld:   true,
 			Emonitr: emonitr,
 		}
 		origControl := eo.Control
@@ -180,7 +180,7 @@ func TestChswreset(t *testing.T) {
 		emonitr := &ELOUT{Control: OFF_SW}
 		eo := &ELOUT{
 			Control: LOAD_SW,
-			Sysld:   'y',
+			Sysld:   true,
 			Emonitr: emonitr,
 		}
 

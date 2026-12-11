@@ -53,9 +53,9 @@ type gdatOutputs struct {
 	Wdpri      int
 	Revpri     int
 	Pmvpri     int
-	Helmkey    rune
+	Helmkey    bool
 	MaxIterate int
-	Perio      rune
+	Perio      bool
 	Debug      bool
 	RNtype     rune
 	Intgtsupw  rune
@@ -90,7 +90,7 @@ func runBuildGdatWithFile(t *testing.T, in *RunOptions, file string) *gdatOutput
 func runBuildGdatWithFileSimc(t *testing.T, in *RunOptions, file string) (*gdatOutputs, *SIMCONTL) {
 	t.Helper()
 
-	simc := &SIMCONTL{File: file, Dayprn: make([]int, 366), Perio: 'n'}
+	simc := &SIMCONTL{File: file, Dayprn: make([]int, 366), Perio: false}
 	t.Cleanup(func() {
 		if simc.Ferr != nil && simc.Ferr != os.Stderr {
 			simc.Ferr.Close()
@@ -442,8 +442,8 @@ func TestBuildGdat_FromHandWrittenDTO(t *testing.T) {
 	if o.DaytmMon != 12 || o.DaytmDay != 25 {
 		t.Errorf("Daytm=%d/%d, want 12/25", o.DaytmMon, o.DaytmDay)
 	}
-	if o.Wdpri != 1 || o.Revpri != 1 || o.Pmvpri != 1 || o.Helmkey != 'y' || !o.Debug {
-		t.Errorf("PRINT フラグ: wd=%d rev=%d pmv=%d helm=%c debug=%v",
+	if o.Wdpri != 1 || o.Revpri != 1 || o.Pmvpri != 1 || !o.Helmkey || !o.Debug {
+		t.Errorf("PRINT フラグ: wd=%d rev=%d pmv=%d helm=%v debug=%v",
 			o.Wdpri, o.Revpri, o.Pmvpri, o.Helmkey, o.Debug)
 	}
 
@@ -550,8 +550,8 @@ func TestBuildGdat_Periodic(t *testing.T) {
 		},
 	})
 
-	if o.Perio != 'y' {
-		t.Errorf("Perio=%c, want y", o.Perio)
+	if !o.Perio {
+		t.Errorf("Perio=%v, want true", o.Perio)
 	}
 	if o.Days != FNNday(1, 1) || o.Dayxs != FNNday(1, 1) {
 		t.Errorf("days=%d dayxs=%d", o.Days, o.Dayxs)

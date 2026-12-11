@@ -192,3 +192,12 @@ func ConvertHour(ttmm int) int {
 	tt := int(mathFloor(float64(ttmm-1) / 100.))
 	return tt
 }
+
+// ynChar は C版で 'y'/'n' の文字だった真偽フラグ（Go 版では bool）を、
+// ログ等へ C版と同じ表記で出力するために 'y'/'n' に戻す。
+func ynChar(b bool) rune {
+	if b {
+		return 'y'
+	}
+	return 'n'
+}

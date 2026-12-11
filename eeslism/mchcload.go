@@ -511,7 +511,7 @@ func Hcldene(_Hcload []*HCLOAD, LDrest *int, Wd *WDAT) {
 
 		if Hcload.Cmp.Control != OFF_SW {
 			elo = Hcload.Cmp.Elouts[0]
-			if elo.Control == ON_SW && elo.Sysld == 'y' {
+			if elo.Control == ON_SW && elo.Sysld {
 				Hcload.Qs = elo.Load
 			} else {
 				Hcload.Qs = Hcload.CGa * (elo.Sysv - Hcload.Tain)
@@ -525,7 +525,7 @@ func Hcldene(_Hcload []*HCLOAD, LDrest *int, Wd *WDAT) {
 			}
 
 			elo = Hcload.Cmp.Elouts[1]
-			if elo.Control == ON_SW && elo.Sysld == 'y' {
+			if elo.Control == ON_SW && elo.Sysld {
 				Hcload.Ql = ro * elo.Load
 			} else {
 				Hcload.Ql = ro * Hcload.Ga * (elo.Sysv - Hcload.Xain)
@@ -538,7 +538,7 @@ func Hcldene(_Hcload []*HCLOAD, LDrest *int, Wd *WDAT) {
 			Hcload.Qt = Hcload.Qs + Hcload.Ql
 
 			switch Hcload.RMACFlg {
-			case 'Y':
+			case RMACFlg_RMAC:
 				if Hcload.Qt > 0.0 {
 					var qrhmax, qrhd, Temp float64
 					var To_7 float64
@@ -612,7 +612,7 @@ func Hcldene(_Hcload []*HCLOAD, LDrest *int, Wd *WDAT) {
 
 					Hcload.Ele = -Hcload.Qt / Hcload.COP
 				}
-			case 'y':
+			case RMACFlg_RMACD:
 				if Hcload.Qt < 0.0 {
 					var effth, Tevp, Tcnd, cai, cao, COP, COPd, R float64
 					Qc := make([]float64, 3)
@@ -816,7 +816,7 @@ func hcldprint(fo io.Writer, id int, _Hcload []*HCLOAD) {
 			if Hcload.Type == HCLoadType_W {
 				fmt.Fprintf(fo, " %s 1 15\n", Hcload.Name)
 			} else {
-				if Hcload.RMACFlg == 'Y' || Hcload.RMACFlg == 'y' {
+				if Hcload.RMACFlg == RMACFlg_RMAC || Hcload.RMACFlg == RMACFlg_RMACD {
 					fmt.Fprintf(fo, " %s 1 14\n", Hcload.Name)
 				} else {
 					fmt.Fprintf(fo, " %s 1 11\n", Hcload.Name)
@@ -835,7 +835,7 @@ func hcldprint(fo io.Writer, id int, _Hcload []*HCLOAD) {
 			}
 			fmt.Fprintf(fo, " %s_Qt q f\n", Hcload.Name)
 
-			if Hcload.RMACFlg == 'Y' || Hcload.RMACFlg == 'y' {
+			if Hcload.RMACFlg == RMACFlg_RMAC || Hcload.RMACFlg == RMACFlg_RMACD {
 				fmt.Fprintf(fo, " %s_Qfusoku q f %s_Ele E f %s_COP C f\n",
 					Hcload.Name, Hcload.Name, Hcload.Name)
 			}
@@ -865,7 +865,7 @@ func hcldprint(fo io.Writer, id int, _Hcload []*HCLOAD) {
 			}
 			fmt.Fprintf(fo, " %.2f\n", Hcload.Qt)
 
-			if Hcload.RMACFlg == 'Y' || Hcload.RMACFlg == 'y' {
+			if Hcload.RMACFlg == RMACFlg_RMAC || Hcload.RMACFlg == RMACFlg_RMACD {
 				fmt.Fprintf(fo, " %.0f %.0f %.2f\n", Hcload.Qfusoku, Hcload.Ele, Hcload.COP)
 			}
 		}
@@ -1038,7 +1038,7 @@ func chhcldswreset(Qload, Ql float64, chmode ControlSWType, Eo *ELOUT) int {
 		(chmode == COOLING_SW && Ql > 0.0) ||
 		(chmode == COOLING_SW && Qload > 0.0) {
 		Eo.Control = ON_SW
-		Eo.Sysld = 'n'
+		Eo.Sysld = false
 		Eo.Emonitr.Control = ON_SW
 
 		return 1

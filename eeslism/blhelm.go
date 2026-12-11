@@ -70,10 +70,10 @@ Helminit (Building Element Heat Loss/Gain Initialization)
 省エネルギー対策の検討、熱的性能の評価、
 および快適性評価を行うための重要な初期設定機能を提供します。
 */
-func Helminit(errkey string, helmkey rune, _Room []*ROOM, Qetotal *QETOTAL) {
+func Helminit(errkey string, helmkey bool, _Room []*ROOM, Qetotal *QETOTAL) {
 	var Nmax, k int
 
-	if helmkey != 'y' {
+	if !helmkey {
 		for i := range _Room {
 			Room := _Room[i]
 			Room.rmqe = nil

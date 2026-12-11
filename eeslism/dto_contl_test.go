@@ -607,8 +607,8 @@ func TestBuildContl_ResolvesAllNamespaces(t *testing.T) {
 	if ct[8].Cst.Lft.V != &valv.X {
 		t.Errorf("弁名が &VALV.X に解決されていない")
 	}
-	if valv.Org != 'y' {
-		t.Errorf("VALV.Org = %q, want 'y'", valv.Org)
+	if !valv.Org {
+		t.Errorf("VALV.Org = %v, want true", valv.Org)
 	}
 	if ct[9].Cif.Lft1.V != &valv.X {
 		t.Errorf("`HotValv_value` が &VALV.X に解決されていない")
@@ -740,8 +740,8 @@ func TestBuildContl_TvalvEntryIsDropped(t *testing.T) {
 	if valv.Xinit == nil || *valv.Xinit != 0.5 {
 		t.Errorf("VALV.Xinit = %v, want 0.5", valv.Xinit)
 	}
-	if valv.Org != 'y' {
-		t.Errorf("VALV.Org = %q, want 'y'", valv.Org)
+	if !valv.Org {
+		t.Errorf("VALV.Org = %v, want true", valv.Org)
 	}
 }
 

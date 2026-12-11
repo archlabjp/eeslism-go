@@ -293,7 +293,7 @@ func Wallfdc(Simc *SIMCONTL, M int, mp int, res []float64, cap []float64,
 
 				// PCM温度
 				var T, Toldn float64
-				if PCM.AveTemp == 'y' {
+				if PCM.AveTemp {
 					T = pcmstate.TempPCMave
 					Toldn = ToldPCMave
 				} else {
@@ -305,7 +305,7 @@ func Wallfdc(Simc *SIMCONTL, M int, mp int, res []float64, cap []float64,
 				if debugThisWall {
 					fmt.Printf("[PCM-L] Wall=%s m=%d: Twd[m-1]=%.6f Twd[m]=%.6f TempPCMave=%.6f\n",
 						wallName, m, Twd[m-1], Twd[m], pcmstate.TempPCMave)
-					fmt.Printf("[PCM-L] Wall=%s m=%d: ToldPCMave=%.6f (from prev iter) T=%.6f Toldn=%.6f AveTemp=%c\n",
+					fmt.Printf("[PCM-L] Wall=%s m=%d: ToldPCMave=%.6f (from prev iter) T=%.6f Toldn=%.6f AveTemp=%v\n",
 						wallName, m, ToldPCMave, T, Toldn, PCM.AveTemp)
 				}
 
@@ -356,7 +356,7 @@ func Wallfdc(Simc *SIMCONTL, M int, mp int, res []float64, cap []float64,
 
 				// PCM温度
 				var T, Toldn float64
-				if PCM1.AveTemp == 'y' {
+				if PCM1.AveTemp {
 					T = pcmstate1.TempPCMave
 					Toldn = ToldPCMave
 				} else {
@@ -370,7 +370,7 @@ func Wallfdc(Simc *SIMCONTL, M int, mp int, res []float64, cap []float64,
 						wallName, m, Twd[m], Twd[m+1], pcmstate1.TempPCMave)
 					fmt.Printf("[PCM-R] Wall=%s m=%d: Told[m-1]=%.6f Told[m]=%.6f ToldPCMave=%.6f\n",
 						wallName, m, func() float64 { if m > 0 { return Told[m-1] } else { return -1 } }(), Told[m], ToldPCMave)
-					fmt.Printf("[PCM-R] Wall=%s m=%d: T=%.6f Toldn=%.6f AveTemp=%c\n",
+					fmt.Printf("[PCM-R] Wall=%s m=%d: T=%.6f Toldn=%.6f AveTemp=%v\n",
 						wallName, m, T, Toldn, PCM1.AveTemp)
 				}
 

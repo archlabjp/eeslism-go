@@ -84,7 +84,7 @@ func Valvene(Simc *SIMCONTL, Valv []*VALV, Valvreset *int) {
 
 	for _, v := range Valv {
 		etype = v.Cmp.Eqptype
-		if etype == TVALV_TYPE && v.Org == 'y' {
+		if etype == TVALV_TYPE && v.Org {
 			if v.Mon.Elouts[0].Control != OFF_SW {
 				T1 = *v.Tin
 				Vcb = v.Cmb.Eqp.(*VALV)
@@ -181,7 +181,7 @@ func buildValvControl(in *ContlValv, Compnt []*COMPNT, Schdl *SCHDL, Simc *SIMCO
 	vptr.Type = SW_CTYPE
 
 	Valv = Vc.Eqp.(*VALV)
-	Valv.Org = 'y'
+	Valv.Org = true
 
 	if in.Init != "" {
 		if k, err = idsch(in.Init, Schdl.Sch, "", Simc.Ferr); err == nil {

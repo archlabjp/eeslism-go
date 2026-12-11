@@ -229,7 +229,7 @@ func Stankmemloc(errkey string, Stank *STANK) {
 
 	Stank.Pthcon = make([]ELIOType, np)
 	Stank.Batchcon = make([]ControlSWType, np)
-	Stank.Ihex = make([]rune, np)
+	Stank.Ihex = make([]bool, np)
 	Stank.Jin = make([]int, np)
 	Stank.Jout = make([]int, np)
 	Stank.Ihxeff = make([]float64, np)
@@ -264,7 +264,7 @@ func Stankmemloc(errkey string, Stank *STANK) {
 				}
 				Stank.Jin[i] = tmp - 1
 
-				Stank.Ihex[i] = 'n'
+				Stank.Ihex[i] = false
 				Stank.Ihxeff[i] = 1.0
 
 				tmp, err = strconv.Atoi(joutStr)
@@ -283,7 +283,7 @@ func Stankmemloc(errkey string, Stank *STANK) {
 				}
 				Stank.Jin[i] = tmp - 1
 
-				Stank.Ihex[i] = 'y'
+				Stank.Ihex[i] = true
 
 				afterUnderscore := afterColon[sttIdx+1:]
 				if len(afterUnderscore) > 0 && afterUnderscore[0] == 'e' { // 温度効率が入力されている場合（eff=0.3）
@@ -529,7 +529,7 @@ func Stankcfv(Stank []*STANK, ferr *os.File) {
 			}
 
 			// 内蔵熱交のKAが入力されている場合
-			if *ihex == 'y' && *cGwin > 0.0 {
+			if *ihex && *cGwin > 0.0 {
 				// 内蔵熱交換器の内径、管長が入力されている場合
 				if stank.KAinput[j] == 'C' {
 					dblT := (stank.DblTa + stank.DblTw) / 2.0
@@ -675,7 +675,7 @@ func Stanktss(Stank []*STANK, TKreset *int) {
 		stotsexm(stank.Ndiv, stank.Tss, &stank.Jva, &stank.Jvb,
 			stank.DtankF, &stank.Cfcalc)
 
-		if stank.Cfcalc == 'y' {
+		if stank.Cfcalc {
 			*TKreset = 1
 		}
 	}

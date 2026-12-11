@@ -27,11 +27,20 @@ const (
 	ALITOLE = 1.e-5
 )
 
+// mrkChar は RMSRF.mrk（係数行列の再作成フラグ）を C版のデバッグ表示と同じ文字に戻す。
+// C版では再作成時 '*'、毎時刻の連立方程式求解後に '!' が入る（初期化時に全表面 '*'）。
+func mrkChar(mrk bool) rune {
+	if mrk {
+		return '*'
+	}
+	return '!'
+}
+
 /* -------------------------------------------------------------- */
 
 /*    熱伝達率に関する計算  */
 
-func Htrcf(Simc *SIMCONTL, alc, alo *float64, alotype AloType, Exs []*EXSF, Tr float64, N int, alr []float64, _Sd []*RMSRF, RMmrk *rune, Wd *WDAT) {
+func Htrcf(Simc *SIMCONTL, alc, alo *float64, alotype AloType, Exs []*EXSF, Tr float64, N int, alr []float64, _Sd []*RMSRF, RMmrk *bool, Wd *WDAT) {
 	var n int
 	var alic float64
 	var hc *float64
@@ -104,12 +113,12 @@ func Htrcf(Simc *SIMCONTL, alc, alo *float64, alotype AloType, Exs []*EXSF, Tr f
 
 		if Simc.Debug {
 			fmt.Printf("----- Htrcf n=%d mrk=%c alic=%f  Sd->alic=%f\n",
-				n, Sd.mrk, alic, Sd.alic)
+				n, mrkChar(Sd.mrk), alic, Sd.alic)
 		}
 
-		if mathAbs(alic-Sd.alic) >= ALITOLE || Sd.mrk == '*' || Sd.PCMflg {
-			*RMmrk = '*'
-			Sd.mrk = '*'
+		if mathAbs(alic-Sd.alic) >= ALITOLE || Sd.mrk || Sd.PCMflg {
+			*RMmrk = true
+			Sd.mrk = true
 			Sd.alic = alic
 
 			switch Sd.ble {
@@ -120,7 +129,7 @@ func Htrcf(Simc *SIMCONTL, alc, alo *float64, alotype AloType, Exs []*EXSF, Tr f
 			}
 		}
 
-		if Sd.mrk == '*' {
+		if Sd.mrk {
 			if Sd.alirsch == nil {
 				Sd.alir = alr[n*N+n]
 			} else if *Sd.alirsch > 0.0 {
@@ -211,7 +220,7 @@ func Radcf0(Simc *SIMCONTL, Tsav float64, alrbold *float64, N int, Sd []*RMSRF, 
 		*alrbold = alir
 
 		for n = 0; n < N; n++ {
-			Sd[n].mrk = '*'
+			Sd[n].mrk = true
 		}
 
 		for n = 0; n < N*N; n++ {

@@ -58,7 +58,7 @@ func RMcf(Simc *SIMCONTL, Room *ROOM) {
 	for n := 0; n < N; n++ {
 		Sdn := Room.rsrf[n]
 
-		if Sdn.mrk == '*' || Sdn.PCMflg {
+		if Sdn.mrk || Sdn.PCMflg {
 
 			// 壁体（窓以外の場合）
 			if Sdn.typ == RMSRFType_H || Sdn.typ == RMSRFType_E || Sdn.typ == RMSRFType_e {

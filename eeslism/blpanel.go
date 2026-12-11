@@ -82,8 +82,8 @@ func panelwp(rdpnl *RDPNL, ferr *os.File) {
 		rdpnl.Wpold = rdpnl.Wp
 
 		for i := 0; i < rdpnl.MC; i++ {
-			rdpnl.sd[i].mrk = '*' // 表面の係数行列再作成
-			rdpnl.rm[i].mrk = '*' // 室の係数行列再作成
+			rdpnl.sd[i].mrk = true // 表面の係数行列再作成
+			rdpnl.rm[i].mrk = true // 室の係数行列再作成
 		}
 	}
 }
@@ -118,7 +118,7 @@ func Panelcf(rdpnl *RDPNL) {
 			}
 			nn = N * nrp
 
-			if Sd.mrk == '*' || Sd.PCMflg {
+			if Sd.mrk || Sd.PCMflg {
 				if m == 0 {
 					Mw = Sd.mw
 					mp = Mw.mp

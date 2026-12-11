@@ -28,7 +28,7 @@ func TestPanelwp(t *testing.T) {
 							A:   10.0, // 面積 10m2
 						},
 						rmsrfState: rmsrfState{
-							mrk: ' ',
+							mrk: false,
 						},
 						rmsrfLinks: rmsrfLinks{
 							mw: &MWALL{
@@ -43,7 +43,7 @@ func TestPanelwp(t *testing.T) {
 					},
 				},
 				rm: [2]*ROOM{
-					{roomState: roomState{mrk: ' '}},
+					{roomState: roomState{mrk: false}},
 				},
 				cmp: &COMPNT{
 					Elouts: []*ELOUT{
@@ -195,8 +195,8 @@ func TestPanelwp(t *testing.T) {
 	t.Run("WpChangeDetection", func(t *testing.T) {
 		rdpnl := createTestRDPNL()
 		rdpnl.MC = 2 // 共用壁
-		rdpnl.sd[1] = &RMSRF{rmsrfState: rmsrfState{mrk: ' '}}
-		rdpnl.rm[1] = &ROOM{roomState: roomState{mrk: ' '}}
+		rdpnl.sd[1] = &RMSRF{rmsrfState: rmsrfState{mrk: false}}
+		rdpnl.rm[1] = &ROOM{roomState: roomState{mrk: false}}
 		rdpnl.Wpold = 0.0
 		rdpnl.cmp.Elouts[0].Control = ON_SW
 		rdpnl.cmp.Elouts[0].G = 0.1
@@ -206,16 +206,16 @@ func TestPanelwp(t *testing.T) {
 		panelwp(rdpnl, os.Stderr)
 
 		// Wpが変化したので、マークが'*'に設定されるはず
-		if rdpnl.sd[0].mrk != '*' {
+		if !rdpnl.sd[0].mrk {
 			t.Error("Surface mark should be '*' when Wp changes")
 		}
-		if rdpnl.rm[0].mrk != '*' {
+		if !rdpnl.rm[0].mrk {
 			t.Error("Room mark should be '*' when Wp changes")
 		}
-		if rdpnl.sd[1].mrk != '*' {
+		if !rdpnl.sd[1].mrk {
 			t.Error("Surface[1] mark should be '*' when Wp changes")
 		}
-		if rdpnl.rm[1].mrk != '*' {
+		if !rdpnl.rm[1].mrk {
 			t.Error("Room[1] mark should be '*' when Wp changes")
 		}
 
@@ -237,17 +237,17 @@ func TestPanelwp(t *testing.T) {
 		firstWp := rdpnl.Wp
 
 		// マークをリセット
-		rdpnl.sd[0].mrk = ' '
-		rdpnl.rm[0].mrk = ' '
+		rdpnl.sd[0].mrk = false
+		rdpnl.rm[0].mrk = false
 
 		// 同じ条件で再計算
 		panelwp(rdpnl, os.Stderr)
 
 		// Wpが変化していないので、マークは変更されないはず
-		if rdpnl.sd[0].mrk == '*' {
+		if rdpnl.sd[0].mrk {
 			t.Error("Surface mark should not change when Wp doesn't change")
 		}
-		if rdpnl.rm[0].mrk == '*' {
+		if rdpnl.rm[0].mrk {
 			t.Error("Room mark should not change when Wp doesn't change")
 		}
 
@@ -265,10 +265,10 @@ func TestPanelwp(t *testing.T) {
 		panelwp(rdpnl, os.Stderr)
 
 		// PCMフラグが立っていれば、Wpが変化しなくてもマークが設定される
-		if rdpnl.sd[0].mrk != '*' {
+		if !rdpnl.sd[0].mrk {
 			t.Error("Surface mark should be '*' when PCMflg is true")
 		}
-		if rdpnl.rm[0].mrk != '*' {
+		if !rdpnl.rm[0].mrk {
 			t.Error("Room mark should be '*' when PCMflg is true")
 		}
 	})
@@ -302,17 +302,17 @@ func TestPanelwp(t *testing.T) {
 
 		// Wpoldを微小量だけ変更（許容誤差以下）
 		rdpnl.Wpold = rdpnl.Wp + WPTOLE/2
-		rdpnl.sd[0].mrk = ' '
-		rdpnl.rm[0].mrk = ' '
+		rdpnl.sd[0].mrk = false
+		rdpnl.rm[0].mrk = false
 
 		// 再計算
 		panelwp(rdpnl, os.Stderr)
 
 		// 許容誤差以下の変化なので、マークは変更されないはず
-		if rdpnl.sd[0].mrk == '*' {
+		if rdpnl.sd[0].mrk {
 			t.Error("Surface mark should not change for tolerance-level Wp change")
 		}
-		if rdpnl.rm[0].mrk == '*' {
+		if rdpnl.rm[0].mrk {
 			t.Error("Room mark should not change for tolerance-level Wp change")
 		}
 	})

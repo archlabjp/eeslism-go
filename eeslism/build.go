@@ -183,7 +183,7 @@ type rmsrfLinks struct {
 
 // rmsrfState は RMSRF のうち時間ステップごとに更新される状態・計算中間値。
 type rmsrfState struct {
-	mrk rune // '*' or '!'
+	mrk bool // 係数行列を作り直すとき true（C版 '*'。それ以外の '!' 等は false）
 
 	/*窓透過日射の吸収比率     */
 	srg     float64 // 1次入射比率（隣接室への透過やガラスから屋外への放熱は無視）
@@ -905,7 +905,7 @@ type roomState struct {
 	XA    []float64
 	Wradx []float64
 
-	mrk rune // '*', 'C', '!'
+	mrk bool // 係数行列を作り直すとき true（C版 '*'。'C' は false）。C版同様、書き込みのみで読まれない
 
 	tfsol   float64 //部位に直接吸収される短波長放射比率の既定値合計（Sd->fsol、Rm->flrsr、Rm->fsolmの合計）
 	alrbold float64 //
@@ -962,7 +962,7 @@ type roomSum struct {
 
 type RMVLS struct {
 	Twallinit  float64   // 初期温度 (GDAT.RUN.Tinit)
-	Emrk       []rune    // '!' or '*' ????
+	Emrk       []bool    // 放射熱交換係数を作り直すとき true（C版 '*'）。C版同様 '!'(false) しか書かれない
 	Wall       []*WALL   // 壁
 	Window     []*WINDOW // 窓
 	Snbk       []*SNBK   // 日よけ

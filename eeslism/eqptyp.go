@@ -544,6 +544,15 @@ type STANKCA struct /* 蓄熱槽機器仕様 */
 }
 
 // システム使用蓄熱槽
+// KAinputType は STANK の内蔵熱交換器の KA の与え方（C版 KAinput の文字）。
+type KAinputType int
+
+const (
+	KAinput_NONE KAinputType = iota // C版 0: KA を使わない（直接接続、または温度効率 eff を入力）
+	KAinput_Y                       // C版 'Y': KA が入力されている
+	KAinput_C                       // C版 'C': 内蔵熱交換器の内径と長さが入力されている（KA を毎時刻計算）
+)
+
 type STANK struct {
 	Name      string
 	Batchop   ControlSWType /* バッチ操作有　給水:'F'  排出:'D'  停止:'-'  バッチ操作無:'n' */
@@ -570,10 +579,8 @@ type STANK struct {
 
 	DtankF []rune /* 分割した槽内の状態　'F':満水　'E':空 */
 
-	// 内蔵熱交換器の温度効率が入力されていたら'N'
-	// KAが入力されていたら'Y'
-	// 内径と長さが入力されていたら'C'
-	KAinput []rune
+	// 内蔵熱交換器の KA の与え方（C版の文字 0/'Y'/'C'）。KAinputType を参照
+	KAinput []KAinputType
 
 	Dbld0  float64 // 内蔵熱交の内径[m]
 	DblL   float64 // 内蔵熱交の長さ[m]

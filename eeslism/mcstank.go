@@ -234,7 +234,7 @@ func Stankmemloc(errkey string, Stank *STANK) {
 	Stank.Jout = make([]int, np)
 	Stank.Ihxeff = make([]float64, np)
 	Stank.KA = make([]float64, np)
-	Stank.KAinput = make([]rune, np)
+	Stank.KAinput = make([]KAinputType, np)
 
 	i := 0
 
@@ -294,7 +294,7 @@ func Stankmemloc(errkey string, Stank *STANK) {
 						}
 					}
 				} else if len(afterUnderscore) > 0 && afterUnderscore[0] == 'K' { // 内蔵熱交のKAが入力されている場合
-					Stank.KAinput[i] = 'Y'
+					Stank.KAinput[i] = KAinput_Y
 					if eqIdx := strings.IndexRune(afterUnderscore, '='); eqIdx != -1 {
 						Stank.KA[i], err = strconv.ParseFloat(afterUnderscore[eqIdx+1:], 64)
 						if err != nil {
@@ -302,7 +302,7 @@ func Stankmemloc(errkey string, Stank *STANK) {
 						}
 					}
 				} else if len(afterUnderscore) > 0 && afterUnderscore[0] == 'd' {
-					Stank.KAinput[i] = 'C' // 内蔵熱交換器の内径と長さが入力されている場合
+					Stank.KAinput[i] = KAinput_C // 内蔵熱交換器の内径と長さが入力されている場合
 					if eqIdx := strings.IndexRune(afterUnderscore, '='); eqIdx != -1 {
 						params := afterUnderscore[eqIdx+1:]
 						if sepIdx := strings.IndexRune(params, '_'); sepIdx != -1 {
@@ -496,7 +496,7 @@ Stankcfv (Storage Tank Characteristic Function Value Calculation)
   - **内蔵熱交換器の効率 (ihxeff)**:
     蓄熱槽に内蔵された熱交換器の効率は、
     蓄熱槽を介した熱源設備や熱利用設備との熱交換能力に影響します。
-    `stank.KAinput[j] == 'C'` の場合、熱交換器の寸法（内径`Dbld0`、長さ`DblL`）から、
+    `stank.KAinput[j] == KAinput_C` の場合、熱交換器の寸法（内径`Dbld0`、長さ`DblL`）から、
     熱伝達率（`ho`, `hi`）を計算し、それに基づいて`KA`値を算出し、
     最終的に効率（`ihxeff`）を計算します。
     `1.0 - mathExp(-NTU)` の式は、NTU（Number of Transfer Units）法に基づいた効率計算です。
@@ -531,7 +531,7 @@ func Stankcfv(Stank []*STANK, ferr *os.File) {
 			// 内蔵熱交のKAが入力されている場合
 			if *ihex && *cGwin > 0.0 {
 				// 内蔵熱交換器の内径、管長が入力されている場合
-				if stank.KAinput[j] == 'C' {
+				if stank.KAinput[j] == KAinput_C {
 					dblT := (stank.DblTa + stank.DblTw) / 2.0
 					// 内蔵熱交換器の表面温度は内外流体の平均温度で代用
 					ho := FNhoutpipe(stank.Dbld0, dblT, stank.DblTw)
@@ -540,7 +540,7 @@ func Stankcfv(Stank []*STANK, ferr *os.File) {
 					hi := FNhinpipe(stank.Dbld0, stank.DblL, dblv, dblT)
 					stank.KA[j] = 1.0 / (1.0/ho + 1.0/hi) * math.Pi * stank.Dbld0 * stank.DblL
 				}
-				if stank.KAinput[j] == 'Y' || stank.KAinput[j] == 'C' {
+				if stank.KAinput[j] == KAinput_Y || stank.KAinput[j] == KAinput_C {
 					NTU := stank.KA[j] / *cGwin
 					*ihxeff = 1.0 - mathExp(-NTU)
 				}
@@ -709,7 +709,7 @@ Stankene (Storage Tank Energy Calculation)
     蓄熱槽がバッチモードで運転されている場合に、
     熱媒の供給方法をモデル化します。
     これにより、特定の運転戦略における蓄熱槽の挙動を再現できます。
-  - **内蔵熱交換器の考慮**: `stank.KAinput[j] == 'C'` の条件は、
+  - **内蔵熱交換器の考慮**: `stank.KAinput[j] == KAinput_C` の条件は、
     内蔵熱交換器が設置されている場合に、
     その熱交換器の熱伝達率を計算するために必要な温度（`stank.DblTa`, `stank.DblTw`）を更新します。
 
@@ -756,7 +756,7 @@ func Stankene(Stank []*STANK) {
 			*Q = EGwin * (stank.Tss[Jo] - Twin)
 
 			// // 内蔵熱交換器の場合
-			if stank.KAinput[j] == 'C' {
+			if stank.KAinput[j] == KAinput_C {
 				stank.DblTa = stank.Tss[Jo]
 				if EGwin > 0.0 {
 					stank.DblTw = Twin
@@ -802,7 +802,7 @@ func stankcmpprt(fo io.Writer, id int, Stank []*STANK) {
 				c := stank.Cmp.Idi[i]
 				fmt.Fprintf(fo, "%s:%c_c c c %s:%c_G m f %s:%c_Ti t f %s:%c_To t f %s:%c_Q q f  ",
 					stank.Name, c, stank.Name, c, stank.Name, c, stank.Name, c, stank.Name, c)
-				if stank.KAinput[i] == 'C' {
+				if stank.KAinput[i] == KAinput_C {
 					fmt.Fprintf(fo, "%s:%c_KA q f  ", stank.Name, c)
 				}
 				fmt.Fprintln(fo)
@@ -823,7 +823,7 @@ func stankcmpprt(fo io.Writer, id int, Stank []*STANK) {
 				fmt.Fprintf(fo, "%c %.5g %4.1f %4.1f %3.0f  ", Ei.Lpath.Control,
 					Eo.G, *Twin, Eo.Sysv, *Q)
 
-				if stank.KAinput[i] == 'C' {
+				if stank.KAinput[i] == KAinput_C {
 					if Eo.G > 0.0 {
 						fmt.Fprintf(fo, "%.2f  ", stank.KA[i])
 					} else {

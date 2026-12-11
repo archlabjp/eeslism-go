@@ -24,7 +24,7 @@ func TestRmhtrcf(t *testing.T) {
 				alrbold:  0.0,
 				Tr:       22.0,
 				Tsav:     21.0,
-				mrk:      'C',
+				mrk:      false,
 			},
 			roomSchd: roomSchd{
 				alc:      &[]float64{8.0}[0],
@@ -65,8 +65,8 @@ func TestRmhtrcf(t *testing.T) {
 		wd := &WDAT{}
 
 		// Setup emrk
-		emrk := make([]rune, 1)
-		emrk[0] = '*'
+		emrk := make([]bool, 1)
+		emrk[0] = true
 
 		// Execute
 		Simc := NewSIMCONTL()
@@ -412,7 +412,7 @@ func TestRmsurft(t *testing.T) {
 				xr:        0.008,
 				xrold:     0.007,
 				RH:        50.0,
-				mrk:       ' ',
+				mrk:       false,
 				FunHcap:   0.0,
 				XA:        make([]float64, 4),
 				Wradx:     make([]float64, 4),
@@ -526,7 +526,7 @@ func TestRmsurft(t *testing.T) {
 					srh:    0.0,
 					srl:    0.0,
 					sra:    0.0,
-					mrk:    ' ',
+					mrk:    false,
 					Ts:     20.0 + float64(i),
 					WSC:    0.0,
 					WSRN:   make([]float64, 2),
@@ -571,8 +571,8 @@ func TestRmsurft(t *testing.T) {
 		if room.xrold != 0.008 {
 			t.Errorf("xrold should be set to previous xr value")
 		}
-		if room.mrk != 'C' {
-			t.Errorf("mrk should be set to 'C'")
+		if room.mrk {
+			t.Errorf("mrk should be cleared (C版 'C')")
 		}
 		if room.Tsav == 20.0 {
 			t.Errorf("Tsav should be calculated")

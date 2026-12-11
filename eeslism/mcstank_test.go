@@ -231,7 +231,7 @@ func TestStankene(t *testing.T) {
 
 	t.Run("InternalHeatExchanger", func(t *testing.T) {
 		stank := createEnergyTestSTANK()
-		stank.KAinput[0] = 'C' // Internal heat exchanger
+		stank.KAinput[0] = KAinput_C // Internal heat exchanger
 		stank.Twin[0] = 35.0
 		stank.EGwin[0] = 4186.0
 		stanks := []*STANK{stank}
@@ -578,7 +578,7 @@ func createEnergyTestSTANK() *STANK {
 		Q:        make([]float64, nin),
 		Jout:     []int{0, 2},
 		KS:       []float64{1.0, 1.0, 1.0},
-		KAinput:  []rune{0, 0},
+		KAinput:  []KAinputType{KAinput_NONE, KAinput_NONE},
 		Mdt:      []float64{10000.0, 10000.0, 10000.0},
 		Tenv:     &tenv,
 		Batchop:  0,
@@ -673,7 +673,7 @@ func createOutputTestSTANK() *STANK {
 		Ndiv:      ndiv,
 		Nin:       nin,
 		Ncalcihex: 0,
-		KAinput:   []rune{0, 0},
+		KAinput:   []KAinputType{KAinput_NONE, KAinput_NONE},
 		Twin:      []float64{40.0, 42.0},
 		Q:         []float64{5000.0, 3000.0},
 		KA:        []float64{0.0, 0.0},

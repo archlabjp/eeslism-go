@@ -63,7 +63,7 @@ func TestRoomDataStructures(t *testing.T) {
 			Room:  make([]*ROOM, 2),
 			Sd:    make([]*RMSRF, 4),
 			Mw:    make([]*MWALL, 4),
-			Emrk:  make([]rune, 2),
+			Emrk:  make([]bool, 2),
 			Snbk:  make([]*SNBK, 0),
 			Qrm:   make([]*QRM, 0),
 			Rdpnl: make([]*RDPNL, 0),

@@ -1334,7 +1334,7 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 		N := len(Rmvls.Room)
 		Rmvls.Qrm = make([]*QRM, N)
 		Rmvls.Qrmd = make([]*QRM, N)
-		Rmvls.Emrk = make([]rune, N)
+		Rmvls.Emrk = make([]bool, N)
 
 		for i := 0; i < N; i++ {
 			Rmvls.Qrm[i] = new(QRM)
@@ -1549,14 +1549,14 @@ func (Rmvls *RMVLS) Tinit() {
 		rm.xr = rm.xrold
 		rm.hr = FNH(rm.Tr, rm.xr)
 		rm.alrbold = FNAN
-		rm.mrk = '*'
+		rm.mrk = true
 		rm.oldTM = Tini
 		rm.TM = rm.oldTM
 	}
 
 	for _, Sd := range Rmvls.Sd {
 		Sd.Ts = Tini
-		Sd.mrk = '*'
+		Sd.mrk = true
 	}
 
 	for _, mw := range Rmvls.Mw {
@@ -1654,7 +1654,7 @@ func Roominit(N int, Room []*ROOM) {
 		B.roomState = roomState{
 			FunHcap: FNAN,
 			PCMQl:   FNAN,
-			mrk:     ' ',
+			mrk:     false,
 			TM:      15.0,
 			oldTM:   15.0,
 			SET:     FNAN,
@@ -1712,7 +1712,7 @@ func Rmsrfcount(tokens *EeTokens) int {
 // C版で 0.0 を入れた後に上書きしている A(-999)・c(-1) は最終値で書く。
 // fnmrk は C版では空文字列(strcpy "")だが、Go版は従来どおり ' ' で埋める。
 //
-// rmsrfState の ColCoeff・ali などは係数行列の再作成時(mrk == '*')にだけ
+// rmsrfState の ColCoeff・ali などは係数行列の再作成時(mrk が true)にだけ
 // 更新されるため、ここで与えた初期値が意味を持つ。初期化は構築時の一度だけで、
 // 実行中にこれらをまとめてゼロ化してはならない。
 func Rmsrfinit() *RMSRF {

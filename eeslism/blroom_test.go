@@ -61,7 +61,7 @@ func TestRMcf(t *testing.T) {
 
 		room.rsrf[i] = &RMSRF{
 			rmsrfState: rmsrfState{
-				mrk:    '*',
+				mrk:    true,
 				ali:    8.0,
 				alic:   3.0,
 				alir:   5.0,

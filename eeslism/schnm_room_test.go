@@ -238,7 +238,7 @@ func TestROOM(t *testing.T) {
 				setpri: true, // SET出力フラグ
 			},
 			roomState: roomState{
-				mrk:    '*',  // マーク
+				mrk:    true,  // マーク
 			},
 		}
 		
@@ -254,8 +254,8 @@ func TestROOM(t *testing.T) {
 		if !room.setpri {
 			t.Error("Expected setpri=true")
 		}
-		if room.mrk != '*' {
-			t.Errorf("Expected mrk='*', got %c", room.mrk)
+		if !room.mrk {
+			t.Errorf("Expected mrk=true, got %v", room.mrk)
 		}
 	})
 }

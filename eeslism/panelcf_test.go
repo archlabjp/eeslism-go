@@ -39,7 +39,7 @@ func TestPanelcf(t *testing.T) {
 				N:    3,
 			},
 			roomState: roomState{
-				mrk:  ' ',
+				mrk:  false,
 				alr:  make([]float64, 9), // N*N = 3*3 = 9
 			},
 			roomLinks: roomLinks{
@@ -61,7 +61,7 @@ func TestPanelcf(t *testing.T) {
 				A:       10.0,
 			},
 			rmsrfState: rmsrfState{
-				mrk:     ' ',
+				mrk:     false,
 				ali:     8.0,
 				alic:    7.5,
 				RS:      100.0,
@@ -152,7 +152,7 @@ func TestPanelcf(t *testing.T) {
 		rdpnl := createTestRDPNL()
 		rdpnl.Wp = 0.5
 		rdpnl.sd[0].mw.wall.WallType = WallType_P
-		rdpnl.sd[0].mrk = '*' // 係数行列再作成フラグ
+		rdpnl.sd[0].mrk = true // 係数行列再作成フラグ
 
 		Panelcf(rdpnl)
 
@@ -178,7 +178,7 @@ func TestPanelcf(t *testing.T) {
 		rdpnl := createTestRDPNL()
 		rdpnl.Wp = 0.5
 		rdpnl.sd[0].mw.wall.WallType = WallType_C // 屋根一体型空気集熱器
-		rdpnl.sd[0].mrk = '*'
+		rdpnl.sd[0].mrk = true
 
 		Panelcf(rdpnl)
 
@@ -198,7 +198,7 @@ func TestPanelcf(t *testing.T) {
 		rdpnl.sd[0].mw.wall.chrRinput = true // 熱抵抗で入力
 		rdpnl.sd[0].kd = 0.6                 // 表面固有の値
 		rdpnl.sd[0].ku = 0.4
-		rdpnl.sd[0].mrk = '*'
+		rdpnl.sd[0].mrk = true
 
 		Panelcf(rdpnl)
 
@@ -221,7 +221,7 @@ func TestPanelcf(t *testing.T) {
 				A:    8.0,
 			},
 			rmsrfState: rmsrfState{
-				mrk:  '*',
+				mrk:  true,
 				ali:  7.0,
 				alic: 6.5,
 				RS:   80.0,
@@ -238,7 +238,7 @@ func TestPanelcf(t *testing.T) {
 				N:    3,
 			},
 			roomState: roomState{
-				mrk:  '*',
+				mrk:  true,
 				alr:  make([]float64, 9),
 			},
 			roomLinks: roomLinks{
@@ -272,7 +272,7 @@ func TestPanelcf(t *testing.T) {
 			rdpnl.rm[1].rsrf[i].WSPL[0] = 0.16 + float64(i)*0.04
 		}
 
-		rdpnl.sd[0].mrk = '*'
+		rdpnl.sd[0].mrk = true
 
 		Panelcf(rdpnl)
 
@@ -291,7 +291,7 @@ func TestPanelcf(t *testing.T) {
 	t.Run("MarkNotSet", func(t *testing.T) {
 		rdpnl := createTestRDPNL()
 		rdpnl.Wp = 0.5
-		rdpnl.sd[0].mrk = ' ' // マークが設定されていない
+		rdpnl.sd[0].mrk = false // マークが設定されていない
 		rdpnl.sd[0].PCMflg = false
 
 		// 初期値を設定
@@ -312,7 +312,7 @@ func TestPanelcf(t *testing.T) {
 	t.Run("PCMFlag", func(t *testing.T) {
 		rdpnl := createTestRDPNL()
 		rdpnl.Wp = 0.5
-		rdpnl.sd[0].mrk = ' '     // マークは設定されていない
+		rdpnl.sd[0].mrk = false     // マークは設定されていない
 		rdpnl.sd[0].PCMflg = true // PCMフラグが立っている
 
 		Panelcf(rdpnl)
@@ -326,7 +326,7 @@ func TestPanelcf(t *testing.T) {
 	t.Run("EPRCalculation", func(t *testing.T) {
 		rdpnl := createTestRDPNL()
 		rdpnl.Wp = 0.5
-		rdpnl.sd[0].mrk = '*'
+		rdpnl.sd[0].mrk = true
 
 		Panelcf(rdpnl)
 
@@ -341,7 +341,7 @@ func TestPanelcf(t *testing.T) {
 	t.Run("EPWCalculation", func(t *testing.T) {
 		rdpnl := createTestRDPNL()
 		rdpnl.Wp = 0.5
-		rdpnl.sd[0].mrk = '*'
+		rdpnl.sd[0].mrk = true
 
 		Panelcf(rdpnl)
 
@@ -356,7 +356,7 @@ func TestPanelcf(t *testing.T) {
 	t.Run("EdgeCases", func(t *testing.T) {
 		rdpnl := createTestRDPNL()
 		rdpnl.Wp = 1e-10 // 非常に小さい値
-		rdpnl.sd[0].mrk = '*'
+		rdpnl.sd[0].mrk = true
 		rdpnl.sd[0].A = 1e-6 // 非常に小さい面積
 
 		Panelcf(rdpnl)
@@ -373,14 +373,14 @@ func TestPanelcf(t *testing.T) {
 	t.Run("ConsistencyCheck", func(t *testing.T) {
 		rdpnl := createTestRDPNL()
 		rdpnl.Wp = 0.5
-		rdpnl.sd[0].mrk = '*'
+		rdpnl.sd[0].mrk = true
 
 		// 同じ条件で2回計算
 		Panelcf(rdpnl)
 		firstEPt := rdpnl.EPt[0]
 		firstEpw := rdpnl.Epw
 
-		rdpnl.sd[0].mrk = '*' // マークを再設定
+		rdpnl.sd[0].mrk = true // マークを再設定
 		Panelcf(rdpnl)
 
 		// 同じ条件なら同じ結果になるはず

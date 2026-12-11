@@ -28,7 +28,7 @@ func TestEeroomcf_BasicStructures(t *testing.T) {
 			Room:  make([]*ROOM, 1),
 			Sd:    make([]*RMSRF, 2),
 			Mw:    make([]*MWALL, 2),
-			Emrk:  make([]rune, 1),
+			Emrk:  make([]bool, 1),
 			Snbk:  make([]*SNBK, 0),
 			Qrm:   make([]*QRM, 0),
 			Rdpnl: make([]*RDPNL, 0),

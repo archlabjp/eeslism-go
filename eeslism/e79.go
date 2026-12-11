@@ -821,11 +821,11 @@ func Entry(InFile string, efl_path string) error {
 				***********/
 
 				for i := range Rmvls.Room {
-					Rmvls.Emrk[i] = '!'
+					Rmvls.Emrk[i] = false // C版 '!'
 				}
 
 				for n := range Rmvls.Sd {
-					Rmvls.Sd[n].mrk = '!'
+					Rmvls.Sd[n].mrk = false // C版 '!'
 				}
 
 				// システム使用機器特性式係数の計算

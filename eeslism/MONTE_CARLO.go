@@ -79,8 +79,8 @@ func MONTE_CARLO(
 	GP [][]XYZ,
 	gpn int,
 	nday int,
-	startday int,
 ) {
+	startday := Simc.Daystartx
 
 	var j, h, l, n, i, k, mlpn int
 	var suma, sumg float64

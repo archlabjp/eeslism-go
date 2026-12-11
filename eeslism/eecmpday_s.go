@@ -11,7 +11,8 @@ type compodayStateT struct {
 	OldMon int
 }
 
-func Compoday(Simc *SIMCONTL, Mon, Day, Nday, ttmm int, Eqsys *EQSYS, SimDayend int) {
+func Compoday(Simc *SIMCONTL, Mon, Day, Nday, ttmm int, Eqsys *EQSYS) {
+	SimDayend := Simc.Dayend
 
 	// 日集計
 	if Nday != Simc.Runtime.CompodayState.OldDay {

@@ -573,7 +573,7 @@ func Entry(InFile string, efl_path string) error {
 			//if (day == 16 && Daytm.ttmm == 800)
 			//  fmt.Printf("xxxxxx\n")
 
-			Vcfinput(Simc, &Daytm, Simc.Vcfile, Simc.Perio)
+			Vcfinput(Simc, &Daytm)
 			Weatherdt(Simc, &Daytm, Loc, &Wd, Exsf.Exs, Exsf.EarthSrfFlg)
 
 			if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
@@ -610,7 +610,7 @@ func Entry(InFile string, efl_path string) error {
 					if nday == Simc.Daystartx {
 						fmt.Printf("form_factor calcuration start\n")
 						GR_MONTE_CARLO(Simc, mp, mpn, lp, lpn, monten, day)
-						MONTE_CARLO(Simc, mpn, lpn, monten, mp, lp, gp, gpn, day, Simc.Daystartx)
+						MONTE_CARLO(Simc, mpn, lpn, monten, mp, lp, gp, gpn, day)
 						ffactor_printf(fp4, mpn, lpn, mp, lp, Daytm.Mon, Daytm.Day)
 						fmt.Printf("form_factor calcuration end\n")
 					} else {
@@ -622,7 +622,7 @@ func Entry(InFile string, efl_path string) error {
 							if lp[i].shad[day] != lp[i].shad[k] {
 								fmt.Printf("form_factor calcuration start:shad[%d]=%f,shad[%d]=%f\n", nday, lp[i].shad[day], k, lp[i].shad[k])
 								GR_MONTE_CARLO(Simc, mp, mpn, lp, lpn, monten, day)
-								MONTE_CARLO(Simc, mpn, lpn, monten, mp, lp, gp, gpn, day, Simc.Daystartx)
+								MONTE_CARLO(Simc, mpn, lpn, monten, mp, lp, gp, gpn, day)
 								ffactor_printf(fp4, mpn, lpn, mp, lp, Daytm.Mon, Daytm.Day)
 								fmt.Printf("form_factor calcuration end\n")
 								break
@@ -1041,12 +1041,12 @@ func Entry(InFile string, efl_path string) error {
 
 			if Daytm.Ddpri != 0 {
 				// 室の日集計、月集計
-				Roomday(Simc, Daytm.Mon, Daytm.Day, day, Daytm.Ttmm, Rmvls.Room, Rmvls.Rdpnl, Simc.Dayend)
+				Roomday(Simc, Daytm.Mon, Daytm.Day, day, Daytm.Ttmm, Rmvls.Room, Rmvls.Rdpnl)
 				if Simc.Helmkey == 'y' {
 					Helmdy(Simc, day, Rmvls.Room, &Rmvls.Qetotal)
 				}
 
-				Compoday(Simc, Daytm.Mon, Daytm.Day, day, Daytm.Ttmm, Eqsys, Simc.Dayend)
+				Compoday(Simc, Daytm.Mon, Daytm.Day, day, Daytm.Ttmm, Eqsys)
 				/**   if (Nqrmpri > 0)  **/
 				Qrmsum(Simc, Daytm.Day, Rmvls.Room, Rmvls.Qrm, Rmvls.Trdav, Rmvls.Qrmd)
 

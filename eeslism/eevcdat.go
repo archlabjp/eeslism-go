@@ -352,7 +352,8 @@ type vcfinputStateT struct {
 	Time int
 }
 
-func Vcfinput(Simc *SIMCONTL, Daytm *DAYTM, Vcfile []VCFILE, perio rune) {
+func Vcfinput(Simc *SIMCONTL, Daytm *DAYTM) {
+	Vcfile, perio := Simc.Vcfile, Simc.Perio
 	var Tmdt TMDT
 	TMDTinit(&Tmdt)
 

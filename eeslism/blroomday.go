@@ -67,7 +67,8 @@ Roomday (Room Daily and Monthly Data Aggregation)
 この関数は、室の熱的挙動とエネルギー消費量を多角的に分析し、
 快適性向上や省エネルギー対策の効果評価を行うための重要なデータ集計機能を提供します。
 */
-func Roomday(Simc *SIMCONTL, Mon int, Day int, Nday int, ttmm int, Rm []*ROOM, Rdp []*RDPNL, Simdayend int) {
+func Roomday(Simc *SIMCONTL, Mon int, Day int, Nday int, ttmm int, Rm []*ROOM, Rdp []*RDPNL) {
+	Simdayend := Simc.Dayend
 	// 日集計
 	if Nday != Simc.Runtime.RoomdayState.oldday {
 		for i := range Rm {

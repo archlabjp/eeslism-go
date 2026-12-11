@@ -145,7 +145,7 @@ func Weatherdt(Simc *SIMCONTL, Daytm *DAYTM, Loc *LOCAT, Wd *WDAT, Exs []*EXSF, 
 			Sunint(Simc)
 			Psyint()
 			if Simc.Wdtype == 'H' {
-				gtsupw(Simc, Simc.Ftsupw, Loc.Name, &(Loc.Daymxert), &(Loc.Tgrav), &(Loc.DTgr), &Loc.Twsup)
+				gtsupw(Simc, Loc.Name, &(Loc.Daymxert), &(Loc.Tgrav), &(Loc.DTgr), &Loc.Twsup)
 
 				Intgtsup(Simc, 1, Loc.Twsup[:])
 			}
@@ -236,12 +236,12 @@ gtsupw (Ground Temperature for Supply Water)
 熱負荷計算、エネルギー消費量予測、
 および省エネルギー対策の検討を行うための重要な役割を果たします。
 */
-func gtsupw(Simc *SIMCONTL, fp []byte, loc string, nmx *int, Tgrav, DTgr *float64, Tsupw *[12]float64) {
+func gtsupw(Simc *SIMCONTL, loc string, nmx *int, Tgrav, DTgr *float64, Tsupw *[12]float64) {
 	var flg int
 	var s string
 
 	if Simc.Runtime.GtsupwState.ic == 0 {
-		reader := strings.NewReader(string(fp))
+		reader := strings.NewReader(string(Simc.Ftsupw))
 		scanner := bufio.NewScanner(reader)
 		scanner.Split(bufio.ScanWords)
 

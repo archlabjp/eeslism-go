@@ -13,16 +13,18 @@ func TestSolarWallBasicStructure(t *testing.T) {
 			PVwallFlg: true,
 		},
 		rmsrfState: rmsrfState{
-			Iwall:     800.0, // Solar irradiation on wall
-			Tcole:     35.0,  // Collector outlet temperature
-			Tf:        30.0,  // Fluid temperature
-			PVwall: PVWALL{
-				TPV:    45.0,
-				Power:  2500.0,
-				Eff:    0.15,
-				KTotal: 0.85,
-				KPT:    0.95,
-				PVcap:  3000.0,
+			rmsrfCollector: rmsrfCollector{
+				Iwall:     800.0, // Solar irradiation on wall
+				Tcole:     35.0, // Collector outlet temperature
+				Tf:        30.0, // Fluid temperature
+				PVwall: PVWALL{
+					TPV:    45.0,
+					Power:  2500.0,
+					Eff:    0.15,
+					KTotal: 0.85,
+					KPT:    0.95,
+					PVcap:  3000.0,
+				},
 			},
 		},
 	}
@@ -62,10 +64,12 @@ func TestSolarWallWithCollector(t *testing.T) {
 			Ndiv:   5,
 		},
 		rmsrfState: rmsrfState{
-			Iwall:  600.0,
-			Tcole:  32.0,
-			Tf:     28.0,
-			Tc:     make([]float64, 5),
+			rmsrfCollector: rmsrfCollector{
+				Iwall:  600.0,
+				Tcole:  32.0,
+				Tf:     28.0,
+				Tc:     make([]float64, 5),
+			},
 		},
 		rmsrfLinks: rmsrfLinks{
 			mw:     mwall,
@@ -92,8 +96,10 @@ func TestSolarWallTemperatureDistribution(t *testing.T) {
 			A:     12.0,
 		},
 		rmsrfState: rmsrfState{
-			Tc:    make([]float64, 3),
-			Tcole: 40.0,
+			rmsrfCollector: rmsrfCollector{
+				Tc:    make([]float64, 3),
+				Tcole: 40.0,
+			},
 		},
 	}
 
@@ -120,11 +126,13 @@ func TestSolarWallHeatTransferCoefficients(t *testing.T) {
 	// Test heat transfer coefficients for solar wall
 	surface := &RMSRF{
 		rmsrfState: rmsrfState{
-			dblKsu: 0.15, // Upper surface heat transfer coefficient
-			dblKsd: 0.12, // Lower surface heat transfer coefficient
-			dblKc:  25.0, // Collector heat transfer coefficient
-			dblTsu: 42.0, // Upper surface temperature
-			dblTsd: 38.0, // Lower surface temperature
+			rmsrfDblSkin: rmsrfDblSkin{
+				dblKsu: 0.15, // Upper surface heat transfer coefficient
+				dblKsd: 0.12, // Lower surface heat transfer coefficient
+				dblKc:  25.0, // Collector heat transfer coefficient
+				dblTsu: 42.0, // Upper surface temperature
+				dblTsd: 38.0, // Lower surface temperature
+			},
 		},
 	}
 
@@ -171,12 +179,14 @@ func TestSolarWallPVPerformance(t *testing.T) {
 					PVwallFlg: true,
 				},
 				rmsrfState: rmsrfState{
-					Iwall:     tt.irrad,
-					PVwall: PVWALL{
-						TPV:    tt.temp,
-						Eff:    tt.eff,
-						KTotal: 0.85,
-						KPT:    0.95,
+					rmsrfCollector: rmsrfCollector{
+						Iwall:     tt.irrad,
+						PVwall: PVWALL{
+							TPV:    tt.temp,
+							Eff:    tt.eff,
+							KTotal: 0.85,
+							KPT:    0.95,
+						},
 					},
 				},
 			}
@@ -210,9 +220,11 @@ func TestSolarWallCollectorEfficiency(t *testing.T) {
 			A:     25.0,
 		},
 		rmsrfState: rmsrfState{
-			Iwall: 750.0,
-			Tcole: 45.0,
-			Tf:    35.0,
+			rmsrfCollector: rmsrfCollector{
+				Iwall: 750.0,
+				Tcole: 45.0,
+				Tf:    35.0,
+			},
 		},
 		rmsrfLinks: rmsrfLinks{
 			mw: &MWALL{
@@ -391,7 +403,9 @@ func TestFNJurgesac(t *testing.T) {
 	// FNJurgesac は Sd.dblTf を使うため、適切な構造体を用意する
 	Sd := &RMSRF{
 		rmsrfState: rmsrfState{
-			dblTf: 30.0, // 集熱空気平均温度 [℃]
+			rmsrfDblSkin: rmsrfDblSkin{
+				dblTf: 30.0, // 集熱空気平均温度 [℃]
+			},
 		},
 	}
 
@@ -430,10 +444,12 @@ func TestSolarWallMultipleCollectors(t *testing.T) {
 				Ndiv:  3,
 			},
 			rmsrfState: rmsrfState{
-				Iwall: 700.0 + float64(i)*50.0, // Varying irradiation
-				Tcole: 40.0 + float64(i)*2.0,   // Increasing temperature
-				Tf:    30.0 + float64(i)*1.5,   // Increasing fluid temperature
-				Tc:    make([]float64, 3),
+				rmsrfCollector: rmsrfCollector{
+					Iwall: 700.0 + float64(i)*50.0, // Varying irradiation
+					Tcole: 40.0 + float64(i)*2.0, // Increasing temperature
+					Tf:    30.0 + float64(i)*1.5, // Increasing fluid temperature
+					Tc:    make([]float64, 3),
+				},
 			},
 		}
 

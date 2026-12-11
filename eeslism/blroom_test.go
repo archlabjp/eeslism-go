@@ -61,15 +61,19 @@ func TestRMcf(t *testing.T) {
 
 		room.rsrf[i] = &RMSRF{
 			rmsrfState: rmsrfState{
-				mrk:    true,
-				ali:    8.0,
-				alic:   3.0,
-				alir:   5.0,
-				FI:     0.0, // Will be calculated
-				FO:     0.0, // Will be calculated
-				FP:     0.0, // Will be calculated
-				WSRN:   make([]float64, 0),
-				WSPL:   make([]float64, 0),
+				rmsrfCoeff: rmsrfCoeff{
+					mrk:    true,
+					FI:     0.0, // Will be calculated
+					FO:     0.0, // Will be calculated
+					FP:     0.0, // Will be calculated
+					WSRN:   make([]float64, 0),
+					WSPL:   make([]float64, 0),
+				},
+				rmsrfHtcoef: rmsrfHtcoef{
+					ali:    8.0,
+					alic:   3.0,
+					alir:   5.0,
+				},
 			},
 			rmsrfInput: rmsrfInput{
 				typ:    RMSRFType_H,
@@ -197,13 +201,21 @@ func TestRMrc(t *testing.T) {
 				mwside: RMSRFMwSideType_i,
 			},
 			rmsrfState: rmsrfState{
-				alic: 3.0,
-				CF:  0.0,
-				FO:  0.3,
-				Te:  15.0,
-				FI:  0.5,
-				RS:  100.0,
-				ali: 8.0,
+				rmsrfHtcoef: rmsrfHtcoef{
+					alic: 3.0,
+					ali: 8.0,
+				},
+				rmsrfCoeff: rmsrfCoeff{
+					CF:  0.0,
+					FO:  0.3,
+					FI:  0.5,
+				},
+				rmsrfExterior: rmsrfExterior{
+					Te:  15.0,
+				},
+				rmsrfAbsorbed: rmsrfAbsorbed{
+					RS:  100.0,
+				},
 			},
 			rmsrfLinks: rmsrfLinks{
 				mw: &MWALL{
@@ -262,11 +274,17 @@ func TestRMsrt(t *testing.T) {
 				A:    10.0,
 			},
 			rmsrfState: rmsrfState{
-				WSR:  0.8,
-				WSC:  5.0,
-				alic: 3.0,
-				alir: 5.0,
-				RS:   100.0,
+				rmsrfCoeff: rmsrfCoeff{
+					WSR:  0.8,
+					WSC:  5.0,
+				},
+				rmsrfHtcoef: rmsrfHtcoef{
+					alic: 3.0,
+					alir: 5.0,
+				},
+				rmsrfAbsorbed: rmsrfAbsorbed{
+					RS:   100.0,
+				},
 			},
 		}
 	}
@@ -294,9 +312,9 @@ func TestRMsrt(t *testing.T) {
 func TestRTsav(t *testing.T) {
 	// Setup surfaces
 	surfaces := []*RMSRF{
-		{rmsrfState: rmsrfState{Ts: 20.0}, rmsrfInput: rmsrfInput{A: 10.0}},
-		{rmsrfState: rmsrfState{Ts: 22.0}, rmsrfInput: rmsrfInput{A: 15.0}},
-		{rmsrfState: rmsrfState{Ts: 18.0}, rmsrfInput: rmsrfInput{A: 5.0}},
+		{rmsrfState: rmsrfState{rmsrfSurface: rmsrfSurface{Ts: 20.0}}, rmsrfInput: rmsrfInput{A: 10.0}},
+		{rmsrfState: rmsrfState{rmsrfSurface: rmsrfSurface{Ts: 22.0}}, rmsrfInput: rmsrfInput{A: 15.0}},
+		{rmsrfState: rmsrfState{rmsrfSurface: rmsrfSurface{Ts: 18.0}}, rmsrfInput: rmsrfInput{A: 5.0}},
 	}
 
 	// Execute
@@ -313,7 +331,7 @@ func TestRTsav(t *testing.T) {
 func TestRTsav_SingleSurface(t *testing.T) {
 	// Test with single surface
 	surfaces := []*RMSRF{
-		{rmsrfState: rmsrfState{Ts: 25.0}, rmsrfInput: rmsrfInput{A: 20.0}},
+		{rmsrfState: rmsrfState{rmsrfSurface: rmsrfSurface{Ts: 25.0}}, rmsrfInput: rmsrfInput{A: 20.0}},
 	}
 
 	avgTemp := RTsav(surfaces)

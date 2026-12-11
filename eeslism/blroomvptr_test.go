@@ -27,9 +27,13 @@ func TestRoomvptr(t *testing.T) {
 						Name:  "Wall1",
 					},
 					rmsrfState: rmsrfState{
-						Ts:    23.0,
-						Tmrt:  23.5,
-						Tcole: 22.0,
+						rmsrfSurface: rmsrfSurface{
+							Ts:    23.0,
+							Tmrt:  23.5,
+						},
+						rmsrfCollector: rmsrfCollector{
+							Tcole: 22.0,
+						},
 					},
 				},
 			},

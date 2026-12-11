@@ -25,9 +25,11 @@ func TestRoomInit(t *testing.T) {
 				A:    10.0,
 			},
 			rmsrfState: rmsrfState{
-				ali:  8.0,
-				alic: 3.0,
-				alir: 5.0,
+				rmsrfHtcoef: rmsrfHtcoef{
+					ali:  8.0,
+					alic: 3.0,
+					alir: 5.0,
+				},
 			},
 		}
 	}
@@ -132,10 +134,12 @@ rmsrfInput: rmsrfInput{
 	A:    15.0,
 },
 rmsrfState: rmsrfState{
-	ali:  8.0,
-	alo:  25.0,
-	alic: 3.0,
-	alir: 5.0,
+	rmsrfHtcoef: rmsrfHtcoef{
+		ali:  8.0,
+		alo:  25.0,
+		alic: 3.0,
+		alir: 5.0,
+	},
 },
 }
 

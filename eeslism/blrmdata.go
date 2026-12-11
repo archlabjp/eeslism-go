@@ -1739,14 +1739,18 @@ func Rmsrfinit() *RMSRF {
 		sb:   -1,
 	}
 	S.rmsrfState = rmsrfState{
-		PVwall:   PVWALL{PVcap: FNAN},
-		ColCoeff: FNAN,
-		oldTx:    20.0,
-		dblTsu:   20.0,
-		dblTsd:   20.0,
-		dblTf:    20.0,
-		ras:      FNAN,
-		Tg:       20.0,
+		rmsrfCollector: rmsrfCollector{
+			PVwall:   PVWALL{PVcap: FNAN},
+			ColCoeff: FNAN,
+			oldTx:    20.0,
+		},
+		rmsrfDblSkin: rmsrfDblSkin{
+			dblTsu: 20.0,
+			dblTsd: 20.0,
+			dblTf:  20.0,
+			ras:    FNAN,
+			Tg:     20.0,
+		},
 	}
 
 	return S

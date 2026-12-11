@@ -622,6 +622,8 @@ func roomCmpOptions() cmp.Option {
 	return cmp.AllowUnexported(
 		ROOM{}, roomInput{}, roomSchd{}, roomLinks{}, roomState{}, roomSum{},
 		RMSRF{}, rmsrfInput{}, rmsrfSchd{}, rmsrfLinks{}, rmsrfState{}, rmsrfSum{},
+		rmsrfRadShare{}, rmsrfHtcoef{}, rmsrfExterior{}, rmsrfAbsorbed{},
+		rmsrfCoeff{}, rmsrfSurface{}, rmsrfCollector{}, rmsrfDblSkin{},
 		WALL{}, WELM{}, WINDOW{}, SNBK{}, PCM{}, PCMPARAM{}, CHARTABLE{},
 		MWALL{}, RDPNL{}, rdpnlInput{}, rdpnlLinks{}, rdpnlState{}, rdpnlSum{},
 		TRNX{}, RPANEL{}, QDAY{}, SVDAY{}, PVWALL{}, PVWALLCAT{},

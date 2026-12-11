@@ -26,9 +26,11 @@ func newPVTestSurface(alo *float64) (*RMSRF, *EXSFS) {
 			exs:   0,
 		},
 		rmsrfState: rmsrfState{
-			Iwall: 500.0,
-			Tf:    28.0,
-			oldTx: 30.0,
+			rmsrfCollector: rmsrfCollector{
+				Iwall: 500.0,
+				Tf:    28.0,
+				oldTx: 30.0,
+			},
 		},
 		rmsrfInput: rmsrfInput{
 			A:     10.0,

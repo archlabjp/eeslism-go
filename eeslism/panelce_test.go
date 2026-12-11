@@ -62,13 +62,25 @@ func TestPanelce(t *testing.T) {
 				mw:      mw,
 			},
 			rmsrfState: rmsrfState{
-				ali:     8.0,
-				RS:      100.0,
-				WSC:     50.0,
-				Te:      25.0,   // 外表面の相当外気温
-				Tcoleu:  30.0,   // 建材一体型空気集熱器の相当外気温度
-				kd:      0.4,
-				ku:      0.2,
+				rmsrfHtcoef: rmsrfHtcoef{
+					ali:     8.0,
+				},
+				rmsrfAbsorbed: rmsrfAbsorbed{
+					RS:      100.0,
+				},
+				rmsrfCoeff: rmsrfCoeff{
+					WSC:     50.0,
+				},
+				rmsrfExterior: rmsrfExterior{
+					Te:      25.0, // 外表面の相当外気温
+				},
+				rmsrfCollector: rmsrfCollector{
+					Tcoleu:  30.0, // 建材一体型空気集熱器の相当外気温度
+				},
+				rmsrfDblSkin: rmsrfDblSkin{
+					kd:      0.4,
+					ku:      0.2,
+				},
 			},
 		}
 
@@ -77,7 +89,9 @@ func TestPanelce(t *testing.T) {
 		for i := 1; i < 3; i++ {
 			room.rsrf[i] = &RMSRF{
 				rmsrfState: rmsrfState{
-					WSC: 20.0 + float64(i)*10.0,
+					rmsrfCoeff: rmsrfCoeff{
+						WSC: 20.0 + float64(i)*10.0,
+					},
 				},
 			}
 		}
@@ -208,11 +222,21 @@ func TestPanelce(t *testing.T) {
 				mw:     rdpnl.sd[0].mw, // 同じMWALLを共有
 			},
 			rmsrfState: rmsrfState{
-				ali:    7.0,
-				RS:     80.0,
-				WSC:    40.0,
-				Te:     22.0,
-				Tcoleu: 28.0,
+				rmsrfHtcoef: rmsrfHtcoef{
+					ali:    7.0,
+				},
+				rmsrfAbsorbed: rmsrfAbsorbed{
+					RS:     80.0,
+				},
+				rmsrfCoeff: rmsrfCoeff{
+					WSC:    40.0,
+				},
+				rmsrfExterior: rmsrfExterior{
+					Te:     22.0,
+				},
+				rmsrfCollector: rmsrfCollector{
+					Tcoleu: 28.0,
+				},
 			},
 		}
 		rdpnl.sd[1] = sd2
@@ -238,7 +262,9 @@ func TestPanelce(t *testing.T) {
 		for i := 1; i < 3; i++ {
 			rdpnl.rm[1].rsrf[i] = &RMSRF{
 				rmsrfState: rmsrfState{
-					WSC: 15.0 + float64(i)*8.0,
+					rmsrfCoeff: rmsrfCoeff{
+						WSC: 15.0 + float64(i)*8.0,
+					},
 				},
 			}
 		}

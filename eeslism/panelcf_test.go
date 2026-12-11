@@ -61,17 +61,27 @@ func TestPanelcf(t *testing.T) {
 				A:       10.0,
 			},
 			rmsrfState: rmsrfState{
-				mrk:     false,
-				ali:     8.0,
-				alic:    7.5,
-				RS:      100.0,
-				WSR:     0.8,
-				WSRN:    make([]float64, 2),
-				WSPL:    make([]float64, 1),
-				WSC:     50.0,
-				ColCoeff: 0.9,
-				kd:       0.4,
-				ku:       0.2,
+				rmsrfCoeff: rmsrfCoeff{
+					mrk:     false,
+					WSR:     0.8,
+					WSRN:    make([]float64, 2),
+					WSPL:    make([]float64, 1),
+					WSC:     50.0,
+				},
+				rmsrfHtcoef: rmsrfHtcoef{
+					ali:     8.0,
+					alic:    7.5,
+				},
+				rmsrfAbsorbed: rmsrfAbsorbed{
+					RS:      100.0,
+				},
+				rmsrfCollector: rmsrfCollector{
+					ColCoeff: 0.9,
+				},
+				rmsrfDblSkin: rmsrfDblSkin{
+					kd:       0.4,
+					ku:       0.2,
+				},
 			},
 			rmsrfLinks: rmsrfLinks{
 				mw:      mw,
@@ -88,9 +98,11 @@ func TestPanelcf(t *testing.T) {
 		for i := 1; i < 3; i++ {
 			room.rsrf[i] = &RMSRF{
 				rmsrfState: rmsrfState{
-					WSR:  0.2 + float64(i)*0.1,
-					WSRN: make([]float64, 2),
-					WSPL: make([]float64, 1),
+					rmsrfCoeff: rmsrfCoeff{
+						WSR:  0.2 + float64(i)*0.1,
+						WSRN: make([]float64, 2),
+						WSPL: make([]float64, 1),
+					},
 				},
 			}
 			room.rsrf[i].WSRN[0] = 0.1 + float64(i)*0.05
@@ -221,11 +233,17 @@ func TestPanelcf(t *testing.T) {
 				A:    8.0,
 			},
 			rmsrfState: rmsrfState{
-				mrk:  true,
-				ali:  7.0,
-				alic: 6.5,
-				RS:   80.0,
-				WSR:  0.7,
+				rmsrfCoeff: rmsrfCoeff{
+					mrk:  true,
+					WSR:  0.7,
+				},
+				rmsrfHtcoef: rmsrfHtcoef{
+					ali:  7.0,
+					alic: 6.5,
+				},
+				rmsrfAbsorbed: rmsrfAbsorbed{
+					RS:   80.0,
+				},
 			},
 			rmsrfLinks: rmsrfLinks{
 				mw:   rdpnl.sd[0].mw, // 同じMWALLを共有
@@ -262,9 +280,11 @@ func TestPanelcf(t *testing.T) {
 		for i := 1; i < 3; i++ {
 			rdpnl.rm[1].rsrf[i] = &RMSRF{
 				rmsrfState: rmsrfState{
-					WSR:  0.15 + float64(i)*0.08,
-					WSRN: make([]float64, 2),
-					WSPL: make([]float64, 1),
+					rmsrfCoeff: rmsrfCoeff{
+						WSR:  0.15 + float64(i)*0.08,
+						WSRN: make([]float64, 2),
+						WSPL: make([]float64, 1),
+					},
 				},
 			}
 			rdpnl.rm[1].rsrf[i].WSRN[0] = 0.08 + float64(i)*0.04

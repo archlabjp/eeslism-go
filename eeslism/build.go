@@ -181,39 +181,67 @@ type rmsrfLinks struct {
 }
 
 // rmsrfState は RMSRF のうち時間ステップごとに更新される状態・計算中間値。
+// 意味のまとまり(主に読み書きする関数群)ごとにさらに埋め込み型へ分けてある。
+//   - rmsrfRadShare:  室内での短波長放射の吸収比率 (Radshfc)
+//   - rmsrfHtcoef:    表面熱伝達率 (Htrcf, Rmhtrsmcf)
+//   - rmsrfExterior:  外表面側の日射・日影・相当外気温と開口部の日射熱取得 (Rmexct)
+//   - rmsrfAbsorbed:  室内表面に吸収される短波長放射 (Rmexct)
+//   - rmsrfCoeff:     室内表面温度の係数 (RMcf, RMrc)
+//   - rmsrfSurface:   室内表面温度・熱取得の計算結果 (RMsrt)
+//   - rmsrfCollector: 建材一体型空気集熱器・太陽電池一体型壁体
+//   - rmsrfDblSkin:   屋根一体型空気集熱器(集熱屋根)の通気層 (blsolarwall)
 type rmsrfState struct {
-	mrk bool // 係数行列を作り直すとき true（C版 '*'。それ以外の '!' 等は false）
+	rmsrfRadShare
+	rmsrfHtcoef
+	rmsrfExterior
+	rmsrfAbsorbed
+	rmsrfCoeff
+	rmsrfSurface
+	rmsrfCollector
+	rmsrfDblSkin
 
+	pcmstate []*PCMSTATE // PCM状態値収録構造体
+}
+
+// rmsrfRadShare は室内で発生・透過した短波長放射の部位ごとの吸収比率。
+type rmsrfRadShare struct {
 	/*窓透過日射の吸収比率     */
-	srg     float64 // 1次入射比率（隣接室への透過やガラスから屋外への放熱は無視）
-	srg2    float64 // 最終的に室の日射熱取得の内の吸収比率
-	srh     float64 // 人体よりの輻射の吸収比率
-	srl     float64 // 照明よりの輻射の吸収比率
-	sra     float64 // 機器よりの輻射の吸収比率
-	alo     float64 // 外表面熱伝達率 [W/m2K]
-	ali     float64 // 内表面熱伝達率 [W/m2K]
-	alic    float64
-	alir    float64
-	Qc      float64 // 対流による熱取得 [W]
-	Qr      float64 // 放射による熱取得 [W]
-	Qi      float64 // 壁体貫流熱取得 [W]
+	srg  float64 // 1次入射比率（隣接室への透過やガラスから屋外への放熱は無視）
+	srg2 float64 // 最終的に室の日射熱取得の内の吸収比率
+	srh  float64 // 人体よりの輻射の吸収比率
+	srl  float64 // 照明よりの輻射の吸収比率
+	sra  float64 // 機器よりの輻射の吸収比率
+
+	/*設備機器発熱*/
+	eqrd float64
+}
+
+// rmsrfHtcoef は表面熱伝達率と熱貫流率。
+type rmsrfHtcoef struct {
+	alo  float64 // 外表面熱伝達率 [W/m2K]
+	ali  float64 // 内表面熱伝達率 [W/m2K]
+	alic float64
+	alir float64
+	K    float64 // 熱伝達率 [W/m2K] K = 1/(1/alo + Rwall + 1/ali)
+}
+
+// rmsrfExterior は外表面側の日射・日影・相当外気温と、開口部の日射熱取得・夜間放射。
+type rmsrfExterior struct {
 	Qgt     float64 // 透過日射熱取得 [W]
 	Qga     float64 // 吸収日射熱取得 [W]
 	Qrn     float64 // 夜間放射熱取得 [W]
-	K       float64 // 熱伝達率 [W/m2K] K = 1/(1/alo + Rwall + 1/ali)
-	FI      float64
-	FO      float64
-	FP      float64
-	CF      float64
-	WSR     float64
-	WSRN    []float64
-	WSPL    []float64
-	WSC     float64
 	Fsdworg float64 // SUNBRKで定義した日よけの影面積率
 	Fsdw    float64 /* 影面積  higuchi 070918 */ // KAGE-SUN用
 	Idf     float64 /*higuchi 070918 */
 	rn      float64 /*higuchi 070918 */
 
+	TeEsol float64
+	TeErn  float64
+	Te     float64 // 外表面の相当外気温 [C]
+}
+
+// rmsrfAbsorbed は室内表面に吸収される日射と内部発熱(短波長)。
+type rmsrfAbsorbed struct {
 	// ---- 室内表面に吸収される日射と内部発熱 ----
 
 	RS     float64 // 室内表面に吸収される短波長輻射 [W/m2]
@@ -221,15 +249,33 @@ type rmsrfState struct {
 	RSsold float64 // 室内表面に入射する日射（短波長）（隣接室への透過を考慮する前）
 	RSli   float64 // 室内表面に吸収される照明（短波長）[W/m2]
 	RSin   float64 // 室内表面に吸収される人体・照明・設備・設備機器（短波長） [W/m2]
+}
 
-	TeEsol float64
-	TeErn  float64
-	Te     float64 // 外表面の相当外気温 [C]
-	Tmrt   float64 // 室内表面の平均輻射温度 [C]
-	Ts     float64 // 室内表面の温度 ????
+// rmsrfCoeff は室内表面温度を室温・隣室温度・パネル温度で表す係数と、その再作成フラグ。
+type rmsrfCoeff struct {
+	mrk bool // 係数行列を作り直すとき true（C版 '*'。それ以外の '!' 等は false）
 
-	/*設備機器発熱*/
-	eqrd float64
+	FI   float64
+	FO   float64
+	FP   float64
+	CF   float64
+	WSR  float64
+	WSRN []float64
+	WSPL []float64
+	WSC  float64
+}
+
+// rmsrfSurface は室内表面温度・平均輻射温度と表面での熱取得の計算結果。
+type rmsrfSurface struct {
+	Qc   float64 // 対流による熱取得 [W]
+	Qr   float64 // 放射による熱取得 [W]
+	Qi   float64 // 壁体貫流熱取得 [W]
+	Tmrt float64 // 室内表面の平均輻射温度 [C]
+	Ts   float64 // 室内表面の温度 ????
+}
+
+// rmsrfCollector は建材一体型空気集熱器・太陽電池一体型壁体の状態。
+type rmsrfCollector struct {
 	//ColTe  float64		// 建材一体型空気集熱器の相当外気温度[℃]
 	Tcole          float64 // 建材一体型空気集熱器の相当外気温度[℃] 記号変更
 	Tcoleu, Tcoled float64
@@ -244,7 +290,11 @@ type rmsrfState struct {
 	//Scol float64 // 放射熱取得量[W/m2]
 	oldTx float64 // 前時刻の集熱器と躯体の境界温度（集熱器相当外気温度計算用）
 	// 太陽電池一体型
-	Iwall                                                 float64
+	Iwall float64
+}
+
+// rmsrfDblSkin は屋根一体型空気集熱器(集熱屋根)の通気層の熱収支計算値。
+type rmsrfDblSkin struct {
 	dblKsu, dblKsd, dblKc, dblfcu, dblfcd, dblKcu, dblKcd float64
 	dblb11, dblb12, dblb21, dblb22                        float64
 	dblacr, dblacc, dblao                                 float64
@@ -252,8 +302,6 @@ type rmsrfState struct {
 	dblSG                                                 float64
 	ku, kd                                                float64
 	ras, Tg                                               float64
-
-	pcmstate []*PCMSTATE // PCM状態値収録構造体
 }
 
 // rmsrfSum は RMSRF の日・月集計。

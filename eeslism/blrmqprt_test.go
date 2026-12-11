@@ -34,9 +34,13 @@ func TestRoomPrintFunctions(t *testing.T) {
 					A:    10.0,
 				},
 				rmsrfState: rmsrfState{
-					Ts:   20.0 + float64(i),
-					ali:  8.0,
-					alic: 3.0,
+					rmsrfSurface: rmsrfSurface{
+						Ts:   20.0 + float64(i),
+					},
+					rmsrfHtcoef: rmsrfHtcoef{
+						ali:  8.0,
+						alic: 3.0,
+					},
 				},
 			}
 		}
@@ -134,11 +138,17 @@ func TestSurfacePrintFunctions(t *testing.T) {
 				A:    15.0,
 			},
 			rmsrfState: rmsrfState{
-				Ts:   21.5,
-				Te:   18.0,
-				ali:  8.5,
-				alic: 3.2,
-				alir: 5.1,
+				rmsrfSurface: rmsrfSurface{
+					Ts:   21.5,
+				},
+				rmsrfExterior: rmsrfExterior{
+					Te:   18.0,
+				},
+				rmsrfHtcoef: rmsrfHtcoef{
+					ali:  8.5,
+					alic: 3.2,
+					alir: 5.1,
+				},
 			},
 		}
 

@@ -41,12 +41,18 @@ func TestRoomDataStructures(t *testing.T) {
 				A:    15.0,
 			},
 			rmsrfState: rmsrfState{
-				ali:  8.0,
-				alo:  25.0,
-				alic: 3.0,
-				alir: 5.0,
-				Ts:   20.0,
-				Te:   15.0,
+				rmsrfHtcoef: rmsrfHtcoef{
+					ali:  8.0,
+					alo:  25.0,
+					alic: 3.0,
+					alir: 5.0,
+				},
+				rmsrfSurface: rmsrfSurface{
+					Ts:   20.0,
+				},
+				rmsrfExterior: rmsrfExterior{
+					Te:   15.0,
+				},
 			},
 		}
 
@@ -163,9 +169,11 @@ func TestSurfaceDataValidation(t *testing.T) {
 					A:    15.0,
 				},
 				rmsrfState: rmsrfState{
-					ali:  8.0,
-					alic: 3.0,
-					alir: 5.0,
+					rmsrfHtcoef: rmsrfHtcoef{
+						ali:  8.0,
+						alic: 3.0,
+						alir: 5.0,
+					},
 				},
 			},
 			valid: true,
@@ -178,9 +186,11 @@ func TestSurfaceDataValidation(t *testing.T) {
 					A:    -5.0, // Invalid area
 				},
 				rmsrfState: rmsrfState{
-					ali:  8.0,
-					alic: 3.0,
-					alir: 5.0,
+					rmsrfHtcoef: rmsrfHtcoef{
+						ali:  8.0,
+						alic: 3.0,
+						alir: 5.0,
+					},
 				},
 			},
 			valid: false,
@@ -193,9 +203,11 @@ func TestSurfaceDataValidation(t *testing.T) {
 					A:    15.0,
 				},
 				rmsrfState: rmsrfState{
-					ali:  -2.0, // Invalid coefficient
-					alic: 3.0,
-					alir: 5.0,
+					rmsrfHtcoef: rmsrfHtcoef{
+						ali:  -2.0, // Invalid coefficient
+						alic: 3.0,
+						alir: 5.0,
+					},
 				},
 			},
 			valid: false,
@@ -239,9 +251,11 @@ func TestRoomDataConsistency(t *testing.T) {
 				A:    10.0 + float64(i)*5.0,
 			},
 			rmsrfState: rmsrfState{
-				ali:  8.0,
-				alic: 3.0,
-				alir: 5.0,
+				rmsrfHtcoef: rmsrfHtcoef{
+					ali:  8.0,
+					alic: 3.0,
+					alir: 5.0,
+				},
 			},
 			rmsrfLinks: rmsrfLinks{
 				room: room, // Back reference to room

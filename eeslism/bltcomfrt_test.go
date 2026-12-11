@@ -49,8 +49,10 @@ func TestFotf(t *testing.T) {
 						A: 10,
 					},
 					rmsrfState: rmsrfState{
-						WSR: 0.5,
-						WSC: 0.2,
+						rmsrfCoeff: rmsrfCoeff{
+							WSR: 0.5,
+							WSC: 0.2,
+						},
 					},
 				},
 			},

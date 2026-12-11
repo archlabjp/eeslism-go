@@ -28,7 +28,9 @@ func TestPanelwp(t *testing.T) {
 							A:   10.0, // 面積 10m2
 						},
 						rmsrfState: rmsrfState{
-							mrk: false,
+							rmsrfCoeff: rmsrfCoeff{
+								mrk: false,
+							},
 						},
 						rmsrfLinks: rmsrfLinks{
 							mw: &MWALL{
@@ -195,7 +197,7 @@ func TestPanelwp(t *testing.T) {
 	t.Run("WpChangeDetection", func(t *testing.T) {
 		rdpnl := createTestRDPNL()
 		rdpnl.MC = 2 // 共用壁
-		rdpnl.sd[1] = &RMSRF{rmsrfState: rmsrfState{mrk: false}}
+		rdpnl.sd[1] = &RMSRF{rmsrfState: rmsrfState{rmsrfCoeff: rmsrfCoeff{mrk: false}}}
 		rdpnl.rm[1] = &ROOM{roomState: roomState{mrk: false}}
 		rdpnl.Wpold = 0.0
 		rdpnl.cmp.Elouts[0].Control = ON_SW

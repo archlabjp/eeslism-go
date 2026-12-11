@@ -37,11 +37,19 @@ func TestRoomene(t *testing.T) {
 				A:    10.0,
 			},
 			rmsrfState: rmsrfState{
-				ali:  8.0,
-				alic: 3.0,
-				Ts:   20.0,
-				Te:   15.0,
-				RS:   100.0,
+				rmsrfHtcoef: rmsrfHtcoef{
+					ali:  8.0,
+					alic: 3.0,
+				},
+				rmsrfSurface: rmsrfSurface{
+					Ts:   20.0,
+				},
+				rmsrfExterior: rmsrfExterior{
+					Te:   15.0,
+				},
+				rmsrfAbsorbed: rmsrfAbsorbed{
+					RS:   100.0,
+				},
 			},
 		}
 	}
@@ -106,11 +114,19 @@ func TestRoomene_EnergyBalance(t *testing.T) {
 			A:    15.0,
 		},
 		rmsrfState: rmsrfState{
-			ali:  10.0,
-			alic: 4.0,
-			Ts:   23.0,
-			Te:   18.0,
-			RS:   150.0,
+			rmsrfHtcoef: rmsrfHtcoef{
+				ali:  10.0,
+				alic: 4.0,
+			},
+			rmsrfSurface: rmsrfSurface{
+				Ts:   23.0,
+			},
+			rmsrfExterior: rmsrfExterior{
+				Te:   18.0,
+			},
+			rmsrfAbsorbed: rmsrfAbsorbed{
+				RS:   150.0,
+			},
 		},
 	}
 
@@ -168,11 +184,19 @@ func TestRoomene_ZeroHeat(t *testing.T) {
 			A:    10.0,
 		},
 		rmsrfState: rmsrfState{
-			ali:  8.0,
-			alic: 3.0,
-			Ts:   20.0,
-			Te:   20.0,
-			RS:   0.0,
+			rmsrfHtcoef: rmsrfHtcoef{
+				ali:  8.0,
+				alic: 3.0,
+			},
+			rmsrfSurface: rmsrfSurface{
+				Ts:   20.0,
+			},
+			rmsrfExterior: rmsrfExterior{
+				Te:   20.0,
+			},
+			rmsrfAbsorbed: rmsrfAbsorbed{
+				RS:   0.0,
+			},
 		},
 	}
 
@@ -240,11 +264,19 @@ func TestRoomene_MultiSurface(t *testing.T) {
 				A:    surfaceData[i].A,
 			},
 			rmsrfState: rmsrfState{
-				ali:  surfaceData[i].ali,
-				alic: surfaceData[i].alic,
-				Ts:   surfaceData[i].Ts,
-				Te:   surfaceData[i].Te,
-				RS:   surfaceData[i].RS,
+				rmsrfHtcoef: rmsrfHtcoef{
+					ali:  surfaceData[i].ali,
+					alic: surfaceData[i].alic,
+				},
+				rmsrfSurface: rmsrfSurface{
+					Ts:   surfaceData[i].Ts,
+				},
+				rmsrfExterior: rmsrfExterior{
+					Te:   surfaceData[i].Te,
+				},
+				rmsrfAbsorbed: rmsrfAbsorbed{
+					RS:   surfaceData[i].RS,
+				},
 			},
 		}
 	}

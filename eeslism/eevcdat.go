@@ -405,13 +405,25 @@ func Vcfinput(Simc *SIMCONTL, Daytm *DAYTM, Vcfile []VCFILE, perio rune) {
 
 /********************************************************************/
 
+// Vart が nil の FLIN は出力しない。SYSCMP で組み込み要素と同名の FLI
+// （例: `_OA -type FLI ...`）を定義すると、Compdata が FLIN を確保したあとで
+// その要素を組み込み要素に吸収するため、どの要素にも割り当てられない FLIN
+// （Name/Namet が空、Vart が nil）が残る。C 版 Flinprt はこれを
+// `*F->vart` で NULL 参照して落ちる（C 版の未定義動作。*log 指定時のみ到達）ので、
+// C 版の正しい出力というものは無い。Go 版ではその行だけを出さずに続行する。
 func Flinprt(Simc *SIMCONTL, Fl []*FLIN) {
 	if Simc.Debug {
 		for i, f := range Fl {
+			if f.Vart == nil {
+				continue
+			}
 			fmt.Printf("<< Flinprt >> Flin i=%d  %s %s = %.2g\n", i, f.Name, f.Namet, *f.Vart)
 		}
 	}
 	for i, f := range Fl {
+		if f.Vart == nil {
+			continue
+		}
 		if Simc.Ferr != nil {
 			fmt.Fprintf(Simc.Ferr, "<< Flinprt >> Flin i=%d  %s %s = %.2g\n", i, f.Name, f.Namet, *f.Vart)
 		}

@@ -83,11 +83,16 @@ func Sysupv(Simc *SIMCONTL, Mpath []*MPATH, Rmvls *RMVLS) {
 						if pelm.Out.Control == FLWIN_SW {
 							up = pelm.Out
 						} else {
-							if Simc.Debug {
+							// 経路の最上流要素など、up が nil のまま到達することがある（直後の
+							// pelm.In.Upv = up では nil がそのまま入る。C 版も同じ）。
+							// C 版はここで up->cmp->name を NULL 参照して落ちる（C 版の未定義動作。
+							// *log 指定時のみ到達）ため、C 版の正しい出力は無い。Go 版では up が
+							// nil のときこの行を出力しない。
+							if Simc.Debug && up != nil {
 								fmt.Printf("up->cmp->name=%s\n", up.Cmp.Name)
 							}
 
-							if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
+							if Simc.Runtime.DayprnNow && Simc.Ferr != nil && up != nil {
 								fmt.Fprintf(Simc.Ferr, "up->cmp->name=%s\n", up.Cmp.Name)
 							}
 
@@ -96,7 +101,7 @@ func Sysupv(Simc *SIMCONTL, Mpath []*MPATH, Rmvls *RMVLS) {
 								pelm.In.Upv = up
 							}
 
-							if Simc.Debug {
+							if Simc.Debug && pelm.In != nil && pelm.In.Upv != nil {
 								fmt.Printf("<< Sysupv >> pelm=%s up=%s\n", pelm.Cmp.Name, pelm.In.Upv.Cmp.Name)
 							}
 

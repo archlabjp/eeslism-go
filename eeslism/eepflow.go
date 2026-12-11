@@ -253,9 +253,20 @@ func Pflow(Simc *SIMCONTL, _Mpath []*MPATH, Wd *WDAT) {
 
 			if NG > 0 {
 
+				// Mpath.Cbcmp[i] は nil のことがある（上の行列組み立てでは nil を
+				// スキップしている）。C 版はその場合、行列組み立ての `cmp->elins` で
+				// 先に NULL 参照して落ちる（C 版の未定義動作）ため、対応する C 版の
+				// ログ出力は存在しない。Go 版では要素名を空文字として行を出力する。
+				cbcmpName := func(i int) string {
+					if Mpath.Cbcmp[i] == nil {
+						return ""
+					}
+					return Mpath.Cbcmp[i].Name
+				}
+
 				if Simc.Debug {
 					for i = 0; i < NG; i++ {
-						fmt.Printf("%s\t", Mpath.Cbcmp[i].Name)
+						fmt.Printf("%s\t", cbcmpName(i))
 
 						for j = 0; j < NG; j++ {
 							fmt.Printf("%6.1f", A[i*NG+j])
@@ -267,7 +278,7 @@ func Pflow(Simc *SIMCONTL, _Mpath []*MPATH, Wd *WDAT) {
 
 				if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
 					for i = 0; i < NG; i++ {
-						fmt.Fprintf(Simc.Ferr, "%s\t", Mpath.Cbcmp[i].Name)
+						fmt.Fprintf(Simc.Ferr, "%s\t", cbcmpName(i))
 
 						for j = 0; j < NG; j++ {
 							fmt.Fprintf(Simc.Ferr, "\t%.1g", A[i*NG+j])

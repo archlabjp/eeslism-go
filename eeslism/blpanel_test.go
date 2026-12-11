@@ -19,8 +19,8 @@ func TestRdpnlldsptr(t *testing.T) {
 	if err != nil {
 		t.Errorf("rdpnlldsptr failed with error: %v", err)
 	}
-	if vptr.Ptr == nil {
-		t.Errorf("vptr.Ptr should not be nil")
+	if vptr.V == nil {
+		t.Errorf("vptr.V should not be nil")
 	}
 	if idmrk != 't' {
 		t.Errorf("idmrk should be 't', but got %c", idmrk)

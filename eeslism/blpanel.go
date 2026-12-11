@@ -392,7 +392,7 @@ func rdpnlldsptr(load *ControlSWType, key []string, Rdpnl *RDPNL, idmrk *byte) (
 	var vptr VPTR
 
 	if key[1] == "Tout" {
-		vptr.Ptr = &Rdpnl.Toset
+		vptr.V = &Rdpnl.Toset
 		vptr.Type = VAL_CTYPE
 		Rdpnl.Loadt = load
 		*idmrk = 't'
@@ -432,7 +432,7 @@ func rdpnlvptr(key []string, Rdpnl *RDPNL) (VPTR, error) {
 	var vptr VPTR
 
 	if Rdpnl.sd[0].mw.wall.WallType == WallType_C && key[1] == "Te" {
-		vptr.Ptr = &Rdpnl.sd[0].Tcole
+		vptr.V = &Rdpnl.sd[0].Tcole
 		vptr.Type = VAL_CTYPE
 	} else {
 		err = errors.New("rdpnlvptr error")

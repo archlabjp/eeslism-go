@@ -182,7 +182,7 @@ type ContlSet struct {
 
 	// Lft は左辺の変数名(`=` の前)。
 	//
-	// 内部フィールド: CTLST.Lft / CTLST.Type / CTLST.PathType / CTLST.Path
+	// 内部フィールド: CTLST.Lft / CTLST.Type / CTLST.Path (CTLPATH)
 	Lft string `json:"lft"`
 
 	// Rgt は右辺(`=` の後)。ContlCond.Rgt と同じ書式。

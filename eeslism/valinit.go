@@ -587,7 +587,7 @@ VPTRinit (Value Pointer Initialization)
 */
 func VPTRinit(v *VPTR) {
 	v.Type = ' '
-	v.Ptr = nil
+	v.V = nil
 }
 
 /*

@@ -235,9 +235,9 @@ func scolte(rtgko, cinc, Idre, Idf, Ta float64) float64 {
 func collvptr(key []string, Coll *COLL) (VPTR, error) {
 	switch key[1] {
 	case "Te":
-		return VPTR{Ptr: &Coll.Te, Type: VAL_CTYPE}, nil
+		return VPTR{V: &Coll.Te, Type: VAL_CTYPE}, nil
 	case "Tcb":
-		return VPTR{Ptr: &Coll.Tcb, Type: VAL_CTYPE}, nil
+		return VPTR{V: &Coll.Tcb, Type: VAL_CTYPE}, nil
 	}
 
 	return VPTR{}, errors.New("collvptr error")

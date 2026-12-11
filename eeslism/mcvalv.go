@@ -177,7 +177,7 @@ func buildValvControl(in *ContlValv, Compnt []*COMPNT, Schdl *SCHDL, Simc *SIMCO
 		Eprint(Simc.Ferr, "<CONTRL>", in.Name)
 	}
 
-	vptr.Ptr = &Vc.Control
+	vptr.S = &Vc.Control
 	vptr.Type = SW_CTYPE
 
 	Valv = Vc.Eqp.(*VALV)
@@ -231,7 +231,7 @@ func valv_vptr(key []string, Valv *VALV) (VPTR, error) {
 	var vptr VPTR
 
 	if strings.Compare(key[1], "value") == 0 {
-		vptr.Ptr = &Valv.X
+		vptr.V = &Valv.X
 		vptr.Type = VAL_CTYPE
 	} else {
 		err = errors.New("'value' is expected")

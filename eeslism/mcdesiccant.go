@@ -505,7 +505,7 @@ Desivptr (Desiccant Internal Variable Pointer Setting)
   - **制御対象の指定**: `key[1]`が`"Ts"`の場合、吸湿材温度（`Desi.Tsold`）を、
     `"xs"`の場合、吸湿材の含水率（`Desi.Xsold`）を、
     `"RH"`の場合、吸湿材の相対湿度（`Desi.RHold`）を制御対象とすることを意味します。
-    `vptr.Ptr`は、これらの変数へのポインターを設定し、
+    `vptr.V`は、これらの変数へのポインターを設定し、
     `vptr.Type = VAL_CTYPE`は、そのポインターが制御値であることを示します。
   - **フィードバック制御の基礎**: このポインター設定は、
     デシカント空調機のフィードバック制御の基礎となります。
@@ -523,13 +523,13 @@ func Desivptr(key []string, Desi *DESI) (VPTR, error) {
 
 	switch key[1] {
 	case "Ts":
-		vptr.Ptr = &Desi.Tsold
+		vptr.V = &Desi.Tsold
 		vptr.Type = VAL_CTYPE
 	case "xs":
-		vptr.Ptr = &Desi.Xsold
+		vptr.V = &Desi.Xsold
 		vptr.Type = VAL_CTYPE
 	case "RH":
-		vptr.Ptr = &Desi.RHold
+		vptr.V = &Desi.RHold
 		vptr.Type = VAL_CTYPE
 	default:
 		err = errors.New("'Ts', 'xs' or 'RH' is expected")

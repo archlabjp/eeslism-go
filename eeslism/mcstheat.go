@@ -408,7 +408,7 @@ stheatvptr (Sensible Heat Storage Internal Variable Pointer Setting)
     蓄熱材の温度を監視し、それに基づいて電力供給を制御することで、
     目標とする蓄熱量や放熱量を維持します。
     `key[1]`が`"Ts"`の場合、蓄熱材温度（`Stheat.Tsold`）を制御対象とすることを意味します。
-    `vptr.Ptr`は、この変数へのポインターを設定し、
+    `vptr.V`は、この変数へのポインターを設定し、
     `vptr.Type = VAL_CTYPE`は、そのポインターが制御値であることを示します。
   - **運転制御のポインター**: `key[1]`が`"control"`の場合、
     蓄熱式暖房器の運転制御状態（`Stheat.Cmp.Control`）へのポインターを設定します。
@@ -425,23 +425,25 @@ stheatvptr (Sensible Heat Storage Internal Variable Pointer Setting)
 熱負荷平準化、エネルギー消費量予測、
 および省エネルギー対策の検討を行うための重要な役割を果たします。
 */
-func stheatvptr(key []string, Stheat *STHEAT) (VPTR, VPTR, error) {
+func stheatvptr(key []string, Stheat *STHEAT) (VPTR, CTLPATH, error) {
 	var err error
-	var vptr, vpath VPTR
+	var vptr VPTR
+	var vpath CTLPATH
 
 	switch key[1] {
 	case "Ts":
 		vptr = VPTR{
-			Ptr:  &Stheat.Tsold,
+			V:    &Stheat.Tsold,
 			Type: VAL_CTYPE,
 		}
 	case "control":
-		vpath = VPTR{
+		// C版は vpath に STHEAT 自身を入れるが、Contlschdlr は
+		// pathtype 's' を扱わないので種別だけ伝える(CTLPATH 参照)。
+		vpath = CTLPATH{
 			Type: 's',
-			Ptr:  Stheat,
 		}
 		vptr = VPTR{
-			Ptr:  &Stheat.Cmp.Control,
+			S:    &Stheat.Cmp.Control,
 			Type: SW_CTYPE,
 		}
 	default:

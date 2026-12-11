@@ -204,12 +204,12 @@ func pipeldsptr(load *ControlSWType, key []string, Pipe *PIPE, idmrk *byte) (VPT
 	var vptr VPTR
 
 	if key[1] == "Tout" {
-		vptr.Ptr = &Pipe.Toset
+		vptr.V = &Pipe.Toset
 		vptr.Type = VAL_CTYPE
 		Pipe.Loadt = load
 		*idmrk = 't'
 	} else if Pipe.Cat.Type == DUCT_PDT && key[1] == "xout" {
-		vptr.Ptr = &Pipe.Xoset
+		vptr.V = &Pipe.Xoset
 		vptr.Type = VAL_CTYPE
 		Pipe.Loadx = load
 		*idmrk = 'x'
@@ -350,16 +350,16 @@ func pipevptr(key []string, Pipe *PIPE) (VPTR, error) {
 	var vptr VPTR
 	switch key[1] {
 	case "Tout":
-		vptr.Ptr = &Pipe.Tout
+		vptr.V = &Pipe.Tout
 		vptr.Type = VAL_CTYPE
 	case "hout":
-		vptr.Ptr = &Pipe.Hout
+		vptr.V = &Pipe.Hout
 		vptr.Type = VAL_CTYPE
 	case "xout":
-		vptr.Ptr = &Pipe.Xout
+		vptr.V = &Pipe.Xout
 		vptr.Type = VAL_CTYPE
 	case "RHout":
-		vptr.Ptr = &Pipe.RHout
+		vptr.V = &Pipe.RHout
 		vptr.Type = VAL_CTYPE
 	default:
 		err = errors.New("Tout, hout, xout or RHout is expected")

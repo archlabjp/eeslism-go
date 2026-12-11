@@ -407,7 +407,7 @@ func TestCollvptr(t *testing.T) {
 				if err != nil {
 					t.Errorf("collvptr returned unexpected error: %v", err)
 				}
-				if vptr.Ptr != tt.expected {
+				if vptr.V != tt.expected {
 					t.Errorf("collvptr returned wrong pointer")
 				}
 				if vptr.Type != VAL_CTYPE {

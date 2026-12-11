@@ -939,7 +939,7 @@ func TestVavswptr(t *testing.T) {
 		if vptr.Type != SW_CTYPE {
 			t.Errorf("Expected Type=SW_CTYPE, got %v", vptr.Type)
 		}
-		if vptr.Ptr != &vav.Chmode {
+		if vptr.S != &vav.Chmode {
 			t.Error("Expected Ptr to point to Chmode")
 		}
 	})
@@ -957,7 +957,7 @@ func TestVavswptr(t *testing.T) {
 		if vptr.Type != SW_CTYPE {
 			t.Errorf("Expected Type=SW_CTYPE, got %v", vptr.Type)
 		}
-		if vptr.Ptr != &vav.Cmp.Elouts[0].Control {
+		if vptr.S != &vav.Cmp.Elouts[0].Control {
 			t.Error("Expected Ptr to point to Elouts[0].Control")
 		}
 	})

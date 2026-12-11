@@ -24,20 +24,21 @@ import (
 
 /*  システム変数名、内部変数名、スケジュール名のポインター  */
 
-func ctlvptr(s string, Simc *SIMCONTL, Compnt []*COMPNT, Mpath []*MPATH, Wd *WDAT, Exsf *EXSFS, Schdl *SCHDL) (VPTR, VPTR, error) {
+func ctlvptr(s string, Simc *SIMCONTL, Compnt []*COMPNT, Mpath []*MPATH, Wd *WDAT, Exsf *EXSFS, Schdl *SCHDL) (VPTR, CTLPATH, error) {
 	var err error
-	var vptr, vpath VPTR
+	var vptr VPTR
+	var vpath CTLPATH
 
 	if i, err2 := idsch(s, Schdl.Sch, "", Simc.Ferr); err2 == nil {
 		// 年間の設定値スケジュールへのポインターを作成する
 		vptr = VPTR{
-			Ptr:  &Schdl.Val[i],
+			V:    &Schdl.Val[i],
 			Type: VAL_CTYPE,
 		}
 	} else if i, iderr := idscw(s, Schdl.Scw, "", Simc.Ferr); iderr == nil {
 		// 年間の切替スケジュールへのポインターを作成する
 		vptr = VPTR{
-			Ptr:  &Schdl.Isw[i],
+			S:    &Schdl.Isw[i],
 			Type: SW_CTYPE,
 		}
 	} else {
@@ -98,9 +99,10 @@ func strkey(s string) ([]string, int) {
 
 // 経路名、システム変数名、内部変数名のポインターを作成する
 func kynameptr(s string, Simc *SIMCONTL, _Compnt []*COMPNT,
-	Mpath []*MPATH, Wd *WDAT, Exsf *EXSFS) (VPTR, VPTR, error) {
+	Mpath []*MPATH, Wd *WDAT, Exsf *EXSFS) (VPTR, CTLPATH, error) {
 	var err error
-	var vptr, vpath VPTR
+	var vptr VPTR
+	var vpath CTLPATH
 
 	key, nk := strkey(s)
 
@@ -109,32 +111,32 @@ func kynameptr(s string, Simc *SIMCONTL, _Compnt []*COMPNT,
 		case "Ta":
 			vptr = VPTR{
 				Type: VAL_CTYPE,
-				Ptr:  &Wd.T,
+				V:    &Wd.T,
 			}
 		case "xa":
 			vptr = VPTR{
 				Type: VAL_CTYPE,
-				Ptr:  &Wd.X,
+				V:    &Wd.X,
 			}
 		case "RHa":
 			vptr = VPTR{
 				Type: VAL_CTYPE,
-				Ptr:  &Wd.RH,
+				V:    &Wd.RH,
 			}
 		case "ha":
 			vptr = VPTR{
 				Type: VAL_CTYPE,
-				Ptr:  &Wd.H,
+				V:    &Wd.H,
 			}
 		case "Twsup":
 			vptr = VPTR{
 				Type: VAL_CTYPE,
-				Ptr:  &Wd.Twsup,
+				V:    &Wd.Twsup,
 			}
 		case "Ihol":
 			vptr = VPTR{
 				Type: VAL_CTYPE,
-				Ptr:  &Wd.Ihor,
+				V:    &Wd.Ihor,
 			}
 		default:
 			// // 傾斜面名称の検索
@@ -146,21 +148,21 @@ func kynameptr(s string, Simc *SIMCONTL, _Compnt []*COMPNT,
 							// 傾斜面への入射直達日射量
 							vptr = VPTR{
 								Type: VAL_CTYPE,
-								Ptr:  &Exs.Idre,
+								V:    &Exs.Idre,
 							}
 							return vptr, vpath, nil
 						case "Idf":
 							// 傾斜面への入射拡散日射量
 							vptr = VPTR{
 								Type: VAL_CTYPE,
-								Ptr:  &Exs.Idf,
+								V:    &Exs.Idf,
 							}
 							return vptr, vpath, nil
 						case "Iw":
 							// 傾斜面への入射全日射量
 							vptr = VPTR{
 								Type: VAL_CTYPE,
-								Ptr:  &Exs.Iw,
+								V:    &Exs.Iw,
 							}
 							return vptr, vpath, nil
 						}
@@ -239,22 +241,23 @@ func kynameptr(s string, Simc *SIMCONTL, _Compnt []*COMPNT,
 /* ----------------------------------------------------------------- */
 
 // 経路名のポインター
-func pathvptr(nk int, key []string, Mpath []*MPATH) (VPTR, VPTR, error) {
+func pathvptr(nk int, key []string, Mpath []*MPATH) (VPTR, CTLPATH, error) {
 	var err error
-	var vptr, vpath VPTR
+	var vptr VPTR
+	var vpath CTLPATH
 
 	found := false
 	for _, Mp := range Mpath {
 		if string(key[0]) == Mp.Name {
-			vpath = VPTR{
-				Type: MAIN_CPTYPE,
-				Ptr:  Mp,
+			vpath = CTLPATH{
+				Type:  MAIN_CPTYPE,
+				Mpath: Mp,
 			}
 
 			if nk == 1 || string(key[1]) == "control" {
 				vptr = VPTR{
 					Type: SW_CTYPE,
-					Ptr:  &Mp.Control,
+					S:    &Mp.Control,
 				}
 			}
 			found = true
@@ -270,20 +273,20 @@ func pathvptr(nk int, key []string, Mpath []*MPATH) (VPTR, VPTR, error) {
 		for _, Plist := range Mpe.Plist {
 			if Plist.Name != "" {
 				if key[0] == Plist.Name {
-					vpath = VPTR{
-						Type: LOCAL_CPTYPE,
-						Ptr:  Plist,
+					vpath = CTLPATH{
+						Type:  LOCAL_CPTYPE,
+						Plist: Plist,
 					}
 
 					if nk == 1 || key[1] == "control" {
 						vptr = VPTR{
 							Type: SW_CTYPE,
-							Ptr:  &Plist.Control,
+							S:    &Plist.Control,
 						}
 					} else if key[1] == "G" {
 						vptr = VPTR{
 							Type: VAL_CTYPE,
-							Ptr:  &Plist.G,
+							V:    &Plist.G,
 						}
 					}
 					foundInPlist = true
@@ -322,15 +325,15 @@ func compntvptr(nk int, key []string, Compnt *COMPNT) (VPTR, error) {
 			// ボイラなど機器自体の停止ではなく、燃焼の停止とする
 			Eo := Compnt.Elouts[0]
 			if etype == STHEAT_TYPE {
-				vptr.Ptr = &Compnt.Control
+				vptr.S = &Compnt.Control
 			} else {
-				vptr.Ptr = &Eo.Control
+				vptr.S = &Eo.Control
 			}
 			vptr.Type = SW_CTYPE
 		} else {
 			v := Compnt.Eqp.(*VALV)
 			vptr = VPTR{
-				Ptr:  &v.X,
+				V:    &v.X,
 				Type: VAL_CTYPE,
 			}
 			v.Org = 'y'
@@ -342,7 +345,7 @@ func compntvptr(nk int, key []string, Compnt *COMPNT) (VPTR, error) {
 				(Eo.Fluid == AIRx_FLD && string(key[1]) == "xout") ||
 				(Eo.Fluid == WATER_FLD && string(key[1]) == "Twout") {
 				vptr = VPTR{
-					Ptr:  &Eo.Sysv,
+					V:    &Eo.Sysv,
 					Type: VAL_CTYPE,
 				}
 				break

@@ -54,7 +54,7 @@ func envptr(s string, Simc *SIMCONTL, Compnt []*COMPNT, Wd *WDAT, Exsf *EXSFS) *
 	} else {
 		vptr, _, err = kynameptr(s, Simc, Compnt, dmy, Wd, Exsf)
 		if err == nil && vptr.Type == VAL_CTYPE {
-			val = vptr.Ptr.(*float64)
+			val = vptr.V
 		} else {
 			fmt.Println("<*envptr>", s)
 		}

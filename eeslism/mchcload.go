@@ -751,12 +751,12 @@ func hcldptr(load *ControlSWType, key []string, Hcload *HCLOAD, idmrk *byte) (VP
 	var vptr VPTR
 	switch key[1] {
 	case "Tout", "Tr", "Tot":
-		vptr.Ptr = &Hcload.Toset
+		vptr.V = &Hcload.Toset
 		vptr.Type = VAL_CTYPE
 		Hcload.Loadt = load
 		*idmrk = 't'
 	case "xout":
-		vptr.Ptr = &Hcload.Xoset
+		vptr.V = &Hcload.Xoset
 		vptr.Type = VAL_CTYPE
 		Hcload.Loadx = load
 		*idmrk = 'x'
@@ -1015,7 +1015,7 @@ func hcldmtprt(Simc *SIMCONTL, fo io.Writer, id, Mo, tt int, _Hcload []*HCLOAD) 
 func hcldswptr(key []string, Hcload *HCLOAD) (VPTR, error) {
 	if key[1] == "chmode" {
 		return VPTR{
-			Ptr:  &Hcload.Chmode,
+			S:    &Hcload.Chmode,
 			Type: SW_CTYPE,
 		}, nil
 	}

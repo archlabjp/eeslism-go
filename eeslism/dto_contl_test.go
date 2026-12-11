@@ -549,8 +549,8 @@ func TestBuildContl_ResolvesAllNamespaces(t *testing.T) {
 	// (a) MPATH: 経路名 → &MPATH.Control、経路そのものが CTLST.Path に入る
 	if got := ct[0].Cst; got.Lft.S != &f.Mpath[0].Control {
 		t.Errorf("経路名が &MPATH.Control に解決されていない")
-	} else if got.PathType != MAIN_CPTYPE || got.Path != f.Mpath[0] {
-		t.Errorf("CTLST.Path = %v/%q, want *MPATH/%q", got.Path, got.PathType, MAIN_CPTYPE)
+	} else if got.Path.Type != MAIN_CPTYPE || got.Path.Mpath != f.Mpath[0] {
+		t.Errorf("CTLST.Path = %v/%q, want *MPATH/%q", got.Path.Mpath, got.Path.Type, MAIN_CPTYPE)
 	}
 	// (b) SCHDL 切替: 右辺のスケジュール名 → &Schdl.Isw[i]
 	if ct[0].Cst.Rgt.S != &f.Schdl.Isw[1] {

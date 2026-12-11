@@ -389,7 +389,7 @@ boildptr (Boiler Load Pointer Setting)
     この調整は、熱媒の流量を制御したり、出口温度を制御したりすることで行われます。
   - **制御対象の指定**: `key[1]`が`"Tout"`の場合、
     ボイラーの出口温度（`Boi.Toset`）を制御対象とすることを意味します。
-    `vptr.Ptr = &Boi.Toset` は、この出口温度の変数へのポインターを設定し、
+    `vptr.V = &Boi.Toset` は、この出口温度の変数へのポインターを設定し、
     `vptr.Type = VAL_CTYPE` は、そのポインターが制御値であることを示します。
   - **フィードバック制御の基礎**: このポインター設定は、
     ボイラーのフィードバック制御の基礎となります。
@@ -405,7 +405,7 @@ func boildptr(load *ControlSWType, key []string, Boi *BOI) (VPTR, error) {
 	var vptr VPTR
 
 	if strings.Compare(key[1], "Tout") == 0 {
-		vptr.Ptr = &Boi.Toset
+		vptr.V = &Boi.Toset
 		vptr.Type = VAL_CTYPE
 		Boi.Load = load
 	} else {

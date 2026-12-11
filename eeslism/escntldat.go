@@ -180,9 +180,9 @@ func buildContl(in *ContlInput, Ct *[]*CONTL, Ci *[]*CTLIF,
 	for i := range in.Controls {
 		d := &in.Controls[i]
 
-		vptr, vpath := VPTR{}, VPTR{}
+		vptr, vpath := VPTR{}, CTLPATH{}
 		VPTRinit(&vptr)
-		VPTRinit(&vpath)
+		vpath.Type = ' ' // C版 VPTRinit(&vpath)
 
 		Contl := NewCONTL()
 		Contl.Type = ' '
@@ -242,14 +242,13 @@ func buildContl(in *ContlInput, Ct *[]*CONTL, Ci *[]*CTLIF,
 
 			if err == nil {
 				cst.Type = vptr.Type
-				cst.PathType = vpath.Type
-				cst.Path = vpath.Ptr
+				cst.Path = vpath
 				// ctlvptr が名前解決に失敗した場合は C版同様 nil を代入する
 				// (buildContlCond 参照)。
 				if cst.Type == VAL_CTYPE {
-					cst.Lft.V, _ = vptr.Ptr.(*float64)
+					cst.Lft.V = vptr.V
 				} else {
-					cst.Lft.S, _ = vptr.Ptr.(*ControlSWType)
+					cst.Lft.S = vptr.S
 				}
 				err = ctlrgtptr(set.Rgt, &cst.Rgt, Simc, Compnt, Mpath, Wd, Exsf, Schdl, cst.Type)
 			}
@@ -431,12 +430,12 @@ func buildContlCond(c *ContlCond, ctlif *CTLIF, Simc *SIMCONTL, Compnt []*COMPNT
 	ctlif.Nlft = 1
 	// C版は単なるポインタ代入で、ctlvptr が名前解決に失敗すると NULL が入る
 	// （実行時 contrlif() は比較演算子 'E'/'N' 以外なら default: id=0 となり
-	// NULL 参照しない）。型アサーションは Ptr==nil で panic するため
-	// カンマOK形式で nil 代入を再現する。
+	// NULL 参照しない）。失敗時は VPTR.V / VPTR.S が nil のままなので
+	// そのまま代入すれば同じ nil 代入になる。
 	if vptr.Type == VAL_CTYPE {
-		ctlif.Lft1.V, _ = vptr.Ptr.(*float64)
+		ctlif.Lft1.V = vptr.V
 	} else {
-		ctlif.Lft1.S, _ = vptr.Ptr.(*ControlSWType)
+		ctlif.Lft1.S = vptr.S
 	}
 
 	// 演算対象の変数 その2を設定
@@ -445,7 +444,7 @@ func buildContlCond(c *ContlCond, ctlif *CTLIF, Simc *SIMCONTL, Compnt []*COMPNT
 
 		if vptr.Type == VAL_CTYPE && ctlif.Type == vptr.Type {
 			ctlif.Nlft = 2
-			ctlif.Lft2.V, _ = vptr.Ptr.(*float64)
+			ctlif.Lft2.V = vptr.V
 		} else {
 			// C版は `Eprint("<ctifdecode>", st + 1)` と、`-` の直後(st)から
 			// さらに1文字進めた位置を出力している(C版側の off-by-one)。
@@ -527,11 +526,11 @@ func ctlrgtptr(s string, rgt *CTLTYP, Simc *SIMCONTL, Compnt []*COMPNT, Mpath []
 					//   if (type == VAL_CTYPE) rgt->v = (double *)vptr.ptr;
 					//   else                   rgt->s = (char *)vptr.ptr;
 					// も単なるポインタ代入で、ctlvptr が失敗していれば NULL が入る。
-					// カンマOK形式で nil 代入を再現する（ctifdecode 同様）。
+					// 失敗時は V / S が nil のまま代入される（ctifdecode 同様）。
 					if _type == VAL_CTYPE {
-						rgt.V, _ = vptr.Ptr.(*float64)
+						rgt.V = vptr.V
 					} else {
-						rgt.S, _ = vptr.Ptr.(*ControlSWType)
+						rgt.S = vptr.S
 					}
 				} else {
 					err = errors.New("Generated pointer type is not expected")
@@ -564,8 +563,7 @@ func NewCONTL() *CONTL {
 func NewCTLST() *CTLST {
 	ctlst := new(CTLST)
 	ctlst.Type = ' '
-	ctlst.PathType = ' '
-	ctlst.Path = nil
+	ctlst.Path = CTLPATH{Type: ' '}
 	return ctlst
 }
 

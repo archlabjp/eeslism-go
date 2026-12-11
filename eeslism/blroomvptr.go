@@ -48,30 +48,30 @@ roomvptr (Room Variable Pointer Setting)
 */
 func roomvptr(Nk int, key []string, Room *ROOM) (VPTR, error) {
 	var vptr VPTR
-	vptr.Ptr = nil
+	vptr.V = nil
 
 	if Nk == 2 {
 		switch string(key[1]) {
 		case "Tr":
-			vptr.Ptr = &Room.Tr
+			vptr.V = &Room.Tr
 			vptr.Type = VAL_CTYPE
 		case "xr":
-			vptr.Ptr = &Room.xr
+			vptr.V = &Room.xr
 			vptr.Type = VAL_CTYPE
 		case "RH":
-			vptr.Ptr = &Room.RH
+			vptr.V = &Room.RH
 			vptr.Type = VAL_CTYPE
 		case "PMV":
-			vptr.Ptr = &Room.PMV
+			vptr.V = &Room.PMV
 			vptr.Type = VAL_CTYPE
 		case "Tsav":
-			vptr.Ptr = &Room.Tsav
+			vptr.V = &Room.Tsav
 			vptr.Type = VAL_CTYPE
 		case "Tot":
-			vptr.Ptr = &Room.Tot
+			vptr.V = &Room.Tot
 			vptr.Type = VAL_CTYPE
 		case "hr":
-			vptr.Ptr = &Room.hr
+			vptr.V = &Room.hr
 			vptr.Type = VAL_CTYPE
 		}
 	} else if Nk == 3 {
@@ -80,20 +80,20 @@ func roomvptr(Nk int, key []string, Room *ROOM) (VPTR, error) {
 			if string(key[1]) == Sd.Name {
 				switch string(key[2]) {
 				case "Ts":
-					vptr.Ptr = &Sd.Ts
+					vptr.V = &Sd.Ts
 					vptr.Type = VAL_CTYPE
 				case "Tmrt":
-					vptr.Ptr = &Sd.Tmrt
+					vptr.V = &Sd.Tmrt
 					vptr.Type = VAL_CTYPE
 				case "Te":
-					vptr.Ptr = &Sd.Tcole
+					vptr.V = &Sd.Tcole
 					vptr.Type = VAL_CTYPE
 				}
 			}
 		}
 	}
 
-	if vptr.Ptr == nil {
+	if vptr.V == nil {
 		return vptr, errors.New("roomvptr error")
 	}
 
@@ -121,7 +121,7 @@ roomldptr (Room Load Pointer Setting)
   - `xr`: 絶対湿度
   - `<roomname> Ts`: 特定の表面温度
   などを制御対象とすることを意味します。
-  `vptr.Ptr`は、これらの変数へのポインターを設定し、
+  `vptr.V`は、これらの変数へのポインターを設定し、
   `vptr.Type = VAL_CTYPE`は、そのポインターが制御値であることを示します。
 - **フィードバック制御の基礎**: このポインター設定は、
   室のフィードバック制御の基礎となります。
@@ -140,31 +140,31 @@ func roomldptr(load *ControlSWType, key []string, Room *ROOM, idmrk *byte) (VPTR
 
 	switch key[1] {
 	case "Tr":
-		vptr.Ptr = &Room.rmld.Tset
+		vptr.V = &Room.rmld.Tset
 		vptr.Type = VAL_CTYPE
 		Room.rmld.loadt = load
 		Room.rmld.tropt = 'a'
 		*idmrk = 't'
 	case "Tot":
-		vptr.Ptr = &Room.rmld.Tset
+		vptr.V = &Room.rmld.Tset
 		vptr.Type = VAL_CTYPE
 		Room.rmld.loadt = load
 		Room.rmld.tropt = 'o'
 		*idmrk = 't'
 	case "RH":
-		vptr.Ptr = &Room.rmld.Xset
+		vptr.V = &Room.rmld.Xset
 		vptr.Type = VAL_CTYPE
 		Room.rmld.loadx = load
 		Room.rmld.hmopt = 'r'
 		*idmrk = 'x'
 	case "Tdp":
-		vptr.Ptr = &Room.rmld.Xset
+		vptr.V = &Room.rmld.Xset
 		vptr.Type = VAL_CTYPE
 		Room.rmld.loadx = load
 		Room.rmld.hmopt = 'd'
 		*idmrk = 'x'
 	case "xr":
-		vptr.Ptr = &Room.rmld.Xset
+		vptr.V = &Room.rmld.Xset
 		vptr.Type = VAL_CTYPE
 		Room.rmld.loadx = load
 		Room.rmld.hmopt = 'x'
@@ -177,7 +177,7 @@ func roomldptr(load *ControlSWType, key []string, Room *ROOM, idmrk *byte) (VPTR
 				Sd = Room.rsrf[i]
 
 				if Sd.Name == key[1] {
-					vptr.Ptr = &Sd.Ts
+					vptr.V = &Sd.Ts
 					vptr.Type = VAL_CTYPE
 					Room.rmld.loadt = load
 					*idmrk = 't'

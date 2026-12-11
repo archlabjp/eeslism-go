@@ -318,9 +318,9 @@ func TestVcfptr(t *testing.T) {
 		if vp.Type != VAL_CTYPE {
 			t.Errorf("expected Type=VAL_CTYPE, got %c", vp.Type)
 		}
-		got, ok := vp.Ptr.([]float64)
-		if !ok || len(got) == 0 || got[0] != 12.3 {
-			t.Errorf("expected Ptr to be fval slice (12.3), got %v", vp.Ptr)
+		// C版と同じく系列の先頭要素を指す
+		if vp.V != &fval[0] || *vp.V != 12.3 {
+			t.Errorf("expected V to point fval[0] (12.3), got %v", vp.V)
 		}
 	})
 

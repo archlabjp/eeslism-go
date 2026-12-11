@@ -328,10 +328,12 @@ func vcfptr(key []string, Simc *SIMCONTL) (VPTR, error) {
 			for k := 0; k < Ndata; k++ {
 				Tlist = &Vcfile.Tlist[k]
 				if key[1] == Tlist.Name && key[2] == Tlist.Id {
-					return VPTR{
-						Ptr:  Tlist.Fval,
-						Type: VAL_CTYPE,
-					}, nil
+					// C版は `vptr->ptr = Tlist->fval` (double* = 配列先頭)。
+					vptr := VPTR{Type: VAL_CTYPE}
+					if len(Tlist.Fval) > 0 {
+						vptr.V = &Tlist.Fval[0]
+					}
+					return vptr, nil
 				}
 			}
 		}

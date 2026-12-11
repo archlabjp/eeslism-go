@@ -33,8 +33,8 @@ type VPtrType rune
 const (
 	VAL_CTYPE    VPtrType = 'v' // 設定値 (float64)
 	SW_CTYPE     VPtrType = 's' // 切替状態(ControlSWType)
-	MAIN_CPTYPE  VPtrType = 'M' // For *MPATH ?
-	LOCAL_CPTYPE VPtrType = 'L' // For *PLIST ?
+	MAIN_CPTYPE  VPtrType = 'M' // CTLPATH.Mpath (*MPATH)
+	LOCAL_CPTYPE VPtrType = 'L' // CTLPATH.Plist (*PLIST)
 )
 
 type CONTL struct {
@@ -69,14 +69,38 @@ type CTLIF struct {
 }
 
 type CTLST struct {
-	Type     VPtrType
-	PathType VPtrType // 'M', 'L'
-	Path     interface{}
-	Lft      CTLTYP
-	Rgt      CTLTYP
+	Type VPtrType
+	Path CTLPATH // 切替状態を設定したとき連動させる経路 (C版 pathtype / path)
+	Lft  CTLTYP
+	Rgt  CTLTYP
 }
 
+// VPTR は制御・スケジュールから参照する変数へのポインタ。
+//
+// C版の VPTR は `char type; void *ptr;` で、ptr の実体は type に応じて
+// double* (VAL_CTYPE) か char* (SW_CTYPE) のどちらか。Go版では void* を
+// 型ごとのフィールドに分ける(使うのはどちらか一方)。
+//
+// Type は残している。名前解決に失敗して Type だけ決まりポインタが nil の
+// 場合や、Type が未設定(' ')の場合があり、また CTLIF.Type / CTLST.Type へ
+// そのまま伝播して実行時の V/S の選択に使われるため、ポインタの有無からは
+// 復元できない。利用側は従来どおり Type を見て V か S を読む。
 type VPTR struct {
 	Type VPtrType
-	Ptr  interface{}
+	V    *float64       // VAL_CTYPE の参照先
+	S    *ControlSWType // SW_CTYPE の参照先
+}
+
+// CTLPATH は制御の左辺が経路の切替状態だったときの経路自身への参照。
+//
+// C版では VPTR を流用し (type = MAIN_CPTYPE / LOCAL_CPTYPE, ptr = MPATH* / PLIST*)、
+// CTLST.pathtype / path に格納していた。Contlschdlr は Type を見て
+// Mpath か Plist を使う。
+//
+// STHEAT の `control` は C版同様 Type = 's' を返すが、Contlschdlr は
+// 's' を扱わないため参照先(STHEAT)は保持しない。
+type CTLPATH struct {
+	Type  VPtrType // MAIN_CPTYPE / LOCAL_CPTYPE (STHEAT は 's'、未設定は ' ')
+	Mpath *MPATH   // Type == MAIN_CPTYPE のとき
+	Plist *PLIST   // Type == LOCAL_CPTYPE のとき
 }

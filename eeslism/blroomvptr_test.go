@@ -60,8 +60,8 @@ func TestRoomvptr(t *testing.T) {
 			if err != nil {
 				t.Errorf("roomvptr failed with error: %v", err)
 			}
-			if vptr.Ptr != tc.expected {
-				t.Errorf("Expected pointer to %v, but got %v", tc.expected, vptr.Ptr)
+			if vptr.V != tc.expected {
+				t.Errorf("Expected pointer to %v, but got %v", tc.expected, vptr.V)
 			}
 		})
 	}

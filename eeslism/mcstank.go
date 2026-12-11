@@ -582,7 +582,7 @@ stankvptr (Storage Tank Internal Water Temperature Pointer Setting)
     蓄熱槽内部の水温を制御対象とすることを意味します。
     `key[2]`によって、蓄熱槽の最上層（`'t'`）、最下層（`'b'`）、
     または特定の層（数値）の温度を選択できます。
-    `vptr.Ptr = &Stank.Tssold[i]` は、
+    `vptr.V = &Stank.Tssold[i]` は、
     選択された層の温度変数へのポインターを設定し、
     `vptr.Type = VAL_CTYPE` は、そのポインターが制御値であることを示します。
   - **温度成層の利用**: 蓄熱槽内の温度成層を利用することで、
@@ -607,10 +607,10 @@ func stankvptr(key []string, Stank *STANK) (VPTR, error) {
 		if unicode.IsLetter(rune(s[0])) {
 			switch s[0] {
 			case 't':
-				vptr.Ptr = &Stank.Tssold[0]
+				vptr.V = &Stank.Tssold[0]
 				vptr.Type = VAL_CTYPE
 			case 'b':
-				vptr.Ptr = &Stank.Tssold[Stank.Ndiv-1]
+				vptr.V = &Stank.Tssold[Stank.Ndiv-1]
 				vptr.Type = VAL_CTYPE
 			default:
 				err = errors.New("'t' or 'b' is expected")
@@ -618,7 +618,7 @@ func stankvptr(key []string, Stank *STANK) (VPTR, error) {
 		} else {
 			i, _ := strconv.Atoi(s)
 			if i >= 0 && i < Stank.Ndiv {
-				vptr.Ptr = &Stank.Tssold[i]
+				vptr.V = &Stank.Tssold[i]
 				vptr.Type = VAL_CTYPE
 			} else {
 				err = errors.New("numeric value is expected")

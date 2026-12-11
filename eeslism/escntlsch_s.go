@@ -84,13 +84,13 @@ func Contlschdlr(Simc *SIMCONTL, _Contl []*CONTL, Mpath []*MPATH, _Compnt []*COM
 						continue
 					}
 
-					switch Contl.Cst.PathType {
+					switch Contl.Cst.Path.Type {
 					case MAIN_CPTYPE:
-						Mp := Contl.Cst.Path.(*MPATH)
+						Mp := Contl.Cst.Path.Mpath
 						Mp.Control = *Contl.Cst.Lft.S
 						Mp.mpathschd(Mp.Control)
 					case LOCAL_CPTYPE:
-						Pli := Contl.Cst.Path.(*PLIST)
+						Pli := Contl.Cst.Path.Plist
 						Pli.lpathscdd(*Contl.Cst.Lft.S)
 					}
 				}

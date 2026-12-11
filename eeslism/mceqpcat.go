@@ -64,254 +64,218 @@ func eqpcat(catname string, C *COMPNT, Ecat *EQCAT, Esys *EQSYS) bool {
 	C.Idi = nil
 	C.Ido = nil
 
-	for i, Hccca := range Ecat.Hccca {
-		if catname == Hccca.name {
-			C.Eqptype = HCCOIL_TYPE
-			C.Ncat = i
-			C.Neqp = len(Esys.Hcc)
-			Esys.Hcc = append(Esys.Hcc, NewHCC())
-			C.Nout = 3
-			C.Nin = 3
-			C.Idi = []ELIOType{ELIO_t, ELIO_x, ELIO_W} // txW
-			C.Ido = []ELIOType{ELIO_t, ELIO_x, ELIO_W} // txW
-			C.Airpathcpy = true
-			return true
-		}
+	// 以下、C 版 mceqpcat.c と同じ順にカタログを探し、最初に一致したものを採用する。
+
+	// mceqpcat.c:71行〜 冷温水コイル
+	if i, _ := eqpcatFind(Ecat.Hccca, catname, func(c *HCCCA) string { return c.name }); i >= 0 {
+		eqpcatAdd(C, HCCOIL_TYPE, i, &Esys.Hcc, NewHCC)
+		C.Nout = 3
+		C.Nin = 3
+		C.Idi = []ELIOType{ELIO_t, ELIO_x, ELIO_W} // txW
+		C.Ido = []ELIOType{ELIO_t, ELIO_x, ELIO_W} // txW
+		C.Airpathcpy = true
+		return true
 	}
 
-	for i, Boica := range Ecat.Boica {
-		if catname == Boica.name {
-			C.Eqptype = BOILER_TYPE
-			C.Ncat = i
-			C.Neqp = len(Esys.Boi)
-			Esys.Boi = append(Esys.Boi, NewBOI())
+	// mceqpcat.c:87行〜 ボイラー
+	if i, _ := eqpcatFind(Ecat.Boica, catname, func(c *BOICA) string { return c.name }); i >= 0 {
+		eqpcatAdd(C, BOILER_TYPE, i, &Esys.Boi, NewBOI)
+		C.Nout = 1
+		C.Nin = 1
+		return true
+	}
+
+	// mceqpcat.c:100行〜 太陽熱集熱器
+	if i, Collca := eqpcatFind(Ecat.Collca, catname, func(c *COLLCA) string { return c.name }); i >= 0 {
+		eqpcatAdd(C, COLLECTOR_TYPE, i, &Esys.Coll, NewCOLL)
+		C.Ac = Collca.Ac
+
+		if Collca.Type == COLLECTOR_PDT {
 			C.Nout = 1
 			C.Nin = 1
-			return true
-		}
-	}
-
-	for i, Collca := range Ecat.Collca {
-		if catname == Collca.name {
-			C.Eqptype = COLLECTOR_TYPE
-			C.Ncat = i
-			C.Neqp = len(Esys.Coll)
-			Esys.Coll = append(Esys.Coll, NewCOLL())
-			C.Ac = Collca.Ac
-
-			if Collca.Type == COLLECTOR_PDT {
-				C.Nout = 1
-				C.Nin = 1
-			} else {
-				C.Nout = 2
-				C.Nin = 2
-				C.Airpathcpy = true
-			}
-			return true
-		}
-	}
-
-	for i, PVca := range Ecat.PVca {
-		if catname == PVca.Name {
-			C.Eqptype = PV_TYPE
-			C.Ncat = i
-			C.Neqp = len(Esys.PVcmp)
-			Esys.PVcmp = append(Esys.PVcmp, NewPV())
-			C.PVcap = PVca.PVcap
-			C.Nout = 0
-			C.Nin = 0
-			C.Area = PVca.Area
-
-			return true
-		}
-	}
-
-	for i, Refaca := range Ecat.Refaca {
-		if catname == Refaca.name {
-			C.Eqptype = REFACOMP_TYPE
-			C.Ncat = i
-			C.Neqp = len(Esys.Refa)
-			Esys.Refa = append(Esys.Refa, NewREFA())
-			C.Nout = 1
-			C.Nin = 1
-			return true
-		}
-	}
-
-	for i, Pipeca := range Ecat.Pipeca {
-		if catname == Pipeca.name {
-			C.Eqptype = PIPEDUCT_TYPE
-			C.Ncat = i
-			C.Neqp = len(Esys.Pipe)
-			Esys.Pipe = append(Esys.Pipe, NewPIPE())
-
-			if Pipeca.Type == PIPE_PDT {
-				C.Nout = 1
-				C.Nin = 1
-			} else {
-				C.Nout = 2
-				C.Nin = 2
-				C.Airpathcpy = true
-			}
-
-			return true
-		}
-	}
-
-	for i, Stankca := range Ecat.Stankca {
-		if catname == Stankca.name {
-			C.Eqptype = STANK_TYPE
-			C.Ncat = i
-			C.Neqp = len(Esys.Stank)
-			Esys.Stank = append(Esys.Stank, NewSTANK())
-
-			return true
-		}
-	}
-
-	for i, Hexca := range Ecat.Hexca {
-		if catname == Hexca.Name {
-			C.Eqptype = HEXCHANGR_TYPE
-			C.Ncat = i
-			C.Neqp = len(Esys.Hex)
-			Esys.Hex = append(Esys.Hex, NewHEX())
-
+		} else {
 			C.Nout = 2
 			C.Nin = 2
-			C.Idi = []ELIOType{ELIO_C, ELIO_H} // CH
-			C.Ido = []ELIOType{ELIO_C, ELIO_H} // CH
-
-			return true
+			C.Airpathcpy = true
 		}
+		return true
 	}
 
-	for i, Pumpca := range Ecat.Pumpca {
-		if catname == Pumpca.name {
-			C.Eqptype = PUMP_TYPE
-			C.Ncat = i
-			C.Neqp = len(Esys.Pump)
-			Esys.Pump = append(Esys.Pump, NewPUMP())
+	// mceqpcat.c:121行〜 太陽電池
+	if i, PVca := eqpcatFind(Ecat.PVca, catname, func(c *PVCA) string { return c.Name }); i >= 0 {
+		eqpcatAdd(C, PV_TYPE, i, &Esys.PVcmp, NewPV)
+		C.PVcap = PVca.PVcap
+		C.Nout = 0
+		C.Nin = 0
+		C.Area = PVca.Area
 
-			if Pumpca.pftype == PUMP_PF {
-				C.Nout = 1
-				C.Nin = 1
-			} else {
-				C.Nout = 2
-				C.Nin = 2
-				C.Airpathcpy = true
-			}
+		return true
+	}
 
-			return true
+	// mceqpcat.c:137行〜 ヒートポンプ
+	if i, _ := eqpcatFind(Ecat.Refaca, catname, func(c *REFACA) string { return c.name }); i >= 0 {
+		eqpcatAdd(C, REFACOMP_TYPE, i, &Esys.Refa, NewREFA)
+		C.Nout = 1
+		C.Nin = 1
+		return true
+	}
+
+	// mceqpcat.c:150行〜 配管・ダクト
+	if i, Pipeca := eqpcatFind(Ecat.Pipeca, catname, func(c *PIPECA) string { return c.name }); i >= 0 {
+		eqpcatAdd(C, PIPEDUCT_TYPE, i, &Esys.Pipe, NewPIPE)
+
+		if Pipeca.Type == PIPE_PDT {
+			C.Nout = 1
+			C.Nin = 1
+		} else {
+			C.Nout = 2
+			C.Nin = 2
+			C.Airpathcpy = true
 		}
+
+		return true
+	}
+
+	// mceqpcat.c:171行〜 蓄熱槽
+	if i, _ := eqpcatFind(Ecat.Stankca, catname, func(c *STANKCA) string { return c.name }); i >= 0 {
+		eqpcatAdd(C, STANK_TYPE, i, &Esys.Stank, NewSTANK)
+
+		return true
+	}
+
+	// mceqpcat.c:184行〜 熱交換器
+	if i, _ := eqpcatFind(Ecat.Hexca, catname, func(c *HEXCA) string { return c.Name }); i >= 0 {
+		eqpcatAdd(C, HEXCHANGR_TYPE, i, &Esys.Hex, NewHEX)
+
+		C.Nout = 2
+		C.Nin = 2
+		C.Idi = []ELIOType{ELIO_C, ELIO_H} // CH
+		C.Ido = []ELIOType{ELIO_C, ELIO_H} // CH
+
+		return true
+	}
+
+	// mceqpcat.c:201行〜 ポンプ・ファン
+	if i, Pumpca := eqpcatFind(Ecat.Pumpca, catname, func(c *PUMPCA) string { return c.name }); i >= 0 {
+		eqpcatAdd(C, PUMP_TYPE, i, &Esys.Pump, NewPUMP)
+
+		if Pumpca.pftype == PUMP_PF {
+			C.Nout = 1
+			C.Nin = 1
+		} else {
+			C.Nout = 2
+			C.Nin = 2
+			C.Airpathcpy = true
+		}
+
+		return true
 	}
 
 	/*---- Satoh Debug VAV  2000/12/5 ----*/
-	for i, Vavca := range Ecat.Vavca {
-		if catname == Vavca.Name {
-			if Vavca.Type == VAV_PDT {
-				C.Eqptype = VAV_TYPE
-			} else {
-				C.Eqptype = VWV_TYPE
-			}
-
-			C.Ncat = i
-			C.Neqp = len(Esys.Vav)
-			Esys.Vav = append(Esys.Vav, NewVAV())
-
-			if Vavca.Type == VAV_PDT {
-				C.Nout = 2
-				C.Nin = 2
-				// 温湿度計算のために出入り口数は2
-				C.Airpathcpy = true
-			} else {
-				C.Nout = 1
-				C.Nin = 1
-			}
-
-			return true
+	// mceqpcat.c:222行〜 VAV / VWV ユニット
+	if i, Vavca := eqpcatFind(Ecat.Vavca, catname, func(c *VAVCA) string { return c.Name }); i >= 0 {
+		eqptype := VWV_TYPE
+		if Vavca.Type == VAV_PDT {
+			eqptype = VAV_TYPE
 		}
-	}
+		eqpcatAdd(C, eqptype, i, &Esys.Vav, NewVAV)
 
-	// Satoh OMVAV  2010/12/16
-	for i, OMvavca := range Ecat.OMvavca {
-		if catname == OMvavca.Name {
-			C.Eqptype = OMVAV_TYPE
-			C.Ncat = i
-			C.Neqp = len(Esys.OMvav)
-			Esys.OMvav = append(Esys.OMvav, NewOMVAV())
-			C.Nout = 0
-			C.Nin = 0
-
-			return true
-		}
-	}
-
-	for i, Stheatca := range Ecat.Stheatca {
-		if catname == Stheatca.Name {
-			C.Eqptype = STHEAT_TYPE
-			C.Ncat = i
-			C.Neqp = len(Esys.Stheat)
-			Esys.Stheat = append(Esys.Stheat, NewSTHEAT())
-
-			// NOTE: たぶんここは 2が正しいのでは
-			C.Nout = 3
-			C.Nin = 3
-			// 温湿度計算のために出入り口数は2
-			C.Airpathcpy = true
-
-			return true
-		}
-	}
-
-	// Satoh追加　デシカント槽　2013/10/23
-	for i, Desica := range Ecat.Desica {
-		if catname == Desica.name {
-			C.Eqptype = DESI_TYPE
-			C.Ncat = i
-			C.Neqp = len(Esys.Desi)
-			Esys.Desi = append(Esys.Desi, NewDESI())
-
+		if Vavca.Type == VAV_PDT {
 			C.Nout = 2
 			C.Nin = 2
 			// 温湿度計算のために出入り口数は2
 			C.Airpathcpy = true
-
-			return true
+		} else {
+			C.Nout = 1
+			C.Nin = 1
 		}
+
+		return true
+	}
+
+	// Satoh OMVAV  2010/12/16
+	// mceqpcat.c:253行〜 OMVAV
+	if i, _ := eqpcatFind(Ecat.OMvavca, catname, func(c *OMVAVCA) string { return c.Name }); i >= 0 {
+		eqpcatAdd(C, OMVAV_TYPE, i, &Esys.OMvav, NewOMVAV)
+		C.Nout = 0
+		C.Nin = 0
+
+		return true
+	}
+
+	// mceqpcat.c:267行〜 電気蓄熱式暖房器
+	if i, _ := eqpcatFind(Ecat.Stheatca, catname, func(c *STHEATCA) string { return c.Name }); i >= 0 {
+		eqpcatAdd(C, STHEAT_TYPE, i, &Esys.Stheat, NewSTHEAT)
+
+		// NOTE: たぶんここは 2が正しいのでは
+		C.Nout = 3
+		C.Nin = 3
+		// 温湿度計算のために出入り口数は2
+		C.Airpathcpy = true
+
+		return true
+	}
+
+	// Satoh追加　デシカント槽　2013/10/23
+	// mceqpcat.c:289行〜 デシカント槽
+	if i, _ := eqpcatFind(Ecat.Desica, catname, func(c *DESICA) string { return c.name }); i >= 0 {
+		eqpcatAdd(C, DESI_TYPE, i, &Esys.Desi, NewDESI)
+
+		C.Nout = 2
+		C.Nin = 2
+		// 温湿度計算のために出入り口数は2
+		C.Airpathcpy = true
+
+		return true
 	}
 
 	// Satoh追加　気化冷却器　2013/10/27
-	for i, Evcaca := range Ecat.Evacca {
-		if catname == Evcaca.Name {
-			C.Eqptype = EVAC_TYPE
-			C.Ncat = i
-			C.Neqp = len(Esys.Evac)
-			Esys.Evac = append(Esys.Evac, NewEVAC())
-			C.Airpathcpy = true
-			C.Nout = 4
-			C.Nin = 4
-			C.Idi = []ELIOType{ELIO_D, ELIO_d, ELIO_W, ELIO_w} // DdWw
-			C.Ido = []ELIOType{ELIO_D, ELIO_d, ELIO_W, ELIO_w} // DdWw
+	// mceqpcat.c:311行〜 気化冷却器
+	if i, _ := eqpcatFind(Ecat.Evacca, catname, func(c *EVACCA) string { return c.Name }); i >= 0 {
+		eqpcatAdd(C, EVAC_TYPE, i, &Esys.Evac, NewEVAC)
+		C.Airpathcpy = true
+		C.Nout = 4
+		C.Nin = 4
+		C.Idi = []ELIOType{ELIO_D, ELIO_d, ELIO_W, ELIO_w} // DdWw
+		C.Ido = []ELIOType{ELIO_D, ELIO_d, ELIO_W, ELIO_w} // DdWw
 
-			return true
-		}
+		return true
 	}
 
-	for i, Thexca := range Ecat.Thexca {
-		if catname == Thexca.Name {
-			C.Eqptype = THEX_TYPE
-			C.Ncat = i
-			C.Neqp = len(Esys.Thex)
-			Esys.Thex = append(Esys.Thex, NewTHEX())
-			C.Airpathcpy = true
-			C.Nout = 4
-			C.Nin = 4
-			C.Idi = []ELIOType{ELIO_E, ELIO_e, ELIO_O, ELIO_o} // EeOo
-			C.Ido = []ELIOType{ELIO_E, ELIO_e, ELIO_O, ELIO_o} // EeOo
+	// mceqpcat.c:328行〜 全熱交換器
+	if i, _ := eqpcatFind(Ecat.Thexca, catname, func(c *THEXCA) string { return c.Name }); i >= 0 {
+		eqpcatAdd(C, THEX_TYPE, i, &Esys.Thex, NewTHEX)
+		C.Airpathcpy = true
+		C.Nout = 4
+		C.Nin = 4
+		C.Idi = []ELIOType{ELIO_E, ELIO_e, ELIO_O, ELIO_o} // EeOo
+		C.Ido = []ELIOType{ELIO_E, ELIO_e, ELIO_O, ELIO_o} // EeOo
 
-			return true
-		}
+		return true
 	}
 
 	return false
+}
+
+// eqpcatFind はカタログ cats から名称が catname に一致する最初の要素を探し、
+// その添字と要素を返す。見つからなければ添字 -1 を返す。
+// C 版 eqpcat() の `for (i = 0; i < Ecat->Nxxxca; i++, Xxxca++) if (strcmp(catname, Xxxca->name) == 0)` に当たる。
+func eqpcatFind[T any](cats []T, catname string, name func(T) string) (int, T) {
+	for i, ca := range cats {
+		if catname == name(ca) {
+			return i, ca
+		}
+	}
+	var zero T
+	return -1, zero
+}
+
+// eqpcatAdd は機器実体を1つ生成して Esys の該当スライス eqps に追加し、
+// 要素 C に機器種別・カタログ番号・機器番号を設定する。
+// C 版 eqpcat() の各ブロック冒頭 `C->eqptype = ...; C->ncat = i; C->neqp = Esys->Nxxx; Esys->Nxxx++;` に当たる。
+func eqpcatAdd[E any](C *COMPNT, eqptype EqpType, ncat int, eqps *[]E, newEqp func() E) {
+	C.Eqptype = eqptype
+	C.Ncat = ncat
+	C.Neqp = len(*eqps)
+	*eqps = append(*eqps, newEqp())
 }

@@ -42,8 +42,20 @@ Hcmpprint (Hourly Component Output)
 */
 func Hcmpprint(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, time float64, Eqsys *EQSYS, Rdpnl []*RDPNL) {
 	var j int
+	st := &Simc.Runtime.HcmpprintState
 
-	if Simc.Runtime.HcmpprintState.id == 0 {
+	// C 版で2箇所（見出し部・データ部）に同じ並びで書かれている印字列
+	prt := func() {
+		for _, op := range hcmpprintTable {
+			op.print(fo, st.id, Eqsys)
+		}
+
+		if SIMUL_BUILDG {
+			panelprint(fo, st.id, Rdpnl)
+		}
+	}
+
+	if st.id == 0 {
 		ttlprint(fo, mrk, Simc)
 
 		for j = 0; j < 2; j++ {
@@ -51,58 +63,43 @@ func Hcmpprint(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, time floa
 				fmt.Fprintln(fo, "-cat")
 			}
 
-			boiprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Boi)
-			refaprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Refa)
-			collprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Coll)
-			hccprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Hcc)
-			pipeprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Pipe)
-			hexprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Hex)
-			stankcmpprt(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Stank)
-			pumpprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Pump)
-			hcldprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Hcload)
-			vavprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Vav)
-			stheatprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Stheat)
-			Thexprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Thex)
-			Qmeasprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Qmeas)
-			PVprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.PVcmp)
-			Desiprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Desi)
-			Evacprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Evac)
-
-			if SIMUL_BUILDG {
-				panelprint(fo, Simc.Runtime.HcmpprintState.id, Rdpnl)
-			}
+			prt()
 
 			if j == 0 {
 				fmt.Fprintln(fo, "*")
 				fmt.Fprintln(fo, "#")
 			}
 
-			Simc.Runtime.HcmpprintState.id++
+			st.id++
 		}
 	}
 
 	fmt.Fprintf(fo, "%02d %02d %5.2f\n", mon, day, time)
-	boiprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Boi)
-	refaprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Refa)
-	collprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Coll)
-	hccprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Hcc)
-	pipeprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Pipe)
-	hexprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Hex)
-	stankcmpprt(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Stank)
-	pumpprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Pump)
-	hcldprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Hcload)
-	vavprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Vav)
-	stheatprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Stheat)
-	Thexprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Thex)
-	Qmeasprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Qmeas)
-	PVprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.PVcmp)
-	Desiprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Desi)
-	Evacprint(fo, Simc.Runtime.HcmpprintState.id, Eqsys.Evac)
+	prt()
+}
 
-	if SIMUL_BUILDG {
-		panelprint(fo, Simc.Runtime.HcmpprintState.id, Rdpnl)
-	}
-
+// hcmpprintTable は Hcmpprint の機器種別ごとの時刻別印字処理。
+// 表の並び = C 版 eecmpprt_s.c の呼び出し順（44-59行・72-87行）。
+var hcmpprintTable = []struct {
+	name  string
+	print func(fo io.Writer, id int, e *EQSYS)
+}{
+	{"BOI", func(fo io.Writer, id int, e *EQSYS) { boiprint(fo, id, e.Boi) }},          // 44/72行
+	{"REFA", func(fo io.Writer, id int, e *EQSYS) { refaprint(fo, id, e.Refa) }},       // 45/73行
+	{"COLL", func(fo io.Writer, id int, e *EQSYS) { collprint(fo, id, e.Coll) }},       // 46/74行
+	{"HCC", func(fo io.Writer, id int, e *EQSYS) { hccprint(fo, id, e.Hcc) }},          // 47/75行
+	{"PIPE", func(fo io.Writer, id int, e *EQSYS) { pipeprint(fo, id, e.Pipe) }},       // 48/76行
+	{"HEX", func(fo io.Writer, id int, e *EQSYS) { hexprint(fo, id, e.Hex) }},          // 49/77行
+	{"STANK", func(fo io.Writer, id int, e *EQSYS) { stankcmpprt(fo, id, e.Stank) }},   // 50/78行
+	{"PUMP", func(fo io.Writer, id int, e *EQSYS) { pumpprint(fo, id, e.Pump) }},       // 51/79行
+	{"HCLOAD", func(fo io.Writer, id int, e *EQSYS) { hcldprint(fo, id, e.Hcload) }},   // 52/80行
+	{"VAV", func(fo io.Writer, id int, e *EQSYS) { vavprint(fo, id, e.Vav) }},          // 53/81行
+	{"STHEAT", func(fo io.Writer, id int, e *EQSYS) { stheatprint(fo, id, e.Stheat) }}, // 54/82行
+	{"THEX", func(fo io.Writer, id int, e *EQSYS) { Thexprint(fo, id, e.Thex) }},       // 55/83行
+	{"QMEAS", func(fo io.Writer, id int, e *EQSYS) { Qmeasprint(fo, id, e.Qmeas) }},    // 56/84行
+	{"PV", func(fo io.Writer, id int, e *EQSYS) { PVprint(fo, id, e.PVcmp) }},          // 57/85行
+	{"DESI", func(fo io.Writer, id int, e *EQSYS) { Desiprint(fo, id, e.Desi) }},       // 58/86行
+	{"EVAC", func(fo io.Writer, id int, e *EQSYS) { Evacprint(fo, id, e.Evac) }},       // 59/87行
 }
 
 /*

@@ -130,8 +130,7 @@ type P_MENN struct {
 	Eo                  float64      //放射率 [-]
 	Nopw                int
 	opw                 []WD_MENN
-	polyd               int   //何角形か
-	P                   []XYZ //頂点座標(配列長はpolydに一致する)
+	P                   []XYZ //頂点座標(頂点数=何角形か は len(P))
 	e                   XYZ   //法線ベクトル
 	G                   XYZ   //中心点
 	grp                 XYZ   //前面地面代表点
@@ -144,9 +143,8 @@ type POLYGN struct {
 	polyknd   string     //ポリゴン種類(RMP or OBS or WD)-- NOTE: 読み込み時にはWDは考慮されずエラーになる */
 	polyname  string     //名前
 	wallname  string     //壁名称
-	polyd     int        //何角形か? 3,4,5,6
 	ref, refg float64    //反射率、前面地面の反射率
-	P         []XYZ      //頂点
+	P         []XYZ      //頂点(何角形か? 3,4,5,6 は len(P))
 	grpx      float64    //前面地面の代表点までの距離 初期値=1-
 	rgb       [3]float64 //色
 }

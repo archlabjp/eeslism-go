@@ -134,7 +134,7 @@ func RMcf(Simc *SIMCONTL, Room *ROOM) {
 			Sdn.WSR += XA[n*N+j] * sdj.FI * kc
 		}
 
-		for j := 0; j < Room.Ntr; j++ {
+		for j := 0; j < len(Room.trnx); j++ {
 			wrn := &Sdn.WSRN[j]
 			trn := Room.trnx[j]
 			sdk := trn.sd
@@ -149,7 +149,7 @@ func RMcf(Simc *SIMCONTL, Room *ROOM) {
 			*wrn = XA[n*N+kk] * sdk.FO * sdk.nxsd.alic / sdk.nxsd.ali
 		}
 
-		for j := 0; j < Room.Nrp; j++ {
+		for j := 0; j < len(Room.rmpnl); j++ {
 			sdk := Room.rmpnl[j].sd
 
 			// Find the index of sdk in Room.rsrf
@@ -173,7 +173,7 @@ func RMcf(Simc *SIMCONTL, Room *ROOM) {
 	}
 
 	// 室内空気の総合熱収支式の係数
-	for j := 0; j < Room.Ntr; j++ {
+	for j := 0; j < len(Room.trnx); j++ {
 		arn := 0.0
 		for n := 0; n < N; n++ {
 			sdk := Room.rsrf[n]
@@ -182,7 +182,7 @@ func RMcf(Simc *SIMCONTL, Room *ROOM) {
 		Room.ARN[j] = arn
 	}
 
-	for j := 0; j < Room.Nrp; j++ { // 室のパネル総数
+	for j := 0; j < len(Room.rmpnl); j++ { // 室のパネル総数
 		rpnl := 0.0
 		for n := 0; n < N; n++ {
 			sdk := Room.rsrf[n]
@@ -400,12 +400,12 @@ func RMsrt(Room *ROOM) {
 
 		Sdn.Ts = Sdn.WSR*Room.Tr + Sdn.WSC
 
-		for j := 0; j < Room.Ntr; j++ {
+		for j := 0; j < len(Room.trnx); j++ {
 			trn := Room.trnx[j]
 			Sdn.Ts += Sdn.WSRN[j] * trn.nextroom.Tr
 		}
 
-		for j := 0; j < Room.Nrp; j++ {
+		for j := 0; j < len(Room.rmpnl); j++ {
 			rmpnl := Room.rmpnl[j]
 			Sdn.Ts += Sdn.WSPL[j] * rmpnl.pnl.Tpi
 		}

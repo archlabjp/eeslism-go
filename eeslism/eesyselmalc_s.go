@@ -82,7 +82,7 @@ func Elmalloc(
 				var ni int
 				if i == 0 {
 					// 空気温度の流入経路の数
-					ni = len(room.achr) + room.Ntr + room.Nrp + room.Nasup
+					ni = len(room.achr) + len(room.trnx) + len(room.rmpnl) + room.Nasup
 				} else if i == 1 {
 					// 空気湿度の流入経路の数
 					ni = len(room.achr) + room.Nasup
@@ -97,7 +97,7 @@ func Elmalloc(
 			}
 
 			// 空気温度・湿度それぞれの流入経路の設定
-			room.elinasup = Compnt.Elouts[0].Elins[len(room.achr)+room.Ntr+room.Nrp:]
+			room.elinasup = Compnt.Elouts[0].Elins[len(room.achr)+len(room.trnx)+len(room.rmpnl):]
 			room.elinasupx = Compnt.Elouts[1].Elins[len(room.achr):]
 		} else if SIMUL_BUILDG && c == RDPANEL_TYPE {
 			rdpnl := Compnt.Eqp.(*RDPNL)

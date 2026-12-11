@@ -44,10 +44,9 @@ func TestKAUNT(t *testing.T) {
 		s := 1.0 // Positive s, so suma is affected
 		mlp := []*P_MENN{
 			{
-				polyd: 4,
-				P:     []XYZ{{-1, -1, 0}, {1, -1, 0}, {1, 1, 0}, {-1, 1, 0}},
-				e:     XYZ{0, 0, 1}, // Normal vector pointing up
-				shad:  [366]float64{0.5},
+				P:    []XYZ{{-1, -1, 0}, {1, -1, 0}, {1, 1, 0}, {-1, 1, 0}},
+				e:    XYZ{0, 0, 1}, // Normal vector pointing up
+				shad: [366]float64{0.5},
 			},
 		}
 		p := make([]XYZ, 1)
@@ -89,16 +88,14 @@ func TestKAUNT(t *testing.T) {
 		s := 1.0 // Positive s, so suma is affected
 		mlp := []*P_MENN{
 			{
-				polyd: 4,
-				P:     []XYZ{{-1, -1, 0}, {1, -1, 0}, {1, 1, 0}, {-1, 1, 0}},
-				e:     XYZ{0, 0, 1},
-				shad:  [366]float64{0.5},
+				P:    []XYZ{{-1, -1, 0}, {1, -1, 0}, {1, 1, 0}, {-1, 1, 0}},
+				e:    XYZ{0, 0, 1},
+				shad: [366]float64{0.5},
 			},
 			{
-				polyd: 2, // A line segment, not a polygon, but for test purposes
-				P:     []XYZ{{0, 0, 0}, {1, 1, 0}},
-				e:     XYZ{0, 0, 1},
-				shad:  [366]float64{0.8},
+				P:    []XYZ{{0, 0, 0}, {1, 1, 0}}, // A line segment, not a polygon, but for test purposes
+				e:    XYZ{0, 0, 1},
+				shad: [366]float64{0.8},
 			},
 		}
 		p := make([]XYZ, 1)

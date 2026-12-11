@@ -61,7 +61,7 @@ func DAINYUU_MP(op []*P_MENN) []*P_MENN {
 	for _, _op := range op {
 		// op -> mp
 		_mp := new(P_MENN)
-		_mp.P = make([]XYZ, _op.polyd)
+		_mp.P = make([]XYZ, len(_op.P))
 		*_mp = *_op
 		_mp.wd = 0
 		_mp.sbflg = 0
@@ -86,9 +86,8 @@ func DAINYUU_MP(op []*P_MENN) []*P_MENN {
 			_mpw.rgb[2] = _op.opw[j].rgb[2]
 
 			// 頂点
-			_mpw.polyd = len(_op.opw[j].P)
 			_mpw.P = make([]XYZ, len(_op.opw[j].P))
-			for l := 0; l < _mpw.polyd; l++ {
+			for l := 0; l < len(_mpw.P); l++ {
 				_mpw.P[l] = _op.opw[j].P[l]
 			}
 

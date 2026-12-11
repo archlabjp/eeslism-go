@@ -117,7 +117,6 @@ func LP_COORDNT(
 					lp_k.rgb[0] = sblk.rgb[0]
 					lp_k.rgb[1] = sblk.rgb[1]
 					lp_k.rgb[2] = sblk.rgb[2]
-					lp_k.polyd = 4
 					lp_k.P = make([]XYZ, 4)
 
 					lp_k.P[0].X = a
@@ -184,7 +183,6 @@ func LP_COORDNT(
 					lp_1.rgb[0] = sblk.rgb[0]
 					lp_1.rgb[1] = sblk.rgb[1]
 					lp_1.rgb[2] = sblk.rgb[2]
-					lp_1.polyd = 4
 					lp_1.P = make([]XYZ, 4)
 
 					lp_1.wd = 0
@@ -231,7 +229,6 @@ func LP_COORDNT(
 					lp_2.rgb[0] = sblk.rgb[0]
 					lp_2.rgb[1] = sblk.rgb[1]
 					lp_2.rgb[2] = sblk.rgb[2]
-					lp_2.polyd = 4
 					lp_2.P = make([]XYZ, 4)
 
 					lp_2.wd = 0
@@ -270,7 +267,6 @@ func LP_COORDNT(
 					lp_3.rgb[0] = sblk.rgb[0]
 					lp_3.rgb[1] = sblk.rgb[1]
 					lp_3.rgb[2] = sblk.rgb[2]
-					lp_3.polyd = 4
 					lp_3.P = make([]XYZ, 4)
 
 					lp_3.P[0] = lp_2.P[3]
@@ -308,7 +304,6 @@ func LP_COORDNT(
 					lp_4.rgb[0] = sblk.rgb[0]
 					lp_4.rgb[1] = sblk.rgb[1]
 					lp_4.rgb[2] = sblk.rgb[2]
-					lp_4.polyd = 4
 					lp_4.P = make([]XYZ, 4)
 
 					lp_4.wd = 0
@@ -347,7 +342,6 @@ func LP_COORDNT(
 					lp_5.rgb[0] = sblk.rgb[0]
 					lp_5.rgb[1] = sblk.rgb[1]
 					lp_5.rgb[2] = sblk.rgb[2]
-					lp_5.polyd = 4
 					lp_5.P = make([]XYZ, 4)
 
 					lp_5.wd = 0
@@ -411,7 +405,6 @@ func LP_COORDNT(
 					lp_k.rgb[0] = sblk.rgb[0]
 					lp_k.rgb[1] = sblk.rgb[1]
 					lp_k.rgb[2] = sblk.rgb[2]
-					lp_k.polyd = 4
 					lp_k.P = make([]XYZ, 4)
 
 					lp_k.wd = 0
@@ -475,7 +468,6 @@ func LP_COORDNT(
 					lp_k.rgb[0] = sblk.rgb[0]
 					lp_k.rgb[1] = sblk.rgb[1]
 					lp_k.rgb[2] = sblk.rgb[2]
-					lp_k.polyd = 4
 					lp_k.P = make([]XYZ, 4)
 
 					lp_k.wd = 0
@@ -537,7 +529,6 @@ func LP_COORDNT(
 			lp_k.rgb[0] = obs[i].rgb[0]
 			lp_k.rgb[1] = obs[i].rgb[1]
 			lp_k.rgb[2] = obs[i].rgb[2]
-			lp_k.polyd = 4
 			lp_k.P = make([]XYZ, 4)
 
 			lp_k.wd = 0
@@ -588,7 +579,6 @@ func LP_COORDNT(
 			lp_1.rgb[0] = obs[i].rgb[0]
 			lp_1.rgb[1] = obs[i].rgb[1]
 			lp_1.rgb[2] = obs[i].rgb[2]
-			lp_1.polyd = 4
 			lp_1.P = make([]XYZ, 4)
 
 			lp_1.wd = 0
@@ -631,7 +621,6 @@ func LP_COORDNT(
 			lp_2.rgb[0] = obs[i].rgb[0]
 			lp_2.rgb[1] = obs[i].rgb[1]
 			lp_2.rgb[2] = obs[i].rgb[2]
-			lp_2.polyd = 4
 			lp_2.P = make([]XYZ, 4)
 
 			lp_2.wd = 0
@@ -669,7 +658,6 @@ func LP_COORDNT(
 			lp_3.rgb[0] = obs[i].rgb[0]
 			lp_3.rgb[1] = obs[i].rgb[1]
 			lp_3.rgb[2] = obs[i].rgb[2]
-			lp_3.polyd = 4
 			lp_3.P = make([]XYZ, 4)
 
 			lp_3.wd = 0
@@ -706,7 +694,6 @@ func LP_COORDNT(
 			lp_4.rgb[0] = obs[i].rgb[0]
 			lp_4.rgb[1] = obs[i].rgb[1]
 			lp_4.rgb[2] = obs[i].rgb[2]
-			lp_4.polyd = 4
 			lp_4.P = make([]XYZ, 4)
 
 			lp_4.wd = 0
@@ -753,7 +740,6 @@ func LP_COORDNT(
 			lp_k.rgb[0] = obs[i].rgb[0]
 			lp_k.rgb[1] = obs[i].rgb[1]
 			lp_k.rgb[2] = obs[i].rgb[2]
-			lp_k.polyd = 3
 			lp_k.P = make([]XYZ, 3)
 
 			lp_k.wd = 0
@@ -803,7 +789,6 @@ func LP_COORDNT(
 			lp_k.rgb[0] = obs[i].rgb[0]
 			lp_k.rgb[1] = obs[i].rgb[1]
 			lp_k.rgb[2] = obs[i].rgb[2]
-			lp_k.polyd = 3
 			lp_k.P = make([]XYZ, 3)
 
 			lp_k.wd = 0
@@ -850,7 +835,6 @@ func LP_COORDNT(
 			lp_1.rgb[0] = 0.4
 			lp_1.rgb[1] = 0.3
 			lp_1.rgb[2] = 0.01
-			lp_1.polyd = 4
 			lp_1.P = make([]XYZ, 4)
 
 			lp_1.wa = 0
@@ -899,7 +883,6 @@ func LP_COORDNT(
 			lp_2.rgb[0] = 0.4
 			lp_2.rgb[1] = 0.3
 			lp_2.rgb[2] = 0.01
-			lp_2.polyd = 4
 			lp_2.P = make([]XYZ, 4)
 
 			lp_2.P[0] = lp_1.P[3]
@@ -939,7 +922,6 @@ func LP_COORDNT(
 			lp_3.rgb[0] = 0.4
 			lp_3.rgb[1] = 0.3
 			lp_3.rgb[2] = 0.01
-			lp_3.polyd = 4
 			lp_3.P = make([]XYZ, 4)
 
 			lp_3.P[0] = lp_2.P[3]
@@ -979,7 +961,6 @@ func LP_COORDNT(
 			lp_4.rgb[0] = 0.4
 			lp_4.rgb[1] = 0.3
 			lp_4.rgb[2] = 0.01
-			lp_4.polyd = 4
 			lp_4.P = make([]XYZ, 4)
 
 			lp_4.P[0] = lp_3.P[3]
@@ -1014,7 +995,6 @@ func LP_COORDNT(
 			lp_5.rgb[0] = 0.0
 			lp_5.rgb[1] = 1
 			lp_5.rgb[2] = 0.0
-			lp_5.polyd = 4
 			lp_5.P = make([]XYZ, 4)
 
 			lp_5.P[0].X = tree[i].x
@@ -1058,7 +1038,6 @@ func LP_COORDNT(
 			lp_6.rgb[0] = 0.0
 			lp_6.rgb[1] = 1
 			lp_6.rgb[2] = 0.0
-			lp_6.polyd = 4
 			lp_6.P = make([]XYZ, 4)
 
 			lp_6.P[0] = lp_5.P[3]
@@ -1098,7 +1077,6 @@ func LP_COORDNT(
 			lp_7.rgb[0] = 0.0
 			lp_7.rgb[1] = 1
 			lp_7.rgb[2] = 0.0
-			lp_7.polyd = 4
 			lp_7.P = make([]XYZ, 4)
 
 			lp_7.P[0] = lp_6.P[3]
@@ -1138,7 +1116,6 @@ func LP_COORDNT(
 			lp_8.rgb[0] = 0.0
 			lp_8.rgb[1] = 1
 			lp_8.rgb[2] = 0.0
-			lp_8.polyd = 4
 			lp_8.P = make([]XYZ, 4)
 
 			lp_8.P[0] = lp_7.P[3]
@@ -1178,7 +1155,6 @@ func LP_COORDNT(
 			lp_9.rgb[0] = 0.0
 			lp_9.rgb[1] = 1
 			lp_9.rgb[2] = 0.0
-			lp_9.polyd = 4
 			lp_9.P = make([]XYZ, 4)
 
 			lp_9.P[0] = lp_8.P[3]
@@ -1218,7 +1194,6 @@ func LP_COORDNT(
 			lp_10.rgb[0] = 0.0
 			lp_10.rgb[1] = 1
 			lp_10.rgb[2] = 0.0
-			lp_10.polyd = 4
 			lp_10.P = make([]XYZ, 4)
 
 			lp_10.P[0] = lp_9.P[3]
@@ -1258,7 +1233,6 @@ func LP_COORDNT(
 			lp_11.rgb[0] = 0.0
 			lp_11.rgb[1] = 1
 			lp_11.rgb[2] = 0.0
-			lp_11.polyd = 4
 			lp_11.P = make([]XYZ, 4)
 
 			lp_11.P[0] = lp_10.P[3]
@@ -1298,7 +1272,6 @@ func LP_COORDNT(
 			lp_12.rgb[0] = 0.0
 			lp_12.rgb[1] = 1
 			lp_12.rgb[2] = 0.0
-			lp_12.polyd = 4
 			lp_12.P = make([]XYZ, 4)
 
 			lp_12.P[0] = lp_11.P[3]
@@ -1338,7 +1311,6 @@ func LP_COORDNT(
 			lp_13.rgb[0] = 0.0
 			lp_13.rgb[1] = 1
 			lp_13.rgb[2] = 0.0
-			lp_13.polyd = 4
 			lp_13.P = make([]XYZ, 4)
 
 			lp_13.P[0].X = tree[i].x
@@ -1382,7 +1354,6 @@ func LP_COORDNT(
 			lp_14.rgb[0] = 0.0
 			lp_14.rgb[1] = 1
 			lp_14.rgb[2] = 0.0
-			lp_14.polyd = 4
 			lp_14.P = make([]XYZ, 4)
 
 			lp_14.P[0] = lp_13.P[3]
@@ -1422,7 +1393,6 @@ func LP_COORDNT(
 			lp_15.rgb[0] = 0.0
 			lp_15.rgb[1] = 1
 			lp_15.rgb[2] = 0.0
-			lp_15.polyd = 4
 			lp_15.P = make([]XYZ, 4)
 
 			lp_15.P[0] = lp_14.P[3]
@@ -1462,7 +1432,6 @@ func LP_COORDNT(
 			lp_16.rgb[0] = 0.0
 			lp_16.rgb[1] = 1
 			lp_16.rgb[2] = 0.0
-			lp_16.polyd = 4
 			lp_16.P = make([]XYZ, 4)
 
 			lp_16.P[0] = lp_15.P[3]
@@ -1502,7 +1471,6 @@ func LP_COORDNT(
 			lp_17.rgb[0] = 0.0
 			lp_17.rgb[1] = 1
 			lp_17.rgb[2] = 0.0
-			lp_17.polyd = 4
 			lp_17.P = make([]XYZ, 4)
 
 			lp_17.P[0] = lp_16.P[3]
@@ -1542,7 +1510,6 @@ func LP_COORDNT(
 			lp_18.rgb[0] = 0.0
 			lp_18.rgb[1] = 1
 			lp_18.rgb[2] = 0.0
-			lp_18.polyd = 4
 			lp_18.P = make([]XYZ, 4)
 
 			lp_18.P[0] = lp_17.P[3]
@@ -1582,7 +1549,6 @@ func LP_COORDNT(
 			lp_19.rgb[0] = 0.0
 			lp_19.rgb[1] = 1
 			lp_19.rgb[2] = 0.0
-			lp_19.polyd = 4
 			lp_19.P = make([]XYZ, 4)
 
 			lp_19.P[0] = lp_18.P[3]
@@ -1622,7 +1588,6 @@ func LP_COORDNT(
 			lp_20.rgb[0] = 0.0
 			lp_20.rgb[1] = 1
 			lp_20.rgb[2] = 0.0
-			lp_20.polyd = 4
 			lp_20.P = make([]XYZ, 4)
 
 			lp_20.P[0] = lp_19.P[3]
@@ -1656,10 +1621,9 @@ func LP_COORDNT(
 			lp_k := NewP_MENN()
 			lp_k.opname = poly[i].polyname
 
-			lp_k.polyd = poly[i].polyd
-			lp_k.P = make([]XYZ, lp_k.polyd)
+			lp_k.P = make([]XYZ, len(poly[i].P))
 
-			for j = 0; j < lp_k.polyd; j++ {
+			for j = 0; j < len(lp_k.P); j++ {
 				lp_k.P[j] = poly[i].P[j]
 			}
 
@@ -1748,7 +1712,6 @@ func OP_COORDNT(BDP []*BBDP, poly []*POLYGN) []*P_MENN {
 			opj.rgb[0] = rmp.rgb[0]
 			opj.rgb[1] = rmp.rgb[1]
 			opj.rgb[2] = rmp.rgb[2]
-			opj.polyd = 4
 			opj.P = make([]XYZ, 4)
 
 			a = bp.x0 + rmp.xb0*cWa - rmp.yb0*cWb*sWa
@@ -1848,9 +1811,8 @@ func OP_COORDNT(BDP []*BBDP, poly []*POLYGN) []*P_MENN {
 			op_sum.rgb[0] = p.rgb[0]
 			op_sum.rgb[1] = p.rgb[1]
 			op_sum.rgb[2] = p.rgb[2]
-			op_sum.polyd = p.polyd
-			op_sum.P = make([]XYZ, op_sum.polyd)
-			for j := 0; j < op_sum.polyd; j++ {
+			op_sum.P = make([]XYZ, len(p.P))
+			for j := 0; j < len(op_sum.P); j++ {
 				op_sum.P[j] = p.P[j]
 			}
 

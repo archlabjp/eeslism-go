@@ -189,7 +189,7 @@ func OPIhor(
 						for j = 0; j < mpn; j++ {
 							KOUTEN(gp[i][k].X, gp[i][k].Y, gp[i][k].Z, ls, ms, ns,
 								&Px, &Py, &Pz, mp[j].P[0], mp[j].e)
-							rp = mp[j].polyd - 2
+							rp = len(mp[j].P) - 2
 							for h = 0; h < rp; h++ { /*--多角形ループ---*/
 								INOROUT(Px, Py, Pz, mp[j].P[0], mp[j].P[h+1], mp[j].P[h+2], &S, &T)
 								if (S >= 0.0 && T >= 0.0) && ((S + T) <= 1.0) {
@@ -203,7 +203,7 @@ func OPIhor(
 						for j = 0; j < lpn; j++ {
 							KOUTEN(gp[i][k].X, gp[i][k].Y, gp[i][k].Z, ls, ms, ns,
 								&Px, &Py, &Pz, lp[j].P[0], lp[j].e)
-							rp = lp[j].polyd - 2
+							rp = len(lp[j].P) - 2
 							for h = 0; h < rp; h++ { /*--多角形ループ---*/
 								INOROUT(Px, Py, Pz, lp[j].P[0], lp[j].P[h+1], lp[j].P[h+2], &S, &T)
 								if (S >= 0.0 && T >= 0.0) && ((S + T) <= 1.0) {

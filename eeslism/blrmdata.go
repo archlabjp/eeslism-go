@@ -1024,6 +1024,9 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 
 	/***** 共用内壁 ******/
 
+	// 室ごとの共用内壁数(隣室への透過熱伝達の数)を数える。確保後は len(room.trnx)
+	ntr := make(map[*ROOM]int, len(Rmvls.Room))
+
 	// 共用内壁のループ
 	for j, rsd := range Rmvls.Sd {
 		if !((rsd.ble == BLE_InnerWall || rsd.ble == BLE_Ceil || rsd.ble == BLE_InnerFloor) && rsd.mwtype != RMSRFMwType_C) {
@@ -1043,8 +1046,8 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 
 			// 同じ名前で別の壁体
 			if rsd.Name == nxsd.Name && rsd != nxsd {
-				rsd.room.Ntr++
-				nxsd.room.Ntr++
+				ntr[rsd.room]++
+				ntr[nxsd.room]++
 
 				nxsd.nextroom = rsd.room
 				nxsd.nxsd = rsd
@@ -1116,11 +1119,12 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 	/***** 放射パネル総数、室ごとのパネル数 *****/
 
 	var Nairflow, Nrdpnl int
+	nrp := make(map[*ROOM]int, len(Rmvls.Room)) // 室ごとのパネル数。確保後は len(room.rmpnl)
 	for _, rsd := range Rmvls.Sd {
 		if rsd.ble != BLE_Window {
 			w := Rmvls.Wall[rsd.wd]
 			if w.Ip >= 0 {
-				rsd.room.Nrp++
+				nrp[rsd.room]++
 
 				if rsd.mwside == RMSRFMwSideType_i {
 					Nrdpnl++
@@ -1133,7 +1137,7 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 	}
 
 	for _, room := range Rmvls.Room {
-		N := room.Ntr
+		N := ntr[room]
 		if N > 0 {
 			room.trnx = make([]*TRNX, N)
 		}
@@ -1148,9 +1152,9 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 			}
 		}
 
-		room.ARN = make([]float64, room.Ntr)
+		room.ARN = make([]float64, ntr[room])
 
-		N = room.Nrp
+		N = nrp[room]
 		if N > 0 {
 			room.rmpnl = make([]*RPANEL, N)
 		}
@@ -1166,7 +1170,7 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 			}
 		}
 
-		room.RMP = make([]float64, room.Nrp)
+		room.RMP = make([]float64, nrp[room])
 	}
 
 	if Nrdpnl > 0 {
@@ -1203,8 +1207,8 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 
 	for i := 0; i < Nsrf; i++ {
 		rsd := Rmvls.Sd[i]
-		rsd.WSRN = make([]float64, rsd.room.Ntr)
-		rsd.WSPL = make([]float64, rsd.room.Nrp)
+		rsd.WSRN = make([]float64, len(rsd.room.trnx))
+		rsd.WSPL = make([]float64, len(rsd.room.rmpnl))
 	}
 
 	rdpnlIdx := 0
@@ -1243,8 +1247,8 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 
 						rdpnl.rm[0] = rsd.room
 						rdpnl.sd[0] = rsd
-						rdpnl.Ntrm[0] = rsd.room.Ntr
-						rdpnl.Nrp[0] = rsd.room.Nrp
+						rdpnl.Ntrm[0] = len(rsd.room.trnx)
+						rdpnl.Nrp[0] = len(rsd.room.rmpnl)
 
 						rmpnl := room.rmpnl[rmpnlIdx]
 						rmpnl.pnl = rdpnl
@@ -1263,8 +1267,8 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 
 							rdpnl.rm[1] = nxsd.room
 							rdpnl.sd[1] = nxsd
-							rdpnl.Ntrm[1] = nxsd.room.Ntr
-							rdpnl.Nrp[1] = nxsd.room.Nrp
+							rdpnl.Ntrm[1] = len(nxsd.room.trnx)
+							rdpnl.Nrp[1] = len(nxsd.room.rmpnl)
 							rdpnl.elinpnl[1] = 1 + 1 + rdpnl.Ntrm[0] + rdpnl.Nrp[0] + 1 + rdpnl.Ntrm[1]
 						}
 
@@ -1651,8 +1655,6 @@ func Roominit(N int, Room []*ROOM) {
 		B.PCMQl = FNAN
 		B.N = 0
 		B.Brs = 0
-		B.Ntr = 0
-		B.Nrp = 0
 		B.Nflr = 0
 		B.Nfsolfix = 0
 		B.Nisidermpnl = 0

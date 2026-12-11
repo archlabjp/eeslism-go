@@ -567,7 +567,7 @@ type PolygonDef struct {
 	// 座標を読む。DTO では**頂点数はリストの長さ**で表す
 	// (`-xyz` を省いた場合、parse は宣言された数だけゼロ座標を並べる)。
 	//
-	// 内部フィールド: POLYGN.polyd / POLYGN.P
+	// 内部フィールド: POLYGN.P(頂点数は len(P))
 	Vertices []Point3D `json:"vertices,omitempty"`
 
 	// Reflectance は `-ref <ref>` 反射率 [-]。nil なら 0.0。

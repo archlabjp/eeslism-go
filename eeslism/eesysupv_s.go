@@ -171,9 +171,9 @@ func Sysupv(Simc *SIMCONTL, Mpath []*MPATH, Rmvls *RMVLS) {
 
 		for i := range Rmvls.Room {
 			room := Rmvls.Room[i]
-			for j := 0; j < room.Nrp; j++ {
+			for j := 0; j < len(room.rmpnl); j++ {
 				rmpnl := room.rmpnl[j]
-				elin := room.cmp.Elins[len(room.achr)+room.Ntr+j]
+				elin := room.cmp.Elins[len(room.achr)+len(room.trnx)+j]
 				elp := rmpnl.pnl.cmp.Elins[0]
 				elin.Upv = elp.Upv
 			}

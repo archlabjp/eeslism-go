@@ -177,7 +177,7 @@ func Panelcf(rdpnl *RDPNL) {
 					rdpnl.EPt[m] = C1 * rdpnl.cG * rdpnl.Ec * kd
 				}
 
-				for j = 0; j < rm.Ntr; j++ {
+				for j = 0; j < len(rm.trnx); j++ {
 					epr = &rdpnl.EPR[m][j]
 
 					*epr = 0.0
@@ -226,7 +226,7 @@ func Panelcf(rdpnl *RDPNL) {
 				//else
 				//	rdpnl.Epw = 1. - rdpnl.Ec * ( 1. + wall.KdKo * Sd.FP ) ;
 
-				for j = 0; j < rm.Nrp; j++ {
+				for j = 0; j < len(rm.rmpnl); j++ {
 					epw = &rdpnl.EPW[m][j]
 
 					ew = 0.0
@@ -259,12 +259,12 @@ func Panelcf(rdpnl *RDPNL) {
 			rm = rdpnl.rm[m]
 			rdpnl.EPt[m] = 0.0
 
-			for j = 0; j < rm.Ntr; j++ {
+			for j = 0; j < len(rm.trnx); j++ {
 				epr = &rdpnl.EPR[m][j]
 				*epr = 0.0
 			}
 
-			for j = 0; j < rm.Nrp; j++ {
+			for j = 0; j < len(rm.rmpnl); j++ {
 				epw = &rdpnl.EPW[m][j]
 				*epw = 0.0
 			}

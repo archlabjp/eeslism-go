@@ -38,8 +38,8 @@ func TestPanelcf(t *testing.T) {
 			N:    3,
 			mrk:  ' ',
 			alr:  make([]float64, 9), // N*N = 3*3 = 9
-			Ntr:  2,
-			Nrp:  1,
+			trnx:  make([]*TRNX, 2),
+			rmpnl: make([]*RPANEL, 1),
 			rsrf: make([]*RMSRF, 3),
 		}
 
@@ -116,12 +116,12 @@ func TestPanelcf(t *testing.T) {
 		if rdpnl.EPt[0] != 0.0 {
 			t.Errorf("Expected EPt[0]=0 when Wp=0, got %f", rdpnl.EPt[0])
 		}
-		for j := 0; j < rdpnl.rm[0].Ntr; j++ {
+		for j := 0; j < len(rdpnl.rm[0].trnx); j++ {
 			if rdpnl.EPR[0][j] != 0.0 {
 				t.Errorf("Expected EPR[0][%d]=0 when Wp=0, got %f", j, rdpnl.EPR[0][j])
 			}
 		}
-		for j := 0; j < rdpnl.rm[0].Nrp; j++ {
+		for j := 0; j < len(rdpnl.rm[0].rmpnl); j++ {
 			if rdpnl.EPW[0][j] != 0.0 {
 				t.Errorf("Expected EPW[0][%d]=0 when Wp=0, got %f", j, rdpnl.EPW[0][j])
 			}
@@ -211,8 +211,8 @@ func TestPanelcf(t *testing.T) {
 			N:    3,
 			mrk:  '*',
 			alr:  make([]float64, 9),
-			Ntr:  2,
-			Nrp:  1,
+			trnx:  make([]*TRNX, 2),
+			rmpnl: make([]*RPANEL, 1),
 			rsrf: make([]*RMSRF, 3),
 		}
 
@@ -297,7 +297,7 @@ func TestPanelcf(t *testing.T) {
 		Panelcf(rdpnl)
 
 		// EPR配列の計算確認
-		for j := 0; j < rdpnl.rm[0].Ntr; j++ {
+		for j := 0; j < len(rdpnl.rm[0].trnx); j++ {
 			if math.IsNaN(rdpnl.EPR[0][j]) || math.IsInf(rdpnl.EPR[0][j], 0) {
 				t.Errorf("EPR[0][%d] should be finite, got %f", j, rdpnl.EPR[0][j])
 			}
@@ -312,7 +312,7 @@ func TestPanelcf(t *testing.T) {
 		Panelcf(rdpnl)
 
 		// EPW配列の計算確認
-		for j := 0; j < rdpnl.rm[0].Nrp; j++ {
+		for j := 0; j < len(rdpnl.rm[0].rmpnl); j++ {
 			if math.IsNaN(rdpnl.EPW[0][j]) || math.IsInf(rdpnl.EPW[0][j], 0) {
 				t.Errorf("EPW[0][%d] should be finite, got %f", j, rdpnl.EPW[0][j])
 			}

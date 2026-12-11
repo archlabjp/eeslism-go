@@ -33,7 +33,7 @@ func compntFixture(t *testing.T) (*RMVLS, *EQCAT) {
 	t.Helper()
 	rmvls := &RMVLS{
 		Room: []*ROOM{
-			{Name: "LivingRoom", achr: []*ACHIR{{}}, Ntr: 2, Nrp: 1},
+			{Name: "LivingRoom", achr: []*ACHIR{{}}, trnx: make([]*TRNX, 2), rmpnl: make([]*RPANEL, 1)},
 			{Name: "Bedroom", achr: []*ACHIR{{}}},
 		},
 		Rdpnl: []*RDPNL{
@@ -213,7 +213,7 @@ func TestBuildCompo_FromHandBuiltDTO(t *testing.T) {
 	if lr.Eqptype != ROOM_TYPE || lr.Eqp.(*ROOM) != rmvls.Room[0] {
 		t.Fatalf("LivingRoom の COMPNT が ROOM に結び付いていない")
 	}
-	// 2*len(achr) + Ntr + Nrp = 2*1+2+1 = 5、さらに -Nin 3 で 2*3 加算されて 11
+	// 2*len(achr) + len(trnx) + len(rmpnl) = 2*1+2+1 = 5、さらに -Nin 3 で 2*3 加算されて 11
 	if lr.Nin != 11 {
 		t.Errorf("LivingRoom.Nin = %d, want 11 (5 + 2*Nasup)", lr.Nin)
 	}

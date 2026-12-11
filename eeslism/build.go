@@ -769,8 +769,6 @@ type ROOM struct {
 	// --- 家具の計算用パラメータ ----
 
 	Qgt         float64 // 透過日射熱取得 [W]
-	Ntr         int     //内壁を共有する隣室数
-	Nrp         int     //輻射パネル数
 	Nflr        int     //床の部位数
 	Nfsolfix    int     //短波長放射吸収比率が定義されている面数
 	Nisidermpnl int
@@ -778,8 +776,8 @@ type ROOM struct {
 
 	rsrf  []*RMSRF  // 壁体
 	achr  []*ACHIR  // 室間相互換気
-	trnx  []*TRNX   // 隣室
-	rmpnl []*RPANEL // 室についての輻射パネル
+	trnx  []*TRNX   // 隣室(内壁を共有する隣室数は len(trnx))
+	rmpnl []*RPANEL // 室についての輻射パネル(輻射パネル数は len(rmpnl))
 	//rairflow []RAIRFLOW
 	Arsp      []*AIRSUP // 室への冷温風供給熱量
 	cmp       *COMPNT   // 逆参照

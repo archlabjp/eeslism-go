@@ -46,12 +46,12 @@ func Rmotset(Simc *SIMCONTL, _Room []*ROOM) {
 				OT := rmld.Tset
 				a := OT - rmld.FOC
 
-				for j := 0; j < Room.Ntr; j++ {
+				for j := 0; j < len(Room.trnx); j++ {
 					trnx := Room.trnx[j]
 					a -= rmld.FOTN[j] * trnx.nextroom.Tr
 				}
 
-				for j := 0; j < Room.Nrp; j++ {
+				for j := 0; j < len(Room.rmpnl); j++ {
 					rmpnl := Room.rmpnl[j]
 
 					var Twi float64
@@ -94,8 +94,8 @@ func Fotinit(Simc *SIMCONTL, _Room []*ROOM) {
 				Room.rmld.FOTN = nil
 				Room.rmld.FOPL = nil
 
-				Room.rmld.FOTN = make([]float64, Room.Ntr)
-				Room.rmld.FOPL = make([]float64, Room.Nrp)
+				Room.rmld.FOTN = make([]float64, len(Room.trnx))
+				Room.rmld.FOPL = make([]float64, len(Room.rmpnl))
 			}
 		}
 		Simc.Runtime.FotinitState.init = 'x'
@@ -122,7 +122,7 @@ func Fotf(Room *ROOM) {
 		Room.rmld.FOC = (1.0 - r) * C / Room.Area
 	}
 
-	for k := 0; k < Room.Ntr; k++ {
+	for k := 0; k < len(Room.trnx); k++ {
 		ft := &Room.rmld.FOTN[k]
 
 		var a float64
@@ -134,7 +134,7 @@ func Fotf(Room *ROOM) {
 		*ft = (1.0 - r) * a / Room.Area
 	}
 
-	for k := 0; k < Room.Nrp; k++ {
+	for k := 0; k < len(Room.rmpnl); k++ {
 		ft := &Room.rmld.FOPL[k]
 
 		var a float64

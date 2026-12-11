@@ -24,8 +24,6 @@ func TestRMcf(t *testing.T) {
 		rsrf: make([]*RMSRF, 2),
 		XA:   make([]float64, 4), // 2x2 matrix
 		alr:  make([]float64, 4), // 2x2 matrix
-		Ntr:  0,
-		Nrp:  0,
 		ARN:  make([]float64, 0), // Initialize ARN slice
 		RMP:  make([]float64, 0), // Initialize RMP slice
 	}
@@ -148,8 +146,6 @@ func TestRMrc(t *testing.T) {
 		N:    2,
 		rsrf: make([]*RMSRF, 2),
 		XA:   make([]float64, 4), // 2x2 matrix
-		Ntr:  0,
-		Nrp:  0,
 		Hc:   100.0,
 		Lc:   50.0,
 		Ac:   25.0,
@@ -213,8 +209,6 @@ func TestRMsrt(t *testing.T) {
 		rsrf: make([]*RMSRF, 2),
 		alr:  make([]float64, 4), // 2x2 matrix
 		Tr:   22.0,
-		Ntr:  0,
-		Nrp:  0,
 	}
 
 	// Create mock surfaces

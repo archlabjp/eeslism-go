@@ -783,8 +783,8 @@ func TestParsePolygon_VertexCountWithoutXyz(t *testing.T) {
 
 	var poly []*POLYGN
 	buildPolygon(in, &poly)
-	if poly[0].polyd != 5 || len(poly[0].P) != 5 {
-		t.Errorf("polyd,len(P): want 5,5 got %d,%d", poly[0].polyd, len(poly[0].P))
+	if len(poly[0].P) != 5 {
+		t.Errorf("len(P): want 5, got %d", len(poly[0].P))
 	}
 }
 
@@ -811,8 +811,8 @@ func TestBuildPolygon_Geometry(t *testing.T) {
 	if p.polyknd != PolygonKindObs || p.polyname != "tri1" || p.wallname != "shade1" {
 		t.Errorf("kind,name,wall: got %s,%s,%s", p.polyknd, p.polyname, p.wallname)
 	}
-	if p.polyd != 3 {
-		t.Errorf("polyd: want 3, got %d", p.polyd)
+	if len(p.P) != 3 {
+		t.Errorf("len(P): want 3, got %d", len(p.P))
 	}
 	want := []XYZ{{0, 15, 0}, {5, 20, 0}, {10, 15, 0}}
 	if diff := cmp.Diff(want, p.P); diff != "" {

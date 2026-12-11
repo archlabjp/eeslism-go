@@ -1161,8 +1161,7 @@ func buildPolygon(in *PolygonInput, poly *[]*POLYGN) {
 		polyp.wallname = d.WallName
 
 		// 頂点
-		polyp.polyd = len(d.Vertices)
-		polyp.P = make([]XYZ, polyp.polyd)
+		polyp.P = make([]XYZ, len(d.Vertices))
 		for j, p := range d.Vertices {
 			polyp.P[j] = XYZ{X: p.X, Y: p.Y, Z: p.Z}
 		}
@@ -1195,7 +1194,7 @@ polyinit (Polygon Initialization)
 
 建築環境工学的な観点:
   - **多角形の初期化**: 多角形のシミュレーションを行う前に、
-    その幾何学的パラメータ（頂点座標`P`、頂点数`polyd`など）や、
+    その幾何学的パラメータ（頂点座標`P`など）や、
     熱的・光学的特性（反射率`ref`、色`rgb`など）をデフォルト値で初期化します。
     これにより、後続のデータ入力や計算が正しく行われるための準備が整います。
   - **日影計算と日射量計算の基礎**: これらのパラメータは、
@@ -1230,7 +1229,6 @@ func polyinit() *POLYGN {
 	polyp.grpx = 1.0
 
 	// 頂点
-	polyp.polyd = 0
 	polyp.P = nil
 
 	// 色

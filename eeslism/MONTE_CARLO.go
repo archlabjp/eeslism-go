@@ -126,9 +126,8 @@ func MONTE_CARLO(
 
 				mlp[h].sbflg = MP[h].sbflg /*--higuchi add 080915 */
 
-				mlp[h].polyd = MP[h].polyd
-				mlp[h].P = make([]XYZ, mlp[h].polyd)
-				for i = 0; i < mlp[h].polyd; i++ {
+				mlp[h].P = make([]XYZ, len(MP[h].P))
+				for i = 0; i < len(mlp[h].P); i++ {
 					mlp[h].P[i].X = 0.0
 					mlp[h].P[i].Y = 0.0
 					mlp[h].P[i].Z = 0.0
@@ -138,17 +137,15 @@ func MONTE_CARLO(
 					mlp[h].shad[k] = 1.0
 				}
 
-				for l = 0; l < mlp[h].polyd; l++ {
+				for l = 0; l < len(mlp[h].P); l++ {
 					ZAHYOU(MP[h].P[l], G, &mlp[h].P[l], MP[j].wa, MP[j].wb)
 				}
 			} else {
-				mlp[h].polyd = LP[h-mpn].polyd
-
 				mlp[h].sbflg = LP[h-mpn].sbflg /*--higuchi add  0809015  --*/
 
-				mlp[h].P = make([]XYZ, mlp[h].polyd)
+				mlp[h].P = make([]XYZ, len(LP[h-mpn].P))
 
-				for i = 0; i < mlp[h].polyd; i++ {
+				for i = 0; i < len(mlp[h].P); i++ {
 					mlp[h].P[i].X = 0.0
 					mlp[h].P[i].Y = 0.0
 					mlp[h].P[i].Z = 0.0
@@ -158,7 +155,7 @@ func MONTE_CARLO(
 					mlp[h].shad[k] = LP[h-mpn].shad[k]
 				}
 
-				for l = 0; l < mlp[h].polyd; l++ {
+				for l = 0; l < len(mlp[h].P); l++ {
 					ZAHYOU(LP[h-mpn].P[l], G, &mlp[h].P[l], MP[j].wa, MP[j].wb)
 				}
 			}
@@ -320,7 +317,7 @@ func GR_MONTE_CARLO(Simc *SIMCONTL, mp []*P_MENN, mpn int, lp []*P_MENN, lpn int
 				// ベクトル(PX,PY,PZ)の
 				PRA(&U, ls, ms, ns, PX, PY, PZ)
 
-				rp = mlp[l].polyd - 2
+				rp = len(mlp[l].P) - 2
 				/*--多角形ループ　三角形：１回、四角形：２回、、、---*/
 				for h = 0; h < rp; h++ {
 					INOROUT(Px, Py, Pz, mlp[l].P[0], mlp[l].P[h+1], mlp[l].P[h+2], &S, &T)
@@ -406,28 +403,26 @@ func FFACTOR_LP(Simc *SIMCONTL, NUM int, LP []*P_MENN, MP []*P_MENN) {
 		for h := range mlp {
 			if h < lpn {
 				// LP -> MLP
-				mlp[h].polyd = LP[h].polyd
-				mlp[h].P = make([]XYZ, mlp[h].polyd)
-				for i = 0; i < mlp[h].polyd; i++ {
+				mlp[h].P = make([]XYZ, len(LP[h].P))
+				for i = 0; i < len(mlp[h].P); i++ {
 					mlp[h].P[i].X = 0.0
 					mlp[h].P[i].Y = 0.0
 					mlp[h].P[i].Z = 0.0
 				}
 
-				for l = 0; l < mlp[h].polyd; l++ {
+				for l = 0; l < len(mlp[h].P); l++ {
 					ZAHYOU(LP[h].P[l], G, &mlp[h].P[l], LP[j].wa, LP[j].wb)
 				}
 			} else {
 				// MP -> MLP
-				mlp[h].polyd = MP[h-lpn].polyd
-				mlp[h].P = make([]XYZ, mlp[h].polyd)
-				for i = 0; i < mlp[h].polyd; i++ {
+				mlp[h].P = make([]XYZ, len(MP[h-lpn].P))
+				for i = 0; i < len(mlp[h].P); i++ {
 					mlp[h].P[i].X = 0.0
 					mlp[h].P[i].Y = 0.0
 					mlp[h].P[i].Z = 0.0
 				}
 
-				for l = 0; l < mlp[h].polyd; l++ {
+				for l = 0; l < len(mlp[h].P); l++ {
 					ZAHYOU(MP[h-lpn].P[l], G, &mlp[h].P[l], LP[j].wa, LP[j].wb)
 				}
 			}
@@ -467,7 +462,7 @@ func FFACTOR_LP(Simc *SIMCONTL, NUM int, LP []*P_MENN, MP []*P_MENN) {
 				PRA(&U, ls, ms, ns, Px, Py, Pz)
 
 				// 多角形のループ
-				rp := _mlp.polyd - 2
+				rp := len(_mlp.P) - 2
 				for h := 0; h < rp; h++ {
 					INOROUT(Px, Py, Pz, _mlp.P[0], _mlp.P[h+1], _mlp.P[h+2], &S, &T)
 					if ((S >= 0.0 && T >= 0.0) && ((S + T) <= 1.0)) && (U > 0.0) {

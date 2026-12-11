@@ -54,7 +54,7 @@ Compodata (Component Data Input and Initialization)
 // 先に並べてから DTO のエントリを処理する。DTO から直接モデルを組み立てたい
 // 場合は buildCompo を単独で呼べばよい。
 //
-// 注意: 室の COMPNT の入口数は `2*len(ROOM.achr) + ROOM.Ntr + ROOM.Nrp` で決まるため、
+// 注意: 室の COMPNT の入口数は `2*len(ROOM.achr) + len(ROOM.trnx) + len(ROOM.rmpnl)` で決まるため、
 // **SYSCMP を読む時点で VENT(隣室間換気)の結線が終わっている必要がある**。
 // 入力ファイル中のセクション記述順に暗黙に依存している。
 func Compodata(f *EeTokens, Rmvls *RMVLS, Eqcat *EQCAT, Cmp *[]*COMPNT, Eqsys *EQSYS) {
@@ -439,7 +439,7 @@ func buildCompo(in *CompntInput, Rmvls *RMVLS, Eqcat *EQCAT, Cmp *[]*COMPNT, Eqs
 			c.Neqp = i
 			c.Eqp = Room[i]
 			c.Nout = 2
-			c.Nin = 2*len(Room[i].achr) + Room[i].Ntr + Room[i].Nrp
+			c.Nin = 2*len(Room[i].achr) + len(Room[i].trnx) + len(Room[i].rmpnl)
 			c.Nivar = 0
 			c.Ivparm = nil
 			c.Airpathcpy = true

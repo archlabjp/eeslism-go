@@ -255,8 +255,8 @@ func Rmdyprint(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, Rm []*ROO
 			}
 
 			fmt.Fprintf(fo, " %s 5 %d 24 %d %d %d\n", Room.Name,
-				24+Nload+6*Room.Nasup+2*Room.Nrp,
-				Nload, 6*Room.Nasup, 2*Room.Nrp)
+				24+Nload+6*Room.Nasup+2*len(Room.rmpnl),
+				Nload, 6*Room.Nasup, 2*len(Room.rmpnl))
 		}
 		fmt.Fprintf(fo, "*\n#\n")
 	}
@@ -295,7 +295,7 @@ func Rmdyprint(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, Rm []*ROO
 
 			if Room.Nasup > 0 {
 				for j := 0; j < Room.Nasup; j++ {
-					Ei := Room.cmp.Elins[len(Room.achr)+Room.Nrp+j]
+					Ei := Room.cmp.Elins[len(Room.achr)+len(Room.rmpnl)+j]
 
 					if Ei.Lpath == nil {
 						fmt.Fprintf(fo, "%s:%d_Qash Q f %s:%d_Qasc Q f ",
@@ -315,7 +315,7 @@ func Rmdyprint(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, Rm []*ROO
 					}
 				}
 			}
-			for j := 0; j < Room.Nrp; j++ {
+			for j := 0; j < len(Room.rmpnl); j++ {
 				rpnl := Room.rmpnl[j]
 				fmt.Fprintf(fo, "%s:%s_Qh Q f %s:%s_Qc Q f ", Room.Name, rpnl.pnl.Name,
 					Room.Name, rpnl.pnl.Name)
@@ -368,8 +368,8 @@ func Rmdyprint(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, Rm []*ROO
 			}
 			fmt.Fprintf(fo, "\n")
 		}
-		if Room.Nrp > 0 {
-			for j := 0; j < Room.Nrp; j++ {
+		if len(Room.rmpnl) > 0 {
+			for j := 0; j < len(Room.rmpnl); j++ {
 				rpnl := Room.rmpnl[j]
 				fmt.Fprintf(fo, "%.2f %.2f\n", -rpnl.pnl.Qdy.Day.C, -rpnl.pnl.Qdy.Day.H)
 			}
@@ -427,8 +427,8 @@ func Rmmonprint(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, Rm []*RO
 				Nload = 0
 			}
 			fmt.Fprintf(fo, " %s 5 %d 24 %d %d %d\n", Room.Name,
-				24+Nload+6*Room.Nasup+2*Room.Nrp,
-				Nload, 6*Room.Nasup, 2*Room.Nrp)
+				24+Nload+6*Room.Nasup+2*len(Room.rmpnl),
+				Nload, 6*Room.Nasup, 2*len(Room.rmpnl))
 		}
 		fmt.Fprintf(fo, "*\n#\n")
 	}
@@ -467,7 +467,7 @@ func Rmmonprint(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, Rm []*RO
 
 			if Room.Nasup > 0 {
 				for j := 0; j < Room.Nasup; j++ {
-					Ei := Room.cmp.Elins[len(Room.achr)+Room.Nrp+j]
+					Ei := Room.cmp.Elins[len(Room.achr)+len(Room.rmpnl)+j]
 
 					if Ei.Lpath == nil {
 						fmt.Fprintf(fo, "%s:%d_Qash Q f %s:%d_Qasc Q f ",
@@ -487,7 +487,7 @@ func Rmmonprint(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, Rm []*RO
 					}
 				}
 			}
-			for j := 0; j < Room.Nrp; j++ {
+			for j := 0; j < len(Room.rmpnl); j++ {
 				rpnl := Room.rmpnl[j]
 				fmt.Fprintf(fo, "%s:%s_Qh Q f %s:%s_Qc Q f ", Room.Name, rpnl.pnl.Name,
 					Room.Name, rpnl.pnl.Name)
@@ -540,8 +540,8 @@ func Rmmonprint(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, Rm []*RO
 			}
 			fmt.Fprintf(fo, "\n")
 		}
-		if Room.Nrp > 0 {
-			for j := 0; j < Room.Nrp; j++ {
+		if len(Room.rmpnl) > 0 {
+			for j := 0; j < len(Room.rmpnl); j++ {
 				rpnl := Room.rmpnl[j]
 				fmt.Fprintf(fo, "%3.1f %3.1f\n", -rpnl.pnl.Qdy.Mon.C, -rpnl.pnl.Qdy.Mon.H)
 			}

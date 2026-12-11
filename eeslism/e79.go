@@ -1136,7 +1136,7 @@ func Newbekt(op []*P_MENN) *bekt {
 	uop := new(bekt)
 	uop.ps = make([][]float64, len(op))
 	for j := range op {
-		uop.ps[j] = make([]float64, op[j].polyd)
+		uop.ps[j] = make([]float64, len(op[j].P))
 	}
 	return uop
 }
@@ -1213,9 +1213,8 @@ NewP_MENN (New P_MENN Object)
   - `Reff`, `rn`, `Te`, `Teg`: 有効放射率、夜間放射、相当外気温度、相当地面温度。
   - `shad`: 年間を通じた日影の有無。
   - `alo`, `as`, `Eo`: 外表面熱伝達率、日射吸収率、放射率。
-  - `polyd`: 頂点数。
   - `sbflg`: 日よけフラグ。
-  - `P`: 頂点座標。
+  - `P`: 頂点座標(頂点数は len(P))。
   - `opw`: 窓のデータ。
   といった、日影計算や日射量計算に必要な様々な幾何学的・熱的・光学的パラメータを格納します。
   これらのパラメータをデフォルト値で初期化することで、
@@ -1239,7 +1238,7 @@ func NewP_MENN() *P_MENN {
 	pm.Ihor, pm.Idre, pm.Idf, pm.Iw, pm.Reff, pm.rn, pm.Te, pm.Teg = 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0
 	matinit(pm.shad[:], 365)
 	pm.alo, pm.as, pm.Eo = 0.0, 0.0, 0.0
-	pm.polyd, pm.sbflg = 0, 0
+	pm.sbflg = 0
 	pm.P, pm.opw = nil, nil
 	return pm
 }

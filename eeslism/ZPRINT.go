@@ -39,7 +39,7 @@ func ZPRINT(lp []P_MENN, op []P_MENN, lpn, opn int, name string) {
 
 	for i := 0; i < opn; i++ {
 		fmt.Fprintf(fp, "op[%d] %s\n", i, op[i].opname)
-		for j := 0; j < op[i].polyd; j++ {
+		for j := 0; j < len(op[i].P); j++ {
 			fmt.Fprintf(fp, "    P[%d] X=%f Y=%f Z=%f\n", j, op[i].P[j].X, op[i].P[j].Y, op[i].P[j].Z)
 		}
 		for k := 0; k < op[i].wd; k++ {
@@ -54,7 +54,7 @@ func ZPRINT(lp []P_MENN, op []P_MENN, lpn, opn int, name string) {
 	for i := 0; i < lpn; i++ {
 		fmt.Fprintf(fp, "lp[%d] %s\n ", i, lp[i].opname)
 		fmt.Fprintf(fp, "      e.X=%f e.Y=%f e.Z=%f\n", lp[i].e.X, lp[i].e.Y, lp[i].e.Z)
-		for j := 0; j < lp[i].polyd; j++ {
+		for j := 0; j < len(lp[i].P); j++ {
 			fmt.Fprintf(fp, "   P[%d] X=%f Y=%f Z=%f\n", j, lp[i].P[j].X, lp[i].P[j].Y, lp[i].P[j].Z)
 		}
 		fmt.Fprintln(fp)

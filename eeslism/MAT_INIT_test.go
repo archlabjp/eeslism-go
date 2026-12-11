@@ -10,12 +10,10 @@ func TestMATINIT(t *testing.T) {
 	q := []*P_MENN{
 		{
 			e:     XYZ{1, 1, 1},
-			polyd: 2,
 			P:     []XYZ{{1, 1, 1}, {2, 2, 2}},
 		},
 		{
 			e:     XYZ{3, 3, 3},
-			polyd: 1,
 			P:     []XYZ{{3, 3, 3}},
 		},
 	}

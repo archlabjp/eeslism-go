@@ -340,7 +340,6 @@ func TestLP_COORDNT_WithPoly(t *testing.T) {
 		{
 			polyknd:  "OBS",
 			polyname: "poly1",
-			polyd:    4,
 			ref:      0.2,
 			P:        []XYZ{{0, 0, 0}, {1, 0, 0}, {1, 1, 0}, {0, 1, 0}},
 			rgb:      [3]float64{0.8, 0.8, 0.8},
@@ -399,7 +398,6 @@ func TestOP_COORDNT_WithPoly(t *testing.T) {
 		{
 			polyknd:  "RMP",
 			polyname: "poly1",
-			polyd:    4,
 			ref:      0.2,
 			P:        []XYZ{{0, 0, 0}, {1, 0, 0}, {1, 1, 0}, {0, 1, 0}},
 			rgb:      [3]float64{0.8, 0.8, 0.8},

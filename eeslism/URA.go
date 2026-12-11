@@ -50,12 +50,12 @@ URA (Under-Surface Relationship Analysis)
 func URA(u, w int, LP []*P_MENN, t []*bekt, OP []*P_MENN) {
 	for j := 0; j < u; j++ {
 		for i := 0; i < w; i++ {
-			// LP[i].polyd と OP[j].polyd の最小値を使用
-			// C版は LP[i].polyd のみを使用しているが、OP[j].P[k] もアクセスするため
-			// OP[j].polyd が小さい場合は範囲外アクセスになる（C版の潜在的バグ）
-			polyd := LP[i].polyd
-			if OP[j].polyd < polyd {
-				polyd = OP[j].polyd
+			// len(LP[i].P) と len(OP[j].P) の最小値を使用
+			// C版は LP[i].polyd(= len(LP[i].P)) のみを使用しているが、OP[j].P[k] もアクセスするため
+			// len(OP[j].P) が小さい場合は範囲外アクセスになる（C版の潜在的バグ）
+			polyd := len(LP[i].P)
+			if len(OP[j].P) < polyd {
+				polyd = len(OP[j].P)
 			}
 			for k := 0; k < polyd; k++ {
 				t[j].ps[i][k] = -(OP[j].e.X*OP[j].P[k].X + OP[j].e.Y*OP[j].P[k].Y +

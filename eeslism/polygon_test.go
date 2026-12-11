@@ -12,7 +12,6 @@ func TestPOLYGN_BasicStructure(t *testing.T) {
 			polyknd:  "RMP",
 			polyname: "WallPanel1",
 			wallname: "ExteriorWall",
-			polyd:    4, // 四角形
 			ref:      0.3,
 			refg:     0.2,
 			P: []XYZ{
@@ -34,9 +33,6 @@ func TestPOLYGN_BasicStructure(t *testing.T) {
 		if polygon.wallname != "ExteriorWall" {
 			t.Errorf("Expected wallname='ExteriorWall', got %s", polygon.wallname)
 		}
-		if polygon.polyd != 4 {
-			t.Errorf("Expected polyd=4, got %d", polygon.polyd)
-		}
 		if len(polygon.P) != 4 {
 			t.Errorf("Expected 4 vertices, got %d", len(polygon.P))
 		}
@@ -53,7 +49,6 @@ func TestPOLYGN_BasicStructure(t *testing.T) {
 			polyknd:  "OBS",
 			polyname: "BuildingFacade",
 			wallname: "",
-			polyd:    6, // 六角形
 			ref:      0.25,
 			refg:     0.15,
 			P: []XYZ{
@@ -74,9 +69,6 @@ func TestPOLYGN_BasicStructure(t *testing.T) {
 		if polygon.polyname != "BuildingFacade" {
 			t.Errorf("Expected polyname='BuildingFacade', got %s", polygon.polyname)
 		}
-		if polygon.polyd != 6 {
-			t.Errorf("Expected polyd=6, got %d", polygon.polyd)
-		}
 		if len(polygon.P) != 6 {
 			t.Errorf("Expected 6 vertices, got %d", len(polygon.P))
 		}
@@ -90,7 +82,6 @@ func TestPOLYGN_BasicStructure(t *testing.T) {
 			polyknd:  "RMP",
 			polyname: "TriangularPanel",
 			wallname: "RoofPanel",
-			polyd:    3, // 三角形
 			ref:      0.4,
 			refg:     0.1,
 			P: []XYZ{
@@ -105,9 +96,6 @@ func TestPOLYGN_BasicStructure(t *testing.T) {
 		if polygon.polyknd != "RMP" {
 			t.Errorf("Expected polyknd='RMP', got %s", polygon.polyknd)
 		}
-		if polygon.polyd != 3 {
-			t.Errorf("Expected polyd=3 (triangle), got %d", polygon.polyd)
-		}
 		if len(polygon.P) != 3 {
 			t.Errorf("Expected 3 vertices for triangle, got %d", len(polygon.P))
 		}
@@ -119,15 +107,12 @@ func TestPOLYGN_GeometryValidation(t *testing.T) {
 	t.Run("Vertex count validation", func(t *testing.T) {
 		testCases := []struct {
 			name     string
-			polyd    int
 			vertices int
-			valid    bool
 		}{
-			{"Triangle", 3, 3, true},
-			{"Quadrilateral", 4, 4, true},
-			{"Pentagon", 5, 5, true},
-			{"Hexagon", 6, 6, true},
-			{"Mismatch", 4, 3, false},
+			{"Triangle", 3},
+			{"Quadrilateral", 4},
+			{"Pentagon", 5},
+			{"Hexagon", 6},
 		}
 		
 		for _, tc := range testCases {
@@ -145,28 +130,15 @@ func TestPOLYGN_GeometryValidation(t *testing.T) {
 				polygon := &POLYGN{
 					polyknd:  "RMP",
 					polyname: tc.name + "Test",
-					polyd:    tc.polyd,
 					P:        vertices,
 				}
 				
-				// 頂点数の整合性チェック
-				if tc.valid {
-					if polygon.polyd != len(polygon.P) {
-						t.Errorf("Vertex count mismatch: polyd=%d, actual vertices=%d", 
-							polygon.polyd, len(polygon.P))
-					}
-				} else {
-					if polygon.polyd == len(polygon.P) {
-						t.Logf("Note: This case should have mismatched vertex count")
-					}
-				}
-				
 				// 多角形の妥当性
-				if polygon.polyd < 3 {
-					t.Errorf("Polygon should have at least 3 vertices, got %d", polygon.polyd)
+				if len(polygon.P) < 3 {
+					t.Errorf("Polygon should have at least 3 vertices, got %d", len(polygon.P))
 				}
-				if polygon.polyd > 6 {
-					t.Logf("Warning: Complex polygon with %d vertices", polygon.polyd)
+				if len(polygon.P) > 6 {
+					t.Logf("Warning: Complex polygon with %d vertices", len(polygon.P))
 				}
 			})
 		}
@@ -176,7 +148,6 @@ func TestPOLYGN_GeometryValidation(t *testing.T) {
 		polygon := &POLYGN{
 			polyknd:  "RMP",
 			polyname: "ReflectanceTest",
-			polyd:    4,
 			ref:      0.45, // 表面反射率
 			refg:     0.25, // 前面地面反射率
 		}
@@ -245,11 +216,11 @@ func TestPOLYGN_PolygonTypes(t *testing.T) {
 		rmpPolygons := []POLYGN{
 			{
 				polyknd: "RMP", polyname: "WallPanel", wallname: "ExteriorWall",
-				polyd: 4, ref: 0.3, refg: 0.2,
+				ref: 0.3, refg: 0.2,
 			},
 			{
 				polyknd: "RMP", polyname: "RoofPanel", wallname: "Roof",
-				polyd: 3, ref: 0.4, refg: 0.15,
+				ref: 0.4, refg: 0.15,
 			},
 		}
 		
@@ -262,7 +233,7 @@ func TestPOLYGN_PolygonTypes(t *testing.T) {
 			}
 			
 			t.Logf("RMP: %s (wall: %s, %d vertices)", 
-				polygon.polyname, polygon.wallname, polygon.polyd)
+				polygon.polyname, polygon.wallname, len(polygon.P))
 		}
 	})
 
@@ -270,11 +241,11 @@ func TestPOLYGN_PolygonTypes(t *testing.T) {
 		obsPolygons := []POLYGN{
 			{
 				polyknd: "OBS", polyname: "BuildingA", wallname: "",
-				polyd: 4, ref: 0.25, refg: 0.2,
+				ref: 0.25, refg: 0.2,
 			},
 			{
 				polyknd: "OBS", polyname: "ComplexBuilding", wallname: "",
-				polyd: 6, ref: 0.3, refg: 0.18,
+				ref: 0.3, refg: 0.18,
 			},
 		}
 		
@@ -284,7 +255,7 @@ func TestPOLYGN_PolygonTypes(t *testing.T) {
 			}
 			// OBSタイプはwallnameが空でも良い
 			
-			t.Logf("OBS: %s (%d vertices)", polygon.polyname, polygon.polyd)
+			t.Logf("OBS: %s (%d vertices)", polygon.polyname, len(polygon.P))
 		}
 	})
 }
@@ -296,7 +267,6 @@ func TestPOLYGN_GeometricCalculations(t *testing.T) {
 		polygon := &POLYGN{
 			polyknd:  "RMP",
 			polyname: "Rectangle",
-			polyd:    4,
 			P: []XYZ{
 				{X: 0.0, Y: 0.0, Z: 0.0},
 				{X: 4.0, Y: 0.0, Z: 0.0},
@@ -323,7 +293,6 @@ func TestPOLYGN_GeometricCalculations(t *testing.T) {
 		polygon := &POLYGN{
 			polyknd:  "RMP",
 			polyname: "Triangle",
-			polyd:    3,
 			P: []XYZ{
 				{X: 0.0, Y: 0.0, Z: 0.0},
 				{X: 4.0, Y: 0.0, Z: 0.0},
@@ -349,7 +318,6 @@ func TestPOLYGN_GeometricCalculations(t *testing.T) {
 		polygon := &POLYGN{
 			polyknd:  "RMP",
 			polyname: "Square",
-			polyd:    4,
 			P: []XYZ{
 				{X: 0.0, Y: 0.0, Z: 0.0},
 				{X: 2.0, Y: 0.0, Z: 0.0},
@@ -390,7 +358,6 @@ func TestPOLYGN_ComplexPolygons(t *testing.T) {
 		polygon := &POLYGN{
 			polyknd:  "OBS",
 			polyname: "PentagonBuilding",
-			polyd:    5,
 			ref:      0.35,
 			refg:     0.2,
 			P: []XYZ{
@@ -404,9 +371,6 @@ func TestPOLYGN_ComplexPolygons(t *testing.T) {
 			rgb:  [3]float64{0.7, 0.6, 0.5},
 		}
 		
-		if polygon.polyd != 5 {
-			t.Errorf("Expected pentagon (5 vertices), got %d", polygon.polyd)
-		}
 		if len(polygon.P) != 5 {
 			t.Errorf("Expected 5 vertices, got %d", len(polygon.P))
 		}
@@ -426,7 +390,6 @@ func TestPOLYGN_ComplexPolygons(t *testing.T) {
 			polyknd:  "RMP",
 			polyname: "HexagonalSkylight",
 			wallname: "Skylight",
-			polyd:    6,
 			ref:      0.1, // 低反射率（透明に近い）
 			refg:     0.2,
 			grpx:     1.0,
@@ -445,9 +408,6 @@ func TestPOLYGN_ComplexPolygons(t *testing.T) {
 			polygon.P = append(polygon.P, vertex)
 		}
 		
-		if polygon.polyd != 6 {
-			t.Errorf("Expected hexagon (6 vertices), got %d", polygon.polyd)
-		}
 		if len(polygon.P) != 6 {
 			t.Errorf("Expected 6 vertices, got %d", len(polygon.P))
 		}
@@ -467,7 +427,6 @@ func TestPOLYGN_BoundaryValues(t *testing.T) {
 		polygon := &POLYGN{
 			polyknd:  "RMP",
 			polyname: "MinTriangle",
-			polyd:    3,
 			ref:      0.0, // 最小反射率
 			refg:     0.0,
 			P: []XYZ{
@@ -479,9 +438,6 @@ func TestPOLYGN_BoundaryValues(t *testing.T) {
 			rgb:  [3]float64{0.0, 0.0, 0.0}, // 黒色
 		}
 		
-		if polygon.polyd != 3 {
-			t.Errorf("Expected triangle (3 vertices), got %d", polygon.polyd)
-		}
 		if len(polygon.P) != 3 {
 			t.Errorf("Expected 3 vertices, got %d", len(polygon.P))
 		}
@@ -499,7 +455,6 @@ func TestPOLYGN_BoundaryValues(t *testing.T) {
 		polygon := &POLYGN{
 			polyknd:  "OBS",
 			polyname: "ComplexBuilding",
-			polyd:    6, // 最大複雑度
 			ref:      1.0, // 最大反射率
 			refg:     1.0,
 			grpx:     100.0, // 大きな距離

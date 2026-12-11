@@ -40,7 +40,7 @@ func MATINIT(q []*P_MENN, n int) {
 		q[i].e.X = 0.0
 		q[i].e.Y = 0.0
 		q[i].e.Z = 0.0
-		for j := 0; j < q[i].polyd; j++ {
+		for j := 0; j < len(q[i].P); j++ {
 			q[i].P[j].X = 0.0
 			q[i].P[j].Y = 0.0
 			q[i].P[j].Z = 0.0

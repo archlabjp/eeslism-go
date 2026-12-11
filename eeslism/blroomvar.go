@@ -33,12 +33,12 @@ Roomelm (Room Element Assignment)
   隣室の出口空気温度（`cmp.Elouts[0]`）と絶対湿度（`cmp.Elouts[1]`）を、
   現在の室の熱収支計算の入力として割り当てます。
   これにより、隣室の熱的状態が現在の室に与える影響をモデル化できます。
-- **透過熱伝達の割り当て**: `room.Ntr`は、
+- **透過熱伝達の割り当て**: `len(room.trnx)`は、
   透過熱伝達（壁、床、天井などを介した熱の移動）の数を表します。
   `elin.Upo, elin.Upv = cmp.Elouts[0], cmp.Elouts[0]` のように、
   隣室の出口空気温度を、現在の室の熱収支計算の入力として割り当てます。
   これにより、隣室の熱的状態が現在の室に与える影響をモデル化できます。
-- **放射パネルの割り当て**: `room.Nrp`は、
+- **放射パネルの割り当て**: `len(room.rmpnl)`は、
   放射パネル（床暖房など）の数を表します。
   `elin.Upo = rmpnl.pnl.cmp.Elins[0]` のように、
   放射パネルの入口温度を、現在の室の熱収支計算の入力として割り当てます。
@@ -72,7 +72,7 @@ func Roomelm(Room []*ROOM, _Rdpnl []*RDPNL) {
 			elin_idx++
 		}
 
-		for i := 0; i < room.Ntr; i++ {
+		for i := 0; i < len(room.trnx); i++ {
 
 			var elin *ELIN = compnt.Elins[elin_idx]
 			trnx := room.trnx[i]
@@ -83,7 +83,7 @@ func Roomelm(Room []*ROOM, _Rdpnl []*RDPNL) {
 			elin_idx++
 		}
 
-		for i := 0; i < room.Nrp; i++ {
+		for i := 0; i < len(room.rmpnl); i++ {
 			var elin *ELIN = compnt.Elins[elin_idx]
 			rmpnl := room.rmpnl[i]
 
@@ -140,9 +140,9 @@ Roomvar (Room System Equation Creation)
     空調機からの供給空気など、他の要素からの影響を表す係数です。
 - **室間相互換気**: `len(Room.achr)`は、室間相互換気の数を表し、
   隣室の温度や湿度変化が現在の室に与える影響をモデル化します。
-- **透過熱伝達**: `Room.Ntr`は、透過熱伝達の数を表し、
+- **透過熱伝達**: `len(Room.trnx)`は、透過熱伝達の数を表し、
   隣室の温度変化が現在の室に与える影響をモデル化します。
-- **放射パネル**: `Room.Nrp`は、放射パネルの数を表し、
+- **放射パネル**: `len(Room.rmpnl)`は、放射パネルの数を表し、
   放射パネルからの熱供給が室温に与える影響をモデル化します。
 - **空調機からの供給空気**: `Room.Nasup`は、空調機からの供給空気の数を表し、
   供給空気の温度や流量が室温に与える影響をモデル化します。
@@ -177,19 +177,19 @@ func Roomvar(_Room []*ROOM, _Rdpnl []*RDPNL) {
 		}
 
 		// ARN
-		for j := 0; j < Room.Ntr; j++ {
+		for j := 0; j < len(Room.trnx); j++ {
 			elout.Coeffin[j+len(Room.achr)] = -Room.ARN[j]
 		}
 
 		// RMP
-		for j := 0; j < Room.Nrp; j++ {
-			elout.Coeffin[j+len(Room.achr)+Room.Ntr] = -Room.RMP[j]
+		for j := 0; j < len(Room.rmpnl); j++ {
+			elout.Coeffin[j+len(Room.achr)+len(Room.trnx)] = -Room.RMP[j]
 		}
 
 		// 流量
 		for j := 0; j < Room.Nasup; j++ {
-			G := Ca * compnt.Elins[j+len(Room.achr)+Room.Ntr+Room.Nrp].Lpath.G
-			elout.Coeffin[j+len(Room.achr)+Room.Ntr+Room.Nrp] = -G
+			G := Ca * compnt.Elins[j+len(Room.achr)+len(Room.trnx)+len(Room.rmpnl)].Lpath.G
+			elout.Coeffin[j+len(Room.achr)+len(Room.trnx)+len(Room.rmpnl)] = -G
 			elout.Coeffo += G
 		}
 

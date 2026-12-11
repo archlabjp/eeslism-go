@@ -230,7 +230,7 @@ buildVent は RAICH/VENT の DTO を内部モデルに反映する。
 
 C版 blrmvent.c の `case '-'` は **室2側 → 室1側の順**に ACHIR を1つずつ
 追加する。ACHIR の並び順(ROOM.achr の添字)が COMPNT.Elins の並び順を
-決める(eecmpdat_s.go の `Nin = 2*len(achr) + Ntr + Nrp`)ため、順序に意味がある。
+決める(eecmpdat_s.go の `Nin = 2*len(achr) + len(trnx) + len(rmpnl)`)ため、順序に意味がある。
 buildRoom は `Rm.achr` を長さ0・容量 Nroom のスライスで用意するだけなので、
 ここで append する。
 */

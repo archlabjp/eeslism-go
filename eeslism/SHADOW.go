@@ -79,7 +79,7 @@ func SHADOW(
 	var AMAX, BMAX int   /* 分割数　幅・高さ*/
 
 	DEM = DE / 1000. /*--mmをmに変換--*/
-	rp = op.polyd - 2
+	rp = len(op.P) - 2
 
 	for i = 0; i < rp; i++ {
 		Amx = op.P[i+1].X - op.P[0].X
@@ -136,7 +136,7 @@ func SHADOW(
 
 				naibu = 0
 				/*------QがＯＰの内部にあるか------*/
-				rp2 = op.polyd - 2
+				rp2 = len(op.P) - 2
 
 				for j = 0; j < rp2; j++ {
 					INOROUT(Qx, Qy, Qz, op.P[0], op.P[j+1], op.P[j+2], &S, &T)
@@ -169,7 +169,7 @@ func SHADOW(
 				/*---建物自身による影を考慮----*/
 				for j = 0; j < opn; j++ {
 					omote = 0
-					for k = 0; k < OP[j].polyd; k++ {
+					for k = 0; k < len(OP[j].P); k++ {
 						if s.ps[j][k] > 0.0 {
 							omote = 1
 							break
@@ -178,7 +178,7 @@ func SHADOW(
 					if (g != j) && (omote > 0) {
 						KOUTEN(Qx, Qy, Qz, ls, ms, ns, &Px, &Py, &Pz, OP[j].P[0], OP[j].e)
 						YOGEN(Qx, Qy, Qz, Px, Py, Pz, &SHITA, op.e)
-						rp2 = OP[j].polyd - 2
+						rp2 = len(OP[j].P) - 2
 						for k = 0; k < rp2; k++ { /*--多角形ループ---*/
 
 							INOROUT(Px, Py, Pz, OP[j].P[0], OP[j].P[k+1], OP[j].P[k+2], &S, &T)
@@ -200,7 +200,7 @@ func SHADOW(
 				flg = 0 // 100703 higuchi add
 				for h = 0; h < lpn; h++ {
 					omote = 0
-					for k = 0; k < LP[h].polyd; k++ {
+					for k = 0; k < len(LP[h].P); k++ {
 						if t.ps[h][k] > 0.0 {
 							omote = 1
 							break
@@ -212,7 +212,7 @@ func SHADOW(
 						KOUTEN(Qx, Qy, Qz, ls, ms, ns, &Px, &Py, &Pz, LP[h].P[0], LP[h].e)
 						YOGEN(Qx, Qy, Qz, Px, Py, Pz, &SHITA, op.e)
 
-						rp2 = LP[h].polyd - 2
+						rp2 = len(LP[h].P) - 2
 						for k = 0; k < rp2; k++ {
 
 							INOROUT(Px, Py, Pz, LP[h].P[0], LP[h].P[k+1], LP[h].P[k+2], &S, &T)
@@ -323,7 +323,7 @@ func SHADOWlp(
 
 	var DEM float64         /*higuchi add 20180125*/
 	DEM = (DE * 5) / 1000.0 /*--mmをmに変換-- 粗目のグリッドにする　higuchi add 20180125*/
-	rp = lp.polyd - 2
+	rp = len(lp.P) - 2
 	for i = 0; i < rp; i++ {
 
 		Amx = lp.P[i+1].X - lp.P[0].X
@@ -396,7 +396,7 @@ func SHADOWlp(
 				/*---------LPによる影を考慮------------------*/
 				for j = 0; j < lpn; j++ {
 					omote = 0
-					for k = 0; k < LP[j].polyd; k++ {
+					for k = 0; k < len(LP[j].P); k++ {
 						if s.ps[j][k] > 0.0 {
 							omote = 1
 							break
@@ -405,7 +405,7 @@ func SHADOWlp(
 					if (g != j) && (omote > 0) {
 						KOUTEN(Qx, Qy, Qz, ls, ms, ns, &Px, &Py, &Pz, LP[j].P[0], LP[j].e)
 						YOGEN(Qx, Qy, Qz, Px, Py, Pz, &SHITA, lp.e)
-						rp2 = LP[j].polyd - 2
+						rp2 = len(LP[j].P) - 2
 						for k = 0; k < rp2; k++ {
 							INOROUT(Px, Py, Pz, LP[j].P[0], LP[j].P[k+1], LP[j].P[k+2], &S, &T)
 							if ((S >= 0.0 && T >= 0.0) && ((S + T) <= 1.0)) && (SHITA > 0) {
@@ -419,7 +419,7 @@ func SHADOWlp(
 				/*-----------------MPによる影を考慮----------------------*/
 				for h = 0; h < mpn; h++ {
 					omote = 0
-					for k = 0; k < MP[h].polyd; k++ {
+					for k = 0; k < len(MP[h].P); k++ {
 						if t.ps[h][k] > 0.0 {
 							omote = 1
 							break
@@ -428,7 +428,7 @@ func SHADOWlp(
 					if omote > 0 {
 						KOUTEN(Qx, Qy, Qz, ls, ms, ns, &Px, &Py, &Pz, MP[h].P[0], MP[h].e)
 						YOGEN(Qx, Qy, Qz, Px, Py, Pz, &SHITA, lp.e)
-						rp2 = LP[h].polyd - 2
+						rp2 = len(LP[h].P) - 2
 						for k = 0; k < rp2; k++ {
 							INOROUT(Px, Py, Pz, LP[h].P[0], LP[h].P[k+1], LP[h].P[k+2], &S, &T)
 							if ((S >= 0.0 && T >= 0.0) && ((S + T) <= 1.0)) && (SHITA > 0) {

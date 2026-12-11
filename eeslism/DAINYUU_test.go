@@ -10,7 +10,6 @@ func TestDAINYUU_MP(t *testing.T) {
 	op := []*P_MENN{
 		{
 			opname: "op1",
-			polyd:  4,
 			P:      []XYZ{{1, 2, 3}, {4, 5, 6}, {7, 8, 9}, {10, 11, 12}},
 			wd:     1,
 			opw:    []WD_MENN{

@@ -19,7 +19,6 @@ func TestZPRINT(t *testing.T) {
 	op := []P_MENN{
 		{
 			opname: "TestOP1",
-			polyd:  3,
 			P: []XYZ{
 				{X: 0.0, Y: 0.0, Z: 0.0},
 				{X: 1.0, Y: 0.0, Z: 0.0},
@@ -44,7 +43,6 @@ func TestZPRINT(t *testing.T) {
 	lp := []P_MENN{
 		{
 			opname: "TestLP1",
-			polyd:  4,
 			P: []XYZ{
 				{X: 0.0, Y: 0.0, Z: 1.0},
 				{X: 2.0, Y: 0.0, Z: 1.0},
@@ -148,7 +146,6 @@ func TestZPRINT_MultiplePolygons(t *testing.T) {
 	op := []P_MENN{
 		{
 			opname: "OP1",
-			polyd:  3,
 			P: []XYZ{
 				{X: 0.0, Y: 0.0, Z: 0.0},
 				{X: 1.0, Y: 0.0, Z: 0.0},
@@ -158,7 +155,6 @@ func TestZPRINT_MultiplePolygons(t *testing.T) {
 		},
 		{
 			opname: "OP2",
-			polyd:  4,
 			P: []XYZ{
 				{X: 2.0, Y: 0.0, Z: 0.0},
 				{X: 3.0, Y: 0.0, Z: 0.0},
@@ -172,7 +168,6 @@ func TestZPRINT_MultiplePolygons(t *testing.T) {
 	lp := []P_MENN{
 		{
 			opname: "LP1",
-			polyd:  3,
 			P: []XYZ{
 				{X: 0.0, Y: 0.0, Z: 2.0},
 				{X: 1.0, Y: 0.0, Z: 2.0},
@@ -182,7 +177,6 @@ func TestZPRINT_MultiplePolygons(t *testing.T) {
 		},
 		{
 			opname: "LP2",
-			polyd:  4,
 			P: []XYZ{
 				{X: 2.0, Y: 0.0, Z: 2.0},
 				{X: 3.0, Y: 0.0, Z: 2.0},

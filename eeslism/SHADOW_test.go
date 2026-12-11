@@ -15,7 +15,6 @@ func TestSHADOW(t *testing.T) {
 	s := &bekt{}
 	t_bekt := &bekt{}
 	op := &P_MENN{
-		polyd: 4,
 		P:     []XYZ{{-1, -1, 0}, {1, -1, 0}, {1, 1, 0}, {-1, 1, 0}},
 		e:     XYZ{0, 0, 1},
 		wd:    0,
@@ -54,13 +53,11 @@ func TestSHADOWlp(t *testing.T) {
 	s := &bekt{}
 	t_bekt := &bekt{}
 	lp := &P_MENN{
-		polyd: 4,
 		P:     []XYZ{{-1, -1, 1}, {1, -1, 1}, {1, 1, 1}, {-1, 1, 1}},
 		e:     XYZ{0, 0, 1},
 	}
 	LP := []P_MENN{
 		{
-			polyd: 4,
 			P:     []XYZ{{-1, -1, 0}, {1, -1, 0}, {1, 1, 0}, {-1, 1, 0}},
 			e:     XYZ{0, 0, 1},
 		},

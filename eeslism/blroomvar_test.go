@@ -9,9 +9,7 @@ func TestRoomelm(t *testing.T) {
 	// Setup
 	room1 := &ROOM{
 		achr:  []*ACHIR{{room: &ROOM{cmp: &COMPNT{Elouts: []*ELOUT{{}, {}}}}}},
-		Ntr:   1,
 		trnx:  []*TRNX{{nextroom: &ROOM{cmp: &COMPNT{Elouts: []*ELOUT{{}}}}}},
-		Nrp:   1,
 		rmpnl: []*RPANEL{{
 			pnl: &RDPNL{
 				cmp: &COMPNT{
@@ -44,9 +42,9 @@ func TestRoomvar(t *testing.T) {
 		RMx:   30.0,
 		RMXC:  40.0,
 		achr:  []*ACHIR{{Gvr: 1.0}},
-		Ntr:   1,
+		trnx:  make([]*TRNX, 1),
 		ARN:   []float64{0.5},
-		Nrp:   1,
+		rmpnl: make([]*RPANEL, 1),
 		RMP:   []float64{0.2},
 		Nasup: 1,
 		cmp: &COMPNT{

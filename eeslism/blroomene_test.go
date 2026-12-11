@@ -15,8 +15,6 @@ func TestRoomene(t *testing.T) {
 		xr:      0.008,
 		RH:      50.0,
 		hr:      45.0,
-		Ntr:     0,
-		Nrp:     0,
 		Nasup:   0,
 		cmp: &COMPNT{
 			Elouts: []*ELOUT{
@@ -77,8 +75,6 @@ func TestRoomene_EnergyBalance(t *testing.T) {
 		xr:    0.010,
 		RH:    60.0,
 		hr:    50.0,
-		Ntr:   0,
-		Nrp:   0,
 		Nasup: 0,
 		cmp: &COMPNT{
 			Elouts: []*ELOUT{
@@ -131,8 +127,6 @@ func TestRoomene_ZeroHeat(t *testing.T) {
 		xr:    0.008,
 		RH:    50.0,
 		hr:    40.0,
-		Ntr:   0,
-		Nrp:   0,
 		Nasup: 0,
 		cmp: &COMPNT{
 			Elouts: []*ELOUT{
@@ -181,8 +175,6 @@ func TestRoomene_MultiSurface(t *testing.T) {
 		xr:    0.009,
 		RH:    55.0,
 		hr:    48.0,
-		Ntr:   0,
-		Nrp:   0,
 		Nasup: 0,
 		cmp: &COMPNT{
 			Elouts: []*ELOUT{

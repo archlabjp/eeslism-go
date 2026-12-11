@@ -69,12 +69,12 @@ func xprroom(Simc *SIMCONTL, R []*ROOM) {
 			fmt.Printf("     RMt=%f", Room.RMt)
 
 			ARN = Room.ARN
-			for j = 0; j < Room.Ntr; j++ {
+			for j = 0; j < len(Room.trnx); j++ {
 				fmt.Printf(" ARN=%f", ARN[j])
 			}
 
 			RMP = Room.RMP
-			for j = 0; j < Room.Nrp; j++ {
+			for j = 0; j < len(Room.rmpnl); j++ {
 				fmt.Printf(" RMP=%f", RMP[j])
 			}
 
@@ -94,13 +94,13 @@ func xprroom(Simc *SIMCONTL, R []*ROOM) {
 			fmt.Fprintf(Simc.Ferr, "\tRMt=%.4g\n", Room.RMt)
 
 			ARN = Room.ARN
-			for j = 0; j < Room.Ntr; j++ {
+			for j = 0; j < len(Room.trnx); j++ {
 				fmt.Fprintf(Simc.Ferr, "\tARN[%d]=%.4g", j, ARN[j])
 			}
 			fmt.Fprintln(Simc.Ferr)
 
 			RMP = Room.RMP
-			for j = 0; j < Room.Nrp; j++ {
+			for j = 0; j < len(Room.rmpnl); j++ {
 				fmt.Fprintf(Simc.Ferr, "\tRMP[%d]=%.4g", j, RMP[j])
 			}
 			fmt.Fprintln(Simc.Ferr)

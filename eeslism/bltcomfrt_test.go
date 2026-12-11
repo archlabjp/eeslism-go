@@ -11,9 +11,9 @@ func TestFotinit(t *testing.T) {
 	Simc.Runtime.FotinitState.init = 'i'
 	Room := []*ROOM{
 		{
-			rmld: &RMLOAD{},
-			Ntr:  2,
-			Nrp:  1,
+			rmld:  &RMLOAD{},
+			trnx:  make([]*TRNX, 2),
+			rmpnl: make([]*RPANEL, 1),
 		},
 	}
 
@@ -36,8 +36,6 @@ func TestFotf(t *testing.T) {
 		OTsetCwgt: &weight,
 		Area:      100,
 		N:         1,
-		Ntr:       0,
-		Nrp:       0,
 		rsrf: []*RMSRF{
 			{
 				A:   10,

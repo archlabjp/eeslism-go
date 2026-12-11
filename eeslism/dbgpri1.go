@@ -162,11 +162,11 @@ func xprxas(Simc *SIMCONTL, R []*ROOM, S []*RMSRF) {
 					n, Sd.K, Sd.alo, Sd.FI, Sd.FO, Sd.FP, Sd.CF)
 				fmt.Printf("            WSR=%f", Sd.WSR)
 
-				for j := 0; j < Room.Ntr; j++ {
+				for j := 0; j < len(Room.trnx); j++ {
 					fmt.Printf(" WSRN=%f", Sd.WSRN[j])
 				}
 
-				for j := 0; j < Room.Nrp; j++ {
+				for j := 0; j < len(Room.rmpnl); j++ {
 					fmt.Printf(" WSPL=%f", Sd.WSPL[j])
 				}
 
@@ -191,12 +191,12 @@ func xprxas(Simc *SIMCONTL, R []*ROOM, S []*RMSRF) {
 					n, Sd.K, Sd.alo, Sd.FI, Sd.FO, Sd.FP, Sd.CF)
 				fmt.Fprintf(Simc.Ferr, "\t\tWSR=%.3g\n\t", Sd.WSR)
 
-				for j := 0; j < Room.Ntr; j++ {
+				for j := 0; j < len(Room.trnx); j++ {
 					fmt.Fprintf(Simc.Ferr, "\tWSRN[%d]=%.3g", j, Sd.WSRN[j])
 				}
 				fmt.Fprintf(Simc.Ferr, "\n\t")
 
-				for j := 0; j < Room.Nrp; j++ {
+				for j := 0; j < len(Room.rmpnl); j++ {
 					fmt.Fprintf(Simc.Ferr, "\tWSPL[%d]=%.3g", j, Sd.WSPL[j])
 				}
 				fmt.Fprintf(Simc.Ferr, "\n")

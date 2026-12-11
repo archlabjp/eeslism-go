@@ -153,7 +153,7 @@ func KAUNT(
 			CAT(&ls, &ms, &ns)
 			PRA(&U, ls, ms, ns, Px, Py, Pz)
 
-			rp = mlp[l].polyd - 2
+			rp = len(mlp[l].P) - 2
 
 			/*--多角形ループ　三角形：１回、四角形：２回、、---*/
 			for h = 0; h < rp; h++ {

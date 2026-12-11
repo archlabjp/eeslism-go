@@ -14,8 +14,6 @@ func TestRoomDataStructures(t *testing.T) {
 			Tr:    22.0,
 			xr:    0.008,
 			RH:    50.0,
-			Ntr:   0,
-			Nrp:   0,
 			Nasup: 0,
 		}
 

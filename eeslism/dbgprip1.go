@@ -377,7 +377,7 @@ func (Rmvls *RMVLS) dprroomdata(Simc *SIMCONTL) {
 
 		for i, Room := range Rmvls.Room {
 			fmt.Printf("\n==room=(%d)    %s   N=%d  Ntr=%d Nrp=%d  V=%8.1f   MRM=%10.4e\n",
-				i, Room.Name, Room.N, Room.Ntr, Room.Nrp, Room.VRM, Room.MRM)
+				i, Room.Name, Room.N, len(Room.trnx), len(Room.rmpnl), Room.VRM, Room.MRM)
 			fmt.Printf("   Floor area=%6.2f   Total surface area=%6.2f\n", Room.FArea, Room.Area)
 
 			fmt.Printf("   Gve=%f    Gvi=%f\n",
@@ -404,7 +404,7 @@ func (Rmvls *RMVLS) dprroomdata(Simc *SIMCONTL) {
 
 		for i, Room := range Rmvls.Room {
 			fmt.Fprintf(Simc.Ferr, "\n==room=(%d)\t%s\tN=%d\tNtr=%d\tNrp=%d\tV=%.3g\tMRM=%.2g\n",
-				i, Room.Name, Room.N, Room.Ntr, Room.Nrp, Room.VRM, Room.MRM)
+				i, Room.Name, Room.N, len(Room.trnx), len(Room.rmpnl), Room.VRM, Room.MRM)
 			fmt.Fprintf(Simc.Ferr, "\tFloor_area=%.3g\tTotal_surface_area=%.2g\n", Room.FArea, Room.Area)
 
 			fmt.Fprintf(Simc.Ferr, "\tGve=%.2g\tGvi=%.2g\n", Room.Gve, Room.Gvi)

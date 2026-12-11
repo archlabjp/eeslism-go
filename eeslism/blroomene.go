@@ -440,12 +440,12 @@ func Roomload(Room []*ROOM, LDreset *int) {
 			if Eo.Control == LOAD_SW {
 				rmld.Qs = rm.RMt*rm.Tr - rm.RMC
 
-				for j := 0; j < rm.Ntr; j++ {
+				for j := 0; j < len(rm.trnx); j++ {
 					trnx := rm.trnx[j]
 					arn := rm.ARN[j]
 					rmld.Qs -= arn * trnx.nextroom.Tr
 				}
-				for j := 0; j < rm.Nrp; j++ {
+				for j := 0; j < len(rm.rmpnl); j++ {
 					rmpnl := rm.rmpnl[j]
 					rmp := rm.RMP[j]
 					rmld.Qs -= rmp * rmpnl.pnl.Tpi
@@ -521,7 +521,7 @@ rmqaprint (Room Heat Load Output)
     空調機などからの供給空気の流量（`A.G`）、温度（`A.Tin`）、絶対湿度（`A.Xin`）、
     顕熱量（`A.Qs`）、全熱量（`A.Qt`）なども出力されます。
     これにより、空調システムが室の熱負荷にどれだけ対応しているかを示します。
-  - **放射パネルの熱量**: `Room.Nrp > 0` の場合、
+  - **放射パネルの熱量**: `len(Room.rmpnl) > 0` の場合、
     放射パネルからの熱量（`rpnl.pnl.Q`）も出力されます。
     これにより、放射冷暖房システムが室の熱負荷にどれだけ貢献しているかを示します。
 
@@ -554,8 +554,8 @@ func rmqaprint(fo io.Writer, id int, Rooms []*ROOM) {
 				Nset = 1
 			}
 			fmt.Fprintf(fo, " %s 5 %d 4 %d %d %d\n", Room.Name,
-				4+Nload+Room.Nasup*5+Room.Nrp+Nfnt+Nset,
-				Nload, Room.Nasup*5, Room.Nrp)
+				4+Nload+Room.Nasup*5+len(Room.rmpnl)+Nfnt+Nset,
+				Nload, Room.Nasup*5, len(Room.rmpnl))
 		}
 	case 1:
 		for _, Room := range Rooms {
@@ -575,7 +575,7 @@ func rmqaprint(fo io.Writer, id int, Rooms []*ROOM) {
 			}
 
 			if Room.Nasup > 0 {
-				Ei := Room.cmp.Elins[len(Room.achr)+Room.Nrp]
+				Ei := Room.cmp.Elins[len(Room.achr)+len(Room.rmpnl)]
 				for j := 0; j < Room.Nasup; j++ {
 					if Ei.Lpath == nil {
 						fmt.Fprintf(fo, "%s:%1d_G m f %s:%1d_Tin t f %s:%1d_Xin x f %s:%1d_Qas q f %s:%1d_Qat q f ",
@@ -588,7 +588,7 @@ func rmqaprint(fo io.Writer, id int, Rooms []*ROOM) {
 				}
 			}
 
-			for j := 0; j < Room.Nrp; j++ {
+			for j := 0; j < len(Room.rmpnl); j++ {
 				rpnl := Room.rmpnl[j]
 				fmt.Fprintf(fo, "%s:%s_Qp q f ", Room.Name, rpnl.pnl.Name)
 			}
@@ -619,7 +619,7 @@ func rmqaprint(fo io.Writer, id int, Rooms []*ROOM) {
 				}
 			}
 
-			for j := 0; j < Room.Nrp; j++ {
+			for j := 0; j < len(Room.rmpnl); j++ {
 				rpnl := Room.rmpnl[j]
 				fmt.Fprintf(fo, " %.2f", -rpnl.pnl.Q)
 			}

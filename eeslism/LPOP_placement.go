@@ -91,11 +91,11 @@ func HOUSING_PLACE(lpn, mpn int, lp, mp []*P_MENN, RET string) {
 	fmt.Fprintf(fp1, "%d ", lpn)
 	fmt.Fprintf(fp3, "%d ", mlpn)
 	for i := 0; i < lpn; i++ {
-		fmt.Fprintf(fp1, "%s %d\n", lp[i].opname, lp[i].polyd)
-		fmt.Fprintf(fp3, "%s %d\n", lp[i].opname, lp[i].polyd)
+		fmt.Fprintf(fp1, "%s %d\n", lp[i].opname, len(lp[i].P))
+		fmt.Fprintf(fp3, "%s %d\n", lp[i].opname, len(lp[i].P))
 		fmt.Fprintf(fp1, "%f %f %f\n", lp[i].rgb[0], lp[i].rgb[1], lp[i].rgb[2])
 		fmt.Fprintf(fp3, "%f %f %f\n", lp[i].rgb[0], lp[i].rgb[1], lp[i].rgb[2])
-		for j := 0; j < lp[i].polyd; j++ {
+		for j := 0; j < len(lp[i].P); j++ {
 			fmt.Fprintf(fp1, "%f %f %f\n", lp[i].P[j].X, lp[i].P[j].Y, lp[i].P[j].Z)
 			fmt.Fprintf(fp3, "%f %f %f\n", lp[i].P[j].X, lp[i].P[j].Y, lp[i].P[j].Z)
 		}
@@ -104,11 +104,11 @@ func HOUSING_PLACE(lpn, mpn int, lp, mp []*P_MENN, RET string) {
 	// OPの位置データの書き込み => fp2, fp3
 	fmt.Fprintf(fp2, "%d ", mpn)
 	for i := 0; i < mpn; i++ {
-		fmt.Fprintf(fp2, "%s %d\n", mp[i].opname, mp[i].polyd)
-		fmt.Fprintf(fp3, "%s %d\n", mp[i].opname, mp[i].polyd)
+		fmt.Fprintf(fp2, "%s %d\n", mp[i].opname, len(mp[i].P))
+		fmt.Fprintf(fp3, "%s %d\n", mp[i].opname, len(mp[i].P))
 		fmt.Fprintf(fp2, "%f %f %f\n", mp[i].rgb[0], mp[i].rgb[1], mp[i].rgb[2])
 		fmt.Fprintf(fp3, "%f %f %f\n", mp[i].rgb[0], mp[i].rgb[1], mp[i].rgb[2])
-		for j := 0; j < mp[i].polyd; j++ {
+		for j := 0; j < len(mp[i].P); j++ {
 			fmt.Fprintf(fp2, "%f %f %f\n", mp[i].P[j].X, mp[i].P[j].Y, mp[i].P[j].Z)
 			fmt.Fprintf(fp3, "%f %f %f\n", mp[i].P[j].X, mp[i].P[j].Y, mp[i].P[j].Z)
 		}

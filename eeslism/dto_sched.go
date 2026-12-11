@@ -284,7 +284,7 @@ type DaySwitchSchedule struct {
 	//
 	// 内部フィールド: DSCW.N / DSCW.stime / DSCW.etime / DSCW.mode
 	//
-	// DSCW.Nmod / DSCW.dcode(重複を除いた切替コードの一覧)も build が
+	// DSCW.dcode(重複を除いた切替コードの一覧。C版の Nmod は len(dcode))も build が
 	// このリストから導出するが、**内部モデル・C版のどちらでも一度も読まれない
 	// デッドフィールド**である。
 	Periods []DaySwitchPeriod `json:"periods,omitempty"`

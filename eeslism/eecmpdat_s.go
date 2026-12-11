@@ -1002,10 +1002,7 @@ func NewOMVAV() *OMVAV {
 		Cat:    nil,
 		Omwall: nil,
 		Plist:  nil,
-		Nrdpnl: 0,
-	}
-	for j := 0; j < 4; j++ {
-		OMvav.Rdpnl[j] = nil
+		Rdpnl:  nil,
 	}
 	return OMvav
 }

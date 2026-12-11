@@ -593,8 +593,7 @@ func createBasicREFA() *REFA {
 		Cat: &REFACA{
 			name:  "TestREFACA",
 			awtyp: 'a', // Air source
-			mode:  [2]ControlSWType{COOLING_SW, HEATING_SW},
-			Nmode: 2,
+			mode:  []ControlSWType{COOLING_SW, HEATING_SW},
 		},
 		// Add other basic REFA parameters
 	}

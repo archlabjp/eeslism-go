@@ -413,6 +413,9 @@ func tmdata(Vcfile *VCFILE, Tmdt *TMDT, Daytm *DAYTM, perio bool) int {
 			}
 		} else {
 			D := 0
+			if len(Tmdt.Dat) != len(Estl.Timeid) {
+				Tmdt.Dat = make([]*string, len(Estl.Timeid))
+			}
 			for i := 0; i < len(Estl.Timeid); i++ {
 				if i > 0 {
 					if scanner.Scan() {

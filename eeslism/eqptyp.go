@@ -281,9 +281,8 @@ type OMVAV struct {
 	Cat    *OMVAVCA
 	Omwall *RMSRF // 制御対象とする集熱屋根
 	Cmp    *COMPNT
-	Plist  *PLIST // 接続している末端経路への参照
-	Rdpnl  [4]*RDPNL
-	Nrdpnl int
+	Plist  *PLIST   // 接続している末端経路への参照
+	Rdpnl  []*RDPNL // 制御対象の放射パネル(Omparm を '-' で区切った名前の順)
 }
 
 // 冷温水コイル機器仕様
@@ -401,10 +400,9 @@ type REFACA struct /*ヒートポンプ（圧縮式冷凍機）機器仕様*/
 	name  string /*名称　　　　　　　　　　*/
 	awtyp rune   /*空冷（空気熱源）=a、冷却塔使用=w */
 
-	unlimcap rune             /*エネルギー計算で機器容量上限無いとき 'y' */
-	mode     [2]ControlSWType /*冷房運転: C、暖房運転時: H */
-	Nmode    int              /*mode[]の数。1 のとき冷房専用または暖房専用　*/
-	/*            2 のとき冷・暖 切換運転　*/
+	unlimcap rune            /*エネルギー計算で機器容量上限無いとき 'y' */
+	mode     []ControlSWType /*冷房運転: C、暖房運転時: H */
+	/* len(mode) が 1 のとき冷房専用または暖房専用、2 のとき冷・暖 切換運転　*/
 	rfc *RFCMP
 	Ph  float64 /*定格冷温水ポンプ動力 [W] */
 

@@ -295,6 +295,11 @@ func Entry(InFile string, efl_path string) error {
 		// mp は OP面+OPW面(OP面 = 授照面、OPW面 = 受照窓面)
 		mp = DAINYUU_MP(op)
 
+		// MP面の外部障害物に対する形態係数(MP面+LP面の数だけ)の領域確保
+		for _, _mp := range mp {
+			_mp.faiwall = make([]float64, len(mp)+len(lp))
+		}
+
 		//---領域の確保   gp 地面の座標(X,Y,Z)---
 		gp = make([][]XYZ, len(mp))
 		for i := range mp {
@@ -1205,19 +1210,23 @@ NewP_MENN (New P_MENN Object)
 昼光利用の最適化、および日影計算を行うための重要な役割を果たします。
 */
 func NewP_MENN() *P_MENN {
-	const pmax = 200
-
 	pm := new(P_MENN)
 	pm.opname = ""
 	matinit(pm.rgb[:], 3)
-	matinit(pm.faiwall[:], pmax)
+	pm.faiwall = nil // MP面だけが使う。面数が確定してから Entry で確保する
 	pm.wd = 0
 	pm.exs = 0
 	pm.grpx, pm.faia, pm.faig, pm.grpfaia, pm.sum, pm.ref, pm.refg, pm.wa, pm.wb = 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0
 	pm.Ihor, pm.Idre, pm.Idf, pm.Iw, pm.Reff, pm.rn, pm.Te, pm.Teg = 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0
-	matinit(pm.shad[:], 365)
+	pm.shad = newPMENNShad()
 	pm.Eo = 0.0
 	pm.sbflg = 0
 	pm.P, pm.opw = nil, nil
 	return pm
+}
+
+// newPMENNShad は P_MENN.shad(通日 1〜365 を添字とする日射遮蔽率)の領域を
+// 0 で初期化して確保する。
+func newPMENNShad() []float64 {
+	return make([]float64, 366)
 }

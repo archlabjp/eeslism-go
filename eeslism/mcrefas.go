@@ -150,7 +150,7 @@ func buildRefaCat(d *RefaCatDef, Rfcmp []*RFCMP) (*REFACA, bool) {
 	if d.Name != "" {
 		// C 版はカタログ名トークンを読んだ時点で既定値を入れる
 		c.name = d.Name
-		c.Nmode = 0
+		c.mode = nil
 		c.unlimcap = 'n'
 		c.cool = nil
 		c.heat = nil
@@ -179,8 +179,7 @@ func buildRefaCat(d *RefaCatDef, Rfcmp []*RFCMP) (*REFACA, bool) {
 	}
 
 	for _, m := range d.Modes {
-		c.mode[c.Nmode] = ControlSWType(m[0])
-		c.Nmode++
+		c.mode = append(c.mode, ControlSWType(m[0]))
 	}
 	c.cool = buildRefaRating(d.Cool)
 	c.heat = buildRefaRating(d.Heat)
@@ -249,7 +248,7 @@ func Refaint(Refa []*REFA, Wd *WDAT, Compnt []*COMPNT) {
 			fmt.Printf("RefaRoom=%s\n", refa.Cmp.Roomname)
 		}
 
-		for m := 0; m < refa.Cat.Nmode; m++ {
+		for m := range refa.Cat.mode {
 			if refa.Cat.mode[m] == COOLING_SW {
 				cGex = Ca * refa.Cat.cool.Gex
 				E = (1.0 - refa.Cat.cool.eo) / refa.Cat.cool.eo
@@ -292,7 +291,7 @@ func Refaint(Refa []*REFA, Wd *WDAT, Compnt []*COMPNT) {
 				}
 			}
 		}
-		if refa.Cat.Nmode == 1 {
+		if len(refa.Cat.mode) == 1 {
 			refa.Chmode = refa.Cat.mode[0]
 		}
 	}
@@ -394,7 +393,7 @@ func Refaene(Refa []*REFA, LDreset *int, ferr *os.File) {
 			if !Eo.Sysld {
 				refa.Qmax = refa.Q
 
-				if refa.Cat.Nmode > 0 {
+				if len(refa.Cat.mode) > 0 {
 					refa.E = Refpow(refa, refa.Q) / refa.Cat.rfc.Meff
 				}
 
@@ -405,7 +404,7 @@ func Refaene(Refa []*REFA, LDreset *int, ferr *os.File) {
 					(*LDreset)++
 					refa.Cmp.Control = OFF_SW
 				} else {
-					if refa.Cat.Nmode > 0 {
+					if len(refa.Cat.mode) > 0 {
 						refacoeff(refa, &err)
 
 						if err == 0 {

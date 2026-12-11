@@ -56,18 +56,17 @@ type DSCH struct {
 
 // 一日の切り替えスケジュ－ル
 type DSCW struct {
-	name         string            // 切替設定名 (wdname)
-	dcode        [10]ControlSWType // 切替名 (mode)
-	N            int               // 切替時間帯の数(stime,mode,etimeのスライスの長さ)
-	stime, etime []int             // 切替開始時分, 切替終了時分
-	Nmod         int               // 切替モードの種類の数 (modeの重複を除いた数)
-	mode         []ControlSWType   // 切替モード
+	name         string          // 切替設定名 (wdname)
+	dcode        []ControlSWType // 切替名 (modeの重複を除いた出現順。len が切替モードの種類の数)
+	N            int             // 切替時間帯の数(stime,mode,etimeのスライスの長さ)
+	stime, etime []int           // 切替開始時分, 切替終了時分
+	mode         []ControlSWType // 切替モード
 }
 
 type SCH struct /*スケジュ－ル*/
 {
 	name string
-	day  [366]int //インデックス0は使用しない
+	day  []int //通日(1〜365)ごとの DSCH/DSCW の添字(長さ366、インデックス0は使用しない)
 }
 
 // 一日の設定値、切換スケジュールおよび季節、曜日の指定

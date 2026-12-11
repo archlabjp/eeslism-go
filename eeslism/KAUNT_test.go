@@ -46,7 +46,7 @@ func TestKAUNT(t *testing.T) {
 			{
 				P:    []XYZ{{-1, -1, 0}, {1, -1, 0}, {1, 1, 0}, {-1, 1, 0}},
 				e:    XYZ{0, 0, 1}, // Normal vector pointing up
-				shad: [366]float64{0.5},
+				shad: append([]float64{0.5}, make([]float64, 365)...),
 			},
 		}
 		p := make([]XYZ, 1)
@@ -90,12 +90,12 @@ func TestKAUNT(t *testing.T) {
 			{
 				P:    []XYZ{{-1, -1, 0}, {1, -1, 0}, {1, 1, 0}, {-1, 1, 0}},
 				e:    XYZ{0, 0, 1},
-				shad: [366]float64{0.5},
+				shad: append([]float64{0.5}, make([]float64, 365)...),
 			},
 			{
 				P:    []XYZ{{0, 0, 0}, {1, 1, 0}}, // A line segment, not a polygon, but for test purposes
 				e:    XYZ{0, 0, 1},
-				shad: [366]float64{0.8},
+				shad: append([]float64{0.8}, make([]float64, 365)...),
 			},
 		}
 		p := make([]XYZ, 1)

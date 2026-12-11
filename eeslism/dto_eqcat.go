@@ -350,10 +350,10 @@ type RefaCatDef struct {
 	PartLoad string `json:"partLoad,omitempty"`
 
 	// Modes は `m=<C|H>` の記述順。`C`:冷房運転 `H`:暖房運転。
-	// 内部モデルの配列はサイズ 2 なので 3 個以上書くと panic する
-	// (C 版は配列外書き込みになる)。
+	// C 版の配列はサイズ 2 で 3 個以上書くと配列外書き込みになる
+	// (内部モデルはスライスなので上限は無い)。
 	//
-	// 内部フィールド: REFACA.mode / REFACA.Nmode
+	// 内部フィールド: REFACA.mode(C版の Nmode は len(mode))
 	Modes []string `json:"modes,omitempty"`
 
 	// Cool は冷房運転時の定格能力。`m=C` が書かれたときだけ存在する。

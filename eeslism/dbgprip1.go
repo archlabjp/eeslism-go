@@ -394,7 +394,7 @@ func (Rmvls *RMVLS) dprroomdata(Simc *SIMCONTL) {
 				fmt.Printf(" %2d  ble=%c typ=%c name=%8s exs=%2d nxrm=%2d nxn=%2d ",
 					Room.Brs+j, Sdd.ble, Sdd.typ, get_string_or_null(Sdd.Name), Sdd.exs, Sdd.nxrm, Sdd.nxn)
 				fmt.Printf("wd=%2d Nfn=%2d A=%5.1f mwside=%c mwtype=%c Ei=%.2f Eo=%.2f\n",
-					Sdd.wd, Sdd.Nfn, Sdd.A, Sdd.mwside, Sdd.mwtype, Sdd.Ei, Sdd.Eo)
+					Sdd.wd, len(Sdd.fnmrk), Sdd.A, Sdd.mwside, Sdd.mwtype, Sdd.Ei, Sdd.Eo)
 			}
 		}
 	}
@@ -419,7 +419,7 @@ func (Rmvls *RMVLS) dprroomdata(Simc *SIMCONTL) {
 			for j := 0; j < Room.N; j++ {
 				Sdd := Rmvls.Sd[Room.Brs+j]
 				fmt.Fprintf(Simc.Ferr, "\t%d\t%c\t%c\t%s\t%d\t%d\t%d\t", Room.Brs+j, Sdd.ble, Sdd.typ, Sdd.Name, Sdd.exs, Sdd.nxrm, Sdd.nxn)
-				fmt.Fprintf(Simc.Ferr, "%d\t%d\t%.3g\t%c\t%c\t%.2f\t%.2f\n", Sdd.wd, Sdd.Nfn, Sdd.A, Sdd.mwside, Sdd.mwtype, Sdd.Ei, Sdd.Eo)
+				fmt.Fprintf(Simc.Ferr, "%d\t%d\t%.3g\t%c\t%c\t%.2f\t%.2f\n", Sdd.wd, len(Sdd.fnmrk), Sdd.A, Sdd.mwside, Sdd.mwtype, Sdd.Ei, Sdd.Eo)
 			}
 		}
 	}

@@ -311,7 +311,7 @@ func parseSchtb(section *EeTokens) *SchtbInput {
 // ここで行うこと:
 //   - 月日 → 通日の変換(FNNday)
 //   - 曜日名 → WKDY.wday[8] のフラグ化
-//   - 切替コード文字列 → ControlSWType、および Nmod / dcode の集計
+//   - 切替コード文字列 → ControlSWType、および dcode の集計
 //
 // **Val / Isw には触らない**(dto_sched.go の不変条件を参照)。
 //
@@ -326,7 +326,7 @@ func parseSchtb(section *EeTokens) *SchtbInput {
 //     出力には影響していなかった。C版に合わせて解消した。
 //   - 旧 Go 実装は `DSCW.Nmod` / `DSCW.dcode` を時間帯ループの**外**で1回しか
 //     更新しておらず、常に Nmod=1(dcode[0]=最後のコード)になっていた。
-//     C版どおり「重複を除いた出現順」に直した。ただし Nmod / dcode は
+//     C版どおり「重複を除いた出現順」に直した(Nmod は len(dcode) に統合)。ただし dcode は
 //     **C版・Go版のどちらでも一度も読まれないデッドフィールド**である。
 func buildSchtb(in *SchtbInput, Schdl *SCHDL) {
 	// 季節設定
@@ -386,7 +386,6 @@ func buildSchtb(in *SchtbInput, Schdl *SCHDL) {
 		Dw := DSCW{
 			name:  w.Name, // 切り替え設定名
 			N:     n,
-			Nmod:  0,
 			stime: make([]int, n),
 			etime: make([]int, n),
 			mode:  make([]ControlSWType, n),
@@ -404,14 +403,13 @@ func buildSchtb(in *SchtbInput, Schdl *SCHDL) {
 
 			// モード数を調べる(重複を除いた出現順)
 			var j int
-			for j = 0; j < Dw.Nmod; j++ {
+			for j = 0; j < len(Dw.dcode); j++ {
 				if Dw.dcode[j] == code {
 					break
 				}
 			}
-			if j == Dw.Nmod && Dw.Nmod < len(Dw.dcode) {
-				Dw.dcode[Dw.Nmod] = code
-				Dw.Nmod++
+			if j == len(Dw.dcode) {
+				Dw.dcode = append(Dw.dcode, code)
 			}
 		}
 		Schdl.Dscw = append(Schdl.Dscw, Dw)
@@ -523,12 +521,7 @@ func buildSchnm(in *SchnmInput, daywk []int, Schdl *SCHDL) {
 
 	for _, def := range in.Schedules {
 		// 年間スケジュールの初期化
-		S := SCH{
-			name: def.Name,
-		}
-		for d := range S.day {
-			S.day[d] = -1
-		}
+		S := newSCH(def.Name, -1)
 
 		for _, entry := range def.Entries {
 			is := -1
@@ -643,6 +636,19 @@ func buildSchnm(in *SchnmInput, daywk []int, Schdl *SCHDL) {
 
 /* ------------------------------------------------------------ */
 
+// newSCH は名前 name の年間スケジュールを作り、全通日(インデックス0を含む
+// 366 要素)の添字を d で埋める。
+func newSCH(name string, d int) SCH {
+	S := SCH{
+		name: name,
+		day:  make([]int, 366),
+	}
+	for i := range S.day {
+		S.day[i] = d
+	}
+	return S
+}
+
 /*  季節、曜日によるスケジュ－ル表の組み合わせ名へのスケジュ－ル名の追加  */
 
 // Schname は SCHTB で定義された1日スケジュール(Dsch / Dscw)を、
@@ -659,24 +665,14 @@ func buildSchnm(in *SchnmInput, daywk []int, Schdl *SCHDL) {
 func Schname(schdl *SCHDL) {
 	// 年間一定のスケジュールを追加
 	for i, sc := range schdl.Dsch {
-		sch := SCH{
-			name: sc.name,
-		}
-		for d := range sch.day {
-			sch.day[d] = i
-		}
+		sch := newSCH(sc.name, i)
 
 		schdl.Sch = append(schdl.Sch, sch)
 	}
 
 	// 年間一定のスケジュールを追加
 	for j, sw := range schdl.Dscw {
-		scw := SCH{
-			name: sw.name,
-		}
-		for d := range scw.day {
-			scw.day[d] = j
-		}
+		scw := newSCH(sw.name, j)
 
 		schdl.Scw = append(schdl.Scw, scw)
 	}

@@ -130,7 +130,7 @@ func OMflowcalc(OMvav *OMVAV, Wd *WDAT) float64 {
 		/********************************************************/
 		// 棟温度の計算（最小風量の場合）
 		Tcin = Wd.T
-		for i := 0; i < OMvav.Nrdpnl; i++ {
+		for i := range OMvav.Rdpnl {
 			Sd := OMvav.Rdpnl[i].sd[0]
 			Tcout := CollTout(Tcin, G0, Sd)
 
@@ -141,7 +141,7 @@ func OMflowcalc(OMvav *OMVAV, Wd *WDAT) float64 {
 
 		// 棟温度の計算（最大風量の場合）
 		Tcin = Wd.T
-		for i := 0; i < OMvav.Nrdpnl; i++ {
+		for i := range OMvav.Rdpnl {
 			Sd := OMvav.Rdpnl[i].sd[0]
 			Tcout := CollTout(Tcin, G2, Sd)
 
@@ -160,7 +160,7 @@ func OMflowcalc(OMvav *OMVAV, Wd *WDAT) float64 {
 			for loop := 0; loop < LoopMax; loop++ {
 				Tcin := Wd.T
 				G := G0 + float64(loop)*dGp*(G2-G0)
-				for i := 0; i < OMvav.Nrdpnl; i++ {
+				for i := range OMvav.Rdpnl {
 					Sd := OMvav.Rdpnl[i].sd[0]
 					Tcout := CollTout(Tcin, G, Sd)
 
@@ -187,7 +187,7 @@ func OMflowcalc(OMvav *OMVAV, Wd *WDAT) float64 {
 
 func OMvavControl(OMvav *OMVAV, Compnt []*COMPNT) {
 	colname := strings.Split(OMvav.Cmp.Omparm, "-")
-	OMvav.Nrdpnl = len(colname)
+	OMvav.Rdpnl = make([]*RDPNL, len(colname))
 
 	for j, name := range colname {
 		for i := 0; i < len(Compnt); i++ {

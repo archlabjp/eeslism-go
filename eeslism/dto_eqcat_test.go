@@ -398,8 +398,8 @@ func TestBuildEqcat_FromHandBuiltDTO(t *testing.T) {
 	if rf.rfc.cname != "R" || rf.rfc.Meff != 0.9 {
 		t.Errorf("Refaca[0].rfc = %+v", *rf.rfc)
 	}
-	if rf.Nmode != 2 || rf.mode[0] != COOLING_SW || rf.mode[1] != HEATING_SW {
-		t.Errorf("Refaca[0] Nmode=%d mode=%v", rf.Nmode, rf.mode)
+	if len(rf.mode) != 2 || rf.mode[0] != COOLING_SW || rf.mode[1] != HEATING_SW {
+		t.Errorf("Refaca[0] mode=%v", rf.mode)
 	}
 	if rf.cool == nil || rf.cool.Qo != 5000 || rf.cool.Wo != 1500 {
 		t.Errorf("Refaca[0].cool = %+v", rf.cool)

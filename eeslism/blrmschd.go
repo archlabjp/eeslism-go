@@ -32,7 +32,7 @@ func Windowschdlr(isw []ControlSWType, windows []*WINDOW, ds []*RMSRF) {
 
 		// 壁体の種類が窓の場合
 		if sd.ble == BLE_Window {
-			nsw := sd.Nfn
+			nsw := len(sd.fnmrk)
 
 			// デフォルトの窓
 			j := 0
@@ -41,7 +41,7 @@ func Windowschdlr(isw []ControlSWType, windows []*WINDOW, ds []*RMSRF) {
 			// スケジュールによる窓の変更
 			if nsw > 1 {
 				var err error
-				j, err = iswmode(rune(isw[sd.fnsw]), nsw, sd.fnmrk[:])
+				j, err = iswmode(rune(isw[sd.fnsw]), sd.fnmrk)
 				if err != nil {
 					panic(fmt.Sprintf("スケジュールによる窓選択先のIDが不正: rm=%d, n=%d, name=%s", sd.rm, sd.n, sd.Name))
 				}

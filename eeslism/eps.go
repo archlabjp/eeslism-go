@@ -76,12 +76,12 @@ type CATNM struct /* 要素カタログ名データ */
 
 type TMDT struct /* 年、月、日、曜日、時刻データ */
 {
-	CYear  string     // 年(文字列)
-	CMon   string     // 月(文字列)
-	CDay   string     // 日(文字列)
-	CWkday string     // 曜日(文字列)
-	CTime  string     // 時刻(文字列)
-	Dat    [5]*string /* 年、月、日、曜日、時刻のポインター */
+	CYear  string    // 年(文字列)
+	CMon   string    // 月(文字列)
+	CDay   string    // 日(文字列)
+	CWkday string    // 曜日(文字列)
+	CTime  string    // 時刻(文字列)
+	Dat    []*string /* 年、月、日、曜日、時刻のポインター(添字は Estl.Timeid の文字位置) */
 
 	Year int // 年(数値)
 	Mon  int // 月(数値)

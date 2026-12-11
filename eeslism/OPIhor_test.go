@@ -18,7 +18,7 @@ func TestOPIhor(t *testing.T) {
 		faig:    0.5,
 		refg:    0.2,
 		sum:     0.1,
-		faiwall: [500]float64{0: 0.1}, // ダミー値
+		faiwall: append([]float64{0.1}, make([]float64, 499)...), // ダミー値
 		P:       []XYZ{{X: 0, Y: 0, Z: 0}, {X: 1, Y: 0, Z: 0}, {X: 1, Y: 1, Z: 0}, {X: 0, Y: 1, Z: 0}},
 		e:       XYZ{X: 0, Y: 0, Z: 1}, // 上向きの法線ベクトル
 	}
@@ -43,7 +43,7 @@ func TestOPIhor(t *testing.T) {
 		faig:    0.5,
 		refg:    0.2,
 		sum:     0.1,
-		faiwall: [500]float64{0: 0.1}, // ダミー値
+		faiwall: append([]float64{0.1}, make([]float64, 499)...), // ダミー値
 		P:       []XYZ{{X: 0, Y: 0, Z: 0}, {X: 1, Y: 0, Z: 0}, {X: 1, Y: 1, Z: 0}, {X: 0, Y: 1, Z: 0}},
 		e:       XYZ{X: 0, Y: 0, Z: 1}, // 上向きの法線ベクトル
 	}

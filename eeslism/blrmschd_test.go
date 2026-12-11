@@ -15,15 +15,14 @@ func TestWindowschdlr(t *testing.T) {
 	ds := []*RMSRF{
 		{
 			rmsrfInput: rmsrfInput{
-				ble:    BLE_Window,
-				Nfn:    2,
-				fnmrk:  [10]rune{'A', 'B'},
+				ble:   BLE_Window,
+				fnmrk: []rune{'A', 'B'},
 			},
 			rmsrfLinks: rmsrfLinks{
-				fnsw:   0,
-				fnd:    [10]int{0, 1},
-				Ctlif:  &CTLIF{},
-				ifwin:  &WINDOW{Rwall: 0.3},
+				fnsw:  0,
+				fnd:   []int{0, 1},
+				Ctlif: &CTLIF{},
+				ifwin: &WINDOW{Rwall: 0.3},
 			},
 		},
 	}

@@ -112,6 +112,7 @@ func MONTE_CARLO(
 		/*-----------初期化---------------*/
 		for i = 0; i < mlpn; i++ {
 			mlp[i] = new(P_MENN)
+			mlp[i].shad = newPMENNShad()
 			mlp[i].e.X = 0.0
 			mlp[i].e.Y = 0.0
 			mlp[i].e.Z = 0.0

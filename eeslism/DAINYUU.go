@@ -63,6 +63,10 @@ func DAINYUU_MP(op []*P_MENN) []*P_MENN {
 		_mp := new(P_MENN)
 		_mp.P = make([]XYZ, len(_op.P))
 		*_mp = *_op
+		// 構造体の代入ではスライスの中身は共有されるため、旧来の固定長配列と
+		// 同じく値として複製する(mp の shad は GR_MONTE_CARLO が書き換える)
+		_mp.shad = append([]float64(nil), _op.shad...)
+		_mp.faiwall = append([]float64(nil), _op.faiwall...)
 		_mp.wd = 0
 		_mp.sbflg = 0
 		_mp.wlflg = 0
@@ -72,6 +76,7 @@ func DAINYUU_MP(op []*P_MENN) []*P_MENN {
 		for j := 0; j < _op.wd; j++ {
 			// opw -> mp
 			_mpw := new(P_MENN)
+			_mpw.shad = newPMENNShad()
 			_mpw.wd = 0
 			_mpw.sbflg = 0 // 0=その他
 			_mpw.wlflg = 1 // 1=窓

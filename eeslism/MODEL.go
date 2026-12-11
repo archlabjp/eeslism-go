@@ -209,27 +209,27 @@ type WD_MENN struct {
 
 //OP（受照面）,LP（被受照面）,MP(OP+OPW)
 type P_MENN struct {
-	opname              string       //面の名前
-	rgb                 [3]float64   //色
-	wd                  int          //窓の数
-	exs                 int          //方位番号(Exsf.Exsのインデックス)
-	grpx                float64      //前面地面の代表点までの距離 初期値=1-
-	faia                float64      //天空に対する形態係数
-	faig                float64      //地面に対する形態係数
-	faiwall             [500]float64 //外部障害物に対する形態係数
-	grpfaia             float64      //前面地面代表点から見た天空の形態係数
-	sum                 float64      //壁面の影面積
-	ref                 float64      // 反射率 [-]
-	refg                float64      // 前面地面の反射率 [-]
-	wa                  float64      //面の方位角
-	wb                  float64      //面の傾斜角
-	Ihor, Idre, Idf, Iw float64      //日射量
-	Reff                float64      //大気放射量
-	rn                  float64      //夜間放射量
-	Te                  float64      //面の表面温度
-	Teg                 float64      //前面地面の表面温度
-	shad                [366]float64 //面の日射遮蔽率
-	Eo                  float64      //放射率 [-]
+	opname              string     //面の名前
+	rgb                 [3]float64 //色
+	wd                  int        //窓の数
+	exs                 int        //方位番号(Exsf.Exsのインデックス)
+	grpx                float64    //前面地面の代表点までの距離 初期値=1-
+	faia                float64    //天空に対する形態係数
+	faig                float64    //地面に対する形態係数
+	faiwall             []float64  //外部障害物に対する形態係数 (MP面のみ使用。長さ MP数+LP数 で Entry が確保)
+	grpfaia             float64    //前面地面代表点から見た天空の形態係数
+	sum                 float64    //壁面の影面積
+	ref                 float64    // 反射率 [-]
+	refg                float64    // 前面地面の反射率 [-]
+	wa                  float64    //面の方位角
+	wb                  float64    //面の傾斜角
+	Ihor, Idre, Idf, Iw float64    //日射量
+	Reff                float64    //大気放射量
+	rn                  float64    //夜間放射量
+	Te                  float64    //面の表面温度
+	Teg                 float64    //前面地面の表面温度
+	shad                []float64  //面の日射遮蔽率 (長さ366、添字は通日。0は未使用)
+	Eo                  float64    //放射率 [-]
 	opw                 []WD_MENN
 	P                   []XYZ //頂点座標(頂点数=何角形か は len(P))
 	e                   XYZ   //法線ベクトル

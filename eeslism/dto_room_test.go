@@ -391,8 +391,8 @@ func TestBuildRoom_ResolvesCrossSectionReferences(t *testing.T) {
 
 	// --- 窓名 → *WINDOW ポインタ ---
 	win := liv.rsrf[1]
-	if win.Nfn != 2 {
-		t.Errorf("窓の数 Nfn = %d, want 2", win.Nfn)
+	if len(win.fnmrk) != 2 || len(win.fnd) != 2 {
+		t.Errorf("窓の数 len(fnmrk)=%d len(fnd)=%d, want 2", len(win.fnmrk), len(win.fnd))
 	}
 	if win.fnd[0] != 0 || win.fnd[1] != 1 {
 		t.Errorf("fnd = %v, want [0 1]", win.fnd[:2])

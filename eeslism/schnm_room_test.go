@@ -10,6 +10,7 @@ func TestSCHNM(t *testing.T) {
 	t.Run("SCH creation - Value schedule", func(t *testing.T) {
 		sch := &SCH{
 			name: "TempSchedule",
+			day:  make([]int, 366),
 		}
 		
 		// 年間365日のスケジュール設定（インデックス0は使用しない）
@@ -49,6 +50,7 @@ func TestSCHNM(t *testing.T) {
 	t.Run("SCH creation - Switch schedule", func(t *testing.T) {
 		sch := &SCH{
 			name: "HVACSwitch",
+			day:  make([]int, 366),
 		}
 		
 		// 年間のON/OFF切替スケジュール

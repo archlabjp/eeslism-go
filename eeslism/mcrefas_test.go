@@ -87,7 +87,7 @@ func TestRefaint(t *testing.T) {
 
 		// Verify chiller configuration
 		if refa.Cat != nil {
-			t.Logf("Chiller initialized - Modes: %d", refa.Cat.Nmode)
+			t.Logf("Chiller initialized - Modes: %d", len(refa.Cat.mode))
 		}
 
 		t.Log("Chiller initialization completed successfully")
@@ -548,8 +548,7 @@ func createBasicREFAForRefasTest() *REFA {
 		Cat: &REFACA{
 			name:  "TestREFACA",
 			awtyp: 'a', // Air-source
-			mode:  [2]ControlSWType{COOLING_SW, HEATING_SW},
-			Nmode: 2,
+			mode:  []ControlSWType{COOLING_SW, HEATING_SW},
 		},
 		Cmp: &COMPNT{
 			Name:    "TestREFAComponent",
@@ -576,8 +575,7 @@ func createWaterSourceHeatPump() *REFA {
 
 func createChillerREFA() *REFA {
 	refa := createBasicREFAForRefasTest()
-	refa.Cat.mode = [2]ControlSWType{COOLING_SW, OFF_SW} // Cooling only
-	refa.Cat.Nmode = 1
+	refa.Cat.mode = []ControlSWType{COOLING_SW} // Cooling only
 	return refa
 }
 
@@ -592,15 +590,13 @@ func createCoefficientTestREFA() *REFA {
 
 func createCoolingModeREFA() *REFA {
 	refa := createBasicREFAForRefasTest()
-	refa.Cat.mode = [2]ControlSWType{COOLING_SW, OFF_SW}
-	refa.Cat.Nmode = 1
+	refa.Cat.mode = []ControlSWType{COOLING_SW}
 	return refa
 }
 
 func createHeatingModeREFA() *REFA {
 	refa := createBasicREFAForRefasTest()
-	refa.Cat.mode = [2]ControlSWType{HEATING_SW, OFF_SW}
-	refa.Cat.Nmode = 1
+	refa.Cat.mode = []ControlSWType{HEATING_SW}
 	return refa
 }
 
@@ -622,14 +618,14 @@ func createEnergyTestREFA() *REFA {
 
 func createCoolingEnergyREFA() *REFA {
 	refa := createEnergyTestREFA()
-	refa.Cat.mode = [2]ControlSWType{COOLING_SW, OFF_SW}
+	refa.Cat.mode = []ControlSWType{COOLING_SW, OFF_SW}
 	refa.Q = -50000.0 // Negative for cooling
 	return refa
 }
 
 func createHeatingEnergyREFA() *REFA {
 	refa := createEnergyTestREFA()
-	refa.Cat.mode = [2]ControlSWType{HEATING_SW, OFF_SW}
+	refa.Cat.mode = []ControlSWType{HEATING_SW, OFF_SW}
 	refa.Q = 45000.0 // Positive for heating
 	refa.E = 12000.0 // Lower electrical input for heating
 	return refa

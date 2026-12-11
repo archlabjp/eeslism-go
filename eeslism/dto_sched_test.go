@@ -237,14 +237,11 @@ func TestParseSchtb_EmptyDefinition(t *testing.T) {
 
 	var schdl SCHDL
 	buildSchtb(in, &schdl)
-	if schdl.Dscw[0].N != 0 || schdl.Dscw[0].Nmod != 0 {
-		t.Errorf("空の DSCW: N=%d Nmod=%d, want 0 0", schdl.Dscw[0].N, schdl.Dscw[0].Nmod)
+	if schdl.Dscw[0].N != 0 || len(schdl.Dscw[0].dcode) != 0 {
+		t.Errorf("空の DSCW: N=%d len(dcode)=%d, want 0 0", schdl.Dscw[0].N, len(schdl.Dscw[0].dcode))
 	}
 	// 該当時間帯が無いので常に 'x'(未設定)
-	scw := SCH{}
-	for d := range scw.day {
-		scw.day[d] = 0
-	}
+	scw := newSCH("", 0)
 	if m := scwmode(1, 1200, &scw, schdl.Dscw); m != 'x' {
 		t.Errorf("scwmode = %q, want 'x'", m)
 	}
@@ -360,7 +357,7 @@ func TestBuildSchtb_FromHandBuiltDTO(t *testing.T) {
 	}
 }
 
-// DSCW.Nmod / dcode は「重複を除いた出現順」(C版 eschdata.c と同じ)。
+// DSCW.dcode(C版の Nmod は len(dcode))は「重複を除いた出現順」(C版 eschdata.c と同じ)。
 //
 // 内部モデル・C版のどちらでも一度も読まれないデッドフィールドだが、
 // 旧 Go 実装は集計ループが時間帯ループの外にあり常に Nmod=1 だった。
@@ -383,8 +380,8 @@ func TestBuildSchtb_NmodCountsDistinctCodes(t *testing.T) {
 		if dw.name != tt.name {
 			t.Fatalf("Dscw[%d].name = %q, want %q", tt.idx, dw.name, tt.name)
 		}
-		if dw.Nmod != tt.nmod {
-			t.Errorf("%s: Nmod = %d, want %d", tt.name, dw.Nmod, tt.nmod)
+		if len(dw.dcode) != tt.nmod {
+			t.Errorf("%s: len(dcode) = %d, want %d", tt.name, len(dw.dcode), tt.nmod)
 		}
 		for i, c := range tt.codes {
 			if dw.dcode[i] != c {

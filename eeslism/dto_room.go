@@ -287,7 +287,7 @@ type RoomSurfaceDef struct {
 	// Windows は窓の参照。`-W` の後ろに書いた窓名が記述順に入る
 	// (窓変更設定 `sw=` で切り替える候補を複数書ける。最大10個)。
 	//
-	// 内部フィールド: RMSRF.window / RMSRF.fnd / RMSRF.Nfn / RMSRF.fnmrk
+	// 内部フィールド: RMSRF.window / RMSRF.fnd / RMSRF.fnmrk(窓種類数は len(fnmrk))
 	Windows []RoomWindowRef `json:"windows,omitempty"`
 
 	// Curtain は `if (<条件式>) <窓名>` 動的に開閉するカーテン(窓)の指定。

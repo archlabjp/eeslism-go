@@ -112,12 +112,11 @@ type rmsrfInput struct {
 	ffix_flg rune            // 表面への短波長放射基本吸収比率が定義されている場合'*' 未定義の場合'!'
 	PCMflg   bool            // PCMの有無の判定フラグ　毎時係数行列を計算するかどうかを決める
 	pcmpri   bool            // PCMの状態値出力フラグ
-	fnmrk    [10]rune        // 窓変更設定用窓コ－ド
+	fnmrk    []rune          // 窓変更設定用窓コ－ド(窓種類ごと。len が窓種類数)
 
 	DynamicCode string // 動的窓(動的カーテン) ex) "A > B" のような評価式
 
 	nxrmname string //隣室名
-	Nfn      int    // 窓種類数
 
 	A    float64 // 面積 [m2]
 	Eo   float64 // 外表面輻射率 [-]
@@ -175,8 +174,8 @@ type rmsrfLinks struct {
 	wd   int // 壁体定義番号
 	rmw  int // 重量壁体番号
 	//		drd [4]int
-	fnd  [10]int // 窓定義番号
-	fnsw int     // 窓変更設定番号
+	fnd  []int // 窓定義番号(窓種類ごと。len が窓種類数)
+	fnsw int   // 窓変更設定番号
 
 	sb int // 日除け定義番号
 }

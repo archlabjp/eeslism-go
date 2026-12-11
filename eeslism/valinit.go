@@ -609,9 +609,7 @@ TMDTinit (Time Data Initialization)
 シミュレーション結果の出力の品質を向上させるための重要な役割を果たします。
 */
 func TMDTinit(t *TMDT) {
-	for i := 0; i < 5; i++ {
-		t.Dat[i] = nil
-	}
+	t.Dat = nil
 
 	t.CYear = ""
 	t.CMon = ""

@@ -679,8 +679,9 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 
 			// 窓
 			for _, wr := range sd.Windows {
-				nf := Sd.Nfn
-				Sd.Nfn++
+				nf := len(Sd.fnmrk)
+				Sd.fnmrk = append(Sd.fnmrk, ' ')
+				Sd.fnd = append(Sd.fnd, 0)
 
 				if wr.Mark != "" {
 					Sd.fnmrk[nf] = rune(wr.Mark[0])
@@ -1698,7 +1699,7 @@ func Rmsrfcount(tokens *EeTokens) int {
 // 埋め込み型ごとのリテラルで与える。C版がゼロ/NULL/' '(bool の偽)で
 // 明示的に初期化しているのは次のフィールドで、Go ではゼロ値がそのまま該当する。
 //
-//	rmsrfInput: Name, DynamicCode, Npcm, Nfn, pcmpri, Eo, as, tgtn, Bn, Ei,
+//	rmsrfInput: Name, DynamicCode, Npcm, pcmpri, Eo, as, tgtn, Bn, Ei,
 //	            PVwallFlg, Ndiv, RStrans, wlpri, shdpri
 //	rmsrfSchd:  alicsch, alirsch, fsol
 //	rmsrfLinks: Ctlif, ifwin, room, nextroom, nxsd, mw, rpnl, fnsw,
@@ -1710,7 +1711,7 @@ func Rmsrfcount(tokens *EeTokens) int {
 //	rmsrfSum:   (C版では初期化しない。Roomday の dyint/monint で初期化される)
 //
 // C版で 0.0 を入れた後に上書きしている A(-999)・c(-1) は最終値で書く。
-// fnmrk は C版では空文字列(strcpy "")だが、Go版は従来どおり ' ' で埋める。
+// fnmrk / fnd は窓種類を読むたびに伸ばす(fnmrk の未指定分は従来どおり ' ')。
 //
 // rmsrfState の ColCoeff・ali などは係数行列の再作成時(mrk が true)にだけ
 // 更新されるため、ここで与えた初期値が意味を持つ。初期化は構築時の一度だけで、
@@ -1722,7 +1723,6 @@ func Rmsrfinit() *RMSRF {
 		mwtype:   RMSRFMwType_I,
 		mwside:   RMSRFMwSideType_i,
 		ffix_flg: '!',
-		fnmrk:    [10]rune{' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' '},
 		A:        FNAN,
 		c:        -1.0,
 		Rwall:    FNAN,

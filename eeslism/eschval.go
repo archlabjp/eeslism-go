@@ -68,7 +68,8 @@ func scwmode(nday, ttmm int, Scw *SCH, Dscw []DSCW) ControlSWType {
 
 /*  スケジュ－ルモ－ドから設定番号の検索   */
 
-func iswmode(c rune, N int, mode []rune) (int, error) {
+func iswmode(c rune, mode []rune) (int, error) {
+	N := len(mode)
 	if N == 1 {
 		return 0, nil
 	} else {

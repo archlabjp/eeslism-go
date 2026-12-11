@@ -127,6 +127,10 @@ type SIMCONTL struct {
 	CffKWh   float64 // J→kWh変換係数(旧グローバル変数CffKWh)
 	Debug    bool    // デバッグモード(旧グローバル変数Debug)
 
+	// Daytm は計算中の日時。開始日は GDAT の RUN 行(Gdata)で決まり、
+	// 時間ステップループ(Entry)が進める。C 版 e79.c の main() のローカル変数 Daytm。
+	Daytm DAYTM
+
 	// Runtime は実行中に変化する状態(C 版の関数内 static 変数・旧パッケージ変数)。
 	// パース・初期化後に不変な上記の設定とは区別する。NewSIMCONTL が newSimRuntime() で初期化する。
 	Runtime simRuntimeT

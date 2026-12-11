@@ -466,6 +466,74 @@ func (t *EeTokens) GetInt() int {
 }
 
 /*
+Model は Eeinput が入力データから構築する建物・設備モデルの実体をまとめたもの。
+
+C 版では e79.c の main() のローカル変数群(Exsf, Rmvls, Eqsys, Compnt, Mpath, Contl,
+Schdl, Wd, BDP, obs ...)がモデルの実体を担い、Eeinput(eeinput_s.c)へ約30個の
+ポインタ引数で渡して埋めさせている。Go 版はこれを1つの構造体に束ねる(Go 独自の型で、
+C 版に対応する構造体は無い)。
+
+SIMCONTL(Simc)との切り分け:
+  - Model : 建物・設備・制御・スケジュール・日影幾何の「モデル」。
+  - Simc  : 計算期間・出力指定などの実行条件(GDAT = RunOptions 由来)と、
+    実行中に変化する状態(Simc.Runtime, Simc.Daytm)。
+
+例外として気象データ Wd は実行中に毎時刻書き換わる状態だが、モデルの要素
+(制御条件・経路・機器)が &Wd.T のように Wd のフィールドのアドレスを保持して
+結線されているため、それらと同じ寿命を持つ Model に置く。
+
+Model はフィールドのアドレス(&M.Exsf, &M.Wd)がモデル内部から参照されるので、
+必ずポインタ(*Model)で扱い、値としてコピーしてはならない。
+*/
+type Model struct {
+	// --- 建物 ---
+	Exsf  EXSFS  // 外表面(EXSRF)
+	Rmvls *RMVLS // 室・壁体・窓・日よけ・PCM(WALL/WINDOW/SUNBRK/PCM/ROOM/VENT/RESI/APPL)
+	Schdl *SCHDL // スケジュール(SCHTB/SCHNM と各セクションの設定値スケジュール)
+
+	// --- 設備 ---
+	Eqcat  *EQCAT    // 機器カタログ(EQPCAT)
+	Eqsys  *EQSYS    // 機器インスタンスの種類別リスト(SYSCMP)
+	Compnt []*COMPNT // システム要素(SYSCMP)
+	Elout  []*ELOUT  // システム要素の出口(Elmalloc)
+	Elin   []*ELIN   // システム要素の入口(Elmalloc)
+	Mpath  []*MPATH  // システム経路(SYSPTH)
+	Plist  []*PLIST  // 末端経路(SYSPTH)
+	Pelm   []*PELM   // 経路要素(SYSPTH)
+
+	// --- 制御 ---
+	Contl []*CONTL // 制御(CONTL)
+	Ctlif []*CTLIF // 制御条件
+	Ctlst []*CTLST // 制御対象
+
+	// --- 気象(境界条件) ---
+	Wd WDAT // 気象データ。モデルの要素が &Wd.T 等を参照する(上記コメント参照)
+
+	// --- 日影・幾何(higuchi) ---
+	BDP    []*BBDP   // 対象建物(COORDNT)
+	Obs    []*OBS    // 障害物(OBS)
+	Tree   []*TREE   // 樹木(TREE)
+	Poly   []*POLYGN // 多角形障害物(POLYGON)
+	Shadtb []*SHADTB // LP 面の日射遮蔽率スケジュール(SHDSCHTB)
+	Monten int       // モンテカルロ法の際の射出数(DIVID)
+	DE     float64   // 壁面の分割による微小四角形の辺の長さ [mm](DIVID)
+	Gpn    int       // 地面の代表点の数(入力では変えられない。C版と同じ既定値)
+}
+
+// newModel は Model を C 版 e79.c の main() の初期値で確保する。
+func newModel() *Model {
+	return &Model{
+		Rmvls:  NewRMVLS(),
+		Schdl:  new(SCHDL),
+		Eqcat:  NewEQCAT(),
+		Eqsys:  NewEQSYS(),
+		Monten: 1000,
+		DE:     100.0,
+		Gpn:    50,
+	}
+}
+
+/*
 Eeinput (Energy Simulation Input Data Processing)
 
 この関数は、建物のエネルギーシミュレーションに必要な全ての入力データを読み込み、
@@ -512,96 +580,19 @@ Eeinput (Energy Simulation Input Data Processing)
 この関数は、建物のエネルギーシミュレーションのデータ準備とモデル構築の全体を統括し、
 シミュレーションの正確性、効率性、および再現性を確保するための重要な役割を果たします。
 */
-func Eeinput(Ipath string, efl_path string, bdata, week, schtba, schnma string, Simc *SIMCONTL,
-	Exsf *EXSFS, Rmvls *RMVLS, Eqcat *EQCAT, Eqsys *EQSYS,
-	Compnt *[]*COMPNT,
-	Elout *[]*ELOUT,
-	Elin *[]*ELIN,
-	Mpath *[]*MPATH,
-	Plist *[]*PLIST,
-	Pelm *[]*PELM,
-	Contl *[]*CONTL,
-	Ctlif *[]*CTLIF,
-	Ctlst *[]*CTLST,
-	Wd *WDAT, Daytm *DAYTM, key int,
-	bp *[]*BBDP,
-	obs *[]*OBS,
-	tree *[]*TREE,
-	shadtb *[]*SHADTB,
-	poly *[]*POLYGN, monten *int, gpn *int, DE *float64) (*SCHDL, []*FLOUT) {
+func Eeinput(Ipath string, efl_path string, bdata, week, schtba, schnma string, Simc *SIMCONTL, key int) (*Model, []*FLOUT) {
 
 	if Simc == nil {
 		panic("Simc is nil")
 	}
-	if Exsf == nil {
-		panic("Exsf is nil")
-	}
-	if Rmvls == nil {
-		panic("Rmvls is nil")
-	}
-	if Eqcat == nil {
-		panic("Eqcat is nil")
-	}
-	if Eqsys == nil {
-		panic("Eqsys is nil")
-	}
-	if Compnt == nil {
-		panic("Compnt is nil")
-	}
-	if Elout == nil {
-		panic("Elout is nil")
-	}
-	if Elin == nil {
-		panic("Elin is nil")
-	}
-	if Mpath == nil {
-		panic("Mpath is nil")
-	}
-	if Plist == nil {
-		panic("Plist is nil")
-	}
-	if Pelm == nil {
-		panic("Pelm is nil")
-	}
-	if Contl == nil {
-		panic("Contl is nil")
-	}
-	if Ctlif == nil {
-		panic("Ctlif is nil")
-	}
-	if Ctlst == nil {
-		panic("Ctlst is nil")
-	}
-	if Wd == nil {
-		panic("Wd is nil")
-	}
-	if Daytm == nil {
-		panic("Daytm is nil")
-	}
-	if bp == nil {
-		panic("bp is nil")
-	}
-	if obs == nil {
-		panic("obs is nil")
-	}
-	if tree == nil {
-		panic("tree is nil")
-	}
-	if shadtb == nil {
-		panic("shadtb is nil")
-	}
-	if poly == nil {
-		panic("poly is nil")
-	}
-	if monten == nil {
-		panic("monten is nil")
-	}
-	if gpn == nil {
-		panic("gpn is nil")
-	}
-	if DE == nil {
-		panic("DE is nil")
-	}
+
+	M := newModel()
+	Exsf := &M.Exsf
+	Rmvls := M.Rmvls
+	Eqcat := M.Eqcat
+	Eqsys := M.Eqsys
+	Schdl := M.Schdl
+	Wd := &M.Wd
 
 	var Twallinit float64
 	var j int
@@ -656,7 +647,6 @@ func Eeinput(Ipath string, efl_path string, bdata, week, schtba, schnma string, 
 	// -------------------------------------------------------
 	// スケジュ－ル表の読み取り
 	// -------------------------------------------------------
-	var Schdl *SCHDL = new(SCHDL)
 	Schtable(schtba, Schdl)
 	Schname(Schdl)
 
@@ -692,7 +682,7 @@ func Eeinput(Ipath string, efl_path string, bdata, week, schtba, schnma string, 
 			Wd.RNtype = 'C'
 			Wd.Intgtsupw = 'N'
 			Simc.Perio = false // 周期定常計算フラグを false に初期化
-			g := Gdata(Simc, section, Daytm, Wd)
+			g := Gdata(Simc, section, &Simc.Daytm, Wd)
 			daystartx, daystart, dayend = g.Dayxs, g.Days, g.Daye
 			Twallinit = g.Tini
 			wdpri, pmvpri = g.Wdpri, g.Pmvpri // g.Revpri (*rev) は C版同様どこからも参照されない
@@ -790,12 +780,12 @@ func Eeinput(Ipath string, efl_path string, bdata, week, schtba, schnma string, 
 		case "SYSCMP": // 接続用のノードを設定している
 			/*****Flwindata(Flwin, Nflwin,  Wd);********/
 			section := tokens.GetSection()
-			Compodata(section, Rmvls, Eqcat, Compnt, Eqsys, Simc.Ferr)
-			Elmalloc(*Compnt, Eqcat, Eqsys, Elout, Elin, Simc.Ferr)
+			Compodata(section, Rmvls, Eqcat, &M.Compnt, Eqsys, Simc.Ferr)
+			Elmalloc(M.Compnt, Eqcat, Eqsys, &M.Elout, &M.Elin, Simc.Ferr)
 
 		case "SYSPTH": // 接続パスの設定をしている
 			section := tokens.GetSection()
-			Pathdata(section, Simc, Wd, *Compnt, Schdl, Mpath, Plist, Pelm, Eqsys, Elout, Elin)
+			Pathdata(section, Simc, Wd, M.Compnt, Schdl, &M.Mpath, &M.Plist, &M.Pelm, Eqsys, &M.Elout, &M.Elin)
 			Roomelm(Rmvls.Room, Rmvls.Rdpnl)
 
 			// 変数の割り当て
@@ -808,48 +798,48 @@ func Eeinput(Ipath string, efl_path string, bdata, week, schtba, schnma string, 
 
 		case "CONTL":
 			section := tokens.GetSection()
-			Contrldata(section, Contl, Ctlif, Ctlst, Simc, *Compnt, *Mpath, Wd, Exsf, Schdl)
+			Contrldata(section, &M.Contl, &M.Ctlif, &M.Ctlst, Simc, M.Compnt, M.Mpath, Wd, Exsf, Schdl)
 
 		/*--------------higuchi add-------------------start*/
 
 		// 20170503 higuchi add
 		case "DIVID":
 			section := tokens.GetSection()
-			dividdata(section, monten, DE)
+			dividdata(section, &M.Monten, &M.DE)
 
 		/*--対象建物データ読み込み--*/
 		case "COORDNT":
 			// メモリの確保
-			*bp = make([]*BBDP, 0)
+			M.BDP = make([]*BBDP, 0)
 
 			for {
 				section := tokens.GetSection()
 				if section.PeekToken() == "*" {
 					break
 				}
-				bdpdata(section, bp, Exsf)
+				bdpdata(section, &M.BDP, Exsf)
 				tokens.SkipToEndOfLine()
 			}
 
 		/*--障害物データ読み込み--*/
 		case "OBS":
 			section := tokens.GetSection()
-			obsdata(section, obs)
+			obsdata(section, &M.Obs)
 
 		/*--樹木データ読み込み--*/
 		case "TREE":
 			section := tokens.GetSection()
-			treedata(section, tree)
+			treedata(section, &M.Tree)
 
 		/*--多角形障害物直接入力分の読み込み--*/
 		case "POLYGON":
 			section := tokens.GetSection()
-			polydata(section, poly)
+			polydata(section, &M.Poly)
 
 		/*--落葉スケジュール読み込み--*/
 		case "SHDSCHTB":
 			section := tokens.GetSection()
-			buildShdschtb(parseShdschtb(section), shadtb)
+			buildShdschtb(parseShdschtb(section), &M.Shadtb)
 
 		/*----------higuchi add-----------------end-*/
 
@@ -860,9 +850,9 @@ func Eeinput(Ipath string, efl_path string, bdata, week, schtba, schnma string, 
 	}
 
 	/*--------------higuchi 070918-------------------start-*/
-	if len(*bp) != 0 {
-		fmt.Printf("deviding of wall mm: %f\n", *DE)
-		fmt.Printf("number of point in montekalro: %d\n", *monten)
+	if len(M.BDP) != 0 {
+		fmt.Printf("deviding of wall mm: %f\n", M.DE)
+		fmt.Printf("number of point in montekalro: %d\n", M.Monten)
 	}
 	/*----------------higuchi 7.11,061123------------------end*/
 
@@ -1012,22 +1002,22 @@ func Eeinput(Ipath string, efl_path string, bdata, week, schtba, schnma string, 
 
 	// DEBUG
 	fmt.Printf("読み取りデータ数\n")
-	fmt.Printf("SHDSCHTB: %d\n", len(*shadtb))    // 落葉スケジュール
-	fmt.Printf("TREE: %d\n", len(*tree))          // 樹木データ
-	fmt.Printf("OBS: %d\n", len(*obs))            // 障害物データ
-	fmt.Printf("POLYGON: %d\n", len(*poly))       // 多角形障害物直接入力分
-	fmt.Printf("COORDNT: %d\n", len(*bp))         // 対象建物データ
+	fmt.Printf("SHDSCHTB: %d\n", len(M.Shadtb))   // 落葉スケジュール
+	fmt.Printf("TREE: %d\n", len(M.Tree))         // 樹木データ
+	fmt.Printf("OBS: %d\n", len(M.Obs))           // 障害物データ
+	fmt.Printf("POLYGON: %d\n", len(M.Poly))      // 多角形障害物直接入力分
+	fmt.Printf("COORDNT: %d\n", len(M.BDP))       // 対象建物データ
 	fmt.Printf("WINDOW: %d\n", len(Rmvls.Window)) // 窓データ
 	fmt.Printf("WALL: %d\n", len(Rmvls.Wall))     // 壁データ
 
 	fmt.Printf("RESI: %d\n", len(Rmvls.Room))
-	fmt.Printf("SYSCMP: %d\n", len(*Compnt))
-	fmt.Printf("SYSPTH: %d\n", len(*Mpath))
+	fmt.Printf("SYSCMP: %d\n", len(M.Compnt))
+	fmt.Printf("SYSPTH: %d\n", len(M.Mpath))
 	fmt.Printf("ROOM: %d\n", len(Rmvls.Room))
 	fmt.Printf("EXSRF: %d\n", len(Exsf.Exs))
-	fmt.Printf("CONTL: %d\n", len(*Contl))
+	fmt.Printf("CONTL: %d\n", len(M.Contl))
 
-	return Schdl, Flout
+	return M, Flout
 }
 
 /*

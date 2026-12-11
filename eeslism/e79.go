@@ -58,30 +58,16 @@ func Entry(InFile string, efl_path string) error {
 
 	var s string
 
-	var Daytm DAYTM
 	var Simc *SIMCONTL
 	var Loc *LOCAT
-	var Wd, Wdd, Wdm WDAT
+	var Wdd, Wdm WDAT
 	var dminute int
-	var Rmvls *RMVLS
-	var Eqcat *EQCAT
-	var Eqsys *EQSYS
 	var i int
 
 	/* ============================ */
 
-	var Compnt []*COMPNT
-	var Elout []*ELOUT
-	var Elin []*ELIN
 	var Syseq SYSEQ
-	var Mpath []*MPATH
-	var Plist []*PLIST
-	var Pelm []*PELM
-	var Contl []*CONTL
-	var Ctlif []*CTLIF
-	var Ctlst []*CTLST
 	var key int
-	var Exsf EXSFS       // 外皮
 	var Soldy []float64  // 日集計データ
 	var Solmon []float64 // 月集計データ
 
@@ -92,9 +78,6 @@ func Entry(InFile string, efl_path string) error {
 
 	/*---------------higuchi add-------------------start*/
 
-	var monten int = 1000 // モンテカルロ法の際の射出数
-
-	var DE float64 = 100.0 // 壁面の分割による微小四角形の辺の長さ
 	var co float64 = 0.0   // 壁面への太陽光線の入射角
 
 	var wap []float64
@@ -103,18 +86,12 @@ func Entry(InFile string, efl_path string) error {
 	//var uop, ulp, ullp, ulmp *bekt
 
 	var gp [][]XYZ
-	var gpn int = 50 // 地面の代表点の数（C版と同じデフォルト値）
 
 	var fp1 *os.File // _shadow.gchi : MPの影面積の出力
 	var fp2 *os.File // _I.gchi : MPの日射量の出力
 	var fp3 *os.File // _lwr.gchi : MPの長波長放射量の出力
 	var fp4 *os.File // _ffactor.gchi : MPの形態係数の出力
 
-	var BDP []*BBDP
-	var obs []*OBS
-	var tree []*TREE     /*-樹木データ-*/
-	var poly []*POLYGN   /*--POLYGON--*/
-	var shadtb []*SHADTB /*-LP面の日射遮蔽率スケジュール-*/
 	var op []*P_MENN     // OP面(受光面)
 	var lp []*P_MENN     // LP面(被受光面)
 	var mp []*P_MENN     // MP面(OP+OPW)
@@ -126,11 +103,6 @@ func Entry(InFile string, efl_path string) error {
 	//var st *C.char
 	//	var Ipath string
 
-	BDP = nil
-	obs = nil
-	tree = nil
-	poly = nil
-	shadtb = nil
 	op = nil
 	lp = nil
 	mp = nil
@@ -139,23 +111,8 @@ func Entry(InFile string, efl_path string) error {
 
 	/*---------------higuchi add--------------------end*/
 
-	Contl = nil
-	Ctlif = nil
-	Ctlst = nil
-
-	Mpath = nil
-	Plist = nil
-	Pelm = nil
-	Elout = nil
-	Elin = nil
-	//Ferr = nil
-
-	Wd.EarthSurface = nil
-	Exsf.EarthSrfFlg = false
-	Exsf.Exs = nil
 	Soldy = nil
 
-	Rmvls = NewRMVLS()
 	Simc = NewSIMCONTL()
 
 	// 入力ファイル(気象データ・VCFILE)のディスクリプタを、正常終了・エラー返却・
@@ -166,9 +123,7 @@ func Entry(InFile string, efl_path string) error {
 	// 正常終了時は Eeflclose が閉じて os.Stderr に戻しているので何もしない。
 	defer Simc.closeLogFile()
 
-	Eqsys = NewEQSYS()
 	Loc = NewLOCAT()
-	Eqcat = NewEQCAT()
 
 	/* ------------------------------------------------------ */
 
@@ -196,23 +151,22 @@ func Entry(InFile string, efl_path string) error {
 	Simc.Loc = Loc
 
 	// 建築・設備システムデータ入力
-	Schdl, Flout := Eeinput(
-		EWKFile,
-		efl_path,
-		bdata, week, schtba, schnma,
-		Simc, &Exsf, Rmvls, Eqcat, Eqsys,
-		&Compnt,
-		&Elout,
-		&Elin,
-		&Mpath,
-		&Plist,
-		&Pelm,
-		&Contl,
-		&Ctlif,
-		&Ctlst,
-		&Wd,
-		&Daytm, key,
-		&BDP, &obs, &tree, &shadtb, &poly, &monten, &gpn, &DE)
+	M, Flout := Eeinput(EWKFile, efl_path, bdata, week, schtba, schnma, Simc, key)
+	Exsf := &M.Exsf
+	Rmvls := M.Rmvls
+	Schdl := M.Schdl
+	Eqcat := M.Eqcat
+	Eqsys := M.Eqsys
+	Compnt := M.Compnt
+	Elout := M.Elout
+	Elin := M.Elin
+	Mpath := M.Mpath
+	Pelm := M.Pelm
+	Contl := M.Contl
+	Wd := &M.Wd
+	BDP, obs, tree, poly, shadtb := M.BDP, M.Obs, M.Tree, M.Poly, M.Shadtb
+	monten, gpn, DE := M.Monten, M.Gpn, M.DE
+	Daytm := &Simc.Daytm
 
 	// 最大収束回数のセット
 	LOOP_MAX := Simc.MaxIterate
@@ -222,7 +176,7 @@ func Entry(InFile string, efl_path string) error {
 	for i := range Rmvls.Sd {
 		Sd := Rmvls.Sd[i]
 		if Sd.DynamicCode != "" {
-			ctifdecode(Sd.DynamicCode, Sd.Ctlif, Simc, Compnt, Mpath, &Wd, &Exsf, Schdl)
+			ctifdecode(Sd.DynamicCode, Sd.Ctlif, Simc, Compnt, Mpath, Wd, Exsf, Schdl)
 		}
 	}
 
@@ -450,10 +404,10 @@ func Entry(InFile string, efl_path string) error {
 	}
 
 	// ボイラ機器仕様の初期化
-	Eqcat.Boicaint(Simc, Compnt, &Wd, &Exsf, Schdl)
+	Eqcat.Boicaint(Simc, Compnt, Wd, Exsf, Schdl)
 
 	// システム使用機器の初期設定
-	Eqsys.Mecsinit(Simc, Compnt, Exsf.Exs, &Wd, Rmvls)
+	Eqsys.Mecsinit(Simc, Compnt, Exsf.Exs, Wd, Rmvls)
 
 	if Simc.Debug {
 		fmt.Println("<<main>> Mecsinit")
@@ -469,7 +423,7 @@ func Entry(InFile string, efl_path string) error {
 
 	*******************/
 
-	bdhpri(Simc.Ofname, Rmvls, &Exsf, Simc.Ferr)
+	bdhpri(Simc.Ofname, Rmvls, Exsf, Simc.Ferr)
 
 	// xprtwallinit (Rmvls.Nmwall, Rmvls.Mw);
 
@@ -557,8 +511,8 @@ func Entry(InFile string, efl_path string) error {
 			//if (day == 16 && Daytm.ttmm == 800)
 			//  fmt.Printf("xxxxxx\n")
 
-			Vcfinput(Simc, &Daytm)
-			Weatherdt(Simc, &Daytm, Loc, &Wd, Exsf.Exs, Exsf.EarthSrfFlg)
+			Vcfinput(Simc, Daytm)
+			Weatherdt(Simc, Daytm, Loc, Wd, Exsf.Exs, Exsf.EarthSrfFlg)
 
 			if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
 				fmt.Fprintf(Simc.Ferr, "\n\n\n---- date=%2d/%2d nday=%d day=%d time=%5.2f ----\n",
@@ -624,7 +578,7 @@ func Entry(InFile string, efl_path string) error {
 			}
 
 			// 傾斜面日射量の計算
-			Exsf.Exsfsol(&Wd)
+			Exsf.Exsfsol(Wd)
 
 			/*==transplantation to eeslism from KAGExSUN by higuchi 070918==start*/
 			if len(BDP) != 0 {
@@ -694,7 +648,7 @@ func Entry(InFile string, efl_path string) error {
 				}
 
 				// 20170426 higuchi add 引数追加 dayprn,monten
-				OPIhor(Simc, fp2, fp3, mp, lp, &Wd, ullp, ulmp, gp, day, monten)
+				OPIhor(Simc, fp2, fp3, mp, lp, Wd, ullp, ulmp, gp, day, monten)
 				for i := range Rmvls.Sd {
 					if Rmvls.Sd[i].Sname != "" {
 						for j := range mp {
@@ -729,7 +683,7 @@ func Entry(InFile string, efl_path string) error {
 			}
 
 			// 制御で使用する状態値を計算する（集熱器の相当外気温度）
-			CalcControlStatus(Eqsys, Rmvls, &Wd, &Exsf)
+			CalcControlStatus(Eqsys, Rmvls, Wd, Exsf)
 
 			// 制御情報の更新
 			Contlschdlr(Simc, Contl, Mpath, Compnt)
@@ -776,7 +730,7 @@ func Entry(InFile string, efl_path string) error {
 					fmt.Fprintln(Simc.Ferr, "<<main>> Pumpflow")
 				}
 
-				Pflow(Simc, Mpath, &Wd)
+				Pflow(Simc, Mpath, Wd)
 
 				if Simc.Debug {
 					fmt.Println("<<main>> Pflow")
@@ -820,7 +774,7 @@ func Entry(InFile string, efl_path string) error {
 				}
 
 				/*======higuchi update 070918==========*/
-				eeroomcf(Simc, &Wd, &Exsf, Rmvls, nday, mt)
+				eeroomcf(Simc, Wd, Exsf, Rmvls, nday, mt)
 				/*=====================================*/
 
 				if Simc.Debug {
@@ -891,17 +845,17 @@ func Entry(InFile string, efl_path string) error {
 
 					// 室温・湿度計算結果代入、室供給熱量計算
 					// およびパネル入口温度代入、パネル供給熱量計算
-					Roomene(Rmvls, Rmvls.Room, Rmvls.Rdpnl, &Exsf, &Wd)
+					Roomene(Rmvls, Rmvls.Room, Rmvls.Rdpnl, Exsf, Wd)
 
 					// 室負荷の計算
 					Roomload(Rmvls.Room, &LDreset)
 
 					// PCM家具の収束判定
-					PCMfunchk(Simc, Rmvls.Room, &Wd, &PCMfunreset)
+					PCMfunchk(Simc, Rmvls.Room, Wd, &PCMfunreset)
 
 					// 壁体内部温度の計算と収束計算のチェック
 					if Rmvls.Pcmiterate {
-						PCMwlchk(Simc, i, Rmvls, &Exsf, &Wd, &LDreset)
+						PCMwlchk(Simc, i, Rmvls, Exsf, Wd, &LDreset)
 					}
 
 					// 供給熱量、エネルギーの計算
@@ -911,7 +865,7 @@ func Entry(InFile string, efl_path string) error {
 					Refaene(Eqsys.Refa, &LDreset, Simc.Ferr)
 
 					// 空調負荷の計算
-					Hcldene(Eqsys.Hcload, &LDreset, &Wd)
+					Hcldene(Eqsys.Hcload, &LDreset, Wd)
 
 					// 供給熱量の計算
 					Hccdwreset(Eqsys.Hcc, &DWreset, Simc.Ferr)
@@ -952,7 +906,7 @@ func Entry(InFile string, efl_path string) error {
 			// ここまで: VAV 計算繰り返しループ
 
 			// 太陽電池内蔵壁体の発電量計算
-			CalcPowerOutput(Rmvls.Sd, &Wd, &Exsf)
+			CalcPowerOutput(Rmvls.Sd, Wd, Exsf)
 
 			if Simc.Helmkey {
 				Helmroom(Simc, Rmvls.Room, Rmvls.Qrm, &Rmvls.Qetotal, Wd.T, Wd.X)
@@ -964,7 +918,7 @@ func Entry(InFile string, efl_path string) error {
 			************************/
 
 			// 室の熱取得要素の計算
-			Qrmsim(Simc, Rmvls.Room, &Wd, Rmvls.Qrm)
+			Qrmsim(Simc, Rmvls.Room, Wd, Rmvls.Qrm)
 
 			for rm := range Rmvls.Room {
 				Rmvls.Room[rm].Qeqp = 0.0
@@ -1017,7 +971,7 @@ func Entry(InFile string, efl_path string) error {
 			//xprsolrd (Exsf.Nexs, Exsf.Exs);
 
 			// 代表日の毎時計算結果のファイル出力
-			Eeprinth(&Daytm, Simc, Flout, Rmvls, &Exsf, Mpath, Eqsys, &Wd)
+			Eeprinth(Daytm, Simc, Flout, Rmvls, Exsf, Mpath, Eqsys, Wd)
 
 			if Simc.Debug {
 				fmt.Printf("xxxmain 6\n")
@@ -1039,7 +993,7 @@ func Entry(InFile string, efl_path string) error {
 				}
 
 				// 気象データの日集計、月集計
-				Wdtsum(Daytm.Mon, Daytm.Day, day, Daytm.Ttmm, &Wd, Exsf.Exs, &Wdd, &Wdm, Soldy, Solmon, Simc)
+				Wdtsum(Daytm.Mon, Daytm.Day, day, Daytm.Ttmm, Wd, Exsf.Exs, &Wdd, &Wdm, Soldy, Solmon, Simc)
 			}
 			if Simc.Debug {
 				fmt.Printf("xxxmain 8\n")
@@ -1057,7 +1011,7 @@ func Entry(InFile string, efl_path string) error {
 		}
 
 		// 日集計の出力
-		Eeprintd(&Daytm, Simc, Flout, Rmvls, Exsf.Exs, Soldy, Eqsys, &Wdd)
+		Eeprintd(Daytm, Simc, Flout, Rmvls, Exsf.Exs, Soldy, Eqsys, &Wdd)
 		/*****fmt.Printf("xxxmain 9\n")*****/
 
 		//if (Daytm.Mon == 4 && Daytm.Day == 25)
@@ -1066,7 +1020,7 @@ func Entry(InFile string, efl_path string) error {
 		// 月集計の出力
 		if IsEndDay(Daytm.Mon, Daytm.Day, Daytm.DayOfYear, Simc.Dayend) && Daytm.Ddpri != 0 {
 			//fmt.Printf("月集計出力\n")
-			Eeprintm(&Daytm, Simc, Flout, Rmvls, Exsf.Exs, Solmon, Eqsys, &Wdm)
+			Eeprintm(Daytm, Simc, Flout, Rmvls, Exsf.Exs, Solmon, Eqsys, &Wdm)
 		}
 
 	}

@@ -42,9 +42,9 @@ func newVentFixture() *ventFixture {
 	return &ventFixture{
 		// buildRoom が置くのと同じ「長さ0・容量 Nroom」のスライスを持たせる
 		Room: []*ROOM{
-			{Name: "LD", achr: make([]*ACHIR, 0, 3), Ltyp: ' '},
-			{Name: "Hall", achr: make([]*ACHIR, 0, 3), Ltyp: ' '},
-			{Name: "Bed", achr: make([]*ACHIR, 0, 3), Ltyp: ' '},
+			{roomInput: roomInput{Name: "LD", Ltyp: ' '}, roomLinks: roomLinks{achr: make([]*ACHIR, 0, 3)}},
+			{roomInput: roomInput{Name: "Hall", Ltyp: ' '}, roomLinks: roomLinks{achr: make([]*ACHIR, 0, 3)}},
+			{roomInput: roomInput{Name: "Bed", Ltyp: ' '}, roomLinks: roomLinks{achr: make([]*ACHIR, 0, 3)}},
 		},
 		// Val はスケジュールと同数を確保してから配る(アドレス共有の不変条件)
 		Schdl: &SCHDL{

@@ -104,7 +104,7 @@ func TestSunblk(t *testing.T) {
 // TestACHIR tests the ACHIR structure for inter-room ventilation
 func TestACHIR(t *testing.T) {
 	t.Run("ACHIR creation", func(t *testing.T) {
-		room := &ROOM{Name: "TestRoom"}
+		room := &ROOM{roomInput: roomInput{Name: "TestRoom"}}
 		
 		achir := &ACHIR{
 			rm:   1,
@@ -132,15 +132,17 @@ func TestACHIR(t *testing.T) {
 func TestRoomVentilation(t *testing.T) {
 	t.Run("Room ventilation parameters", func(t *testing.T) {
 		room := &ROOM{
-			Name: "TestVentRoom",
-			Gve:  0.1,  // 換気量 [kg/s]
-			Gvi:  0.02, // 隙間風量 [kg/s]
+			roomInput: roomInput{
+				Name: "TestVentRoom",
+				Gve:  0.1,  // 換気量 [kg/s]
+				Gvi:  0.02, // 隙間風量 [kg/s]
+			},
 		}
 		
 		// 室間相互換気の設定
 		room.achr = []*ACHIR{
-			{rm: 2, sch: 1, room: &ROOM{Name: "AdjacentRoom1"}, Gvr: 0.03},
-			{rm: 3, sch: 1, room: &ROOM{Name: "AdjacentRoom2"}, Gvr: 0.025},
+			{rm: 2, sch: 1, room: &ROOM{roomInput: roomInput{Name: "AdjacentRoom1"}}, Gvr: 0.03},
+			{rm: 3, sch: 1, room: &ROOM{roomInput: roomInput{Name: "AdjacentRoom2"}}, Gvr: 0.025},
 		}
 		
 		if room.Name != "TestVentRoom" {
@@ -169,8 +171,8 @@ func TestRoomVentilation(t *testing.T) {
 // TestTRNX tests the TRNX structure for adjacent rooms
 func TestTRNX(t *testing.T) {
 	t.Run("TRNX creation", func(t *testing.T) {
-		nextroom := &ROOM{Name: "AdjacentRoom"}
-		sd := &RMSRF{Name: "SharedSurface"}
+		nextroom := &ROOM{roomInput: roomInput{Name: "AdjacentRoom"}}
+		sd := &RMSRF{rmsrfInput: rmsrfInput{Name: "SharedSurface"}}
 		
 		trnx := &TRNX{
 			nextroom: nextroom,

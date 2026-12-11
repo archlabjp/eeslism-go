@@ -11,9 +11,11 @@ func TestFotinit(t *testing.T) {
 	Simc.Runtime.FotinitState.init = 'i'
 	Room := []*ROOM{
 		{
-			rmld:  &RMLOAD{},
-			trnx:  make([]*TRNX, 2),
-			rmpnl: make([]*RPANEL, 1),
+			roomLinks: roomLinks{
+				rmld:  &RMLOAD{},
+				trnx:  make([]*TRNX, 2),
+				rmpnl: make([]*RPANEL, 1),
+			},
 		},
 	}
 
@@ -33,17 +35,27 @@ func TestFotf(t *testing.T) {
 	// Setup
 	weight := 0.6
 	Room := &ROOM{
-		OTsetCwgt: &weight,
-		Area:      100,
-		N:         1,
-		rsrf: []*RMSRF{
-			{
-				A:   10,
-				WSR: 0.5,
-				WSC: 0.2,
-			},
+		roomSchd: roomSchd{
+			OTsetCwgt: &weight,
 		},
-		rmld: &RMLOAD{},
+		roomInput: roomInput{
+			Area: 100,
+			N:    1,
+		},
+		roomLinks: roomLinks{
+			rsrf: []*RMSRF{
+				{
+					rmsrfInput: rmsrfInput{
+						A: 10,
+					},
+					rmsrfState: rmsrfState{
+						WSR: 0.5,
+						WSC: 0.2,
+					},
+				},
+			},
+			rmld: &RMLOAD{},
+		},
 	}
 
 	// Execute

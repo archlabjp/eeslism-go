@@ -13,21 +13,31 @@ func TestRoomPrintFunctions(t *testing.T) {
 		var buf bytes.Buffer
 		
 		room := &ROOM{
-			Name: "TestRoom",
-			Tr:   22.0,
-			xr:   0.008,
-			RH:   50.0,
-			N:    2,
-			rsrf: make([]*RMSRF, 2),
+			roomInput: roomInput{
+				Name: "TestRoom",
+				N:    2,
+			},
+			roomState: roomState{
+				Tr:   22.0,
+				xr:   0.008,
+				RH:   50.0,
+			},
+			roomLinks: roomLinks{
+				rsrf: make([]*RMSRF, 2),
+			},
 		}
 
 		// Create mock surfaces
 		for i := 0; i < 2; i++ {
 			room.rsrf[i] = &RMSRF{
-				A:    10.0,
-				Ts:   20.0 + float64(i),
-				ali:  8.0,
-				alic: 3.0,
+				rmsrfInput: rmsrfInput{
+					A:    10.0,
+				},
+				rmsrfState: rmsrfState{
+					Ts:   20.0 + float64(i),
+					ali:  8.0,
+					alic: 3.0,
+				},
 			}
 		}
 
@@ -52,20 +62,28 @@ func TestRoomOutputFormatting(t *testing.T) {
 		{
 			name: "Standard room",
 			room: &ROOM{
-				Name: "LivingRoom",
-				Tr:   23.5,
-				xr:   0.009,
-				RH:   55.0,
+				roomInput: roomInput{
+					Name: "LivingRoom",
+				},
+				roomState: roomState{
+					Tr:   23.5,
+					xr:   0.009,
+					RH:   55.0,
+				},
 			},
 			expected: []string{"LivingRoom", "23.5", "55.0"},
 		},
 		{
 			name: "Cold room",
 			room: &ROOM{
-				Name: "ColdStorage",
-				Tr:   5.0,
-				xr:   0.003,
-				RH:   80.0,
+				roomInput: roomInput{
+					Name: "ColdStorage",
+				},
+				roomState: roomState{
+					Tr:   5.0,
+					xr:   0.003,
+					RH:   80.0,
+				},
 			},
 			expected: []string{"ColdStorage", "5.0", "80.0"},
 		},
@@ -110,14 +128,18 @@ func TestSurfacePrintFunctions(t *testing.T) {
 	// Test surface printing functions
 	t.Run("Surface data output", func(t *testing.T) {
 		surface := &RMSRF{
-			Name: "Wall1",
-			typ:  RMSRFType_H,
-			A:    15.0,
-			Ts:   21.5,
-			Te:   18.0,
-			ali:  8.5,
-			alic: 3.2,
-			alir: 5.1,
+			rmsrfInput: rmsrfInput{
+				Name: "Wall1",
+				typ:  RMSRFType_H,
+				A:    15.0,
+			},
+			rmsrfState: rmsrfState{
+				Ts:   21.5,
+				Te:   18.0,
+				ali:  8.5,
+				alic: 3.2,
+				alir: 5.1,
+			},
 		}
 
 		// Test surface data formatting
@@ -153,30 +175,42 @@ func TestPrintDataValidation(t *testing.T) {
 		{
 			name: "Valid print data",
 			room: &ROOM{
-				Name: "ValidRoom",
-				Tr:   22.0,
-				xr:   0.008,
-				RH:   50.0,
+				roomInput: roomInput{
+					Name: "ValidRoom",
+				},
+				roomState: roomState{
+					Tr:   22.0,
+					xr:   0.008,
+					RH:   50.0,
+				},
 			},
 			valid: true,
 		},
 		{
 			name: "Empty room name",
 			room: &ROOM{
-				Name: "",
-				Tr:   22.0,
-				xr:   0.008,
-				RH:   50.0,
+				roomInput: roomInput{
+					Name: "",
+				},
+				roomState: roomState{
+					Tr:   22.0,
+					xr:   0.008,
+					RH:   50.0,
+				},
 			},
 			valid: false,
 		},
 		{
 			name: "Invalid temperature for print",
 			room: &ROOM{
-				Name: "InvalidRoom",
-				Tr:   -999.0,
-				xr:   0.008,
-				RH:   50.0,
+				roomInput: roomInput{
+					Name: "InvalidRoom",
+				},
+				roomState: roomState{
+					Tr:   -999.0,
+					xr:   0.008,
+					RH:   50.0,
+				},
 			},
 			valid: false,
 		},

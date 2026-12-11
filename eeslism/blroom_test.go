@@ -7,8 +7,10 @@ import (
 
 func TestROOM_VRM(t *testing.T) {
 	room := &ROOM{
-		Name: "TestRoom",
-		VRM:  100.0,
+		roomInput: roomInput{
+			Name: "TestRoom",
+			VRM:  100.0,
+		},
 	}
 
 	if room.VRM != 100.0 {
@@ -19,13 +21,19 @@ func TestROOM_VRM(t *testing.T) {
 func TestRMcf(t *testing.T) {
 	// Setup basic room with surfaces
 	room := &ROOM{
-		Name: "TestRoom",
-		N:    2,
-		rsrf: make([]*RMSRF, 2),
-		XA:   make([]float64, 4), // 2x2 matrix
-		alr:  make([]float64, 4), // 2x2 matrix
-		ARN:  make([]float64, 0), // Initialize ARN slice
-		RMP:  make([]float64, 0), // Initialize RMP slice
+		roomInput: roomInput{
+			Name: "TestRoom",
+			N:    2,
+		},
+		roomLinks: roomLinks{
+			rsrf: make([]*RMSRF, 2),
+		},
+		roomState: roomState{
+			XA:   make([]float64, 4), // 2x2 matrix
+			alr:  make([]float64, 4), // 2x2 matrix
+			ARN:  make([]float64, 0), // Initialize ARN slice
+			RMP:  make([]float64, 0), // Initialize RMP slice
+		},
 	}
 
 	// Create mock surfaces with proper initialization
@@ -52,19 +60,25 @@ func TestRMcf(t *testing.T) {
 		}
 
 		room.rsrf[i] = &RMSRF{
-			mrk:    '*',
-			typ:    RMSRFType_H,
-			A:      10.0,
-			ali:    8.0,
-			alic:   3.0,
-			alir:   5.0,
-			FI:     0.0, // Will be calculated
-			FO:     0.0, // Will be calculated
-			FP:     0.0, // Will be calculated
-			mw:     mwall,
-			mwside: RMSRFMwSideType_i,
-			WSRN:   make([]float64, 0),
-			WSPL:   make([]float64, 0),
+			rmsrfState: rmsrfState{
+				mrk:    '*',
+				ali:    8.0,
+				alic:   3.0,
+				alir:   5.0,
+				FI:     0.0, // Will be calculated
+				FO:     0.0, // Will be calculated
+				FP:     0.0, // Will be calculated
+				WSRN:   make([]float64, 0),
+				WSPL:   make([]float64, 0),
+			},
+			rmsrfInput: rmsrfInput{
+				typ:    RMSRFType_H,
+				A:      10.0,
+				mwside: RMSRFMwSideType_i,
+			},
+			rmsrfLinks: rmsrfLinks{
+				mw:     mwall,
+			},
 		}
 	}
 
@@ -103,21 +117,33 @@ func TestFunCoeff(t *testing.T) {
 		{
 			name: "Room with furniture heat capacity",
 			room: &ROOM{
-				CM:      &[]float64{1000.0}[0],
-				MCAP:    &[]float64{5000.0}[0],
-				FunHcap: 0.0,
-				MRM:     2000.0,
-				AR:      100.0,
+				roomSchd: roomSchd{
+					CM:      &[]float64{1000.0}[0],
+					MCAP:    &[]float64{5000.0}[0],
+				},
+				roomState: roomState{
+					FunHcap: 0.0,
+					AR:      100.0,
+				},
+				roomInput: roomInput{
+					MRM:     2000.0,
+				},
 			},
 			expected: 0.998613, // FMT should be calculated
 		},
 		{
 			name: "Room without furniture heat capacity",
 			room: &ROOM{
-				CM:      &[]float64{1000.0}[0],
-				FunHcap: 0.0,
-				MRM:     2000.0,
-				AR:      100.0,
+				roomSchd: roomSchd{
+					CM:      &[]float64{1000.0}[0],
+				},
+				roomState: roomState{
+					FunHcap: 0.0,
+					AR:      100.0,
+				},
+				roomInput: roomInput{
+					MRM:     2000.0,
+				},
 			},
 			expected: 1.0, // FMT should be 1.0
 		},
@@ -142,38 +168,50 @@ func TestFunCoeff(t *testing.T) {
 func TestRMrc(t *testing.T) {
 	// Setup room with surfaces
 	room := &ROOM{
-		Name: "TestRoom",
-		N:    2,
-		rsrf: make([]*RMSRF, 2),
-		XA:   make([]float64, 4), // 2x2 matrix
-		Hc:   100.0,
-		Lc:   50.0,
-		Ac:   25.0,
-		Qeqp: 200.0,
-		eqcv: 0.8,
-		MRM:  2000.0,
-		Trold: 20.0,
-		FunHcap: 0.0,
+		roomInput: roomInput{
+			Name: "TestRoom",
+			N:    2,
+			eqcv: 0.8,
+			MRM:  2000.0,
+		},
+		roomLinks: roomLinks{
+			rsrf: make([]*RMSRF, 2),
+		},
+		roomState: roomState{
+			XA:   make([]float64, 4), // 2x2 matrix
+			Hc:   100.0,
+			Lc:   50.0,
+			Ac:   25.0,
+			Qeqp: 200.0,
+			Trold: 20.0,
+			FunHcap: 0.0,
+		},
 	}
 
 	// Create mock surfaces
 	for i := 0; i < 2; i++ {
 		room.rsrf[i] = &RMSRF{
-			typ: RMSRFType_H,
-			A:   10.0,
-			alic: 3.0,
-			CF:  0.0,
-			FO:  0.3,
-			Te:  15.0,
-			FI:  0.5,
-			RS:  100.0,
-			ali: 8.0,
-			mw: &MWALL{
-				M:    3,
-				UX:   []float64{0.1, 0.2, 0.3},
-				Told: []float64{18.0, 19.0, 20.0},
+			rmsrfInput: rmsrfInput{
+				typ: RMSRFType_H,
+				A:   10.0,
+				mwside: RMSRFMwSideType_i,
 			},
-			mwside: RMSRFMwSideType_i,
+			rmsrfState: rmsrfState{
+				alic: 3.0,
+				CF:  0.0,
+				FO:  0.3,
+				Te:  15.0,
+				FI:  0.5,
+				RS:  100.0,
+				ali: 8.0,
+			},
+			rmsrfLinks: rmsrfLinks{
+				mw: &MWALL{
+					M:    3,
+					UX:   []float64{0.1, 0.2, 0.3},
+					Told: []float64{18.0, 19.0, 20.0},
+				},
+			},
 		}
 	}
 
@@ -204,22 +242,32 @@ func TestRMrc(t *testing.T) {
 func TestRMsrt(t *testing.T) {
 	// Setup room with surfaces
 	room := &ROOM{
-		Name: "TestRoom",
-		N:    2,
-		rsrf: make([]*RMSRF, 2),
-		alr:  make([]float64, 4), // 2x2 matrix
-		Tr:   22.0,
+		roomInput: roomInput{
+			Name: "TestRoom",
+			N:    2,
+		},
+		roomLinks: roomLinks{
+			rsrf: make([]*RMSRF, 2),
+		},
+		roomState: roomState{
+			alr:  make([]float64, 4), // 2x2 matrix
+			Tr:   22.0,
+		},
 	}
 
 	// Create mock surfaces
 	for i := 0; i < 2; i++ {
 		room.rsrf[i] = &RMSRF{
-			A:    10.0,
-			WSR:  0.8,
-			WSC:  5.0,
-			alic: 3.0,
-			alir: 5.0,
-			RS:   100.0,
+			rmsrfInput: rmsrfInput{
+				A:    10.0,
+			},
+			rmsrfState: rmsrfState{
+				WSR:  0.8,
+				WSC:  5.0,
+				alic: 3.0,
+				alir: 5.0,
+				RS:   100.0,
+			},
 		}
 	}
 
@@ -246,9 +294,9 @@ func TestRMsrt(t *testing.T) {
 func TestRTsav(t *testing.T) {
 	// Setup surfaces
 	surfaces := []*RMSRF{
-		{Ts: 20.0, A: 10.0},
-		{Ts: 22.0, A: 15.0},
-		{Ts: 18.0, A: 5.0},
+		{rmsrfState: rmsrfState{Ts: 20.0}, rmsrfInput: rmsrfInput{A: 10.0}},
+		{rmsrfState: rmsrfState{Ts: 22.0}, rmsrfInput: rmsrfInput{A: 15.0}},
+		{rmsrfState: rmsrfState{Ts: 18.0}, rmsrfInput: rmsrfInput{A: 5.0}},
 	}
 
 	// Execute
@@ -265,7 +313,7 @@ func TestRTsav(t *testing.T) {
 func TestRTsav_SingleSurface(t *testing.T) {
 	// Test with single surface
 	surfaces := []*RMSRF{
-		{Ts: 25.0, A: 20.0},
+		{rmsrfState: rmsrfState{Ts: 25.0}, rmsrfInput: rmsrfInput{A: 20.0}},
 	}
 
 	avgTemp := RTsav(1, surfaces)

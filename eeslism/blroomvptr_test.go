@@ -8,20 +8,30 @@ import (
 func TestRoomvptr(t *testing.T) {
 	// Setup
 	Room := &ROOM{
-		Tr:   25.0,
-		xr:   0.01,
-		RH:   50.0,
-		PMV:  0.5,
-		Tsav: 24.0,
-		Tot:  24.5,
-		hr:   50.0,
-		N:    1,
-		rsrf: []*RMSRF{
-			{
-				Name:  "Wall1",
-				Ts:    23.0,
-				Tmrt:  23.5,
-				Tcole: 22.0,
+		roomState: roomState{
+			Tr:   25.0,
+			xr:   0.01,
+			RH:   50.0,
+			PMV:  0.5,
+			Tsav: 24.0,
+			Tot:  24.5,
+			hr:   50.0,
+		},
+		roomInput: roomInput{
+			N:    1,
+		},
+		roomLinks: roomLinks{
+			rsrf: []*RMSRF{
+				{
+					rmsrfInput: rmsrfInput{
+						Name:  "Wall1",
+					},
+					rmsrfState: rmsrfState{
+						Ts:    23.0,
+						Tmrt:  23.5,
+						Tcole: 22.0,
+					},
+				},
 			},
 		},
 	}
@@ -61,12 +71,18 @@ func TestRoomldptr(t *testing.T) {
 	// Setup
 	var load ControlSWType
 	Room := &ROOM{
-		rmld: &RMLOAD{},
-		N:    1,
-		rsrf: []*RMSRF{
-			{
-				Name: "Wall1",
+		roomLinks: roomLinks{
+			rmld: &RMLOAD{},
+			rsrf: []*RMSRF{
+				{
+					rmsrfInput: rmsrfInput{
+						Name: "Wall1",
+					},
+				},
 			},
+		},
+		roomInput: roomInput{
+			N:    1,
 		},
 	}
 
@@ -118,12 +134,14 @@ func TestRoomldschd(t *testing.T) {
 		eo := &ELOUT{Control: ON_SW}
 		eo.Eldobj = eo // Set Eldobj to itself (Eo == Eo.Eldobj)
 		Room := &ROOM{
-			rmld: &RMLOAD{
-				loadt: &loadt,
-				Tset:  25.0, // Above TEMPLIMIT (-100)
-			},
-			cmp: &COMPNT{
-				Elouts: []*ELOUT{eo, {Control: ON_SW}},
+			roomLinks: roomLinks{
+				rmld: &RMLOAD{
+					loadt: &loadt,
+					Tset:  25.0, // Above TEMPLIMIT (-100)
+				},
+				cmp: &COMPNT{
+					Elouts: []*ELOUT{eo, {Control: ON_SW}},
+				},
 			},
 		}
 
@@ -149,14 +167,16 @@ func TestRoomldschd(t *testing.T) {
 		vavCmp := &COMPNT{Control: ON_SW, Elouts: []*ELOUT{vavEo}}
 		vav := &VAV{Cmp: vavCmp}
 		Room := &ROOM{
-			rmld: &RMLOAD{
-				loadt: &loadt,
-				Tset:  -999.0, // Below TEMPLIMIT (-100)
+			roomLinks: roomLinks{
+				rmld: &RMLOAD{
+					loadt: &loadt,
+					Tset:  -999.0, // Below TEMPLIMIT (-100)
+				},
+				cmp: &COMPNT{
+					Elouts: []*ELOUT{eo, {Control: ON_SW}},
+				},
+				VAVcontrl: vav,
 			},
-			cmp: &COMPNT{
-				Elouts: []*ELOUT{eo, {Control: ON_SW}},
-			},
-			VAVcontrl: vav,
 		}
 
 		roomldschd(Room)
@@ -176,14 +196,18 @@ func TestRoomldschd(t *testing.T) {
 		eo1 := &ELOUT{Control: ON_SW}
 		eo1.Eldobj = eo1
 		Room := &ROOM{
-			Tr: 25.0, // Room temperature for RH->x conversion
-			rmld: &RMLOAD{
-				loadx: &loadx,
-				Xset:  50.0, // 50% RH
-				hmopt: 'r',
+			roomState: roomState{
+				Tr: 25.0, // Room temperature for RH->x conversion
 			},
-			cmp: &COMPNT{
-				Elouts: []*ELOUT{{Control: ON_SW}, eo1},
+			roomLinks: roomLinks{
+				rmld: &RMLOAD{
+					loadx: &loadx,
+					Xset:  50.0, // 50% RH
+					hmopt: 'r',
+				},
+				cmp: &COMPNT{
+					Elouts: []*ELOUT{{Control: ON_SW}, eo1},
+				},
 			},
 		}
 
@@ -205,13 +229,15 @@ func TestRoomldschd(t *testing.T) {
 		eo1 := &ELOUT{Control: ON_SW}
 		eo1.Eldobj = eo1
 		Room := &ROOM{
-			rmld: &RMLOAD{
-				loadx: &loadx,
-				Xset:  15.0, // Dew point temperature
-				hmopt: 'd',
-			},
-			cmp: &COMPNT{
-				Elouts: []*ELOUT{{Control: ON_SW}, eo1},
+			roomLinks: roomLinks{
+				rmld: &RMLOAD{
+					loadx: &loadx,
+					Xset:  15.0, // Dew point temperature
+					hmopt: 'd',
+				},
+				cmp: &COMPNT{
+					Elouts: []*ELOUT{{Control: ON_SW}, eo1},
+				},
 			},
 		}
 
@@ -228,13 +254,15 @@ func TestRoomldschd(t *testing.T) {
 		eo1 := &ELOUT{Control: ON_SW}
 		eo1.Eldobj = eo1
 		Room := &ROOM{
-			rmld: &RMLOAD{
-				loadx: &loadx,
-				Xset:  0.010, // Absolute humidity [kg/kg]
-				hmopt: 'x',
-			},
-			cmp: &COMPNT{
-				Elouts: []*ELOUT{{Control: ON_SW}, eo1},
+			roomLinks: roomLinks{
+				rmld: &RMLOAD{
+					loadx: &loadx,
+					Xset:  0.010, // Absolute humidity [kg/kg]
+					hmopt: 'x',
+				},
+				cmp: &COMPNT{
+					Elouts: []*ELOUT{{Control: ON_SW}, eo1},
+				},
 			},
 		}
 
@@ -251,9 +279,11 @@ func TestRoomldschd(t *testing.T) {
 	t.Run("NoLoadPointers_NilRmld", func(t *testing.T) {
 		// Test with rmld = nil
 		Room := &ROOM{
-			rmld: nil,
-			cmp: &COMPNT{
-				Elouts: []*ELOUT{{Control: ON_SW}, {Control: ON_SW}},
+			roomLinks: roomLinks{
+				rmld: nil,
+				cmp: &COMPNT{
+					Elouts: []*ELOUT{{Control: ON_SW}, {Control: ON_SW}},
+				},
 			},
 		}
 
@@ -273,12 +303,14 @@ func TestRoomldschd(t *testing.T) {
 		eo := &ELOUT{Control: ON_SW}
 		eo.Eldobj = eldobj // Different Eldobj with OFF control
 		Room := &ROOM{
-			rmld: &RMLOAD{
-				loadt: &loadt,
-				Tset:  25.0,
-			},
-			cmp: &COMPNT{
-				Elouts: []*ELOUT{eo, {Control: ON_SW}},
+			roomLinks: roomLinks{
+				rmld: &RMLOAD{
+					loadt: &loadt,
+					Tset:  25.0,
+				},
+				cmp: &COMPNT{
+					Elouts: []*ELOUT{eo, {Control: ON_SW}},
+				},
 			},
 		}
 

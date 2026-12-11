@@ -620,8 +620,11 @@ func TestBuildRoom_FormFactorsFromDTO(t *testing.T) {
 // roomCmpOptions は ROOM / RMSRF まわりの private フィールドを比較可能にする。
 func roomCmpOptions() cmp.Option {
 	return cmp.AllowUnexported(
-		ROOM{}, RMSRF{}, WALL{}, WELM{}, WINDOW{}, SNBK{}, PCM{}, PCMPARAM{}, CHARTABLE{},
-		MWALL{}, RDPNL{}, TRNX{}, RPANEL{}, QDAY{}, SVDAY{}, PVWALL{}, PVWALLCAT{},
+		ROOM{}, roomInput{}, roomSchd{}, roomLinks{}, roomState{}, roomSum{},
+		RMSRF{}, rmsrfInput{}, rmsrfSchd{}, rmsrfLinks{}, rmsrfState{}, rmsrfSum{},
+		WALL{}, WELM{}, WINDOW{}, SNBK{}, PCM{}, PCMPARAM{}, CHARTABLE{},
+		MWALL{}, RDPNL{}, rdpnlInput{}, rdpnlLinks{}, rdpnlState{}, rdpnlSum{},
+		TRNX{}, RPANEL{}, QDAY{}, SVDAY{}, PVWALL{}, PVWALLCAT{},
 		QRM{}, ESTL{}, EDAY{},
 	)
 }

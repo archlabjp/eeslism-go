@@ -7,8 +7,10 @@ import (
 func TestRoomInit(t *testing.T) {
 	// Test basic room initialization
 	room := &ROOM{
-		Name: "TestRoom",
-		N:    2,
+		roomInput: roomInput{
+			Name: "TestRoom",
+			N:    2,
+		},
 	}
 
 	// Initialize basic arrays
@@ -19,10 +21,14 @@ func TestRoomInit(t *testing.T) {
 	// Create mock surfaces
 	for i := 0; i < room.N; i++ {
 		room.rsrf[i] = &RMSRF{
-			A:    10.0,
-			ali:  8.0,
-			alic: 3.0,
-			alir: 5.0,
+			rmsrfInput: rmsrfInput{
+				A:    10.0,
+			},
+			rmsrfState: rmsrfState{
+				ali:  8.0,
+				alic: 3.0,
+				alir: 5.0,
+			},
 		}
 	}
 
@@ -51,8 +57,10 @@ func TestRoomInitialization_Arrays(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			room := &ROOM{
-				Name: tt.name,
-				N:    tt.N,
+				roomInput: roomInput{
+					Name: tt.name,
+					N:    tt.N,
+				},
 			}
 
 			// Initialize arrays
@@ -119,12 +127,16 @@ func TestWallInitialization(t *testing.T) {
 func TestSurfaceInitialization(t *testing.T) {
 	// Test basic surface initialization
 surface := &RMSRF{
-typ:  RMSRFType_H,
-A:    15.0,
-ali:  8.0,
-alo:  25.0,
-alic: 3.0,
-alir: 5.0,
+rmsrfInput: rmsrfInput{
+	typ:  RMSRFType_H,
+	A:    15.0,
+},
+rmsrfState: rmsrfState{
+	ali:  8.0,
+	alo:  25.0,
+	alic: 3.0,
+	alir: 5.0,
+},
 }
 
 	// Verify initialization

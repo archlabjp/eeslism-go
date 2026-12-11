@@ -9,8 +9,10 @@ func TestRESI(t *testing.T) {
 	t.Run("Basic resident parameters", func(t *testing.T) {
 		// 基本的な居住者パラメータのテスト
 		room := &ROOM{
-			Name: "TestResidentRoom",
-			Nhm:  2.5, // 人数 [人]
+			roomInput: roomInput{
+				Name: "TestResidentRoom",
+				Nhm:  2.5, // 人数 [人]
+			},
 		}
 		
 		if room.Name != "TestResidentRoom" {
@@ -30,13 +32,17 @@ func TestRESI(t *testing.T) {
 		hmwkschValue := 1.1 // 作業強度設定値
 		
 		room := &ROOM{
-			Name:     "ScheduledResidentRoom",
-			Nhm:      3.0,
-			Hmsch:    &hmschValue,    // 在室人数スケジュール
-			Metsch:   &metschValue,   // Met値スケジュール
-			Closch:   &closchValue,   // Clo値スケジュール
-			Wvsch:    &wvschValue,    // 室内風速設定値名
-			Hmwksch:  &hmwkschValue,  // 作業強度設定値名
+			roomInput: roomInput{
+				Name:     "ScheduledResidentRoom",
+				Nhm:      3.0,
+			},
+			roomSchd: roomSchd{
+				Hmsch:    &hmschValue,    // 在室人数スケジュール
+				Metsch:   &metschValue,   // Met値スケジュール
+				Closch:   &closchValue,   // Clo値スケジュール
+				Wvsch:    &wvschValue,    // 室内風速設定値名
+				Hmwksch:  &hmwkschValue,  // 作業強度設定値名
+			},
 		}
 		
 		if room.Name != "ScheduledResidentRoom" {
@@ -81,11 +87,15 @@ func TestRESI(t *testing.T) {
 	t.Run("Human body heat generation", func(t *testing.T) {
 		// 人体発熱のテスト
 		room := &ROOM{
-			Name: "HeatGenerationRoom",
-			Nhm:  2.0, // 2人
-			Hc:   120.0, // 人体よりの対流 [W]
-			Hr:   80.0,  // 人体よりの輻射 [W]
-			HL:   60.0,  // 人体よりの潜熱 [W]
+			roomInput: roomInput{
+				Name: "HeatGenerationRoom",
+				Nhm:  2.0, // 2人
+			},
+			roomState: roomState{
+				Hc:   120.0, // 人体よりの対流 [W]
+				Hr:   80.0,  // 人体よりの輻射 [W]
+				HL:   60.0,  // 人体よりの潜熱 [W]
+			},
 		}
 		
 		if room.Nhm != 2.0 {
@@ -111,10 +121,14 @@ func TestRESI(t *testing.T) {
 	t.Run("Comfort parameters", func(t *testing.T) {
 		// 快適性パラメータのテスト
 		room := &ROOM{
-			Name: "ComfortRoom",
-			PMV:  0.2,  // PMV値
-			SET:  24.5, // SET(体感温度)
-			setpri: true, // SET出力フラグ
+			roomInput: roomInput{
+				Name: "ComfortRoom",
+				setpri: true, // SET出力フラグ
+			},
+			roomState: roomState{
+				PMV:  0.2,  // PMV値
+				SET:  24.5, // SET(体感温度)
+			},
 		}
 		
 		if room.Name != "ComfortRoom" {

@@ -35,10 +35,16 @@ func TestPanelce(t *testing.T) {
 
 		// ROOM構造体の初期化
 		room := &ROOM{
-			Name: "TestRoom",
-			N:    3,
-			alr:  make([]float64, 9), // N*N = 3*3 = 9
-			rsrf: make([]*RMSRF, 3),
+			roomInput: roomInput{
+				Name: "TestRoom",
+				N:    3,
+			},
+			roomState: roomState{
+				alr:  make([]float64, 9), // N*N = 3*3 = 9
+			},
+			roomLinks: roomLinks{
+				rsrf: make([]*RMSRF, 3),
+			},
 		}
 
 		// alrマトリックスの初期化
@@ -48,36 +54,50 @@ func TestPanelce(t *testing.T) {
 
 		// RMSRF構造体の初期化
 		sd := &RMSRF{
-			Name:    "TestSurface",
-			A:       10.0,
-			mw:      mw,
-			ali:     8.0,
-			RS:      100.0,
-			WSC:     50.0,
-			Te:      25.0,   // 外表面の相当外気温
-			Tcoleu:  30.0,   // 建材一体型空気集熱器の相当外気温度
-			kd:      0.4,
-			ku:      0.2,
+			rmsrfInput: rmsrfInput{
+				Name:    "TestSurface",
+				A:       10.0,
+			},
+			rmsrfLinks: rmsrfLinks{
+				mw:      mw,
+			},
+			rmsrfState: rmsrfState{
+				ali:     8.0,
+				RS:      100.0,
+				WSC:     50.0,
+				Te:      25.0,   // 外表面の相当外気温
+				Tcoleu:  30.0,   // 建材一体型空気集熱器の相当外気温度
+				kd:      0.4,
+				ku:      0.2,
+			},
 		}
 
 		// room.rsrfの初期化（sdを含める）
 		room.rsrf[0] = sd // sdをroom.rsrf[0]に設定（nrp=0になる）
 		for i := 1; i < 3; i++ {
 			room.rsrf[i] = &RMSRF{
-				WSC: 20.0 + float64(i)*10.0,
+				rmsrfState: rmsrfState{
+					WSC: 20.0 + float64(i)*10.0,
+				},
 			}
 		}
 
 		return &RDPNL{
-			Name:  "TestPanel",
-			MC:    1,
-			Wp:    0.5,
-			cG:    200.0,
-			Ec:    0.8,
-			FIp:   [2]float64{0.6, 0.0},
-			FOp:   [2]float64{0.7, 0.0},
-			sd:    [2]*RMSRF{sd, nil},
-			rm:    [2]*ROOM{room, nil},
+			rdpnlInput: rdpnlInput{
+				Name:  "TestPanel",
+				MC:    1,
+			},
+			rdpnlState: rdpnlState{
+				Wp:    0.5,
+				cG:    200.0,
+				Ec:    0.8,
+				FIp:   [2]float64{0.6, 0.0},
+				FOp:   [2]float64{0.7, 0.0},
+			},
+			rdpnlLinks: rdpnlLinks{
+				sd:    [2]*RMSRF{sd, nil},
+				rm:    [2]*ROOM{room, nil},
+			},
 		}
 	}
 
@@ -180,22 +200,34 @@ func TestPanelce(t *testing.T) {
 
 		// 2番目の表面と室を設定
 		sd2 := &RMSRF{
-			Name:   "TestSurface2",
-			A:      8.0,
-			mw:     rdpnl.sd[0].mw, // 同じMWALLを共有
-			ali:    7.0,
-			RS:     80.0,
-			WSC:    40.0,
-			Te:     22.0,
-			Tcoleu: 28.0,
+			rmsrfInput: rmsrfInput{
+				Name:   "TestSurface2",
+				A:      8.0,
+			},
+			rmsrfLinks: rmsrfLinks{
+				mw:     rdpnl.sd[0].mw, // 同じMWALLを共有
+			},
+			rmsrfState: rmsrfState{
+				ali:    7.0,
+				RS:     80.0,
+				WSC:    40.0,
+				Te:     22.0,
+				Tcoleu: 28.0,
+			},
 		}
 		rdpnl.sd[1] = sd2
 
 		rdpnl.rm[1] = &ROOM{
-			Name: "TestRoom2",
-			N:    3,
-			alr:  make([]float64, 9),
-			rsrf: make([]*RMSRF, 3),
+			roomInput: roomInput{
+				Name: "TestRoom2",
+				N:    3,
+			},
+			roomState: roomState{
+				alr:  make([]float64, 9),
+			},
+			roomLinks: roomLinks{
+				rsrf: make([]*RMSRF, 3),
+			},
 		}
 
 		// 2番目の室のalrとrsrfを初期化（sd2を含める）
@@ -205,7 +237,9 @@ func TestPanelce(t *testing.T) {
 		rdpnl.rm[1].rsrf[0] = sd2 // sd2をroom.rsrf[0]に設定
 		for i := 1; i < 3; i++ {
 			rdpnl.rm[1].rsrf[i] = &RMSRF{
-				WSC: 15.0 + float64(i)*8.0,
+				rmsrfState: rmsrfState{
+					WSC: 15.0 + float64(i)*8.0,
+				},
 			}
 		}
 

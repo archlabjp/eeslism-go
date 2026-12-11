@@ -8,13 +8,19 @@ func TestRoomDataStructures(t *testing.T) {
 	// Test basic room data structures
 	t.Run("ROOM structure", func(t *testing.T) {
 		room := &ROOM{
-			Name:  "TestRoom",
-			N:     3,
-			rsrf:  make([]*RMSRF, 3),
-			Tr:    22.0,
-			xr:    0.008,
-			RH:    50.0,
-			Nasup: 0,
+			roomInput: roomInput{
+				Name:  "TestRoom",
+				N:     3,
+				Nasup: 0,
+			},
+			roomLinks: roomLinks{
+				rsrf:  make([]*RMSRF, 3),
+			},
+			roomState: roomState{
+				Tr:    22.0,
+				xr:    0.008,
+				RH:    50.0,
+			},
 		}
 
 		if room.Name != "TestRoom" {
@@ -30,14 +36,18 @@ func TestRoomDataStructures(t *testing.T) {
 
 	t.Run("RMSRF structure", func(t *testing.T) {
 		surface := &RMSRF{
-			typ:  RMSRFType_H,
-			A:    15.0,
-			ali:  8.0,
-			alo:  25.0,
-			alic: 3.0,
-			alir: 5.0,
-			Ts:   20.0,
-			Te:   15.0,
+			rmsrfInput: rmsrfInput{
+				typ:  RMSRFType_H,
+				A:    15.0,
+			},
+			rmsrfState: rmsrfState{
+				ali:  8.0,
+				alo:  25.0,
+				alic: 3.0,
+				alir: 5.0,
+				Ts:   20.0,
+				Te:   15.0,
+			},
 		}
 
 		if surface.typ != RMSRFType_H {
@@ -78,33 +88,45 @@ func TestRoomDataValidation(t *testing.T) {
 		{
 			name: "Valid room",
 			room: &ROOM{
-				Name: "ValidRoom",
-				N:    2,
-				Tr:   22.0,
-				xr:   0.008,
-				RH:   50.0,
+				roomInput: roomInput{
+					Name: "ValidRoom",
+					N:    2,
+				},
+				roomState: roomState{
+					Tr:   22.0,
+					xr:   0.008,
+					RH:   50.0,
+				},
 			},
 			valid: true,
 		},
 		{
 			name: "Invalid temperature",
 			room: &ROOM{
-				Name: "InvalidTempRoom",
-				N:    2,
-				Tr:   -60.0, // Invalid temperature (below -50)
-				xr:   0.008,
-				RH:   50.0,
+				roomInput: roomInput{
+					Name: "InvalidTempRoom",
+					N:    2,
+				},
+				roomState: roomState{
+					Tr:   -60.0, // Invalid temperature (below -50)
+					xr:   0.008,
+					RH:   50.0,
+				},
 			},
 			valid: false,
 		},
 		{
 			name: "Invalid humidity",
 			room: &ROOM{
-				Name: "InvalidHumidRoom",
-				N:    2,
-				Tr:   22.0,
-				xr:   -0.001, // Invalid humidity
-				RH:   50.0,
+				roomInput: roomInput{
+					Name: "InvalidHumidRoom",
+					N:    2,
+				},
+				roomState: roomState{
+					Tr:   22.0,
+					xr:   -0.001, // Invalid humidity
+					RH:   50.0,
+				},
 			},
 			valid: false,
 		},
@@ -136,33 +158,45 @@ func TestSurfaceDataValidation(t *testing.T) {
 		{
 			name: "Valid surface",
 			surface: &RMSRF{
-				typ:  RMSRFType_H,
-				A:    15.0,
-				ali:  8.0,
-				alic: 3.0,
-				alir: 5.0,
+				rmsrfInput: rmsrfInput{
+					typ:  RMSRFType_H,
+					A:    15.0,
+				},
+				rmsrfState: rmsrfState{
+					ali:  8.0,
+					alic: 3.0,
+					alir: 5.0,
+				},
 			},
 			valid: true,
 		},
 		{
 			name: "Invalid area",
 			surface: &RMSRF{
-				typ:  RMSRFType_H,
-				A:    -5.0, // Invalid area
-				ali:  8.0,
-				alic: 3.0,
-				alir: 5.0,
+				rmsrfInput: rmsrfInput{
+					typ:  RMSRFType_H,
+					A:    -5.0, // Invalid area
+				},
+				rmsrfState: rmsrfState{
+					ali:  8.0,
+					alic: 3.0,
+					alir: 5.0,
+				},
 			},
 			valid: false,
 		},
 		{
 			name: "Invalid heat transfer coefficient",
 			surface: &RMSRF{
-				typ:  RMSRFType_H,
-				A:    15.0,
-				ali:  -2.0, // Invalid coefficient
-				alic: 3.0,
-				alir: 5.0,
+				rmsrfInput: rmsrfInput{
+					typ:  RMSRFType_H,
+					A:    15.0,
+				},
+				rmsrfState: rmsrfState{
+					ali:  -2.0, // Invalid coefficient
+					alic: 3.0,
+					alir: 5.0,
+				},
 			},
 			valid: false,
 		},
@@ -188,20 +222,30 @@ func TestSurfaceDataValidation(t *testing.T) {
 func TestRoomDataConsistency(t *testing.T) {
 	// Test consistency between room and surface data
 	room := &ROOM{
-		Name: "ConsistencyTest",
-		N:    2,
-		rsrf: make([]*RMSRF, 2),
+		roomInput: roomInput{
+			Name: "ConsistencyTest",
+			N:    2,
+		},
+		roomLinks: roomLinks{
+			rsrf: make([]*RMSRF, 2),
+		},
 	}
 
 	// Create surfaces
 	for i := 0; i < 2; i++ {
 		room.rsrf[i] = &RMSRF{
-			typ:  RMSRFType_H,
-			A:    10.0 + float64(i)*5.0,
-			ali:  8.0,
-			alic: 3.0,
-			alir: 5.0,
-			room: room, // Back reference to room
+			rmsrfInput: rmsrfInput{
+				typ:  RMSRFType_H,
+				A:    10.0 + float64(i)*5.0,
+			},
+			rmsrfState: rmsrfState{
+				ali:  8.0,
+				alic: 3.0,
+				alir: 5.0,
+			},
+			rmsrfLinks: rmsrfLinks{
+				room: room, // Back reference to room
+			},
 		}
 	}
 

@@ -183,8 +183,12 @@ func TestPipeint(t *testing.T) {
 
 		// Create a room for environment
 		room := &ROOM{
-			Name: "TestRoom",
-			Tot:  25.0, // Room temperature
+			roomInput: roomInput{
+				Name: "TestRoom",
+			},
+			roomState: roomState{
+				Tot:  25.0, // Room temperature
+			},
 		}
 		roomCmp := &COMPNT{
 			Name:   "TestRoom",
@@ -318,8 +322,12 @@ func TestPipecfv(t *testing.T) {
 		pipe := createBasicPIPE()
 		pipe.Tenv = nil
 		pipe.Room = &ROOM{
-			Name: "TestRoom",
-			Tot:  22.0, // Room temperature
+			roomInput: roomInput{
+				Name: "TestRoom",
+			},
+			roomState: roomState{
+				Tot:  22.0, // Room temperature
+			},
 		}
 		pipe.L = 8.0
 		pipe.Cat.Ko = 4.0
@@ -423,8 +431,12 @@ func TestPipeene(t *testing.T) {
 		pipe.Do = 500.0
 		pipe.D1 = 25.0
 		pipe.Room = &ROOM{
-			Name: "TestRoom",
-			Qeqp: 0.0,
+			roomInput: roomInput{
+				Name: "TestRoom",
+			},
+			roomState: roomState{
+				Qeqp: 0.0,
+			},
 		}
 
 		pipes := []*PIPE{pipe}

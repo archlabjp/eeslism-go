@@ -11,10 +11,14 @@ func TestAppl(t *testing.T) {
 		lightschValue := 0.8
 		
 		room := &ROOM{
-			Name:     "TestLightRoom",
-			Ltyp:     'x',    // 照明器具形式
-			Light:    500.0,  // 照明器具容量 [W]
-			Lightsch: &lightschValue, // 照明スケジュール
+			roomInput: roomInput{
+				Name:     "TestLightRoom",
+				Ltyp:     'x',    // 照明器具形式
+				Light:    500.0,  // 照明器具容量 [W]
+			},
+			roomSchd: roomSchd{
+				Lightsch: &lightschValue, // 照明スケジュール
+			},
 		}
 		
 		if room.Name != "TestLightRoom" {
@@ -40,12 +44,16 @@ func TestAppl(t *testing.T) {
 		alschValue := 0.6
 		
 		room := &ROOM{
-			Name:  "TestApplianceRoom",
-			Apsc:  300.0, // 機器対流放熱容量 [W]
-			Apsr:  200.0, // 機器輻射放熱容量 [W]
-			Apl:   100.0, // 機器潜熱放熱容量 [W]
-			Assch: &asschValue, // 機器顕熱スケジュール
-			Alsch: &alschValue, // 機器潜熱スケジュール
+			roomInput: roomInput{
+				Name:  "TestApplianceRoom",
+				Apsc:  300.0, // 機器対流放熱容量 [W]
+				Apsr:  200.0, // 機器輻射放熱容量 [W]
+				Apl:   100.0, // 機器潜熱放熱容量 [W]
+			},
+			roomSchd: roomSchd{
+				Assch: &asschValue, // 機器顕熱スケジュール
+				Alsch: &alschValue, // 機器潜熱スケジュール
+			},
 		}
 		
 		if room.Name != "TestApplianceRoom" {

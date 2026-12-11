@@ -34,13 +34,19 @@ func TestPanelcf(t *testing.T) {
 
 		// ROOM構造体の初期化
 		room := &ROOM{
-			Name: "TestRoom",
-			N:    3,
-			mrk:  ' ',
-			alr:  make([]float64, 9), // N*N = 3*3 = 9
-			trnx:  make([]*TRNX, 2),
-			rmpnl: make([]*RPANEL, 1),
-			rsrf: make([]*RMSRF, 3),
+			roomInput: roomInput{
+				Name: "TestRoom",
+				N:    3,
+			},
+			roomState: roomState{
+				mrk:  ' ',
+				alr:  make([]float64, 9), // N*N = 3*3 = 9
+			},
+			roomLinks: roomLinks{
+				trnx:  make([]*TRNX, 2),
+				rmpnl: make([]*RPANEL, 1),
+				rsrf: make([]*RMSRF, 3),
+			},
 		}
 
 		// alrマトリックスの初期化
@@ -50,20 +56,26 @@ func TestPanelcf(t *testing.T) {
 
 		// RMSRF構造体の初期化
 		sd := &RMSRF{
-			Name:    "TestSurface",
-			A:       10.0,
-			mrk:     ' ',
-			mw:      mw,
-			ali:     8.0,
-			alic:    7.5,
-			RS:      100.0,
-			WSR:     0.8,
-			WSRN:    make([]float64, 2),
-			WSPL:    make([]float64, 1),
-			WSC:     50.0,
-			ColCoeff: 0.9,
-			kd:       0.4,
-			ku:       0.2,
+			rmsrfInput: rmsrfInput{
+				Name:    "TestSurface",
+				A:       10.0,
+			},
+			rmsrfState: rmsrfState{
+				mrk:     ' ',
+				ali:     8.0,
+				alic:    7.5,
+				RS:      100.0,
+				WSR:     0.8,
+				WSRN:    make([]float64, 2),
+				WSPL:    make([]float64, 1),
+				WSC:     50.0,
+				ColCoeff: 0.9,
+				kd:       0.4,
+				ku:       0.2,
+			},
+			rmsrfLinks: rmsrfLinks{
+				mw:      mw,
+			},
 		}
 
 		// WSRNとWSPLの初期化
@@ -75,9 +87,11 @@ func TestPanelcf(t *testing.T) {
 		room.rsrf[0] = sd // sdをroom.rsrf[0]に設定（nrp=0になる）
 		for i := 1; i < 3; i++ {
 			room.rsrf[i] = &RMSRF{
-				WSR:  0.2 + float64(i)*0.1,
-				WSRN: make([]float64, 2),
-				WSPL: make([]float64, 1),
+				rmsrfState: rmsrfState{
+					WSR:  0.2 + float64(i)*0.1,
+					WSRN: make([]float64, 2),
+					WSPL: make([]float64, 1),
+				},
 			}
 			room.rsrf[i].WSRN[0] = 0.1 + float64(i)*0.05
 			room.rsrf[i].WSRN[1] = 0.15 + float64(i)*0.05
@@ -85,21 +99,27 @@ func TestPanelcf(t *testing.T) {
 		}
 
 		return &RDPNL{
-			Name:  "TestPanel",
-			MC:    1,
-			Wp:    0.5,
-			Wpold: 0.4,
-			cG:    200.0,
-			Ec:    0.8,
-			FIp:   [2]float64{0.6, 0.0},
-			FOp:   [2]float64{0.7, 0.0},
-			FPp:   0.3,
-			Epw:   0.0,
-			EPt:   [2]float64{0.0, 0.0},
-			EPR:   [2][]float64{make([]float64, 2), make([]float64, 2)},
-			EPW:   [2][]float64{make([]float64, 1), make([]float64, 1)},
-			sd:    [2]*RMSRF{sd, nil},
-			rm:    [2]*ROOM{room, nil},
+			rdpnlInput: rdpnlInput{
+				Name:  "TestPanel",
+				MC:    1,
+			},
+			rdpnlState: rdpnlState{
+				Wp:    0.5,
+				Wpold: 0.4,
+				cG:    200.0,
+				Ec:    0.8,
+				FIp:   [2]float64{0.6, 0.0},
+				FOp:   [2]float64{0.7, 0.0},
+				FPp:   0.3,
+				Epw:   0.0,
+				EPt:   [2]float64{0.0, 0.0},
+				EPR:   [2][]float64{make([]float64, 2), make([]float64, 2)},
+				EPW:   [2][]float64{make([]float64, 1), make([]float64, 1)},
+			},
+			rdpnlLinks: rdpnlLinks{
+				sd:    [2]*RMSRF{sd, nil},
+				rm:    [2]*ROOM{room, nil},
+			},
 		}
 	}
 
@@ -196,24 +216,36 @@ func TestPanelcf(t *testing.T) {
 
 		// 2番目の表面と室を設定
 		rdpnl.sd[1] = &RMSRF{
-			Name: "TestSurface2",
-			A:    8.0,
-			mrk:  '*',
-			mw:   rdpnl.sd[0].mw, // 同じMWALLを共有
-			ali:  7.0,
-			alic: 6.5,
-			RS:   80.0,
-			WSR:  0.7,
+			rmsrfInput: rmsrfInput{
+				Name: "TestSurface2",
+				A:    8.0,
+			},
+			rmsrfState: rmsrfState{
+				mrk:  '*',
+				ali:  7.0,
+				alic: 6.5,
+				RS:   80.0,
+				WSR:  0.7,
+			},
+			rmsrfLinks: rmsrfLinks{
+				mw:   rdpnl.sd[0].mw, // 同じMWALLを共有
+			},
 		}
 
 		rdpnl.rm[1] = &ROOM{
-			Name: "TestRoom2",
-			N:    3,
-			mrk:  '*',
-			alr:  make([]float64, 9),
-			trnx:  make([]*TRNX, 2),
-			rmpnl: make([]*RPANEL, 1),
-			rsrf: make([]*RMSRF, 3),
+			roomInput: roomInput{
+				Name: "TestRoom2",
+				N:    3,
+			},
+			roomState: roomState{
+				mrk:  '*',
+				alr:  make([]float64, 9),
+			},
+			roomLinks: roomLinks{
+				trnx:  make([]*TRNX, 2),
+				rmpnl: make([]*RPANEL, 1),
+				rsrf: make([]*RMSRF, 3),
+			},
 		}
 
 		// 2番目の室のalrとrsrfを初期化
@@ -229,9 +261,11 @@ func TestPanelcf(t *testing.T) {
 		rdpnl.rm[1].rsrf[0] = rdpnl.sd[1] // sd[1]をroom.rsrf[0]に設定（nrp=0になる）
 		for i := 1; i < 3; i++ {
 			rdpnl.rm[1].rsrf[i] = &RMSRF{
-				WSR:  0.15 + float64(i)*0.08,
-				WSRN: make([]float64, 2),
-				WSPL: make([]float64, 1),
+				rmsrfState: rmsrfState{
+					WSR:  0.15 + float64(i)*0.08,
+					WSRN: make([]float64, 2),
+					WSPL: make([]float64, 1),
+				},
 			}
 			rdpnl.rm[1].rsrf[i].WSRN[0] = 0.08 + float64(i)*0.04
 			rdpnl.rm[1].rsrf[i].WSRN[1] = 0.12 + float64(i)*0.04

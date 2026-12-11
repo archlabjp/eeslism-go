@@ -21,12 +21,18 @@ func newPVTestSurface(alo *float64) (*RMSRF, *EXSFS) {
 	PVwallPreCalc(&wall.PVwallcat)
 
 	sd := &RMSRF{
-		mw:    &MWALL{wall: wall},
-		exs:   0,
-		Iwall: 500.0,
-		Tf:    28.0,
-		oldTx: 30.0,
-		A:     10.0,
+		rmsrfLinks: rmsrfLinks{
+			mw:    &MWALL{wall: wall},
+			exs:   0,
+		},
+		rmsrfState: rmsrfState{
+			Iwall: 500.0,
+			Tf:    28.0,
+			oldTx: 30.0,
+		},
+		rmsrfInput: rmsrfInput{
+			A:     10.0,
+		},
 	}
 	sd.PVwall.Eff = 0.1
 
@@ -57,7 +63,7 @@ func TestFNTPV(t *testing.T) {
 	t.Run("fan on (rpnl.cG>0): Ap/Tf branch", func(t *testing.T) {
 		alo := 23.0
 		sd, exsfs := newPVTestSurface(&alo)
-		sd.rpnl = &RDPNL{cG: 100.0}
+		sd.rpnl = &RDPNL{rdpnlState: rdpnlState{cG: 100.0}}
 		wd := &WDAT{T: 25.0}
 		// TPV = (10*28 + 23*25 + 350)/(10+23) = 1205/33
 		want := 1205.0 / 33.0
@@ -70,7 +76,7 @@ func TestFNTPV(t *testing.T) {
 	t.Run("rpnl!=nil but cG=0 falls back to fan-off branch", func(t *testing.T) {
 		alo := 23.0
 		sd, exsfs := newPVTestSurface(&alo)
-		sd.rpnl = &RDPNL{cG: 0.0}
+		sd.rpnl = &RDPNL{rdpnlState: rdpnlState{cG: 0.0}}
 		wd := &WDAT{T: 25.0}
 		// cG が正でないため Kcoloff/oldTx 分岐となり fan-off と同値
 		want := 1525.0 / 43.0
@@ -190,7 +196,7 @@ func TestCalcPowerOutput(t *testing.T) {
 		noPV.PVwallFlg = false
 		noPV.PVwall.Power = -999.0 // センチネル。スキップされれば不変。
 
-		noWall := &RMSRF{mw: nil, PVwallFlg: true}
+		noWall := &RMSRF{rmsrfLinks: rmsrfLinks{mw: nil}, rmsrfInput: rmsrfInput{PVwallFlg: true}}
 		noWall.PVwall.Power = -999.0
 
 		wd := &WDAT{T: 30.0}

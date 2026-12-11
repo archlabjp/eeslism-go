@@ -34,11 +34,11 @@ func compntFixture(t *testing.T) (*RMVLS, *EQCAT) {
 	t.Helper()
 	rmvls := &RMVLS{
 		Room: []*ROOM{
-			{Name: "LivingRoom", achr: []*ACHIR{{}}, trnx: make([]*TRNX, 2), rmpnl: make([]*RPANEL, 1)},
-			{Name: "Bedroom", achr: []*ACHIR{{}}},
+			{roomInput: roomInput{Name: "LivingRoom"}, roomLinks: roomLinks{achr: []*ACHIR{{}}, trnx: make([]*TRNX, 2), rmpnl: make([]*RPANEL, 1)}},
+			{roomInput: roomInput{Name: "Bedroom"}, roomLinks: roomLinks{achr: []*ACHIR{{}}}},
 		},
 		Rdpnl: []*RDPNL{
-			{Name: "Panel1", MC: 1, Ntrm: [2]int{1, 0}, Nrp: [2]int{1, 0}},
+			{rdpnlInput: rdpnlInput{Name: "Panel1", MC: 1, Ntrm: [2]int{1, 0}, Nrp: [2]int{1, 0}}},
 		},
 	}
 	var eqcat EQCAT

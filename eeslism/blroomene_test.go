@@ -7,32 +7,42 @@ import (
 func TestRoomene(t *testing.T) {
 	// Setup basic room with energy calculation data
 	room := &ROOM{
-		Name:    "TestRoom",
-		N:       2,
-		rsrf:    make([]*RMSRF, 2),
-		Tr:      22.0,
-		Trold:   21.0,
-		xr:      0.008,
-		RH:      50.0,
-		hr:      45.0,
-		Nasup:   0,
-		cmp: &COMPNT{
-			Elouts: []*ELOUT{
-				{Sysv: 22.0},
-				{Sysv: 0.008},
+		roomInput: roomInput{
+			Name:    "TestRoom",
+			N:       2,
+			Nasup:   0,
+		},
+		roomLinks: roomLinks{
+			rsrf:    make([]*RMSRF, 2),
+			cmp: &COMPNT{
+				Elouts: []*ELOUT{
+					{Sysv: 22.0},
+					{Sysv: 0.008},
+				},
 			},
+		},
+		roomState: roomState{
+			Tr:      22.0,
+			Trold:   21.0,
+			xr:      0.008,
+			RH:      50.0,
+			hr:      45.0,
 		},
 	}
 
 	// Create mock surfaces
 	for i := 0; i < 2; i++ {
 		room.rsrf[i] = &RMSRF{
-			A:    10.0,
-			ali:  8.0,
-			alic: 3.0,
-			Ts:   20.0,
-			Te:   15.0,
-			RS:   100.0,
+			rmsrfInput: rmsrfInput{
+				A:    10.0,
+			},
+			rmsrfState: rmsrfState{
+				ali:  8.0,
+				alic: 3.0,
+				Ts:   20.0,
+				Te:   15.0,
+				RS:   100.0,
+			},
 		}
 	}
 
@@ -67,31 +77,41 @@ func TestRoomene(t *testing.T) {
 func TestRoomene_EnergyBalance(t *testing.T) {
 	// Test energy balance calculation
 	room := &ROOM{
-		Name:  "EnergyBalanceTest",
-		N:     1,
-		rsrf:  make([]*RMSRF, 1),
-		Tr:    25.0,
-		Trold: 24.0,
-		xr:    0.010,
-		RH:    60.0,
-		hr:    50.0,
-		Nasup: 0,
-		cmp: &COMPNT{
-			Elouts: []*ELOUT{
-				{Sysv: 25.0},
-				{Sysv: 0.010},
+		roomInput: roomInput{
+			Name:  "EnergyBalanceTest",
+			N:     1,
+			Nasup: 0,
+		},
+		roomLinks: roomLinks{
+			rsrf:  make([]*RMSRF, 1),
+			cmp: &COMPNT{
+				Elouts: []*ELOUT{
+					{Sysv: 25.0},
+					{Sysv: 0.010},
+				},
 			},
+		},
+		roomState: roomState{
+			Tr:    25.0,
+			Trold: 24.0,
+			xr:    0.010,
+			RH:    60.0,
+			hr:    50.0,
 		},
 	}
 
 	// Create surface
 	room.rsrf[0] = &RMSRF{
-		A:    15.0,
-		ali:  10.0,
-		alic: 4.0,
-		Ts:   23.0,
-		Te:   18.0,
-		RS:   150.0,
+		rmsrfInput: rmsrfInput{
+			A:    15.0,
+		},
+		rmsrfState: rmsrfState{
+			ali:  10.0,
+			alic: 4.0,
+			Ts:   23.0,
+			Te:   18.0,
+			RS:   150.0,
+		},
 	}
 
 	// Setup RMVLS
@@ -119,31 +139,41 @@ func TestRoomene_EnergyBalance(t *testing.T) {
 func TestRoomene_ZeroHeat(t *testing.T) {
 	// Test with zero heat inputs
 	room := &ROOM{
-		Name:  "ZeroHeatTest",
-		N:     1,
-		rsrf:  make([]*RMSRF, 1),
-		Tr:    20.0,
-		Trold: 20.0,
-		xr:    0.008,
-		RH:    50.0,
-		hr:    40.0,
-		Nasup: 0,
-		cmp: &COMPNT{
-			Elouts: []*ELOUT{
-				{Sysv: 20.0},
-				{Sysv: 0.008},
+		roomInput: roomInput{
+			Name:  "ZeroHeatTest",
+			N:     1,
+			Nasup: 0,
+		},
+		roomLinks: roomLinks{
+			rsrf:  make([]*RMSRF, 1),
+			cmp: &COMPNT{
+				Elouts: []*ELOUT{
+					{Sysv: 20.0},
+					{Sysv: 0.008},
+				},
 			},
+		},
+		roomState: roomState{
+			Tr:    20.0,
+			Trold: 20.0,
+			xr:    0.008,
+			RH:    50.0,
+			hr:    40.0,
 		},
 	}
 
 	// Create surface
 	room.rsrf[0] = &RMSRF{
-		A:    10.0,
-		ali:  8.0,
-		alic: 3.0,
-		Ts:   20.0,
-		Te:   20.0,
-		RS:   0.0,
+		rmsrfInput: rmsrfInput{
+			A:    10.0,
+		},
+		rmsrfState: rmsrfState{
+			ali:  8.0,
+			alic: 3.0,
+			Ts:   20.0,
+			Te:   20.0,
+			RS:   0.0,
+		},
 	}
 
 	// Setup RMVLS
@@ -167,20 +197,26 @@ func TestRoomene_ZeroHeat(t *testing.T) {
 func TestRoomene_MultiSurface(t *testing.T) {
 	// Test with multiple surfaces
 	room := &ROOM{
-		Name:  "MultiSurfaceTest",
-		N:     3,
-		rsrf:  make([]*RMSRF, 3),
-		Tr:    22.0,
-		Trold: 21.5,
-		xr:    0.009,
-		RH:    55.0,
-		hr:    48.0,
-		Nasup: 0,
-		cmp: &COMPNT{
-			Elouts: []*ELOUT{
-				{Sysv: 22.0},
-				{Sysv: 0.009},
+		roomInput: roomInput{
+			Name:  "MultiSurfaceTest",
+			N:     3,
+			Nasup: 0,
+		},
+		roomLinks: roomLinks{
+			rsrf:  make([]*RMSRF, 3),
+			cmp: &COMPNT{
+				Elouts: []*ELOUT{
+					{Sysv: 22.0},
+					{Sysv: 0.009},
+				},
 			},
+		},
+		roomState: roomState{
+			Tr:    22.0,
+			Trold: 21.5,
+			xr:    0.009,
+			RH:    55.0,
+			hr:    48.0,
 		},
 	}
 
@@ -200,12 +236,16 @@ func TestRoomene_MultiSurface(t *testing.T) {
 
 	for i := 0; i < 3; i++ {
 		room.rsrf[i] = &RMSRF{
-			A:    surfaceData[i].A,
-			ali:  surfaceData[i].ali,
-			alic: surfaceData[i].alic,
-			Ts:   surfaceData[i].Ts,
-			Te:   surfaceData[i].Te,
-			RS:   surfaceData[i].RS,
+			rmsrfInput: rmsrfInput{
+				A:    surfaceData[i].A,
+			},
+			rmsrfState: rmsrfState{
+				ali:  surfaceData[i].ali,
+				alic: surfaceData[i].alic,
+				Ts:   surfaceData[i].Ts,
+				Te:   surfaceData[i].Te,
+				RS:   surfaceData[i].RS,
+			},
 		}
 	}
 

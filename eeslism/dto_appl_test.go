@@ -37,8 +37,8 @@ type applFixture struct {
 func newApplFixture() *applFixture {
 	return &applFixture{
 		Room: []*ROOM{
-			{Name: "LD", Ltyp: ' '},
-			{Name: "K", Ltyp: ' '},
+			{roomInput: roomInput{Name: "LD", Ltyp: ' '}},
+			{roomInput: roomInput{Name: "K", Ltyp: ' '}},
 		},
 		// Val はスケジュールと同数を確保してから配る(アドレス共有の不変条件)
 		Schdl: &SCHDL{

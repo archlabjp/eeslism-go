@@ -32,10 +32,14 @@ func TestRdpnlldsschd(t *testing.T) {
 		// Test Loadt != nil with Toset > TEMPLIMIT
 		loadt := ControlSWType('t')
 		Rdpnl := &RDPNL{
-			Loadt: &loadt,
-			Toset: TEMPLIMIT + 1, // Above TEMPLIMIT
-			cmp: &COMPNT{
-				Elouts: []*ELOUT{{Control: ON_SW}},
+			rdpnlLinks: rdpnlLinks{
+				Loadt: &loadt,
+				cmp: &COMPNT{
+					Elouts: []*ELOUT{{Control: ON_SW}},
+				},
+			},
+			rdpnlState: rdpnlState{
+				Toset: TEMPLIMIT + 1, // Above TEMPLIMIT
 			},
 		}
 
@@ -50,10 +54,14 @@ func TestRdpnlldsschd(t *testing.T) {
 		// Test Loadt != nil with Toset <= TEMPLIMIT (OFF case)
 		loadt := ControlSWType('t')
 		Rdpnl := &RDPNL{
-			Loadt: &loadt,
-			Toset: TEMPLIMIT - 1, // Below TEMPLIMIT (-100)
-			cmp: &COMPNT{
-				Elouts: []*ELOUT{{Control: ON_SW}},
+			rdpnlLinks: rdpnlLinks{
+				Loadt: &loadt,
+				cmp: &COMPNT{
+					Elouts: []*ELOUT{{Control: ON_SW}},
+				},
+			},
+			rdpnlState: rdpnlState{
+				Toset: TEMPLIMIT - 1, // Below TEMPLIMIT (-100)
 			},
 		}
 
@@ -68,10 +76,14 @@ func TestRdpnlldsschd(t *testing.T) {
 		// Test Loadt != nil but Eo.Control == OFF_SW (should not change)
 		loadt := ControlSWType('t')
 		Rdpnl := &RDPNL{
-			Loadt: &loadt,
-			Toset: 25.0,
-			cmp: &COMPNT{
-				Elouts: []*ELOUT{{Control: OFF_SW}}, // Already OFF
+			rdpnlLinks: rdpnlLinks{
+				Loadt: &loadt,
+				cmp: &COMPNT{
+					Elouts: []*ELOUT{{Control: OFF_SW}}, // Already OFF
+				},
+			},
+			rdpnlState: rdpnlState{
+				Toset: 25.0,
 			},
 		}
 
@@ -86,10 +98,14 @@ func TestRdpnlldsschd(t *testing.T) {
 	t.Run("LoadtNil_NoChange", func(t *testing.T) {
 		// Test Loadt == nil (no load pointer - should not modify anything)
 		Rdpnl := &RDPNL{
-			Loadt: nil,
-			Toset: 25.0,
-			cmp: &COMPNT{
-				Elouts: []*ELOUT{{Control: ON_SW}},
+			rdpnlLinks: rdpnlLinks{
+				Loadt: nil,
+				cmp: &COMPNT{
+					Elouts: []*ELOUT{{Control: ON_SW}},
+				},
+			},
+			rdpnlState: rdpnlState{
+				Toset: 25.0,
 			},
 		}
 

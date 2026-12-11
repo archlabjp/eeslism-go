@@ -98,15 +98,17 @@ func TestSCHNM(t *testing.T) {
 func TestROOM(t *testing.T) {
 	t.Run("ROOM creation - Basic room", func(t *testing.T) {
 		room := &ROOM{
-			Name:  "LivingRoom",
-			N:     4,    // 周壁数
-			VRM:   50.0, // 室容積 [m3]
-			GRM:   60.0, // 室内空気質量 [kg]
-			MRM:   72000.0, // 室空気熱容量 [J/K]
-			Area:  120.0, // 室内表面総面積 [m2]
-			FArea: 20.0,  // 床面積 [m2]
-			Hcap:  5000.0, // 室内熱容量 [J/K]
-			Mxcap: 0.5,    // 室内湿気容量 [kg/(kg/kg)]
+			roomInput: roomInput{
+				Name:  "LivingRoom",
+				N:     4,    // 周壁数
+				VRM:   50.0, // 室容積 [m3]
+				GRM:   60.0, // 室内空気質量 [kg]
+				MRM:   72000.0, // 室空気熱容量 [J/K]
+				Area:  120.0, // 室内表面総面積 [m2]
+				FArea: 20.0,  // 床面積 [m2]
+				Hcap:  5000.0, // 室内熱容量 [J/K]
+				Mxcap: 0.5,    // 室内湿気容量 [kg/(kg/kg)]
+			},
 		}
 		
 		if room.Name != "LivingRoom" {
@@ -144,15 +146,19 @@ func TestROOM(t *testing.T) {
 		otcValue := 0.5
 		
 		room := &ROOM{
-			Name:    "ThermalRoom",
-			MCAP:    &mcapValue,  // 室内に置かれた物体の熱容量
-			CM:      &cmValue,    // 室内物体と室内空気の熱コンダクタンス
-			flrsr:   &flrsrValue, // 床の日射吸収比率
-			fsolm:   &fsolmValue, // 家具への日射吸収割合
-			alc:     &alcValue,   // 室内表面熱伝達率
-			OTsetCwgt: &otcValue, // 作用温度設定時の対流成分重み係数
-			rsrnx:   true,        // 隣室裏面の短波長放射考慮
-			fij:     'A',         // 形態係数（面積率）
+			roomInput: roomInput{
+				Name:    "ThermalRoom",
+				rsrnx:   true,        // 隣室裏面の短波長放射考慮
+				fij:     'A',         // 形態係数（面積率）
+			},
+			roomSchd: roomSchd{
+				MCAP:    &mcapValue,  // 室内に置かれた物体の熱容量
+				CM:      &cmValue,    // 室内物体と室内空気の熱コンダクタンス
+				flrsr:   &flrsrValue, // 床の日射吸収比率
+				fsolm:   &fsolmValue, // 家具への日射吸収割合
+				alc:     &alcValue,   // 室内表面熱伝達率
+				OTsetCwgt: &otcValue, // 作用温度設定時の対流成分重み係数
+			},
 		}
 		
 		if room.Name != "ThermalRoom" {
@@ -177,18 +183,22 @@ func TestROOM(t *testing.T) {
 
 	t.Run("ROOM with environmental conditions", func(t *testing.T) {
 		room := &ROOM{
-			Name:   "EnvironmentalRoom",
-			Tr:     25.5,  // 室内温度 [℃]
-			Trold:  25.0,  // 前時刻室内温度
-			xr:     0.012, // 室内絶対湿度 [kg/kg]
-			xrold:  0.011, // 前時刻室内絶対湿度
-			RH:     60.0,  // 相対湿度 [%]
-			Tsav:   24.8,  // 平均表面温度 [℃]
-			Tot:    25.2,  // 作用温度 [℃]
-			hr:     52.5,  // エンタルピー [kJ/kg]
-			PMV:    0.1,   // PMV値
-			SET:    24.9,  // SET(体感温度) [℃]
-			setpri: true,  // SET出力フラグ
+			roomInput: roomInput{
+				Name:   "EnvironmentalRoom",
+				setpri: true,  // SET出力フラグ
+			},
+			roomState: roomState{
+				Tr:     25.5,  // 室内温度 [℃]
+				Trold:  25.0,  // 前時刻室内温度
+				xr:     0.012, // 室内絶対湿度 [kg/kg]
+				xrold:  0.011, // 前時刻室内絶対湿度
+				RH:     60.0,  // 相対湿度 [%]
+				Tsav:   24.8,  // 平均表面温度 [℃]
+				Tot:    25.2,  // 作用温度 [℃]
+				hr:     52.5,  // エンタルピー [kJ/kg]
+				PMV:    0.1,   // PMV値
+				SET:    24.9,  // SET(体感温度) [℃]
+			},
 		}
 		
 		if room.Name != "EnvironmentalRoom" {
@@ -229,11 +239,15 @@ func TestROOM(t *testing.T) {
 
 	t.Run("ROOM output flags", func(t *testing.T) {
 		room := &ROOM{
-			Name:   "OutputRoom",
-			sfpri:  true, // 表面温度出力指定
-			eqpri:  true, // 日射、室内発熱取得出力指定
-			setpri: true, // SET出力フラグ
-			mrk:    '*',  // マーク
+			roomInput: roomInput{
+				Name:   "OutputRoom",
+				sfpri:  true, // 表面温度出力指定
+				eqpri:  true, // 日射、室内発熱取得出力指定
+				setpri: true, // SET出力フラグ
+			},
+			roomState: roomState{
+				mrk:    '*',  // マーク
+			},
 		}
 		
 		if room.Name != "OutputRoom" {

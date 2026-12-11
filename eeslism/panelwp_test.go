@@ -11,40 +11,52 @@ func TestPanelwp(t *testing.T) {
 	// テスト用のヘルパー関数：RDPNL構造体を初期化
 	createTestRDPNL := func() *RDPNL {
 		return &RDPNL{
-			Name:  "TestPanel",
-			MC:    1,
-			Wp:    0.0,
-			Wpold: 0.0,
-			cG:    0.0,
-			Ec:    0.0,
-			sd: [2]*RMSRF{
-				{
-					A:   10.0, // 面積 10m2
-					mrk: ' ',
-					mw: &MWALL{
-						wall: &WALL{
-							WallType:  WallType_P, // 通常の床暖房パネル
-							chrRinput: false,
-							Kc:        100.0,
-							Kcd:       50.0,
+			rdpnlInput: rdpnlInput{
+				Name:  "TestPanel",
+				MC:    1,
+			},
+			rdpnlState: rdpnlState{
+				Wp:    0.0,
+				Wpold: 0.0,
+				cG:    0.0,
+				Ec:    0.0,
+			},
+			rdpnlLinks: rdpnlLinks{
+				sd: [2]*RMSRF{
+					{
+						rmsrfInput: rmsrfInput{
+							A:   10.0, // 面積 10m2
+						},
+						rmsrfState: rmsrfState{
+							mrk: ' ',
+						},
+						rmsrfLinks: rmsrfLinks{
+							mw: &MWALL{
+								wall: &WALL{
+									WallType:  WallType_P, // 通常の床暖房パネル
+									chrRinput: false,
+									Kc:        100.0,
+									Kcd:       50.0,
+								},
+							},
 						},
 					},
 				},
-			},
-			rm: [2]*ROOM{
-				{mrk: ' '},
-			},
-			cmp: &COMPNT{
-				Elouts: []*ELOUT{
-					{
-						Control: OFF_SW,
-						G:       0.0,
-						Fluid:   WATER_FLD,
-					},
+				rm: [2]*ROOM{
+					{roomState: roomState{mrk: ' '}},
 				},
-				Elins: []*ELIN{
-					{
-						Upv: &ELOUT{}, // nilでないポインタ
+				cmp: &COMPNT{
+					Elouts: []*ELOUT{
+						{
+							Control: OFF_SW,
+							G:       0.0,
+							Fluid:   WATER_FLD,
+						},
+					},
+					Elins: []*ELIN{
+						{
+							Upv: &ELOUT{}, // nilでないポインタ
+						},
 					},
 				},
 			},
@@ -183,8 +195,8 @@ func TestPanelwp(t *testing.T) {
 	t.Run("WpChangeDetection", func(t *testing.T) {
 		rdpnl := createTestRDPNL()
 		rdpnl.MC = 2 // 共用壁
-		rdpnl.sd[1] = &RMSRF{mrk: ' '}
-		rdpnl.rm[1] = &ROOM{mrk: ' '}
+		rdpnl.sd[1] = &RMSRF{rmsrfState: rmsrfState{mrk: ' '}}
+		rdpnl.rm[1] = &ROOM{roomState: roomState{mrk: ' '}}
 		rdpnl.Wpold = 0.0
 		rdpnl.cmp.Elouts[0].Control = ON_SW
 		rdpnl.cmp.Elouts[0].G = 0.1

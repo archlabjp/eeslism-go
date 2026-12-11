@@ -39,8 +39,8 @@ type resiFixture struct {
 func newResiFixture() *resiFixture {
 	return &resiFixture{
 		Room: []*ROOM{
-			{Name: "LD", Ltyp: ' '},
-			{Name: "MBroom", Ltyp: ' '},
+			{roomInput: roomInput{Name: "LD", Ltyp: ' '}},
+			{roomInput: roomInput{Name: "MBroom", Ltyp: ' '}},
 		},
 		// Val はスケジュールと同数を確保してから配る(アドレス共有の不変条件)
 		Schdl: &SCHDL{

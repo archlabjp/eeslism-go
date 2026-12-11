@@ -66,19 +66,25 @@ func TestWALL(t *testing.T) {
 // TestRMSRF tests the RMSRF structure
 func TestRMSRF(t *testing.T) {
 	t.Run("RMSRF creation", func(t *testing.T) {
-		room := &ROOM{Name: "TestRoom"}
+		room := &ROOM{roomInput: roomInput{Name: "TestRoom"}}
 		
 		rmsrf := &RMSRF{
-			Name:  "TestSurface",
-			ble:   BLE_ExternalWall,
-			typ:   RMSRFType_H,
-			mwtype: RMSRFMwType_I,
-			room:  room,
-			A:     10.0,
-			Eo:    0.9,
-			as:    0.7,
-			ali:   8.0,
-			alo:   25.0,
+			rmsrfInput: rmsrfInput{
+				Name:  "TestSurface",
+				ble:   BLE_ExternalWall,
+				typ:   RMSRFType_H,
+				mwtype: RMSRFMwType_I,
+				A:     10.0,
+				Eo:    0.9,
+				as:    0.7,
+			},
+			rmsrfLinks: rmsrfLinks{
+				room:  room,
+			},
+			rmsrfState: rmsrfState{
+				ali:   8.0,
+				alo:   25.0,
+			},
 		}
 		
 		if rmsrf.Name != "TestSurface" {

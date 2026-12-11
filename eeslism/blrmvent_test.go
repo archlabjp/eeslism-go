@@ -13,7 +13,7 @@ func TestVentdata(t *testing.T) {
 	}
 
 	Room := []*ROOM{
-		{Name: "Living"},
+		{roomInput: roomInput{Name: "Living"}},
 	}
 	Simc := &SIMCONTL{}
 
@@ -40,9 +40,11 @@ func TestAichschdlr(t *testing.T) {
 	val := []float64{0.5, 0.2}
 	rooms := []*ROOM{
 		{
-			achr: []*ACHIR{
-				{sch: 0},
-				{sch: 1},
+			roomLinks: roomLinks{
+				achr: []*ACHIR{
+					{sch: 0},
+					{sch: 1},
+				},
 			},
 		},
 	}
@@ -64,10 +66,12 @@ func TestAichschdlr_ZeroNegativeValues(t *testing.T) {
 	val := []float64{0.0, -0.5, 0.3}
 	rooms := []*ROOM{
 		{
-			achr: []*ACHIR{
-				{sch: 0, Gvr: 1.0}, // Should become 0.0
-				{sch: 1, Gvr: 2.0}, // Should become 0.0 (negative value)
-				{sch: 2, Gvr: 0.0}, // Should become 0.3
+			roomLinks: roomLinks{
+				achr: []*ACHIR{
+					{sch: 0, Gvr: 1.0}, // Should become 0.0
+					{sch: 1, Gvr: 2.0}, // Should become 0.0 (negative value)
+					{sch: 2, Gvr: 0.0}, // Should become 0.3
+				},
 			},
 		},
 	}
@@ -93,18 +97,24 @@ func TestAichschdlr_MultipleRooms(t *testing.T) {
 	val := []float64{0.5, 0.0}
 	rooms := []*ROOM{
 		{
-			achr: []*ACHIR{
-				{sch: 0},
+			roomLinks: roomLinks{
+				achr: []*ACHIR{
+					{sch: 0},
+				},
 			},
 		},
 		{
-			achr: []*ACHIR{
-				{sch: 0},
-				{sch: 1},
+			roomLinks: roomLinks{
+				achr: []*ACHIR{
+					{sch: 0},
+					{sch: 1},
+				},
 			},
 		},
 		{
-			achr: []*ACHIR{},
+			roomLinks: roomLinks{
+				achr: []*ACHIR{},
+			},
 		},
 	}
 

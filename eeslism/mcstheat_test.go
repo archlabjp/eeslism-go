@@ -187,7 +187,7 @@ func TestStheatint(t *testing.T) {
 		stheats := []*STHEAT{stheat}
 
 		// Create a room component for roomptr to find
-		room := &ROOM{Name: "TestRoom", Tot: 20.0}
+		room := &ROOM{roomInput: roomInput{Name: "TestRoom"}, roomState: roomState{Tot: 20.0}}
 		roomCmp := &COMPNT{Name: "TestRoom", Eqp: room}
 		compnts := []*COMPNT{roomCmp}
 
@@ -426,8 +426,12 @@ func TestStheatcfv(t *testing.T) {
 	t.Run("BasicCalculation_WithRoom", func(t *testing.T) {
 		stheat := createBasicSTHEAT()
 		stheat.Room = &ROOM{
-			Name: "TestRoom",
-			Tot:  22.0, // Room temperature
+			roomInput: roomInput{
+				Name: "TestRoom",
+			},
+			roomState: roomState{
+				Tot: 22.0, // Room temperature
+			},
 		}
 		stheat.Cmp.Envname = "" // No environment name
 
@@ -477,8 +481,12 @@ func TestStheatcfv(t *testing.T) {
 		stheat := createBasicSTHEAT()
 		stheat.Cmp.Control = OFF_SW
 		stheat.Room = &ROOM{
-			Name: "TestRoom",
-			Tot:  22.0,
+			roomInput: roomInput{
+				Name: "TestRoom",
+			},
+			roomState: roomState{
+				Tot: 22.0,
+			},
 		}
 
 		stheats := []*STHEAT{stheat}
@@ -494,8 +502,12 @@ func TestStheatcfv(t *testing.T) {
 		stheat := createBasicSTHEAT()
 		stheat.Cmp.Elouts[0].Control = OFF_SW
 		stheat.Room = &ROOM{
-			Name: "TestRoom",
-			Tot:  22.0,
+			roomInput: roomInput{
+				Name: "TestRoom",
+			},
+			roomState: roomState{
+				Tot: 22.0,
+			},
 		}
 
 		stheats := []*STHEAT{stheat}
@@ -526,9 +538,13 @@ func TestStheatene(t *testing.T) {
 	t.Run("BasicEnergyCalculation", func(t *testing.T) {
 		stheat := createBasicSTHEAT()
 		stheat.Room = &ROOM{
-			Name: "TestRoom",
-			Tot:  22.0,
-			Qeqp: 0.0,
+			roomInput: roomInput{
+				Name: "TestRoom",
+			},
+			roomState: roomState{
+				Tot:  22.0,
+				Qeqp: 0.0,
+			},
 		}
 		stheat.Cmp.Envname = ""
 		stheat.CG = spcheatWarn(os.Stderr, AIRa_FLD) * 0.1 // Pre-calculated
@@ -568,9 +584,13 @@ func TestStheatene(t *testing.T) {
 	t.Run("RoomQeqpUpdate", func(t *testing.T) {
 		stheat := createBasicSTHEAT()
 		stheat.Room = &ROOM{
-			Name: "TestRoom",
-			Tot:  22.0,
-			Qeqp: 0.0,
+			roomInput: roomInput{
+				Name: "TestRoom",
+			},
+			roomState: roomState{
+				Tot:  22.0,
+				Qeqp: 0.0,
+			},
 		}
 		stheat.Cmp.Envname = ""
 		stheat.CG = spcheatWarn(os.Stderr, AIRa_FLD) * 0.1

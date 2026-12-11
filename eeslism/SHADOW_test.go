@@ -55,13 +55,13 @@ func TestSHADOWlp(t *testing.T) {
 		P:     []XYZ{{-1, -1, 1}, {1, -1, 1}, {1, 1, 1}, {-1, 1, 1}},
 		e:     XYZ{0, 0, 1},
 	}
-	LP := []P_MENN{
+	LP := []*P_MENN{
 		{
 			P:     []XYZ{{-1, -1, 0}, {1, -1, 0}, {1, 1, 0}, {-1, 1, 0}},
 			e:     XYZ{0, 0, 1},
 		},
 	}
-	MP := []P_MENN{}
+	MP := []*P_MENN{}
 
 	s.ps = make([][]float64, lpn)
 	for i := 0; i < lpn; i++ {

@@ -304,8 +304,8 @@ func SHADOWlp(
 	s *bekt,
 	t *bekt,
 	lp *P_MENN,
-	LP []P_MENN,
-	MP []P_MENN,
+	LP []*P_MENN,
+	MP []*P_MENN,
 ) {
 	lpn, mpn := len(LP), len(MP)
 	var Am, Bm, Amx, Amy, Amz, Bmx, Bmy, Bmz, A, B, wap float64

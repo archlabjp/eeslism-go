@@ -28,7 +28,7 @@ import (
 	"os"
 )
 
-func ZPRINT(lp []P_MENN, op []P_MENN, name string) {
+func ZPRINT(lp []*P_MENN, op []*P_MENN, name string) {
 	name += ".gchi"
 	fp, err := os.Create(name)
 	if err != nil {

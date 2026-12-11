@@ -76,7 +76,7 @@ func ffactor_printf(fp4 io.Writer, mp, lp []*P_MENN, Mon, Day int) {
 }
 
 /*-----------法線ベクトルの出力-----------*/
-func e_printf(p []P_MENN, name string) {
+func e_printf(p []*P_MENN, name string) {
 	var i int
 	var fp *os.File
 
@@ -133,7 +133,7 @@ func mp_printf(mp []*P_MENN, name string) {
 }
 
 /*------MP面の前面地面のポイント座標出力---------------------*/
-func gp_printf(gp [][]XYZ, mp []P_MENN, name string) {
+func gp_printf(gp [][]XYZ, mp []*P_MENN, name string) {
 	var i, k int
 	var fp *os.File
 
@@ -157,7 +157,7 @@ func gp_printf(gp [][]XYZ, mp []P_MENN, name string) {
 }
 
 /*------LP面の情報出力---------------------------*/
-func lp_printf(lp []P_MENN, name string) {
+func lp_printf(lp []*P_MENN, name string) {
 	var i int
 	var fp *os.File
 
@@ -179,7 +179,7 @@ func lp_printf(lp []P_MENN, name string) {
 }
 
 /*--------------LP面毎の日射遮蔽率出力--------------*/
-func lp_shad_printf(lp []P_MENN, name string) {
+func lp_shad_printf(lp []*P_MENN, name string) {
 	var fp *os.File
 	var i, j int
 	lpn := len(lp)

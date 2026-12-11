@@ -16,7 +16,7 @@ func TestZPRINT(t *testing.T) {
 	}()
 
 	// Create test OP data
-	op := []P_MENN{
+	op := []*P_MENN{
 		{
 			opname: "TestOP1",
 			P: []XYZ{
@@ -40,7 +40,7 @@ func TestZPRINT(t *testing.T) {
 	}
 
 	// Create test LP data
-	lp := []P_MENN{
+	lp := []*P_MENN{
 		{
 			opname: "TestLP1",
 			P: []XYZ{
@@ -108,8 +108,8 @@ func TestZPRINT_EmptyData(t *testing.T) {
 	}()
 
 	// Test with empty arrays
-	var op []P_MENN
-	var lp []P_MENN
+	var op []*P_MENN
+	var lp []*P_MENN
 
 	// Should not panic with empty data
 	ZPRINT(lp, op, testFileName)
@@ -143,7 +143,7 @@ func TestZPRINT_MultiplePolygons(t *testing.T) {
 	}()
 
 	// Create test data with multiple polygons
-	op := []P_MENN{
+	op := []*P_MENN{
 		{
 			opname: "OP1",
 			P: []XYZ{
@@ -165,7 +165,7 @@ func TestZPRINT_MultiplePolygons(t *testing.T) {
 		},
 	}
 
-	lp := []P_MENN{
+	lp := []*P_MENN{
 		{
 			opname: "LP1",
 			P: []XYZ{

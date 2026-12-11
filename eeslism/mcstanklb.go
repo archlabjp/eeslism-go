@@ -17,6 +17,8 @@
 
 package eeslism
 
+import "os"
+
 const TSTOLE = 0.04
 
 /*
@@ -103,7 +105,7 @@ stofc (Storage Tank Coefficient Calculation)
 */
 func stofc(N, Nin int, Jcin, Jcout []int,
 	ihex []rune, ihxeff []float64, Jva, Jvb int, Mdt, KS []float64,
-	gxr float64, Tenv *float64, Tssold, cGwin, EGwin, B, R, d, fg []float64) {
+	gxr float64, Tenv *float64, Tssold, cGwin, EGwin, B, R, d, fg []float64, ferr *os.File) {
 	N2 := N * N
 	for j := 0; j < N2; j++ {
 		B[j] = 0.0
@@ -150,7 +152,7 @@ func stofc(N, Nin int, Jcin, Jcout []int,
 	B[0] += mathAbs(B[1])
 	B[N*N-1] += mathAbs(B[N*N-2])
 
-	Matinv(B, N, N, "<stofc>")
+	matinvExit(ferr, Matinv(B, N, N, "<stofc>"))
 	Matmalv(B, R, N, N, d)
 
 	fgIndex := 0

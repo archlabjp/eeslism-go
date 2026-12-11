@@ -225,7 +225,7 @@ Pumpint (Pump Initialization)
 この関数は、太陽電池ポンプのような再生可能エネルギーを利用した熱搬送システムのモデル化において、
 日射量とポンプ運転の連動を正確に表現するための重要な役割を果たします。
 */
-func Pumpint(Pump []*PUMP, Exs []*EXSF) {
+func Pumpint(Pump []*PUMP, Exs []*EXSF, ferr *os.File) {
 	for _, p := range Pump {
 		if p.Cat.Type == "P" {
 			p.Sol = nil
@@ -236,7 +236,7 @@ func Pumpint(Pump []*PUMP, Exs []*EXSF) {
 				}
 			}
 			if p.Sol == nil {
-				Eprint("Pumpint", p.Cmp.Exsname)
+				Eprint(ferr, "Pumpint", p.Cmp.Exsname)
 			}
 		}
 	}
@@ -343,14 +343,16 @@ Pumpcfv (Pump/Fan Characteristic Function Value Calculation)
 熱搬送システム全体の熱供給能力、エネルギー消費量、
 および熱負荷への応答をシミュレーションするために不可欠な役割を果たします。
 */
-func Pumpcfv(Pump []*PUMP) {
+func Pumpcfv(Pump []*PUMP, ferr *os.File) {
 	for _, p := range Pump {
 		if p.Cmp.Control != OFF_SW {
 			Eo1 := p.Cmp.Elouts[0]
-			cG := Spcheat(Eo1.Fluid) * Eo1.G
+			cG := spcheatWarn(ferr, Eo1.Fluid) * Eo1.G
 			p.CG = cG
 			Eo1.Coeffo = cG
-			p.PLC = PumpFanPLC(Eo1.G/p.G, p)
+			var plcErr error
+			p.PLC, plcErr = PumpFanPLC(Eo1.G/p.G, p)
+			EprintErr(ferr, plcErr)
 			Eo1.Co = p.Cat.qef * p.E * p.PLC
 			Eo1.Coeffin[0] = -cG
 
@@ -398,16 +400,21 @@ PumpFanPLC (Pump/Fan Partial Load Characteristic Curve)
 熱搬送システムや空調システムの省エネルギー設計、
 および運用改善のための意思決定に不可欠な役割を果たします。
 */
-func PumpFanPLC(XQ float64, Pump *PUMP) float64 {
+//
+// 部分負荷特性(pfcmp)が未設定のとき、C版は Eprint("PUMP oir FAN", ...) を出して
+// 0.0 を返す。Go版の PumpFanPLC は出力先を持たない計算関数なので、0.0 とともに
+// そのメッセージを *EprintError として返し、出力は呼び出し側(Pumpcfv)が行う。
+func PumpFanPLC(XQ float64, Pump *PUMP) (float64, error) {
 	var Buff, dQ float64
 	var i int
+	var err error
 	cat := Pump.Cat
 
 	dQ = math.Min(1.0, math.Max(XQ, 0.25))
 
 	if cat.pfcmp == nil {
 		Err := fmt.Sprintf("<PumpFanPLC>  PFtype=%c  type=%s", cat.pftype, cat.Type)
-		Eprint("PUMP oir FAN", string(Err[:]))
+		err = &EprintError{Key: "PUMP oir FAN", Msg: string(Err[:])}
 		Buff = 0.0
 	} else {
 		Buff = 0.0
@@ -416,7 +423,7 @@ func PumpFanPLC(XQ float64, Pump *PUMP) float64 {
 			Buff += cat.pfcmp.dblcoeff[i] * mathPow(dQ, float64(i))
 		}
 	}
-	return Buff
+	return Buff, err
 }
 
 /* --------------------------- */
@@ -704,7 +711,7 @@ PFcmpdata (Pump/Fan Characteristic Data)
 // 戻り値は DTO(PumpFanCurveSpec のリスト)で、buildEqcat に値として渡される。
 // ファイルが無い場合は空リストを返すので、`EqcatInput.PumpFanCurves` に
 // 特性式係数を直接書けばファイル無しでも PUMP/FAN を定義できる。
-func PFcmpdata(efl_path string) []PumpFanCurveSpec {
+func PFcmpdata(efl_path string, ferr *os.File) []PumpFanCurveSpec {
 	pumpfanlstPath := filepath.Join(efl_path, "pumpfanlst.efl")
 	fl, err := os.Open(pumpfanlstPath)
 	if err != nil {
@@ -713,14 +720,14 @@ func PFcmpdata(efl_path string) []PumpFanCurveSpec {
 	}
 	defer fl.Close()
 
-	return parsePumpfanlst(fl)
+	return parsePumpfanlst(fl, ferr)
 }
 
 // parsePumpfanlst は pumpfanlst.efl の内容を解釈して
 // ポンプ・ファンの部分負荷特性カタログの DTO を返す。
 //
 // 1件は `<PUMP|FAN> <タイプ> <係数…> ;`。`!` で始まる行はコメント、`*` で終わる。
-func parsePumpfanlst(fl io.Reader) []PumpFanCurveSpec {
+func parsePumpfanlst(fl io.Reader, ferr *os.File) []PumpFanCurveSpec {
 	var s string
 	var c rune
 	var i int
@@ -755,7 +762,7 @@ func parsePumpfanlst(fl io.Reader) []PumpFanCurveSpec {
 			case string(PUMP_TYPE), string(FAN_TYPE):
 				pfcmp.Kind = s
 			default:
-				Eprint("<pumpfanlst.efl>", s)
+				Eprint(ferr, "<pumpfanlst.efl>", s)
 			}
 
 			_, err = fmt.Fscanf(fl, "%s", &s)

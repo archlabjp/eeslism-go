@@ -19,6 +19,7 @@ package eeslism
 
 import (
 	"fmt"
+	"os"
 	"regexp"
 	"strconv"
 	"strings"
@@ -49,12 +50,12 @@ var dayweekHolidayRe = regexp.MustCompile(`^(\d+)/(\d+)$`)
 // 引数 fi は曜日設定カタログ `dayweek.efl` の内容、week は WEEK セクションの内容、
 // key は WEEK セクションが入力に存在したかどうか(0 なら存在しない)。
 // key は「WEEK の DTO があるか(`in != nil`)」と1対1に対応する。
-func Dayweek(fi string, week string, daywk []int, key int) {
+func Dayweek(fi string, week string, daywk []int, key int, ferr *os.File) {
 	var in *WeekInput
 	if key != 0 {
 		in = parseWeek(week)
 	}
-	buildDayweek(in, parseDayweek(fi), daywk)
+	buildDayweek(in, parseDayweek(fi), daywk, ferr)
 }
 
 // parseWeek は WEEK セクションのテキストを解釈して DTO を返す。
@@ -111,7 +112,7 @@ func parseDayweek(fi string) *DayweekTable {
 // in が nil(= WEEK セクションが無い)のときはカタログの既定起算日を使う。
 // 起算日から1日ずつ Mon(0)→…→Sun(6)→Mon(0) と巡回させ、
 // 最後に祝日を 7(Hol)で上書きする。
-func buildDayweek(in *WeekInput, tbl *DayweekTable, daywk []int) {
+func buildDayweek(in *WeekInput, tbl *DayweekTable, daywk []int, ferr *os.File) {
 	start := in
 	if start == nil {
 		if tbl == nil || tbl.Start == nil {
@@ -136,7 +137,7 @@ func buildDayweek(in *WeekInput, tbl *DayweekTable, daywk []int) {
 	if id == 8 {
 		// C版 eschdata.c と同じく到達しない(id は 0..7)。
 		// 「曜日名が見つからない」を検出したいなら別の書き方が要る。
-		Eprint("<Dayweek>", start.Weekday)
+		Eprint(ferr, "<Dayweek>", start.Weekday)
 	}
 
 	// 開始日と終了日

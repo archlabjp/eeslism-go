@@ -16,6 +16,7 @@ package eeslism
 import (
 	"encoding/json"
 	"math"
+	"os"
 	"strconv"
 	"strings"
 	"testing"
@@ -128,7 +129,7 @@ func wallSampleCatalog() []WallMaterial {
 // --------------------------------------------------------------------
 
 func TestParseWall(t *testing.T) {
-	got := parseWall(wallSection(t, wallSampleText))
+	got := parseWall(wallSection(t, wallSampleText), os.Stderr)
 
 	if diff := cmp.Diff(wallSampleInput(), got); diff != "" {
 		t.Errorf("parseWall() の DTO が期待と異なる (-want +got):\n%s", diff)
@@ -212,7 +213,7 @@ func TestParseWallLayer_PanelEfficiencyMatchesCVersion(t *testing.T) {
 	}
 	var walls []*WALL
 	dfwl := DFWL{}
-	buildWall(in, nil, &walls, &dfwl, nil)
+	buildWall(in, nil, &walls, &dfwl, nil, os.Stderr)
 
 	if walls[0].effpnl != 0.8 {
 		t.Errorf("`<P>:0.8` の effpnl = %v, want 0.8", walls[0].effpnl)
@@ -227,7 +228,7 @@ func TestParseWallLayer_PanelEfficiencyMatchesCVersion(t *testing.T) {
 func TestParseWall_ApmaxKeyMatchesCVersion(t *testing.T) {
 	var in *WallInput
 	out := captureStdout(t, func() {
-		in = parseWall(wallSection(t, "WALL\n\t-R:PVRoof apmax=-0.41 ap=8.0 RC-100 ;\n*\n"))
+		in = parseWall(wallSection(t, "WALL\n\t-R:PVRoof apmax=-0.41 ap=8.0 RC-100 ;\n*\n"), os.Stderr)
 	})
 	if strings.Contains(out, "<Walldata>") {
 		t.Errorf("`apmax=` が未知キー扱いされている: %q", out)
@@ -246,14 +247,14 @@ func TestParseWall_ApmaxKeyMatchesCVersion(t *testing.T) {
 	in.Materials = []WallMaterial{{Code: "ali", Cond: 9.3}, {Code: "RC", Cond: 1.6, Cro: 1896.0}}
 	var walls []*WALL
 	dfwl := DFWL{}
-	buildWall(in, nil, &walls, &dfwl, nil)
+	buildWall(in, nil, &walls, &dfwl, nil, os.Stderr)
 	if walls[0].PVwallcat.Apmax != -0.41 || walls[0].PVwallcat.Ap != 8.0 {
 		t.Errorf("PVwallcat: Apmax=%v Ap=%v", walls[0].PVwallcat.Apmax, walls[0].PVwallcat.Ap)
 	}
 
 	// 旧綴り `apamax=` は C版に無いキーなので、未知キーとして警告される
 	out = captureStdout(t, func() {
-		in = parseWall(wallSection(t, "WALL\n\t-R:PVRoof apamax=-0.41 RC-100 ;\n*\n"))
+		in = parseWall(wallSection(t, "WALL\n\t-R:PVRoof apamax=-0.41 RC-100 ;\n*\n"), os.Stderr)
 	})
 	if !strings.Contains(out, "<Walldata>") || !strings.Contains(out, "apamax=-0.41") {
 		t.Errorf("旧綴り `apamax=` は未知キーとして警告されるべき: %q", out)
@@ -266,7 +267,7 @@ func TestParseWall_ApmaxKeyMatchesCVersion(t *testing.T) {
 // 部位コード・壁体名の3通りの書き方。
 // 名前のない `-<ble>` はその部位の既定壁体を意味する(DFWL への登録は buildWall)。
 func TestParseWall_BleAndName(t *testing.T) {
-	in := parseWall(wallSection(t, "WALL\n\t-E:Ex\tRC-150 ;\n\t-i\tRC-150 ;\n\tPlain\tRC-150 ;\n*\n"))
+	in := parseWall(wallSection(t, "WALL\n\t-E:Ex\tRC-150 ;\n\t-i\tRC-150 ;\n\tPlain\tRC-150 ;\n*\n"), os.Stderr)
 
 	want := []struct{ ble, name string }{{"E", "Ex"}, {"i", ""}, {"", "Plain"}}
 	if len(in.Walls) != len(want) {
@@ -285,7 +286,7 @@ func TestParseWall_BleAndName(t *testing.T) {
 // EXSRF の alo= のような「DTO では表せない中間状態」は WALL には生じない。
 // 層(`<P>` を含む)は順序付きリストなので、重複してもそのまま保持できる。
 func TestParseWall_DuplicateKeyIsLastWins(t *testing.T) {
-	in := parseWall(wallSection(t, "WALL\n\t-E:Dup Ei=0.8 Ei=0.5 RC-150 <P> RC-100 <C> ;\n*\n"))
+	in := parseWall(wallSection(t, "WALL\n\t-E:Dup Ei=0.8 Ei=0.5 RC-150 <P> RC-100 <C> ;\n*\n"), os.Stderr)
 
 	wd := in.Walls[0]
 	if wd.Ei == nil || *wd.Ei != 0.5 {
@@ -307,7 +308,7 @@ func TestParseWall_DuplicateKeyIsLastWins(t *testing.T) {
 func TestParseWall_UnknownKeyIsSkipped(t *testing.T) {
 	var in *WallInput
 	out := captureStdout(t, func() {
-		in = parseWall(wallSection(t, "WALL\n\t-F:Floor GPB-12 Kpm=0.05 ;\n*\n"))
+		in = parseWall(wallSection(t, "WALL\n\t-F:Floor GPB-12 Kpm=0.05 ;\n*\n"), os.Stderr)
 	})
 
 	if !strings.Contains(out, "<Walldata>") || !strings.Contains(out, "Kpm=0.05") {
@@ -332,7 +333,7 @@ IGNORED	1.0	1.0
 		{Code: "RC", Cond: 1.6, Cro: 1896.0},
 		{Code: "ali", Cond: 9.3, Cro: 0.0},
 	}
-	if diff := cmp.Diff(want, parseWbmlist(text)); diff != "" {
+	if diff := cmp.Diff(want, parseWbmlist(text, os.Stderr)); diff != "" {
 		t.Errorf("parseWbmlist() (-want +got):\n%s", diff)
 	}
 }
@@ -344,7 +345,7 @@ IGNORED	1.0	1.0
 func TestBuildWall_FromHandWrittenDTO(t *testing.T) {
 	var walls []*WALL
 	dfwl := DFWL{}
-	buildWall(wallSampleInput(), wallSampleCatalog(), &walls, &dfwl, nil)
+	buildWall(wallSampleInput(), wallSampleCatalog(), &walls, &dfwl, nil, os.Stderr)
 
 	if len(walls) != 7 {
 		t.Fatalf("壁体数 = %d, want 7", len(walls))
@@ -454,7 +455,7 @@ func TestBuildWall_WithoutCatalog(t *testing.T) {
 
 	var walls []*WALL
 	dfwl := DFWL{}
-	buildWall(in, nil /* カタログファイルなし */, &walls, &dfwl, nil)
+	buildWall(in, nil /* カタログファイルなし */, &walls, &dfwl, nil, os.Stderr)
 
 	if len(walls) != 1 {
 		t.Fatalf("壁体数 = %d, want 1", len(walls))
@@ -500,7 +501,7 @@ func TestBuildWall_InlineMaterialsOverrideCatalog(t *testing.T) {
 
 	var walls []*WALL
 	dfwl := DFWL{}
-	buildWall(in, catalog, &walls, &dfwl, nil)
+	buildWall(in, catalog, &walls, &dfwl, nil, os.Stderr)
 
 	if walls[0].welm[1].Cond != 2.0 {
 		t.Errorf("RC.Cond = %v, want 2.0 (DTO 内蔵カタログが優先)", walls[0].welm[1].Cond)
@@ -530,7 +531,7 @@ func TestBuildWall_PCMNameResolution(t *testing.T) {
 
 	var walls []*WALL
 	dfwl := DFWL{}
-	buildWall(in, nil, &walls, &dfwl, []*PCM{pcmA, pcmB})
+	buildWall(in, nil, &walls, &dfwl, []*PCM{pcmA, pcmB}, os.Stderr)
 
 	w := walls[0]
 	if !w.PCMflg {
@@ -575,7 +576,7 @@ func TestBuildWall_PanelPositionAndEfficiency(t *testing.T) {
 	}
 	var walls []*WALL
 	dfwl := DFWL{}
-	buildWall(in, nil, &walls, &dfwl, nil)
+	buildWall(in, nil, &walls, &dfwl, nil, os.Stderr)
 
 	if walls[0].Ip != 1 || walls[0].effpnl != 0.85 {
 		t.Errorf("Eff: Ip=%d effpnl=%v, want 1, 0.85", walls[0].Ip, walls[0].effpnl)
@@ -599,7 +600,7 @@ func TestBuildWall_AliAloLayersAreDropped(t *testing.T) {
 	}
 	var walls []*WALL
 	dfwl := DFWL{}
-	buildWall(in, nil, &walls, &dfwl, nil)
+	buildWall(in, nil, &walls, &dfwl, nil, os.Stderr)
 
 	if len(walls[0].welm) != 2 || walls[0].welm[1].Code != "RC" {
 		t.Errorf("welm = %v, want [ali RC] (層として書いた ali/alo は無視される)", walls[0].welm)
@@ -629,12 +630,12 @@ func TestWall_TextAndProgrammaticPathsAgree(t *testing.T) {
 	// (a) テキスト経路: Walldata(= parseWall → buildWall)
 	var fromText []*WALL
 	dfwlText := DFWL{}
-	Walldata(wallSection(t, wallSampleText), sb.String(), &fromText, &dfwlText, pcm)
+	Walldata(wallSection(t, wallSampleText), sb.String(), &fromText, &dfwlText, pcm, os.Stderr)
 
 	// (b) プログラマティック経路: 手で組んだ DTO → buildWall
 	var fromDTO []*WALL
 	dfwlDTO := DFWL{}
-	buildWall(wallSampleInput(), wallSampleCatalog(), &fromDTO, &dfwlDTO, pcm)
+	buildWall(wallSampleInput(), wallSampleCatalog(), &fromDTO, &dfwlDTO, pcm, os.Stderr)
 
 	if diff := cmp.Diff(fromText, fromDTO, cmp.AllowUnexported(WALL{}, PCM{}, PCMPARAM{}, CHARTABLE{})); diff != "" {
 		t.Errorf("テキスト経路と DTO 経路で WALL が一致しない (-text +dto):\n%s", diff)
@@ -654,7 +655,7 @@ func TestWall_TextAndProgrammaticPathsAgree(t *testing.T) {
 
 // DTO は JSON にそのままシリアライズでき、往復しても構築結果が変わらない。
 func TestWallInput_JSONRoundTrip(t *testing.T) {
-	orig := parseWall(wallSection(t, wallSampleText))
+	orig := parseWall(wallSection(t, wallSampleText), os.Stderr)
 	orig.Materials = wallSampleCatalog() // カタログ内蔵の DTO も往復できること
 
 	b, err := json.Marshal(orig)
@@ -672,8 +673,8 @@ func TestWallInput_JSONRoundTrip(t *testing.T) {
 	// 往復後の DTO からも同じ壁体が組める
 	var fromOrig, fromBack []*WALL
 	d1, d2 := DFWL{}, DFWL{}
-	buildWall(orig, nil, &fromOrig, &d1, nil)
-	buildWall(&back, nil, &fromBack, &d2, nil)
+	buildWall(orig, nil, &fromOrig, &d1, nil, os.Stderr)
+	buildWall(&back, nil, &fromBack, &d2, nil, os.Stderr)
 	if diff := cmp.Diff(fromOrig, fromBack, cmp.AllowUnexported(WALL{})); diff != "" {
 		t.Errorf("JSON 往復前後で WALL が一致しない (-before +after):\n%s", diff)
 	}

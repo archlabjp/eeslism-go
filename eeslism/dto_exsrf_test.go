@@ -15,6 +15,7 @@ package eeslism
 import (
 	"encoding/json"
 	"math"
+	"os"
 	"strings"
 	"testing"
 
@@ -70,7 +71,7 @@ func exsrfSampleInput() *ExsrfInput {
 // --------------------------------------------------------------------
 
 func TestParseExsrf(t *testing.T) {
-	got := parseExsrf(exsrfSection(t, exsrfSampleText))
+	got := parseExsrf(exsrfSection(t, exsrfSampleText), os.Stderr)
 
 	if diff := cmp.Diff(exsrfSampleInput(), got); diff != "" {
 		t.Errorf("parseExsrf() の DTO が期待と異なる (-want +got):\n%s", diff)
@@ -90,7 +91,7 @@ func TestParseExsrf_AloDefault(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			in := parseExsrf(exsrfSection(t, "EXSRF\n\t"+c.head+"\n\tsouth a=0 ;\n*\n"))
+			in := parseExsrf(exsrfSection(t, "EXSRF\n\t"+c.head+"\n\tsouth a=0 ;\n*\n"), os.Stderr)
 			if diff := cmp.Diff(c.want, in.AloDefault); diff != "" {
 				t.Errorf("AloDefault (-want +got):\n%s", diff)
 			}
@@ -115,7 +116,7 @@ func TestParseExsrf_Azimuth(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.token, func(t *testing.T) {
-			in := parseExsrf(exsrfSection(t, "EXSRF\n\tr=0 ;\n\tx "+c.token+" ;\n*\n"))
+			in := parseExsrf(exsrfSection(t, "EXSRF\n\tr=0 ;\n\tx "+c.token+" ;\n*\n"), os.Stderr)
 			if diff := cmp.Diff(c.want, in.Surfaces[0].Azimuth); diff != "" {
 				t.Errorf("Azimuth (-want +got):\n%s", diff)
 			}
@@ -128,7 +129,7 @@ func TestParseExsrf_Azimuth(t *testing.T) {
 func TestParseExsrf_UnknownKeyIsSkipped(t *testing.T) {
 	var in *ExsrfInput
 	out := captureStdout(t, func() {
-		in = parseExsrf(exsrfSection(t, "EXSRF\n\tr=0.2 ;\n\tCollSurf a=0.0 w=30.0 ;\n*\n"))
+		in = parseExsrf(exsrfSection(t, "EXSRF\n\tr=0.2 ;\n\tCollSurf a=0.0 w=30.0 ;\n*\n"), os.Stderr)
 	})
 
 	if !strings.Contains(out, "<Exsfdata>") || !strings.Contains(out, "w=30.0") {
@@ -157,7 +158,7 @@ func TestBuildExsrf_FromHandWrittenDTO(t *testing.T) {
 	}
 
 	var exsf EXSFS
-	buildExsrf(in, &exsf, &SCHDL{}, nil)
+	buildExsrf(in, &exsf, &SCHDL{}, NewSIMCONTL())
 
 	if len(exsf.Exs) != 5 {
 		t.Fatalf("外表面数 = %d, want 5", len(exsf.Exs))
@@ -236,7 +237,7 @@ func TestBuildExsrf_ScheduleNameResolution(t *testing.T) {
 	}
 
 	var exsf EXSFS
-	buildExsrf(in, &exsf, schdl, nil)
+	buildExsrf(in, &exsf, schdl, NewSIMCONTL())
 
 	if exsf.Alotype != Alotype_Schedule || exsf.Alosch != &schdl.Val[0] {
 		t.Fatalf("既定 alo がスケジュール aloA に解決されていない: type=%c", exsf.Alotype)
@@ -264,7 +265,7 @@ func TestBuildExsrf_AloCalc(t *testing.T) {
 		},
 	}
 	var exsf EXSFS
-	buildExsrf(in, &exsf, &SCHDL{}, nil)
+	buildExsrf(in, &exsf, &SCHDL{}, NewSIMCONTL())
 
 	if exsf.Alotype != Alotype_V {
 		t.Errorf("alo=Calc なら EXSFS.Alotype = %c, got %c", Alotype_V, exsf.Alotype)
@@ -287,11 +288,11 @@ func TestExsrf_TextAndProgrammaticPathsAgree(t *testing.T) {
 
 	// (a) テキスト経路: Exsfdata(= parseExsrf → buildExsrf)
 	var fromText EXSFS
-	Exsfdata(exsrfSection(t, exsrfSampleText), "", &fromText, schdl, nil)
+	Exsfdata(exsrfSection(t, exsrfSampleText), "", &fromText, schdl, NewSIMCONTL())
 
 	// (b) プログラマティック経路: 手で組んだ DTO → buildExsrf
 	var fromDTO EXSFS
-	buildExsrf(exsrfSampleInput(), &fromDTO, schdl, nil)
+	buildExsrf(exsrfSampleInput(), &fromDTO, schdl, NewSIMCONTL())
 
 	if diff := cmp.Diff(&fromText, &fromDTO); diff != "" {
 		t.Errorf("テキスト経路と DTO 経路で EXSFS が一致しない (-text +dto):\n%s", diff)
@@ -308,7 +309,7 @@ func TestExsrf_TextAndProgrammaticPathsAgree(t *testing.T) {
 
 // DTO は JSON にそのままシリアライズでき、往復しても構築結果が変わらない。
 func TestExsrfInput_JSONRoundTrip(t *testing.T) {
-	orig := parseExsrf(exsrfSection(t, exsrfSampleText))
+	orig := parseExsrf(exsrfSection(t, exsrfSampleText), os.Stderr)
 
 	b, err := json.Marshal(orig)
 	if err != nil {

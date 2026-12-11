@@ -18,6 +18,7 @@
 package eeslism
 
 import (
+	"os"
 	"fmt"
 	"io"
 	"math"
@@ -140,7 +141,7 @@ Thexint (Total Heat Exchanger Initialization)
 換気システムにおける熱回収の設計、熱負荷計算、
 およびエネルギー消費量予測を行うための基礎的な役割を果たします。
 */
-func Thexint(Thex []*THEX) {
+func Thexint(Thex []*THEX, ferr *os.File) {
 	for _, thex := range Thex {
 		if thex.Cat.eh < 0.0 {
 			thex.Type = 't'
@@ -151,7 +152,7 @@ func Thexint(Thex []*THEX) {
 
 		if thex.Cat.et < 0.0 {
 			s := fmt.Sprintf("Name=%s catname=%s et=%f", thex.Name, thex.Cat.Name, thex.Cat.et)
-			Eprint("<Thexint>", s)
+			Eprint(ferr, "<Thexint>", s)
 		}
 
 		thex.Xeinold = FNXtr(26.0, 50.0)
@@ -329,8 +330,8 @@ func Thexcfv(Simc *SIMCONTL, Thex []*THEX) {
 				fmt.Printf("<Thexcfv>  %s Ge=%f Go=%f\n", thex.Cmp.Name, thex.Ge, thex.Go)
 			}
 
-			thex.CGe = Spcheat(Eoet.Fluid) * thex.Ge
-			thex.CGo = Spcheat(Eoot.Fluid) * thex.Go
+			thex.CGe = spcheatWarn(Simc.Ferr, Eoet.Fluid) * thex.Ge
+			thex.CGo = spcheatWarn(Simc.Ferr, Eoot.Fluid) * thex.Go
 			etCGmin = thex.ET * math.Min(thex.CGe, thex.CGo)
 			ehGmin = thex.EH * math.Min(thex.Ge, thex.Go)
 

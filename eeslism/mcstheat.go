@@ -181,7 +181,7 @@ func Stheatint(_stheat []*STHEAT, Simc *SIMCONTL, Compnt []*COMPNT, Wd *WDAT, _P
 			}
 			if stheat.Pcm == nil {
 				Err := fmt.Sprintf("STHEAT %s のPCM=%sが見つかりません", stheat.Name, stheat.Cat.PCMName)
-				Eprint(Err, "<Stheatint>")
+				Eprint(Simc.Ferr, Err, "<Stheatint>")
 				os.Exit(1)
 			}
 		}
@@ -190,19 +190,19 @@ func Stheatint(_stheat []*STHEAT, Simc *SIMCONTL, Compnt []*COMPNT, Wd *WDAT, _P
 
 		if st.Q < 0.0 {
 			Err := fmt.Sprintf("Name=%s  Q=%.4g", stheat.Name, st.Q)
-			Eprint("Stheatinit", Err)
+			Eprint(Simc.Ferr, "Stheatinit", Err)
 		}
 		if stheat.Pcm == nil && st.Hcap < 0.0 {
 			Err := fmt.Sprintf("Name=%s  Hcap=%.4g", stheat.Name, st.Hcap)
-			Eprint("Stheatinit", Err)
+			Eprint(Simc.Ferr, "Stheatinit", Err)
 		}
 		if st.KA < 0.0 {
 			Err := fmt.Sprintf("Name=%s  KA=%.4g", stheat.Name, st.KA)
-			Eprint("Stheatinit", Err)
+			Eprint(Simc.Ferr, "Stheatinit", Err)
 		}
 		if st.Eff < 0.0 {
 			Err := fmt.Sprintf("Name=%s  eff=%.4g", stheat.Name, st.Eff)
-			Eprint("Stheatinit", Err)
+			Eprint(Simc.Ferr, "Stheatinit", Err)
 		}
 
 		var err error
@@ -275,7 +275,7 @@ func Stheatcfv(Simc *SIMCONTL, _stheat []*STHEAT) {
 
 		Eo1 := stheat.Cmp.Elouts[0]
 		eff := stheat.Cat.Eff
-		stheat.CG = Spcheat(Eo1.Fluid) * Eo1.G
+		stheat.CG = spcheatWarn(Simc.Ferr, Eo1.Fluid) * Eo1.G
 		KA := stheat.Cat.KA
 		Tsold := stheat.Tsold
 		pcm := stheat.Pcm

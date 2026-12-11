@@ -3,6 +3,7 @@ package eeslism
 import (
 	"encoding/json"
 	"fmt"
+	"os"
 	"strings"
 	"testing"
 
@@ -130,7 +131,7 @@ func compntSampleInput() *CompntInput {
 
 // テキストから読んだ DTO と、手で組んだ DTO が完全に一致する。
 func TestParseCompo_MatchesHandBuiltDTO(t *testing.T) {
-	got := parseCompo(compntSection(t, compntSampleText))
+	got := parseCompo(compntSection(t, compntSampleText), os.Stderr)
 	want := compntSampleInput()
 
 	if diff := cmp.Diff(want, got); diff != "" {
@@ -144,7 +145,7 @@ func TestParseCompo_ParamBlockSwallowsDashTokens(t *testing.T) {
 	in := parseCompo(compntSection(t, `SYSCMP
 	AC -type RMAC -V Qh=2500 COPh=4.0 -wet * ;
 *
-`))
+`), os.Stderr)
 	d := in.Components[0]
 	want := []string{"Qh=2500", "COPh=4.0", "-wet"}
 	if diff := cmp.Diff(want, d.Params); diff != "" {
@@ -162,7 +163,7 @@ func TestParseCompo_PortListNeedsFollowingKey(t *testing.T) {
 	A -in x y ;
 	B -in x y -type C ;
 *
-`))
+`), os.Stderr)
 	if in.Components[0].InPorts != nil {
 		t.Errorf("A.InPorts = %v, want nil (次の `-` キーが無いので確定しない)", in.Components[0].InPorts)
 	}
@@ -176,7 +177,7 @@ func TestParseCompo_ValueTokenAcceptsHyphen(t *testing.T) {
 	in := parseCompo(compntSection(t, `SYSCMP
 	P1 -c pv1 PVcap-4000 Area-30 Ac-2.5 ;
 *
-`))
+`), os.Stderr)
 	d := in.Components[0]
 	if d.PVcap == nil || *d.PVcap != 4000 || d.Area == nil || *d.Area != 30 ||
 		d.Ac == nil || *d.Ac != 2.5 {
@@ -193,7 +194,7 @@ func TestBuildCompo_FromHandBuiltDTO(t *testing.T) {
 	var cmpnt []*COMPNT
 	var eqsys EQSYS
 
-	buildCompo(compntSampleInput(), rmvls, eqcat, &cmpnt, &eqsys)
+	buildCompo(compntSampleInput(), rmvls, eqcat, &cmpnt, &eqsys, os.Stderr)
 
 	byName := func(n string) *COMPNT {
 		t.Helper()
@@ -360,7 +361,7 @@ func TestBuildCompo_RoomEntryDoesNotCreateComponent(t *testing.T) {
 
 	buildCompo(&CompntInput{Components: []CompntDef{
 		{Name: "LivingRoom", Nin: IntPtr(2)},
-	}}, rmvls, eqcat, &cmpnt, &eqsys)
+	}}, rmvls, eqcat, &cmpnt, &eqsys, os.Stderr)
 
 	// _CW, _OA, LivingRoom, Bedroom, Panel1 の 5 個だけ
 	if len(cmpnt) != 5 {
@@ -384,7 +385,7 @@ func TestBuildCompo_UnknownNameFallsBackToNewComponent(t *testing.T) {
 
 	buildCompo(&CompntInput{Components: []CompntDef{
 		{Name: "NotARoom", Nin: IntPtr(2)},
-	}}, rmvls, eqcat, &cmpnt, &eqsys)
+	}}, rmvls, eqcat, &cmpnt, &eqsys, os.Stderr)
 
 	c := FindCOMPNTByName("NotARoom", cmpnt)
 	if c == nil {
@@ -407,7 +408,7 @@ func TestBuildCompo_PortTokensBecomeIOMarks(t *testing.T) {
 		InPorts:  []string{"t", "x", "Wtr"},
 		OutPorts: []string{"C", "H"},
 		Env:      "Ta",
-	}}}, rmvls, eqcat, &cmpnt, &eqsys)
+	}}}, rmvls, eqcat, &cmpnt, &eqsys, os.Stderr)
 
 	c := FindCOMPNTByName("Node", cmpnt)
 	if c == nil {
@@ -433,7 +434,7 @@ func TestBuildCompo_CatalogErrorOnlyWhenNotFound(t *testing.T) {
 		return captureStdout(t, func() {
 			buildCompo(&CompntInput{Components: []CompntDef{
 				{Name: "X", Catalog: catalog},
-			}}, rmvls, eqcat, &cmpnt, &eqsys)
+			}}, rmvls, eqcat, &cmpnt, &eqsys, os.Stderr)
 		})
 	}
 
@@ -477,12 +478,12 @@ func TestCompo_TextAndProgrammaticPathsAgree(t *testing.T) {
 	rmText, eqcatText := compntFixture(t)
 	var cmpText []*COMPNT
 	var eqsysText EQSYS
-	Compodata(compntSection(t, compntSampleText), rmText, eqcatText, &cmpText, &eqsysText)
+	Compodata(compntSection(t, compntSampleText), rmText, eqcatText, &cmpText, &eqsysText, os.Stderr)
 
 	rmDTO, eqcatDTO := compntFixture(t)
 	var cmpDTO []*COMPNT
 	var eqsysDTO EQSYS
-	buildCompo(compntSampleInput(), rmDTO, eqcatDTO, &cmpDTO, &eqsysDTO)
+	buildCompo(compntSampleInput(), rmDTO, eqcatDTO, &cmpDTO, &eqsysDTO, os.Stderr)
 
 	if diff := cmp.Diff(cmpText, cmpDTO, compntCmpOptions()); diff != "" {
 		t.Errorf("テキスト経路と DTO 経路で COMPNT が一致しない (-text +dto):\n%s", diff)
@@ -499,7 +500,7 @@ func TestCompo_TextAndProgrammaticPathsAgree(t *testing.T) {
 
 // DTO は JSON にそのままシリアライズでき、往復しても構築結果が変わらない。
 func TestCompntInput_JSONRoundTrip(t *testing.T) {
-	orig := parseCompo(compntSection(t, compntSampleText))
+	orig := parseCompo(compntSection(t, compntSampleText), os.Stderr)
 
 	b, err := json.Marshal(orig)
 	if err != nil {
@@ -516,12 +517,12 @@ func TestCompntInput_JSONRoundTrip(t *testing.T) {
 	rmA, eqcatA := compntFixture(t)
 	var cmpA []*COMPNT
 	var eqsysA EQSYS
-	buildCompo(orig, rmA, eqcatA, &cmpA, &eqsysA)
+	buildCompo(orig, rmA, eqcatA, &cmpA, &eqsysA, os.Stderr)
 
 	rmB, eqcatB := compntFixture(t)
 	var cmpB []*COMPNT
 	var eqsysB EQSYS
-	buildCompo(&back, rmB, eqcatB, &cmpB, &eqsysB)
+	buildCompo(&back, rmB, eqcatB, &cmpB, &eqsysB, os.Stderr)
 
 	if diff := cmp.Diff(cmpA, cmpB, compntCmpOptions()); diff != "" {
 		t.Errorf("JSON 往復前後で COMPNT が一致しない (-before +after):\n%s", diff)

@@ -132,7 +132,7 @@ func Weatherdt(Simc *SIMCONTL, Daytm *DAYTM, Loc *LOCAT, Wd *WDAT, Exs []*EXSF, 
 			_, Mon, Day, _ = hspwdread(Simc, Simc.Fwdata, Daytm.DayOfYear, Loc, &Simc.Runtime.WeatherdtState.dt)
 			if Daytm.Mon != Mon || Daytm.Day != Day {
 				s := fmt.Sprintf("loop Mon/Day=%d/%d - data Mon/Day=%d/%d", Daytm.Mon, Daytm.Day, Mon, Day)
-				Eprint("<Weatherdt>", s)
+				Eprint(Simc.Ferr, "<Weatherdt>", s)
 				Preexit()
 				os.Exit(EXIT_MOND)
 			}
@@ -257,7 +257,7 @@ func gtsupw(Simc *SIMCONTL, fp []byte, loc string, nmx *int, Tgrav, DTgr *float6
 		// Check error
 		if scanner.Err() != nil {
 			E := fmt.Sprintf("supw.eflに%sが登録されていません。\n", s)
-			Eprint("<gtsupw>", E)
+			Eprint(Simc.Ferr, "<gtsupw>", E)
 			os.Exit(EXIT_GTSUPW)
 		}
 
@@ -280,7 +280,7 @@ func gtsupw(Simc *SIMCONTL, fp []byte, loc string, nmx *int, Tgrav, DTgr *float6
 
 		if flg == 0 {
 			E := fmt.Sprintf("supw.eflに%sが登録されていません。\n", s)
-			Eprint("<gtsupw>", E)
+			Eprint(Simc.Ferr, "<gtsupw>", E)
 			os.Exit(1)
 		}
 	}
@@ -634,7 +634,7 @@ func EarthSrfTempInit(Simc *SIMCONTL, Loc *LOCAT, Wd *WDAT) {
 
 	//matfprint("%.2lf ", 20,U )
 	// Uの逆行列の計算
-	Matinv(U, 20, 20, "<EarthSrfTempInit>")
+	matinvExit(Simc.Ferr, Matinv(U, 20, 20, "<EarthSrfTempInit>"))
 
 	// １年目は助走期間
 	for year = 0; year < 2; year++ {

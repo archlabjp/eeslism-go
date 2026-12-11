@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"os"
 	"strings"
 )
 
@@ -207,7 +208,7 @@ Hcccfv (Heating/Cooling Coil Characteristic Function Value Calculation)
 空調システムの熱負荷計算、室内温湿度環境の予測、
 およびエネルギー消費量予測を行うための重要な役割を果たします。
 */
-func Hcccfv(_hcc []*HCC) {
+func Hcccfv(_hcc []*HCC, ferr *os.File) {
 	for _, hcc := range _hcc {
 		hcc.Ga = 0.0
 		hcc.Gw = 0.0
@@ -231,8 +232,8 @@ func Hcccfv(_hcc []*HCC) {
 		var AirSW, WaterSW ControlSWType
 
 		// 排気量・排気熱量
-		hcc.Ga = eo_ta.G                        // 排気量
-		hcc.cGa = Spcheat(eo_ta.Fluid) * hcc.Ga // 排気熱量
+		hcc.Ga = eo_ta.G                                  // 排気量
+		hcc.cGa = spcheatWarn(ferr, eo_ta.Fluid) * hcc.Ga // 排気熱量
 		if hcc.Ga > 0.0 {
 			AirSW = ON_SW
 		} else {
@@ -240,8 +241,8 @@ func Hcccfv(_hcc []*HCC) {
 		}
 
 		// 排水量・排水熱量
-		hcc.Gw = eo_tw.G                        // 排水量
-		hcc.cGw = Spcheat(eo_tw.Fluid) * hcc.Gw // 排水熱量
+		hcc.Gw = eo_tw.G                                  // 排水量
+		hcc.cGw = spcheatWarn(ferr, eo_tw.Fluid) * hcc.Gw // 排水熱量
 		if hcc.Gw > 0.0 {
 			WaterSW = ON_SW
 		} else {
@@ -321,7 +322,7 @@ Hccdwreset (Heating/Cooling Coil Dry/Wet Reset)
 空調システムの熱負荷計算、特に潜熱負荷の処理、
 および室内温湿度環境の予測精度を向上させるために不可欠な役割を果たします。
 */
-func Hccdwreset(Hcc []*HCC, DWreset *int) {
+func Hccdwreset(Hcc []*HCC, DWreset *int, ferr *os.File) {
 	for i, hcc := range Hcc {
 		xain := hcc.Cmp.Elins[1].Sysvin // <給気>絶対湿度 [kg/kg]
 		Twin := hcc.Cmp.Elins[2].Sysvin // <給水>温水の温度 [C]
@@ -341,7 +342,7 @@ func Hccdwreset(Hcc []*HCC, DWreset *int) {
 
 			if reset {
 				(*DWreset)++
-				Hcccfv(Hcc[i : i+1])
+				Hcccfv(Hcc[i:i+1], ferr)
 			}
 		}
 	}

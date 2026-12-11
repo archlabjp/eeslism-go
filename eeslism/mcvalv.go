@@ -174,7 +174,7 @@ func buildValvControl(in *ContlValv, Compnt []*COMPNT, Schdl *SCHDL, Simc *SIMCO
 
 	Vc = Compntptr(in.Name, Compnt)
 	if Vc == nil {
-		Eprint("<CONTRL>", in.Name)
+		Eprint(Simc.Ferr, "<CONTRL>", in.Name)
 	}
 
 	vptr.Ptr = &Vc.Control
@@ -184,7 +184,7 @@ func buildValvControl(in *ContlValv, Compnt []*COMPNT, Schdl *SCHDL, Simc *SIMCO
 	Valv.Org = 'y'
 
 	if in.Init != "" {
-		if k, err = idsch(in.Init, Schdl.Sch, ""); err == nil {
+		if k, err = idsch(in.Init, Schdl.Sch, "", Simc.Ferr); err == nil {
 			Valv.Xinit = &Schdl.Val[k]
 		} else {
 			Valv.Xinit = envptr(in.Init, Simc, Compnt, Wd, nil)
@@ -192,7 +192,7 @@ func buildValvControl(in *ContlValv, Compnt []*COMPNT, Schdl *SCHDL, Simc *SIMCO
 	}
 
 	if in.Tout != "" {
-		if k, err = idsch(in.Tout, Schdl.Sch, ""); err == nil {
+		if k, err = idsch(in.Tout, Schdl.Sch, "", Simc.Ferr); err == nil {
 			Valv.Tset = &Schdl.Val[k]
 		} else {
 			Valv.Tset = envptr(in.Tout, Simc, Compnt, Wd, nil)

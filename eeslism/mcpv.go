@@ -24,6 +24,7 @@ package eeslism
 import (
 	"fmt"
 	"io"
+	"os"
 	"strconv"
 	"strings"
 )
@@ -153,7 +154,7 @@ func buildPVCat(d *PVCatDef) *PVCA {
 
 /*  初期設定 */
 
-func PVint(PV []*PV, Exs []*EXSF, Wd *WDAT) {
+func PVint(PV []*PV, Exs []*EXSF, Wd *WDAT, ferr *os.File) {
 	Err := ""
 
 	for i := range PV {
@@ -169,47 +170,47 @@ func PVint(PV []*PV, Exs []*EXSF, Wd *WDAT) {
 		}
 
 		if PV[i].Sol == nil {
-			Eprint("PVint", PV[i].Cmp.Exsname)
+			Eprint(ferr, "PVint", PV[i].Cmp.Exsname)
 		}
 
 		if PV[i].Cat.KHD < 0.0 {
 			Err = fmt.Sprintf("Name=%s KHD=%.4g", PV[i].Cmp.Name, PV[i].Cat.KHD)
-			Eprint("PVint", Err)
+			Eprint(ferr, "PVint", Err)
 		}
 
 		if PV[i].Cat.KPD < 0.0 {
 			Err = fmt.Sprintf("Name=%s KHD=%.4g", PV[i].Cmp.Name, PV[i].Cat.KPD)
-			Eprint("PVint", Err)
+			Eprint(ferr, "PVint", Err)
 		}
 
 		if PV[i].Cat.KPM < 0.0 {
 			Err = fmt.Sprintf("Name=%s KPM=%.4g", PV[i].Cmp.Name, PV[i].Cat.KPM)
-			Eprint("PVint", Err)
+			Eprint(ferr, "PVint", Err)
 		}
 
 		if PV[i].Cat.KPA < 0.0 {
 			Err = fmt.Sprintf("Name=%s KPA=%.4g", PV[i].Cmp.Name, PV[i].Cat.KPA)
-			Eprint("PVint", Err)
+			Eprint(ferr, "PVint", Err)
 		}
 
 		if PV[i].Cat.effINO < 0.0 {
 			Err = fmt.Sprintf("Name=%s EffInv=%.4g", PV[i].Cmp.Name, PV[i].Cat.effINO)
-			Eprint("PVint", Err)
+			Eprint(ferr, "PVint", Err)
 		}
 
 		if PV[i].Cat.apmax > 0.0 {
 			Err = fmt.Sprintf("Name=%s apmax=%.4g", PV[i].Cmp.Name, PV[i].Cat.apmax)
-			Eprint("PVint", Err)
+			Eprint(ferr, "PVint", Err)
 		}
 
 		if PV[i].PVcap < 0.0 {
 			Err = fmt.Sprintf("Name=%s PVcap=%.4g", PV[i].Cmp.Name, PV[i].PVcap)
-			Eprint("PVint", Err)
+			Eprint(ferr, "PVint", Err)
 		}
 
 		if PV[i].Area < 0.0 {
 			Err = fmt.Sprintf("Name=%s Area=%.4g", PV[i].Cmp.Name, PV[i].Area)
-			Eprint("PVint", Err)
+			Eprint(ferr, "PVint", Err)
 		}
 
 		// 計算途中で変化しない各種補正係数の積

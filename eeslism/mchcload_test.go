@@ -1,6 +1,7 @@
 package eeslism
 
 import (
+	"os"
 	"testing"
 )
 
@@ -80,7 +81,7 @@ func TestHcldcfv(t *testing.T) {
 			}
 		}()
 
-		Hcldcfv(hcloads)
+		Hcldcfv(hcloads, os.Stderr)
 
 		// Verify coefficient calculations
 		if hcload.CGa <= 0 {
@@ -104,7 +105,7 @@ func TestHcldcfv(t *testing.T) {
 			}
 		}()
 
-		Hcldcfv(hcloads)
+		Hcldcfv(hcloads, os.Stderr)
 		t.Log("Wet mode coefficient calculation completed successfully")
 	})
 
@@ -119,7 +120,7 @@ func TestHcldcfv(t *testing.T) {
 			}
 		}()
 
-		Hcldcfv(hcloads)
+		Hcldcfv(hcloads, os.Stderr)
 
 		// Verify water coil specific coefficients
 		if hcload.Type == HCLoadType_W && hcload.CGw <= 0 {
@@ -225,7 +226,7 @@ func TestRmacdat(t *testing.T) {
 			}
 		}()
 
-		rmacdat(hcload)
+		rmacdat(hcload, os.Stderr)
 
 		// Verify RMAC data processing
 		if hcload.Qc >= 0 {
@@ -251,7 +252,7 @@ func TestRmacdat(t *testing.T) {
 			}
 		}()
 
-		rmacdat(hcload)
+		rmacdat(hcload, os.Stderr)
 
 		// Verify heating RMAC data
 		if hcload.Qh <= 0 {
@@ -277,7 +278,7 @@ func TestRmacddat(t *testing.T) {
 			}
 		}()
 
-		rmacddat(hcload)
+		rmacddat(hcload, os.Stderr)
 
 		// Verify detailed RMAC calculations
 		if hcload.Qc < 0 && hcload.COPc > 0 {
@@ -300,7 +301,7 @@ func TestRmacddat(t *testing.T) {
 			}
 		}()
 
-		rmacddat(hcload)
+		rmacddat(hcload, os.Stderr)
 
 		// Verify regression coefficients are calculated
 		if hcload.Qc < 0 {
@@ -340,7 +341,7 @@ func TestHCLOAD_PhysicalValidation(t *testing.T) {
 			}
 		}()
 
-		Hcldcfv(hcloads)
+		Hcldcfv(hcloads, os.Stderr)
 		Hcldene(hcloads, &LDrest, wd)
 
 		// Verify physical relationships
@@ -366,7 +367,7 @@ func TestHCLOAD_PhysicalValidation(t *testing.T) {
 			}
 		}()
 
-		rmacdat(hcload)
+		rmacdat(hcload, os.Stderr)
 
 		// Verify COP values are within reasonable ranges
 		if hcload.COPc > 0 {

@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"os"
 	"strconv"
 	"strings"
 )
@@ -142,7 +143,7 @@ Hexcfv (Heat Exchanger Characteristic Function Value Calculation)
 熱回収システムや熱源システムの設計、熱負荷計算、
 およびエネルギー消費量予測を行うための重要な役割を果たします。
 */
-func Hexcfv(Hex []*HEX) {
+func Hexcfv(Hex []*HEX, ferr *os.File) {
 	for _, hex := range Hex {
 
 		// 計算準備
@@ -165,13 +166,13 @@ func Hexcfv(Hex []*HEX) {
 
 			if hex.Eff < 0.0 {
 				errMsg := fmt.Sprintf("Name=%s  eff=%.4g", hex.Cmp.Name, hex.Eff)
-				Eprint("Hexcfv", errMsg)
+				Eprint(ferr, "Hexcfv", errMsg)
 			}
 
 			eoh := hex.Cmp.Elouts[1]
 			eoc := hex.Cmp.Elouts[0]
-			hex.CGc = Spcheat(eoc.Fluid) * eoc.G
-			hex.CGh = Spcheat(eoh.Fluid) * eoh.G
+			hex.CGc = spcheatWarn(ferr, eoc.Fluid) * eoc.G
+			hex.CGh = spcheatWarn(ferr, eoh.Fluid) * eoh.G
 
 			if hex.Etype == 'k' {
 				hex.Eff = FNhccet(hex.CGc, hex.CGh, hex.Cat.KA)

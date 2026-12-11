@@ -52,15 +52,15 @@ DTO から直接モデルを組み立てたい場合は buildPCM を単独で呼
 引数 dsn は入力ファイルのパスで、`spcheattable=` / `conducttable=` に
 書かれたテーブル名を解決する起点ディレクトリとしてのみ使う。
 */
-func PCMdata(fi *EeTokens, dsn string, pcm *[]*PCM, pcmiterate *rune) {
-	buildPCM(parsePCM(fi), pcmTableDir(filepath.Dir(dsn)), pcm, pcmiterate)
+func PCMdata(fi *EeTokens, dsn string, pcm *[]*PCM, pcmiterate *rune, ferr *os.File) {
+	buildPCM(parsePCM(fi, ferr), pcmTableDir(filepath.Dir(dsn)), pcm, pcmiterate)
 }
 
 // parsePCM は PCM セクションのトークン列を解釈して DTO を返す。
 //
 // ここでは字句解釈だけを行い、既定値の適用・未入力を表す番兵値(FNAN)の代入・
 // テーブルファイルの解決・入力チェックの警告出力は一切行わない(buildPCM の担当)。
-func parsePCM(fi *EeTokens) *PCMInput {
+func parsePCM(fi *EeTokens, ferr *os.File) *PCMInput {
 	N := PCMcount(fi)
 
 	in := new(PCMInput)
@@ -117,7 +117,7 @@ func parsePCM(fi *EeTokens) *PCMInput {
 					case "h":
 						d.TableType = "h"
 					default:
-						Eprint("<PCMdata>", s)
+						Eprint(ferr, "<PCMdata>", s)
 					}
 				case "conducttable":
 					d.ConductivityTable = s
@@ -173,7 +173,7 @@ func parsePCM(fi *EeTokens) *PCMInput {
 				case "IterateJudge":
 					d.IterateJudge = &dt
 				default:
-					Eprint("<PCMdata>", s)
+					Eprint(ferr, "<PCMdata>", s)
 				}
 			} else {
 				switch s {
@@ -182,7 +182,7 @@ func parsePCM(fi *EeTokens) *PCMInput {
 				case "-pcmnode":
 					d.PCMNode = true
 				default:
-					Eprint("<PCMdata>", s)
+					Eprint(ferr, "<PCMdata>", s)
 				}
 			}
 

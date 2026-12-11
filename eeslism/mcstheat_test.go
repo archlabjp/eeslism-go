@@ -3,6 +3,7 @@ package eeslism
 import (
 	"bytes"
 	"math"
+	"os"
 	"strings"
 	"testing"
 )
@@ -156,7 +157,7 @@ func TestStheatint(t *testing.T) {
 		stheat := &STHEAT{Name: "TestSTHEAT", Cat: stheatca, Cmp: cmp}
 		stheats := []*STHEAT{stheat}
 
-		Stheatint(stheats, nil, nil, nil, nil)
+		Stheatint(stheats, NewSIMCONTL(), nil, nil, nil)
 
 		if stheat.Tenv == nil {
 			t.Error("Tenv should be set when Envname is numeric")
@@ -190,7 +191,7 @@ func TestStheatint(t *testing.T) {
 		roomCmp := &COMPNT{Name: "TestRoom", Eqp: room}
 		compnts := []*COMPNT{roomCmp}
 
-		Stheatint(stheats, nil, compnts, nil, nil)
+		Stheatint(stheats, NewSIMCONTL(), compnts, nil, nil)
 
 		if stheat.Room == nil {
 			t.Error("Room should be set when Roomname is provided")
@@ -225,7 +226,7 @@ func TestStheatint(t *testing.T) {
 		pcm := &PCM{Name: "TestPCM", Ql: 10000.0}
 		pcms := []*PCM{pcm}
 
-		Stheatint(stheats, nil, nil, nil, pcms)
+		Stheatint(stheats, NewSIMCONTL(), nil, nil, pcms)
 
 		if stheat.Pcm == nil {
 			t.Error("Pcm should be set when PCMName is provided")
@@ -254,7 +255,7 @@ func TestStheatint(t *testing.T) {
 		stheat := &STHEAT{Name: "TestSTHEAT", Cat: stheatca, Cmp: cmp}
 		stheats := []*STHEAT{stheat}
 
-		Stheatint(stheats, nil, nil, nil, nil)
+		Stheatint(stheats, NewSIMCONTL(), nil, nil, nil)
 
 		if stheat.MPCM != 100.0 {
 			t.Errorf("MPCM = %f, want 100.0", stheat.MPCM)
@@ -264,7 +265,7 @@ func TestStheatint(t *testing.T) {
 	t.Run("EmptyList", func(t *testing.T) {
 		// Empty list should not panic
 		stheats := []*STHEAT{}
-		Stheatint(stheats, nil, nil, nil, nil)
+		Stheatint(stheats, NewSIMCONTL(), nil, nil, nil)
 	})
 
 	t.Run("NegativeQ_Warning", func(t *testing.T) {
@@ -287,7 +288,7 @@ func TestStheatint(t *testing.T) {
 		stheats := []*STHEAT{stheat}
 
 		// Should not panic, just print warning
-		Stheatint(stheats, nil, nil, nil, nil)
+		Stheatint(stheats, NewSIMCONTL(), nil, nil, nil)
 	})
 
 	t.Run("NegativeHcap_Warning", func(t *testing.T) {
@@ -310,7 +311,7 @@ func TestStheatint(t *testing.T) {
 		stheats := []*STHEAT{stheat}
 
 		// Should not panic, just print warning
-		Stheatint(stheats, nil, nil, nil, nil)
+		Stheatint(stheats, NewSIMCONTL(), nil, nil, nil)
 	})
 
 	t.Run("NegativeKA_Warning", func(t *testing.T) {
@@ -333,7 +334,7 @@ func TestStheatint(t *testing.T) {
 		stheats := []*STHEAT{stheat}
 
 		// Should not panic, just print warning
-		Stheatint(stheats, nil, nil, nil, nil)
+		Stheatint(stheats, NewSIMCONTL(), nil, nil, nil)
 	})
 
 	t.Run("NegativeEff_Warning", func(t *testing.T) {
@@ -356,7 +357,7 @@ func TestStheatint(t *testing.T) {
 		stheats := []*STHEAT{stheat}
 
 		// Should not panic, just print warning
-		Stheatint(stheats, nil, nil, nil, nil)
+		Stheatint(stheats, NewSIMCONTL(), nil, nil, nil)
 	})
 }
 
@@ -434,7 +435,7 @@ func TestStheatcfv(t *testing.T) {
 		Stheatcfv(createBasicSIMCONTL(), stheats)
 
 		// Check CG is calculated
-		expectedCG := Spcheat(AIRa_FLD) * 0.1
+		expectedCG := spcheatWarn(os.Stderr, AIRa_FLD) * 0.1
 		if math.Abs(stheat.CG-expectedCG) > 1e-6 {
 			t.Errorf("CG = %f, want %f", stheat.CG, expectedCG)
 		}
@@ -530,7 +531,7 @@ func TestStheatene(t *testing.T) {
 			Qeqp: 0.0,
 		}
 		stheat.Cmp.Envname = ""
-		stheat.CG = Spcheat(AIRa_FLD) * 0.1 // Pre-calculated
+		stheat.CG = spcheatWarn(os.Stderr, AIRa_FLD) * 0.1 // Pre-calculated
 		stheat.Hcap = 50000.0
 		stheat.E = 3000.0
 		stheat.Tsold = 30.0
@@ -572,7 +573,7 @@ func TestStheatene(t *testing.T) {
 			Qeqp: 0.0,
 		}
 		stheat.Cmp.Envname = ""
-		stheat.CG = Spcheat(AIRa_FLD) * 0.1
+		stheat.CG = spcheatWarn(os.Stderr, AIRa_FLD) * 0.1
 		stheat.Hcap = 50000.0
 		stheat.E = 3000.0
 		stheat.Tsold = 30.0

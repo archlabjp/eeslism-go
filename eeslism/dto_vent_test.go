@@ -19,6 +19,7 @@ package eeslism
 
 import (
 	"encoding/json"
+	"os"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -107,7 +108,7 @@ func ventSampleInput() *VentInput {
 // --------------------------------------------------------------------
 
 func TestParseVent(t *testing.T) {
-	got := parseVent(ventTokens(t, ventSampleText))
+	got := parseVent(ventTokens(t, ventSampleText), os.Stderr)
 
 	if diff := cmp.Diff(ventSampleInput(), got); diff != "" {
 		t.Errorf("parseVent の結果が期待と異なる (-want +got):\n%s", diff)
@@ -116,7 +117,7 @@ func TestParseVent(t *testing.T) {
 
 // 室名の次のトークンが `=` を含むかどうかだけで2つの形式を振り分ける。
 func TestParseVent_SplitsTwoLineForms(t *testing.T) {
-	in := parseVent(ventTokens(t, ventSampleText))
+	in := parseVent(ventTokens(t, ventSampleText), os.Stderr)
 
 	if len(in.Rooms) != 3 {
 		t.Errorf("Rooms=%d, want 3", len(in.Rooms))
@@ -128,7 +129,7 @@ func TestParseVent_SplitsTwoLineForms(t *testing.T) {
 
 // 書かれなかったキーは nil のまま(既定値の適用は build の責務)。
 func TestParseVent_AbsentKeyIsNil(t *testing.T) {
-	in := parseVent(ventTokens(t, "VENT\n\tHall\tInf=(0.01,InfSch) ;\n*\n"))
+	in := parseVent(ventTokens(t, "VENT\n\tHall\tInf=(0.01,InfSch) ;\n*\n"), os.Stderr)
 
 	if len(in.Rooms) != 1 {
 		t.Fatalf("Rooms=%d, want 1", len(in.Rooms))
@@ -143,7 +144,7 @@ func TestParseVent_AbsentKeyIsNil(t *testing.T) {
 
 // 同じキーを2回書いたら後勝ち(C版も逐次代入なので後勝ち)。
 func TestParseVent_DuplicateKeyIsLastWins(t *testing.T) {
-	in := parseVent(ventTokens(t, "VENT\n\tLD\tInf=(0.01,InfSch)\tInf=(0.02,VentSch) ;\n*\n"))
+	in := parseVent(ventTokens(t, "VENT\n\tLD\tInf=(0.01,InfSch)\tInf=(0.02,VentSch) ;\n*\n"), os.Stderr)
 
 	want := &VentAirFlow{Rate: 0.02, ScheduleName: "VentSch"}
 	if diff := cmp.Diff(want, in.Rooms[0].Inf); diff != "" {
@@ -153,7 +154,7 @@ func TestParseVent_DuplicateKeyIsLastWins(t *testing.T) {
 
 // 未知のキーは DTO に現れない(警告だけ出して読み飛ばす)。
 func TestParseVent_UnknownKeyIsIgnored(t *testing.T) {
-	in := parseVent(ventTokens(t, "VENT\n\tLD\tVentX=(0.01,InfSch) ;\n*\n"))
+	in := parseVent(ventTokens(t, "VENT\n\tLD\tVentX=(0.01,InfSch) ;\n*\n"), os.Stderr)
 
 	if len(in.Rooms) != 1 {
 		t.Fatalf("Rooms=%d, want 1", len(in.Rooms))
@@ -364,7 +365,7 @@ func TestVent_TextAndProgrammaticPathsAgree(t *testing.T) {
 
 // DTO は JSON にそのままシリアライズでき、往復しても構築結果が変わらない。
 func TestVentInput_JSONRoundTrip(t *testing.T) {
-	orig := parseVent(ventTokens(t, ventSampleText))
+	orig := parseVent(ventTokens(t, ventSampleText), os.Stderr)
 
 	b, err := json.Marshal(orig)
 	if err != nil {

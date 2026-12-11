@@ -1,5 +1,7 @@
 package eeslism
 
+import "os"
+
 var idmrkc = []FliudType{
 	AIRt_FLD,  //'t' 空気（温度）
 	AIRx_FLD,  //'x' 空気（湿度）
@@ -13,6 +15,7 @@ func Elmalloc(
 	Eqsys *EQSYS,
 	Elo *[]*ELOUT,
 	Eli *[]*ELIN,
+	ferr *os.File,
 ) {
 	var cmp []*COMPNT
 	var Hcc *HCC
@@ -435,7 +438,7 @@ func Elmalloc(
 			Flin[flinIdx].Cmp = Compnt
 			Flin[flinIdx].Name = name
 
-			flindat(Flin[flinIdx])
+			flindat(Flin[flinIdx], ferr)
 
 			elins := NewElinSlice(Compnt.Nout)
 			*Eli = append(*Eli, elins...)
@@ -469,12 +472,12 @@ func Elmalloc(
 				Hcload[hcloadIdx].RMACFlg = 'Y'
 
 				// エアコンの機器スペックを読み込む
-				rmacdat(Hcload[hcloadIdx])
+				rmacdat(Hcload[hcloadIdx], ferr)
 			case RMACD_TYPE:
 				Hcload[hcloadIdx].RMACFlg = 'y'
 
 				// エアコンの機器スペックを読み込む
-				rmacddat(Hcload[hcloadIdx])
+				rmacddat(Hcload[hcloadIdx], ferr)
 			}
 
 			/*---- Roh Debug for a constant outlet humidity model of wet coil  2003/4/25 ----*/
@@ -772,7 +775,7 @@ func Elmalloc(
 				Compnt.Elins = append(Compnt.Elins, Elout.Elins...)
 			}
 		} else {
-			Errprint(1, "Elmalloc ", string(c))
+			Errprint(ferr, 1, "Elmalloc ", string(c))
 		}
 
 		for i = 0; i < Compnt.Nout; i++ {

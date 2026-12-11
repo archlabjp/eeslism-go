@@ -1,6 +1,7 @@
 package eeslism
 
 import (
+	"os"
 	"bytes"
 	"math"
 	"strings"
@@ -225,7 +226,7 @@ func TestBoicfv(t *testing.T) {
 		origDo1, origD1_1 := boi1.Do, boi1.D1
 		origDo2, origD1_2 := boi2.Do, boi2.D1
 
-		Boicfv(bois)
+		Boicfv(bois, os.Stderr)
 
 		// Check that coefficients were calculated
 		if boi1.Do == origDo1 && boi1.D1 == origD1_1 {
@@ -257,7 +258,7 @@ func TestBoicfv_EmptyArray(t *testing.T) {
 	var bois []*BOI
 
 	// Should not panic
-	Boicfv(bois)
+	Boicfv(bois, os.Stderr)
 }
 
 func TestBoicfv_NilCatalog(t *testing.T) {
@@ -313,7 +314,7 @@ func TestBoiene(t *testing.T) {
 		// Store original energy value
 		origE := boi.E
 
-		Boiene(bois, &boiReset)
+		Boiene(bois, &boiReset, os.Stderr)
 
 		// Check that energy consumption was calculated
 		if boi.E == origE {
@@ -338,7 +339,7 @@ func TestBoiene(t *testing.T) {
 		// Set control to OFF to simulate zero heat output
 		boi.Cmp.Elouts[0].Control = OFF_SW
 
-		Boiene(bois, &boiReset)
+		Boiene(bois, &boiReset, os.Stderr)
 
 		// Energy consumption should be zero when control is OFF
 		if boi.E != 0.0 {
@@ -394,7 +395,7 @@ func TestBoiene_UnlimitedCapacity(t *testing.T) {
 	bois := []*BOI{boi}
 	boiReset := 0
 
-	Boiene(bois, &boiReset)
+	Boiene(bois, &boiReset, os.Stderr)
 
 	// Should handle unlimited capacity without issues
 	if boi.E <= 0 {
@@ -448,7 +449,7 @@ func TestBoiene_MinimumOutput(t *testing.T) {
 	bois := []*BOI{boi}
 	boiReset := 0
 
-	Boiene(bois, &boiReset)
+	Boiene(bois, &boiReset, os.Stderr)
 
 	// Behavior depends on implementation, but should handle minimum output constraint
 	// Energy consumption should be calculated appropriately
@@ -517,11 +518,11 @@ func TestBoiDataIntegration(t *testing.T) {
 	bois := []*BOI{boi}
 	
 	// Calculate coefficients
-	Boicfv(bois)
+	Boicfv(bois, os.Stderr)
 	
 	// Calculate energy consumption
 	boiReset := 0
-	Boiene(bois, &boiReset)
+	Boiene(bois, &boiReset, os.Stderr)
 
 	// Verify energy calculation
 	if boi.E <= 0 {

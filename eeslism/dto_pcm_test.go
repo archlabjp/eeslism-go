@@ -144,7 +144,7 @@ var pcmSampleTableText = map[string]string{
 // --------------------------------------------------------------------
 
 func TestParsePCM(t *testing.T) {
-	got := parsePCM(pcmSection(t, pcmSampleText))
+	got := parsePCM(pcmSection(t, pcmSampleText), os.Stderr)
 	want := pcmSampleInput()
 
 	if diff := cmp.Diff(want, got); diff != "" {
@@ -154,7 +154,7 @@ func TestParsePCM(t *testing.T) {
 
 // parsePCM は既定値の適用も番兵値(FNAN)の代入もしない(build の担当)。
 func TestParsePCM_LeavesDefaultsToBuild(t *testing.T) {
-	in := parsePCM(pcmSection(t, "PCM\n\tBare Condl=0.1 ;\n*\n"))
+	in := parsePCM(pcmSection(t, "PCM\n\tBare Condl=0.1 ;\n*\n"), os.Stderr)
 
 	if len(in.PCMs) != 1 {
 		t.Fatalf("PCM 数 = %d, want 1", len(in.PCMs))
@@ -174,14 +174,14 @@ func TestParsePCM_LeavesDefaultsToBuild(t *testing.T) {
 // C版 blpcm.c のキーは strncmp(s,"nWeight",7) であり、正しい綴りは "nWeight"。
 // 旧 Go 版は "nWieght" という綴り誤りで C版の入力を取りこぼしていた。
 func TestParsePCM_NWeightKeyMatchesCVersion(t *testing.T) {
-	in := parsePCM(pcmSection(t, "PCM\n\tW nWeight=0.1 ;\n*\n"))
+	in := parsePCM(pcmSection(t, "PCM\n\tW nWeight=0.1 ;\n*\n"), os.Stderr)
 
 	if got := in.PCMs[0].NWeight; got == nil || *got != 0.1 {
 		t.Errorf("nWeight=0.1 が解釈されていない: %v (C版 blpcm.c は strncmp(s,\"nWeight\",7))", got)
 	}
 
 	// 綴り誤り側は C版と同様に未知キー扱い(警告のみ)で、値は設定されない。
-	bad := parsePCM(pcmSection(t, "PCM\n\tW nWieght=0.1 ;\n*\n"))
+	bad := parsePCM(pcmSection(t, "PCM\n\tW nWieght=0.1 ;\n*\n"), os.Stderr)
 	if bad.PCMs[0].NWeight != nil {
 		t.Errorf("nWieght(綴り誤り)を受け付けてはいけない: %v", *bad.PCMs[0].NWeight)
 	}
@@ -189,7 +189,7 @@ func TestParsePCM_NWeightKeyMatchesCVersion(t *testing.T) {
 
 // 同じキーが複数回書かれた場合、C版は逐次代入なので後勝ち。DTO も後勝ちで一致する。
 func TestParsePCM_DuplicateKeyIsLastWins(t *testing.T) {
-	in := parsePCM(pcmSection(t, "PCM\n\tW Ql=1 Ql=2 Ctype=3 Ctype=4 -iterate ;\n*\n"))
+	in := parsePCM(pcmSection(t, "PCM\n\tW Ql=1 Ql=2 Ctype=3 Ctype=4 -iterate ;\n*\n"), os.Stderr)
 
 	if got := *in.PCMs[0].Ql; got != 2 {
 		t.Errorf("Ql = %v, want 2 (後勝ち)", got)
@@ -202,8 +202,8 @@ func TestParsePCM_DuplicateKeyIsLastWins(t *testing.T) {
 // C版 fscanf(" %s ") は空白・改行を読み飛ばす。1つの PCM 定義が複数行に
 // またがっていても、行の切れ目は解釈に影響しない。
 func TestParsePCM_LineBreaksAreIgnored(t *testing.T) {
-	oneLine := parsePCM(pcmSection(t, "PCM\n\tW Ql=1 Condl=2 Conds=3 -iterate ;\n*\n"))
-	multiLine := parsePCM(pcmSection(t, "PCM\n\tW\n\t\tQl=1\n\t\tCondl=2\n\n\t\tConds=3\n\t\t-iterate\n\t\t;\n*\n"))
+	oneLine := parsePCM(pcmSection(t, "PCM\n\tW Ql=1 Condl=2 Conds=3 -iterate ;\n*\n"), os.Stderr)
+	multiLine := parsePCM(pcmSection(t, "PCM\n\tW\n\t\tQl=1\n\t\tCondl=2\n\n\t\tConds=3\n\t\t-iterate\n\t\t;\n*\n"), os.Stderr)
 
 	if diff := cmp.Diff(oneLine, multiLine); diff != "" {
 		t.Errorf("行の切れ目で解釈が変わった (-oneline +multiline):\n%s", diff)
@@ -441,7 +441,7 @@ func TestPCM_TextAndProgrammaticPathsAgree(t *testing.T) {
 	// (a) テキスト経路: PCMdata(= parsePCM → buildPCM)
 	var fromText []*PCM
 	iterText := 'n'
-	PCMdata(pcmSection(t, pcmSampleText), filepath.Join(dir, "case"), &fromText, &iterText)
+	PCMdata(pcmSection(t, pcmSampleText), filepath.Join(dir, "case"), &fromText, &iterText, os.Stderr)
 
 	// (b) プログラマティック経路: 手で組んだ DTO(テーブルも値で持つ) → buildPCM
 	in := pcmSampleInput()
@@ -475,7 +475,7 @@ func TestPCM_TextAndProgrammaticPathsAgree(t *testing.T) {
 
 // DTO は JSON にそのままシリアライズでき、往復しても構築結果が変わらない。
 func TestPCMInput_JSONRoundTrip(t *testing.T) {
-	orig := parsePCM(pcmSection(t, pcmSampleText))
+	orig := parsePCM(pcmSection(t, pcmSampleText), os.Stderr)
 	orig.Tables = pcmSampleTables() // テーブル内蔵の DTO も往復できること
 
 	b, err := json.Marshal(orig)
@@ -534,7 +534,7 @@ func TestBuildPCM_ResolvedByWallLayerName(t *testing.T) {
 	}
 	var walls []*WALL
 	dfwl := DFWL{}
-	buildWall(wallIn, nil, &walls, &dfwl, pcm)
+	buildWall(wallIn, nil, &walls, &dfwl, pcm, os.Stderr)
 
 	if !walls[0].PCMflg {
 		t.Fatalf("WALL が PCM を名前解決できていない")

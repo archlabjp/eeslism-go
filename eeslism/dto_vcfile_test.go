@@ -99,7 +99,7 @@ func vcfileDump(simc *SIMCONTL) string {
 // ------------------------------------------------------------------
 
 func TestParseVcfile(t *testing.T) {
-	got := parseVcfile(vcfileSection(t, vcfileSampleText))
+	got := parseVcfile(vcfileSection(t, vcfileSampleText), os.Stderr)
 
 	if diff := cmp.Diff(vcfileSampleInput(), got); diff != "" {
 		t.Errorf("parseVcfile mismatch (-want +got):\n%s", diff)
@@ -112,7 +112,7 @@ func TestParseVcfile_UnknownKeyIsSkipped(t *testing.T) {
 	got := parseVcfile(vcfileSection(t, `VCFILE
 	wd -x foo -f weather.es ;
 *
-`))
+`), os.Stderr)
 
 	want := &VcfileInput{Vcfiles: []VcfileDef{{Name: "wd", File: "weather.es"}}}
 	if diff := cmp.Diff(want, got); diff != "" {
@@ -134,7 +134,7 @@ func TestParseVcfile_LineBreaksAreIgnored(t *testing.T) {
 	;
 	sch -f schedule.es ;
 *
-`))
+`), os.Stderr)
 
 	if diff := cmp.Diff(vcfileSampleInput(), got); diff != "" {
 		t.Errorf("mismatch (-want +got):\n%s", diff)
@@ -143,7 +143,7 @@ func TestParseVcfile_LineBreaksAreIgnored(t *testing.T) {
 
 // `-f` を書かないエントリも C版は受け付ける(fname が NULL のまま進む)。
 func TestParseVcfile_EntryWithoutFile(t *testing.T) {
-	got := parseVcfile(vcfileSection(t, "VCFILE\n\twd ;\n*\n"))
+	got := parseVcfile(vcfileSection(t, "VCFILE\n\twd ;\n*\n"), os.Stderr)
 
 	want := &VcfileInput{Vcfiles: []VcfileDef{{Name: "wd"}}}
 	if diff := cmp.Diff(want, got); diff != "" {
@@ -157,7 +157,7 @@ func TestVCFcount(t *testing.T) {
 		t.Errorf("VCFcount=%d, want 2", n)
 	}
 	// 位置が復元されていること
-	if got := parseVcfile(section); len(got.Vcfiles) != 2 {
+	if got := parseVcfile(section, os.Stderr); len(got.Vcfiles) != 2 {
 		t.Errorf("VCFcount 後に読み直せない: %+v", got)
 	}
 }
@@ -347,7 +347,7 @@ func TestVcfile_TextAndProgrammaticPathsAgree(t *testing.T) {
 		NewVcfileContent("schedule.es", vcfEsText),
 	}
 
-	fromText := parseVcfile(vcfileSection(t, vcfileSampleText))
+	fromText := parseVcfile(vcfileSection(t, vcfileSampleText), os.Stderr)
 	byHand := vcfileSampleInput()
 
 	if diff := cmp.Diff(byHand, fromText); diff != "" {
@@ -464,7 +464,7 @@ func TestEsondat_StopsAtHashToken(t *testing.T) {
 	estl.Unit = make([]string, VTYPEMAX)
 	r := strings.NewReader(vcfEsText)
 
-	esondat(r, &estl)
+	esondat(r, &estl, os.Stderr)
 
 	if estl.Flid != "_Wdata#" {
 		t.Errorf("Flid=%q, want _Wdata# (末尾が # のトークンは種別記号)", estl.Flid)
@@ -485,7 +485,7 @@ func TestEsondat_UnitList(t *testing.T) {
 	var estl ESTL
 	estl.Unit = make([]string, VTYPEMAX)
 
-	esondat(strings.NewReader("_X# -u t_C x_kg/kg q_W ; #\n"), &estl)
+	esondat(strings.NewReader("_X# -u t_C x_kg/kg q_W ; #\n"), &estl, os.Stderr)
 
 	if estl.Nunit != 3 {
 		t.Fatalf("Nunit=%d, want 3", estl.Nunit)

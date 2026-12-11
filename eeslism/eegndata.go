@@ -62,7 +62,7 @@ func Gdata(Simc *SIMCONTL, section *EeTokens, File string, wfname *string,
 	ofname *string, dtm *int, sttmm *int, dayxs *int, days *int, daye *int,
 	Tini *float64, pday []int, wdpri *int, revpri *int, pmvpri *int,
 	helmkey *rune, MaxIterate *int, Daytm *DAYTM, Wd *WDAT, perio *rune) {
-	buildGdat(parseGdat(section), Simc, File, wfname, ofname, dtm, sttmm,
+	buildGdat(parseGdat(section, Simc.Ferr), Simc, File, wfname, ofname, dtm, sttmm,
 		dayxs, days, daye, Tini, pday, wdpri, revpri, pmvpri, helmkey,
 		MaxIterate, Daytm, Wd, perio)
 }
@@ -71,7 +71,7 @@ func Gdata(Simc *SIMCONTL, section *EeTokens, File string, wfname *string,
 //
 // ここでは字句解釈だけを行い、既定値の適用・通日への変換(FNNday)・
 // 単位変換(`Stime` の ×100)・ログファイルの作成は一切行わない(buildGdat の担当)。
-func parseGdat(section *EeTokens) *RunOptions {
+func parseGdat(section *EeTokens, ferr *os.File) *RunOptions {
 	in := new(RunOptions)
 
 sectionLoop:
@@ -80,9 +80,9 @@ sectionLoop:
 
 		switch line[0] {
 		case "FILE":
-			parseGdatFile(line, &in.Files)
+			parseGdatFile(line, &in.Files, ferr)
 		case "RUN":
-			parseGdatRun(line, in.run())
+			parseGdatRun(line, in.run(), ferr)
 		case "PRINT":
 			parseGdatPrint(line, &in.Print)
 		case "*":
@@ -92,7 +92,7 @@ sectionLoop:
 			// 関数先頭で宣言した使い回しの変数 `s` を出していて、
 			// FILE/PRINT の中でシャドウされるため無関係の値が出ていた。
 			// DTO 化で「その論理行の先頭トークン」に置き換えた。
-			Eprint("<Gdata>", line[0])
+			Eprint(ferr, "<Gdata>", line[0])
 		}
 	}
 
@@ -100,7 +100,7 @@ sectionLoop:
 }
 
 // parseGdatFile は GDAT の `FILE` 行を解釈する。
-func parseGdatFile(line []string, f *RunFileOptions) {
+func parseGdatFile(line []string, f *RunFileOptions, ferr *os.File) {
 	for _, s := range line[1 : len(line)-1] {
 		if s == "-skyrd" { // 気象データは夜間放射量で定義されている
 			f.NighttimeRadiation = true
@@ -126,7 +126,7 @@ func parseGdatFile(line []string, f *RunFileOptions) {
 				default:
 					// C版は `=` の手前で切り詰めた `s1` を出すが、
 					// 旧 Go 版はトークン全体を出していたのでそれに従う。
-					Eprint("<Gdata>", s)
+					Eprint(ferr, "<Gdata>", s)
 				}
 			}
 		}
@@ -142,7 +142,7 @@ func parseGdatFile(line []string, f *RunFileOptions) {
 // 引数 line には行末の `;` トークンも含まれる。C版は `;` をループ条件で
 // 弾くが、旧 Go 版は `;` まで読んで `<Gdata> ;` の警告を出していたため、
 // 出力を変えないようにその挙動を維持している。
-func parseGdatRun(line []string, r *RunSpec) {
+func parseGdatRun(line []string, r *RunSpec, ferr *os.File) {
 	r.InitialTemp = nil
 
 	for i := 1; i < len(line); i++ {
@@ -217,7 +217,7 @@ func parseGdatRun(line []string, r *RunSpec) {
 			r.Start = &MonthDay{Month: Ms, Day: Ds}
 			r.End = &MonthDay{Month: Me, Day: De}
 		} else {
-			Eprint("<Gdata>", s)
+			Eprint(ferr, "<Gdata>", s)
 		}
 	}
 }
@@ -419,6 +419,4 @@ func buildGdat(in *RunOptions, Simc *SIMCONTL, File string, wfname *string,
 		Simc.Ferr.Close()
 		Simc.Ferr = nil
 	}
-	// Eprint の書き出し先もこの実行のログに揃える(eprintFerr 参照)
-	eprintFerr.Store(Simc.Ferr)
 }

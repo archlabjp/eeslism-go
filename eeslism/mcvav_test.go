@@ -2,6 +2,7 @@ package eeslism
 
 import (
 	"bytes"
+	"os"
 	"strings"
 	"testing"
 )
@@ -132,7 +133,7 @@ func TestVAVcfv(t *testing.T) {
 			}
 		}()
 
-		VAVcfv(vavs)
+		VAVcfv(vavs, os.Stderr)
 
 		// Verify coefficient calculations
 		if vav.Cmp != nil && len(vav.Cmp.Elouts) > 0 {
@@ -153,7 +154,7 @@ func TestVAVcfv(t *testing.T) {
 			}
 		}()
 
-		VAVcfv(vavs)
+		VAVcfv(vavs, os.Stderr)
 
 		// Verify cooling mode coefficients
 		t.Log("Cooling mode coefficient calculation verified")
@@ -172,7 +173,7 @@ func TestVAVcfv(t *testing.T) {
 			}
 		}()
 
-		VAVcfv(vavs)
+		VAVcfv(vavs, os.Stderr)
 
 		// Verify heating mode coefficients
 		t.Log("Heating mode coefficient calculation verified")
@@ -191,7 +192,7 @@ func TestVAVcfv(t *testing.T) {
 			}
 		}()
 
-		VAVcfv(vavs)
+		VAVcfv(vavs, os.Stderr)
 
 		// Verify variable flow coefficients
 		t.Log("Variable flow coefficient calculation verified")
@@ -210,7 +211,7 @@ func TestVAVcfv(t *testing.T) {
 			}
 		}()
 
-		VAVcfv(vavs)
+		VAVcfv(vavs, os.Stderr)
 		t.Log("Off control coefficient calculation completed successfully")
 	})
 
@@ -220,7 +221,7 @@ func TestVAVcfv(t *testing.T) {
 		vav.Count = 1 // Non-zero count
 		vavs := []*VAV{vav}
 
-		VAVcfv(vavs)
+		VAVcfv(vavs, os.Stderr)
 
 		// When Count != 0, Coeffo should be 1.0
 		if vav.Cmp.Elouts[0].Coeffo != 1.0 {
@@ -238,7 +239,7 @@ func TestVAVcfv(t *testing.T) {
 		vav.Cat.Type = VAV_PDT // Set PDT type
 		vavs := []*VAV{vav}
 
-		VAVcfv(vavs)
+		VAVcfv(vavs, os.Stderr)
 
 		// Both outputs should be configured
 		if vav.Cmp.Elouts[1].Coeffo != 1.0 {
@@ -515,7 +516,7 @@ func TestVAV_PhysicalValidation(t *testing.T) {
 			}
 		}()
 
-		VAVcfv(vavs)
+		VAVcfv(vavs, os.Stderr)
 		var VAVrest int
 		VAVene(Simc, vavs, &VAVrest)
 
@@ -536,7 +537,7 @@ func TestVAV_PhysicalValidation(t *testing.T) {
 			}
 		}()
 
-		VAVcfv(vavs)
+		VAVcfv(vavs, os.Stderr)
 		var VAVrest int
 		VAVene(Simc, vavs, &VAVrest)
 
@@ -557,7 +558,7 @@ func TestVAV_PhysicalValidation(t *testing.T) {
 			}
 		}()
 
-		VAVcfv(vavs)
+		VAVcfv(vavs, os.Stderr)
 		var VAVrest int
 		VAVene(Simc, vavs, &VAVrest)
 
@@ -591,7 +592,7 @@ func TestVAV_PerformanceCharacteristics(t *testing.T) {
 				vav.Cmp.Elouts[0].G = factor * 2.0 // Assume 2.0 kg/s full load
 			}
 
-			VAVcfv(vavs)
+			VAVcfv(vavs, os.Stderr)
 			var VAVrest int
 			VAVene(Simc, vavs, &VAVrest)
 
@@ -616,7 +617,7 @@ func TestVAV_PerformanceCharacteristics(t *testing.T) {
 		// Simulate control sequence: cooling → minimum flow → reheat
 		controlSteps := []string{"cooling", "minimum_flow", "reheat"}
 		for _, step := range controlSteps {
-			VAVcfv(vavs)
+			VAVcfv(vavs, os.Stderr)
 			var VAVrest int
 			VAVene(Simc, vavs, &VAVrest)
 

@@ -97,7 +97,7 @@ func Pflow(Simc *SIMCONTL, _Mpath []*MPATH, Wd *WDAT) {
 						if vc == nil || vc.Org == 'y' {
 							if vc.X < 0.0 {
 								s = fmt.Sprintf("%s のバルブ開度 %f が不正です。", vc.Name, vc.X)
-								Eprint("<Pflow>", s)
+								Eprint(Simc.Ferr, "<Pflow>", s)
 							}
 							Plist.G = vc.X * *Plist.Go
 						} else {
@@ -219,7 +219,7 @@ func Pflow(Simc *SIMCONTL, _Mpath []*MPATH, Wd *WDAT) {
 
 						if n < 0 || n >= NG {
 							Err = fmt.Sprintf("n=%d", n)
-							Eprint("<Pflow>", Err)
+							Eprint(Simc.Ferr, "<Pflow>", Err)
 							os.Exit(EXIT_PFLOW)
 						}
 
@@ -242,7 +242,7 @@ func Pflow(Simc *SIMCONTL, _Mpath []*MPATH, Wd *WDAT) {
 
 						if n < 0 || n >= NG {
 							Err = fmt.Sprintf(Err, "n=%d", n)
-							Eprint("<Pflow>", Err)
+							Eprint(Simc.Ferr, "<Pflow>", Err)
 							os.Exit(EXIT_PFLOW)
 						}
 
@@ -278,7 +278,7 @@ func Pflow(Simc *SIMCONTL, _Mpath []*MPATH, Wd *WDAT) {
 				}
 
 				if NG > 1 {
-					Matinv(A, NG, NG, "<Pflow>")
+					matinvExit(Simc.Ferr, Matinv(A, NG, NG, "<Pflow>"))
 					Matmalv(A, Y, NG, NG, X)
 				} else {
 					X[0] = Y[0] / A[0]

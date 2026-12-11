@@ -27,6 +27,7 @@ package eeslism
 import (
 	"encoding/json"
 	"fmt"
+	"os"
 	"strings"
 	"testing"
 
@@ -96,11 +97,11 @@ func newPathFixture(t *testing.T) *pathFixture {
 
 	eqsys := new(EQSYS)
 	var compnt []*COMPNT
-	buildCompo(parseCompo(compntSection(t, pathFixtureSyscmp)), rmvls, eqcat, &compnt, eqsys)
+	buildCompo(parseCompo(compntSection(t, pathFixtureSyscmp), os.Stderr), rmvls, eqcat, &compnt, eqsys, os.Stderr)
 
 	var elout []*ELOUT
 	var elin []*ELIN
-	Elmalloc(compnt, eqcat, eqsys, &elout, &elin)
+	Elmalloc(compnt, eqcat, eqsys, &elout, &elin, os.Stderr)
 
 	return &pathFixture{
 		Simc:   &SIMCONTL{},
@@ -291,7 +292,7 @@ func pathStrptr(s string) *string { return &s }
 // --------------------------------------------------------------------
 
 func TestParsePath(t *testing.T) {
-	got := parsePath(pathSection(t, pathSampleText))
+	got := parsePath(pathSection(t, pathSampleText), os.Stderr)
 
 	if diff := cmp.Diff(pathSampleInput(), got, cmp.AllowUnexported(PathInput{})); diff != "" {
 		t.Errorf("parsePath の結果が期待と異なる (-want +got):\n%s", diff)
@@ -367,7 +368,7 @@ func TestParsePathFlowSpec_MatchesCVersionSscanf(t *testing.T) {
 
 // `name=` は最初の `=` より後ろ全部(C版 `sscanf(s,"%*[^=]=%s",ss)` と同じ)。
 func TestParsePath_PathListName(t *testing.T) {
-	in := parsePath(pathSection(t, "SYSPTH\n\tP -f W > name=a=b Boiler > ;\n*\n"))
+	in := parsePath(pathSection(t, "SYSPTH\n\tP -f W > name=a=b Boiler > ;\n*\n"), os.Stderr)
 	if got := in.Paths[0].Plists[0].Name; got != "a=b" {
 		t.Errorf("末端経路名 = %q, want %q", got, "a=b")
 	}
@@ -375,7 +376,7 @@ func TestParsePath_PathListName(t *testing.T) {
 
 // 未知の `-<キー>` は C版と同じく入力エラーになり、値トークンごと読み飛ばされる。
 func TestParsePath_UnknownAttributeIsSkippedWithItsValue(t *testing.T) {
-	in := parsePath(pathSection(t, "SYSPTH\n\tP -zzz W -f W > Boiler > ;\n*\n"))
+	in := parsePath(pathSection(t, "SYSPTH\n\tP -zzz W -f W > Boiler > ;\n*\n"), os.Stderr)
 
 	if got := in.Paths[0].Fluid; got != "W" {
 		t.Errorf("`-zzz W` の値トークンが読み飛ばされていない: Fluid = %q", got)
@@ -387,7 +388,7 @@ func TestParsePath_UnknownAttributeIsSkippedWithItsValue(t *testing.T) {
 
 // 空の SYSPTH セクション(`*` だけ)でも panic せず空の DTO になる。
 func TestParsePath_EmptySection(t *testing.T) {
-	in := parsePath(pathSection(t, "SYSPTH\n*\n"))
+	in := parsePath(pathSection(t, "SYSPTH\n*\n"), os.Stderr)
 	if len(in.Paths) != 0 {
 		t.Errorf("経路数 = %d, want 0", len(in.Paths))
 	}

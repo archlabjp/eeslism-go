@@ -22,6 +22,7 @@ package eeslism
 /*  仕様入力  */
 
 import (
+	"os"
 	"fmt"
 	"io"
 	"math"
@@ -128,19 +129,19 @@ func buildEvacCat(d *EvacCatDef) *EVACCA {
 
 /* ------------------------------------------------------ */
 // 初期設定（入力漏れのチェック、変数用メモリの確保）
-func Evacint(Evac []*EVAC) {
+func Evacint(Evac []*EVAC, ferr *os.File) {
 	for _, evac := range Evac {
 		cat := evac.Cat
 
 		// 入力漏れのチェック
 		if cat.N < 0 {
 			msg := fmt.Sprintf("Name=%s catname=%s 分割数が未定義です", evac.Name, cat.Name)
-			Eprint("<Evacint>", msg)
+			Eprint(ferr, "<Evacint>", msg)
 		}
 		if cat.Adry < 0.0 || cat.Awet < 0.0 || (cat.Nlayer < 0 && (cat.hdry < 0.0 || cat.hwet < 0.0)) {
 			msg := fmt.Sprintf("Name=%s catname=%s Adry=%.1g Awet=%.1g hdry=%.1g hwet=%.1g\n",
 				evac.Name, cat.Name, cat.Adry, cat.Awet, cat.hdry, cat.hwet)
-			Eprint("<Evacint>", msg)
+			Eprint(ferr, "<Evacint>", msg)
 		}
 
 		// 面積を分割後の面積に変更
@@ -311,7 +312,7 @@ func EvacNu(AR, Re float64) float64 {
 }
 
 // 要素方程式の係数計算
-func Evaccfv(Evac []*EVAC) {
+func Evaccfv(Evac []*EVAC, ferr *os.File) {
 	for _, evac := range Evac {
 		EvpFlg := make([]float64, evac.Cat.N)
 		if evac.Cmp.Control != OFF_SW {
@@ -405,7 +406,7 @@ func Evaccfv(Evac []*EVAC) {
 				}
 			}
 
-			Matinv(U, N, N, "Evaccfv U") // 行列Uの逆行列を計算
+			matinvExit(ferr, Matinv(U, N, N, "Evaccfv U")) // 行列Uの逆行列を計算
 			matinit(evac.UX, N2)         // 行列の初期化
 			matcpy(U, evac.UX, N2)       // 行列のコピー
 

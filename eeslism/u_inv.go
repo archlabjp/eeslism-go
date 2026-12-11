@@ -14,7 +14,14 @@ import (
 
 /* ========= ガウスジョルダン法の関数====================== */
 
-func Matinv(a []float64, n, m int, s string) {
+// Matinv は a の左上 m×m(行の間隔 n)を逆行列で置き換える。
+//
+// ピボットが 0 で逆行列が求まらないとき、C版はその場で行列を表示(Matprint)し、
+// Eprint("<matinv>", ...) を出して exit(EXIT_MATINV) する。Go版の Matinv は
+// 出力先(SIMCONTL.Ferr)を持たない計算関数なので、行列の表示(標準出力)までを行い、
+// Eprint するメッセージを *EprintError として返す。呼び出し側は matinvExit で
+// C版と同じ文言を出して EXIT_MATINV で終了する。
+func Matinv(a []float64, n, m int, s string) error {
 	row := make([]int, m)
 	mattemp := make([]float64, m*m)
 
@@ -38,9 +45,7 @@ func Matinv(a []float64, n, m int, s string) {
 				E = fmt.Sprintf("対角要素に０があります  matrix=%dx%d  i=%d", m, m, ipv)
 			}
 			Matprint("%.2g  ", m, mattemp)
-			Eprint("<matinv>", E)
-			Preexit()
-			os.Exit(EXIT_MATINV)
+			return &EprintError{Key: "<matinv>", Msg: E}
 		}
 		row[ipv] = pivot_row
 
@@ -82,6 +87,20 @@ func Matinv(a []float64, n, m int, s string) {
 			}
 		}
 	}
+	return nil
+}
+
+// matinvExit は Matinv が返したエラーを C版 matinv と同じ文言
+// (`xxx <matinv> xxx 対角要素に０があります ...`)で標準出力と ferr に出し、
+// EXIT_MATINV で終了する(C版 matinv の Eprint → preexit → exit に対応)。
+// err が nil なら何もしない。
+func matinvExit(ferr *os.File, err error) {
+	if err == nil {
+		return
+	}
+	EprintErr(ferr, err)
+	Preexit()
+	os.Exit(EXIT_MATINV)
 }
 
 // /* -----------------------------------------------------

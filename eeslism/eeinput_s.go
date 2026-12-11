@@ -652,10 +652,10 @@ func Eeinput(Ipath string, efl_path string, bdata, week, schtba, schnma string, 
 	// -------------------------------------------------------
 	var fi_dayweek []byte
 	if fi_dayweek, err = ioutil.ReadFile(filepath.Join(efl_path, "dayweek.efl")); err != nil {
-		Eprint("<Eeinput>", "dayweek.efl")
+		Eprint(Simc.Ferr, "<Eeinput>", "dayweek.efl")
 		os.Exit(EXIT_DAYWEK)
 	}
-	Dayweek(string(fi_dayweek), week, Simc.Daywk, key)
+	Dayweek(string(fi_dayweek), week, Simc.Daywk, key, Simc.Ferr)
 
 	if Simc.Debug {
 		dprdayweek(Simc.Daywk)
@@ -736,11 +736,11 @@ func Eeinput(Ipath string, efl_path string, bdata, week, schtba, schnma string, 
 		case "SUNBRK":
 			// 日よけの読み込み
 			section := tokens.GetSection()
-			Snbkdata(section, s, &Rmvls.Snbk)
+			Snbkdata(section, s, &Rmvls.Snbk, Simc.Ferr)
 
 		case "PCM":
 			section := tokens.GetSection()
-			PCMdata(section, Ipath, &Rmvls.PCM, &Rmvls.Pcmiterate)
+			PCMdata(section, Ipath, &Rmvls.PCM, &Rmvls.Pcmiterate, Simc.Ferr)
 
 		case "WALL":
 			if Simc.Fbmlist == "" {
@@ -758,17 +758,17 @@ func Eeinput(Ipath string, efl_path string, bdata, week, schtba, schnma string, 
 
 			var fbmContent []byte
 			if fbmContent, err = ioutil.ReadFile(fullpath); err != nil {
-				Eprint("<Eeinput>", "wbmlist.efl")
+				Eprint(Simc.Ferr, "<Eeinput>", "wbmlist.efl")
 				os.Exit(EXIT_WBMLST)
 			}
 			/*******************/
 
 			section := tokens.GetSection()
-			Walldata(section, string(fbmContent), &Rmvls.Wall, &dfwl, Rmvls.PCM)
+			Walldata(section, string(fbmContent), &Rmvls.Wall, &dfwl, Rmvls.PCM, Simc.Ferr)
 
 		case "WINDOW":
 			section := tokens.GetSection()
-			Windowdata(section, &Rmvls.Window)
+			Windowdata(section, &Rmvls.Window, Simc.Ferr)
 
 		case "ROOM":
 			Roomdata(tokens, Exsf.Exs, &dfwl, Rmvls, Schdl, Simc)
@@ -797,8 +797,8 @@ func Eeinput(Ipath string, efl_path string, bdata, week, schtba, schnma string, 
 		case "SYSCMP": // 接続用のノードを設定している
 			/*****Flwindata(Flwin, Nflwin,  Wd);********/
 			section := tokens.GetSection()
-			Compodata(section, Rmvls, Eqcat, Compnt, Eqsys)
-			Elmalloc(*Compnt, Eqcat, Eqsys, Elout, Elin)
+			Compodata(section, Rmvls, Eqcat, Compnt, Eqsys, Simc.Ferr)
+			Elmalloc(*Compnt, Eqcat, Eqsys, Elout, Elin, Simc.Ferr)
 
 		case "SYSPTH": // 接続パスの設定をしている
 			section := tokens.GetSection()
@@ -862,7 +862,7 @@ func Eeinput(Ipath string, efl_path string, bdata, week, schtba, schnma string, 
 
 		default:
 			Err = Err + "  " + s
-			Eprint("<Eeinput>", Err)
+			Eprint(Simc.Ferr, "<Eeinput>", Err)
 		}
 	}
 

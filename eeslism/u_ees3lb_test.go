@@ -1,6 +1,8 @@
 package eeslism
 
 import (
+	"fmt"
+	"io"
 	"os"
 	"testing"
 )
@@ -138,135 +140,134 @@ func TestCAtof(t *testing.T) {
 	}
 }
 
-func TestErrprint(t *testing.T) {
-	// Store original eprintFerr
-	origFerr := eprintFerr.Load()
-	defer func() { eprintFerr.Store(origFerr) }()
-
-	// Capture stdout
+// captureEprintStdout は f 実行中の標準出力を取り込んで返す。
+func captureEprintStdout(t *testing.T, f func()) string {
+	t.Helper()
 	oldStdout := os.Stdout
-	r, w, _ := os.Pipe()
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
 	os.Stdout = w
-
-	// Set eprintFerr to nil for testing (since it's *os.File)
-	eprintFerr.Store(nil)
-
-	// Test with error condition
-	Errprint(1, "TEST_KEY", "test error message")
-
-	// Restore stdout and read captured output
+	f()
 	w.Close()
 	os.Stdout = oldStdout
 
-	stdoutOutput := make([]byte, 1024)
-	n, _ := r.Read(stdoutOutput)
-	stdoutStr := string(stdoutOutput[:n])
+	out, _ := io.ReadAll(r)
+	return string(out)
+}
 
-	// Check stdout output
+// readFerr は ferr として渡した一時ファイルの内容を返す。
+func readFerr(t *testing.T, ferr *os.File) string {
+	t.Helper()
+	b, err := os.ReadFile(ferr.Name())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+func newTempFerr(t *testing.T) *os.File {
+	t.Helper()
+	f, err := os.CreateTemp(t.TempDir(), "ferr")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { f.Close() })
+	return f
+}
+
+func TestErrprint(t *testing.T) {
+	// ferr が nil なら標準出力だけに出す
+	stdoutStr := captureEprintStdout(t, func() {
+		Errprint(nil, 1, "TEST_KEY", "test error message")
+	})
 	expectedStdout := "xxx TEST_KEY xxx test error message\n"
 	if stdoutStr != expectedStdout {
 		t.Errorf("Errprint stdout = %q, want %q", stdoutStr, expectedStdout)
 	}
 
-	// Note: eprintFerr is set to nil, so no file output to check
+	// ferr を渡せば標準出力と ferr の両方に同じ文言を出す
+	ferr := newTempFerr(t)
+	stdoutStr = captureEprintStdout(t, func() {
+		Errprint(ferr, 1, "TEST_KEY", "test error message")
+	})
+	if stdoutStr != expectedStdout {
+		t.Errorf("Errprint stdout = %q, want %q", stdoutStr, expectedStdout)
+	}
+	if got := readFerr(t, ferr); got != expectedStdout {
+		t.Errorf("Errprint ferr = %q, want %q", got, expectedStdout)
+	}
 }
 
 func TestErrprint_NoError(t *testing.T) {
-	// Store original eprintFerr
-	origFerr := eprintFerr.Load()
-	defer func() { eprintFerr.Store(origFerr) }()
-
-	// Capture stdout
-	oldStdout := os.Stdout
-	r, w, _ := os.Pipe()
-	os.Stdout = w
-
-	// Set eprintFerr to nil for testing (since it's *os.File)
-	eprintFerr.Store(nil)
-
-	// Test with no error condition
-	Errprint(0, "TEST_KEY", "test error message")
-
-	// Restore stdout and read captured output
-	w.Close()
-	os.Stdout = oldStdout
-
-	stdoutOutput := make([]byte, 1024)
-	n, _ := r.Read(stdoutOutput)
-	stdoutStr := string(stdoutOutput[:n])
+	ferr := newTempFerr(t)
+	stdoutStr := captureEprintStdout(t, func() {
+		Errprint(ferr, 0, "TEST_KEY", "test error message")
+	})
 
 	// Should be no output when err == 0
 	if stdoutStr != "" {
 		t.Errorf("Errprint with err=0 should produce no output, got %q", stdoutStr)
 	}
-
-	// Note: eprintFerr is set to nil, so no file output to check
+	if got := readFerr(t, ferr); got != "" {
+		t.Errorf("Errprint with err=0 should not write to ferr, got %q", got)
+	}
 }
 
 func TestEprint(t *testing.T) {
-	// Store original eprintFerr
-	origFerr := eprintFerr.Load()
-	defer func() { eprintFerr.Store(origFerr) }()
-
-	// Capture stdout
-	oldStdout := os.Stdout
-	r, w, _ := os.Pipe()
-	os.Stdout = w
-
-	// Set eprintFerr to nil for testing (since it's *os.File)
-	eprintFerr.Store(nil)
-
-	// Test Eprint
-	Eprint("TEST_KEY", "test error message")
-
-	// Restore stdout and read captured output
-	w.Close()
-	os.Stdout = oldStdout
-
-	stdoutOutput := make([]byte, 1024)
-	n, _ := r.Read(stdoutOutput)
-	stdoutStr := string(stdoutOutput[:n])
-
-	// Check stdout output
 	expectedOutput := "xxx TEST_KEY xxx test error message\n"
+
+	stdoutStr := captureEprintStdout(t, func() {
+		Eprint(nil, "TEST_KEY", "test error message")
+	})
 	if stdoutStr != expectedOutput {
 		t.Errorf("Eprint stdout = %q, want %q", stdoutStr, expectedOutput)
 	}
 
-	// Note: eprintFerr is set to nil, so no file output to check
+	ferr := newTempFerr(t)
+	stdoutStr = captureEprintStdout(t, func() {
+		Eprint(ferr, "TEST_KEY", "test error message")
+	})
+	if stdoutStr != expectedOutput {
+		t.Errorf("Eprint stdout = %q, want %q", stdoutStr, expectedOutput)
+	}
+	if got := readFerr(t, ferr); got != expectedOutput {
+		t.Errorf("Eprint ferr = %q, want %q", got, expectedOutput)
+	}
 }
 
 func TestErcalloc(t *testing.T) {
-	// Store original eprintFerr
-	origFerr := eprintFerr.Load()
-	defer func() { eprintFerr.Store(origFerr) }()
+	ferr := newTempFerr(t)
+	stdoutStr := captureEprintStdout(t, func() {
+		Ercalloc(ferr, 100, "MEMORY_ERROR")
+	})
 
-	// Capture stdout
-	oldStdout := os.Stdout
-	r, w, _ := os.Pipe()
-	os.Stdout = w
-
-	// Set eprintFerr to nil for testing (since it's *os.File)
-	eprintFerr.Store(nil)
-
-	// Test Ercalloc
-	Ercalloc(100, "MEMORY_ERROR")
-
-	// Restore stdout and read captured output
-	w.Close()
-	os.Stdout = oldStdout
-
-	stdoutOutput := make([]byte, 1024)
-	n, _ := r.Read(stdoutOutput)
-	stdoutStr := string(stdoutOutput[:n])
-
-	// Check stdout output
 	expectedOutput := "xxx MEMORY_ERROR xxx  -- calloc   n=100\n"
 	if stdoutStr != expectedOutput {
 		t.Errorf("Ercalloc stdout = %q, want %q", stdoutStr, expectedOutput)
 	}
+	if got := readFerr(t, ferr); got != expectedOutput {
+		t.Errorf("Ercalloc ferr = %q, want %q", got, expectedOutput)
+	}
+}
 
-	// Note: eprintFerr is set to nil, so no file output to check
+// EprintErr は計算関数が返した *EprintError を Eprint と同じ文言で出す。
+func TestEprintErr(t *testing.T) {
+	ferr := newTempFerr(t)
+	stdoutStr := captureEprintStdout(t, func() {
+		EprintErr(ferr, nil) // nil なら何も出さない
+		EprintErr(ferr, &EprintError{Key: "<matinv>", Msg: "対角要素に０があります  matrix=2x2  i=0"})
+		EprintErr(ferr, fmt.Errorf("wrapped: %w", &EprintError{Key: "<spcheat>", Msg: "xxx fluid='Z'"}))
+	})
+	want := "xxx <matinv> xxx 対角要素に０があります  matrix=2x2  i=0\n" +
+		"xxx <spcheat> xxx xxx fluid='Z'\n"
+	if stdoutStr != want {
+		t.Errorf("EprintErr stdout = %q, want %q", stdoutStr, want)
+	}
+	if got := readFerr(t, ferr); got != want {
+		t.Errorf("EprintErr ferr = %q, want %q", got, want)
+	}
 }
 
 func TestLineardiv(t *testing.T) {

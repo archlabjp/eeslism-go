@@ -2,6 +2,7 @@
 package eeslism
 
 import (
+	"os"
 	"testing"
 )
 
@@ -71,7 +72,7 @@ func TestRoomvar(t *testing.T) {
 	_Rdpnl := []*RDPNL{}
 
 	// Execute
-	Roomvar(Room, _Rdpnl)
+	Roomvar(Room, _Rdpnl, os.Stderr)
 
 	// Verify
 	elout0 := Room[0].cmp.Elouts[0]

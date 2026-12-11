@@ -1,7 +1,9 @@
 package eeslism
 
 import (
+	"errors"
 	"fmt"
+	"os"
 	"strconv"
 	"unicode"
 )
@@ -90,27 +92,58 @@ func cAtof(s string) float64 {
 	return v
 }
 
-/* 入力データエラーの出力 */
-func Errprint(err int, key string, s string) {
+/*
+入力データエラーの出力。C版 `Errprint` に対応する。
+
+err が 0 以外のとき、ERRFMTA 形式のメッセージを標準出力と ferr に書き出す。
+ferr には実行ごとのエラー出力先 SIMCONTL.Ferr(標準エラー、`<出力名>.log`、
+または `*log` 無しのときの nil)を渡す。nil のときは標準出力だけに出す。
+*/
+func Errprint(ferr *os.File, err int, key string, s string) {
 	if err != 0 {
-		fmt.Printf(ERRFMTA, key, s)
-		if ferr := eprintFerr.Load(); ferr != nil {
-			fmt.Fprintf(ferr, ERRFMTA, key, s)
-		}
+		Eprint(ferr, key, s)
 	}
 }
 
-func Eprint(key string, s string) {
+// Eprint はエラーメッセージを ERRFMTA 形式で標準出力と ferr に書き出す
+// (C版 `Eprint`)。ferr は SIMCONTL.Ferr を渡す。nil のときは標準出力だけに出す。
+func Eprint(ferr *os.File, key string, s string) {
 	fmt.Printf(ERRFMTA, key, s)
-	if ferr := eprintFerr.Load(); ferr != nil {
+	if ferr != nil {
 		fmt.Fprintf(ferr, ERRFMTA, key, s)
 	}
 }
 
 /* データの記憶域確保時のエラー出力 */
-func Ercalloc(n int, errkey string) {
+func Ercalloc(ferr *os.File, n int, errkey string) {
 	s := fmt.Sprintf(" -- calloc   n=%d", n)
-	Eprint(errkey, s)
+	Eprint(ferr, errkey, s)
+}
+
+// EprintError は、出力先(SIMCONTL.Ferr)を持たない計算関数(Matinv, Spcheat など)が
+// C版では Eprint で出していたメッセージを、呼び出し側へ返すための error。
+// 呼び出し側は EprintErr で同じ文言(Key, Msg)を自分の SIMCONTL.Ferr に書き出す。
+type EprintError struct {
+	Key string // Eprint の key(例: "<matinv>")
+	Msg string // Eprint の s
+}
+
+func (e *EprintError) Error() string {
+	return fmt.Sprintf("%s %s", e.Key, e.Msg)
+}
+
+// EprintErr は err を Eprint 形式で標準出力と ferr に書き出す。
+// err が *EprintError ならその Key, Msg をそのまま使う。nil なら何もしない。
+func EprintErr(ferr *os.File, err error) {
+	if err == nil {
+		return
+	}
+	var e *EprintError
+	if errors.As(err, &e) {
+		Eprint(ferr, e.Key, e.Msg)
+		return
+	}
+	Eprint(ferr, "", err.Error())
 }
 
 /*

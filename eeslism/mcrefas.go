@@ -310,12 +310,12 @@ func Refaint(Refa []*REFA, Wd *WDAT, Compnt []*COMPNT) {
 // [IN 1] ---> | REFA | --> [OUT 1]
 //
 //	+------+
-func Refacfv(Refa []*REFA) {
+func Refacfv(Refa []*REFA, ferr *os.File) {
 	for _, refa := range Refa {
 		if refa.Cmp.Control != OFF_SW {
 			Eo1 := refa.Cmp.Elouts[0]
 
-			cG := Spcheat(Eo1.Fluid) * Eo1.G
+			cG := spcheatWarn(ferr, Eo1.Fluid) * Eo1.G
 			refa.cG = cG
 			Eo1.Coeffo = cG
 
@@ -332,7 +332,7 @@ func Refacfv(Refa []*REFA) {
 					} else {
 						s := fmt.Sprintf("xxxxx refacoeff xxx stop xx  %s chmode=%c  monitor=%s",
 							refa.Name, refa.Chmode, refa.Cmp.Elouts[0].Emonitr.Cmp.Name)
-						Eprint("<Refacfv>", s)
+						Eprint(ferr, "<Refacfv>", s)
 						os.Exit(EXIT_REFA)
 					}
 				}
@@ -380,7 +380,7 @@ func refacoeff(Refa *REFA, err *int) {
 /* ------------------------------------------------------------- */
 
 // 冷却熱量/加熱量、エネルギーの計算
-func Refaene(Refa []*REFA, LDreset *int) {
+func Refaene(Refa []*REFA, LDreset *int, ferr *os.File) {
 	var err, reset int
 	var Emax float64
 	var Eo *ELOUT
@@ -420,7 +420,7 @@ func Refaene(Refa []*REFA, LDreset *int) {
 								reset = maxcapreset(refa.Q, refa.Qmax, refa.Chmode, Eo)
 							}
 							if reset != 0 {
-								Refacfv(Refa[i : i+1])
+								Refacfv(Refa[i:i+1], ferr)
 								(*LDreset)++
 							}
 						}

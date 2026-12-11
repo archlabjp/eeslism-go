@@ -18,6 +18,7 @@ package eeslism
 
 import (
 	"fmt"
+	"os"
 	"regexp"
 	"strings"
 )
@@ -47,7 +48,7 @@ DTO から直接モデルを組み立てたい場合は buildResi を単独で�
 テキスト経路も必ずこの2段を通るため、比較テストが DTO→構築 を毎回検証する。
 */
 func Residata(fi *EeTokens, schdl *SCHDL, rooms []*ROOM, pmvpri *int, simc *SIMCONTL) {
-	buildResi(parseResi(fi), schdl, rooms, pmvpri, simc)
+	buildResi(parseResi(fi, simc.Ferr), schdl, rooms, pmvpri, simc)
 }
 
 /*
@@ -66,7 +67,7 @@ WALL や PCM で問題になった `strncmp` 前方一致との差は存在し�
 Eespre が `%s` / `%sn` で始まる論理行を bdata から除去済みなので、
 実際にはここへ到達しない。分割前から存在する防御的な分岐なので残している。
 */
-func parseResi(fi *EeTokens) *ResiInput {
+func parseResi(fi *EeTokens, ferr *os.File) *ResiInput {
 	errFmt := fmt.Sprintf(ERRFMT, "RESI")
 
 	in := new(ResiInput)
@@ -132,7 +133,7 @@ func parseResi(fi *EeTokens) *ResiInput {
 				}
 
 			default:
-				Eprint("<Residata>", errMsg)
+				Eprint(ferr, "<Residata>", errMsg)
 			}
 		}
 
@@ -160,7 +161,7 @@ func buildResi(in *ResiInput, schdl *SCHDL, rooms []*ROOM, pmvpri *int, simc *SI
 	for ri := range in.Rooms {
 		rd := &in.Rooms[ri]
 
-		i, err := idroom(rd.RoomName, rooms, errFmt+rd.RoomName)
+		i, err := idroom(rd.RoomName, rooms, errFmt+rd.RoomName, simc.Ferr)
 		if err != nil {
 			panic(err)
 		}
@@ -200,7 +201,7 @@ DTO から直接モデルを組み立てたい場合は buildAppl を単独で�
 テキスト経路も必ずこの2段を通るため、比較テストが DTO→構築 を毎回検証する。
 */
 func Appldata(fi *EeTokens, schdl *SCHDL, rooms []*ROOM, simc *SIMCONTL) {
-	buildAppl(parseAppl(fi), schdl, rooms, simc)
+	buildAppl(parseAppl(fi, simc.Ferr), schdl, rooms, simc)
 }
 
 /*
@@ -219,7 +220,7 @@ C版 blrmresid.c は `strcmp` の完全一致(`"L"` / `"As"` / `"Al"` / `"AE"` /
 C版は `sscanf(st+1, "(%lf,%c,%[^)])", ...)` で1文字だけ読む。
 DTO は入力に書かれた文字列をそのまま持ち、先頭1文字を採るのは buildAppl の担当。
 */
-func parseAppl(fi *EeTokens) *ApplInput {
+func parseAppl(fi *EeTokens, ferr *os.File) *ApplInput {
 	errFmt := fmt.Sprintf(ERRFMT, "APPL")
 
 	in := new(ApplInput)
@@ -313,7 +314,7 @@ func parseAppl(fi *EeTokens) *ApplInput {
 				ad.Gas = parseApplLoad(stVal)
 
 			default:
-				Eprint("<Appldata>", errMsg)
+				Eprint(ferr, "<Appldata>", errMsg)
 			}
 		}
 
@@ -359,7 +360,7 @@ func buildAppl(in *ApplInput, schdl *SCHDL, rooms []*ROOM, simc *SIMCONTL) {
 	for ri := range in.Rooms {
 		ad := &in.Rooms[ri]
 
-		i, err := idroom(ad.RoomName, rooms, errFmt+ad.RoomName)
+		i, err := idroom(ad.RoomName, rooms, errFmt+ad.RoomName, simc.Ferr)
 		if err != nil {
 			panic(err)
 		}

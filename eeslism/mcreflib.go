@@ -32,11 +32,11 @@ import (
 // (doc/library_api_design.md「カタログ(外部ファイル)も DTO にできる形にする」)。
 // ファイルが無い場合は空リストを返すので、`EqcatInput.Compressors` に
 // 圧縮機特性を直接書けばファイル無しでも REFA を定義できる。
-func Refcmpdat(efl_path string) []RefCompressorSpec {
+func Refcmpdat(efl_path string, ferr *os.File) []RefCompressorSpec {
 	reflistPath := filepath.Join(efl_path, "reflist.efl")
 	frf, err := os.Open(reflistPath)
 	if err != nil {
-		Eprint(" file ", "reflist.efl")
+		Eprint(ferr, " file ", "reflist.efl")
 		// ファイルが見つからない場合は空のスライスを返す
 		return make([]RefCompressorSpec, 0)
 	}

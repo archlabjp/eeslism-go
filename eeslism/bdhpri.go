@@ -28,7 +28,7 @@ import (
 	"os"
 )
 
-func bdhpri(ofile string, rmvls *RMVLS, exs *EXSFS) {
+func bdhpri(ofile string, rmvls *RMVLS, exs *EXSFS, ferr *os.File) {
 	Nroom := len(rmvls.Room)
 	e := exs.Exs
 
@@ -75,7 +75,7 @@ func bdhpri(ofile string, rmvls *RMVLS, exs *EXSFS) {
 
 			if r.A < 0.0 {
 				E := fmt.Sprintf("RmName=%s Ble=%c A=%.3f\n", room.Name, r.ble, r.A)
-				Errprint(1, "<bdhpri>", E)
+				Errprint(ferr, 1, "<bdhpri>", E)
 			}
 
 			if r.Rwall >= 0.0 {

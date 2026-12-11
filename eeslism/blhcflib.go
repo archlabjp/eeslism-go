@@ -260,7 +260,7 @@ func radex(Simc *SIMCONTL, N int, Sd []*RMSRF, F, W []float64) {
 		Matprint(" %6.4f", N, wk)
 	}
 
-	Matinv(wk, N, N, "<radex>")
+	matinvExit(Simc.Ferr, Matinv(wk, N, N, "<radex>"))
 
 	if Simc.Debug {
 		fmt.Print("<radex>  wkinv\n")

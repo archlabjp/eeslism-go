@@ -1,6 +1,7 @@
 package eeslism
 
 import (
+	"os"
 	"bytes"
 	"strings"
 	"testing"
@@ -19,7 +20,7 @@ func TestThexint(t *testing.T) {
 			}
 		}()
 
-		Thexint(thexs)
+		Thexint(thexs, os.Stderr)
 
 		// Verify initialization
 		if thex.Type == 't' || thex.Type == 'h' {
@@ -40,7 +41,7 @@ func TestThexint(t *testing.T) {
 			}
 		}()
 
-		Thexint(thexs)
+		Thexint(thexs, os.Stderr)
 
 		// Verify sensible-only configuration
 		if thex.Type == 't' {
@@ -61,7 +62,7 @@ func TestThexint(t *testing.T) {
 			}
 		}()
 
-		Thexint(thexs)
+		Thexint(thexs, os.Stderr)
 
 		// Verify total heat exchanger configuration
 		if thex.Type == 'h' {
@@ -85,7 +86,7 @@ func TestThexint(t *testing.T) {
 			}
 		}()
 
-		Thexint(thexs)
+		Thexint(thexs, os.Stderr)
 		t.Log("Multiple THEX initialization completed successfully")
 	})
 
@@ -99,7 +100,7 @@ func TestThexint(t *testing.T) {
 			}
 		}()
 
-		Thexint(thexs)
+		Thexint(thexs, os.Stderr)
 		t.Log("Empty THEX list handled successfully")
 	})
 }
@@ -316,7 +317,7 @@ func TestTHEX_PhysicalValidation(t *testing.T) {
 			}
 		}()
 
-		Thexint(thexs)
+		Thexint(thexs, os.Stderr)
 		Thexcfv(createBasicSIMCONTL(), thexs)
 
 		// Verify efficiency ranges are physically reasonable
@@ -373,7 +374,7 @@ func TestTHEX_PhysicalValidation(t *testing.T) {
 			}
 		}()
 
-		Thexint(thexs)
+		Thexint(thexs, os.Stderr)
 		Thexcfv(createBasicSIMCONTL(), thexs)
 		Thexene(thexs)
 
@@ -404,7 +405,7 @@ func TestTHEX_PerformanceCharacteristics(t *testing.T) {
 			}
 		}()
 
-		Thexint(thexs)
+		Thexint(thexs, os.Stderr)
 		Thexcfv(createBasicSIMCONTL(), thexs)
 		Thexene(thexs)
 

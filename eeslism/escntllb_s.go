@@ -19,6 +19,7 @@ package eeslism
 
 import (
 	"errors"
+	"os"
 )
 
 /*  システム変数名、内部変数名、スケジュール名のポインター  */
@@ -27,13 +28,13 @@ func ctlvptr(s string, Simc *SIMCONTL, Compnt []*COMPNT, Mpath []*MPATH, Wd *WDA
 	var err error
 	var vptr, vpath VPTR
 
-	if i, err2 := idsch(s, Schdl.Sch, ""); err2 == nil {
+	if i, err2 := idsch(s, Schdl.Sch, "", Simc.Ferr); err2 == nil {
 		// 年間の設定値スケジュールへのポインターを作成する
 		vptr = VPTR{
 			Ptr:  &Schdl.Val[i],
 			Type: VAL_CTYPE,
 		}
-	} else if i, iderr := idscw(s, Schdl.Scw, ""); iderr == nil {
+	} else if i, iderr := idscw(s, Schdl.Scw, "", Simc.Ferr); iderr == nil {
 		// 年間の切替スケジュールへのポインターを作成する
 		vptr = VPTR{
 			Ptr:  &Schdl.Isw[i],
@@ -49,7 +50,7 @@ func ctlvptr(s string, Simc *SIMCONTL, Compnt []*COMPNT, Mpath []*MPATH, Wd *WDA
 	// `<kynameptr>` の1行しか出ず、C版の stdout と食い違っていた
 	// (radiant_floor.txt で C=5行 vs Go=2行)。C版に合わせる。
 	if err != nil {
-		Errprint(1, "<ctlvptr>", s)
+		Errprint(Simc.Ferr, 1, "<ctlvptr>", s)
 	}
 
 	return vptr, vpath, err
@@ -216,7 +217,7 @@ func kynameptr(s string, Simc *SIMCONTL, _Compnt []*COMPNT,
 							case VALV_TYPE, TVALV_TYPE:
 								vptr, err = valv_vptr(key, Compnt.Eqp.(*VALV))
 							default:
-								Eprint("CONTL", Compnt.Name)
+								Eprint(Simc.Ferr, "CONTL", Compnt.Name)
 							}
 						}
 						break
@@ -229,7 +230,7 @@ func kynameptr(s string, Simc *SIMCONTL, _Compnt []*COMPNT,
 	}
 
 	if err != nil {
-		Eprint("<kynameptr>", s)
+		Eprint(Simc.Ferr, "<kynameptr>", s)
 	}
 
 	return vptr, vpath, err
@@ -359,7 +360,7 @@ func compntvptr(nk int, key []string, Compnt *COMPNT) (VPTR, error) {
 // 負荷計算を行うシステム要素の設定システム変数のポインターを作成します。
 // 負荷計算を行うシステム要素の設定システム変数のポインターを作成し、 vtr に保存します。
 // 内部では、 boildptr, refaldptr, hcldptr, pipeldsptr, rdpnlldsptr,roomldptr に処理を委譲します。
-func loadptr(loadcmp *COMPNT, load *ControlSWType, s string, _Compnt []*COMPNT) (VPTR, error) {
+func loadptr(loadcmp *COMPNT, load *ControlSWType, s string, _Compnt []*COMPNT, ferr *os.File) (VPTR, error) {
 	var Room *ROOM
 	var key []string
 	var idmrk byte = ' '
@@ -402,7 +403,7 @@ func loadptr(loadcmp *COMPNT, load *ControlSWType, s string, _Compnt []*COMPNT) 
 						if Room.rmld == nil {
 							Room.rmld = new(RMLOAD)
 							if Room.rmld == nil {
-								Ercalloc(1, "roomldptr")
+								Ercalloc(ferr, 1, "roomldptr")
 							}
 
 							key, _ = strkey(s)

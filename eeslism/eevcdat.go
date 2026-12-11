@@ -28,14 +28,14 @@ VCFILE を定義できる。
 その3行のラッパが vcfileCwd。
 */
 func Vcfdata(fi *EeTokens, simcon *SIMCONTL) {
-	buildVcfile(parseVcfile(fi), vcfileCwd{}, simcon)
+	buildVcfile(parseVcfile(fi, simcon.Ferr), vcfileCwd{}, simcon)
 }
 
 // parseVcfile は VCFILE セクションのトークン列を解釈して DTO を返す。
 //
 // ここでは字句解釈だけを行い、データファイルのオープン・ヘッダ解析
 // (esondat/esoint)は一切行わない(buildVcfile の担当)。
-func parseVcfile(fi *EeTokens) *VcfileInput {
+func parseVcfile(fi *EeTokens, ferr *os.File) *VcfileInput {
 	const errFmt = "(vcfileint)"
 
 	N := VCFcount(fi)
@@ -63,7 +63,7 @@ func parseVcfile(fi *EeTokens) *VcfileInput {
 				d.File = vcfNextToken(fi)
 			default:
 				e := fmt.Sprintf("Vcfile=%s %s %s", d.Name, errFmt, s)
-				Eprint("<Vcfdata>", e)
+				Eprint(ferr, "<Vcfdata>", e)
 			}
 		}
 
@@ -141,13 +141,13 @@ func buildVcfile(in *VcfileInput, vcfFS fs.FS, simcon *SIMCONTL) {
 		vcfile := &simcon.Vcfile[i]
 
 		if f, err := openVcfileData(in.Contents, vcfile.Fname, vcfFS); err != nil {
-			Eprint("<Vcfdata>", vcfile.Fname)
+			Eprint(simcon.Ferr, "<Vcfdata>", vcfile.Fname)
 			os.Exit(EXIT_VCFILE)
 		} else {
 			vcfile.Fi = f
 		}
 
-		esondat(vcfile.Fi, &vcfile.Estl)
+		esondat(vcfile.Fi, &vcfile.Estl, simcon.Ferr)
 		Nd := vcfile.Estl.Ndata
 		if Nd > 0 {
 			vcfile.Tlist = make([]TLIST, Nd)
@@ -169,7 +169,7 @@ func buildVcfile(in *VcfileInput, vcfFS fs.FS, simcon *SIMCONTL) {
 			}
 		}
 
-		esoint(vcfile.Fi, "esoint", 1, &vcfile.Estl, vcfile.Tlist)
+		esoint(vcfile.Fi, "esoint", 1, &vcfile.Estl, vcfile.Tlist, simcon.Ferr)
 		vcfile.Ad, _ = vcfile.Fi.Seek(0, io.SeekCurrent)
 
 		if simcon.Wdtype == 'E' {
@@ -255,7 +255,7 @@ func VCFcount(fi *EeTokens) int {
 
 /* 境界条件・負荷仮想機器の要素機器データとしての入力処理 */
 
-func flindat(Flin *FLIN) {
+func flindat(Flin *FLIN, ferr *os.File) {
 	n := 0
 	//Err := fmt.Sprintf(ERRFMT, "(flindat)")
 
@@ -277,7 +277,7 @@ func flindat(Flin *FLIN) {
 				n++
 			}
 		} else {
-			Eprint("<flindat>", string(s))
+			Eprint(ferr, "<flindat>", string(s))
 			os.Exit(EXIT_FLIN)
 		}
 	}
@@ -390,13 +390,13 @@ func Vcfinput(Simc *SIMCONTL, Daytm *DAYTM, Vcfile []VCFILE, perio rune) {
 		}
 		if idend == 0 {
 			E := fmt.Sprintf("Vcfinput file-end: %s\n", vcfile.Fname)
-			Eprint("<Vcfinput>", E)
+			Eprint(Simc.Ferr, "<Vcfinput>", E)
 		}
 
 		if iderr != 0 {
 			E := fmt.Sprintf("Vcfinput xxx file=%s prog_MM/DD/TM=%d/%d/%d file_MM/DD/TM=%d/%d/%d\n",
 				vcfile.Fname, Daytm.Mon, Daytm.Day, Daytm.Ttmm, Tmdt.Mon, Tmdt.Day, Tmdt.Time)
-			Eprint("<Vcfinput>", E)
+			Eprint(Simc.Ferr, "<Vcfinput>", E)
 		}
 	}
 

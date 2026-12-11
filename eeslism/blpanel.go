@@ -20,6 +20,7 @@ package eeslism
 import (
 	"errors"
 	"fmt"
+	"os"
 )
 
 const WPTOLE = 1.0e-10
@@ -29,7 +30,7 @@ const DEBUG_PANEL = false
 
 /*  輻射パネル有効熱容量流量  */
 
-func panelwp(rdpnl *RDPNL) {
+func panelwp(rdpnl *RDPNL, ferr *os.File) {
 	if rdpnl == nil {
 		panic("rdpnl is nil")
 	}
@@ -57,7 +58,7 @@ func panelwp(rdpnl *RDPNL) {
 	}
 
 	if eo.Control != OFF_SW && rdpnl.cmp.Elins[0].Upv != nil {
-		rdpnl.cG = eo.G * Spcheat(eo.Fluid)
+		rdpnl.cG = eo.G * spcheatWarn(ferr, eo.Fluid)
 
 		if wall.WallType == WallType_P {
 			rdpnl.Wp = rdpnl.cG * rdpnl.effpnl / sd.A

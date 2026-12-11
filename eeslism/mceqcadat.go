@@ -19,6 +19,7 @@ package eeslism
 
 import (
 	"fmt"
+	"os"
 	"strings"
 )
 
@@ -67,13 +68,13 @@ Eqcadata (Equipment Catalog Data Input)
 // `buildEqcat(in, nil, nil, Eqcat)` と書けばファイルシステムに一切触れずに
 // 機器カタログを構築できる。
 //
-// 引数 Simc は C 版 mceqcadat.c と同じシグネチャを保つために残してあるが、
-// 現在は使わない(REFA の定格能力ブロックの持ち越しに使っていた static 相当の
-// 状態は parseEqcat のローカル変数になった)。
+// 引数 Simc は入力エラーメッセージ(Eprint)の出力先 Simc.Ferr にだけ使う
+// (REFA の定格能力ブロックの持ち越しに使っていた static 相当の状態は
+// parseEqcat のローカル変数になった)。
 func Eqcadata(Simc *SIMCONTL, f *EeTokens, Eqcat *EQCAT, efl_path string) {
 	// 圧縮機特性リストを reflist.efl から、
 	// ポンプ・ファンの部分負荷特性の近似式係数を pumpfanlst.efl から読み取る。
-	buildEqcat(parseEqcat(f), Refcmpdat(efl_path), PFcmpdata(efl_path), Eqcat)
+	buildEqcat(parseEqcat(f, Simc.Ferr), Refcmpdat(efl_path, Simc.Ferr), PFcmpdata(efl_path, Simc.Ferr), Eqcat)
 }
 
 // parseEqcat は EQPCAT セクションのトークン列を解釈して DTO を返す。
@@ -82,7 +83,7 @@ func Eqcadata(Simc *SIMCONTL, f *EeTokens, Eqcat *EQCAT, efl_path string) {
 // 参照カタログの名前解決・派生量の計算は一切行わない(buildEqcat の担当)。
 //
 // 行頭の機器種別キーワードで分岐し、`;` までを1エントリとして読む。
-func parseEqcat(f *EeTokens) *EqcatInput {
+func parseEqcat(f *EeTokens, ferr *os.File) *EqcatInput {
 	var (
 		s  string
 		ce int
@@ -123,7 +124,7 @@ func parseEqcat(f *EeTokens) *EqcatInput {
 	reportToken := func(tok string) { fmt.Printf("%s %s\n", E, tok) }
 	reportKeyword := func(string) { fmt.Printf("%s %s\n", E, s) }
 	eqcatEprint := func(kind string) func(string) {
-		return func(tok string) { Eprint("<Eqcadata> "+kind, tok) }
+		return func(tok string) { Eprint(ferr, "<Eqcadata> "+kind, tok) }
 	}
 
 	for f.IsEnd() == false {

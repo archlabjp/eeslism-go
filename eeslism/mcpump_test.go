@@ -2,7 +2,9 @@ package eeslism
 
 import (
 	"bytes"
+	"errors"
 	"math"
+	"os"
 	"strings"
 	"testing"
 )
@@ -79,7 +81,7 @@ func TestPumpFanPLC(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			result := PumpFanPLC(tt.XQ, pump)
+			result, _ := PumpFanPLC(tt.XQ, pump)
 			if math.Abs(result-tt.expected) > tt.tolerance {
 				t.Errorf("PumpFanPLC(%v) = %v, want %v ± %v", tt.XQ, result, tt.expected, tt.tolerance)
 			}
@@ -105,11 +107,20 @@ func TestPumpFanPLC_NilPfcmp(t *testing.T) {
 		G:    0.1,
 	}
 
-	result := PumpFanPLC(0.5, pump)
+	result, err := PumpFanPLC(0.5, pump)
 
 	// Should return 0.0 when pfcmp is nil
 	if result != 0.0 {
 		t.Errorf("PumpFanPLC with nil pfcmp should return 0.0, got %v", result)
+	}
+
+	// C版の Eprint("PUMP oir FAN", "<PumpFanPLC>  PFtype=P  type=C") と同じ文言を返す
+	var e *EprintError
+	if !errors.As(err, &e) {
+		t.Fatalf("PumpFanPLC with nil pfcmp should return *EprintError, got %v", err)
+	}
+	if e.Key != "PUMP oir FAN" || e.Msg != "<PumpFanPLC>  PFtype=P  type=C" {
+		t.Errorf("PumpFanPLC error = (%q, %q)", e.Key, e.Msg)
 	}
 }
 
@@ -297,7 +308,7 @@ func TestPumpFanPLC_PolynomialCalculation(t *testing.T) {
 		Cat: pumpca,
 	}
 
-	result := PumpFanPLC(0.5, pump)
+	result, _ := PumpFanPLC(0.5, pump)
 	expected := 1.0 // Should be 1.0 regardless of input
 
 	if math.Abs(result-expected) > 1e-10 {
@@ -307,7 +318,7 @@ func TestPumpFanPLC_PolynomialCalculation(t *testing.T) {
 	// Test linear function: f(x) = x
 	pfcmp.dblcoeff = [5]float64{0.0, 1.0, 0.0, 0.0, 0.0}
 
-	result = PumpFanPLC(0.8, pump)
+	result, _ = PumpFanPLC(0.8, pump)
 	expected = 0.8
 
 	if math.Abs(result-expected) > 1e-10 {
@@ -317,7 +328,7 @@ func TestPumpFanPLC_PolynomialCalculation(t *testing.T) {
 	// Test quadratic function: f(x) = x^2
 	pfcmp.dblcoeff = [5]float64{0.0, 0.0, 1.0, 0.0, 0.0}
 
-	result = PumpFanPLC(0.6, pump)
+	result, _ = PumpFanPLC(0.6, pump)
 	expected = 0.36 // 0.6^2 = 0.36
 
 	if math.Abs(result-expected) > 1e-10 {
@@ -343,7 +354,7 @@ func TestPumpFanPLC_BoundaryConditions(t *testing.T) {
 	}
 
 	// Test minimum boundary (should clamp to 0.25)
-	result := PumpFanPLC(0.1, pump)
+	result, _ := PumpFanPLC(0.1, pump)
 	expected := 0.25
 
 	if math.Abs(result-expected) > 1e-10 {
@@ -351,7 +362,7 @@ func TestPumpFanPLC_BoundaryConditions(t *testing.T) {
 	}
 
 	// Test maximum boundary (should clamp to 1.0)
-	result = PumpFanPLC(1.5, pump)
+	result, _ = PumpFanPLC(1.5, pump)
 	expected = 1.0
 
 	if math.Abs(result-expected) > 1e-10 {
@@ -359,14 +370,14 @@ func TestPumpFanPLC_BoundaryConditions(t *testing.T) {
 	}
 
 	// Test exact boundaries
-	result = PumpFanPLC(0.25, pump)
+	result, _ = PumpFanPLC(0.25, pump)
 	expected = 0.25
 
 	if math.Abs(result-expected) > 1e-10 {
 		t.Errorf("PumpFanPLC(0.25) = %v, want %v", result, expected)
 	}
 
-	result = PumpFanPLC(1.0, pump)
+	result, _ = PumpFanPLC(1.0, pump)
 	expected = 1.0
 
 	if math.Abs(result-expected) > 1e-10 {
@@ -388,7 +399,7 @@ func TestPumpAdvancedFeatures(t *testing.T) {
 
 		// Simulate pump operation (using existing test patterns)
 		if pump.Cat != nil && pump.Cat.pfcmp != nil {
-			result := PumpFanPLC(0.8, pump) // 80% speed
+			result, _ := PumpFanPLC(0.8, pump) // 80% speed
 			t.Logf("Variable speed pump at 80%% speed - PLC result: %.3f", result)
 		}
 
@@ -409,7 +420,7 @@ func TestPumpAdvancedFeatures(t *testing.T) {
 		loadPoints := []float64{0.25, 0.5, 0.75, 1.0}
 		for _, load := range loadPoints {
 			if pump.Cat != nil && pump.Cat.pfcmp != nil {
-				plc := PumpFanPLC(load, pump)
+				plc, _ := PumpFanPLC(load, pump)
 				t.Logf("Load: %.2f, PLC: %.3f", load, plc)
 			}
 		}
@@ -431,7 +442,7 @@ func TestPumpAdvancedFeatures(t *testing.T) {
 		operatingPoints := []float64{0.2, 0.4, 0.6, 0.8, 1.0}
 		for _, point := range operatingPoints {
 			if pump.Cat != nil && pump.Cat.pfcmp != nil {
-				plc := PumpFanPLC(point, pump)
+				plc, _ := PumpFanPLC(point, pump)
 				t.Logf("Operating point: %.1f, PLC: %.3f", point, plc)
 			}
 		}
@@ -455,12 +466,12 @@ func TestPumpSystemIntegration(t *testing.T) {
 
 		// Test individual pump performance
 		if pump1.Cat != nil && pump1.Cat.pfcmp != nil {
-			plc1 := PumpFanPLC(0.8, pump1)
+			plc1, _ := PumpFanPLC(0.8, pump1)
 			t.Logf("Pump1 at 80%% load - PLC: %.3f", plc1)
 		}
 		
 		if pump2.Cat != nil && pump2.Cat.pfcmp != nil {
-			plc2 := PumpFanPLC(0.6, pump2)
+			plc2, _ := PumpFanPLC(0.6, pump2)
 			t.Logf("Pump2 at 60%% load - PLC: %.3f", plc2)
 		}
 
@@ -480,7 +491,7 @@ func TestPumpSystemIntegration(t *testing.T) {
 		// Test constant speed control
 		if pump.Cat != nil && pump.Cat.Type == "C" {
 			t.Log("Testing constant speed control")
-			plc := PumpFanPLC(1.0, pump)
+			plc, _ := PumpFanPLC(1.0, pump)
 			t.Logf("Constant speed PLC: %.3f", plc)
 		}
 
@@ -530,11 +541,11 @@ func TestPumpcfv(t *testing.T) {
 		}
 
 		// Run Pumpcfv
-		Pumpcfv([]*PUMP{pump})
+		Pumpcfv([]*PUMP{pump}, os.Stderr)
 
 		// Check results
 		// cG = Spcheat(WATER_FLD) * G = 4186 * 1.0 = 4186
-		expectedCG := Spcheat(WATER_FLD) * 1.0
+		expectedCG := spcheatWarn(os.Stderr, WATER_FLD) * 1.0
 		if pump.CG != expectedCG {
 			t.Errorf("CG = %v, want %v", pump.CG, expectedCG)
 		}
@@ -585,7 +596,7 @@ func TestPumpcfv(t *testing.T) {
 		}
 
 		// Run Pumpcfv
-		Pumpcfv([]*PUMP{pump})
+		Pumpcfv([]*PUMP{pump}, os.Stderr)
 
 		// When OFF, G and E should be set to 0
 		if pump.G != 0.0 {
@@ -639,10 +650,10 @@ func TestPumpcfv(t *testing.T) {
 		}
 
 		// Run Pumpcfv
-		Pumpcfv([]*PUMP{fan})
+		Pumpcfv([]*PUMP{fan}, os.Stderr)
 
 		// Check air-specific calculations
-		expectedCG := Spcheat(AIR_FLD) * 0.5
+		expectedCG := spcheatWarn(os.Stderr, AIR_FLD) * 0.5
 		if fan.CG != expectedCG {
 			t.Errorf("Fan CG = %v, want %v", fan.CG, expectedCG)
 		}
@@ -694,7 +705,7 @@ func TestPumpcfv(t *testing.T) {
 			}
 		}
 
-		Pumpcfv(pumps)
+		Pumpcfv(pumps, os.Stderr)
 
 		for i, p := range pumps {
 			if p.CG <= 0 {

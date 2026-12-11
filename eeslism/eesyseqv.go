@@ -200,7 +200,7 @@ func Syseqv(Simc *SIMCONTL, _Elout []*ELOUT, Syseq *SYSEQ) {
 	}
 
 	if Nsv > 0 {
-		Matinv(sysmcf, Nsv, Nsv, "<Syseqv>")
+		matinvExit(Simc.Ferr, Matinv(sysmcf, Nsv, Nsv, "<Syseqv>"))
 		Matmalv(sysmcf, syscv, Nsv, Nsv, Y)
 	}
 

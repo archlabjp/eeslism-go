@@ -21,6 +21,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 
 	"strconv"
 	"strings"
@@ -118,7 +119,7 @@ func buildCollCat(d *CollCatDef) *COLLCA {
 
 /*  初期設定 */
 
-func Collint(Coll []*COLL, Exs []*EXSF, Wd *WDAT) {
+func Collint(Coll []*COLL, Exs []*EXSF, Wd *WDAT, ferr *os.File) {
 	for _, coll := range Coll {
 		coll.Ta = &Wd.T
 		coll.sol = nil
@@ -128,24 +129,24 @@ func Collint(Coll []*COLL, Exs []*EXSF, Wd *WDAT) {
 			}
 		}
 		if coll.sol == nil {
-			Eprint("Collint", coll.Cmp.Exsname)
+			Eprint(ferr, "Collint", coll.Cmp.Exsname)
 		}
 
 		if coll.Cat.b0 < 0.0 {
 			Err := fmt.Sprintf("Name=%s b0=%.4g", coll.Cmp.Name, coll.Cat.b0)
-			Eprint("Collint", Err)
+			Eprint(ferr, "Collint", Err)
 		}
 		if coll.Cat.b1 < 0.0 {
 			Err := fmt.Sprintf("Name=%s b1=%.4g", coll.Cmp.Name, coll.Cat.b1)
-			Eprint("Collint", Err)
+			Eprint(ferr, "Collint", Err)
 		}
 		if coll.Cat.Ac < 0.0 {
 			Err := fmt.Sprintf("Name=%s Ac=%.4g", coll.Cmp.Name, coll.Cat.Ac)
-			Eprint("Collint", Err)
+			Eprint(ferr, "Collint", Err)
 		}
 		if coll.Cat.Ag < 0.0 {
 			Err := fmt.Sprintf("Name=%s Ag=%.4g", coll.Cmp.Name, coll.Cat.Ag)
-			Eprint("Collint", Err)
+			Eprint(ferr, "Collint", Err)
 		}
 
 		// 総合熱損失係数[W/(m2･K)]の計算
@@ -168,13 +169,13 @@ func CalcCollTe(Coll []*COLL) {
 // +------+ ---> [OUT 1]
 // | COLL |
 // +------+ ---> [OUT 2] ACOLLECTOR_PDTのみ
-func Collcfv(Coll []*COLL) {
+func Collcfv(Coll []*COLL, ferr *os.File) {
 	for _, coll := range Coll {
 		// 制御用の相当外気温度（現在時刻）は計算済みなのでここでは計算しない
 		if coll.Cmp.Control != OFF_SW {
 			Eo1 := coll.Cmp.Elouts[0]
 			Kcw := coll.Cat.b1
-			cG := Spcheat(Eo1.Fluid) * Eo1.G
+			cG := spcheatWarn(ferr, Eo1.Fluid) * Eo1.G
 			coll.ec = 1.0 - mathExp(-Kcw*coll.Cmp.Ac/cG)
 			coll.D1 = cG * coll.ec
 			coll.Do = coll.D1 * coll.Te

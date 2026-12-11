@@ -121,7 +121,7 @@ func RMcf(Simc *SIMCONTL, Room *ROOM) {
 	}
 
 	E := fmt.Sprintf("<RMcf> name=%s", Room.Name)
-	Matinv(XA, N, N, E)
+	matinvExit(Simc.Ferr, Matinv(XA, N, N, E))
 
 	for n := 0; n < N; n++ {
 		Sdn := Room.rsrf[n]

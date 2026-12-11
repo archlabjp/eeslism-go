@@ -24,6 +24,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"os"
 	"strconv"
 	"strings"
 	"unicode"
@@ -464,19 +465,19 @@ func Stankint(Stank []*STANK, Simc *SIMCONTL, Compnt []*COMPNT, Wd *WDAT) {
 
 		if stank.Cat.Vol < 0.0 {
 			Err = fmt.Sprintf("Name=%s  Vol=%.4g", stank.Cmp.Name, stank.Cat.Vol)
-			Eprint(E, Err)
+			Eprint(Simc.Ferr, E, Err)
 		}
 		if stank.Cat.KAside < 0.0 {
 			Err = fmt.Sprintf("Name=%s  KAside=%.4g", stank.Cmp.Name, stank.Cat.KAside)
-			Eprint(E, Err)
+			Eprint(Simc.Ferr, E, Err)
 		}
 		if stank.Cat.KAtop < 0.0 {
 			Err = fmt.Sprintf("Name=%s  KAtop=%.4g", stank.Cmp.Name, stank.Cat.KAtop)
-			Eprint(E, Err)
+			Eprint(Simc.Ferr, E, Err)
 		}
 		if stank.Cat.KAbtm < 0.0 {
 			Err = fmt.Sprintf("Name=%s  KAbtm=%.4g", stank.Cmp.Name, stank.Cat.KAbtm)
-			Eprint(E, Err)
+			Eprint(Simc.Ferr, E, Err)
 		}
 	}
 }
@@ -513,7 +514,7 @@ Stankcfv (Storage Tank Characteristic Function Value Calculation)
 熱負荷平準化、エネルギー消費量予測、
 および省エネルギー対策の検討を行うための重要な役割を果たします。
 */
-func Stankcfv(Stank []*STANK) {
+func Stankcfv(Stank []*STANK, ferr *os.File) {
 	for _, stank := range Stank {
 		for j := 0; j < stank.Nin; j++ {
 			elin := stank.Cmp.Elins[j]
@@ -525,7 +526,7 @@ func Stankcfv(Stank []*STANK) {
 			if elin.Lpath.Batch {
 				*cGwin = 0.0
 			} else {
-				*cGwin = Spcheat('W') * elin.Lpath.G
+				*cGwin = spcheatWarn(ferr, 'W') * elin.Lpath.G
 			}
 
 			// 内蔵熱交のKAが入力されている場合
@@ -551,7 +552,7 @@ func Stankcfv(Stank []*STANK) {
 		stofc(stank.Ndiv, stank.Nin, stank.Jin,
 			stank.Jout, stank.Ihex, stank.Ihxeff, stank.Jva, stank.Jvb,
 			stank.Mdt, stank.KS, stank.Cat.gxr, stank.Tenv,
-			stank.Tssold, stank.CGwin, stank.EGwin, stank.B, stank.R, stank.D, stank.Fg)
+			stank.Tssold, stank.CGwin, stank.EGwin, stank.B, stank.R, stank.D, stank.Fg, ferr)
 
 		fgIdx := 0
 		for j := 0; j < stank.Nin; j++ {

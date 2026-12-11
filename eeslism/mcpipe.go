@@ -22,6 +22,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"os"
 	"strconv"
 	"strings"
 )
@@ -111,12 +112,12 @@ func Pipeint(Pipe []*PIPE, Simc *SIMCONTL, Compnt []*COMPNT, Wd *WDAT) {
 
 		if pipe.Cat.Ko < 0.0 {
 			Err := fmt.Sprintf("Name=%s  Ko=%.4g", pipe.Cmp.Name, pipe.Cat.Ko)
-			Eprint("Pipeint", Err)
+			Eprint(Simc.Ferr, "Pipeint", Err)
 		}
 
 		if pipe.L < 0.0 {
 			Err := fmt.Sprintf("Name=%s  L=%.4g", pipe.Cmp.Name, pipe.L)
-			Eprint("Pipeint", Err)
+			Eprint(Simc.Ferr, "Pipeint", Err)
 		}
 	}
 }
@@ -130,7 +131,7 @@ func Pipeint(Pipe []*PIPE, Simc *SIMCONTL, Compnt []*COMPNT, Wd *WDAT) {
 //	| PIPE |
 //
 // [IN 2] ---> +------+ ---> [OUT 2] 湿度 (DUCT_PDTのみ)
-func Pipecfv(Pipe []*PIPE) {
+func Pipecfv(Pipe []*PIPE, ferr *os.File) {
 	for _, pipe := range Pipe {
 		Te := 0.0
 		if pipe.Cmp.Control != OFF_SW {
@@ -140,12 +141,12 @@ func Pipecfv(Pipe []*PIPE) {
 				Te = pipe.Room.Tot
 			} else {
 				Err := fmt.Sprintf("Undefined Pipe Environment  name=%s", pipe.Name)
-				Eprint("<Pipecfv>", Err)
+				Eprint(ferr, "<Pipecfv>", Err)
 			}
 			pipe.Ko = pipe.Cat.Ko
 
 			Eo1 := pipe.Cmp.Elouts[0]
-			cG := Spcheat(Eo1.Fluid) * Eo1.G
+			cG := spcheatWarn(ferr, Eo1.Fluid) * Eo1.G
 			pipe.Ep = 1.0 - math.Exp(-(pipe.Ko*pipe.L)/cG)
 			pipe.D1 = cG * pipe.Ep
 			pipe.Do = pipe.D1 * Te

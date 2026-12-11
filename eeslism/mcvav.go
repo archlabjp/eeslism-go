@@ -23,6 +23,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"strconv"
 	"strings"
 )
@@ -148,23 +149,23 @@ func VWVint(VAVs []*VAV, Compn []*COMPNT) {
 // /  | VAV |
 //
 //	+-----+ ---> [OUT 2] 湿度 (VAV_PDTのみ)
-func VAVcfv(vav []*VAV) {
+func VAVcfv(vav []*VAV, ferr *os.File) {
 	for _, v := range vav {
 		Eo1 := v.Cmp.Elouts[0]
 
 		if v.Cmp.Control != OFF_SW && Eo1.Control != OFF_SW {
 			if v.Cat.Gmax < 0.0 {
 				Err := fmt.Sprintf("Name=%s  Gmax=%.5g", v.Name, v.Cat.Gmax)
-				Eprint("VAVcfv", Err)
+				Eprint(ferr, "VAVcfv", Err)
 			}
 			if v.Cat.Gmin < 0.0 {
 				Err := fmt.Sprintf("Name=%s  Gmin=%.5g", v.Name, v.Cat.Gmin)
-				Eprint("VAVcfv", Err)
+				Eprint(ferr, "VAVcfv", Err)
 			}
 
 			if v.Count == 0 {
 				v.G = Eo1.G
-				v.CG = Spcheat(Eo1.Fluid) * v.G
+				v.CG = spcheatWarn(ferr, Eo1.Fluid) * v.G
 
 				Eo1.Coeffo = v.CG
 				Eo1.Co = 0.0
@@ -209,7 +210,7 @@ func VAVene(Simc *SIMCONTL, vav []*VAV, VAVrest *int) {
 			if v.Cat.Type == VAV_PDT {
 				Tr = v.Cmp.Elouts[0].Emonitr.Sysv
 
-				v.Q = Spcheat(elo.Fluid) * Go * (v.Tout - Tr)
+				v.Q = spcheatWarn(Simc.Ferr, elo.Fluid) * Go * (v.Tout - Tr)
 
 				if mathAbs(v.Tin-Tr) > 1.0e-3 {
 					v.G = (v.Tout - Tr) / (v.Tin - Tr) * Go
@@ -250,7 +251,7 @@ func VAVene(Simc *SIMCONTL, vav []*VAV, VAVrest *int) {
 
 				switch v.Mon {
 				case 'h', 'f':
-					v.G = v.Q / (Spcheat(elo.Fluid) * dTset)
+					v.G = v.Q / (spcheatWarn(Simc.Ferr, elo.Fluid) * dTset)
 				case 'c':
 					v.G = FNVWVG(v)
 				}

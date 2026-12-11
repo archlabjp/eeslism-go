@@ -487,7 +487,7 @@ func Entry(InFile string, efl_path string) error {
 
 	*******************/
 
-	bdhpri(Simc.Ofname, Rmvls, &Exsf)
+	bdhpri(Simc.Ofname, Rmvls, &Exsf, Simc.Ferr)
 
 	// xprtwallinit (Rmvls.Nmwall, Rmvls.Mw);
 
@@ -854,7 +854,7 @@ func Entry(InFile string, efl_path string) error {
 				}
 
 				/* 室、放射パネルのシステム方程式作成 */
-				Roomvar(Rmvls.Room, Rmvls.Rdpnl)
+				Roomvar(Rmvls.Room, Rmvls.Rdpnl, Simc.Ferr)
 
 				if Simc.Debug {
 					fmt.Println("<<main>> Roomvar")
@@ -899,10 +899,10 @@ func Entry(InFile string, efl_path string) error {
 					****************************/
 
 					// 蓄熱槽特性式係数
-					Stankcfv(Eqsys.Stank)
+					Stankcfv(Eqsys.Stank, Simc.Ferr)
 
 					// 特性式の係数
-					Hcldcfv(Eqsys.Hcload)
+					Hcldcfv(Eqsys.Hcload, Simc.Ferr)
 
 					// システム方程式の作成およびシステム変数の計算
 					Syseqv(Simc, Elout, &Syseq)
@@ -925,16 +925,16 @@ func Entry(InFile string, efl_path string) error {
 					}
 
 					// 供給熱量、エネルギーの計算
-					Boiene(Eqsys.Boi, &BOIreset)
+					Boiene(Eqsys.Boi, &BOIreset, Simc.Ferr)
 
 					// 冷却熱量/加熱量、エネルギーの計算
-					Refaene(Eqsys.Refa, &LDreset)
+					Refaene(Eqsys.Refa, &LDreset, Simc.Ferr)
 
 					// 空調負荷の計算
 					Hcldene(Eqsys.Hcload, &LDreset, &Wd)
 
 					// 供給熱量の計算
-					Hccdwreset(Eqsys.Hcc, &DWreset)
+					Hccdwreset(Eqsys.Hcc, &DWreset, Simc.Ferr)
 
 					// 槽内水温、水温分布逆転の検討
 					Stanktss(Eqsys.Stank, &TKreset)

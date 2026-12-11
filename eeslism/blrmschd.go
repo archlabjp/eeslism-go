@@ -98,7 +98,7 @@ func (Room *ROOM) Qischdlr(Simc *SIMCONTL) {
 
 			if wk < 0 || wk > 8 {
 				s := fmt.Sprintf("Room=%s wk=%d", Room.Name, wk)
-				Eprint("<Qischdlr>", s)
+				Eprint(Simc.Ferr, "<Qischdlr>", s)
 			}
 
 			if Simc.Debug {

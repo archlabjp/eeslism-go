@@ -18,6 +18,7 @@ package eeslism
 
 import (
 	"fmt"
+	"os"
 	"regexp"
 	"strings"
 )
@@ -68,7 +69,7 @@ DTO から直接モデルを組み立てたい場合は buildVent を単独で�
 テキスト経路も必ずこの2段を通るため、比較テストが DTO→構築 を毎回検証する。
 */
 func Ventdata(fi *EeTokens, Schdl *SCHDL, Room []*ROOM, Simc *SIMCONTL) {
-	buildVent(parseVent(fi), Schdl, Room, Simc)
+	buildVent(parseVent(fi, Simc.Ferr), Schdl, Room, Simc)
 }
 
 // ventAirFlowRegex は `Vent=` / `Inf=` の値 `(<基準値>,<設定値名>)` を分解する。
@@ -107,7 +108,7 @@ WALL や PCM で問題になった `strncmp` 前方一致との差は存在し�
 DTO 化にあたって C版 blrmvent.c の `else` 節に相当する解析を実装している。
 実データに該当構文を使うものは無いため、比較テストの数値には影響しない。
 */
-func parseVent(fi *EeTokens) *VentInput {
+func parseVent(fi *EeTokens, ferr *os.File) *VentInput {
 	in := new(VentInput)
 
 	for fi.IsEnd() == false {
@@ -125,7 +126,7 @@ func parseVent(fi *EeTokens) *VentInput {
 		// 室名の次のトークンが `=` を含まなければ室間相互換気の行。
 		// C版の `c = *s` は連結記号(`-`)の1文字目だけを見る。
 		if len(line) >= 2 && line[1] != ";" && !strings.Contains(line[1], "=") {
-			if d, ok := parseInterRoomVent(line); ok {
+			if d, ok := parseInterRoomVent(line, ferr); ok {
 				in.InterRooms = append(in.InterRooms, d)
 			}
 			continue
@@ -152,7 +153,7 @@ func parseVent(fi *EeTokens) *VentInput {
 
 				default:
 					err := fmt.Sprintf("Room=%s  %s", name1, key)
-					Eprint("<Ventedata>", err)
+					Eprint(ferr, "<Ventedata>", err)
 				}
 			}
 		}
@@ -188,23 +189,23 @@ func parseVentAirFlow(valstr string) *VentAirFlow {
 // 連結記号については `switch (c)` の `case '-'` だけを処理する
 // (`'>'` `'<'` はコメントアウトされており、その他の記号は黙って無視される)。
 // Go 版は不正な連結記号を黙って捨てず警告を出す(Windowdata の未知キーと同じ方針)。
-func parseInterRoomVent(line []string) (InterRoomVentDef, bool) {
+func parseInterRoomVent(line []string, ferr *os.File) (InterRoomVentDef, bool) {
 	E := fmt.Sprintf(ERRFMT, "RAICH or VENT")
 
 	if len(line) < 4 {
-		Eprint("<Ventedata>", E+strings.Join(line, " "))
+		Eprint(ferr, "<Ventedata>", E+strings.Join(line, " "))
 		return InterRoomVentDef{}, false
 	}
 
 	// 連結記号。C版は1文字目しか見ない
 	if line[1][0] != '-' {
-		Eprint("<Ventedata>", E+line[1])
+		Eprint(ferr, "<Ventedata>", E+line[1])
 		return InterRoomVentDef{}, false
 	}
 
 	// 室間相互換気量の設定値名 `v=<設定値名>`
 	if !strings.HasPrefix(line[3], "v=") {
-		Eprint("<Ventedata>", E+line[3])
+		Eprint(ferr, "<Ventedata>", E+line[3])
 		return InterRoomVentDef{}, false
 	}
 
@@ -241,7 +242,7 @@ func buildVent(in *VentInput, Schdl *SCHDL, Room []*ROOM, Simc *SIMCONTL) {
 		vd := &in.Rooms[i]
 
 		// 室検索
-		ri, err := idroom(vd.RoomName, Room, E+vd.RoomName)
+		ri, err := idroom(vd.RoomName, Room, E+vd.RoomName, Simc.Ferr)
 		if err != nil {
 			panic(err)
 		}
@@ -261,11 +262,11 @@ func buildVent(in *VentInput, Schdl *SCHDL, Room []*ROOM, Simc *SIMCONTL) {
 	for i := range in.InterRooms {
 		d := &in.InterRooms[i]
 
-		i1, err := idroom(d.RoomName1, Room, E+d.RoomName1)
+		i1, err := idroom(d.RoomName1, Room, E+d.RoomName1, Simc.Ferr)
 		if err != nil {
 			panic(err)
 		}
-		i2, err := idroom(d.RoomName2, Room, E+d.RoomName2)
+		i2, err := idroom(d.RoomName2, Room, E+d.RoomName2, Simc.Ferr)
 		if err != nil {
 			panic(err)
 		}
@@ -273,7 +274,7 @@ func buildVent(in *VentInput, Schdl *SCHDL, Room []*ROOM, Simc *SIMCONTL) {
 		// 室間相互換気量は毎ステップ Aichschdlr が `val[sch]` を引くため、
 		// ポインタではなくスケジュール表の添字で持つ。
 		// したがって envptr のフォールバックは無い。
-		v, err := idsch(d.ScheduleName, Schdl.Sch, E+d.ScheduleName)
+		v, err := idsch(d.ScheduleName, Schdl.Sch, E+d.ScheduleName, Simc.Ferr)
 		if err != nil {
 			// C版は -1 のまま結線して実行時に範囲外参照する。
 			// ここでは結線せず、警告(idsch が出力済み)だけにとどめる。

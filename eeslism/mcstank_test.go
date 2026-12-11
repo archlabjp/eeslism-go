@@ -2,6 +2,7 @@ package eeslism
 
 import (
 	"bytes"
+	"os"
 	"strings"
 	"testing"
 )
@@ -108,7 +109,7 @@ func TestStankcfv(t *testing.T) {
 			}
 		}()
 
-		Stankcfv(stanks)
+		Stankcfv(stanks, os.Stderr)
 
 		// Verify coefficient calculations
 		if stank.Cmp != nil && len(stank.Cmp.Elouts) > 0 {
@@ -129,7 +130,7 @@ func TestStankcfv(t *testing.T) {
 			}
 		}()
 
-		Stankcfv(stanks)
+		Stankcfv(stanks, os.Stderr)
 		t.Log("Stratified coefficient calculation completed successfully")
 	})
 
@@ -144,7 +145,7 @@ func TestStankcfv(t *testing.T) {
 			}
 		}()
 
-		Stankcfv(stanks)
+		Stankcfv(stanks, os.Stderr)
 
 		// Verify heat loss coefficients
 		t.Log("Heat loss coefficient calculation verified")
@@ -360,7 +361,7 @@ func TestSTANK_PhysicalValidation(t *testing.T) {
 			}
 		}()
 
-		Stankcfv(stanks)
+		Stankcfv(stanks, os.Stderr)
 		Stankene(stanks)
 
 		// Verify heat loss is reasonable
@@ -423,7 +424,7 @@ func TestSTANK_NumericalStability(t *testing.T) {
 
 		// Run multiple iterations to test stability
 		for i := 0; i < 10; i++ {
-			Stankcfv(stanks)
+			Stankcfv(stanks, os.Stderr)
 			Stankene(stanks)
 		}
 

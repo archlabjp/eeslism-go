@@ -1,6 +1,7 @@
 package eeslism
 
 import (
+	"os"
 	"bytes"
 	"math"
 	"strings"
@@ -200,7 +201,7 @@ func TestPVint(t *testing.T) {
 		// Store original values
 		origKConst := pv.KConst
 
-		PVint(pvs, exss, wd)
+		PVint(pvs, exss, wd, os.Stderr)
 
 		// Check that weather data pointers were set
 		if pv.Ta != &wd.T {

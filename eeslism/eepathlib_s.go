@@ -3,6 +3,7 @@ package eeslism
 import (
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 )
 
@@ -11,7 +12,7 @@ import (
 /* ----------------------------------------------- */
 
 // システム要素出力端割当
-func pelmco(pflow FliudType, Pelm *PELM, errkey string) {
+func pelmco(pflow FliudType, Pelm *PELM, errkey string, ferr *os.File) {
 	var Nout int
 	err := 0
 	var cmp *COMPNT
@@ -111,13 +112,13 @@ func pelmco(pflow FliudType, Pelm *PELM, errkey string) {
 		}
 	}
 
-	Errprint(err, errkey+" <pelmco>", cmp.Name)
+	Errprint(ferr, err, errkey+" <pelmco>", cmp.Name)
 }
 
 /* ----------------------------------------------- */
 
 // システム要素入力端割当
-func pelmci(pflow FliudType, Pelm *PELM, errkey string) {
+func pelmci(pflow FliudType, Pelm *PELM, errkey string, ferr *os.File) {
 	err := 0
 	cmp := Pelm.Cmp
 	Nin := cmp.Nin
@@ -283,7 +284,7 @@ func pelmci(pflow FliudType, Pelm *PELM, errkey string) {
 		}
 	}
 
-	Errprint(err, errkey+" <pelmci>", cmp.Name)
+	Errprint(ferr, err, errkey+" <pelmci>", cmp.Name)
 }
 
 /* ----------------------------------------------- */

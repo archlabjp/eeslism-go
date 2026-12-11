@@ -16,7 +16,7 @@ func TestPCMdata(t *testing.T) {
 		var pcm []*PCM
 		var pcmiterate rune
 
-		PCMdata(fi, "test", &pcm, &pcmiterate)
+		PCMdata(fi, "test", &pcm, &pcmiterate, os.Stderr)
 
 		if len(pcm) != 2 {
 			t.Fatalf("expected 2 PCM entries, got %d", len(pcm))
@@ -67,7 +67,7 @@ func TestPCMdata(t *testing.T) {
 		var pcm []*PCM
 		var pcmiterate rune
 
-		PCMdata(fi, "test", &pcm, &pcmiterate)
+		PCMdata(fi, "test", &pcm, &pcmiterate, os.Stderr)
 
 		if len(pcm) != 1 {
 			t.Fatalf("expected 1 PCM entry, got %d", len(pcm))
@@ -143,7 +143,7 @@ func TestPCMdata(t *testing.T) {
 		var pcm []*PCM
 		var pcmiterate rune
 
-		PCMdata(fi, "test", &pcm, &pcmiterate)
+		PCMdata(fi, "test", &pcm, &pcmiterate, os.Stderr)
 
 		if len(pcm) != 1 {
 			t.Fatalf("expected 1 PCM entry, got %d", len(pcm))

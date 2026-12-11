@@ -348,7 +348,7 @@ func Rmexct(Simc *SIMCONTL, Room []*ROOM, Sd []*RMSRF, Wd *WDAT, Exs []*EXSF, Sn
 func Roomcf(Simc *SIMCONTL, mw []*MWALL, rooms []*ROOM, rdpnl []*RDPNL, wd *WDAT, exsf *EXSFS) {
 	DTM := float64(Simc.DTm)
 	for _, rdpnl := range rdpnl {
-		panelwp(rdpnl)
+		panelwp(rdpnl, Simc.Ferr)
 	}
 
 	// 壁体係数行列の作成（壁体数RMSRF分だけループ）

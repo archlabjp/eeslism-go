@@ -18,14 +18,14 @@ import (
 // DTO から直接モデルを組み立てたい場合は buildExsrf を単独で呼べばよい。
 // テキスト経路も必ずこの2段を通るため、比較テストが DTO→構築 を毎回検証する。
 func Exsfdata(section *EeTokens, dsn string, Exsf *EXSFS, Schdl *SCHDL, Simc *SIMCONTL) {
-	buildExsrf(parseExsrf(section), Exsf, Schdl, Simc)
+	buildExsrf(parseExsrf(section, Simc.Ferr), Exsf, Schdl, Simc)
 }
 
 // parseExsrf は EXSRF セクションのトークン列を解釈して DTO を返す。
 //
 // ここでは字句解釈だけを行い、スケジュール名の解決・既定値の適用・
 // 方位角の相対参照の解決・日射パラメータの事前計算は一切行わない(buildExsrf の担当)。
-func parseExsrf(section *EeTokens) *ExsrfInput {
+func parseExsrf(section *EeTokens, ferr *os.File) *ExsrfInput {
 	in := new(ExsrfInput)
 
 	// 最初の行: 全体に対する設定
@@ -94,7 +94,7 @@ func parseExsrf(section *EeTokens) *ExsrfInput {
 					// 土の熱拡散率 [m2/s]
 					sf.SoilDiffusivity = &dt
 				default:
-					Eprint("<Exsfdata>", s)
+					Eprint(ferr, "<Exsfdata>", s)
 				}
 			}
 		}
@@ -172,7 +172,7 @@ func buildExsrf(in *ExsrfInput, Exsf *EXSFS, Schdl *SCHDL, Simc *SIMCONTL) {
 		Exsf.Alosch = CreateConstantValuePointer(in.AloDefault.Value)
 		Exsf.Alotype = Alotype_Schedule
 	case AloSpecName:
-		if p := schdlValPtr(Schdl, in.AloDefault.Name); p != nil {
+		if p := schdlValPtr(Schdl, in.AloDefault.Name, Simc.Ferr); p != nil {
 			// スケジュールに基づいて値を変化させる
 			Exsf.Alosch = p
 			Exsf.Alotype = Alotype_Schedule
@@ -228,7 +228,7 @@ func buildExsrf(in *ExsrfInput, Exsf *EXSFS, Schdl *SCHDL, Simc *SIMCONTL) {
 				}
 			}
 			if !found_flag {
-				Eprint("<Exsfdata>", sf.Azimuth.token())
+				Eprint(Simc.Ferr, "<Exsfdata>", sf.Azimuth.token())
 			}
 		}
 
@@ -243,7 +243,7 @@ func buildExsrf(in *ExsrfInput, Exsf *EXSFS, Schdl *SCHDL, Simc *SIMCONTL) {
 		case AloSpecName:
 			// スケジュール
 			ex.Alotype = Alotype_Schedule
-			if p := schdlValPtr(Schdl, sf.Alo.Name); p != nil {
+			if p := schdlValPtr(Schdl, sf.Alo.Name, Simc.Ferr); p != nil {
 				ex.Alo = p
 			} else {
 				ex.Alo = envptr(sf.Alo.Name, Simc, nil, nil, nil)
@@ -301,11 +301,11 @@ func buildExsrf(in *ExsrfInput, Exsf *EXSFS, Schdl *SCHDL, Simc *SIMCONTL) {
 //
 // DTO が持つのは名前だけなので、`&Schdl.Val[k]` というアドレス共有は
 // この関数(=構築側)に閉じ込められる。
-func schdlValPtr(Schdl *SCHDL, name string) *float64 {
+func schdlValPtr(Schdl *SCHDL, name string, ferr *os.File) *float64 {
 	if Schdl == nil {
 		return nil
 	}
-	k, err := idsch(name, Schdl.Sch, "")
+	k, err := idsch(name, Schdl.Sch, "", ferr)
 	if err != nil {
 		return nil
 	}

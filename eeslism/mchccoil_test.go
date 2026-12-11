@@ -1,6 +1,7 @@
 package eeslism
 
 import (
+	"os"
 	"bytes"
 	"strings"
 	"testing"
@@ -240,7 +241,7 @@ func TestHcccfv(t *testing.T) {
 		origEt := hcc.Et
 		origEx := hcc.Ex
 
-		Hcccfv(hccs)
+		Hcccfv(hccs, os.Stderr)
 
 		// Check that coefficients were calculated
 		if hcc.Et == origEt && hcc.Ex == origEx {

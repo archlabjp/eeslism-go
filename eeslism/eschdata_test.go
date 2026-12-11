@@ -1,6 +1,7 @@
 package eeslism
 
 import (
+	"os"
 	"testing"
 )
 
@@ -13,7 +14,7 @@ func TestDayweek_HolStart(t *testing.T) {
 	daywk := make([]int, 366)
 
 	// key=1: WEEK データセットの文字列から開始曜日を読み取る
-	Dayweek(";", "1/1=Hol", daywk, 1)
+	Dayweek(";", "1/1=Hol", daywk, 1, os.Stderr)
 
 	// 1/1(通日1)は Hol(id=7)
 	if daywk[FNNday(1, 1)] != 7 {
@@ -35,7 +36,7 @@ func TestDayweek_HolStart(t *testing.T) {
 func TestDayweek_NormalWeekday(t *testing.T) {
 	daywk := make([]int, 366)
 
-	Dayweek(";", "1/1=Sun", daywk, 1)
+	Dayweek(";", "1/1=Sun", daywk, 1, os.Stderr)
 
 	if daywk[FNNday(1, 1)] != 6 {
 		t.Errorf("daywk[1/1] = %d, want 6 (Sun)", daywk[FNNday(1, 1)])
@@ -51,7 +52,7 @@ func TestDayweek_Holiday(t *testing.T) {
 	daywk := make([]int, 366)
 
 	fi := "1/1=Sun\n2/11\n;\n"
-	Dayweek(fi, "", daywk, 0)
+	Dayweek(fi, "", daywk, 0, os.Stderr)
 
 	if daywk[FNNday(1, 1)] != 6 {
 		t.Errorf("daywk[1/1] = %d, want 6 (Sun)", daywk[FNNday(1, 1)])

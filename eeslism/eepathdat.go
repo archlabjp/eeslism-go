@@ -2,6 +2,7 @@ package eeslism
 
 import (
 	"fmt"
+	"os"
 	"strconv"
 	"strings"
 )
@@ -66,7 +67,7 @@ func Pathdata(
 	Elout *[]*ELOUT,
 	Elin *[]*ELIN,
 ) {
-	buildPath(parsePath(f), Simc, Wd, Compnt, Schdl, M, Plst, Plm, Eqsys, Elout, Elin)
+	buildPath(parsePath(f, Simc.Ferr), Simc, Wd, Compnt, Schdl, M, Plst, Plm, Eqsys, Elout, Elin)
 }
 
 // pathErrkey は SYSPTH の入力エラー出力に使うキー(C版 Pathdata の errkey 引数)。
@@ -87,7 +88,7 @@ const pathErrkey = "Pathdata"
 //   - 末端経路の開始・終了 `>`
 //   - 末端経路の属性 `(<流量>)` `[<流量比率>]` `name=<末端経路名>`
 //   - 経路要素の分解 `/` → `:` → `[` の順
-func parsePath(f *EeTokens) *PathInput {
+func parsePath(f *EeTokens, ferr *os.File) *PathInput {
 	in := new(PathInput)
 
 	// 最外ループ: MPATHの読み込み 開始
@@ -129,7 +130,7 @@ func parsePath(f *EeTokens) *PathInput {
 					//（W：水系統、A：空気系統で温・湿度とも計算、a：空気系統で温度のみ計算。
 					mp.Fluid = v
 				default:
-					Errprint(1, pathErrkey, s)
+					Errprint(ferr, 1, pathErrkey, s)
 				}
 			} else if s == ">" {
 				//
@@ -137,7 +138,7 @@ func parsePath(f *EeTokens) *PathInput {
 				//
 				mp.Plists = append(mp.Plists, *parsePathList(f))
 			} else {
-				Errprint(1, pathErrkey, s)
+				Errprint(ferr, 1, pathErrkey, s)
 			}
 		}
 		// PLIST読み込み用ループ 終了
@@ -444,7 +445,7 @@ func buildPath(
 						stank := cmp.Eqp.(*STANK)
 						for i := 0; i < stank.Nin; i++ {
 							if stank.Pthcon[i] == co {
-								if iswc, err := idscw(*el.BatchSchedule, Schdl.Scw, ""); err == nil {
+								if iswc, err := idscw(*el.BatchSchedule, Schdl.Scw, "", Simc.Ferr); err == nil {
 									stank.Batchcon[i] = Schdl.Isw[iswc]
 								}
 							}
@@ -474,7 +475,7 @@ func buildPath(
 					id++
 				}
 
-				Errprint(err, errkey, el.Name)
+				Errprint(Simc.Ferr, err, errkey, el.Name)
 
 				if Simc.Debug {
 					fmt.Printf("<<Pathdata>> Mp=%s  elm=%s Npelm=%d\n", Mpath.Name, el.Name, len(*Plm))
@@ -577,7 +578,7 @@ func buildPath(
 
 				if idci {
 					// システム要素入力端割当
-					pelmci(Mpath.Fluid, Pelm, errkey)
+					pelmci(Mpath.Fluid, Pelm, errkey, Simc.Ferr)
 					if Pelm.In != nil {
 						Pelm.In.Lpath = Plist
 					}
@@ -585,7 +586,7 @@ func buildPath(
 
 				if idco {
 					// システム要素出力端割当
-					pelmco(Mpath.Fluid, Pelm, errkey)
+					pelmco(Mpath.Fluid, Pelm, errkey, Simc.Ferr)
 
 					if Pelm.Out != nil {
 						Pelm.Out.Lpath = Plist
@@ -746,7 +747,7 @@ func resolvePathFlow(spec *PathFlowSpec, Simc *SIMCONTL, Compnt []*COMPNT, Wd *W
 	}
 
 	// 設定値スケジュールの検索
-	if j, err := idsch(spec.Name, Schdl.Sch, ""); err == nil {
+	if j, err := idsch(spec.Name, Schdl.Sch, "", Simc.Ferr); err == nil {
 		// 設定値スケジュールが見つかったので、スケジュール設定値へのポインタを指定
 		return &Schdl.Val[j]
 	}

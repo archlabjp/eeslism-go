@@ -23,6 +23,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"strconv"
 	"strings"
 )
@@ -73,7 +74,7 @@ func Hclelm(Hcload []*HCLOAD) {
 
 /* ルームエアコン（事業主基準モデル）機器仕様の入力処理 */
 
-func rmacdat(Hcld *HCLOAD) {
+func rmacdat(Hcld *HCLOAD, ferr *os.File) {
 	const (
 		ERRFMT = "%s (rmacdat)"
 		SCHAR  = 256
@@ -106,7 +107,7 @@ func rmacdat(Hcld *HCLOAD) {
 		var err error
 		keyValue := strings.SplitN(string(s), "=", 2)
 		if len(keyValue) != 2 {
-			Eprint("<rmacdat>", string(s))
+			Eprint(ferr, "<rmacdat>", string(s))
 			continue
 		}
 
@@ -137,7 +138,7 @@ func rmacdat(Hcld *HCLOAD) {
 				panic(err)
 			}
 		default:
-			Eprint("<rmacdat>", key)
+			Eprint(ferr, "<rmacdat>", key)
 		}
 	}
 
@@ -153,7 +154,7 @@ func rmacdat(Hcld *HCLOAD) {
 
 /* ルームエアコン（電中研モデル）機器仕様の入力処理 */
 
-func rmacddat(Hcld *HCLOAD) {
+func rmacddat(Hcld *HCLOAD, ferr *os.File) {
 	//Err := fmt.Sprintf(ERRFMT, "(rmacddat)")
 
 	Hcld.Qcmax, Hcld.Qc, Hcld.Qcmin = 999.0, 999.0, 999.0
@@ -207,10 +208,10 @@ func rmacddat(Hcld *HCLOAD) {
 			case "Go":
 				Hcld.Go, _ = strconv.ParseFloat(value, 64)
 			default:
-				Eprint("<rmacddat>", key)
+				Eprint(ferr, "<rmacddat>", key)
 			}
 		} else {
-			Eprint("<rmacddat>", s)
+			Eprint(ferr, "<rmacddat>", s)
 		}
 	}
 
@@ -271,7 +272,7 @@ func rmacddat(Hcld *HCLOAD) {
 		}
 
 		// Uの逆行列の計算
-		Matinv(U, 3, 3, "<rmacddat> UX")
+		matinvExit(ferr, Matinv(U, 3, 3, "<rmacddat> UX"))
 
 		// 回帰係数の計算
 		//Hcld.Rc = make([]float64, 3)
@@ -338,7 +339,7 @@ func rmacddat(Hcld *HCLOAD) {
 		}
 
 		// Uの逆行列の計算
-		Matinv(U, 3, 3, "<rmacddat> UX")
+		matinvExit(ferr, Matinv(U, 3, 3, "<rmacddat> UX"))
 
 		// 回帰係数の計算
 		//Hcld.Rh = make([]float64, 3)
@@ -413,7 +414,7 @@ func FNTevph(Tco, Qc, Eh, cao, Go, xco float64) float64 {
 // +--------+ ---> [OUT 1]
 // | HCLOAD | ---> [OUT 2]
 // +--------+ ---> [OUT 3] 冷温水コイル想定時のみ
-func Hcldcfv(_Hcload []*HCLOAD) {
+func Hcldcfv(_Hcload []*HCLOAD, ferr *os.File) {
 	var f0, f1 float64
 
 	Tout15 := 15.0
@@ -430,7 +431,7 @@ func Hcldcfv(_Hcload []*HCLOAD) {
 
 		if Eo1.Control != OFF_SW {
 			Hcload.Ga = Eo1.G
-			Hcload.CGa = Spcheat(Eo1.Fluid) * Hcload.Ga
+			Hcload.CGa = spcheatWarn(ferr, Eo1.Fluid) * Hcload.Ga
 
 			Eo1.Coeffo = Hcload.CGa
 			Eo1.Co = 0.0
@@ -457,7 +458,7 @@ func Hcldcfv(_Hcload []*HCLOAD) {
 			Eo3 := Hcload.Cmp.Elouts[2]
 			if Eo3.Control != OFF_SW {
 				Hcload.Gw = Eo3.G
-				Hcload.CGw = Spcheat(Eo3.Fluid) * Hcload.Gw
+				Hcload.CGw = spcheatWarn(ferr, Eo3.Fluid) * Hcload.Gw
 				rGa := Ro * Hcload.Ga
 
 				Eo3.Coeffo = Hcload.CGw

@@ -19,6 +19,7 @@ package eeslism
 import (
 	"bufio"
 	"fmt"
+	"os"
 	"strconv"
 	"strings"
 )
@@ -68,15 +69,15 @@ DTO から直接モデルを組み立てたい場合は buildWall を単独で�
 物性値を置く。テキスト経路も必ずこの経路を通るため、比較テストが
 DTO→構築 を毎回検証する。
 */
-func Walldata(section *EeTokens, fbmlist string, Wall *[]*WALL, dfwl *DFWL, pcm []*PCM) {
-	buildWall(parseWall(section), parseWbmlist(fbmlist), Wall, dfwl, pcm)
+func Walldata(section *EeTokens, fbmlist string, Wall *[]*WALL, dfwl *DFWL, pcm []*PCM, ferr *os.File) {
+	buildWall(parseWall(section, ferr), parseWbmlist(fbmlist, ferr), Wall, dfwl, pcm, ferr)
 }
 
 // parseWall は WALL セクションのトークン列を解釈して DTO を返す。
 //
 // ここでは字句解釈だけを行い、材料カタログの参照・PCM の名前解決・既定値の適用・
 // 屋根/天井の層順反転・派生量計算(Walli など)は一切行わない(buildWall の担当)。
-func parseWall(section *EeTokens) *WallInput {
+func parseWall(section *EeTokens, ferr *os.File) *WallInput {
 	in := new(WallInput)
 
 	for section.IsEnd() == false {
@@ -199,7 +200,7 @@ func parseWall(section *EeTokens) *WallInput {
 			case "Rcoloff":
 				wd.Rcoloff = &dt // 太陽電池から集熱器裏面までの熱抵抗 (集熱板が太陽電池一体型のとき)
 			default:
-				Eprint("<Walldata>", s)
+				Eprint(ferr, "<Walldata>", s)
 			}
 		}
 
@@ -326,7 +327,7 @@ func splitWallLayerPCM(code string) (string, *WallLayerPCM) {
 //
 // 1行が `<材料コード> <熱伝導率[W/mK]> <容積比熱[kJ/m3K]>` で、
 // `!` 以降のコメントと空行、`*` 以降は wbmlistcount が取り除く。
-func parseWbmlist(fbmlist string) []WallMaterial {
+func parseWbmlist(fbmlist string, ferr *os.File) []WallMaterial {
 	var materials []WallMaterial
 
 	for _, line := range wbmlistcount(fbmlist) {
@@ -337,7 +338,7 @@ func parseWbmlist(fbmlist string) []WallMaterial {
 		for j := 0; j < len(materials)-1; j++ {
 			if m.Code == materials[j].Code {
 				message := fmt.Sprintf("wbmlist.efl duplicate code=<%s>", m.Code)
-				Eprint("<Walldata>", message)
+				Eprint(ferr, "<Walldata>", message)
 			}
 		}
 
@@ -345,12 +346,12 @@ func parseWbmlist(fbmlist string) []WallMaterial {
 		var err error
 		m.Cond, err = strconv.ParseFloat(s[1], 64)
 		if err != nil {
-			Eprint("<Walldata>", "wbmlist.efl Cond error")
+			Eprint(ferr, "<Walldata>", "wbmlist.efl Cond error")
 		}
 
 		m.Cro, err = strconv.ParseFloat(s[2], 64)
 		if err != nil {
-			Eprint("<Walldata>", "wbmlist.efl Cro error")
+			Eprint(ferr, "<Walldata>", "wbmlist.efl Cro error")
 		}
 
 		materials = append(materials, m)
@@ -373,7 +374,7 @@ func parseWbmlist(fbmlist string) []WallMaterial {
 //
 // catalog は材料カタログ(テキスト経路では `wbmlist.efl` の内容)。
 // カタログファイルを使わない場合は nil を渡し、`in.Materials` に物性値を置けばよい。
-func buildWall(in *WallInput, catalog []WallMaterial, Wall *[]*WALL, dfwl *DFWL, pcm []*PCM) {
+func buildWall(in *WallInput, catalog []WallMaterial, Wall *[]*WALL, dfwl *DFWL, pcm []*PCM, ferr *os.File) {
 	// 材料リスト。DTO 内蔵のカタログを先に置くことで、同名の材料は DTO 側が優先される。
 	W := make([]BMLST, 0, len(in.Materials)+len(catalog))
 	for _, m := range in.Materials {
@@ -583,19 +584,19 @@ func buildWall(in *WallInput, catalog []WallMaterial, Wall *[]*WALL, dfwl *DFWL,
 					}
 				} else {
 					s := fmt.Sprintf("ble=%c name=%s 建築一体型空気集熱の熱貫流率Ku、Kdが未定義です", Wa.ble, Wa.name)
-					Eprint("<Walldata>", s)
+					Eprint(ferr, "<Walldata>", s)
 				}
 
 				if Wa.chrRinput == false && (Wa.Kc < 0. || Wa.Ksu < 0. || Wa.Ksd < 0.) {
 					s := fmt.Sprintf("ble=%c name=%s 建築一体型空気集熱の熱貫流率Kc、Kdd、Kudが未定義です",
 						Wa.ble, Wa.name)
-					Eprint("<Walldata>", s)
+					Eprint(ferr, "<Walldata>", s)
 				}
 
 				if Wa.Ip == -1 {
 					s := fmt.Sprintf("ble=%c name=%s 建築一体型空気集熱の空気流通層<P>が未定義です",
 						Wa.ble, Wa.name)
-					Eprint("<Walldata>", s)
+					Eprint(ferr, "<Walldata>", s)
 				}
 			} else {
 				// 壁種類 -> 床暖房等放射パネル
@@ -605,7 +606,7 @@ func buildWall(in *WallInput, catalog []WallMaterial, Wall *[]*WALL, dfwl *DFWL,
 
 		// (5) 材料物性の引き当てと節点別の熱抵抗・熱容量への展開
 		Wa.N = jw + 1
-		Walli(Nbm, W, Wa, pcm)
+		Walli(Nbm, W, Wa, pcm, ferr)
 
 		*Wall = append(*Wall, Wa)
 	}
@@ -667,8 +668,8 @@ Windowdata (Window Data Input)
 DTO から直接モデルを組み立てたい場合は buildWindow を単独で呼べばよい。
 テキスト経路も必ずこの経路を通るため、比較テストが DTO→構築 を毎回検証する。
 */
-func Windowdata(section *EeTokens, Window *[]*WINDOW) {
-	buildWindow(parseWindow(section), Window)
+func Windowdata(section *EeTokens, Window *[]*WINDOW, ferr *os.File) {
+	buildWindow(parseWindow(section, ferr), Window, ferr)
 }
 
 // parseWindow は WINDOW セクションのトークン列を解釈して DTO を返す。
@@ -681,7 +682,7 @@ func Windowdata(section *EeTokens, Window *[]*WINDOW) {
 // `strncmp(s,"Cidtype",7)`(前方一致)で分岐するが、書式仕様上のキーは
 // すべて下の完全一致 switch と同じ分岐に落ちる(検証済み)。差が出るのは
 // `tXXX=` のような不正キーだけで、C版は黙って tgtn に代入し、Go版は警告を出す。
-func parseWindow(section *EeTokens) *WindowInput {
+func parseWindow(section *EeTokens, ferr *os.File) *WindowInput {
 	E := fmt.Sprintf(ERRFMT, "WINDOW")
 
 	in := new(WindowInput)
@@ -725,7 +726,7 @@ func parseWindow(section *EeTokens) *WindowInput {
 				// 下で小数として読む
 			default:
 				Err := fmt.Sprintf("%s %s\n", E, s)
-				Eprint("<Windowdata>", Err)
+				Eprint(ferr, "<Windowdata>", Err)
 				continue
 			}
 
@@ -765,7 +766,7 @@ func parseWindow(section *EeTokens) *WindowInput {
 // ここで行うこと:
 //   - 既定値の適用(NewWINDOW の初期値: Ei=Eo=0.9, Cidtype="N", ほかは 0)
 //   - 窓名称の重複検査
-func buildWindow(in *WindowInput, Window *[]*WINDOW) {
+func buildWindow(in *WindowInput, Window *[]*WINDOW, ferr *os.File) {
 	*Window = make([]*WINDOW, 0, len(in.Windows))
 
 	for i := range in.Windows {
@@ -782,7 +783,7 @@ func buildWindow(in *WindowInput, Window *[]*WINDOW) {
 		for _, Wc := range *Window {
 			if W.Name == Wc.Name {
 				ss := fmt.Sprintf("<WINDOW>  WindowName Already Defined  (%s)", W.Name)
-				Eprint("<Windowdata>", ss)
+				Eprint(ferr, "<Windowdata>", ss)
 			}
 		}
 
@@ -861,8 +862,8 @@ buildSunbrk 側に置いてある。DTO は寸法を `*float64`(nil=未指定)�
 常に "SUNBRK" で、buildSunbrk はそれを直接埋め込む。Exsfdata が DTO 分割後に
 dsn を使わなくなったのと同じ扱い。
 */
-func Snbkdata(section *EeTokens, dsn string, Snbk *[]*SNBK) {
-	buildSunbrk(parseSunbrk(section), Snbk)
+func Snbkdata(section *EeTokens, dsn string, Snbk *[]*SNBK, ferr *os.File) {
+	buildSunbrk(parseSunbrk(section), Snbk, ferr)
 }
 
 // parseSunbrk は SUNBRK セクションのトークン列を解釈して DTO を返す。
@@ -999,7 +1000,7 @@ func parseSunbrkWindow(v string) (height, width *float64) {
 //   - 日除けタイプ名 → SNBK.Type(数値)の変換と、`type=` 省略時の引き継ぎ
 //   - 与えられた寸法の組み合わせ(C版の `code` 配列)とタイプの整合検査
 //   - 袖壁 (S / SL) の左右・左のみ・右のみの判別
-func buildSunbrk(in *SunbrkInput, Snbk *[]*SNBK) {
+func buildSunbrk(in *SunbrkInput, Snbk *[]*SNBK, ferr *os.File) {
 	// 入力チェック用パターン文字列
 	typstr := []string{
 		"HWDTLR.", // 庇
@@ -1056,7 +1057,7 @@ func buildSunbrk(in *SunbrkInput, Snbk *[]*SNBK) {
 				Type = 9 // 格子ルーバー
 			default:
 				E := fmt.Sprintf("`%s` is invalid", sd.Type)
-				Eprint("<Snbkdata>", E)
+				Eprint(ferr, "<Snbkdata>", E)
 			}
 		}
 
@@ -1099,7 +1100,7 @@ func buildSunbrk(in *SunbrkInput, Snbk *[]*SNBK) {
 			// 庇 or ルーバー
 			if string(code[:]) != typstr[Type-1] {
 				E := fmt.Sprintf("%s %s  type=%d %s\n", Er, sd.Name, Type, string(code[:]))
-				Eprint("<Snbkdata>", E)
+				Eprint(ferr, "<Snbkdata>", E)
 			}
 		case 2, 6:
 			// 袖壁
@@ -1113,7 +1114,7 @@ func buildSunbrk(in *SunbrkInput, Snbk *[]*SNBK) {
 					// `for (j=1; j<3; j++) { ... if (j == 3) ... }` をそのまま写している。
 					if j == 3 {
 						E := fmt.Sprintf("%s %s  type=%d %s\n", Er, sd.Name, Type, string(code[:]))
-						Eprint("<Snbkdata>", E)
+						Eprint(ferr, "<Snbkdata>", E)
 					}
 				}
 			}

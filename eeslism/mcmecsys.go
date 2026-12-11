@@ -23,7 +23,7 @@ func (Eqsys *EQSYS) Mecsinit(Simc *SIMCONTL, Compnt []*COMPNT, Exsf []*EXSF, Wd 
 	Refaint(Eqsys.Refa, Wd, Compnt)
 
 	// 太陽熱集熱器
-	Collint(Eqsys.Coll, Exsf, Wd)
+	Collint(Eqsys.Coll, Exsf, Wd, Simc.Ferr)
 
 	// 配管・ダクト
 	Pipeint(Eqsys.Pipe, Simc, Compnt, Wd)
@@ -32,7 +32,7 @@ func (Eqsys *EQSYS) Mecsinit(Simc *SIMCONTL, Compnt []*COMPNT, Exsf []*EXSF, Wd 
 	Stankint(Eqsys.Stank, Simc, Compnt, Wd)
 
 	// 定流量ポンプ、変流量ポンプおよび太陽電池駆動ポンプ
-	Pumpint(Eqsys.Pump, Exsf)
+	Pumpint(Eqsys.Pump, Exsf, Simc.Ferr)
 
 	// 電気蓄熱暖房器
 	Stheatint(Eqsys.Stheat, Simc, Compnt, Wd, Rmvls.PCM)
@@ -44,16 +44,16 @@ func (Eqsys *EQSYS) Mecsinit(Simc *SIMCONTL, Compnt []*COMPNT, Exsf []*EXSF, Wd 
 	VWVint(Eqsys.Vav, Compnt)
 
 	// 全熱交換器
-	Thexint(Eqsys.Thex)
+	Thexint(Eqsys.Thex, Simc.Ferr)
 
 	// 太陽電池
-	PVint(Eqsys.PVcmp, Exsf, Wd)
+	PVint(Eqsys.PVcmp, Exsf, Wd, Simc.Ferr)
 
 	// デシカント槽
 	Desiint(Eqsys.Desi, Simc, Compnt, Wd)
 
 	// 気化冷却器
-	Evacint(Eqsys.Evac)
+	Evacint(Eqsys.Evac, Simc.Ferr)
 }
 
 // システム使用機器特性式係数の計算
@@ -63,28 +63,28 @@ func (Eqsys *EQSYS) Mecscf(Simc *SIMCONTL) {
 
 	// 冷温水コイル
 	Hccdwint(Eqsys.Hcc)
-	Hcccfv(Eqsys.Hcc)
+	Hcccfv(Eqsys.Hcc, Simc.Ferr)
 
 	// ボイラー
-	Boicfv(Eqsys.Boi)
+	Boicfv(Eqsys.Boi, Simc.Ferr)
 
 	// 太陽熱集熱器
-	Collcfv(Eqsys.Coll)
+	Collcfv(Eqsys.Coll, Simc.Ferr)
 
 	// ヒートポンプ
-	Refacfv(Eqsys.Refa)
+	Refacfv(Eqsys.Refa, Simc.Ferr)
 
 	// 配管
-	Pipecfv(Eqsys.Pipe)
+	Pipecfv(Eqsys.Pipe, Simc.Ferr)
 
 	// 熱交換器
-	Hexcfv(Eqsys.Hex)
+	Hexcfv(Eqsys.Hex, Simc.Ferr)
 
 	// 定流量ポンプ、変流量ポンプおよび太陽電池駆動ポンプ
-	Pumpcfv(Eqsys.Pump)
+	Pumpcfv(Eqsys.Pump, Simc.Ferr)
 
 	// VAVユニット
-	VAVcfv(Eqsys.Vav)
+	VAVcfv(Eqsys.Vav, Simc.Ferr)
 
 	// 蓄熱槽
 	Stheatcfv(Simc, Eqsys.Stheat)
@@ -96,7 +96,7 @@ func (Eqsys *EQSYS) Mecscf(Simc *SIMCONTL) {
 	Desicfv(Simc, Eqsys.Desi)
 
 	// 気化冷却器
-	Evaccfv(Eqsys.Evac)
+	Evaccfv(Eqsys.Evac, Simc.Ferr)
 }
 
 // システム使用機器の供給熱量、エネルギーの計算
@@ -132,7 +132,7 @@ func (Eqsys *EQSYS) Mecsene(Simc *SIMCONTL) {
 	Thexene(Eqsys.Thex)
 
 	// カロリーメータ
-	Qmeasene(Eqsys.Qmeas)
+	Qmeasene(Eqsys.Qmeas, Simc.Ferr)
 
 	// 太陽電池
 	PVene(Eqsys.PVcmp)

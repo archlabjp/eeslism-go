@@ -1,6 +1,7 @@
 package eeslism
 
 import (
+	"os"
 	"bytes"
 	"math"
 	"strings"
@@ -273,15 +274,15 @@ func TestPipecfv(t *testing.T) {
 		pipe.Cmp.Elouts[0].G = 0.5 // 0.5 kg/s
 
 		pipes := []*PIPE{pipe}
-		Pipecfv(pipes)
+		Pipecfv(pipes, os.Stderr)
 
 		// Ko should be set from Cat
 		if pipe.Ko != 5.0 {
 			t.Errorf("Ko = %f, want 5.0", pipe.Ko)
 		}
 
-		// cG = Spcheat(WATER_FLD) * G = 4186 * 0.5 = 2093
-		cG := Spcheat(WATER_FLD) * 0.5
+		// cG = spcheatWarn(os.Stderr, WATER_FLD) * G = 4186 * 0.5 = 2093
+		cG := spcheatWarn(os.Stderr, WATER_FLD) * 0.5
 		expectedEp := 1.0 - math.Exp(-(pipe.Ko*pipe.L)/cG)
 		if math.Abs(pipe.Ep-expectedEp) > 1e-6 {
 			t.Errorf("Ep = %f, want %f", pipe.Ep, expectedEp)
@@ -325,10 +326,10 @@ func TestPipecfv(t *testing.T) {
 		pipe.Cmp.Elouts[0].G = 1.0
 
 		pipes := []*PIPE{pipe}
-		Pipecfv(pipes)
+		Pipecfv(pipes, os.Stderr)
 
 		// Environment temperature should come from Room.Tot
-		cG := Spcheat(WATER_FLD) * 1.0
+		cG := spcheatWarn(os.Stderr, WATER_FLD) * 1.0
 		expectedEp := 1.0 - math.Exp(-(pipe.Ko*pipe.L)/cG)
 		expectedD1 := cG * expectedEp
 		expectedDo := expectedD1 * 22.0 // Room temperature
@@ -347,7 +348,7 @@ func TestPipecfv(t *testing.T) {
 		pipe.Cat.Ko = 3.0
 
 		pipes := []*PIPE{pipe}
-		Pipecfv(pipes)
+		Pipecfv(pipes, os.Stderr)
 
 		// Check that second output (humidity) is set for DUCT_PDT
 		elout2 := pipe.Cmp.Elouts[1]
@@ -372,7 +373,7 @@ func TestPipecfv(t *testing.T) {
 		initialKo := pipe.Ko
 
 		pipes := []*PIPE{pipe}
-		Pipecfv(pipes)
+		Pipecfv(pipes, os.Stderr)
 
 		// When Control is OFF_SW, no calculations should be performed
 		// Ko should remain at initial value (not set from Cat)
@@ -384,7 +385,7 @@ func TestPipecfv(t *testing.T) {
 	t.Run("EmptyList", func(t *testing.T) {
 		var pipes []*PIPE
 		// Should not panic with empty list
-		Pipecfv(pipes)
+		Pipecfv(pipes, os.Stderr)
 	})
 }
 

@@ -51,18 +51,18 @@ func (Simc *SIMCONTL) eeflopen(Flout []*FLOUT, efl_path string) {
 		var err error
 		Simc.Fwdata, err = os.Open(fullpath)
 		if err != nil {
-			Eprint("<eeflopen>", fullpath)
+			Eprint(Simc.Ferr, "<eeflopen>", fullpath)
 			os.Exit(EXIT_WFILE)
 		}
 		Simc.Fwdata2, err = os.Open(fullpath)
 		if err != nil {
-			Eprint("<eeflopen>", fullpath)
+			Eprint(Simc.Ferr, "<eeflopen>", fullpath)
 			os.Exit(EXIT_WFILE)
 		}
 
 		Simc.Ftsupw, err = ioutil.ReadFile(filepath.Join(efl_path, "supw.efl"))
 		if err != nil {
-			Eprint("<eeflopen>", "supw.efl")
+			Eprint(Simc.Ferr, "<eeflopen>", "supw.efl")
 			os.Exit(EXIT_SUPW)
 		}
 	}
@@ -131,15 +131,12 @@ func (Simc *SIMCONTL) eeflcloseInput() {
 // 計算中に変化する状態ではないので、Runtime ではなく SIMCONTL 直下に置いている。
 //
 // closeLogFile は Gdata が開いたログファイル(Simc.Ferr)を閉じて os.Stderr に戻す。
-// nil(`*log` 無し)や os.Stderr のときは何もしない。Eprint の書き出し先
-// (eprintFerr)がこのファイルを指していれば同じく os.Stderr に戻す。
-// 並行実行中の別の Entry が設定した書き出し先は書き換えない。
+// nil(`*log` 無し)や os.Stderr のときは何もしない。
 func (Simc *SIMCONTL) closeLogFile() {
 	f := Simc.Ferr
 	if f != nil && f != os.Stderr {
 		f.Close()
 		Simc.Ferr = os.Stderr
-		eprintFerr.CompareAndSwap(f, os.Stderr)
 	}
 }
 
@@ -177,7 +174,7 @@ func Eeflclose(Simc *SIMCONTL, Flout []*FLOUT) {
 	for _, fl = range Flout {
 		fo, err := os.Create(fl.Fname)
 		if err != nil {
-			Eprint("<eeflopen>", fl.Fname)
+			Eprint(Simc.Ferr, "<eeflopen>", fl.Fname)
 			os.Exit(EXIT_WFILE)
 		}
 		defer fo.Close()

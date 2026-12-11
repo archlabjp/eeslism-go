@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"os"
 	"strconv"
 	"strings"
 )
@@ -168,7 +169,7 @@ func buildBoiCat(d *BoiCatDef) *BOICA {
 
 func (eqcat *EQCAT) Boicaint(Simc *SIMCONTL, Compnt []*COMPNT, Wd *WDAT, Exsf *EXSFS, Schdl *SCHDL) {
 	for _, Boica := range eqcat.Boica {
-		if idx, err := idsch(Boica.Qostr, Schdl.Sch, ""); err == nil {
+		if idx, err := idsch(Boica.Qostr, Schdl.Sch, "", Simc.Ferr); err == nil {
 			Boica.Qo = &Schdl.Val[idx]
 		} else {
 			Boica.Qo = envptr(Boica.Qostr, Simc, nil, nil, nil)
@@ -213,7 +214,7 @@ Boicfv (Boiler Characteristic Function Value Calculation)
 この関数は、ボイラーの運転特性を詳細にモデル化し、
 建物の熱負荷変動に対する熱源設備の応答をシミュレーションするために不可欠な役割を果たします。
 */
-func Boicfv(Boi []*BOI) {
+func Boicfv(Boi []*BOI, ferr *os.File) {
 	var cG, Qocat, Temp float64
 
 	for _, boi := range Boi {
@@ -242,7 +243,7 @@ func Boicfv(Boi []*BOI) {
 
 			boi.D1 = 0.0
 
-			cG = Spcheat(Eo1.Fluid) * Eo1.G
+			cG = spcheatWarn(ferr, Eo1.Fluid) * Eo1.G
 			boi.cG = cG
 			Eo1.Coeffo = cG
 
@@ -308,7 +309,7 @@ Boiene (Boiler Energy Calculation)
 建物の熱負荷変動に対する熱源設備の応答、
 およびエネルギー消費量を正確にシミュレーションするために不可欠な役割を果たします。
 */
-func Boiene(Boi []*BOI, BOIreset *int) {
+func Boiene(Boi []*BOI, BOIreset *int, ferr *os.File) {
 	for i, boi := range Boi {
 		boi.Tin = boi.Cmp.Elins[0].Sysvin
 		Qmin := boi.Cat.Qmin
@@ -366,7 +367,7 @@ func Boiene(Boi []*BOI, BOIreset *int) {
 			}
 
 			if reset == 1 {
-				Boicfv(Boi[i : i+1])
+				Boicfv(Boi[i:i+1], ferr)
 				(*BOIreset)++
 			}
 

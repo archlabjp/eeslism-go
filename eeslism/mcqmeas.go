@@ -22,6 +22,7 @@ package eeslism
 import (
 	"fmt"
 	"io"
+	"os"
 )
 
 // 出入り口温湿度の割り当て
@@ -104,14 +105,14 @@ func Qmeaselm(Qmeas []*QMEAS) {
 	}
 }
 
-func Qmeasene(Qmeas []*QMEAS) {
+func Qmeasene(Qmeas []*QMEAS, ferr *os.File) {
 	for _, qmeas := range Qmeas {
 		PG := qmeas.PlistG
 		Ph := qmeas.PlistTh
 		Pc := qmeas.PlistTc
 
 		if PG.Control != OFF_SW && Ph.Control != OFF_SW && Pc.Control != OFF_SW {
-			qmeas.Qs = Spcheat(PG.Mpath.Fluid) * *qmeas.G * (*qmeas.Th - *qmeas.Tc)
+			qmeas.Qs = spcheatWarn(ferr, PG.Mpath.Fluid) * *qmeas.G * (*qmeas.Th - *qmeas.Tc)
 
 			if qmeas.Plistxc != nil {
 				qmeas.Ql = Ro * *qmeas.G * (*qmeas.Xh - *qmeas.Xc)

@@ -87,10 +87,8 @@ func TestEntry_TwiceProducesIdenticalOutput(t *testing.T) {
 // `*log` を付けてログファイルを開かせ、日別詳細出力(Dayprn)のデバッグ出力を
 // 書かせることで、ログの出力先が実行間で混ざらないことも確かめる。
 //
-// ただし Eprint / Errprint のログへの書き出し先(eprintFerr)はプロセスで 1 つの
-// ままなので(eprintFerr のコメント参照)、並行実行ではそれらのメッセージが
-// 別の実行のログに入りうる。この既知の制限のため、ログの比較では
-// Eprint / Errprint 形式(ERRFMTA)の行を除いて比較する(.es は全量比較)。
+// Eprint / Errprint のエラーメッセージも SIMCONTL.Ferr に書くので、それらを含めて
+// ログを全量比較する(このケースのログには ERRFMTA 形式の行が多数含まれる)。
 //
 // 作業ディレクトリはプロセスで共有されるため os.Chdir は使わず、
 // 入力ファイルを実行ごとの一時ディレクトリに置いて絶対パスで渡す
@@ -140,7 +138,9 @@ func TestEntry_ConcurrentRunsProduceIdenticalOutput(t *testing.T) {
 	if want[logName] == "" {
 		t.Fatal("single run: log file is empty (*log が効いていない)")
 	}
-	want[logName] = dropEprintLines(want[logName])
+	if !eprintLineRe.MatchString(want[logName]) {
+		t.Fatal("single run: log file has no Eprint / Errprint message (Eprint の出力先の検証にならない)")
+	}
 
 	// 並行実行
 	inputs := make([]string, runs)
@@ -171,20 +171,12 @@ func TestEntry_ConcurrentRunsProduceIdenticalOutput(t *testing.T) {
 			continue
 		}
 		got := snapshotOutputFilesIn(t, filepath.Dir(inputs[i]))
-		got[logName] = dropEprintLines(got[logName])
 		assertSnapshotsEqual(t, want, got)
 	}
 }
 
-// eprintLineRe は Eprint / Errprint が書き出す ERRFMTA ("xxx %s xxx %s\n") 形式の
-// メッセージ。別の実行のメッセージは書き込みの途中(行の途中)に割り込みうるので
-// 行頭に限定しない。
-var eprintLineRe = regexp.MustCompile(`xxx [^\n]*? xxx [^\n]*\n`)
-
-// dropEprintLines はログから Eprint / Errprint 形式のメッセージを取り除く
-func dropEprintLines(log string) string {
-	return eprintLineRe.ReplaceAllString(log, "")
-}
+// eprintLineRe は Eprint / Errprint が書き出す ERRFMTA ("xxx %s xxx %s\n") 形式の行
+var eprintLineRe = regexp.MustCompile(`(?m)^xxx .* xxx .*$`)
 
 // TestEntry_DoesNotLeakFileDescriptors は Entry() を繰り返し呼んでも
 // ファイルディスクリプタが積み上がらないことを検証する。

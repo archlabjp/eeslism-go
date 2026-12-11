@@ -1,6 +1,7 @@
 package eeslism
 
 import (
+	"os"
 	"testing"
 )
 
@@ -29,7 +30,7 @@ func TestWalli(t *testing.T) {
 	var pcm []*PCM
 
 	// Execute
-	Walli(len(materials), materials, wall, pcm)
+	Walli(len(materials), materials, wall, pcm, os.Stderr)
 
 	// Verify basic calculations
 	if wall.Rwall <= 0.0 {
@@ -87,7 +88,7 @@ func TestWalli_WithPCM(t *testing.T) {
 	}
 
 	// Execute
-	Walli(len(materials), materials, wall, pcm)
+	Walli(len(materials), materials, wall, pcm, os.Stderr)
 
 	// Verify PCM flag is set
 	if !wall.PCMflg {

@@ -63,17 +63,6 @@ type gdatOutputs struct {
 	DaytmDay   int
 }
 
-// withCleanFerr は buildGdat が Eprint の書き出し先(eprintFerr)を
-// この実行のログに書き換えるので、テストの前後で元に戻す。
-// ログファイル自体(SIMCONTL.Ferr)は runBuildGdatSimc が閉じる。
-func withCleanFerr(t *testing.T) {
-	t.Helper()
-	old := eprintFerr.Load()
-	t.Cleanup(func() {
-		eprintFerr.Store(old)
-	})
-}
-
 // runBuildGdat は DTO から buildGdat を呼び、書き込まれた値を集めて返す。
 // 入力ファイル名は t.TempDir() の下に置く(buildGdat が
 // `<出力名>.log` を必ず作るため、リポジトリを汚さないようにする)。
@@ -87,7 +76,6 @@ func runBuildGdat(t *testing.T, in *RunOptions) *gdatOutputs {
 // 確認できるよう SIMCONTL も返す。
 func runBuildGdatSimc(t *testing.T, in *RunOptions) (*gdatOutputs, *SIMCONTL) {
 	t.Helper()
-	withCleanFerr(t)
 
 	file := filepath.Join(t.TempDir(), "case.txt")
 	return runBuildGdatWithFileSimc(t, in, file)
@@ -176,7 +164,7 @@ func gdatSampleOptions(outPath string) *RunOptions {
 
 func TestParseGdat(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "result")
-	got := parseGdat(gdatSection(t, gdatSampleText(out)))
+	got := parseGdat(gdatSection(t, gdatSampleText(out)), os.Stderr)
 
 	if diff := cmp.Diff(gdatSampleOptions(out), got); diff != "" {
 		t.Errorf("parseGdat mismatch (-want +got):\n%s", diff)
@@ -190,7 +178,7 @@ func TestParseGdat_LeavesDefaultsToBuild(t *testing.T) {
 	RUN	1/1-1/7 ;
 	PRINT ;
 *
-`))
+`), os.Stderr)
 
 	if in.Run == nil {
 		t.Fatal("RUN 行があるのに Run が nil")
@@ -218,7 +206,7 @@ func TestParseGdat_NoRunBlockLeavesRunNil(t *testing.T) {
 	in := parseGdat(gdatSection(t, `GDAT
 	FILE w=x.has ;
 *
-`))
+`), os.Stderr)
 	if in.Run != nil {
 		t.Fatalf("RUN 行が無いのに Run=%+v", in.Run)
 	}
@@ -236,7 +224,7 @@ func TestParseGdat_SecondRunLineResetsTinitOnly(t *testing.T) {
 	RUN	1/1-1/7 Tinit=28.0 dTime=1800 ;
 	RUN	2/1-2/7 ;
 *
-`))
+`), os.Stderr)
 
 	if in.Run.InitialTemp != nil {
 		t.Errorf("2つ目の RUN 行に Tinit が無いので nil のはずが %v", *in.Run.InitialTemp)
@@ -371,7 +359,7 @@ func TestParseGdat_KeysMatchCVersion(t *testing.T) {
 
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			in := parseGdat(gdatSection(t, "GDAT\n\t"+c.text+"\n*\n"))
+			in := parseGdat(gdatSection(t, "GDAT\n\t"+c.text+"\n*\n"), os.Stderr)
 			c.check(t, in)
 		})
 	}
@@ -382,7 +370,7 @@ func TestParseGdat_KeysMatchCVersion(t *testing.T) {
 // 書式仕様上 RUN ブロックで `T` から始まるキーは Tinit だけなので、
 // 実在するキーについては C版と同じ分岐になる。
 func TestParseGdat_TinitPrefixMatchesCVersion(t *testing.T) {
-	in := parseGdat(gdatSection(t, "GDAT\n\tRUN Tinit=30 ;\n*\n"))
+	in := parseGdat(gdatSection(t, "GDAT\n\tRUN Tinit=30 ;\n*\n"), os.Stderr)
 	if in.Run.InitialTemp == nil || *in.Run.InitialTemp != 30 {
 		t.Fatalf("InitialTemp=%v, want 30", in.Run.InitialTemp)
 	}
@@ -392,7 +380,7 @@ func TestParseGdat_TinitPrefixMatchesCVersion(t *testing.T) {
 // (旧 Go 版は関数先頭で宣言した使い回しの変数を出しており、
 // FILE/PRINT の中でシャドウされるため無関係の値が出ていた。)
 func TestParseGdat_UnknownSectionKeyIsIgnored(t *testing.T) {
-	in := parseGdat(gdatSection(t, "GDAT\n\tXXXX abc ;\n\tRUN 1/1-1/2 ;\n*\n"))
+	in := parseGdat(gdatSection(t, "GDAT\n\tXXXX abc ;\n\tRUN 1/1-1/2 ;\n*\n"), os.Stderr)
 	if in.Run == nil || in.Run.Start == nil {
 		t.Fatalf("未知キーの後も RUN が読めるべき: %+v", in)
 	}
@@ -463,9 +451,6 @@ func TestBuildGdat_FromHandWrittenDTO(t *testing.T) {
 	if simc.Ferr == nil {
 		t.Error("*log 指定なのに Ferr が nil")
 	}
-	if eprintFerr.Load() != simc.Ferr {
-		t.Error("Eprint の書き出し先がログファイルに揃っていない")
-	}
 	if _, err := os.Stat(out + ".log"); err != nil {
 		t.Errorf("ログファイルが作られていない: %v", err)
 	}
@@ -494,16 +479,12 @@ func TestBuildGdat_Defaults(t *testing.T) {
 	if simc.Ferr != nil {
 		t.Error("*log 無しなのに Ferr が残っている")
 	}
-	if eprintFerr.Load() != nil {
-		t.Error("*log 無しなのに Eprint の書き出し先が残っている")
-	}
 }
 
 // 出力ファイル名は入力ファイル名から拡張子を落としたもの。
 func TestBuildGdat_OfnameDefaultsToInputFileWithoutExtension(t *testing.T) {
 	dir := t.TempDir()
 	file := filepath.Join(dir, "case.txt")
-	withCleanFerr(t)
 	o := runBuildGdatWithFile(t, &RunOptions{}, file)
 
 	want := filepath.Join(dir, "case")
@@ -521,7 +502,6 @@ func TestBuildGdat_OfnameDefaultsToInputFileWithoutExtension(t *testing.T) {
 func TestBuildGdat_OutWithoutDelimiterKeepsLegacyBehaviour(t *testing.T) {
 	dir := t.TempDir()
 	file := filepath.Join(dir, "case.txt")
-	withCleanFerr(t)
 	o := runBuildGdatWithFile(t, &RunOptions{
 		Files: RunFileOptions{Output: "result"},
 	}, file)
@@ -624,7 +604,7 @@ func TestGdat_TextAndProgrammaticPathsAgree(t *testing.T) {
 	dir := t.TempDir()
 	out := filepath.Join(dir, "result")
 
-	fromText := parseGdat(gdatSection(t, gdatSampleText(out)))
+	fromText := parseGdat(gdatSection(t, gdatSampleText(out)), os.Stderr)
 	byHand := gdatSampleOptions(out)
 
 	if diff := cmp.Diff(byHand, fromText); diff != "" {

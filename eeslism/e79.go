@@ -56,64 +56,7 @@ func Entry(InFile string, efl_path string) error {
 	// 回帰テスト: TestEntry_TwiceProducesIdenticalOutput
 	ResetGlobalState()
 
-	var s string
-
-	var Simc *SIMCONTL
-	var Loc *LOCAT
-	var Wdd, Wdm WDAT
-	var dminute int
-	var i int
-
-	/* ============================ */
-
-	var Syseq SYSEQ
-	var key int
-	var Soldy []float64  // 日集計データ
-	var Solmon []float64 // 月集計データ
-
-	var uop []*bekt  // uop: opから見たopの位置
-	var ulp []*bekt  // ulp: opから見たlpの位置
-	var ullp []*bekt // ullp: lpから見たlpの位置
-	var ulmp []*bekt // ulmp: lpから見たmpの位置
-
-	/*---------------higuchi add-------------------start*/
-
-	var co float64 = 0.0   // 壁面への太陽光線の入射角
-
-	var wap []float64
-	var wip [][]float64
-
-	//var uop, ulp, ullp, ulmp *bekt
-
-	var gp [][]XYZ
-
-	var fp1 *os.File // _shadow.gchi : MPの影面積の出力
-	var fp2 *os.File // _I.gchi : MPの日射量の出力
-	var fp3 *os.File // _lwr.gchi : MPの長波長放射量の出力
-	var fp4 *os.File // _ffactor.gchi : MPの形態係数の出力
-
-	var op []*P_MENN     // OP面(受光面)
-	var lp []*P_MENN     // LP面(被受光面)
-	var mp []*P_MENN     // MP面(OP+OPW)
-
-	var Datintvl int = 10 /*--110413 higuchi add 影計算の間隔（日）--*/
-	var dcnt int          /*--110413 higuchi add カウンター--*/
-	//var Sdstr []SHADSTR
-
-	//var st *C.char
-	//	var Ipath string
-
-	op = nil
-	lp = nil
-	mp = nil
-
-	// ここまで修正　satoh 2008/11/8
-
-	/*---------------higuchi add--------------------end*/
-
-	Soldy = nil
-
-	Simc = NewSIMCONTL()
+	Simc := NewSIMCONTL()
 
 	// 入力ファイル(気象データ・VCFILE)のディスクリプタを、正常終了・エラー返却・
 	// panic のいずれの経路でも確実に閉じる。Eeflclose() は成功経路の最後でしか
@@ -123,7 +66,65 @@ func Entry(InFile string, efl_path string) error {
 	// 正常終了時は Eeflclose が閉じて os.Stderr に戻しているので何もしない。
 	defer Simc.closeLogFile()
 
-	Loc = NewLOCAT()
+	// 入力読み込み・モデル構築
+	M, Flout, s := eeReadInput(Simc, InFile, efl_path)
+
+	// 外部障害物による日影・形態係数計算の準備(higuchi 追加分)
+	sh, err := newShadowCalc(Simc, M, s)
+	if err != nil {
+		return err
+	}
+
+	r := &simRun{
+		Simc:  Simc,
+		M:     M,
+		Flout: Flout,
+		sh:    sh,
+
+		// 最大収束回数のセット
+		LOOP_MAX:      Simc.MaxIterate,
+		VAV_Count_MAX: Simc.MaxIterate,
+
+		Datintvl: 10,
+	}
+
+	// 初期化(出力ファイルのオープン、壁体温度・機器の初期設定)
+	r.initModel(efl_path)
+
+	// 日・時刻ループ
+	r.dayLoop()
+
+	// 月－時刻別集計値の出力
+	Eeprintmt(Simc, Flout, M.Eqsys, M.Rmvls.Rdpnl)
+
+	if Simc.Debug {
+		fmt.Printf("メモリ領域の解放\n")
+	}
+
+	Eeflclose(Simc, Flout)
+
+	/*------------------higuchi add---------------------start*/
+	if len(M.BDP) != 0 {
+
+		defer sh.fp1.Close()
+		defer sh.fp2.Close()
+		defer sh.fp3.Close()
+		defer sh.fp4.Close()
+	}
+
+	/*---------------------higuchi 1999.7.21-----------end*/
+
+	return nil
+}
+
+// eeReadInput は入力ファイルを前処理して読み込み、モデルを構築する。
+// C版 e79.c の main() のうち、入力ファイル名の解釈から Eeinput の呼び出し、
+// 動的カーテンの展開までに相当する(Go 独自の補助関数で、C版に対応する関数は無い)。
+// s は前処理前の入力ファイル名(日影計算の出力ファイル名の元になる)。
+func eeReadInput(Simc *SIMCONTL, InFile string, efl_path string) (M *Model, Flout []*FLOUT, s string) {
+	var key int
+
+	Loc := NewLOCAT()
 
 	/* ------------------------------------------------------ */
 
@@ -151,215 +152,276 @@ func Entry(InFile string, efl_path string) error {
 	Simc.Loc = Loc
 
 	// 建築・設備システムデータ入力
-	M, Flout := Eeinput(EWKFile, efl_path, bdata, week, schtba, schnma, Simc, key)
-	Exsf := &M.Exsf
-	Rmvls := M.Rmvls
-	Schdl := M.Schdl
-	Eqcat := M.Eqcat
-	Eqsys := M.Eqsys
-	Compnt := M.Compnt
-	Elout := M.Elout
-	Elin := M.Elin
-	Mpath := M.Mpath
-	Pelm := M.Pelm
-	Contl := M.Contl
-	Wd := &M.Wd
-	BDP, obs, tree, poly, shadtb := M.BDP, M.Obs, M.Tree, M.Poly, M.Shadtb
-	monten, gpn, DE := M.Monten, M.Gpn, M.DE
-	Daytm := &Simc.Daytm
-
-	// 最大収束回数のセット
-	LOOP_MAX := Simc.MaxIterate
-	VAV_Count_MAX := Simc.MaxIterate
+	M, Flout = Eeinput(EWKFile, efl_path, bdata, week, schtba, schnma, Simc, key)
 
 	// 動的カーテンの展開
-	for i := range Rmvls.Sd {
-		Sd := Rmvls.Sd[i]
+	for i := range M.Rmvls.Sd {
+		Sd := M.Rmvls.Sd[i]
 		if Sd.DynamicCode != "" {
-			ctifdecode(Sd.DynamicCode, Sd.Ctlif, Simc, Compnt, Mpath, Wd, Exsf, Schdl)
+			ctifdecode(Sd.DynamicCode, Sd.Ctlif, Simc, M.Compnt, M.Mpath, &M.Wd, &M.Exsf, M.Schdl)
 		}
 	}
 
-	if len(BDP) != 0 {
+	return M, Flout, s
+}
 
-		RET := STRCUT(s, ".")
-		RET1 := RET
-		RET3 := RET
-		RET14 := RET
-		RET15 := RET
+// shadowCalc は外部障害物による日影・形態係数計算(higuchi 追加分)の作業領域。
+// C版 e79.c の main() のローカル変数群を束ねたもの(Go 独自の型)。
+// 外部障害物(COORDNT)が無い入力では全フィールドがゼロ値のまま使われない。
+type shadowCalc struct {
+	op []*P_MENN // OP面(受光面)
+	lp []*P_MENN // LP面(被受光面)
+	mp []*P_MENN // MP面(OP+OPW)
 
-		RET += "_shadow.gchi"
-		RET1 += "_I.gchi"
-		RET3 += "_ffactor.gchi"
-		RET14 += "_lwr.gchi"
+	uop  []*bekt // uop: opから見たopの位置
+	ulp  []*bekt // ulp: opから見たlpの位置
+	ullp []*bekt // ullp: lpから見たlpの位置
+	ulmp []*bekt // ulmp: lpから見たmpの位置
 
-		var err error
-		if fp1, err = os.Create(RET); err != nil {
-			return fmt.Errorf("File not open _shadow.gchi")
-		}
+	wap []float64
+	wip [][]float64
+	gp  [][]XYZ // 地面の座標(X,Y,Z)
+	co  float64 // 壁面への太陽光線の入射角
 
-		if fp2, err = os.Create(RET1); err != nil {
-			return fmt.Errorf("File not open _I.gchi")
-		}
+	fp1 *os.File // _shadow.gchi : MPの影面積の出力
+	fp2 *os.File // _I.gchi : MPの日射量の出力
+	fp3 *os.File // _lwr.gchi : MPの長波長放射量の出力
+	fp4 *os.File // _ffactor.gchi : MPの形態係数の出力
+}
 
-		if fp3, err = os.Create(RET14); err != nil {
-			return fmt.Errorf("File not open _lwr.gchi")
-		}
+// newShadowCalc は外部障害物がある場合に、座標変換・形態係数(天空)・裏表判定ベクトルを
+// 計算し、日影計算の出力ファイルを開く。C版 e79.c の main() の `if (bdpn != 0)` ブロック
+// に相当する(Go 独自の補助関数)。
+func newShadowCalc(Simc *SIMCONTL, M *Model, s string) (*shadowCalc, error) {
+	sh := new(shadowCalc)
+	if len(M.BDP) == 0 {
+		return sh, nil
+	}
 
-		if fp4, err = os.Create(RET3); err != nil {
-			return fmt.Errorf("File not open _ffactor.gchi")
-		}
+	Rmvls := M.Rmvls
+	Exsf := &M.Exsf
 
-		// 座標の変換
-		// 多面体、樹木、障害物、BDPの座標変換し、LP, OPに集約する
-		lp = LP_COORDNT(poly, tree, obs, BDP)
-		op = OP_COORDNT(BDP, poly)
+	var op, lp, mp []*P_MENN
+	var uop, ulp, ullp, ulmp []*bekt
+	var wap []float64
+	var wip [][]float64
+	var gp [][]XYZ
+	var fp1, fp2, fp3, fp4 *os.File
 
-		// LPの構造体に日毎の日射遮蔽率を代入
-		for _, _lp := range lp {
-			for _, _shadtb := range shadtb {
-				if _lp.opname == _shadtb.lpname {
-					for k := 1; k < 366; k++ {
-						for l := 0; l < _shadtb.indatn; l++ {
-							if k >= _shadtb.ndays[l] && k <= _shadtb.ndaye[l] {
-								_lp.shad[k] = _shadtb.shad[l]
-								break
-							}
+	RET := STRCUT(s, ".")
+	RET1 := RET
+	RET3 := RET
+	RET14 := RET
+	RET15 := RET
+
+	RET += "_shadow.gchi"
+	RET1 += "_I.gchi"
+	RET3 += "_ffactor.gchi"
+	RET14 += "_lwr.gchi"
+
+	var err error
+	if fp1, err = os.Create(RET); err != nil {
+		return nil, fmt.Errorf("File not open _shadow.gchi")
+	}
+
+	if fp2, err = os.Create(RET1); err != nil {
+		return nil, fmt.Errorf("File not open _I.gchi")
+	}
+
+	if fp3, err = os.Create(RET14); err != nil {
+		return nil, fmt.Errorf("File not open _lwr.gchi")
+	}
+
+	if fp4, err = os.Create(RET3); err != nil {
+		return nil, fmt.Errorf("File not open _ffactor.gchi")
+	}
+
+	// 座標の変換
+	// 多面体、樹木、障害物、BDPの座標変換し、LP, OPに集約する
+	lp = LP_COORDNT(M.Poly, M.Tree, M.Obs, M.BDP)
+	op = OP_COORDNT(M.BDP, M.Poly)
+
+	// LPの構造体に日毎の日射遮蔽率を代入
+	for _, _lp := range lp {
+		for _, _shadtb := range M.Shadtb {
+			if _lp.opname == _shadtb.lpname {
+				for k := 1; k < 366; k++ {
+					for l := 0; l < _shadtb.indatn; l++ {
+						if k >= _shadtb.ndays[l] && k <= _shadtb.ndaye[l] {
+							_lp.shad[k] = _shadtb.shad[l]
+							break
 						}
 					}
 				}
 			}
 		}
-
-		//---窓壁のカウンター変数の初期化---
-		wap = make([]float64, len(op))
-		wip = make([][]float64, len(op))
-		for i := range op {
-			if op[i].wd != 0 {
-				wip[i] = make([]float64, op[i].wd)
-			}
-		}
-
-		//----OP,OPWの構造体をMPへ代入する----
-		// mp は OP面+OPW面(OP面 = 授照面、OPW面 = 受照窓面)
-		mp = DAINYUU_MP(op)
-
-		// MP面の外部障害物に対する形態係数(MP面+LP面の数だけ)の領域確保
-		for _, _mp := range mp {
-			_mp.faiwall = make([]float64, len(mp)+len(lp))
-		}
-
-		//---領域の確保   gp 地面の座標(X,Y,Z)---
-		gp = make([][]XYZ, len(mp))
-		for i := range mp {
-			gp[i] = make([]XYZ, gpn+1)
-		}
-
-		for i := range mp {
-			fmt.Fprintf(fp1, "%s\n", mp[i].opname)
-		}
-
-		//---ベクトルの向きを判別する変数の初期化---
-		//---opから見たopの位置---
-		uop = make([]*bekt, len(op))
-		for i := range op {
-			uop[i] = Newbekt(op)
-		}
-
-		//---opから見たlpの位置---
-		ulp = make([]*bekt, len(op))
-		for i := range op {
-			ulp[i] = Newbekt(lp)
-		}
-
-		//---lpから見たlpの位置---
-		ullp = make([]*bekt, len(lp))
-		for i := range lp {
-			ullp[i] = Newbekt(lp)
-		}
-
-		//---lpから見たmpの位置---
-		ulmp = make([]*bekt, len(lp))
-		for i := range lp {
-			ulmp[i] = Newbekt(mp)
-		}
-
-		//------CG確認用データ作成-------
-		HOUSING_PLACE(lp, mp, RET15)
-
-		//----前面地面代表点および壁面の中心点Gを求める--------
-		GRGPOINT(mp)
-		for _, _lp := range lp {
-			_lp.G = GDATA(_lp)
-		}
-
-		// 20170426 higuchi add 条件追加　形態係数を計算しないパターンを組み込んだ
-		if monten > 0 {
-			//---LPから見た天空に対する形態係数faia算出------
-			FFACTOR_LP(Simc, monten, lp, mp)
-		}
-
-		// 各MP面に方位、放射率を壁体情報から取得
-		for _, _mp := range mp {
-			for j := range Rmvls.Sd {
-				if Rmvls.Sd[j].Sname == _mp.opname {
-					_mp.exs = Rmvls.Sd[j].exs
-					_mp.Eo = Rmvls.Sd[j].Eo
-					break
-				}
-			}
-		}
-
-		// 前面地面の反射率を取得
-		for i := range mp {
-			mp[i].refg = Exsf.Exs[mp[i].exs].Rg
-			//fmt.Printf("mp[%d].refg=%f\n", i, mp[i].refg)
-		}
-
-		//---面の裏か表かの判断をするためのベクトル値の算出--
-		URA(op, uop, op)  //--opから見たopの位置--
-		URA(lp, ullp, lp) //--lpから見たlpの位置--
-		URA(mp, ulmp, lp) //--lpから見たmpの位置--
-		URA(lp, ulp, op)  //--opから見たlpの位置--
-
-		// if test {
-		// 	/*---op,lp座標の確認-------*/
-		// 	ZPRINT(lp, op, RET13)
-		// 	ZPRINT(mp, op, RET6)
-		// 	mp_printf(mp, RET7)
-		// 	lp_printf(lp, RET8)
-		// 	e_printf(lp, RET9)
-		// 	e_printf(mp, RET10)
-		// 	errbekt_printf(len(lp), ullp, RET11)
-		// 	errbekt_printf(len(mp), ulmp, RET12)
-		// }
-
-		fmt.Fprintf(fp2, "M\nD\nmt\nname\ngl_shadow\nIsky\nIg\nIb\nIdf\nIdre\n")
-		fmt.Fprintf(fp3, "M\nD\nmt\nname\nRsky\nreff\nreffg\nReff\n")
-
 	}
 
-	/*-----------------higuchi add-----------------------------end*/
+	//---窓壁のカウンター変数の初期化---
+	wap = make([]float64, len(op))
+	wip = make([][]float64, len(op))
+	for i := range op {
+		if op[i].wd != 0 {
+			wip[i] = make([]float64, op[i].wd)
+		}
+	}
+
+	//----OP,OPWの構造体をMPへ代入する----
+	// mp は OP面+OPW面(OP面 = 授照面、OPW面 = 受照窓面)
+	mp = DAINYUU_MP(op)
+
+	// MP面の外部障害物に対する形態係数(MP面+LP面の数だけ)の領域確保
+	for _, _mp := range mp {
+		_mp.faiwall = make([]float64, len(mp)+len(lp))
+	}
+
+	//---領域の確保   gp 地面の座標(X,Y,Z)---
+	gp = make([][]XYZ, len(mp))
+	for i := range mp {
+		gp[i] = make([]XYZ, M.Gpn+1)
+	}
+
+	for i := range mp {
+		fmt.Fprintf(fp1, "%s\n", mp[i].opname)
+	}
+
+	//---ベクトルの向きを判別する変数の初期化---
+	//---opから見たopの位置---
+	uop = make([]*bekt, len(op))
+	for i := range op {
+		uop[i] = Newbekt(op)
+	}
+
+	//---opから見たlpの位置---
+	ulp = make([]*bekt, len(op))
+	for i := range op {
+		ulp[i] = Newbekt(lp)
+	}
+
+	//---lpから見たlpの位置---
+	ullp = make([]*bekt, len(lp))
+	for i := range lp {
+		ullp[i] = Newbekt(lp)
+	}
+
+	//---lpから見たmpの位置---
+	ulmp = make([]*bekt, len(lp))
+	for i := range lp {
+		ulmp[i] = Newbekt(mp)
+	}
+
+	//------CG確認用データ作成-------
+	HOUSING_PLACE(lp, mp, RET15)
+
+	//----前面地面代表点および壁面の中心点Gを求める--------
+	GRGPOINT(mp)
+	for _, _lp := range lp {
+		_lp.G = GDATA(_lp)
+	}
+
+	// 20170426 higuchi add 条件追加　形態係数を計算しないパターンを組み込んだ
+	if M.Monten > 0 {
+		//---LPから見た天空に対する形態係数faia算出------
+		FFACTOR_LP(Simc, M.Monten, lp, mp)
+	}
+
+	// 各MP面に方位、放射率を壁体情報から取得
+	for _, _mp := range mp {
+		for j := range Rmvls.Sd {
+			if Rmvls.Sd[j].Sname == _mp.opname {
+				_mp.exs = Rmvls.Sd[j].exs
+				_mp.Eo = Rmvls.Sd[j].Eo
+				break
+			}
+		}
+	}
+
+	// 前面地面の反射率を取得
+	for i := range mp {
+		mp[i].refg = Exsf.Exs[mp[i].exs].Rg
+		//fmt.Printf("mp[%d].refg=%f\n", i, mp[i].refg)
+	}
+
+	//---面の裏か表かの判断をするためのベクトル値の算出--
+	URA(op, uop, op)  //--opから見たopの位置--
+	URA(lp, ullp, lp) //--lpから見たlpの位置--
+	URA(mp, ulmp, lp) //--lpから見たmpの位置--
+	URA(lp, ulp, op)  //--opから見たlpの位置--
+
+	// if test {
+	// 	/*---op,lp座標の確認-------*/
+	// 	ZPRINT(lp, op, RET13)
+	// 	ZPRINT(mp, op, RET6)
+	// 	mp_printf(mp, RET7)
+	// 	lp_printf(lp, RET8)
+	// 	e_printf(lp, RET9)
+	// 	e_printf(mp, RET10)
+	// 	errbekt_printf(len(lp), ullp, RET11)
+	// 	errbekt_printf(len(mp), ulmp, RET12)
+	// }
+
+	fmt.Fprintf(fp2, "M\nD\nmt\nname\ngl_shadow\nIsky\nIg\nIb\nIdf\nIdre\n")
+	fmt.Fprintf(fp3, "M\nD\nmt\nname\nRsky\nreff\nreffg\nReff\n")
+
+	sh.op, sh.lp, sh.mp = op, lp, mp
+	sh.uop, sh.ulp, sh.ullp, sh.ulmp = uop, ulp, ullp, ulmp
+	sh.wap, sh.wip, sh.gp = wap, wip, gp
+	sh.fp1, sh.fp2, sh.fp3, sh.fp4 = fp1, fp2, fp3, fp4
+	return sh, nil
+}
+
+// simRun は Entry の初期化と日・時刻ループが使う状態を束ねたもの。
+// C版 e79.c の main() のローカル変数に相当する(Go 独自の型)。
+type simRun struct {
+	Simc  *SIMCONTL
+	M     *Model
+	Flout []*FLOUT
+	sh    *shadowCalc
+
+	LOOP_MAX      int // 収束計算の最大回数
+	VAV_Count_MAX int // VAV 計算繰り返しの最大回数
+
+	Syseq    SYSEQ
+	Wdd, Wdm WDAT      // 気象データの日集計・月集計
+	Soldy    []float64 // 日集計データ
+	Solmon   []float64 // 月集計データ
+	dminute  int       // 計算時間間隔 [min]
+
+	Sdstr    []*SHADSTR // 110413 higuchi add 影面積のストア
+	Datintvl int        /*--110413 higuchi add 影計算の間隔（日）--*/
+	dcnt     int        /*--110413 higuchi add カウンター--*/
+}
+
+// initModel は時刻ループ前の初期化を行う。C版 e79.c の main() のうち、
+// Eeinput・日影準備の後から bdhpri までに相当する(Go 独自の補助関数)。
+func (r *simRun) initModel(efl_path string) {
+	Simc, M := r.Simc, r.M
+	Exsf := &M.Exsf
+	Rmvls := M.Rmvls
+	Schdl := M.Schdl
+	Eqcat := M.Eqcat
+	Eqsys := M.Eqsys
+	Wd := &M.Wd
 
 	if Simc.Debug {
 		fmt.Println("eeinput end")
 
-		for i, Pe := range Pelm {
+		for i, Pe := range M.Pelm {
 			fmt.Printf("[%3d] Pelm=%s\n", i, Pe.Cmp.Name)
 		}
 
-		for i, Eo := range Elout {
+		for i, Eo := range M.Elout {
 			fmt.Printf("[%3d] Eo_cmp=%s\n", i, Eo.Cmp.Name)
 		}
 
 		fmt.Printf("Npelm=%d Ncmalloc=%d Ncompnt=%d Nelout=%d Nelin=%d\n",
-			len(Pelm), len(Compnt), len(Compnt), len(Elout), len(Elin))
+			len(M.Pelm), len(M.Compnt), len(M.Compnt), len(M.Elout), len(M.Elin))
 	}
 
-	Soldy = make([]float64, len(Exsf.Exs))
-	Solmon = make([]float64, len(Exsf.Exs))
+	r.Soldy = make([]float64, len(Exsf.Exs))
+	r.Solmon = make([]float64, len(Exsf.Exs))
 
-	dminute = int(float64(Simc.DTm) / 60.0)
+	r.dminute = int(float64(Simc.DTm) / 60.0)
 	Simc.CffKWh = float64(Simc.DTm) / 3600.0 / 1000.0
 
 	for rm := range Rmvls.Room {
@@ -382,7 +444,7 @@ func Entry(InFile string, efl_path string) error {
 	// 重量壁体のデバッグ出力
 	Rmvls.dprballoc(Simc)
 
-	Simc.eeflopen(Flout, efl_path)
+	Simc.eeflopen(r.Flout, efl_path)
 
 	if Simc.Debug {
 		fmt.Println("<<main>> eeflopen ")
@@ -404,10 +466,10 @@ func Entry(InFile string, efl_path string) error {
 	}
 
 	// ボイラ機器仕様の初期化
-	Eqcat.Boicaint(Simc, Compnt, Wd, Exsf, Schdl)
+	Eqcat.Boicaint(Simc, M.Compnt, Wd, Exsf, Schdl)
 
 	// システム使用機器の初期設定
-	Eqsys.Mecsinit(Simc, Compnt, Exsf.Exs, Wd, Rmvls)
+	Eqsys.Mecsinit(Simc, M.Compnt, Exsf.Exs, Wd, Rmvls)
 
 	if Simc.Debug {
 		fmt.Println("<<main>> Mecsinit")
@@ -424,40 +486,48 @@ func Entry(InFile string, efl_path string) error {
 	*******************/
 
 	bdhpri(Simc.Ofname, Rmvls, Exsf, Simc.Ferr)
+}
 
-	// xprtwallinit (Rmvls.Nmwall, Rmvls.Mw);
-
-	/* --------------------------------------------------------- */
+// dayLoop は日ループと時刻ループを回す。C版 e79.c の main() の
+// `for (nday = Simc.daystartx; ...)` に相当する(Go 独自の補助関数)。
+// 時刻ステップ1回分の計算は timeStep。
+func (r *simRun) dayLoop() {
+	Simc, M := r.Simc, r.M
+	Exsf := &M.Exsf
+	Rmvls := M.Rmvls
+	Eqsys := M.Eqsys
+	Daytm := &Simc.Daytm
+	mp := r.sh.mp
 
 	Daytm.Ddpri = 0
 
 	if Simc.Sttmm < 0 {
-		Simc.Sttmm = dminute
+		Simc.Sttmm = r.dminute
 	}
 
 	tt := Simc.Sttmm / 100
 	mm := Simc.Sttmm % 100
-	mta := (tt*60 + mm) / dminute
-	mtb := (24 * 60) / dminute
+	mta := (tt*60 + mm) / r.dminute
+	mtb := (24 * 60) / r.dminute
 	//mtb = 12;
 	// 110413 higuchi add  影面積をストアして、影計算を10日おきにする
-	Sdstr := make([]*SHADSTR, len(mp))
-	for i := range Sdstr {
-		Sdstr[i] = new(SHADSTR)
-		Sdstr[i].sdsum = make([]float64, mtb)
+	r.Sdstr = make([]*SHADSTR, len(mp))
+	for i := range r.Sdstr {
+		r.Sdstr[i] = new(SHADSTR)
+		r.Sdstr[i].sdsum = make([]float64, mtb)
 		for jj := 0; jj < mtb; jj++ {
-			Sdstr[i].sdsum[jj] = 0.0
+			r.Sdstr[i].sdsum[jj] = 0.0
 		}
 	}
 
-	dcnt = 0
+	r.dcnt = 0
 
 	for nday := Simc.Daystartx; nday <= Simc.Dayend; nday++ {
-		if dcnt == Datintvl {
-			dcnt = 0
-			MATINIT_sdstr(Sdstr)
+		if r.dcnt == r.Datintvl {
+			r.dcnt = 0
+			MATINIT_sdstr(r.Sdstr)
 		}
-		dcnt++
+		r.dcnt++
 
 		if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
 			fmt.Fprintf(Simc.Ferr, "\n\n\t===== Dayly Loop =====\n\n")
@@ -511,507 +581,15 @@ func Entry(InFile string, efl_path string) error {
 			//if (day == 16 && Daytm.ttmm == 800)
 			//  fmt.Printf("xxxxxx\n")
 
-			Vcfinput(Simc, Daytm)
-			Weatherdt(Simc, Daytm, Loc, Wd, Exsf.Exs, Exsf.EarthSrfFlg)
+			r.timeStep(nday, day, mt, mta)
 
-			if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
-				fmt.Fprintf(Simc.Ferr, "\n\n\n---- date=%2d/%2d nday=%d day=%d time=%5.2f ----\n",
-					Daytm.Mon, Daytm.Day, nday, day, Daytm.Time)
-			}
-
-			if Simc.Debug {
-				fmt.Printf("---- date=%2d %2d nday=%d day=%d time=%5.2f ----\n",
-					Daytm.Mon, Daytm.Day, nday, day, Daytm.Time)
-			}
-
-			if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
-				Flinprt(Simc, Eqsys.Flin)
-			}
-
-			/***   if (Daytm.ttmm == 100 )****/
-			if mt == mta {
-				fmt.Printf("%d/%d", Daytm.Mon, Daytm.Day)
-				if nday < Simc.Daystart {
-					fmt.Printf(")")
-				}
-				if Daytm.Ddpri != 0 && Simc.Dayprn[day] != 0 {
-					fmt.Printf(" *")
-				}
-				fmt.Printf("\n")
-
-				/*------------------------higuchi add---形態係数の算出---------start*/
-				//fmt.Printf("nday=%d,day=%d\n",nday,day) ;
-				//fmt.Printf("bdpn=%d\n",bdpn) ;
-
-				// 20170426 higuchi add 形態係数を計算しない処理の追加
-				if len(BDP) != 0 && monten > 0 {
-					if nday == Simc.Daystartx {
-						fmt.Printf("form_factor calcuration start\n")
-						GR_MONTE_CARLO(Simc, mp, lp, monten, day)
-						MONTE_CARLO(Simc, monten, mp, lp, gp, gpn, day)
-						ffactor_printf(fp4, mp, lp, Daytm.Mon, Daytm.Day)
-						fmt.Printf("form_factor calcuration end\n")
-					} else {
-						for i := range lp {
-							k := day - 1
-							if k == 0 {
-								k = 365
-							}
-							if lp[i].shad[day] != lp[i].shad[k] {
-								fmt.Printf("form_factor calcuration start:shad[%d]=%f,shad[%d]=%f\n", nday, lp[i].shad[day], k, lp[i].shad[k])
-								GR_MONTE_CARLO(Simc, mp, lp, monten, day)
-								MONTE_CARLO(Simc, monten, mp, lp, gp, gpn, day)
-								ffactor_printf(fp4, mp, lp, Daytm.Mon, Daytm.Day)
-								fmt.Printf("form_factor calcuration end\n")
-								break
-							}
-						}
-					}
-
-				}
-				/*------------------------higuchi add-----------------------end*/
-
-				if Simc.Debug {
-					fmt.Printf(" ** daymx=%d  Tgrav=%f  DT=%f  Tsupw=%f\n",
-						Loc.Daymxert, Loc.Tgrav, Loc.DTgr, Wd.Twsup)
-				}
-			}
-
-			// 傾斜面日射量の計算
-			Exsf.Exsfsol(Wd)
-
-			/*==transplantation to eeslism from KAGExSUN by higuchi 070918==start*/
-			if len(BDP) != 0 {
-
-				MATINIT_sum(op)
-				MATINIT_sum(mp)
-				MATINIT_sum(lp)
-
-				ls := -Wd.Sw
-				ms := -Wd.Ss
-				ns := Wd.Sh
-
-				if Wd.Sh > 0.0 {
-
-					// 110413 higuchi add 下の条件
-					if dcnt == 1 {
-
-						for j := range op {
-
-							wap[j] = 0.0
-							for i := 0; i < op[j].wd; i++ {
-								wip[j][i] = 0.0
-							}
-							CINC(op[j], ls, ms, ns, &co)
-							if co > 0.0 {
-								SHADOW(j, DE, ls, ms, ns, uop[j], ulp[j], op[j], op, lp, &wap[j], wip[j], day)
-							} else {
-								op[j].sum = 1.0
-								for i := 0; i < op[j].wd; i++ {
-									op[j].opw[i].sumw = 1.0
-								}
-							}
-						}
-						//fmt.Printf("dcnt1=%d\n",dcnt) ;
-						DAINYUU_SMO2(op, mp, Sdstr, dcnt, mt)
-
-						// 20170426 higuchi add 条件追加
-						if Simc.Runtime.DayprnNow {
-							// 陰面積の出力
-							shadow_printf(fp1, Daytm.Mon, Daytm.Day, Daytm.Time, mp)
-						}
-
-					} else {
-						//fmt.Printf("dcnt2=%d\n",dcnt) ;
-						DAINYUU_SMO2(op, mp, Sdstr, dcnt, mt)
-						// 20170426 higuchi add 条件追加
-						if Simc.Runtime.DayprnNow {
-							// 陰面積の出力
-							shadow_printf(fp1, Daytm.Mon, Daytm.Day, Daytm.Time, mp)
-						}
-					}
-
-					//SHADSTR *Sdstrd;
-					//Sdstrd = Sdstr;
-					//for (i = 0; i < mpn; i++, Sdstrd++)
-					//{
-					//  int m;
-					//  for (m = 0; m < mtb; m++)
-					//      printf("Sdstr[%d].sdsum[%d]=%f\n", i, m, Sdstrd->sdsum[m]);
-					//}
-				}
-
-				// 20170426 higuchi add 条件追加
-				if Simc.Runtime.DayprnNow {
-					fmt.Fprintf(fp2, "%d %d %5.2f\n", Daytm.Mon, Daytm.Day, Daytm.Time)
-					fmt.Fprintf(fp3, "%d %d %5.2f\n", Daytm.Mon, Daytm.Day, Daytm.Time)
-				}
-
-				// 20170426 higuchi add 引数追加 dayprn,monten
-				OPIhor(Simc, fp2, fp3, mp, lp, Wd, ullp, ulmp, gp, day, monten)
-				for i := range Rmvls.Sd {
-					if Rmvls.Sd[i].Sname != "" {
-						for j := range mp {
-							if Rmvls.Sd[i].Sname == mp[j].opname {
-								Rmvls.Sd[i].Fsdw = mp[j].sum
-								//fmt.Printf("Sd->Fswd=%f\n", Rmvls.Sd[i].Fsdw)
-								Rmvls.Sd[i].Idf = mp[j].Idf
-								Rmvls.Sd[i].rn = mp[j].Reff
-								//fmt.Printf("Sd->ali=%f\n", Rmvls.Sd[i].ali)
-								break
-							}
-						}
-					}
-				}
-			}
-
-			/*===============higuchi 070918============================end*/
-			if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
-				xprsolrd(Simc, Exsf.Exs)
-			}
-
-			if Simc.Debug {
-				xprsolrd(Simc, Exsf.Exs)
-				fmt.Println("<<main>> Exsfsol")
-			}
-
-			// 現時刻ステップのスケジュール作成
-			Eeschdlr(Simc, day, Daytm.Ttmm, Schdl, Rmvls)
-
-			if Simc.Debug {
-				fmt.Println("<<main>>  Eeschdlr")
-			}
-
-			// 制御で使用する状態値を計算する（集熱器の相当外気温度）
-			CalcControlStatus(Eqsys, Rmvls, Wd, Exsf)
-
-			// 制御情報の更新
-			Contlschdlr(Simc, Contl, Mpath, Compnt)
-
-			// 空調発停スケジュール設定が完了したら人体発熱を再計算
-			for _, rm := range Rmvls.Room {
-				rm.Qischdlr(Simc)
-			}
-
-			if Simc.Debug {
-				fmt.Println("<<main>> Contlschdlr")
-			}
-
-			/***
-			eloutprint(0, Nelout, Elout, Compnt);
-			*****/
-
-			// カウンターリセット
-			Eqsys.VAVcountreset()
-			Eqsys.Valvcountreset()
-			Eqsys.Evaccountreset()
-
-			/*---- Satoh Debug VAV  2000/12/6 ----*/
-			// ここから: VAV 計算繰り返しループ
-			for j := 0; j < VAV_Count_MAX; j++ {
-				if Simc.Debug {
-					fmt.Printf("\n\n====== VAV LOOP Count=%d ======\n\n\n", j)
-				}
-				if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
-					fmt.Fprintf(Simc.Ferr, "\n\n====== VAV LOOP Count=%d ======\n\n\n", j)
-				}
-
-				VAVreset := 0
-				Valvreset := 0
-
-				// ポンプ流量設定（太陽電池ポンプのみ
-				Eqsys.Pumpflow(Simc)
-
-				if Simc.Debug {
-					fmt.Println("<<main>> Pumpflow")
-				}
-
-				if Simc.Dayprn[day] != 0 && Simc.Ferr != nil {
-					fmt.Fprintln(Simc.Ferr, "<<main>> Pumpflow")
-				}
-
-				Pflow(Simc, Mpath, Wd)
-
-				if Simc.Debug {
-					fmt.Println("<<main>> Pflow")
-				}
-
-				if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
-					fmt.Fprintln(Simc.Ferr, "<<main>> Pflow")
-				}
-
-				/************
-				eloutprint(0, Nelout, Elout, Compnt);
-				***********/
-
-				Sysupv(Simc, Mpath, Rmvls)
-
-				if Simc.Debug {
-					fmt.Println("<<main>> Sysupv")
-				}
-
-				if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
-					fmt.Fprintln(Simc.Ferr, "<<main>> Sysupv")
-				}
-
-				/*****
-				elinprint(0, Compnt, Elout, Elin);
-				***********/
-
-				for i := range Rmvls.Room {
-					Rmvls.Emrk[i] = false // C版 '!'
-				}
-
-				for n := range Rmvls.Sd {
-					Rmvls.Sd[n].mrk = false // C版 '!'
-				}
-
-				// システム使用機器特性式係数の計算
-				Eqsys.Mecscf(Simc)
-
-				if Simc.Debug {
-					fmt.Println("<<main>> Mecscf")
-				}
-
-				/*======higuchi update 070918==========*/
-				eeroomcf(Simc, Wd, Exsf, Rmvls, nday, mt)
-				/*=====================================*/
-
-				if Simc.Debug {
-					fmt.Println("<<main>> eeroomcf")
-				}
-
-				/*   作用温度制御時の設定室内空気温度  */
-				Rmotset(Simc, Rmvls.Room)
-				if Simc.Debug {
-					fmt.Println("<<main>> Rmotset End")
-				}
-
-				/* 室、放射パネルのシステム方程式作成 */
-				Roomvar(Rmvls.Room, Rmvls.Rdpnl, Simc.Ferr)
-
-				if Simc.Debug {
-					fmt.Println("<<main>> Roomvar")
-					eloutprint(1, Elout, Compnt)
-					elinprint(1, Compnt, Elout, Elin)
-				}
-
-				if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
-					fmt.Fprintf(Simc.Ferr, "<<main>> Roomvar\n")
-					eloutfprint(Simc.Ferr, 1, Elout, Compnt)
-					elinfprint(Simc.Ferr, 1, Compnt, Elout, Elin)
-				}
-				//eloutprint(1, Nelout, Elout, Compnt);
-
-				//hcldmodeinit(&Eqsys);
-
-				// 収束計算
-				for i := 0; i < LOOP_MAX; i++ {
-					if i == 0 {
-						hcldwetmdreset(Eqsys)
-					}
-
-					if Simc.Debug {
-						fmt.Printf("再計算が必要な機器のループ %d\n", i)
-					}
-
-					if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
-						fmt.Fprintf(Simc.Ferr, "再計算が必要な機器のループ %d\n\n\n", i)
-					}
-
-					LDreset := 0
-					DWreset := 0
-					TKreset := 0
-					BOIreset := 0
-					Evacreset := 0
-					PCMfunreset := 0
-
-					/********************************
-					if ( TKreset > 0 )
-					fmt.Printf("<< main >> nday=%d mt=%d  tt=%d mm=%d TKreset=%d\n",
-					nday, mt, tt, mm, TKreset );
-					****************************/
-
-					// 蓄熱槽特性式係数
-					Stankcfv(Eqsys.Stank, Simc.Ferr)
-
-					// 特性式の係数
-					Hcldcfv(Eqsys.Hcload, Simc.Ferr)
-
-					// システム方程式の作成およびシステム変数の計算
-					Syseqv(Simc, Elout, &Syseq)
-
-					Sysvar(Compnt)
-
-					// 室温・湿度計算結果代入、室供給熱量計算
-					// およびパネル入口温度代入、パネル供給熱量計算
-					Roomene(Rmvls, Rmvls.Room, Rmvls.Rdpnl, Exsf, Wd)
-
-					// 室負荷の計算
-					Roomload(Rmvls.Room, &LDreset)
-
-					// PCM家具の収束判定
-					PCMfunchk(Simc, Rmvls.Room, Wd, &PCMfunreset)
-
-					// 壁体内部温度の計算と収束計算のチェック
-					if Rmvls.Pcmiterate {
-						PCMwlchk(Simc, i, Rmvls, Exsf, Wd, &LDreset)
-					}
-
-					// 供給熱量、エネルギーの計算
-					Boiene(Eqsys.Boi, &BOIreset, Simc.Ferr)
-
-					// 冷却熱量/加熱量、エネルギーの計算
-					Refaene(Eqsys.Refa, &LDreset, Simc.Ferr)
-
-					// 空調負荷の計算
-					Hcldene(Eqsys.Hcload, &LDreset, Wd)
-
-					// 供給熱量の計算
-					Hccdwreset(Eqsys.Hcc, &DWreset, Simc.Ferr)
-
-					// 槽内水温、水温分布逆転の検討
-					Stanktss(Eqsys.Stank, &TKreset)
-
-					// 内部温度、熱量の計算
-					Evacene(Eqsys.Evac, &Evacreset)
-
-					if BOIreset+LDreset+DWreset+TKreset+Evacreset+PCMfunreset == 0 {
-						break
-					}
-				}
-
-				if i == LOOP_MAX {
-					fmt.Printf("収束しませんでした。 MAX=%d\n", LOOP_MAX)
-				}
-
-				// 供給熱量の計算
-				Hccene(Eqsys.Hcc)
-
-				// 風量の計算
-				VAVene(Simc, Eqsys.Vav, &VAVreset)
-				Valvene(Simc, Eqsys.Valv, &Valvreset)
-
-				if VAVreset == 0 && Valvreset == 0 {
-					break
-				}
-
-				// カウントアップ
-				Eqsys.VAVcountinc()
-				Eqsys.Valvcountinc()
-
-				// 風量が変わったら電気蓄熱暖房器の係数を再計算
-				Stheatcfv(Simc, Eqsys.Stheat)
-			}
-			// ここまで: VAV 計算繰り返しループ
-
-			// 太陽電池内蔵壁体の発電量計算
-			CalcPowerOutput(Rmvls.Sd, Wd, Exsf)
-
-			if Simc.Helmkey {
-				Helmroom(Simc, Rmvls.Room, Rmvls.Qrm, &Rmvls.Qetotal, Wd.T, Wd.X)
-			}
-
-			/*************
-			fmt.Printf("xxxmain Pathheat\n")
-			Pathheat(Nmpath, Mpath)
-			************************/
-
-			// 室の熱取得要素の計算
-			Qrmsim(Simc, Rmvls.Room, Wd, Rmvls.Qrm)
-
-			for rm := range Rmvls.Room {
-				Rmvls.Room[rm].Qeqp = 0.0
-			}
-
-			if Simc.Debug {
-				fmt.Printf("Mecsene st\n")
-			}
-
-			/*  システム使用機器の供給熱量、エネルギーの計算  */
-			Eqsys.Mecsene(Simc)
-
-			/***********************
-			fmt.Printf("Mecsene en\n")
-			/***********************/
-
-			if Simc.Debug {
-				mecsxprint(Eqsys)
-			}
-
-			/* ------------------------------------------------ */
-			if Simc.Debug {
-				fmt.Printf("xxxmain 2\n")
-			}
-
-			// 前時刻の室温の入れ替え、OT、MRTの計算
-			Rmsurft(Rmvls.Room, Rmvls.Sd)
-
-			if Simc.Debug {
-				fmt.Printf("xxxmain 3\n")
-			}
-
-			//if (Daytm.Mon == 1 && Daytm.Day == 5 && fabs(Daytm.Time - 23.15) < 1.e-5)
-			//	printf("debug\n");
-
-			// 壁体内部温度の計算（ヒステリシス考慮PCMの状態値もここで設定）
-			RMwlt(Simc, Rmvls.Mw)
-
-			if Simc.Debug {
-				fmt.Printf("xxxmain 4\n")
-			}
-
-			// PMV、SET*の計算
-			Rmcomfrt(Rmvls.Room)
-
-			if Simc.Debug {
-				fmt.Printf("xxxmain 5\n")
-			}
-
-			//xprsolrd (Exsf.Nexs, Exsf.Exs);
-
-			// 代表日の毎時計算結果のファイル出力
-			Eeprinth(Daytm, Simc, Flout, Rmvls, Exsf, Mpath, Eqsys, Wd)
-
-			if Simc.Debug {
-				fmt.Printf("xxxmain 6\n")
-			}
-
-			if Daytm.Ddpri != 0 {
-				// 室の日集計、月集計
-				Roomday(Simc, Daytm.Mon, Daytm.Day, day, Daytm.Ttmm, Rmvls.Room, Rmvls.Rdpnl)
-				if Simc.Helmkey {
-					Helmdy(Simc, day, Rmvls.Room, &Rmvls.Qetotal)
-				}
-
-				Compoday(Simc, Daytm.Mon, Daytm.Day, day, Daytm.Ttmm, Eqsys)
-				/**   if (Nqrmpri > 0)  **/
-				Qrmsum(Simc, Daytm.Day, Rmvls.Room, Rmvls.Qrm, Rmvls.Trdav, Rmvls.Qrmd)
-
-				if Simc.Debug {
-					fmt.Printf("xxxmain 7\n")
-				}
-
-				// 気象データの日集計、月集計
-				Wdtsum(Daytm.Mon, Daytm.Day, day, Daytm.Ttmm, Wd, Exsf.Exs, &Wdd, &Wdm, Soldy, Solmon, Simc)
-			}
-			if Simc.Debug {
-				fmt.Printf("xxxmain 8\n")
-			}
-
-			if Simc.Debug {
-				Rmvls.xprtwsrf()
-				Rmvls.xprrmsrf()
-				Rmvls.xprtwall()
-			}
-
-			mm += dminute
+			mm += r.dminute
 
 			// 時刻ループの最後
 		}
 
 		// 日集計の出力
-		Eeprintd(Daytm, Simc, Flout, Rmvls, Exsf.Exs, Soldy, Eqsys, &Wdd)
+		Eeprintd(Daytm, Simc, r.Flout, Rmvls, Exsf.Exs, r.Soldy, Eqsys, &r.Wdd)
 		/*****fmt.Printf("xxxmain 9\n")*****/
 
 		//if (Daytm.Mon == 4 && Daytm.Day == 25)
@@ -1020,31 +598,554 @@ func Entry(InFile string, efl_path string) error {
 		// 月集計の出力
 		if IsEndDay(Daytm.Mon, Daytm.Day, Daytm.DayOfYear, Simc.Dayend) && Daytm.Ddpri != 0 {
 			//fmt.Printf("月集計出力\n")
-			Eeprintm(Daytm, Simc, Flout, Rmvls, Exsf.Exs, Solmon, Eqsys, &Wdm)
+			Eeprintm(Daytm, Simc, r.Flout, Rmvls, Exsf.Exs, r.Solmon, Eqsys, &r.Wdm)
 		}
 
 	}
-	// 月－時刻別集計値の出力
-	Eeprintmt(Simc, Flout, Eqsys, Rmvls.Rdpnl)
+}
+
+// timeStep は時刻ステップ1回分の計算(気象データ・日射・日影・スケジュール・制御・
+// 室と設備の連成計算・集計・出力)を行う。C版 e79.c の main() の時刻ループ本体のうち、
+// 時刻の更新より後の部分に相当する(Go 独自の補助関数)。
+func (r *simRun) timeStep(nday, day, mt, mta int) {
+	Simc, M := r.Simc, r.M
+	Exsf := &M.Exsf
+	Rmvls := M.Rmvls
+	Schdl := M.Schdl
+	Eqsys := M.Eqsys
+	Wd := &M.Wd
+	Daytm := &Simc.Daytm
+	Loc := Simc.Loc
+	sh := r.sh
+	lp, mp, gp, fp4 := sh.lp, sh.mp, sh.gp, sh.fp4
+
+	Vcfinput(Simc, Daytm)
+	Weatherdt(Simc, Daytm, Loc, Wd, Exsf.Exs, Exsf.EarthSrfFlg)
+
+	if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
+		fmt.Fprintf(Simc.Ferr, "\n\n\n---- date=%2d/%2d nday=%d day=%d time=%5.2f ----\n",
+			Daytm.Mon, Daytm.Day, nday, day, Daytm.Time)
+	}
 
 	if Simc.Debug {
-		fmt.Printf("メモリ領域の解放\n")
+		fmt.Printf("---- date=%2d %2d nday=%d day=%d time=%5.2f ----\n",
+			Daytm.Mon, Daytm.Day, nday, day, Daytm.Time)
 	}
 
-	Eeflclose(Simc, Flout)
-
-	/*------------------higuchi add---------------------start*/
-	if len(BDP) != 0 {
-
-		defer fp1.Close()
-		defer fp2.Close()
-		defer fp3.Close()
-		defer fp4.Close()
+	if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
+		Flinprt(Simc, Eqsys.Flin)
 	}
 
-	/*---------------------higuchi 1999.7.21-----------end*/
+	/***   if (Daytm.ttmm == 100 )****/
+	if mt == mta {
+		fmt.Printf("%d/%d", Daytm.Mon, Daytm.Day)
+		if nday < Simc.Daystart {
+			fmt.Printf(")")
+		}
+		if Daytm.Ddpri != 0 && Simc.Dayprn[day] != 0 {
+			fmt.Printf(" *")
+		}
+		fmt.Printf("\n")
 
-	return nil
+		/*------------------------higuchi add---形態係数の算出---------start*/
+		//fmt.Printf("nday=%d,day=%d\n",nday,day) ;
+		//fmt.Printf("bdpn=%d\n",bdpn) ;
+
+		// 20170426 higuchi add 形態係数を計算しない処理の追加
+		if len(M.BDP) != 0 && M.Monten > 0 {
+			if nday == Simc.Daystartx {
+				fmt.Printf("form_factor calcuration start\n")
+				GR_MONTE_CARLO(Simc, mp, lp, M.Monten, day)
+				MONTE_CARLO(Simc, M.Monten, mp, lp, gp, M.Gpn, day)
+				ffactor_printf(fp4, mp, lp, Daytm.Mon, Daytm.Day)
+				fmt.Printf("form_factor calcuration end\n")
+			} else {
+				for i := range lp {
+					k := day - 1
+					if k == 0 {
+						k = 365
+					}
+					if lp[i].shad[day] != lp[i].shad[k] {
+						fmt.Printf("form_factor calcuration start:shad[%d]=%f,shad[%d]=%f\n", nday, lp[i].shad[day], k, lp[i].shad[k])
+						GR_MONTE_CARLO(Simc, mp, lp, M.Monten, day)
+						MONTE_CARLO(Simc, M.Monten, mp, lp, gp, M.Gpn, day)
+						ffactor_printf(fp4, mp, lp, Daytm.Mon, Daytm.Day)
+						fmt.Printf("form_factor calcuration end\n")
+						break
+					}
+				}
+			}
+
+		}
+		/*------------------------higuchi add-----------------------end*/
+
+		if Simc.Debug {
+			fmt.Printf(" ** daymx=%d  Tgrav=%f  DT=%f  Tsupw=%f\n",
+				Loc.Daymxert, Loc.Tgrav, Loc.DTgr, Wd.Twsup)
+		}
+	}
+
+	// 傾斜面日射量の計算
+	Exsf.Exsfsol(Wd)
+
+	/*==transplantation to eeslism from KAGExSUN by higuchi 070918==start*/
+	if len(M.BDP) != 0 {
+		r.shadowStep(day, mt)
+	}
+
+	/*===============higuchi 070918============================end*/
+	if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
+		xprsolrd(Simc, Exsf.Exs)
+	}
+
+	if Simc.Debug {
+		xprsolrd(Simc, Exsf.Exs)
+		fmt.Println("<<main>> Exsfsol")
+	}
+
+	// 現時刻ステップのスケジュール作成
+	Eeschdlr(Simc, day, Daytm.Ttmm, Schdl, Rmvls)
+
+	if Simc.Debug {
+		fmt.Println("<<main>>  Eeschdlr")
+	}
+
+	// 制御で使用する状態値を計算する（集熱器の相当外気温度）
+	CalcControlStatus(Eqsys, Rmvls, Wd, Exsf)
+
+	// 制御情報の更新
+	Contlschdlr(Simc, M.Contl, M.Mpath, M.Compnt)
+
+	// 空調発停スケジュール設定が完了したら人体発熱を再計算
+	for _, rm := range Rmvls.Room {
+		rm.Qischdlr(Simc)
+	}
+
+	if Simc.Debug {
+		fmt.Println("<<main>> Contlschdlr")
+	}
+
+	/***
+	eloutprint(0, Nelout, Elout, Compnt);
+	*****/
+
+	// カウンターリセット
+	Eqsys.VAVcountreset()
+	Eqsys.Valvcountreset()
+	Eqsys.Evaccountreset()
+
+	r.vavLoop(nday, day, mt)
+
+	// 太陽電池内蔵壁体の発電量計算
+	CalcPowerOutput(Rmvls.Sd, Wd, Exsf)
+
+	if Simc.Helmkey {
+		Helmroom(Simc, Rmvls.Room, Rmvls.Qrm, &Rmvls.Qetotal, Wd.T, Wd.X)
+	}
+
+	/*************
+	fmt.Printf("xxxmain Pathheat\n")
+	Pathheat(Nmpath, Mpath)
+	************************/
+
+	// 室の熱取得要素の計算
+	Qrmsim(Simc, Rmvls.Room, Wd, Rmvls.Qrm)
+
+	for rm := range Rmvls.Room {
+		Rmvls.Room[rm].Qeqp = 0.0
+	}
+
+	if Simc.Debug {
+		fmt.Printf("Mecsene st\n")
+	}
+
+	/*  システム使用機器の供給熱量、エネルギーの計算  */
+	Eqsys.Mecsene(Simc)
+
+	/***********************
+	fmt.Printf("Mecsene en\n")
+	/***********************/
+
+	if Simc.Debug {
+		mecsxprint(Eqsys)
+	}
+
+	/* ------------------------------------------------ */
+	if Simc.Debug {
+		fmt.Printf("xxxmain 2\n")
+	}
+
+	// 前時刻の室温の入れ替え、OT、MRTの計算
+	Rmsurft(Rmvls.Room, Rmvls.Sd)
+
+	if Simc.Debug {
+		fmt.Printf("xxxmain 3\n")
+	}
+
+	//if (Daytm.Mon == 1 && Daytm.Day == 5 && fabs(Daytm.Time - 23.15) < 1.e-5)
+	//	printf("debug\n");
+
+	// 壁体内部温度の計算（ヒステリシス考慮PCMの状態値もここで設定）
+	RMwlt(Simc, Rmvls.Mw)
+
+	if Simc.Debug {
+		fmt.Printf("xxxmain 4\n")
+	}
+
+	// PMV、SET*の計算
+	Rmcomfrt(Rmvls.Room)
+
+	if Simc.Debug {
+		fmt.Printf("xxxmain 5\n")
+	}
+
+	//xprsolrd (Exsf.Nexs, Exsf.Exs);
+
+	// 代表日の毎時計算結果のファイル出力
+	Eeprinth(Daytm, Simc, r.Flout, Rmvls, Exsf, M.Mpath, Eqsys, Wd)
+
+	if Simc.Debug {
+		fmt.Printf("xxxmain 6\n")
+	}
+
+	if Daytm.Ddpri != 0 {
+		// 室の日集計、月集計
+		Roomday(Simc, Daytm.Mon, Daytm.Day, day, Daytm.Ttmm, Rmvls.Room, Rmvls.Rdpnl)
+		if Simc.Helmkey {
+			Helmdy(Simc, day, Rmvls.Room, &Rmvls.Qetotal)
+		}
+
+		Compoday(Simc, Daytm.Mon, Daytm.Day, day, Daytm.Ttmm, Eqsys)
+		/**   if (Nqrmpri > 0)  **/
+		Qrmsum(Simc, Daytm.Day, Rmvls.Room, Rmvls.Qrm, Rmvls.Trdav, Rmvls.Qrmd)
+
+		if Simc.Debug {
+			fmt.Printf("xxxmain 7\n")
+		}
+
+		// 気象データの日集計、月集計
+		Wdtsum(Daytm.Mon, Daytm.Day, day, Daytm.Ttmm, Wd, Exsf.Exs, &r.Wdd, &r.Wdm, r.Soldy, r.Solmon, Simc)
+	}
+	if Simc.Debug {
+		fmt.Printf("xxxmain 8\n")
+	}
+
+	if Simc.Debug {
+		Rmvls.xprtwsrf()
+		Rmvls.xprrmsrf()
+		Rmvls.xprtwall()
+	}
+}
+
+// shadowStep は外部障害物による日影・日射量を計算し、壁体に反映する。
+// C版 e79.c の時刻ループ内の `if (bdpn != 0)` ブロック(KAGExSUN からの移植部分)に
+// 相当する(Go 独自の補助関数)。
+func (r *simRun) shadowStep(day, mt int) {
+	Simc, M := r.Simc, r.M
+	Rmvls := M.Rmvls
+	Wd := &M.Wd
+	Daytm := &Simc.Daytm
+	sh := r.sh
+	op, lp, mp := sh.op, sh.lp, sh.mp
+	uop, ulp, ullp, ulmp := sh.uop, sh.ulp, sh.ullp, sh.ulmp
+	wap, wip, gp := sh.wap, sh.wip, sh.gp
+	fp1, fp2, fp3 := sh.fp1, sh.fp2, sh.fp3
+
+	MATINIT_sum(op)
+	MATINIT_sum(mp)
+	MATINIT_sum(lp)
+
+	ls := -Wd.Sw
+	ms := -Wd.Ss
+	ns := Wd.Sh
+
+	if Wd.Sh > 0.0 {
+
+		// 110413 higuchi add 下の条件
+		if r.dcnt == 1 {
+
+			for j := range op {
+
+				wap[j] = 0.0
+				for i := 0; i < op[j].wd; i++ {
+					wip[j][i] = 0.0
+				}
+				CINC(op[j], ls, ms, ns, &sh.co)
+				if sh.co > 0.0 {
+					SHADOW(j, M.DE, ls, ms, ns, uop[j], ulp[j], op[j], op, lp, &wap[j], wip[j], day)
+				} else {
+					op[j].sum = 1.0
+					for i := 0; i < op[j].wd; i++ {
+						op[j].opw[i].sumw = 1.0
+					}
+				}
+			}
+			//fmt.Printf("dcnt1=%d\n",dcnt) ;
+			DAINYUU_SMO2(op, mp, r.Sdstr, r.dcnt, mt)
+
+			// 20170426 higuchi add 条件追加
+			if Simc.Runtime.DayprnNow {
+				// 陰面積の出力
+				shadow_printf(fp1, Daytm.Mon, Daytm.Day, Daytm.Time, mp)
+			}
+
+		} else {
+			//fmt.Printf("dcnt2=%d\n",dcnt) ;
+			DAINYUU_SMO2(op, mp, r.Sdstr, r.dcnt, mt)
+			// 20170426 higuchi add 条件追加
+			if Simc.Runtime.DayprnNow {
+				// 陰面積の出力
+				shadow_printf(fp1, Daytm.Mon, Daytm.Day, Daytm.Time, mp)
+			}
+		}
+
+		//SHADSTR *Sdstrd;
+		//Sdstrd = Sdstr;
+		//for (i = 0; i < mpn; i++, Sdstrd++)
+		//{
+		//  int m;
+		//  for (m = 0; m < mtb; m++)
+		//      printf("Sdstr[%d].sdsum[%d]=%f\n", i, m, Sdstrd->sdsum[m]);
+		//}
+	}
+
+	// 20170426 higuchi add 条件追加
+	if Simc.Runtime.DayprnNow {
+		fmt.Fprintf(fp2, "%d %d %5.2f\n", Daytm.Mon, Daytm.Day, Daytm.Time)
+		fmt.Fprintf(fp3, "%d %d %5.2f\n", Daytm.Mon, Daytm.Day, Daytm.Time)
+	}
+
+	// 20170426 higuchi add 引数追加 dayprn,monten
+	OPIhor(Simc, fp2, fp3, mp, lp, Wd, ullp, ulmp, gp, day, M.Monten)
+	for i := range Rmvls.Sd {
+		if Rmvls.Sd[i].Sname != "" {
+			for j := range mp {
+				if Rmvls.Sd[i].Sname == mp[j].opname {
+					Rmvls.Sd[i].Fsdw = mp[j].sum
+					//fmt.Printf("Sd->Fswd=%f\n", Rmvls.Sd[i].Fsdw)
+					Rmvls.Sd[i].Idf = mp[j].Idf
+					Rmvls.Sd[i].rn = mp[j].Reff
+					//fmt.Printf("Sd->ali=%f\n", Rmvls.Sd[i].ali)
+					break
+				}
+			}
+		}
+	}
+}
+
+// vavLoop は VAV・弁の風量/流量が収束するまで、流量計算・室と設備の係数計算・
+// システム方程式の収束計算を繰り返す。C版 e79.c の時刻ループ内の
+// `for (j = 0; j < VAV_Count_MAX; j++)` に相当する(Go 独自の補助関数)。
+func (r *simRun) vavLoop(nday, day, mt int) {
+	Simc, M := r.Simc, r.M
+	Exsf := &M.Exsf
+	Rmvls := M.Rmvls
+	Eqsys := M.Eqsys
+	Wd := &M.Wd
+
+	/*---- Satoh Debug VAV  2000/12/6 ----*/
+	// ここから: VAV 計算繰り返しループ
+	for j := 0; j < r.VAV_Count_MAX; j++ {
+		if Simc.Debug {
+			fmt.Printf("\n\n====== VAV LOOP Count=%d ======\n\n\n", j)
+		}
+		if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
+			fmt.Fprintf(Simc.Ferr, "\n\n====== VAV LOOP Count=%d ======\n\n\n", j)
+		}
+
+		VAVreset := 0
+		Valvreset := 0
+
+		// ポンプ流量設定（太陽電池ポンプのみ
+		Eqsys.Pumpflow(Simc)
+
+		if Simc.Debug {
+			fmt.Println("<<main>> Pumpflow")
+		}
+
+		if Simc.Dayprn[day] != 0 && Simc.Ferr != nil {
+			fmt.Fprintln(Simc.Ferr, "<<main>> Pumpflow")
+		}
+
+		Pflow(Simc, M.Mpath, Wd)
+
+		if Simc.Debug {
+			fmt.Println("<<main>> Pflow")
+		}
+
+		if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
+			fmt.Fprintln(Simc.Ferr, "<<main>> Pflow")
+		}
+
+		/************
+		eloutprint(0, Nelout, Elout, Compnt);
+		***********/
+
+		Sysupv(Simc, M.Mpath, Rmvls)
+
+		if Simc.Debug {
+			fmt.Println("<<main>> Sysupv")
+		}
+
+		if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
+			fmt.Fprintln(Simc.Ferr, "<<main>> Sysupv")
+		}
+
+		/*****
+		elinprint(0, Compnt, Elout, Elin);
+		***********/
+
+		for i := range Rmvls.Room {
+			Rmvls.Emrk[i] = false // C版 '!'
+		}
+
+		for n := range Rmvls.Sd {
+			Rmvls.Sd[n].mrk = false // C版 '!'
+		}
+
+		// システム使用機器特性式係数の計算
+		Eqsys.Mecscf(Simc)
+
+		if Simc.Debug {
+			fmt.Println("<<main>> Mecscf")
+		}
+
+		/*======higuchi update 070918==========*/
+		eeroomcf(Simc, Wd, Exsf, Rmvls, nday, mt)
+		/*=====================================*/
+
+		if Simc.Debug {
+			fmt.Println("<<main>> eeroomcf")
+		}
+
+		/*   作用温度制御時の設定室内空気温度  */
+		Rmotset(Simc, Rmvls.Room)
+		if Simc.Debug {
+			fmt.Println("<<main>> Rmotset End")
+		}
+
+		/* 室、放射パネルのシステム方程式作成 */
+		Roomvar(Rmvls.Room, Rmvls.Rdpnl, Simc.Ferr)
+
+		if Simc.Debug {
+			fmt.Println("<<main>> Roomvar")
+			eloutprint(1, M.Elout, M.Compnt)
+			elinprint(1, M.Compnt, M.Elout, M.Elin)
+		}
+
+		if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
+			fmt.Fprintf(Simc.Ferr, "<<main>> Roomvar\n")
+			eloutfprint(Simc.Ferr, 1, M.Elout, M.Compnt)
+			elinfprint(Simc.Ferr, 1, M.Compnt, M.Elout, M.Elin)
+		}
+		//eloutprint(1, Nelout, Elout, Compnt);
+
+		//hcldmodeinit(&Eqsys);
+
+		// 収束計算
+		for i := 0; i < r.LOOP_MAX; i++ {
+			if i == 0 {
+				hcldwetmdreset(Eqsys)
+			}
+
+			if Simc.Debug {
+				fmt.Printf("再計算が必要な機器のループ %d\n", i)
+			}
+
+			if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
+				fmt.Fprintf(Simc.Ferr, "再計算が必要な機器のループ %d\n\n\n", i)
+			}
+
+			LDreset := 0
+			DWreset := 0
+			TKreset := 0
+			BOIreset := 0
+			Evacreset := 0
+			PCMfunreset := 0
+
+			/********************************
+			if ( TKreset > 0 )
+			fmt.Printf("<< main >> nday=%d mt=%d  tt=%d mm=%d TKreset=%d\n",
+			nday, mt, tt, mm, TKreset );
+			****************************/
+
+			// 蓄熱槽特性式係数
+			Stankcfv(Eqsys.Stank, Simc.Ferr)
+
+			// 特性式の係数
+			Hcldcfv(Eqsys.Hcload, Simc.Ferr)
+
+			// システム方程式の作成およびシステム変数の計算
+			Syseqv(Simc, M.Elout, &r.Syseq)
+
+			Sysvar(M.Compnt)
+
+			// 室温・湿度計算結果代入、室供給熱量計算
+			// およびパネル入口温度代入、パネル供給熱量計算
+			Roomene(Rmvls, Rmvls.Room, Rmvls.Rdpnl, Exsf, Wd)
+
+			// 室負荷の計算
+			Roomload(Rmvls.Room, &LDreset)
+
+			// PCM家具の収束判定
+			PCMfunchk(Simc, Rmvls.Room, Wd, &PCMfunreset)
+
+			// 壁体内部温度の計算と収束計算のチェック
+			if Rmvls.Pcmiterate {
+				PCMwlchk(Simc, i, Rmvls, Exsf, Wd, &LDreset)
+			}
+
+			// 供給熱量、エネルギーの計算
+			Boiene(Eqsys.Boi, &BOIreset, Simc.Ferr)
+
+			// 冷却熱量/加熱量、エネルギーの計算
+			Refaene(Eqsys.Refa, &LDreset, Simc.Ferr)
+
+			// 空調負荷の計算
+			Hcldene(Eqsys.Hcload, &LDreset, Wd)
+
+			// 供給熱量の計算
+			Hccdwreset(Eqsys.Hcc, &DWreset, Simc.Ferr)
+
+			// 槽内水温、水温分布逆転の検討
+			Stanktss(Eqsys.Stank, &TKreset)
+
+			// 内部温度、熱量の計算
+			Evacene(Eqsys.Evac, &Evacreset)
+
+			if BOIreset+LDreset+DWreset+TKreset+Evacreset+PCMfunreset == 0 {
+				break
+			}
+		}
+
+		// NOTE: 旧 Entry ではこの判定の i が収束ループのカウンタではなく、Entry 冒頭で
+		// 宣言されて一度も代入されない別の変数(常に 0)だった(`for i := ...` が
+		// シャドーイングしていた)。そのため LOOP_MAX 回で収束しなくてもこの
+		// メッセージは出ない(LOOP_MAX == 0 のときだけ出る)。C版 e79.c は収束ループの
+		// カウンタを判定するので出力される。出力を変えないリファクタのため現状の挙動を保つ。
+		if r.LOOP_MAX == 0 {
+			fmt.Printf("収束しませんでした。 MAX=%d\n", r.LOOP_MAX)
+		}
+
+		// 供給熱量の計算
+		Hccene(Eqsys.Hcc)
+
+		// 風量の計算
+		VAVene(Simc, Eqsys.Vav, &VAVreset)
+		Valvene(Simc, Eqsys.Valv, &Valvreset)
+
+		if VAVreset == 0 && Valvreset == 0 {
+			break
+		}
+
+		// カウントアップ
+		Eqsys.VAVcountinc()
+		Eqsys.Valvcountinc()
+
+		// 風量が変わったら電気蓄熱暖房器の係数を再計算
+		Stheatcfv(Simc, Eqsys.Stheat)
+	}
+	// ここまで: VAV 計算繰り返しループ
 }
 
 /*

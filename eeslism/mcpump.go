@@ -413,7 +413,7 @@ func PumpFanPLC(XQ float64, Pump *PUMP) (float64, error) {
 	dQ = math.Min(1.0, math.Max(XQ, 0.25))
 
 	if cat.pfcmp == nil {
-		Err := fmt.Sprintf("<PumpFanPLC>  PFtype=%c  type=%s", cat.pftype, cat.Type)
+		Err := fmt.Sprintf("<PumpFanPLC>  PFtype=%c  type=%s", cat.pftype, get_string_or_null(cat.Type))
 		err = &EprintError{Key: "PUMP oir FAN", Msg: string(Err[:])}
 		Buff = 0.0
 	} else {

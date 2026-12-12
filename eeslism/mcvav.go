@@ -133,7 +133,7 @@ func VWVint(VAVs []*VAV, Compn []*COMPNT) {
 			}
 
 			if vav.Mon == '-' {
-				s := fmt.Sprintf("VWV(%s)=%s", vav.Name, vav.Cmp.Hccname)
+				s := fmt.Sprintf("VWV(%s)=%s", vav.Name, get_string_or_null(vav.Cmp.Hccname))
 				fmt.Printf("xxxxxxxxx %s xxxxxxxxxxx\n", s)
 			}
 		}

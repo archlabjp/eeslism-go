@@ -49,7 +49,7 @@ var allowedStdoutPatterns = []*regexp.Regexp{
 	regexp.MustCompile(`^== File  Output=.*$`),
 	// C版由来の通知メッセージ ERRFMTA形式 "xxx %s xxx %s" (u_ees3lb.go Eprint/Errprint)
 	// 例: xxx <Eeinput> xxx xxxxx (Eeinput) xxxxx :   E
-	//     xxx PUMP oir FAN xxx <PumpFanPLC>  PFtype=F  type=
+	//     xxx PUMP oir FAN xxx <PumpFanPLC>  PFtype=F  type=(null)
 	// ※ `xxx Compodata xxx <カタログ名>` は eqpcat の戻り値取り違えで
 	//   「カタログが見つかったとき」に出ていたもの。修正済みなので
 	//   正常な入力では出ない(未定義のカタログ名を書いたときだけ出る)。

@@ -80,12 +80,6 @@ var knownBaselineAnomalies = map[string]string{
 	//   "xxx <Pflow> xxx ACPath: 流量が未設定の末端経路があります NGv=1 i=0" → exit 9 (EXIT_PFLOW)。
 	// c_output の .es は 19件中18件が 0 バイト(実質 _bdh.es しか比較できないが一致する)。
 	"L2_equipment/vav_cooling/variants/simple_cooling_test": "経路の流量が未設定で決まらない病的な入力。C版・Go版とも Pflow でエラー終了(exit 9)。基準値は _bdh.es 以外すべて0バイト",
-
-	// C版が途中で異常終了した基準値の残骸(c_output の .es 19件中18件が 0 バイト)。
-	// デバッグ用に作られた variant で、同内容の比較は radiant_floor_norunup /
-	// radiant_norunup_debug など他の variant がカバーしている。
-	// 再生成しても同じ結果になるため、退化した基準値として記録のみ残す。
-	"L3_system/radiant_floor/variants/radiant_floor_debug": "C版が途中で異常終了した退化基準値(.es 19件中18件が0バイト)。デバッグ用variantのため再生成せず記録のみ",
 }
 
 // baselineAnomaly は1ケースの c_output / go_output の異常を表す。

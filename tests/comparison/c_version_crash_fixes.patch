@@ -11,6 +11,56 @@ index 0719f88..417e4c4 100644
  					Eprint("<Windowdata>", Err);
  				}
  			}
+diff --git a/Source/bl/blrmaceqcf.c b/Source/bl/blrmaceqcf.c
+index 0d824a1..128e22f 100644
+--- a/Source/bl/blrmaceqcf.c
++++ b/Source/bl/blrmaceqcf.c
+@@ -193,7 +193,8 @@ void Rmexct(ROOM *Room, int Nsrf, RMSRF *Sd, WDAT *Wd, EXSF *Exs, SNBK *Snbk,
+ 			  *****************/
+ 
+ 				ed = Sdn->exs;
+-				e = Exs + ed;
++				// 内壁・内床・天井等は外表面を持たず exs=-1 のため、Exs[-1] を読まない
++				e = (ed >= 0) ? Exs + ed : NULL;
+ 				Sdn->RSsol = Sdn->RSsold = 0.;
+ 				Fsdw = 0.0;
+ 				Qgtn = Qga = 0.0;
+@@ -201,7 +202,7 @@ void Rmexct(ROOM *Room, int Nsrf, RMSRF *Sd, WDAT *Wd, EXSF *Exs, SNBK *Snbk,
+ 				if (Sdn->sname == NULL)
+ 				{  /*---higuchi 070918---start-*/
+ 					Sdn->Fsdworg = 0.;
+-					if ((sb = Sdn->sb) >= 0 && e->cinc > 0.0)
++					if ((sb = Sdn->sb) >= 0 && e != NULL && e->cinc > 0.0)
+ 					{
+ 						S = Snbk + sb;
+ 						Fsdw = FNFsdw(S->type, S->ksi, e->tazm, e->tprof,
+@@ -215,9 +216,14 @@ void Rmexct(ROOM *Room, int Nsrf, RMSRF *Sd, WDAT *Wd, EXSF *Exs, SNBK *Snbk,
+ 					else
+ 						Fsdw = 0.0;
+ 
+-					Idre = e->Idre;
+-					Idf = e->Idf;
+-					RN = e->rn;
++					if (e != NULL)
++					{
++						Idre = e->Idre;
++						Idf = e->Idf;
++						RN = e->rn;
++					}
++					else
++						Idre = Idf = RN = 0.0;
+ 
+ 					//printf("1:Fsdw=%f,Idre=%f,Idf=%f,rn=%f\n",Fsdw,Idre,Idf,rn) ;
+ 
+@@ -228,7 +234,7 @@ void Rmexct(ROOM *Room, int Nsrf, RMSRF *Sd, WDAT *Wd, EXSF *Exs, SNBK *Snbk,
+ 
+ 					Fsdw = Sdn->Fsdw;
+ 					//                  Idre = Sdn->Idre ;  090131 higuchi Sdn->Idre が影をすでに考慮していたため、下に変更
+-					Idre = e->Idre;    /*--090131 higuchi  --*/
++					Idre = (e != NULL) ? e->Idre : 0.0;    /*--090131 higuchi  --*/
+ 					Idf = Sdn->Idf;
+ 					RN = Sdn->rn;
+ 
 diff --git a/Source/bl/blrmdata.c b/Source/bl/blrmdata.c
 index aa92aad..52dca1b 100644
 --- a/Source/bl/blrmdata.c
@@ -29,8 +79,33 @@ index aa92aad..52dca1b 100644
  
  	char	hptest[SCHAR];
  	sprintf(hptest, "Main3");
+diff --git a/Source/bl/blroomene.c b/Source/bl/blroomene.c
+index befd114..0ca195b 100644
+--- a/Source/bl/blroomene.c
++++ b/Source/bl/blroomene.c
+@@ -268,12 +268,16 @@ void	PCMwlchk(int counter, RMVLS *Rmvls, EXSFS *Exsfs, WDAT *Wd, int *LDreset)
+ 
+ 						if (PCM1 != NULL && PCM1->iterate == 'y')
+ 						{
+-							(pcmstate + 1)->tempPCMave = (Twd[m] + Twd[m + 1]) * 0.5;
++							// m + 1 == M（地中壁 typ 'E'/'e' で最外層が PCM）のとき右側の節点は壁体外の境界で、
++							// Twd/Told は M 要素しかないため範囲外になる。境界温度（相当外気温度 Sd->Te）を使う
++							double	TwdR = (m + 1 < mw->M) ? Twd[m + 1] : Sd->Te;
++							double	ToldR = (m + 1 < mw->M) ? Told[m + 1] : Sd->Te;
++							(pcmstate + 1)->tempPCMave = (Twd[m] + TwdR) * 0.5;
+ 							(pcmstate + 1)->tempPCMNodeL = Twd[m];
+-							(pcmstate + 1)->tempPCMNodeR = Twd[m + 1];
+-							ToldPCMave = (Told[m] + Told[m + 1]) * 0.5;
++							(pcmstate + 1)->tempPCMNodeR = TwdR;
++							ToldPCMave = (Told[m] + ToldR) * 0.5;
+ 							ToldPCMNodeL = Told[m];
+-							ToldPCMNodeR = Told[m + 1];
++							ToldPCMNodeR = ToldR;
+ 							// PCM温度
+ 							if (PCM1->AveTemp == 'y')
+ 							{
 diff --git a/Source/bl/blwall.c b/Source/bl/blwall.c
-index 4800a6f..a0463e4 100644
+index 4800a6f..5866e1a 100644
 --- a/Source/bl/blwall.c
 +++ b/Source/bl/blwall.c
 @@ -247,7 +247,9 @@ void Wallfdc(int M, int mp, double *res, double *cap, double Wp, double *UX,
@@ -44,15 +119,27 @@ index 4800a6f..a0463e4 100644
  	}
  
  	for (m = 0; m < M; m++, PCMrate++, Welm++, pcmstate++)
-@@ -316,7 +318,7 @@ void Wallfdc(int M, int mp, double *res, double *cap, double Wp, double *UX,
- 				(pcmstate + 1)->tempPCMave = (Twd[m] + Twd[m + 1]) * 0.5;
+@@ -313,12 +315,16 @@ void Wallfdc(int M, int mp, double *res, double *cap, double Wp, double *UX,
+ 			// m点の右にPCMがある場合
+ 			if (PCM1 != NULL)
+ 			{
+-				(pcmstate + 1)->tempPCMave = (Twd[m] + Twd[m + 1]) * 0.5;
++				// m + 1 == M（地中壁 typ 'E'/'e' で最外層が PCM）のとき右側の節点は壁体外の境界で、
++				// Twd/Told は M 要素しかないため範囲外になる。境界温度（相当外気温度 Sd->Te）を使う
++				double	TwdR = (m + 1 < M) ? Twd[m + 1] : Sd->Te;
++				double	ToldR = (m + 1 < M) ? Told[m + 1] : Sd->Te;
++				(pcmstate + 1)->tempPCMave = (Twd[m] + TwdR) * 0.5;
  				(pcmstate + 1)->tempPCMNodeL = Twd[m];
- 				(pcmstate + 1)->tempPCMNodeR = Twd[m + 1];
+-				(pcmstate + 1)->tempPCMNodeR = Twd[m + 1];
 -				ToldPCMave = (Told[m - 1] + Told[m]) * 0.5;
-+				ToldPCMave = (Told[m] + Told[m + 1]) * 0.5;
++				(pcmstate + 1)->tempPCMNodeR = TwdR;
++				ToldPCMave = (Told[m] + ToldR) * 0.5;
  				ToldPCMNodeL = Told[m];
- 				ToldPCMNodeR = Told[m + 1];
+-				ToldPCMNodeR = Told[m + 1];
++				ToldPCMNodeR = ToldR;
  				// PCM温度
+ 				if (PCM1->AveTemp == 'y')
+ 				{
 diff --git a/Source/bl/dbgprip1.c b/Source/bl/dbgprip1.c
 index d901c2c..9a2abe4 100644
 --- a/Source/bl/dbgprip1.c
@@ -238,6 +325,28 @@ index 443e9fc..0dfc2f6 100644
  
  				if ( DEBUG )
  				{
+diff --git a/Source/ee/eepflow.c b/Source/ee/eepflow.c
+index 3a7b0ab..9edadff 100644
+--- a/Source/ee/eepflow.c
++++ b/Source/ee/eepflow.c
+@@ -258,6 +258,17 @@ void Pflow(int Nmpath, MPATH *Mpath, WDAT *Wd)
+ 				
+ 				cmp = Mpath->cbcmp[i] ;
+ 				
++				// 流量未知の末端経路に対して、流量連立方程式を立てる分岐・合流が足りない
++				// （pflowstrct で n < NGv）。経路の流量が決まらないため入力エラーとする
++				if ( cmp == NULL )
++				{
++					sprintf ( Err, "%s: 流量が未設定の末端経路があります NGv=%d i=%d",
++						Mpath->name, NG, i ) ;
++					Eprint ( "<Pflow>", Err ) ;
++					preexit ( ) ;
++					exit (EXIT_PFLOW) ;
++				}
++				
+ 				if ( DEBUG )
+ 				{
+ 					printf ( "<Pflow> Name=%s\n", cmp->name ) ;
 diff --git a/Source/ee/eespre.c b/Source/ee/eespre.c
 index 0e81959..b7ef077 100644
 --- a/Source/ee/eespre.c
@@ -387,7 +496,7 @@ index a698fc1..d2746f6 100644
  				i, F->name, F->namet, *F->vart);
  		}
 diff --git a/Source/ee/epsinput.c b/Source/ee/epsinput.c
-index 467ecb4..49da979 100644
+index 467ecb4..f1e8cb0 100644
 --- a/Source/ee/epsinput.c
 +++ b/Source/ee/epsinput.c
 @@ -258,7 +258,7 @@ void esoint(FILE *fi, char *err, int Ntime,
@@ -399,6 +508,37 @@ index 467ecb4..49da979 100644
  		cat = Estl->catnm;
  	Rq = Estl->Rq;
  	
+@@ -534,7 +534,7 @@ void esdatgt(FILE *fi, int i, int Ndata, TLIST *Tlist)
+ 				Tlist->cval[i] = *s;
+ 				break;
+ 			}
+-			Tml = Tlist - 1;
++			Tml = (j > 0) ? Tlist - 1 : NULL;	// 先頭要素の前は配列外
+ 			if (Tml != NULL)
+ 			{	    
+ 				if (Tml->vtype == 'h' || Tml->vtype == 'H')
+diff --git a/Source/esy/escntldat.c b/Source/esy/escntldat.c
+index ac9bbff..8cee2bd 100644
+--- a/Source/esy/escntldat.c
++++ b/Source/esy/escntldat.c
+@@ -83,6 +83,8 @@ void Contrldata(FILE *fi, CONTL **Ct, int *Ncontl, CTLIF **Ci, int *Nctlif,
+ 			{
+ 				cts->type = cts->pathtype = ' ' ;
+ 				cts->path = NULL ;
++				cts->lft.s = NULL ;
++				cts->rgt.s = NULL ;
+ 			}
+ 		}
+ 	}
+@@ -454,6 +456,8 @@ int ctlrgtptr(char *s, CTLTYP *rgt,
+ 	}
+ 	if (err)
+ 	{
++		vptr.ptr = NULL ;
++		vptr.type = '\0' ;
+ 		err = ctlvptr(s, Simc, Ncompnt, Compnt, Nmpath, Mpath, Wd, Exsf, Schdl, &vptr, &vpath);
+ 		if (type == vptr.type)
+ 		{
 diff --git a/Source/esy/escntllb_s.c b/Source/esy/escntllb_s.c
 index 2cc09d8..e2e7c71 100644
 --- a/Source/esy/escntllb_s.c
@@ -412,8 +552,50 @@ index 2cc09d8..e2e7c71 100644
  	int  i, nk;
  	
  	if ((i = (int)strlen(s)) == 0)
+diff --git a/Source/esy/escntlsch_s.c b/Source/esy/escntlsch_s.c
+index 139974a..876581f 100644
+--- a/Source/esy/escntlsch_s.c
++++ b/Source/esy/escntlsch_s.c
+@@ -95,7 +95,8 @@ void Contlschdlr(double dTM, int Ncontl, CONTL *Contl, int Nmpath, MPATH *Mpath,
+ 		
+ 		if (Contl->lgv)
+ 		{
+-			if ( Contl->cst != NULL )
++			// 左辺・右辺の解決に失敗した設定式（Contrldata でエラー表示済み）は適用しない
++			if ( Contl->cst != NULL && Contl->cst->lft.s != NULL && Contl->cst->rgt.s != NULL )
+ 			{
+ 				if (Contl->cst->type == VAL_CTYPE)
+ 				{
+diff --git a/Source/func/DAINYUU.c b/Source/func/DAINYUU.c
+index 489a320..1b964a8 100644
+--- a/Source/func/DAINYUU.c
++++ b/Source/func/DAINYUU.c
+@@ -35,14 +35,21 @@ void DAINYUU_MP(P_MENN *mp, P_MENN *op, int opn, int mpn){
+ 	k = 0;
+ 	for (i = 0; i < opn; i++){
+ 
+-		mp[k].P = (XYZ *)malloc(sizeof(XYZ)*op[i].polyd);
++		// 構造体を先にコピー（P, opname のポインタもコピーされる）
+ 		mp[k] = op[i];
+ 		mp[k].wd = 0;
+ 
++		// P は新たに確保してディープコピー（コピー前に malloc すると上書きでリークする）
++		mp[k].P = (XYZ *)malloc(sizeof(XYZ)*op[i].polyd);
++		for (l = 0; l < op[i].polyd; l++){
++			mp[k].P[l] = op[i].P[l];
++		}
++
+ 		mp[k].sbflg = 0;
+ 		mp[k].wlflg = 0;
+ 
+-		strcpy(mp[k].opname, op[i].opname);
++		// opname は構造体コピーで op[i].opname と同じポインタになっている（読み取り専用）。
++		// 自分自身への strcpy は未定義動作（重複領域コピー）のため行わない
+ 		for (j = 0; j < op[i].wd; j++){
+ 			k++;
+ 
 diff --git a/Source/func/DATAIN.c b/Source/func/DATAIN.c
-index 2487f22..7e0aa3c 100644
+index 2487f22..a451b9a 100644
 --- a/Source/func/DATAIN.c
 +++ b/Source/func/DATAIN.c
 @@ -247,9 +247,28 @@ void rmpdata(FILE *fi, RRMP *rp, MADO *wp){
@@ -461,6 +643,48 @@ index 2487f22..7e0aa3c 100644
  
  	while (fscanf(fi, "%s", NAME), NAME[0] != ';'){
  
+@@ -871,7 +896,8 @@ void bdpdata(FILE *fi, int *bdpn, BBDP **bp,EXSFS *Exsf){
+ 				rmpdata(fi, rp, wp);
+ 
+ 				rp++;
+-				wp = rp->WD;
++				// 最後の RMP では rp が配列末尾を越えるため、ここで rp->WD は読まない
++				// （wp は次の RMP の読み込み時に設定し直される）
+ 			}
+ 			else{
+ 				printf("ERROR----<SBLK> or <RMP> : %s \n", NAME);
+diff --git a/Source/mc/mchcload.c b/Source/mc/mchcload.c
+index 8cbdc1f..4f0fb2b 100644
+--- a/Source/mc/mchcload.c
++++ b/Source/mc/mchcload.c
+@@ -560,8 +560,12 @@ void Hcldcfv(int Nhcload, HCLOAD *Hcload)
+ 				Eo->Co = 0.0 ;
+ 				cfin = Eo->coeffin ;
+ 				*cfin = -Hcload->Ga ;
+-				cfin++ ;
+-				*cfin = 0.0;
++				// 出口温度の係数は湿りコイル指定(wet=='y', Ni=2)の場合のみ存在する
++				if ( Eo->Ni > 1 )
++				{
++					cfin++ ;
++					*cfin = 0.0;
++				}
+ 				//*cfin = 0.0 ;
+ 
+ 				//Eo->coeffo = 1.0e5 ;
+diff --git a/Source/mc/mcomvav.c b/Source/mc/mcomvav.c
+index d8f4323..5747219 100644
+--- a/Source/mc/mcomvav.c
++++ b/Source/mc/mcomvav.c
+@@ -272,7 +272,7 @@ double	OMflowcalc(OMVAV *OMvav, WDAT *Wd)
+ int colkey(char *s, char **key)
+ {
+ 	char *st;
+-	char ss[SCHAR];
++	static char ss[SCHAR];	// key[] は ss を指したまま呼び出し元へ返るため static とする
+ 	int  i, nk;
+ 	
+ 	if ((i = (int)strlen(s)) == 0)
 diff --git a/Source/mc/mcpump.c b/Source/mc/mcpump.c
 index 2b9eeb8..4776930 100644
 --- a/Source/mc/mcpump.c

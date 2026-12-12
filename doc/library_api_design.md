@@ -322,7 +322,7 @@ Go 版は警告を出す。Go 版の方が安全なので追随しない)。
 | ~~FD の Close 漏れ(`Fwdata`/`Fwdata2`/`VCFILE.Fi`)~~ | **解決済**(`719a2e5`)。`Simc` 生成直後に `defer eeflcloseInput()`。回帰テスト `TestEntry_DoesNotLeakFileDescriptors` |
 | ~~`Preexit()` の `os.Stdin.Read`~~ | **解決済**(`719a2e5`)。キー入力待ちを除去(C版 `-nstop` 常時有効と等価) |
 | ~~`os.Exit` 67件~~・~~`panic` 189件~~ | **解決済**。`os.Exit` は全67箇所を `eeslismExit(code)`(`*ExitError` を値とする panic)に置換し、`Entry` の入口の defer で recover して `*ExitError{Code}` を返す(`winerror.go`)。それ以外の panic(明示的な `panic(` と実行時エラー)は同じ defer で recover して `*PanicError{Value, Stack, Func, File, Line}` を返す(下記「panic のエラー化」)。CLI は `EntryOptions.PropagatePanics` で従来どおり Go ランタイムの panic 表示・終了コード 2(snapshot 差分ゼロ)。壊れた入力の panic はファジングで洗い出して入力エラー(`*ExitError`)に直した(下記「壊れた入力のファジング」) |
-| 気象/カタログ/VCFILE のファイル依存 | 具体型注入点は3箇所のみ(`eefiles.go:51,56`, `eevcdat.go:86`)。`io.ReaderAt` / `fs.FS` 化 |
+| ~~気象/カタログ/VCFILE のファイル依存~~ | **解決済**。入力は `EntryOptions.InputFS`/`Input`、カタログ・気象は `CatalogFS`、出力は `Output`(`OutputFS`。`DirOutput`/`MemOutput`)で差し替えられる(下記「ファイル I/O 抽象化」) |
 | ~~標準出力・標準エラーへの直接出力(`fmt.Print*` 約470件)~~ | **解決済**。実行ごとの出力先 `SIMCONTL.Stdout`/`Stderr` 経由にし、`EntryWithOptions(..., EntryOptions{Stdout, Stderr})` で呼び出し側の `io.Writer` を渡せる(下記「標準出力・標準エラーの出力先」)。例外は `FNPws`/`FNXp` の2件 |
 | `Entry` が結果を返さない | 出力は既に `strings.Builder` に全量あり `Eeflclose` も破棄しない。`Entry` のシグネチャは保ち、結果を返す入口を別に設ける |
 
@@ -362,7 +362,7 @@ Go 版は警告を出す。Go 版の方が安全なので追随しない)。
 | 結果 DTO / フック | 未 |
 | 標準出力・標準エラーの出力先 | 完了(`EntryOptions`/`EntryWithOptions`。下記「標準出力・標準エラーの出力先」) |
 | 壊れた入力のファジング | 完了(`FuzzEntry`/`FuzzEntryRaw`、見つかった panic を入力エラーに。下記「壊れた入力のファジング」) |
-| ファイル I/O 抽象化 | 未(注入点3箇所 + `Eespre` の `.ewk` 書き出し) |
+| ファイル I/O 抽象化 | 完了(`EntryOptions.InputFS`/`Input`/`CatalogFS`/`Output`/`WriteWorkFiles`。下記「ファイル I/O 抽象化」) |
 
 **全セクションの DTO 化が完了**(2026-08-01)。テキスト経路はすべて DTO を通る。
 以降の残作業は「§残作業の見通し」参照。
@@ -403,10 +403,8 @@ API のエラー契約を作り直すことになるため。
 4. **結果 DTO / フック**: 判断3のとおり毎ステップフックが基本形。実装位置は
    `e79.go` のステップループ末尾1箇所で足りる。難所は「何を射影するか」の API 設計と、
    `SVDAY`/`QDAY`/`EDAY` が print 経路の副産物である問題。
-5. **ファイル I/O 抽象化**: 注入点は3箇所(`eefiles.go:51,56`, `eevcdat.go:86`)のままで、
-   PCM で確立した `fs.FS` 注入をそのまま横展開できる。ただし
-   **`Eespre` が `.ewk` 5ファイルを副作用として書く**ので、そこも潰さないと
-   「ファイルを一切触らないライブラリ」にはならない(見落とされやすい)。
+5. ~~**ファイル I/O 抽象化**~~: 完了(下記「ファイル I/O 抽象化」)。
+   `Eespre` の `.ewk` 5ファイルも出力先経由にし、ライブラリ利用では既定で書かない。
 
 ## `os.Exit` のエラー化(完了)
 
@@ -497,7 +495,8 @@ C版が `exit(code)` していた致命的エラー(入力エラー・特異行�
   nil / `*ExitError`(C版どおりの入力エラー。想定内)/ `*PanicError`(Go 版が落ちた。要調査)の3種。
   `*PanicError` の `Func`+`File:Line`(と `Value` の型)を重複除去の鍵に使える。
 - 入力はファイルパスでしか渡せないので、各試行で一時ディレクトリにファイルを書く必要がある。
-  出力ファイル(`.es`・`.ewk`・`.log`・`.gchi`)も入力の隣に書かれる(④ファイル I/O 抽象化で解消予定)。
+  出力ファイル(`.es`・`.ewk`・`.log`・`.gchi`)も入力の隣に書かれる(④ファイル I/O 抽象化で解消済み。
+  ハーネスは `fstest.MapFS` 入力 + `MemOutput` になった)。
 - 手で見つけた panic(数分で4種): 室の数値欄が数値でない(`parseRoom` の `panic(err)`)、未定義の窓名
   (`Rmexct` の nil 参照)、壁種別記号の誤り(`parseRoom`)、未定義の機器名を経路に書く
   (`buildPath` の `Component [...] not found`)、`RUN` の日付欠け(`parseGdatRun` の `panic(EOF)`)。
@@ -671,3 +670,159 @@ C版が `stdout`/`stderr` に直接出していたもの(日別進捗 `1/1 *`、
   `entryStdout`/`entryQuiet`(Writer 渡し)へ、パーサ系の単体テストは `captureMsg` へ置き換えた。
   `captureStdout` は「os.Stdout に何も出ないこと」と CLI 経路の確認にだけ使う。
   stdout_guard の allowlist(`assertStdoutClean`)は Writer の内容にそのまま適用している。
+
+## ファイル I/O 抽象化(完了)
+
+入力・カタログ(気象データを含む)・出力を実行ごとに差し替えられるようにし、ライブラリとして呼んだとき
+ディスクに一切触れずに計算できるようにした(`fileio.go`)。何も指定しなければ従来どおり OS のファイル
+システムをパスで直接使うので、CLI の出力ファイルの集合・中身・標準出力・終了コードは不変
+(snapshot check 全115ケース 3259 ファイル一致)。
+
+### API
+
+`EntryOptions`(「標準出力・標準エラーの出力先」で「将来は `fs.FS` 等の I/O 注入点も」とした実行環境の型)に
+フィールドを足した。新しい入口は作っていない(`Run` は `Run(model)` の DTO 入口のために取っておく。
+`Entry`/`EntryWithOptions` の引数 `InFile`/`efl_path` は、FS を指定したときその FS 上の名前として読み替える)。
+
+```go
+type OutputFS interface{ Create(name string) (io.WriteCloser, error) }
+type DirOutput string                 // filepath.Join(dir, name) に os.Create(サブディレクトリは作らない)
+type MemOutput struct{ ... }          // ゼロ値で使える。並行安全
+func NewMemOutput() *MemOutput
+func (m *MemOutput) Files() map[string][]byte   // 名前は path.Clean(filepath.ToSlash(name))
+func (m *MemOutput) File(name string) ([]byte, bool)
+func (m *MemOutput) Names() []string
+
+type EntryOptions struct {
+	Stdout, Stderr  io.Writer
+	PropagatePanics bool
+	InputFS         fs.FS     // 入力・PCM テーブル・VCFILE(CLI のカレントディレクトリに当たる)。nil = OS
+	Input           io.Reader // 入力ファイルの中身(InFile は名前だけに使う)。nil = InFile を開く
+	CatalogFS       fs.FS     // efl_path の代わり(efl_path はその中のディレクトリ名)。nil = OS の efl_path
+	Output          OutputFS  // nil = OS(入力の隣。CLI と同じ)
+	WriteWorkFiles  bool      // .ewk も Output に書く(Output が nil なら常に書く)
+}
+```
+
+```go
+// ディレクトリから読み、メモリに出す
+out := eeslism.NewMemOutput()
+err := eeslism.EntryWithOptions("case.txt", ".", eeslism.EntryOptions{
+	InputFS:   os.DirFS("cases"),
+	CatalogFS: os.DirFS("Base"),
+	Output:    out,
+})
+rm, _ := out.File("case_rm.es")
+
+// 入力をメモリで(fstest.MapFS でも io.Reader でも)
+err = eeslism.EntryWithOptions("case.txt", "Base", eeslism.EntryOptions{
+	Input:     strings.NewReader(text),
+	InputFS:   fstest.MapFS{"pcm_table.txt": {Data: table}}, // 入力から参照されるファイル
+	CatalogFS: os.DirFS("."),
+	Output:    out,
+})
+
+// ディレクトリに出す(入力の隣は汚さない)
+err = eeslism.EntryWithOptions("case.txt", ".", eeslism.EntryOptions{
+	InputFS: os.DirFS("cases"), CatalogFS: os.DirFS("Base"), Output: eeslism.DirOutput("out"),
+})
+```
+
+godoc の Example: `ExampleEntryWithOptions_memOutput`・`ExampleEntryWithOptions_mapFS`・`ExampleDirOutput`
+(`example_fileio_test.go`)。
+
+### 判断
+
+- **名前空間**: `InputFS` は「CLI のカレントディレクトリ」に当たる。`InFile` はその上のスラッシュ区切りの名前で、
+  出力名(`Simc.Ofname` = 入力名から拡張子を除いたもの、または GDAT の `out=`)もそのまま `Output.Create` に渡る
+  (`sub/case.txt` → `sub/case_rm.es`)。CLI を `cd root && eeslism sub/case.txt` と呼んだときと同じ名前・
+  `.es` ヘッダ(`-dtf`)になる。PCM テーブルは入力ファイルのディレクトリ起点、VCFILE は InputFS のルート起点
+  (OS 経路のカレントディレクトリ起点と同じ)。
+- **パス指定の互換**: OS 経路の実装 `osDirFS`(カタログ: 絶対パスはそのまま、相対は `filepath.Join(efl_path, name)`)・
+  `pcmTableDir`・`vcfileCwd`・`osOutput`(`os.Create(name)` そのまま)は、従来のパス解決を1文字も変えない
+  (`os.DirFS` は `..`・絶対パスを弾くので使わない)。FS 経路では `fs.ValidPath` に従う(絶対パスの気象データ・
+  `..` を含む名前は見つからない扱い = C版と同じ「開けない」エラー)。
+- **入力を FS で渡したら出力先も必須**: `InputFS`/`Input` を指定して `Output` が nil なら、計算せずに
+  エラー(`errOutputRequired`)を返す。nil を OS とすると、メモリ入力のつもりで作業ディレクトリに書いてしまうため。
+  `CatalogFS` だけの指定は OS 出力のまま可。`CatalogFS` 内のディレクトリとして `efl_path` が不正なら `*fs.PathError`。
+- **中間ファイル `.ewk`**: C版の後段が読み直すためのもので、Go 版は文字列で受け渡しており計算には使わない
+  (snapshot は比較している)。出力先未指定(CLI・`Entry`)では従来どおり書く。`Output` を指定した実行では
+  **既定で書かない**(ライブラリ利用者に不要な成果物を出さない)。`WriteWorkFiles` で `Output` に書ける
+  (ディスク実行との完全一致の検証に使う)。
+- **途中終了時の出力**: `MemOutput` は `Create` の時点で空のファイルを登録し、書くたびに中身が増える。
+  CLI は `.log`・`.gchi`・`_bdh.es`・`_place*.gchi` を非バッファで書き、`.es` は `Eeflclose` で一括して書くので、
+  途中終了時に残るのは `.ewk`・途中までの `.log`/`.gchi` 等で `.es` は無い。`MemOutput` に残るものもこれと同じ
+  (`TestEntry_MemOutputMatchesDisk` の `exit_*`/`panic_day`)。
+- **後始末**: `runFiles.Create` が開いた書き込み先を覚え、`EntryWithOptions` の defer(recover より先に走る)
+  `closeAll` が閉じ残しを閉じる。`outFile` が二重クローズを防ぐ(関数内の `defer Close` と重なるため)。
+- **状態の置き場所**: `SIMCONTL.files`(`*runFiles`)。nil は OS(`NewSIMCONTL` の既定。単体テスト向け)。
+  パッケージ変数は増やしていない。`SIMCONTL.Ferr` は `*os.File` から `io.Writer` にした(ログを `MemOutput` 等に書くため。
+  `closeLogFile` は `io.Closer` なら閉じる)。
+- **C の関数名・ファイル構成は不変**。出力先を持たなかった関数には引数を足した: `Eesprera(file, files, ferr)`、
+  `HOUSING_PLACE(out, ...)`・`bdhpri(out, ...)`・`ZPRINT(out, ...)`・`ERRPRINT.go` のデバッグ出力群(`out OutputFS`)、
+  `Refcmpdat(efl fs.FS, ...)`・`PFcmpdata(efl fs.FS, ...)`。
+
+### 外部ファイルの洗い出し
+
+| 種類 | 名前の出どころ | 読み書き | 経路 |
+|---|---|---|---|
+| 入力ファイル | 引数 `InFile` | 読 | `InputFS`/`Input`(`Eesprera`) |
+| PCM 物性値テーブル | PCM の `spcheattable=`/`conducttable=` | 読 | `InputFS`(入力のディレクトリ起点)。`PCMInput.Tables` でも渡せる |
+| VCFILE データ | VCFILE の `-f` | 読 | `InputFS`(ルート起点)。`VcfileInput.Contents` でも渡せる |
+| 気象データ | GDAT `FILE w=` | 読(2本: `Fwdata`/`Fwdata2`) | `CatalogFS`(Seek できなければ全量をメモリに) |
+| 給水温度 `supw.efl` | 固定 | 読 | `CatalogFS` |
+| 曜日 `dayweek.efl` | 固定 | 読 | `CatalogFS` |
+| 壁材料 `wbmlist.efl` | 固定(入力の `wbmlist=` で差し替え) | 読 | `CatalogFS` |
+| 圧縮機 `reflist.efl` / ポンプ・ファン `pumpfanlst.efl` | 固定(EQPCAT) | 読 | `CatalogFS` |
+| `.es`(`_rm`・`_wd` 等) | `Ofname` + 種別 | 書(`Eeflclose` で一括) | `Output` |
+| `_bdh.es` | `Ofname` | 書 | `Output`(`bdhpri`) |
+| `<出力名>.log` | `Ofname` | 書(`*log` 無しでも空で作る。C版と同じ) | `Output`(`Gdata`) |
+| 日影 `_shadow`/`_I`/`_lwr`/`_ffactor.gchi` | 入力名 | 書(計算中に逐次) | `Output`(`newShadowCalc`) |
+| 日影 `_placeLP`/`_placeOP`/`_placeALL.gchi` | 入力名 | 書 | `Output`(`HOUSING_PLACE`) |
+| 前処理 `bdata0`/`bdata`/`schtba`/`schnma`/`week.ewk` | 入力名 | 書 | `Output`(`WriteWorkFiles`。出力先未指定なら常に) |
+| デバッグ出力 `ZPRINT`/`ERRPRINT.go` の `.gchi` | 引数 | 書 | `OutputFS` 引数(Entry からは呼ばれない死コード) |
+
+入力中の `%s`/`%sn` はスケジュールの行で、ファイル参照ではない。
+
+### 残した直接 I/O
+
+非テストコードの `os.Open`/`os.Create`/`os.ReadFile` 等は、抽象の OS 実装の中だけに残る:
+`fileio.go`(`DirOutput.Create`・`osOutput.Create`・`osDirFS.Open`・`runFiles.openInput` の OS 経路)、
+`blpcm.go` の `pcmTableDir.Open`、`eevcdat.go` の `vcfileCwd.Open`。`main.go` は CLI で、ファイルを直接開かない
+(`os.Args`・`os.Exit` のみ)。`os.Getenv("DEBUG_PCM")`(`blwall.go`)はファイル I/O ではない。
+
+### 並行実行
+
+実行ごとの入出力先は `SIMCONTL` に持たせているので、同じ `InputFS`・`CatalogFS`(読み取りのみ)を共有しても、
+実行ごとに別の `MemOutput`/`DirOutput` を渡せば互いに干渉しない(`.ewk` も入力の隣に書かれない)。
+同じ入力ディレクトリを OS 経路(出力先未指定)で並行に実行すると、従来どおり同じ名前の出力ファイルを奪い合う。
+
+### テスト(`entry_fileio_test.go`)
+
+- `TestEntry_MemOutputMatchesDisk`: 代表 13 ケース(単室 + `*log`、スケジュール、日影 `coordnt` + `*log`、樹木の日影、
+  日よけ、VAV、蓄熱槽、VCFILE、PCM テーブル、放射床、入力段の `*ExitError`、気象データが無い `*ExitError`(`.log`・`.gchi`
+  の後)、日ループ先頭の `*PanicError`)で、CLI 相当のディスク実行(入力を置いた作業ディレクトリで `EntryWithOptions`)と
+  `MemOutput`+`WriteWorkFiles` のファイル集合・中身・標準出力・エラーが完全一致。`WriteWorkFiles` なしでは `.ewk` だけが
+  無いこと、入力ディレクトリに何も書かれないことも確かめる。
+- `TestEntry_MapFSWritesNothingToDisk`: 入力・カタログとも `fstest.MapFS`、出力 `MemOutput` で、作業ディレクトリ・
+  入力の元ディレクトリ・カタログに新しいファイルができない。`Input`(`io.Reader`)でも同じ結果。`os.DirFS` と同じ結果。
+- `TestEntry_MemOutputConcurrent`: 同じ InputFS/CatalogFS で `MemOutput` を並行3本(日影・PCM テーブル・VCFILE)、
+  単独実行と一致(`-race`)。
+- `TestEntry_OutputClosedOnAbnormalExit`: 正常・`*ExitError` 2種・`*PanicError` で、`Output` から作った書き込み先が
+  すべて1回ずつ閉じられてから返る。
+- `TestEntry_FileIOOptionErrors`(出力先なし・不正な efl_path・入力が無い)、`TestDirOutput_MatchesMemOutput`、`TestMemOutput`。
+
+### ファジングハーネス
+
+`FuzzEntry`/`FuzzEntryRaw` と回帰ケース(`entry_fuzz_regress*_test.go`)は、入力を `fstest.MapFS{"fuzz.txt"}`、
+カタログを `../Base` を1回だけ読み込んだ `MapFS`(`fuzzCatalog`)、出力を `MemOutput` にした(`fuzzEntryMem`)。
+試行ごとの `t.TempDir` は不要になった。探索モードでは試行前後で作業ディレクトリに増えたファイルを
+「直接のファイル作成」(`file-*.txt`)として記録する。
+
+速度(同じマシン、シードのみ `-count=10`(430 試行)を3回): ディスク 5.2〜5.7 秒 → メモリ 3.4 秒(1試行 約 12ms → 8ms)。
+回帰 165 ケース: 1.0〜1.6 秒 → 0.5 秒。
+探索(`tests/fuzz/run_fuzz.sh`、2026-12、メモリ入出力化の後): `FuzzEntry` 3 分(4 並列、33,396 試行、終盤 254 試行/秒)、
+`FuzzEntryRaw` 2 分(3 並列、66,584 試行)。panic・`os.Stdout` への直接出力・作業ディレクトリへの直接のファイル作成はゼロ。
+ハング3件はいずれも既知の「遅い入力」(窓の高さ `-WH -273.15`・PCM の `DivTemp=1e9`。「壊れた入力のファジング」の残り 1.)。
+変更前のハーネス(ディスク入出力)で同じ条件の `FuzzEntry` を 60 秒回したときは 5,037 試行(遅い入力に当たる割合で
+上下するので目安)。

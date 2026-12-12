@@ -20,6 +20,11 @@ type InputDocument struct {
 	Schtb *SchtbInput // SCHTB(Eespre が切り出したスケジュール表)
 	Schnm *SchnmInput // SCHNM(Eespre が切り出した季節・曜日の組み合わせ)
 
+	// Week は WEEK(曜日の起算日)。nil なら dayweek.efl の既定。
+	// 曜日表 Simc.Daywk へはパース段で適用済みで、buildModel は使わない
+	// (Building が WEEK を保持し lower で戻すために持つ)。
+	Week *WeekInput
+
 	// Sections は本体のセクション。構築はこの順に行う。
 	// 室(ROOM)→換気(VENT)のように後のセクションが前のセクションで構築された
 	// モデルを名前で参照するため、C 版と同じく入力に現れた順を保つ。

@@ -139,6 +139,9 @@ type SIMCONTL struct {
 	// files は入出力先(fileio.go。EntryOptions の InputFS / CatalogFS / Output)。
 	// nil は OS のファイルシステムをパスで直接使う(NewSIMCONTL の既定。単体テスト向け)。
 	files *runFiles
+
+	// docHook は EntryOptions.docHook(テスト専用)。Eeinput がパース結果を置き換える。
+	docHook func(*InputDocument) *InputDocument
 }
 
 // simRuntimeT はシミュレーション実行中に変化する状態をまとめたもの。

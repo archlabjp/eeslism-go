@@ -139,6 +139,11 @@ type EntryOptions struct {
 	// panic はファジングでほぼ入力エラーに直したので、*PanicError の回収・FD の後始末・
 	// PropagatePanics の検証(entry_panic_test.go)はここで panic を起こして行う。
 	testHook func(stage string)
+
+	// docHook はパッケージ内テスト専用の差し込み口(非公開)。nil でなければ
+	// parseInputDocument の結果を置き換えてから buildModel に渡す
+	// (Building 経路 lift→lower の検証用。building_roundtrip_test.go)。
+	docHook func(*InputDocument) *InputDocument
 }
 
 /*
@@ -231,6 +236,7 @@ func EntryWithOptions(InFile string, efl_path string, opts EntryOptions) (err er
 	Simc.files = files
 	// 標準出力・標準エラー相当の出力先(nil は出力しない)。
 	Simc.Stdout, Simc.Stderr = opts.Stdout, opts.Stderr
+	Simc.docHook = opts.docHook
 	if Simc.Stdout == nil {
 		Simc.Stdout = io.Discard
 	}

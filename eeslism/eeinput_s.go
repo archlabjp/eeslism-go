@@ -626,6 +626,9 @@ func Eeinput(Ipath string, efl_path string, bdata, week, schtba, schnma string, 
 
 	// 全セクションのパース(実行条件 TITLE/GDAT/WEEK はここで Simc に適用する)
 	doc := parseInputDocument(efl_path, bdata, week, schtba, schnma, Simc, key, &M.Wd)
+	if Simc.docHook != nil {
+		doc = Simc.docHook(doc) // テスト専用(EntryOptions.docHook)
+	}
 
 	// DTO からのモデル構築
 	b := buildModel(doc, Ipath, Simc, M)
@@ -839,6 +842,9 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 		eeslismExit(EXIT_DAYWEK)
 	}
 	Dayweek(string(fi_dayweek), week, Simc.Daywk, key, Simc.msg())
+	if key != 0 {
+		doc.Week = parseWeek(week, Simc.msg()) // Building が保持するため(適用は上の Dayweek で済み)
+	}
 
 	if Simc.Debug {
 		dprdayweek(Simc.stdout(), Simc.Daywk)

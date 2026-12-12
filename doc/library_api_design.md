@@ -321,7 +321,7 @@ Go 版は警告を出す。Go 版の方が安全なので追随しない)。
 | ~~`ResetGlobalState` が `Entry` から呼ばれていない~~ | **解決済**(`719a2e5`)。`Entry` 冒頭で呼ぶ。回帰テスト `TestEntry_TwiceProducesIdenticalOutput` |
 | ~~FD の Close 漏れ(`Fwdata`/`Fwdata2`/`VCFILE.Fi`)~~ | **解決済**(`719a2e5`)。`Simc` 生成直後に `defer eeflcloseInput()`。回帰テスト `TestEntry_DoesNotLeakFileDescriptors` |
 | ~~`Preexit()` の `os.Stdin.Read`~~ | **解決済**(`719a2e5`)。キー入力待ちを除去(C版 `-nstop` 常時有効と等価) |
-| `os.Exit` 68件・`panic` 189件 | ライブラリでは致命的。`os.Exit`→`panic` 置換 + 入口で `recover` の2段構え(別タスク) |
+| ~~`os.Exit` 67件~~・`panic` 189件 | `os.Exit` は**解決済**。全67箇所を `eeslismExit(code)`(`*ExitError` を値とする panic)に置換し、`Entry` の入口の defer で recover して `*ExitError{Code}` を返す(`winerror.go`)。`main.go` は `errors.As` で取り出した `Code` で `os.Exit` する(CLI の標準出力・標準エラー・終了コード・出力ファイルは不変。snapshot 差分ゼロ)。それ以外の `panic` は未着手(下記) |
 | 気象/カタログ/VCFILE のファイル依存 | 具体型注入点は3箇所のみ(`eefiles.go:51,56`, `eevcdat.go:86`)。`io.ReaderAt` / `fs.FS` 化 |
 | `Entry` が結果を返さない | 出力は既に `strings.Builder` に全量あり `Eeflclose` も破棄しない。`Entry` のシグネチャは保ち、結果を返す入口を別に設ける |
 
@@ -357,7 +357,7 @@ Go 版は警告を出す。Go 版の方が安全なので追随しない)。
 | 7-3. 日影・幾何(DIVID/COORDNT/OBS/TREE/POLYGON/SHDSCHTB) | 完了(`dto_shadow.go` + `DATAIN.go`) |
 | `Model` 型・`Eeinput` の2段化 | 完了(`Model` = `eeinput_s.go`、`InputDocument` = `dto_document.go`。`parseInputDocument` → `buildModel`。GDAT/TITLE/WEEK はパース段で `Simc` に即時適用) |
 | `Run(model, opts)` 入口 | 未 |
-| `os.Exit`/`panic` のエラー化 | 未 |
+| `os.Exit`/`panic` のエラー化 | `os.Exit` は完了(`*ExitError`。下記「`os.Exit` のエラー化」)。`panic` は未 |
 | 結果 DTO / フック | 未 |
 | ファイル I/O 抽象化 | 未(注入点3箇所 + `Eespre` の `.ewk` 書き出し) |
 
@@ -390,7 +390,9 @@ API のエラー契約を作り直すことになるため。
    特定順序で呼び、間に `Balloc`/`Elmalloc`/`Roomelm`/`Hclelm` 等の非セクション処理を挟む。
    **`Eeinput` の switch を「テキスト→DTO を集める第1パス」と「DTO→内部モデルを
    固定順で構築する第2パス」に割る**のが自然で、第1パスは既に全部揃っている。
-3. **`os.Exit` 72件 / `panic` 181件**: 実質的なブロッカーはこちら(DTO 化より数が多い)。
+3. **~~`os.Exit` 72件~~ / `panic` 181件**: 実質的なブロッカーはこちら(DTO 化より数が多い)。
+   `os.Exit` は完了(下記「`os.Exit` のエラー化」)。残りは `panic` の扱いと、
+   エラーに「どのセクションのどのエントリか」を載せること。
    `os.Exit`→`panic`+入口 `recover` の2段構えでよいが、**`recover` 後に返すエラー型**
    (どのセクションのどのエントリか)を決めないと利用者体験は panic と大差ない。
    DTO 化で「どのエントリか」が構造として分かるようになったので索引付きの
@@ -402,3 +404,35 @@ API のエラー契約を作り直すことになるため。
    PCM で確立した `fs.FS` 注入をそのまま横展開できる。ただし
    **`Eespre` が `.ewk` 5ファイルを副作用として書く**ので、そこも潰さないと
    「ファイルを一切触らないライブラリ」にはならない(見落とされやすい)。
+
+## `os.Exit` のエラー化(完了)
+
+C版が `exit(code)` していた致命的エラー(入力エラー・特異行列・ファイルが開けない等)で、
+ライブラリとして呼んだ `Entry` が呼び出し元のプロセスごと終了しないようにした。
+
+- **型**: `ExitError{Code int}`(公開。`winerror.go`)。`Code` は C版と同じ `EXIT_*`
+  または 1。メッセージ(Eprint / `Preexit` の "Press Hit Return Key .......")は従来どおり
+  打ち切り前に標準出力・ログへ出し終えているので、`ExitError` は終了コードだけを運ぶ。
+- **打ち切り**: 旧 `os.Exit(code)` の全67箇所を `eeslismExit(code)` に置換。
+  `panic(&ExitError{Code: code})` で即座に処理を打ち切る(C の関数名・ファイル構成は不変)。
+- **回収**: `Entry` が最初に登録する defer で recover し、名前付き戻り値 `err` に入れる。
+  最後に走るので、入力ファイル(`eeflcloseInput`)・ログ(`closeLogFile`)・日影計算の
+  出力ファイル(`sh.fp1`〜`fp4`。defer 位置を `newShadowCalc` 直後に移した)は先に閉じられ、
+  途中終了でも FD は漏れない(`TestEntry_ExitErrorDoesNotLeakFileDescriptors`)。
+  出力ファイルはすべて非バッファの `*os.File` への直接書き込みか、`Eeflclose` での一括書き出し
+  なので、defer が走るようになっても途中終了時のファイルの有無・中身は変わらない。
+- **それ以外の panic は recover しない**: 進行中の panic が `eeslismExit` から起きたかを
+  recover せずに `runtime.Callers` で判定する(`panicFromEeslismExit`。`runtime.gopanic` の
+  直下のフレームを見る)。recover → 再 panic だと Go 1.25 以降は表示が
+  `panic: ... [recovered, repanicked]` に変わり、スタックトレースの起点も Entry に変わるため。
+  Go のバグ等による panic は従来どおりの表示・終了コード 2 で落ちる
+  (`TestEntry_NonExitPanicIsNotRecovered`、snapshot の `pcm_spc_table`)。
+- **CLI**: `main.go` は `*ExitError` なら何も表示せず `os.Exit(Code)`。それ以外の error は
+  従来どおり stderr に出して終了コード 1。
+- **並行実行**: グローバル状態は増やしていない(panic 値と Entry のローカル変数のみ)。
+  `TestEntry_ExitErrorConcurrentWithNormalRuns` を `-race` で確認。
+- **プロセス内テスト化**: `TestEntry_ExitErrorCodes`(EXIT_PFLOW / EXIT_MATINV / 1 / EXIT_INPUT)、
+  `TestMatinvExit_ExitCode`(子プロセス → プロセス内)、`TestBuildVcfile_MissingFileStopsWithExitError`、
+  `Test_Sample`(skip 解除)、`TestCoverage_AllComparisonCases` に `simple_cooling_test` と
+  `vwv_hcldw_test` を戻した。
+

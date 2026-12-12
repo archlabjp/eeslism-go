@@ -476,19 +476,19 @@ func boiprint(fo io.Writer, id int, Boi []*BOI) {
 	switch id {
 	case 0:
 		if len(Boi) > 0 {
-			fmt.Fprintf(fo, "%s  %d\n", BOILER_TYPE, len(Boi))
+			cfprintf(fo, "%s  %d\n", BOILER_TYPE, len(Boi))
 		}
 		for _, boi := range Boi {
-			fmt.Fprintf(fo, " %s 1 7\n", boi.Name)
+			cfprintf(fo, " %s 1 7\n", boi.Name)
 		}
 	case 1:
 		for _, boi := range Boi {
-			fmt.Fprintf(fo, "%s_c c c %s_G m f %s_Ti t f %s_To t f ", boi.Name, boi.Name, boi.Name, boi.Name)
-			fmt.Fprintf(fo, "%s_Q q f  %s_E e f %s_P e f\n", boi.Name, boi.Name, boi.Name)
+			cfprintf(fo, "%s_c c c %s_G m f %s_Ti t f %s_To t f ", boi.Name, boi.Name, boi.Name, boi.Name)
+			cfprintf(fo, "%s_Q q f  %s_E e f %s_P e f\n", boi.Name, boi.Name, boi.Name)
 		}
 	default:
 		for _, boi := range Boi {
-			fmt.Fprintf(fo, "%c %.4g %4.2f %4.2f %4.0f %4.0f %2.0f\n",
+			cfprintf(fo, "%c %.4g %4.2f %4.2f %4.0f %4.0f %2.0f\n",
 				boi.Cmp.Elouts[0].Control, boi.Cmp.Elouts[0].G,
 				boi.Tin, boi.Cmp.Elouts[0].Sysv, boi.Q, boi.E, boi.Ph)
 		}
@@ -636,42 +636,42 @@ func boidmprt(fo io.Writer, id int, Boi []*BOI, k dmKind) {
 	switch id {
 	case 0:
 		if len(Boi) > 0 {
-			fmt.Fprintf(fo, "%s  %d\n", BOILER_TYPE, len(Boi))
+			cfprintf(fo, "%s  %d\n", BOILER_TYPE, len(Boi))
 		}
 		for _, boi := range Boi {
-			fmt.Fprintf(fo, " %s 1 22\n", boi.Name)
+			cfprintf(fo, " %s 1 22\n", boi.Name)
 		}
 	case 1:
 		for _, boi := range Boi {
-			fmt.Fprintf(fo, "%s_Ht H d %s_T T f ", boi.Name, boi.Name)
-			fmt.Fprintf(fo, "%s_ttn h d %s_Tn t f %s_ttm h d %s_Tm t f\n",
+			cfprintf(fo, "%s_Ht H d %s_T T f ", boi.Name, boi.Name)
+			cfprintf(fo, "%s_ttn h d %s_Tn t f %s_ttm h d %s_Tm t f\n",
 				boi.Name, boi.Name, boi.Name, boi.Name)
-			fmt.Fprintf(fo, "%s_Hh H d %s_Qh Q f %s_Hc H d %s_Qc Q f\n",
+			cfprintf(fo, "%s_Hh H d %s_Qh Q f %s_Hc H d %s_Qc Q f\n",
 				boi.Name, boi.Name, boi.Name, boi.Name)
-			fmt.Fprintf(fo, "%s_th h d %s_qh q f %s_tc h d %s_qc q f\n",
+			cfprintf(fo, "%s_th h d %s_qh q f %s_tc h d %s_qc q f\n",
 				boi.Name, boi.Name, boi.Name, boi.Name)
-			fmt.Fprintf(fo, "%s_He H d %s_E E f %s_te h d %s_Em e f\n",
+			cfprintf(fo, "%s_He H d %s_E E f %s_te h d %s_Em e f\n",
 				boi.Name, boi.Name, boi.Name, boi.Name)
-			fmt.Fprintf(fo, "%s_Hp H d %s_P E f %s_tp h d %s_Pm e f\n\n",
+			cfprintf(fo, "%s_Hp H d %s_P E f %s_tp h d %s_Pm e f\n\n",
 				boi.Name, boi.Name, boi.Name, boi.Name)
 		}
 	default:
 		for _, boi := range Boi {
-			fmt.Fprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
+			cfprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
 				boi.Tidy.at(k).Hrs, boi.Tidy.at(k).M,
 				boi.Tidy.at(k).Mntime, boi.Tidy.at(k).Mn,
 				boi.Tidy.at(k).Mxtime, boi.Tidy.at(k).Mx)
 
-			fmt.Fprintf(fo, "%1d %3.1f ", boi.Qdy.at(k).Hhr, boi.Qdy.at(k).H)
-			fmt.Fprintf(fo, "%1d %3.1f ", boi.Qdy.at(k).Chr, boi.Qdy.at(k).C)
-			fmt.Fprintf(fo, "%1d %2.0f ", boi.Qdy.at(k).Hmxtime, boi.Qdy.at(k).Hmx)
-			fmt.Fprintf(fo, "%1d %2.0f ", boi.Qdy.at(k).Cmxtime, boi.Qdy.at(k).Cmx)
+			cfprintf(fo, "%1d %3.1f ", boi.Qdy.at(k).Hhr, boi.Qdy.at(k).H)
+			cfprintf(fo, "%1d %3.1f ", boi.Qdy.at(k).Chr, boi.Qdy.at(k).C)
+			cfprintf(fo, "%1d %2.0f ", boi.Qdy.at(k).Hmxtime, boi.Qdy.at(k).Hmx)
+			cfprintf(fo, "%1d %2.0f ", boi.Qdy.at(k).Cmxtime, boi.Qdy.at(k).Cmx)
 
-			fmt.Fprintf(fo, "%1d %3.1f ", boi.Edy.at(k).Hrs, boi.Edy.at(k).D)
-			fmt.Fprintf(fo, "%1d %2.0f ", boi.Edy.at(k).Mxtime, boi.Edy.at(k).Mx)
+			cfprintf(fo, "%1d %3.1f ", boi.Edy.at(k).Hrs, boi.Edy.at(k).D)
+			cfprintf(fo, "%1d %2.0f ", boi.Edy.at(k).Mxtime, boi.Edy.at(k).Mx)
 
-			fmt.Fprintf(fo, "%1d %3.1f ", boi.Phdy.at(k).Hrs, boi.Phdy.at(k).D)
-			fmt.Fprintf(fo, "%1d %2.0f\n", boi.Phdy.at(k).Mxtime, boi.Phdy.at(k).Mx)
+			cfprintf(fo, "%1d %3.1f ", boi.Phdy.at(k).Hrs, boi.Phdy.at(k).D)
+			cfprintf(fo, "%1d %2.0f\n", boi.Phdy.at(k).Mxtime, boi.Phdy.at(k).Mx)
 		}
 	}
 }
@@ -680,18 +680,18 @@ func boimtprt(Simc *SIMCONTL, fo io.Writer, id int, Boi []*BOI, Mo int, tt int) 
 	switch id {
 	case 0:
 		if len(Boi) > 0 {
-			fmt.Fprintf(fo, "%s %d\n", BOILER_TYPE, len(Boi))
+			cfprintf(fo, "%s %d\n", BOILER_TYPE, len(Boi))
 		}
 		for _, boi := range Boi {
-			fmt.Fprintf(fo, " %s 1 2\n", boi.Name)
+			cfprintf(fo, " %s 1 2\n", boi.Name)
 		}
 	case 1:
 		for _, boi := range Boi {
-			fmt.Fprintf(fo, "%s_E E f %s_Ph E f \n", boi.Name, boi.Name)
+			cfprintf(fo, "%s_E E f %s_Ph E f \n", boi.Name, boi.Name)
 		}
 	default:
 		for _, boi := range Boi {
-			fmt.Fprintf(fo, " %.2f %.2f\n",
+			cfprintf(fo, " %.2f %.2f\n",
 				boi.MtEdy[Mo-1][tt-1].D*Simc.CffKWh, boi.MtPhdy[Mo-1][tt-1].D*Simc.CffKWh)
 		}
 	}

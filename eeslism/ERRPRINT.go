@@ -45,14 +45,14 @@ func errbekt_print(m int, a []bekt, name string) {
 	}
 	defer fp.Close()
 
-	fmt.Fprintf(fp, "%s ", name)
+	cfprintf(fp, "%s ", name)
 
 	for i = 0; i < len(a); i++ {
 		for j = 0; j < m; j++ {
-			fmt.Fprintf(fp, "%f %f %f %f\n", a[i].ps[j][0], a[i].ps[j][1], a[i].ps[j][2], a[i].ps[j][3])
+			cfprintf(fp, "%f %f %f %f\n", a[i].ps[j][0], a[i].ps[j][1], a[i].ps[j][2], a[i].ps[j][3])
 		}
 	}
-	fmt.Fprintf(fp, "\n")
+	cfprintf(fp, "\n")
 }
 
 /*--形態係数の出力--*/
@@ -62,14 +62,14 @@ func ffactor_printf(fp4 io.Writer, mp, lp []*P_MENN, Mon, Day int) {
 
 	k = mpn + lpn
 
-	fmt.Fprintf(fp4, "%d/%d\n", Mon, Day)
+	cfprintf(fp4, "%d/%d\n", Mon, Day)
 	for i = 0; i < mpn; i++ {
-		fmt.Fprintf(fp4, "%s\nFAIA %f\nFAIG %f\n", mp[i].opname, mp[i].faia, mp[i].faig)
+		cfprintf(fp4, "%s\nFAIA %f\nFAIG %f\n", mp[i].opname, mp[i].faia, mp[i].faig)
 		for j = 0; j < k; j++ {
 			if j < mpn && mp[i].faiwall[j] != 0.0 {
-				fmt.Fprintf(fp4, "%s %f\n", mp[j].opname, mp[i].faiwall[j])
+				cfprintf(fp4, "%s %f\n", mp[j].opname, mp[i].faiwall[j])
 			} else if j >= mpn && mp[i].faiwall[j] != 0.0 {
-				fmt.Fprintf(fp4, "%s %f\n", lp[j-mpn].opname, mp[i].faiwall[j])
+				cfprintf(fp4, "%s %f\n", lp[j-mpn].opname, mp[i].faiwall[j])
 			}
 		}
 	}
@@ -90,7 +90,7 @@ func e_printf(p []*P_MENN, name string) {
 	defer fp.Close()
 
 	for i = 0; i < len(p); i++ {
-		fmt.Fprintf(fp, "%d x=%f y=%f z=%f\n", i, p[i].e.X, p[i].e.Y, p[i].e.Z)
+		cfprintf(fp, "%d x=%f y=%f z=%f\n", i, p[i].e.X, p[i].e.Y, p[i].e.Z)
 	}
 }
 
@@ -99,13 +99,13 @@ func e_printf(p []*P_MENN, name string) {
 func shadow_printf(fp io.Writer, M, D int, mt float64, mp []*P_MENN) {
 	var i int
 
-	fmt.Fprintf(fp, "%d %d %5.2f", M, D, mt)
+	cfprintf(fp, "%d %d %5.2f", M, D, mt)
 
 	for i = 0; i < len(mp); i++ {
-		fmt.Fprintf(fp, " %1.2f", mp[i].sum)
+		cfprintf(fp, " %1.2f", mp[i].sum)
 	}
 
-	fmt.Fprintf(fp, "\n")
+	cfprintf(fp, "\n")
 }
 
 /*------MP面の情報出力----------------------*/
@@ -123,12 +123,12 @@ func mp_printf(mp []*P_MENN, name string) {
 	defer fp.Close()
 
 	for i = 0; i < len(mp); i++ {
-		fmt.Fprintf(fp, "name=%s wlflg=%d\n", mp[i].opname, mp[i].wlflg)
-		fmt.Fprintf(fp, "mp[%d]    wb=%f    wa=%f   ref=%f\n", i, mp[i].wb, mp[i].wa, mp[i].ref)
-		fmt.Fprintf(fp, "         e.X=%f   e.Y=%f   e.Z=%f\n", mp[i].e.X, mp[i].e.Y, mp[i].e.Z)
-		fmt.Fprintf(fp, "       grp.X=%f grp.Y=%f grp.Z=%f\n", mp[i].grp.X, mp[i].grp.Y, mp[i].grp.Z)
-		fmt.Fprintf(fp, "         G.X=%f   G.Y=%f   G.Z=%f\n", mp[i].G.X, mp[i].G.Y, mp[i].G.Z)
-		fmt.Fprintf(fp, "\n")
+		cfprintf(fp, "name=%s wlflg=%d\n", mp[i].opname, mp[i].wlflg)
+		cfprintf(fp, "mp[%d]    wb=%f    wa=%f   ref=%f\n", i, mp[i].wb, mp[i].wa, mp[i].ref)
+		cfprintf(fp, "         e.X=%f   e.Y=%f   e.Z=%f\n", mp[i].e.X, mp[i].e.Y, mp[i].e.Z)
+		cfprintf(fp, "       grp.X=%f grp.Y=%f grp.Z=%f\n", mp[i].grp.X, mp[i].grp.Y, mp[i].grp.Z)
+		cfprintf(fp, "         G.X=%f   G.Y=%f   G.Z=%f\n", mp[i].G.X, mp[i].G.Y, mp[i].G.Z)
+		cfprintf(fp, "\n")
 	}
 }
 
@@ -147,10 +147,10 @@ func gp_printf(gp [][]XYZ, mp []*P_MENN, name string) {
 	defer fp.Close()
 
 	for i = 0; i < len(mp); i++ {
-		fmt.Fprintf(fp, "mp[%d] %s\n", i, mp[i].opname)
+		cfprintf(fp, "mp[%d] %s\n", i, mp[i].opname)
 		k = 0
 		for gp[i][k].X != INAN {
-			fmt.Fprintf(fp, "%d %f %f %f\n", k, gp[i][k].X, gp[i][k].Y, gp[i][k].Z)
+			cfprintf(fp, "%d %f %f %f\n", k, gp[i][k].X, gp[i][k].Y, gp[i][k].Z)
 			k++
 		}
 	}
@@ -171,10 +171,10 @@ func lp_printf(lp []*P_MENN, name string) {
 	defer fp.Close()
 
 	for i = 0; i < len(lp); i++ {
-		fmt.Fprintf(fp, "mp[%d]    wb=%f    wa=%f   ref=%f\n", i, lp[i].wb, lp[i].wa, lp[i].ref)
-		fmt.Fprintf(fp, "         e.X=%f   e.Y=%f   e.Z=%f\n", lp[i].e.X, lp[i].e.Y, lp[i].e.Z)
-		fmt.Fprintf(fp, "         G.X=%f   G.Y=%f   G.Z=%f\n", lp[i].G.X, lp[i].G.Y, lp[i].G.Z)
-		fmt.Fprintf(fp, "\n")
+		cfprintf(fp, "mp[%d]    wb=%f    wa=%f   ref=%f\n", i, lp[i].wb, lp[i].wa, lp[i].ref)
+		cfprintf(fp, "         e.X=%f   e.Y=%f   e.Z=%f\n", lp[i].e.X, lp[i].e.Y, lp[i].e.Z)
+		cfprintf(fp, "         G.X=%f   G.Y=%f   G.Z=%f\n", lp[i].G.X, lp[i].G.Y, lp[i].G.Z)
+		cfprintf(fp, "\n")
 	}
 }
 
@@ -194,14 +194,14 @@ func lp_shad_printf(lp []*P_MENN, name string) {
 	defer fp.Close()
 
 	for i = 0; i < lpn; i++ {
-		fmt.Fprintf(fp, "%s ", lp[i].opname)
+		cfprintf(fp, "%s ", lp[i].opname)
 	}
-	fmt.Fprintf(fp, "\n")
+	cfprintf(fp, "\n")
 
 	for i = 1; i <= 365; i++ {
 		for j = 0; j < lpn; j++ {
-			fmt.Fprintf(fp, "%f ", lp[j].shad[i])
+			cfprintf(fp, "%f ", lp[j].shad[i])
 		}
-		fmt.Fprintf(fp, "\n")
+		cfprintf(fp, "\n")
 	}
 }

@@ -58,7 +58,7 @@ func xprsolrd(Simc *SIMCONTL, E []*EXSF) {
 		fmt.Fprintln(Simc.Ferr, "--- xprsolrd")
 		fmt.Fprintln(Simc.Ferr, "\tNo.\tName\tId\tIdif\tIw\tRN\tcinc")
 		for i, Exs := range E {
-			fmt.Fprintf(Simc.Ferr, "\t%d\t%s\t%.0f\t%.0f\t%.0f\t%.0f\t%.3f\n",
+			cfprintf(Simc.Ferr, "\t%d\t%s\t%.0f\t%.0f\t%.0f\t%.0f\t%.3f\n",
 				i, Exs.Name, Exs.Idre, Exs.Idf, Exs.Iw, Exs.Rn, Exs.Cinc)
 		}
 	}
@@ -176,32 +176,32 @@ func xprxas(Simc *SIMCONTL, R []*ROOM, S []*RMSRF) {
 	}
 
 	if Simc.Ferr != nil {
-		fmt.Fprintf(Simc.Ferr, "--- xprxas\n")
+		cfprintf(Simc.Ferr, "--- xprxas\n")
 
 		for _, Room := range R {
 			N := Room.N
 			brs := Room.Brs
 
-			fmt.Fprintf(Simc.Ferr, "Room=%s\tXA(i,j)\n", Room.Name)
+			cfprintf(Simc.Ferr, "Room=%s\tXA(i,j)\n", Room.Name)
 			Matfiprint(Simc.Ferr, "\t%.1g", N, Room.XA)
 
 			for n := brs; n < brs+N; n++ {
 				Sd := S[n]
-				fmt.Fprintf(Simc.Ferr, "\n\n\t%d\tK=%.2g\talo=%.2g\tFI=%.2g\tFO=%.2g\tFP=%.2g\tCF=%.2g\t",
+				cfprintf(Simc.Ferr, "\n\n\t%d\tK=%.2g\talo=%.2g\tFI=%.2g\tFO=%.2g\tFP=%.2g\tCF=%.2g\t",
 					n, Sd.K, Sd.alo, Sd.FI, Sd.FO, Sd.FP, Sd.CF)
-				fmt.Fprintf(Simc.Ferr, "\t\tWSR=%.3g\n\t", Sd.WSR)
+				cfprintf(Simc.Ferr, "\t\tWSR=%.3g\n\t", Sd.WSR)
 
 				for j := 0; j < len(Room.trnx); j++ {
-					fmt.Fprintf(Simc.Ferr, "\tWSRN[%d]=%.3g", j, Sd.WSRN[j])
+					cfprintf(Simc.Ferr, "\tWSRN[%d]=%.3g", j, Sd.WSRN[j])
 				}
-				fmt.Fprintf(Simc.Ferr, "\n\t")
+				cfprintf(Simc.Ferr, "\n\t")
 
 				for j := 0; j < len(Room.rmpnl); j++ {
-					fmt.Fprintf(Simc.Ferr, "\tWSPL[%d]=%.3g", j, Sd.WSPL[j])
+					cfprintf(Simc.Ferr, "\tWSPL[%d]=%.3g", j, Sd.WSPL[j])
 				}
-				fmt.Fprintf(Simc.Ferr, "\n")
+				cfprintf(Simc.Ferr, "\n")
 
-				fmt.Fprintf(Simc.Ferr, "\t\tWSC=%.3g\n", Sd.WSC)
+				cfprintf(Simc.Ferr, "\t\tWSC=%.3g\n", Sd.WSC)
 			}
 		}
 	}

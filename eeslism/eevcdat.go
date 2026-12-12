@@ -426,10 +426,10 @@ func Flinprt(Simc *SIMCONTL, Fl []*FLIN) {
 			continue
 		}
 		if Simc.Ferr != nil {
-			fmt.Fprintf(Simc.Ferr, "<< Flinprt >> Flin i=%d  %s %s = %.2g\n", i, f.Name, f.Namet, *f.Vart)
+			cfprintf(Simc.Ferr, "<< Flinprt >> Flin i=%d  %s %s = %.2g\n", i, f.Name, f.Namet, *f.Vart)
 		}
 	}
 	if Simc.Ferr != nil {
-		fmt.Fprintf(Simc.Ferr, "\n\n")
+		cfprintf(Simc.Ferr, "\n\n")
 	}
 }

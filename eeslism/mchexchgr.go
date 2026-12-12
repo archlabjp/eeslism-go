@@ -250,24 +250,24 @@ func hexprint(fo io.Writer, id int, Hex []*HEX) {
 	switch id {
 	case 0:
 		if len(Hex) > 0 {
-			fmt.Fprintf(fo, "%s %d\n", HEXCHANGR_TYPE, len(Hex))
+			cfprintf(fo, "%s %d\n", HEXCHANGR_TYPE, len(Hex))
 		}
 		for _, hex := range Hex {
-			fmt.Fprintf(fo, " %s 1 9\n", hex.Name)
+			cfprintf(fo, " %s 1 9\n", hex.Name)
 		}
 	case 1:
 		for _, hex := range Hex {
-			fmt.Fprintf(fo, "%s_c c c %s:c_G m f %s:c_Ti t f %s:c_To t f %s:c_Q q f\n",
+			cfprintf(fo, "%s_c c c %s:c_G m f %s:c_Ti t f %s:c_To t f %s:c_Q q f\n",
 				hex.Name, hex.Name, hex.Name, hex.Name, hex.Name)
-			fmt.Fprintf(fo, "%s:h_G m f %s:h_Ti t f %s:h_To t f %s:h_Q q f\n",
+			cfprintf(fo, "%s:h_G m f %s:h_Ti t f %s:h_To t f %s:h_Q q f\n",
 				hex.Name, hex.Name, hex.Name, hex.Name)
 		}
 	default:
 		for _, hex := range Hex {
 			eo_Tc := hex.Cmp.Elouts[0]
 			eo_Th := hex.Cmp.Elouts[1]
-			fmt.Fprintf(fo, "%c %6.4g %4.1f %4.1f %2.0f", hex.Cmp.Control, eo_Tc.G, hex.Tcin, eo_Tc.Sysv, hex.Qci)
-			fmt.Fprintf(fo, " %6.4g %4.1f %4.1f %2.0f\n", eo_Th.G, hex.Thin, eo_Th.Sysv, hex.Qhi)
+			cfprintf(fo, "%c %6.4g %4.1f %4.1f %2.0f", hex.Cmp.Control, eo_Tc.G, hex.Tcin, eo_Tc.Sysv, hex.Qci)
+			cfprintf(fo, " %6.4g %4.1f %4.1f %2.0f\n", eo_Th.G, hex.Thin, eo_Th.Sysv, hex.Qhi)
 		}
 	}
 }
@@ -400,10 +400,10 @@ func hexdmprt(fo io.Writer, id int, Hex []*HEX, k dmKind) {
 	switch id {
 	case 0:
 		if len(Hex) > 0 {
-			fmt.Fprintf(fo, "%s %d\n", HEXCHANGR_TYPE, len(Hex))
+			cfprintf(fo, "%s %d\n", HEXCHANGR_TYPE, len(Hex))
 		}
 		for _, hex := range Hex {
-			fmt.Fprintf(fo, " %s 1 28\n", hex.Name)
+			cfprintf(fo, " %s 1 28\n", hex.Name)
 		}
 	case 1:
 		for _, hex := range Hex {
@@ -413,33 +413,33 @@ func hexdmprt(fo io.Writer, id int, Hex []*HEX, k dmKind) {
 				} else {
 					c = 'h'
 				}
-				fmt.Fprintf(fo, "%s:%c_Ht H d %s:%c_T T f ", hex.Name, c, hex.Name, c)
-				fmt.Fprintf(fo, "%s:%c_ttn h d %s:%c_Tn t f %s:%c_ttm h d %s:%c_Tm t f\n",
+				cfprintf(fo, "%s:%c_Ht H d %s:%c_T T f ", hex.Name, c, hex.Name, c)
+				cfprintf(fo, "%s:%c_ttn h d %s:%c_Tn t f %s:%c_ttm h d %s:%c_Tm t f\n",
 					hex.Name, c, hex.Name, c, hex.Name, c, hex.Name, c)
-				fmt.Fprintf(fo, "%s:%c_Hh H d %s:%c_Qh Q f %s:%c_Hc H d %s:%c_Qc Q f\n",
+				cfprintf(fo, "%s:%c_Hh H d %s:%c_Qh Q f %s:%c_Hc H d %s:%c_Qc Q f\n",
 					hex.Name, c, hex.Name, c, hex.Name, c, hex.Name, c)
-				fmt.Fprintf(fo, "%s:%c_th h d %s:%c_qh q f %s:%c_tc h d %s:%c_qc q f\n",
+				cfprintf(fo, "%s:%c_th h d %s:%c_qh q f %s:%c_tc h d %s:%c_qc q f\n",
 					hex.Name, c, hex.Name, c, hex.Name, c, hex.Name, c)
 			}
 		}
 	default:
 		for _, hex := range Hex {
-			fmt.Fprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
+			cfprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
 				hex.Tcidy.at(k).Hrs, hex.Tcidy.at(k).M,
 				hex.Tcidy.at(k).Mntime, hex.Tcidy.at(k).Mn,
 				hex.Tcidy.at(k).Mxtime, hex.Tcidy.at(k).Mx)
-			fmt.Fprintf(fo, "%1d %3.1f ", hex.Qcidy.at(k).Hhr, hex.Qcidy.at(k).H)
-			fmt.Fprintf(fo, "%1d %3.1f ", hex.Qcidy.at(k).Chr, hex.Qcidy.at(k).C)
-			fmt.Fprintf(fo, "%1d %2.0f ", hex.Qcidy.at(k).Hmxtime, hex.Qcidy.at(k).Hmx)
-			fmt.Fprintf(fo, "%1d %2.0f ", hex.Qcidy.at(k).Cmxtime, hex.Qcidy.at(k).Cmx)
-			fmt.Fprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
+			cfprintf(fo, "%1d %3.1f ", hex.Qcidy.at(k).Hhr, hex.Qcidy.at(k).H)
+			cfprintf(fo, "%1d %3.1f ", hex.Qcidy.at(k).Chr, hex.Qcidy.at(k).C)
+			cfprintf(fo, "%1d %2.0f ", hex.Qcidy.at(k).Hmxtime, hex.Qcidy.at(k).Hmx)
+			cfprintf(fo, "%1d %2.0f ", hex.Qcidy.at(k).Cmxtime, hex.Qcidy.at(k).Cmx)
+			cfprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
 				hex.Thidy.at(k).Hrs, hex.Thidy.at(k).M,
 				hex.Thidy.at(k).Mntime, hex.Thidy.at(k).Mn,
 				hex.Thidy.at(k).Mxtime, hex.Thidy.at(k).Mx)
-			fmt.Fprintf(fo, "%1d %3.1f ", hex.Qhidy.at(k).Hhr, hex.Qhidy.at(k).H)
-			fmt.Fprintf(fo, "%1d %3.1f ", hex.Qhidy.at(k).Chr, hex.Qhidy.at(k).C)
-			fmt.Fprintf(fo, "%1d %2.0f ", hex.Qhidy.at(k).Hmxtime, hex.Qhidy.at(k).Hmx)
-			fmt.Fprintf(fo, "%1d %2.0f\n", hex.Qhidy.at(k).Cmxtime, hex.Qhidy.at(k).Cmx)
+			cfprintf(fo, "%1d %3.1f ", hex.Qhidy.at(k).Hhr, hex.Qhidy.at(k).H)
+			cfprintf(fo, "%1d %3.1f ", hex.Qhidy.at(k).Chr, hex.Qhidy.at(k).C)
+			cfprintf(fo, "%1d %2.0f ", hex.Qhidy.at(k).Hmxtime, hex.Qhidy.at(k).Hmx)
+			cfprintf(fo, "%1d %2.0f\n", hex.Qhidy.at(k).Cmxtime, hex.Qhidy.at(k).Cmx)
 		}
 	}
 }

@@ -461,28 +461,28 @@ func stheatprint(fo io.Writer, id int, stheat []*STHEAT) {
 	switch id {
 	case 0:
 		if len(stheat) > 0 {
-			fmt.Fprintf(fo, "%s %d\n", STHEAT_TYPE, len(stheat))
+			cfprintf(fo, "%s %d\n", STHEAT_TYPE, len(stheat))
 		}
 		for i := range stheat {
-			fmt.Fprintf(fo, " %s 1 11\n", stheat[i].Name)
+			cfprintf(fo, " %s 1 11\n", stheat[i].Name)
 		}
 	case 1:
 		for i := range stheat {
-			fmt.Fprintf(fo, "%s_c c c %s_G m f %s_Ts t f %s_Ti t f %s_To t f %s_Q q f %s_Qsto q f ",
+			cfprintf(fo, "%s_c c c %s_G m f %s_Ts t f %s_Ti t f %s_To t f %s_Q q f %s_Qsto q f ",
 				stheat[i].Name, stheat[i].Name, stheat[i].Name, stheat[i].Name, stheat[i].Name, stheat[i].Name, stheat[i].Name)
-			fmt.Fprintf(fo, "%s_Qls q f %s_Ec c c %s_E e f ",
+			cfprintf(fo, "%s_Qls q f %s_Ec c c %s_E e f ",
 				stheat[i].Name, stheat[i].Name, stheat[i].Name)
-			fmt.Fprintf(fo, "%s_Hcap q f\n", stheat[i].Name)
+			cfprintf(fo, "%s_Hcap q f\n", stheat[i].Name)
 		}
 	default:
 		for i := range stheat {
-			fmt.Fprintf(fo, "%c %6.4g %4.1f %4.1f %4.1f %2.0f %.4g ",
+			cfprintf(fo, "%c %6.4g %4.1f %4.1f %4.1f %2.0f %.4g ",
 				stheat[i].Cmp.Elouts[0].Control, stheat[i].Cmp.Elouts[0].G,
 				stheat[i].Ts,
 				stheat[i].Tin, stheat[i].Tout, stheat[i].Q, stheat[i].Qsto)
-			fmt.Fprintf(fo, "%.4g %c %2.0f ",
+			cfprintf(fo, "%.4g %c %2.0f ",
 				stheat[i].Qls, stheat[i].Cmp.Control, stheat[i].E)
-			fmt.Fprintf(fo, "%.0f\n", stheat[i].Hcap)
+			cfprintf(fo, "%.0f\n", stheat[i].Hcap)
 		}
 	}
 }
@@ -640,52 +640,52 @@ func stheatdmprt(Simc *SIMCONTL, fo io.Writer, id int, stheat []*STHEAT, k dmKin
 	switch id {
 	case 0:
 		if len(stheat) > 0 {
-			fmt.Fprintf(fo, "%s %d\n", STHEAT_TYPE, len(stheat))
+			cfprintf(fo, "%s %d\n", STHEAT_TYPE, len(stheat))
 		}
 		for i := range stheat {
-			fmt.Fprintf(fo, " %s 1 32\n", stheat[i].Name)
+			cfprintf(fo, " %s 1 32\n", stheat[i].Name)
 		}
 	case 1:
 		for i := range stheat {
-			fmt.Fprintf(fo, "%s_Ht H d %s_Ti T f ", stheat[i].Name, stheat[i].Name)
-			fmt.Fprintf(fo, "%s_ttn h d %s_Tin t f %s_ttm h d %s_Tim t f\n",
+			cfprintf(fo, "%s_Ht H d %s_Ti T f ", stheat[i].Name, stheat[i].Name)
+			cfprintf(fo, "%s_ttn h d %s_Tin t f %s_ttm h d %s_Tim t f\n",
 				stheat[i].Name, stheat[i].Name, stheat[i].Name, stheat[i].Name)
-			fmt.Fprintf(fo, "%s_Ht H d %s_To T f ", stheat[i].Name, stheat[i].Name)
-			fmt.Fprintf(fo, "%s_ttn h d %s_Ton t f %s_ttm h d %s_Tom t f\n",
+			cfprintf(fo, "%s_Ht H d %s_To T f ", stheat[i].Name, stheat[i].Name)
+			cfprintf(fo, "%s_ttn h d %s_Ton t f %s_ttm h d %s_Tom t f\n",
 				stheat[i].Name, stheat[i].Name, stheat[i].Name, stheat[i].Name)
-			fmt.Fprintf(fo, "%s_Ht H d %s_Ts T f ", stheat[i].Name, stheat[i].Name)
-			fmt.Fprintf(fo, "%s_ttn h d %s_Tsn t f %s_ttm h d %s_Tsm t f\n",
+			cfprintf(fo, "%s_Ht H d %s_Ts T f ", stheat[i].Name, stheat[i].Name)
+			cfprintf(fo, "%s_ttn h d %s_Tsn t f %s_ttm h d %s_Tsm t f\n",
 				stheat[i].Name, stheat[i].Name, stheat[i].Name, stheat[i].Name)
-			fmt.Fprintf(fo, "%s_Hh H d %s_Qh Q f %s_Hc H d %s_Qc Q f\n",
+			cfprintf(fo, "%s_Hh H d %s_Qh Q f %s_Hc H d %s_Qc Q f\n",
 				stheat[i].Name, stheat[i].Name, stheat[i].Name, stheat[i].Name)
-			fmt.Fprintf(fo, "%s_th h d %s_qh q f %s_tc h d %s_qc q f\n",
+			cfprintf(fo, "%s_th h d %s_qh q f %s_tc h d %s_qc q f\n",
 				stheat[i].Name, stheat[i].Name, stheat[i].Name, stheat[i].Name)
-			fmt.Fprintf(fo, "%s_He H d %s_E E f %s_te h d %s_Em e f\n",
+			cfprintf(fo, "%s_He H d %s_E E f %s_te h d %s_Em e f\n",
 				stheat[i].Name, stheat[i].Name, stheat[i].Name, stheat[i].Name)
-			fmt.Fprintf(fo, "%s_Qls Q f %s_Qst Q f\n\n",
+			cfprintf(fo, "%s_Qls Q f %s_Qst Q f\n\n",
 				stheat[i].Name, stheat[i].Name)
 		}
 	default:
 		for i := range stheat {
-			fmt.Fprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
+			cfprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
 				stheat[i].Tidy.at(k).Hrs, stheat[i].Tidy.at(k).M,
 				stheat[i].Tidy.at(k).Mntime, stheat[i].Tidy.at(k).Mn,
 				stheat[i].Tidy.at(k).Mxtime, stheat[i].Tidy.at(k).Mx)
-			fmt.Fprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
+			cfprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
 				stheat[i].Tody.at(k).Hrs, stheat[i].Tody.at(k).M,
 				stheat[i].Tody.at(k).Mntime, stheat[i].Tody.at(k).Mn,
 				stheat[i].Tody.at(k).Mxtime, stheat[i].Tody.at(k).Mx)
-			fmt.Fprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
+			cfprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
 				stheat[i].Tsdy.at(k).Hrs, stheat[i].Tsdy.at(k).M,
 				stheat[i].Tsdy.at(k).Mntime, stheat[i].Tsdy.at(k).Mn,
 				stheat[i].Tsdy.at(k).Mxtime, stheat[i].Tsdy.at(k).Mx)
-			fmt.Fprintf(fo, "%1d %3.1f ", stheat[i].Qdy.at(k).Hhr, stheat[i].Qdy.at(k).H)
-			fmt.Fprintf(fo, "%1d %3.1f ", stheat[i].Qdy.at(k).Chr, stheat[i].Qdy.at(k).C)
-			fmt.Fprintf(fo, "%1d %2.0f ", stheat[i].Qdy.at(k).Hmxtime, stheat[i].Qdy.at(k).Hmx)
-			fmt.Fprintf(fo, "%1d %2.0f ", stheat[i].Qdy.at(k).Cmxtime, stheat[i].Qdy.at(k).Cmx)
-			fmt.Fprintf(fo, "%1d %3.1f ", stheat[i].Edy.at(k).Hrs, stheat[i].Edy.at(k).D)
-			fmt.Fprintf(fo, "%1d %2.0f ", stheat[i].Edy.at(k).Mxtime, stheat[i].Edy.at(k).Mx)
-			fmt.Fprintf(fo, " %3.1f %3.1f\n",
+			cfprintf(fo, "%1d %3.1f ", stheat[i].Qdy.at(k).Hhr, stheat[i].Qdy.at(k).H)
+			cfprintf(fo, "%1d %3.1f ", stheat[i].Qdy.at(k).Chr, stheat[i].Qdy.at(k).C)
+			cfprintf(fo, "%1d %2.0f ", stheat[i].Qdy.at(k).Hmxtime, stheat[i].Qdy.at(k).Hmx)
+			cfprintf(fo, "%1d %2.0f ", stheat[i].Qdy.at(k).Cmxtime, stheat[i].Qdy.at(k).Cmx)
+			cfprintf(fo, "%1d %3.1f ", stheat[i].Edy.at(k).Hrs, stheat[i].Edy.at(k).D)
+			cfprintf(fo, "%1d %2.0f ", stheat[i].Edy.at(k).Mxtime, stheat[i].Edy.at(k).Mx)
+			cfprintf(fo, " %3.1f %3.1f\n",
 				*stheat[i].Qlossdy.at(k)*Simc.CffKWh, *stheat[i].Qstody.at(k)*Simc.CffKWh)
 		}
 	}
@@ -695,18 +695,18 @@ func stheatmtprt(Simc *SIMCONTL, fo io.Writer, id int, stheat []*STHEAT, Mo, tt 
 	switch id {
 	case 0:
 		if len(stheat) > 0 {
-			fmt.Fprintf(fo, "%s %d\n", STHEAT_TYPE, len(stheat))
+			cfprintf(fo, "%s %d\n", STHEAT_TYPE, len(stheat))
 		}
 		for i := range stheat {
-			fmt.Fprintf(fo, " %s 1 1\n", stheat[i].Name)
+			cfprintf(fo, " %s 1 1\n", stheat[i].Name)
 		}
 	case 1:
 		for i := range stheat {
-			fmt.Fprintf(fo, "%s_E E f \n", stheat[i].Name)
+			cfprintf(fo, "%s_E E f \n", stheat[i].Name)
 		}
 	default:
 		for i := range stheat {
-			fmt.Fprintf(fo, " %.2f\n", stheat[i].MtEdy[Mo-1][tt-1].D*Simc.CffKWh)
+			cfprintf(fo, " %.2f\n", stheat[i].MtEdy[Mo-1][tt-1].D*Simc.CffKWh)
 		}
 	}
 }

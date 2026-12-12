@@ -1,7 +1,6 @@
 package eeslism
 
 import (
-	"fmt"
 	"io"
 )
 
@@ -204,20 +203,20 @@ func Compodyprt(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, Eqsys *E
 
 		for j := 0; j < 2; j++ {
 			if j == 0 {
-				fmt.Fprintf(fo, "-cat\n")
+				cfprintf(fo, "-cat\n")
 			}
 
 			prt()
 
 			if j == 0 {
-				fmt.Fprintf(fo, "*\n#\n")
+				cfprintf(fo, "*\n#\n")
 			}
 
 			st.id++
 		}
 	}
 
-	fmt.Fprintf(fo, "%02d %02d\n", mon, day)
+	cfprintf(fo, "%02d %02d\n", mon, day)
 
 	prt()
 }
@@ -247,20 +246,20 @@ func Compomonprt(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, Eqsys *
 
 		for j := 0; j < 2; j++ {
 			if j == 0 {
-				fmt.Fprintf(fo, "-cat\n")
+				cfprintf(fo, "-cat\n")
 			}
 
 			prt()
 
 			if j == 0 {
-				fmt.Fprintf(fo, "*\n#\n")
+				cfprintf(fo, "*\n#\n")
 			}
 
 			st.id++
 		}
 	}
 
-	fmt.Fprintf(fo, "%02d %02d\n", mon, day)
+	cfprintf(fo, "%02d %02d\n", mon, day)
 
 	prt()
 }
@@ -315,13 +314,13 @@ func Compomtprt(fo io.Writer, mrk string, Simc *SIMCONTL, Eqsys *EQSYS, Rdpnl []
 
 		for j := 0; j < 2; j++ {
 			if j == 0 {
-				fmt.Fprintf(fo, "-cat\n")
+				cfprintf(fo, "-cat\n")
 			}
 
 			prt(0, 0)
 
 			if j == 0 {
-				fmt.Fprintf(fo, "*\n#\n")
+				cfprintf(fo, "*\n#\n")
 			}
 
 			st.id++
@@ -330,7 +329,7 @@ func Compomtprt(fo io.Writer, mrk string, Simc *SIMCONTL, Eqsys *EQSYS, Rdpnl []
 
 	for mo := 1; mo <= 12; mo++ {
 		for tt := 1; tt <= 24; tt++ {
-			fmt.Fprintf(fo, "%02d %02d\n", mo, tt)
+			cfprintf(fo, "%02d %02d\n", mo, tt)
 			prt(mo, tt)
 		}
 	}

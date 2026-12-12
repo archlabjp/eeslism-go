@@ -59,7 +59,7 @@ func Eesprera(file string) string {
 	// 			//全角スペースは半角に置き換える
 	// 			fmt.Fprint(fb, "  \n")
 	// 		} else if s != "" {
-	// 			fmt.Fprintf(fb, " %s ", strings.TrimSpace(s))
+	// 			cfprintf(fb, " %s ", strings.TrimSpace(s))
 	// 		}
 
 	// 		if s == ";" || strings.HasSuffix(s, ";") {
@@ -165,22 +165,22 @@ func Eespre(Simc *SIMCONTL, bdata0 string, Ipath string, key *int) (string, stri
 
 		if line[0] == "%s" {
 			for _, item := range line[1:] {
-				fmt.Fprintf(fs, "%s ", item)
+				cfprintf(fs, "%s ", item)
 			}
 			fs.WriteString("\n")
 		} else if line[0] == "%sn" {
 			for _, item := range line[1:] {
-				fmt.Fprintf(fsn, "%s ", item)
+				cfprintf(fsn, "%s ", item)
 			}
 			fsn.WriteString("\n")
 		} else if line[len(line)-1] == "*" {
 			for _, item := range line {
-				fmt.Fprintf(sb, "%s ", item)
+				cfprintf(sb, "%s ", item)
 			}
 			sb.WriteString("\n")
 		} else {
 			for _, item := range line {
-				fmt.Fprintf(sb, "%s ", item)
+				cfprintf(sb, "%s ", item)
 			}
 			sb.WriteString("\n")
 		}
@@ -211,7 +211,7 @@ func Eespre(Simc *SIMCONTL, bdata0 string, Ipath string, key *int) (string, stri
 			*key = 1
 			line := tokens.GetLogicalLine()
 			for _, item := range line {
-				fmt.Fprintf(fw, "%s ", item)
+				cfprintf(fw, "%s ", item)
 			}
 			fw.WriteByte(';')
 		} else if s == "*" {

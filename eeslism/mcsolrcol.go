@@ -252,19 +252,19 @@ func collprint(fo io.Writer, id int, Coll []*COLL) {
 	switch id {
 	case 0:
 		if len(Coll) > 0 {
-			fmt.Fprintf(fo, "%s %d\n", COLLECTOR_TYPE, len(Coll))
+			cfprintf(fo, "%s %d\n", COLLECTOR_TYPE, len(Coll))
 		}
 		for _, coll := range Coll {
-			fmt.Fprintf(fo, " %s 1 7\n", coll.Name)
+			cfprintf(fo, " %s 1 7\n", coll.Name)
 		}
 	case 1:
 		for _, coll := range Coll {
-			fmt.Fprintf(fo, "%s_c c c %s_Ti t f %s_To t f %s_Te t f %s_Tcb t f %s_Q q f %s_S e f\n",
+			cfprintf(fo, "%s_c c c %s_Ti t f %s_To t f %s_Te t f %s_Tcb t f %s_Q q f %s_S e f\n",
 				coll.Name, coll.Name, coll.Name, coll.Name, coll.Name, coll.Name, coll.Name)
 		}
 	default:
 		for _, coll := range Coll {
-			fmt.Fprintf(fo, "%c %4.1f %4.1f %4.1f %4.1f %3.0f %3.0f\n",
+			cfprintf(fo, "%c %4.1f %4.1f %4.1f %4.1f %3.0f %3.0f\n",
 				coll.Cmp.Elouts[0].Control,
 				coll.Tin, coll.Cmp.Elouts[0].Sysv, coll.Te, coll.Tcb, coll.Q, coll.Sol)
 		}
@@ -331,30 +331,30 @@ func colldmprt(fo io.Writer, id int, Coll []*COLL, k dmKind) {
 	switch id {
 	case 0:
 		if len(Coll) > 0 {
-			fmt.Fprintf(fo, "%s %d\n", COLLECTOR_TYPE, len(Coll))
+			cfprintf(fo, "%s %d\n", COLLECTOR_TYPE, len(Coll))
 		}
 		for _, coll := range Coll {
-			fmt.Fprintf(fo, " %s 1 18\n", coll.Name)
+			cfprintf(fo, " %s 1 18\n", coll.Name)
 		}
 	case 1:
 		for _, coll := range Coll {
-			fmt.Fprintf(fo, "%s_Ht H d %s_T T f ", coll.Name, coll.Name)
-			fmt.Fprintf(fo, "%s_ttn h d %s_Tn t f %s_ttm h d %s_Tm t f\n", coll.Name, coll.Name, coll.Name, coll.Name)
-			fmt.Fprintf(fo, "%s_Hh H d %s_Qh Q f %s_Hc H d %s_Qc Q f\n", coll.Name, coll.Name, coll.Name, coll.Name)
-			fmt.Fprintf(fo, "%s_th h d %s_qh q f %s_tc h d %s_qc q f\n", coll.Name, coll.Name, coll.Name, coll.Name)
-			fmt.Fprintf(fo, "%s_He H d %s_S E f %s_te h d %s_Sm e f\n\n", coll.Name, coll.Name, coll.Name, coll.Name)
+			cfprintf(fo, "%s_Ht H d %s_T T f ", coll.Name, coll.Name)
+			cfprintf(fo, "%s_ttn h d %s_Tn t f %s_ttm h d %s_Tm t f\n", coll.Name, coll.Name, coll.Name, coll.Name)
+			cfprintf(fo, "%s_Hh H d %s_Qh Q f %s_Hc H d %s_Qc Q f\n", coll.Name, coll.Name, coll.Name, coll.Name)
+			cfprintf(fo, "%s_th h d %s_qh q f %s_tc h d %s_qc q f\n", coll.Name, coll.Name, coll.Name, coll.Name)
+			cfprintf(fo, "%s_He H d %s_S E f %s_te h d %s_Sm e f\n\n", coll.Name, coll.Name, coll.Name, coll.Name)
 		}
 	default:
 		for _, coll := range Coll {
-			fmt.Fprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
+			cfprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
 				coll.Tidy.at(k).Hrs, coll.Tidy.at(k).M, coll.Tidy.at(k).Mntime, coll.Tidy.at(k).Mn,
 				coll.Tidy.at(k).Mxtime, coll.Tidy.at(k).Mx)
-			fmt.Fprintf(fo, "%1d %3.1f ", coll.Qdy.at(k).Hhr, coll.Qdy.at(k).H)
-			fmt.Fprintf(fo, "%1d %3.1f ", coll.Qdy.at(k).Chr, coll.Qdy.at(k).C)
-			fmt.Fprintf(fo, "%1d %2.0f ", coll.Qdy.at(k).Hmxtime, coll.Qdy.at(k).Hmx)
-			fmt.Fprintf(fo, "%1d %2.0f ", coll.Qdy.at(k).Cmxtime, coll.Qdy.at(k).Cmx)
-			fmt.Fprintf(fo, "%1d %3.1f ", coll.Soldy.at(k).Hrs, coll.Soldy.at(k).D)
-			fmt.Fprintf(fo, "%1d %2.0f\n", coll.Soldy.at(k).Mxtime, coll.Soldy.at(k).Mx)
+			cfprintf(fo, "%1d %3.1f ", coll.Qdy.at(k).Hhr, coll.Qdy.at(k).H)
+			cfprintf(fo, "%1d %3.1f ", coll.Qdy.at(k).Chr, coll.Qdy.at(k).C)
+			cfprintf(fo, "%1d %2.0f ", coll.Qdy.at(k).Hmxtime, coll.Qdy.at(k).Hmx)
+			cfprintf(fo, "%1d %2.0f ", coll.Qdy.at(k).Cmxtime, coll.Qdy.at(k).Cmx)
+			cfprintf(fo, "%1d %3.1f ", coll.Soldy.at(k).Hrs, coll.Soldy.at(k).D)
+			cfprintf(fo, "%1d %2.0f\n", coll.Soldy.at(k).Mxtime, coll.Soldy.at(k).Mx)
 		}
 	}
 }

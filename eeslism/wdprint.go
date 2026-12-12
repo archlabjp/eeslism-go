@@ -192,26 +192,26 @@ Wdtdprint (Weather Data Daily Print)
 func Wdtdprint(Simc *SIMCONTL, fo io.Writer, title string, Mon int, Day int, Wdd *WDAT, Exs []*EXSF, Soldy []float64) {
 	if Simc.Runtime.WdtdprintState.ic == 0 {
 		Simc.Runtime.WdtdprintState.ic++
-		fmt.Fprintf(fo, "%s;\n %d\n", title, len(Exs))
+		cfprintf(fo, "%s;\n %d\n", title, len(Exs))
 
-		fmt.Fprintf(fo, "Mo\tNd\tWd_T\tWd_x\tWd_Wv\tWd_RN\tWd_Idn\tWd_Isky\t")
+		cfprintf(fo, "Mo\tNd\tWd_T\tWd_x\tWd_Wv\tWd_RN\tWd_Idn\tWd_Isky\t")
 		for _, e := range Exs {
-			fmt.Fprintf(fo, "%s[%c]\t", e.Name, e.Typ)
+			cfprintf(fo, "%s[%c]\t", e.Name, e.Typ)
 		}
-		fmt.Fprintf(fo, "\n")
+		cfprintf(fo, "\n")
 	}
 
-	fmt.Fprintf(fo, "%d\t%d\t", Mon, Day)
-	fmt.Fprintf(fo, "%.1f\t%.4f\t%.1f\t%.2f\t%.2f\t%4.2f", Wdd.T, Wdd.X, Wdd.Wv, Wdd.RN/1000., Wdd.Idn/1000., Wdd.Isky/1000.)
+	cfprintf(fo, "%d\t%d\t", Mon, Day)
+	cfprintf(fo, "%.1f\t%.4f\t%.1f\t%.2f\t%.2f\t%4.2f", Wdd.T, Wdd.X, Wdd.Wv, Wdd.RN/1000., Wdd.Idn/1000., Wdd.Isky/1000.)
 
 	for i, e := range Exs {
 		if e.Typ != EXSFType_E && e.Typ != EXSFType_e {
-			fmt.Fprintf(fo, "\t%.2f", Soldy[i]/1000.)
+			cfprintf(fo, "\t%.2f", Soldy[i]/1000.)
 		} else {
-			fmt.Fprintf(fo, "\t%.1f", Soldy[i])
+			cfprintf(fo, "\t%.1f", Soldy[i])
 		}
 	}
-	fmt.Fprintf(fo, "\n")
+	cfprintf(fo, "\n")
 }
 
 type wdtprintStateT struct {
@@ -256,9 +256,9 @@ func Wdtprint(Simc *SIMCONTL, fo io.Writer, title string, Mon, Day int, time flo
 	// ヘッダー部の出力
 	if Simc.Runtime.WdtprintState.ic == 0 {
 		Simc.Runtime.WdtprintState.ic++
-		fmt.Fprintf(fo, "%s;\n %d\n", title, Nexs)
-		fmt.Fprintf(fo, "Mon\tDay\tTime\tWd_T\tWd_x\tWd_RH\tWd_Wv\t")
-		fmt.Fprintf(fo, "Wd_Wdre\tWd_RN\tWd_Idn\tWd_Isky\tsolh\tsolA\t")
+		cfprintf(fo, "%s;\n %d\n", title, Nexs)
+		cfprintf(fo, "Mon\tDay\tTime\tWd_T\tWd_x\tWd_RH\tWd_Wv\t")
+		cfprintf(fo, "Wd_Wdre\tWd_RN\tWd_Idn\tWd_Isky\tsolh\tsolA\t")
 
 		for i = 0; i < Nexs; i++ {
 			e := Exsfst.Exs[i]
@@ -266,16 +266,16 @@ func Wdtprint(Simc *SIMCONTL, fo io.Writer, title string, Mon, Day int, time flo
 				fmt.Printf("%s[%c]\t", e.Name, e.Typ)
 			}
 
-			fmt.Fprintf(fo, "%s[%c]\t", e.Name, e.Typ)
+			cfprintf(fo, "%s[%c]\t", e.Name, e.Typ)
 		}
-		fmt.Fprintf(fo, "\n")
+		cfprintf(fo, "\n")
 	}
 
 	// 月・日・時刻の出力
-	fmt.Fprintf(fo, "%d\t%d\t%.2f\t", Mon, Day, time)
+	cfprintf(fo, "%d\t%d\t%.2f\t", Mon, Day, time)
 
 	// 気象データの出力
-	fmt.Fprintf(fo, "%.2f\t%.4f\t%.0f\t%.1f\t%.0f\t%.0f\t%.0f\t%.0f\t%.1f\t%.1f\t",
+	cfprintf(fo, "%.2f\t%.4f\t%.0f\t%.1f\t%.0f\t%.0f\t%.0f\t%.0f\t%.1f\t%.1f\t",
 		Wd.T, Wd.X, Wd.RH, Wd.Wv, Wd.Wdre, Wd.RN, Wd.Idn, Wd.Isky, Wd.Solh, Wd.SolA)
 
 	// 外表面の全日射・地中温度の出力
@@ -283,13 +283,13 @@ func Wdtprint(Simc *SIMCONTL, fo io.Writer, title string, Mon, Day int, time flo
 		e := Exsfst.Exs[i]
 		if e.Typ != EXSFType_E && e.Typ != EXSFType_e {
 			// 一般外表面
-			fmt.Fprintf(fo, "%.0f\t", e.Iw) // 全日射
+			cfprintf(fo, "%.0f\t", e.Iw) // 全日射
 		} else {
 			// 地下・地表面
-			fmt.Fprintf(fo, "%.1f\t", e.Tearth) // 地中温度
+			cfprintf(fo, "%.1f\t", e.Tearth) // 地中温度
 		}
 	}
-	fmt.Fprintf(fo, "\n")
+	cfprintf(fo, "\n")
 }
 
 type wdtmprintStateT struct {
@@ -322,24 +322,24 @@ Wdtmprint (Weather Data Monthly Print)
 func Wdtmprint(Simc *SIMCONTL, fo io.Writer, title string, Mon, Day int, Wdm *WDAT, Exs []*EXSF, Solmon []float64) {
 	if Simc.Runtime.WdtmprintState.ic == 0 {
 		Simc.Runtime.WdtmprintState.ic++
-		fmt.Fprintf(fo, "%s;\n%d\n", title, len(Exs))
+		cfprintf(fo, "%s;\n %d\n", title, len(Exs))
 
-		fmt.Fprintf(fo, "Mo\tNd\tWd_T\tWd_x\tWd_Wv\tWd_RN\tWd_Idn\tWd_Isky\t")
+		cfprintf(fo, "Mo\tNd\tWd_T\tWd_x\tWd_Wv\tWd_RN\tWd_Idn\tWd_Isky\t")
 		for _, e := range Exs {
-			fmt.Fprintf(fo, "%s[%c]\t", e.Name, e.Typ)
+			cfprintf(fo, "%s[%c]\t", e.Name, e.Typ)
 		}
 		fmt.Fprintln(fo)
 	}
 
-	fmt.Fprintf(fo, "%d\t%d\t", Mon, Day)
-	fmt.Fprintf(fo, "%.1f\t%.4f\t%.1f\t%.2f\t%.2f\t%4.2f",
+	cfprintf(fo, "%d\t%d\t", Mon, Day)
+	cfprintf(fo, "%.1f\t%.4f\t%.1f\t%.2f\t%.2f\t%4.2f",
 		Wdm.T, Wdm.X, Wdm.Wv, Wdm.RN/1000., Wdm.Idn/1000., Wdm.Isky/1000.)
 
 	for i, e := range Exs {
 		if e.Typ != 'E' && e.Typ != 'e' {
-			fmt.Fprintf(fo, "\t%.2f", Solmon[i]/1000.)
+			cfprintf(fo, "\t%.2f", Solmon[i]/1000.)
 		} else {
-			fmt.Fprintf(fo, "\t%.1f", Solmon[i])
+			cfprintf(fo, "\t%.1f", Solmon[i])
 		}
 	}
 	fmt.Fprintln(fo)

@@ -500,37 +500,37 @@ func Thexprint(fo io.Writer, id int, Thex []*THEX) {
 	switch id {
 	case 0:
 		if len(Thex) > 0 {
-			fmt.Fprintf(fo, "%s %d\n", THEX_TYPE, len(Thex))
+			cfprintf(fo, "%s %d\n", THEX_TYPE, len(Thex))
 		}
 		for _, thex := range Thex {
-			fmt.Fprintf(fo, " %s 1 22\n", thex.Name)
+			cfprintf(fo, " %s 1 22\n", thex.Name)
 		}
 
 	case 1:
 		for _, thex := range Thex {
-			fmt.Fprintf(fo, "%s_ce c c %s_Ge m f %s_Tei t f %s_Teo t f %s_xei t f %s_xeo t f\n",
+			cfprintf(fo, "%s_ce c c %s_Ge m f %s_Tei t f %s_Teo t f %s_xei t f %s_xeo t f\n",
 				thex.Name, thex.Name, thex.Name, thex.Name, thex.Name, thex.Name)
-			fmt.Fprintf(fo, "%s_hei h f %s_heo h f %s_Qes q f %s_Qel q f %s_Qet q f\n",
+			cfprintf(fo, "%s_hei h f %s_heo h f %s_Qes q f %s_Qel q f %s_Qet q f\n",
 				thex.Name, thex.Name, thex.Name, thex.Name, thex.Name)
 
-			fmt.Fprintf(fo, "%s_co c c %s_Go m f %s_Toi t f %s_Too t f %s_xoi t f %s_xoo t f\n",
+			cfprintf(fo, "%s_co c c %s_Go m f %s_Toi t f %s_Too t f %s_xoi t f %s_xoo t f\n",
 				thex.Name, thex.Name, thex.Name, thex.Name, thex.Name, thex.Name)
-			fmt.Fprintf(fo, "%s_hoi h f %s_hoo h f %s_Qos q f %s_Qol q f %s_Qot q f\n",
+			cfprintf(fo, "%s_hoi h f %s_hoo h f %s_Qos q f %s_Qol q f %s_Qot q f\n",
 				thex.Name, thex.Name, thex.Name, thex.Name, thex.Name)
 		}
 
 	default:
 		for _, thex := range Thex {
 			el = thex.Cmp.Elouts[0]
-			fmt.Fprintf(fo, "%c %6.4g %4.2f %4.2f %.4f %.4f ",
+			cfprintf(fo, "%c %6.4g %4.2f %4.2f %.4f %.4f ",
 				el.Control, thex.Ge, thex.Tein, thex.Teout, thex.Xein, thex.Xeout)
-			fmt.Fprintf(fo, "%.0f %.0f %.2f %.2f %.2f\n",
+			cfprintf(fo, "%.0f %.0f %.2f %.2f %.2f\n",
 				thex.Hein, thex.Heout, thex.Qes, thex.Qel, thex.Qet)
 
 			el = thex.Cmp.Elouts[2]
-			fmt.Fprintf(fo, "%c %6.4g %4.2f %4.2f %.4f %.4f ",
+			cfprintf(fo, "%c %6.4g %4.2f %4.2f %.4f %.4f ",
 				el.Control, thex.Go, thex.Toin, thex.Toout, thex.Xoin, thex.Xoout)
-			fmt.Fprintf(fo, "%.0f %.0f %.2f %.2f %.2f\n",
+			cfprintf(fo, "%.0f %.0f %.2f %.2f %.2f\n",
 				thex.Hoin, thex.Hoout, thex.Qos, thex.Qol, thex.Qot)
 		}
 	}
@@ -702,72 +702,72 @@ func Thexdmprt(fo io.Writer, id int, Thex []*THEX, k dmKind) {
 	switch id {
 	case 0:
 		if len(Thex) > 0 {
-			fmt.Fprintf(fo, "%s %d\n", THEX_TYPE, len(Thex))
+			cfprintf(fo, "%s %d\n", THEX_TYPE, len(Thex))
 		}
 		for _, thex := range Thex {
-			fmt.Fprintf(fo, " %s 1 48\n", thex.Name)
+			cfprintf(fo, " %s 1 48\n", thex.Name)
 		}
 	case 1:
 		for _, thex := range Thex {
-			fmt.Fprintf(fo, "%s_Hte H d %s_Te T f ", thex.Name, thex.Name)
-			fmt.Fprintf(fo, "%s_ttne h d %s_Ten t f %s_ttme h d %s_Tem t f\n",
+			cfprintf(fo, "%s_Hte H d %s_Te T f ", thex.Name, thex.Name)
+			cfprintf(fo, "%s_ttne h d %s_Ten t f %s_ttme h d %s_Tem t f\n",
 				thex.Name, thex.Name, thex.Name, thex.Name)
-			fmt.Fprintf(fo, "%s_Hto H d %s_To T f ", thex.Name, thex.Name)
-			fmt.Fprintf(fo, "%s_ttno h d %s_Ton t f %s_ttmo h d %s_Tom t f\n",
-				thex.Name, thex.Name, thex.Name, thex.Name)
-
-			fmt.Fprintf(fo, "%s_Hxe H d %s_xe T f ", thex.Name, thex.Name)
-			fmt.Fprintf(fo, "%s_txne h d %s_xen t f %s_txme h d %s_xem t f\n",
-				thex.Name, thex.Name, thex.Name, thex.Name)
-			fmt.Fprintf(fo, "%s_Hxo H d %s_xo T f ", thex.Name, thex.Name)
-			fmt.Fprintf(fo, "%s_txno h d %s_xon t f %s_txmo h d %s_xom t f\n",
+			cfprintf(fo, "%s_Hto H d %s_To T f ", thex.Name, thex.Name)
+			cfprintf(fo, "%s_ttno h d %s_Ton t f %s_ttmo h d %s_Tom t f\n",
 				thex.Name, thex.Name, thex.Name, thex.Name)
 
-			fmt.Fprintf(fo, "%s_Hhs H d %s_Qsh Q f %s_Hcs H d %s_Qsc Q f\n",
+			cfprintf(fo, "%s_Hxe H d %s_xe T f ", thex.Name, thex.Name)
+			cfprintf(fo, "%s_txne h d %s_xen t f %s_txme h d %s_xem t f\n",
 				thex.Name, thex.Name, thex.Name, thex.Name)
-			fmt.Fprintf(fo, "%s_ths h d %s_qsh q f %s_tcs h d %s_qsc q f\n\n",
+			cfprintf(fo, "%s_Hxo H d %s_xo T f ", thex.Name, thex.Name)
+			cfprintf(fo, "%s_txno h d %s_xon t f %s_txmo h d %s_xom t f\n",
 				thex.Name, thex.Name, thex.Name, thex.Name)
-			fmt.Fprintf(fo, "%s_Hhl H d %s_Qlh Q f %s_Hcl H d %s_Qlc Q f\n",
+
+			cfprintf(fo, "%s_Hhs H d %s_Qsh Q f %s_Hcs H d %s_Qsc Q f\n",
 				thex.Name, thex.Name, thex.Name, thex.Name)
-			fmt.Fprintf(fo, "%s_thl h d %s_qlh q f %s_tcl h d %s_qlc q f\n\n",
+			cfprintf(fo, "%s_ths h d %s_qsh q f %s_tcs h d %s_qsc q f\n\n",
 				thex.Name, thex.Name, thex.Name, thex.Name)
-			fmt.Fprintf(fo, "%s_Hht H d %s_Qth Q f %s_Hct H d %s_Qtc Q f\n",
+			cfprintf(fo, "%s_Hhl H d %s_Qlh Q f %s_Hcl H d %s_Qlc Q f\n",
 				thex.Name, thex.Name, thex.Name, thex.Name)
-			fmt.Fprintf(fo, "%s_tht h d %s_qth q f %s_tct h d %s_qtc q f\n\n",
+			cfprintf(fo, "%s_thl h d %s_qlh q f %s_tcl h d %s_qlc q f\n\n",
+				thex.Name, thex.Name, thex.Name, thex.Name)
+			cfprintf(fo, "%s_Hht H d %s_Qth Q f %s_Hct H d %s_Qtc Q f\n",
+				thex.Name, thex.Name, thex.Name, thex.Name)
+			cfprintf(fo, "%s_tht h d %s_qth q f %s_tct h d %s_qtc q f\n\n",
 				thex.Name, thex.Name, thex.Name, thex.Name)
 		}
 	default:
 		for _, thex := range Thex {
-			fmt.Fprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
+			cfprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
 				thex.Teidy.at(k).Hrs, thex.Teidy.at(k).M,
 				thex.Teidy.at(k).Mntime, thex.Teidy.at(k).Mn,
 				thex.Teidy.at(k).Mxtime, thex.Teidy.at(k).Mx)
-			fmt.Fprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f\n",
+			cfprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f\n",
 				thex.Toidy.at(k).Hrs, thex.Toidy.at(k).M,
 				thex.Toidy.at(k).Mntime, thex.Toidy.at(k).Mn,
 				thex.Toidy.at(k).Mxtime, thex.Toidy.at(k).Mx)
-			fmt.Fprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
+			cfprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
 				thex.Xeidy.at(k).Hrs, thex.Xeidy.at(k).M,
 				thex.Xeidy.at(k).Mntime, thex.Xeidy.at(k).Mn,
 				thex.Xeidy.at(k).Mxtime, thex.Xeidy.at(k).Mx)
-			fmt.Fprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f\n",
+			cfprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f\n",
 				thex.Xoidy.at(k).Hrs, thex.Xoidy.at(k).M,
 				thex.Xoidy.at(k).Mntime, thex.Xoidy.at(k).Mn,
 				thex.Xoidy.at(k).Mxtime, thex.Xoidy.at(k).Mx)
-			fmt.Fprintf(fo, "%1d %3.1f ", thex.Qdyes.at(k).Hhr, thex.Qdyes.at(k).H)
-			fmt.Fprintf(fo, "%1d %3.1f ", thex.Qdyes.at(k).Chr, thex.Qdyes.at(k).C)
-			fmt.Fprintf(fo, "%1d %2.0f ", thex.Qdyes.at(k).Hmxtime, thex.Qdyes.at(k).Hmx)
-			fmt.Fprintf(fo, "%1d %2.0f\n", thex.Qdyes.at(k).Cmxtime, thex.Qdyes.at(k).Cmx)
+			cfprintf(fo, "%1d %3.1f ", thex.Qdyes.at(k).Hhr, thex.Qdyes.at(k).H)
+			cfprintf(fo, "%1d %3.1f ", thex.Qdyes.at(k).Chr, thex.Qdyes.at(k).C)
+			cfprintf(fo, "%1d %2.0f ", thex.Qdyes.at(k).Hmxtime, thex.Qdyes.at(k).Hmx)
+			cfprintf(fo, "%1d %2.0f\n", thex.Qdyes.at(k).Cmxtime, thex.Qdyes.at(k).Cmx)
 
-			fmt.Fprintf(fo, "%1d %3.1f ", thex.Qdyel.at(k).Hhr, thex.Qdyel.at(k).H)
-			fmt.Fprintf(fo, "%1d %3.1f ", thex.Qdyel.at(k).Chr, thex.Qdyel.at(k).C)
-			fmt.Fprintf(fo, "%1d %2.0f ", thex.Qdyel.at(k).Hmxtime, thex.Qdyel.at(k).Hmx)
-			fmt.Fprintf(fo, "%1d %2.0f\n", thex.Qdyel.at(k).Cmxtime, thex.Qdyel.at(k).Cmx)
+			cfprintf(fo, "%1d %3.1f ", thex.Qdyel.at(k).Hhr, thex.Qdyel.at(k).H)
+			cfprintf(fo, "%1d %3.1f ", thex.Qdyel.at(k).Chr, thex.Qdyel.at(k).C)
+			cfprintf(fo, "%1d %2.0f ", thex.Qdyel.at(k).Hmxtime, thex.Qdyel.at(k).Hmx)
+			cfprintf(fo, "%1d %2.0f\n", thex.Qdyel.at(k).Cmxtime, thex.Qdyel.at(k).Cmx)
 
-			fmt.Fprintf(fo, "%1d %3.1f ", thex.Qdyet.at(k).Hhr, thex.Qdyet.at(k).H)
-			fmt.Fprintf(fo, "%1d %3.1f ", thex.Qdyet.at(k).Chr, thex.Qdyet.at(k).C)
-			fmt.Fprintf(fo, "%1d %2.0f ", thex.Qdyet.at(k).Hmxtime, thex.Qdyet.at(k).Hmx)
-			fmt.Fprintf(fo, "%1d %2.0f\n", thex.Qdyet.at(k).Cmxtime, thex.Qdyet.at(k).Cmx)
+			cfprintf(fo, "%1d %3.1f ", thex.Qdyet.at(k).Hhr, thex.Qdyet.at(k).H)
+			cfprintf(fo, "%1d %3.1f ", thex.Qdyet.at(k).Chr, thex.Qdyet.at(k).C)
+			cfprintf(fo, "%1d %2.0f ", thex.Qdyet.at(k).Hmxtime, thex.Qdyet.at(k).Hmx)
+			cfprintf(fo, "%1d %2.0f\n", thex.Qdyet.at(k).Cmxtime, thex.Qdyet.at(k).Cmx)
 		}
 	}
 }

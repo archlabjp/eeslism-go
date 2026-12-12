@@ -74,7 +74,7 @@ func Hcmpprint(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, time floa
 		}
 	}
 
-	fmt.Fprintf(fo, "%02d %02d %5.2f\n", mon, day, time)
+	cfprintf(fo, "%02d %02d %5.2f\n", mon, day, time)
 	prt()
 }
 
@@ -129,12 +129,12 @@ Hstkprint (Hourly Storage Tank Output)
 */
 func Hstkprint(Simc *SIMCONTL, fo io.Writer, title string, mon int, day int, time float64, Eqsys *EQSYS) {
 	if Simc.Runtime.HstkprintState.id == 0 {
-		fmt.Fprintf(fo, "%s ;\n", title)
+		cfprintf(fo, "%s ;\n", title)
 		stankivprt(fo, Simc.Runtime.HstkprintState.id, Eqsys.Stank)
 		Simc.Runtime.HstkprintState.id++
 	}
 	if len(Eqsys.Stank) > 0 {
-		fmt.Fprintf(fo, "%02d %02d %5.2f  ", mon, day, time)
+		cfprintf(fo, "%02d %02d %5.2f  ", mon, day, time)
 		stankivprt(fo, Simc.Runtime.HstkprintState.id, Eqsys.Stank)
 	}
 	fmt.Fprintln(fo, " ;")

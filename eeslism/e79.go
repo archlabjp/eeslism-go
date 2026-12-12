@@ -282,7 +282,7 @@ func newShadowCalc(Simc *SIMCONTL, M *Model, s string) (*shadowCalc, error) {
 	}
 
 	for i := range mp {
-		fmt.Fprintf(fp1, "%s\n", mp[i].opname)
+		cfprintf(fp1, "%s\n", mp[i].opname)
 	}
 
 	//---ベクトルの向きを判別する変数の初期化---
@@ -360,8 +360,8 @@ func newShadowCalc(Simc *SIMCONTL, M *Model, s string) (*shadowCalc, error) {
 	// 	errbekt_printf(len(mp), ulmp, RET12)
 	// }
 
-	fmt.Fprintf(fp2, "M\nD\nmt\nname\ngl_shadow\nIsky\nIg\nIb\nIdf\nIdre\n")
-	fmt.Fprintf(fp3, "M\nD\nmt\nname\nRsky\nreff\nreffg\nReff\n")
+	cfprintf(fp2, "M\nD\nmt\nname\ngl_shadow\nIsky\nIg\nIb\nIdf\nIdre\n")
+	cfprintf(fp3, "M\nD\nmt\nname\nRsky\nreff\nreffg\nReff\n")
 
 	sh.op, sh.lp, sh.mp = op, lp, mp
 	sh.uop, sh.ulp, sh.ullp, sh.ulmp = uop, ulp, ullp, ulmp
@@ -530,7 +530,7 @@ func (r *simRun) dayLoop() {
 		r.dcnt++
 
 		if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
-			fmt.Fprintf(Simc.Ferr, "\n\n\t===== Dayly Loop =====\n\n")
+			cfprintf(Simc.Ferr, "\n\n\t===== Dayly Loop =====\n\n")
 		}
 
 		day := ((nday - 1) % 365) + 1
@@ -558,7 +558,7 @@ func (r *simRun) dayLoop() {
 
 		for mt := mta; mt <= mtb; mt++ {
 			if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
-				fmt.Fprintf(Simc.Ferr, "\n\n\t===== Timely Loop =====\n\n")
+				cfprintf(Simc.Ferr, "\n\n\t===== Timely Loop =====\n\n")
 			}
 
 			if mm >= 60 {
@@ -623,7 +623,7 @@ func (r *simRun) timeStep(nday, day, mt, mta int) {
 	Weatherdt(Simc, Daytm, Loc, Wd, Exsf.Exs, Exsf.EarthSrfFlg)
 
 	if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
-		fmt.Fprintf(Simc.Ferr, "\n\n\n---- date=%2d/%2d nday=%d day=%d time=%5.2f ----\n",
+		cfprintf(Simc.Ferr, "\n\n\n---- date=%2d/%2d nday=%d day=%d time=%5.2f ----\n",
 			Daytm.Mon, Daytm.Day, nday, day, Daytm.Time)
 	}
 
@@ -911,8 +911,8 @@ func (r *simRun) shadowStep(day, mt int) {
 
 	// 20170426 higuchi add 条件追加
 	if Simc.Runtime.DayprnNow {
-		fmt.Fprintf(fp2, "%d %d %5.2f\n", Daytm.Mon, Daytm.Day, Daytm.Time)
-		fmt.Fprintf(fp3, "%d %d %5.2f\n", Daytm.Mon, Daytm.Day, Daytm.Time)
+		cfprintf(fp2, "%d %d %5.2f\n", Daytm.Mon, Daytm.Day, Daytm.Time)
+		cfprintf(fp3, "%d %d %5.2f\n", Daytm.Mon, Daytm.Day, Daytm.Time)
 	}
 
 	// 20170426 higuchi add 引数追加 dayprn,monten
@@ -950,7 +950,7 @@ func (r *simRun) vavLoop(nday, day, mt int) {
 			fmt.Printf("\n\n====== VAV LOOP Count=%d ======\n\n\n", j)
 		}
 		if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
-			fmt.Fprintf(Simc.Ferr, "\n\n====== VAV LOOP Count=%d ======\n\n\n", j)
+			cfprintf(Simc.Ferr, "\n\n====== VAV LOOP Count=%d ======\n\n\n", j)
 		}
 
 		VAVreset := 0
@@ -1034,7 +1034,7 @@ func (r *simRun) vavLoop(nday, day, mt int) {
 		}
 
 		if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
-			fmt.Fprintf(Simc.Ferr, "<<main>> Roomvar\n")
+			cfprintf(Simc.Ferr, "<<main>> Roomvar\n")
 			eloutfprint(Simc.Ferr, 1, M.Elout, M.Compnt)
 			elinfprint(Simc.Ferr, 1, M.Compnt, M.Elout, M.Elin)
 		}
@@ -1057,7 +1057,7 @@ func (r *simRun) vavLoop(nday, day, mt int) {
 			}
 
 			if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
-				fmt.Fprintf(Simc.Ferr, "再計算が必要な機器のループ %d\n\n\n", i)
+				cfprintf(Simc.Ferr, "再計算が必要な機器のループ %d\n\n\n", i)
 			}
 
 			LDreset := 0

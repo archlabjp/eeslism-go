@@ -39,24 +39,24 @@ func ZPRINT(lp []*P_MENN, op []*P_MENN, name string) {
 	defer fp.Close()
 
 	for i := range op {
-		fmt.Fprintf(fp, "op[%d] %s\n", i, op[i].opname)
+		cfprintf(fp, "op[%d] %s\n", i, op[i].opname)
 		for j := 0; j < len(op[i].P); j++ {
-			fmt.Fprintf(fp, "    P[%d] X=%f Y=%f Z=%f\n", j, op[i].P[j].X, op[i].P[j].Y, op[i].P[j].Z)
+			cfprintf(fp, "    P[%d] X=%f Y=%f Z=%f\n", j, op[i].P[j].X, op[i].P[j].Y, op[i].P[j].Z)
 		}
 		for k := 0; k < op[i].wd; k++ {
-			fmt.Fprintf(fp, "op[%d] opw[%d] %s\n ", i, k, op[i].opw[k].opwname)
+			cfprintf(fp, "op[%d] opw[%d] %s\n ", i, k, op[i].opw[k].opwname)
 			for j := 0; j < 4; j++ {
-				fmt.Fprintf(fp, "   P[%d] X=%f Y=%f Z=%f\n", j, op[i].opw[k].P[j].X, op[i].opw[k].P[j].Y, op[i].opw[k].P[j].Z)
+				cfprintf(fp, "   P[%d] X=%f Y=%f Z=%f\n", j, op[i].opw[k].P[j].X, op[i].opw[k].P[j].Y, op[i].opw[k].P[j].Z)
 			}
 		}
 		fmt.Fprintln(fp)
 	}
 
 	for i := range lp {
-		fmt.Fprintf(fp, "lp[%d] %s\n ", i, lp[i].opname)
-		fmt.Fprintf(fp, "      e.X=%f e.Y=%f e.Z=%f\n", lp[i].e.X, lp[i].e.Y, lp[i].e.Z)
+		cfprintf(fp, "lp[%d] %s\n ", i, lp[i].opname)
+		cfprintf(fp, "      e.X=%f e.Y=%f e.Z=%f\n", lp[i].e.X, lp[i].e.Y, lp[i].e.Z)
 		for j := 0; j < len(lp[i].P); j++ {
-			fmt.Fprintf(fp, "   P[%d] X=%f Y=%f Z=%f\n", j, lp[i].P[j].X, lp[i].P[j].Y, lp[i].P[j].Z)
+			cfprintf(fp, "   P[%d] X=%f Y=%f Z=%f\n", j, lp[i].P[j].X, lp[i].P[j].Y, lp[i].P[j].Z)
 		}
 		fmt.Fprintln(fp)
 	}

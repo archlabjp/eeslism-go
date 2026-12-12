@@ -20,7 +20,6 @@
 package eeslism
 
 import (
-	"fmt"
 	"io"
 	"os"
 )
@@ -133,40 +132,40 @@ func Qmeasprint(fo io.Writer, id int, Qmeas []*QMEAS) {
 	switch id {
 	case 0:
 		if len(Qmeas) > 0 {
-			fmt.Fprintf(fo, "%s %d\n", QMEAS_TYPE, len(Qmeas))
+			cfprintf(fo, "%s %d\n", QMEAS_TYPE, len(Qmeas))
 		}
 		for _, qmeas := range Qmeas {
 			if qmeas.Plistxc != nil && qmeas.Plistxh != nil {
-				fmt.Fprintf(fo, " %s 1 9\n", qmeas.Name)
+				cfprintf(fo, " %s 1 9\n", qmeas.Name)
 			} else {
-				fmt.Fprintf(fo, " %s 1 5\n", qmeas.Name)
+				cfprintf(fo, " %s 1 5\n", qmeas.Name)
 			}
 		}
 	case 1:
 		for _, qmeas := range Qmeas {
 			if qmeas.Plistxc != nil && qmeas.Plistxh != nil {
-				fmt.Fprintf(fo, "%s_ce c c %s_G m f %s_Th t f %s_Tc t f %s_xh t f %s_xc t f\n",
+				cfprintf(fo, "%s_ce c c %s_G m f %s_Th t f %s_Tc t f %s_xh t f %s_xc t f\n",
 					qmeas.Name, qmeas.Name, qmeas.Name, qmeas.Name, qmeas.Name, qmeas.Name)
-				fmt.Fprintf(fo, "%s_Qs q f %s_Ql q f %s_Qt q f\n",
+				cfprintf(fo, "%s_Qs q f %s_Ql q f %s_Qt q f\n",
 					qmeas.Name, qmeas.Name, qmeas.Name)
 			} else {
-				fmt.Fprintf(fo, "%s_ce c c %s_G m f %s_Th t f %s_Tc t f\n",
+				cfprintf(fo, "%s_ce c c %s_G m f %s_Th t f %s_Tc t f\n",
 					qmeas.Name, qmeas.Name, qmeas.Name, qmeas.Name)
-				fmt.Fprintf(fo, "%s_Qt q f\n", qmeas.Name)
+				cfprintf(fo, "%s_Qt q f\n", qmeas.Name)
 			}
 		}
 	default:
 		for _, qmeas := range Qmeas {
 			el := qmeas.el
 			if qmeas.Plistxc != nil && qmeas.Plistxh != nil {
-				fmt.Fprintf(fo, "%c %6.4g %4.1f %4.1f %.3f %.3f ",
+				cfprintf(fo, "%c %6.4g %4.1f %4.1f %.3f %.3f ",
 					el.Control, *qmeas.G, *qmeas.Th, *qmeas.Tc, *qmeas.Xh, *qmeas.Xc)
-				fmt.Fprintf(fo, "%.0f %.0f %.0f\n",
+				cfprintf(fo, "%.0f %.0f %.0f\n",
 					qmeas.Qs, qmeas.Ql, qmeas.Qt)
 			} else {
-				fmt.Fprintf(fo, "%c %6.4g %4.1f %4.1f ",
+				cfprintf(fo, "%c %6.4g %4.1f %4.1f ",
 					el.Control, *qmeas.G, *qmeas.Th, *qmeas.Tc)
-				fmt.Fprintf(fo, "%.0f\n", qmeas.Qt)
+				cfprintf(fo, "%.0f\n", qmeas.Qt)
 			}
 		}
 	}
@@ -241,50 +240,50 @@ func Qmeasdmprt(fo io.Writer, id int, Qmeas []*QMEAS, k dmKind) {
 	switch id {
 	case 0:
 		if len(Qmeas) > 0 {
-			fmt.Fprintf(fo, "%s %d\n", QMEAS_TYPE, len(Qmeas))
+			cfprintf(fo, "%s %d\n", QMEAS_TYPE, len(Qmeas))
 		}
 		for _, qmeas := range Qmeas {
 			if qmeas.Plistxc != nil && qmeas.Plistxh != nil {
-				fmt.Fprintf(fo, " %s 1 24\n", qmeas.Name)
+				cfprintf(fo, " %s 1 24\n", qmeas.Name)
 			} else {
-				fmt.Fprintf(fo, " %s 1 8\n", qmeas.Name)
+				cfprintf(fo, " %s 1 8\n", qmeas.Name)
 			}
 		}
 	case 1:
 		for _, qmeas := range Qmeas {
 			if qmeas.Plistxc != nil && qmeas.Plistxh != nil {
-				fmt.Fprintf(fo, "%s_Hhs H d %s_Qsh Q f %s_Hcs H d %s_Qsc Q f\n",
+				cfprintf(fo, "%s_Hhs H d %s_Qsh Q f %s_Hcs H d %s_Qsc Q f\n",
 					qmeas.Name, qmeas.Name, qmeas.Name, qmeas.Name)
-				fmt.Fprintf(fo, "%s_ths h d %s_qsh q f %s_tcs h d %s_qsc q f\n",
+				cfprintf(fo, "%s_ths h d %s_qsh q f %s_tcs h d %s_qsc q f\n",
 					qmeas.Name, qmeas.Name, qmeas.Name, qmeas.Name)
-				fmt.Fprintf(fo, "%s_Hhl H d %s_Qlh Q f %s_Hcl H d %s_Qlc Q f\n",
+				cfprintf(fo, "%s_Hhl H d %s_Qlh Q f %s_Hcl H d %s_Qlc Q f\n",
 					qmeas.Name, qmeas.Name, qmeas.Name, qmeas.Name)
-				fmt.Fprintf(fo, "%s_thl h d %s_qlh q f %s_tcl h d %s_qlc q f\n",
+				cfprintf(fo, "%s_thl h d %s_qlh q f %s_tcl h d %s_qlc q f\n",
 					qmeas.Name, qmeas.Name, qmeas.Name, qmeas.Name)
 			}
-			fmt.Fprintf(fo, "%s_Hht H d %s_Qth Q f %s_Hct H d %s_Qtc Q f\n",
+			cfprintf(fo, "%s_Hht H d %s_Qth Q f %s_Hct H d %s_Qtc Q f\n",
 				qmeas.Name, qmeas.Name, qmeas.Name, qmeas.Name)
-			fmt.Fprintf(fo, "%s_tht h d %s_qth q f %s_tct h d %s_qtc q f\n\n",
+			cfprintf(fo, "%s_tht h d %s_qth q f %s_tct h d %s_qtc q f\n\n",
 				qmeas.Name, qmeas.Name, qmeas.Name, qmeas.Name)
 		}
 	default:
 		for _, qmeas := range Qmeas {
 			if qmeas.Plistxc != nil && qmeas.Plistxh != nil {
-				fmt.Fprintf(fo, "%1d %3.1f ", qmeas.Qdys.at(k).Hhr, qmeas.Qdys.at(k).H)
-				fmt.Fprintf(fo, "%1d %3.1f ", qmeas.Qdys.at(k).Chr, qmeas.Qdys.at(k).C)
-				fmt.Fprintf(fo, "%1d %2.0f ", qmeas.Qdys.at(k).Hmxtime, qmeas.Qdys.at(k).Hmx)
-				fmt.Fprintf(fo, "%1d %2.0f\n", qmeas.Qdys.at(k).Cmxtime, qmeas.Qdys.at(k).Cmx)
+				cfprintf(fo, "%1d %3.1f ", qmeas.Qdys.at(k).Hhr, qmeas.Qdys.at(k).H)
+				cfprintf(fo, "%1d %3.1f ", qmeas.Qdys.at(k).Chr, qmeas.Qdys.at(k).C)
+				cfprintf(fo, "%1d %2.0f ", qmeas.Qdys.at(k).Hmxtime, qmeas.Qdys.at(k).Hmx)
+				cfprintf(fo, "%1d %2.0f\n", qmeas.Qdys.at(k).Cmxtime, qmeas.Qdys.at(k).Cmx)
 
-				fmt.Fprintf(fo, "%1d %3.1f ", qmeas.Qdyl.at(k).Hhr, qmeas.Qdyl.at(k).H)
-				fmt.Fprintf(fo, "%1d %3.1f ", qmeas.Qdyl.at(k).Chr, qmeas.Qdyl.at(k).C)
-				fmt.Fprintf(fo, "%1d %2.0f ", qmeas.Qdyl.at(k).Hmxtime, qmeas.Qdyl.at(k).Hmx)
-				fmt.Fprintf(fo, "%1d %2.0f\n", qmeas.Qdyl.at(k).Cmxtime, qmeas.Qdyl.at(k).Cmx)
+				cfprintf(fo, "%1d %3.1f ", qmeas.Qdyl.at(k).Hhr, qmeas.Qdyl.at(k).H)
+				cfprintf(fo, "%1d %3.1f ", qmeas.Qdyl.at(k).Chr, qmeas.Qdyl.at(k).C)
+				cfprintf(fo, "%1d %2.0f ", qmeas.Qdyl.at(k).Hmxtime, qmeas.Qdyl.at(k).Hmx)
+				cfprintf(fo, "%1d %2.0f\n", qmeas.Qdyl.at(k).Cmxtime, qmeas.Qdyl.at(k).Cmx)
 			}
 
-			fmt.Fprintf(fo, "%1d %3.1f ", qmeas.Qdyt.at(k).Hhr, qmeas.Qdyt.at(k).H)
-			fmt.Fprintf(fo, "%1d %3.1f ", qmeas.Qdyt.at(k).Chr, qmeas.Qdyt.at(k).C)
-			fmt.Fprintf(fo, "%1d %2.0f ", qmeas.Qdyt.at(k).Hmxtime, qmeas.Qdyt.at(k).Hmx)
-			fmt.Fprintf(fo, "%1d %2.0f\n", qmeas.Qdyt.at(k).Cmxtime, qmeas.Qdyt.at(k).Cmx)
+			cfprintf(fo, "%1d %3.1f ", qmeas.Qdyt.at(k).Hhr, qmeas.Qdyt.at(k).H)
+			cfprintf(fo, "%1d %3.1f ", qmeas.Qdyt.at(k).Chr, qmeas.Qdyt.at(k).C)
+			cfprintf(fo, "%1d %2.0f ", qmeas.Qdyt.at(k).Hmxtime, qmeas.Qdyt.at(k).Hmx)
+			cfprintf(fo, "%1d %2.0f\n", qmeas.Qdyt.at(k).Cmxtime, qmeas.Qdyt.at(k).Cmx)
 		}
 	}
 }

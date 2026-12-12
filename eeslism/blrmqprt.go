@@ -16,7 +16,6 @@
 package eeslism
 
 import (
-	"fmt"
 	"io"
 )
 
@@ -32,16 +31,16 @@ func Rmpnlprint(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, time flo
 
 		for j := 0; j < 2; j++ {
 			if j == 0 {
-				fmt.Fprintf(fo, "-cat\n")
+				cfprintf(fo, "-cat\n")
 			}
 			rmqaprint(fo, Simc.Runtime.RmpnlprintState.id, Room)
 			if j == 0 {
-				fmt.Fprintf(fo, "*\n#\n")
+				cfprintf(fo, "*\n#\n")
 			}
 			Simc.Runtime.RmpnlprintState.id++
 		}
 	}
 
-	fmt.Fprintf(fo, "%02d %02d %5.2f\n", mon, day, time)
+	cfprintf(fo, "%02d %02d %5.2f\n", mon, day, time)
 	rmqaprint(fo, Simc.Runtime.RmpnlprintState.id, Room)
 }

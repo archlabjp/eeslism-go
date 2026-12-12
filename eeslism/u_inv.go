@@ -127,7 +127,7 @@ func Matprint(format string, N int, a []float64) {
 func Matfiprint(f io.Writer, fmtStr string, N int, a []float64) {
 	for i := 0; i < N; i++ {
 		for j := 0; j < N; j++ {
-			fmt.Fprintf(f, fmtStr, a[i*N+j])
+			cfprintf(f, fmtStr, a[i*N+j])
 		}
 		fmt.Fprintln(f)
 	}

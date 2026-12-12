@@ -265,17 +265,17 @@ func Helmprint(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, time floa
 
 		for j = 0; j < 2; j++ {
 			if j == 0 {
-				fmt.Fprintf(fo, "-cat\n")
+				cfprintf(fo, "-cat\n")
 			}
 			helmrmprint(fo, Simc.Runtime.HelmprintState.id, Room, Qetotal)
 			if j == 0 {
-				fmt.Fprintf(fo, "*\n#\n")
+				cfprintf(fo, "*\n#\n")
 			}
 			Simc.Runtime.HelmprintState.id++
 		}
 	}
 
-	fmt.Fprintf(fo, "%02d %02d %5.2f\n", mon, day, time)
+	cfprintf(fo, "%02d %02d %5.2f\n", mon, day, time)
 	helmrmprint(fo, Simc.Runtime.HelmprintState.id, Room, Qetotal)
 }
 
@@ -323,16 +323,16 @@ func helmrmprint(fo io.Writer, id int, _Room []*ROOM, Qetotal *QETOTAL) {
 	switch id {
 	case 0:
 		if Nroom > 0 {
-			fmt.Fprintf(fo, "%s %d\n", ROOM_TYPE, Nroom+1)
+			cfprintf(fo, "%s %d\n", ROOM_TYPE, Nroom+1)
 		}
 
 		for i := 0; i < Nroom; i++ {
 			Room := _Room[i]
 			if Room.rmqe != nil {
-				fmt.Fprintf(fo, "%s 1 %d\n", Room.Name, 29)
+				cfprintf(fo, "%s 1 %d\n", Room.Name, 29)
 			}
 		}
-		fmt.Fprintf(fo, "%s 1 %d\n", Qetotal.Name, 29)
+		cfprintf(fo, "%s 1 %d\n", Qetotal.Name, 29)
 
 	case 1:
 		for i := 0; i < Nroom+1; i++ {
@@ -342,18 +342,18 @@ func helmrmprint(fo io.Writer, id int, _Room []*ROOM, Qetotal *QETOTAL) {
 				name = Qetotal.Name
 			}
 
-			fmt.Fprintf(fo, "%s_qldh q f %s_qldc q f ", name, name)
-			fmt.Fprintf(fo, "%s_slo q f %s_slw q f %s_asl q f %s_tsol q f %s_hins q f\n",
+			cfprintf(fo, "%s_qldh q f %s_qldc q f ", name, name)
+			cfprintf(fo, "%s_slo q f %s_slw q f %s_asl q f %s_tsol q f %s_hins q f\n",
 				name, name, name, name, name)
-			fmt.Fprintf(fo, "%s_so q f %s_sw q f %s_rn q f %s_in q f %s_pnl q f\n",
+			cfprintf(fo, "%s_so q f %s_sw q f %s_rn q f %s_in q f %s_pnl q f\n",
 				name, name, name, name, name)
-			fmt.Fprintf(fo, "%s_trs q f %s_qew q f %s_qwn q f %s_qgd q f %s_qnx q f ",
+			cfprintf(fo, "%s_trs q f %s_qew q f %s_qwn q f %s_qgd q f %s_qnx q f ",
 				name, name, name, name, name)
-			fmt.Fprintf(fo, "%s_qi q f %s_qc q f %s_qf q f\n",
+			cfprintf(fo, "%s_qi q f %s_qc q f %s_qf q f\n",
 				name, name, name)
-			fmt.Fprintf(fo, "%s_vo q f %s_vr q f %s_sto q f\n", name, name, name)
-			fmt.Fprintf(fo, "%s_qldhl q f %s_qldcl q f %s_hinl q f\n", name, name, name)
-			fmt.Fprintf(fo, "%s_vol q f %s_vrl q f %s_stol q f\n", name, name, name)
+			cfprintf(fo, "%s_vo q f %s_vr q f %s_sto q f\n", name, name, name)
+			cfprintf(fo, "%s_qldhl q f %s_qldcl q f %s_hinl q f\n", name, name, name)
+			cfprintf(fo, "%s_vol q f %s_vrl q f %s_stol q f\n", name, name, name)
 		}
 
 	default:
@@ -363,32 +363,32 @@ func helmrmprint(fo io.Writer, id int, _Room []*ROOM, Qetotal *QETOTAL) {
 				q = &(Room.rmqe.qelm.qe)
 				qh = &Room.rmqe.qelm
 
-				fmt.Fprintf(fo, "%3.0f %3.0f ", qh.loadh, qh.loadc)
-				fmt.Fprintf(fo, "%3.0f %3.0f %3.0f %3.0f %3.0f ",
+				cfprintf(fo, "%3.0f %3.0f ", qh.loadh, qh.loadc)
+				cfprintf(fo, "%3.0f %3.0f %3.0f %3.0f %3.0f ",
 					qh.slo, qh.slw, qh.asl, qh.tsol, qh.hins)
 
-				fmt.Fprintf(fo, "%3.0f %3.0f %3.0f %3.0f %3.0f ",
+				cfprintf(fo, "%3.0f %3.0f %3.0f %3.0f %3.0f ",
 					q.so, q.sg, q.rn, q.in, q.pnl)
-				fmt.Fprintf(fo, "%3.0f %3.0f %3.0f %3.0f %3.0f ",
+				cfprintf(fo, "%3.0f %3.0f %3.0f %3.0f %3.0f ",
 					q.trs, qh.ew, qh.wn, qh.gd, qh.nx)
-				fmt.Fprintf(fo, "%3.0f %3.0f %3.0f %3.0f %3.0f %3.0f ",
+				cfprintf(fo, "%3.0f %3.0f %3.0f %3.0f %3.0f %3.0f ",
 					qh.i, qh.c, qh.f, qh.vo, qh.vr, qh.sto)
-				fmt.Fprintf(fo, "%3.0f %3.0f %3.0f %3.0f %3.0f %3.0f\n",
+				cfprintf(fo, "%3.0f %3.0f %3.0f %3.0f %3.0f %3.0f\n",
 					qh.loadhl, qh.loadcl, qh.hinl, qh.vol, qh.vrl, qh.stol)
 			} else {
 				q = &Qetotal.Qelm.qe
 				qh = &Qetotal.Qelm
-				fmt.Fprintf(fo, "%3.0f %3.0f ", qh.loadh, qh.loadc)
-				fmt.Fprintf(fo, "%3.0f %3.0f %3.0f %3.0f %3.0f ",
+				cfprintf(fo, "%3.0f %3.0f ", qh.loadh, qh.loadc)
+				cfprintf(fo, "%3.0f %3.0f %3.0f %3.0f %3.0f ",
 					qh.slo, qh.slw, qh.asl, qh.tsol, qh.hins)
 
-				fmt.Fprintf(fo, "%3.0f %3.0f %3.0f %3.0f %3.0f ",
+				cfprintf(fo, "%3.0f %3.0f %3.0f %3.0f %3.0f ",
 					q.so, q.sg, q.rn, q.in, q.pnl)
-				fmt.Fprintf(fo, "%3.0f %3.0f %3.0f %3.0f %3.0f ",
+				cfprintf(fo, "%3.0f %3.0f %3.0f %3.0f %3.0f ",
 					q.trs, qh.ew, qh.wn, qh.gd, qh.nx)
-				fmt.Fprintf(fo, "%3.0f %3.0f %3.0f %3.0f %3.0f %3.0f ",
+				cfprintf(fo, "%3.0f %3.0f %3.0f %3.0f %3.0f %3.0f ",
 					qh.i, qh.c, qh.f, qh.vo, qh.vr, qh.sto)
-				fmt.Fprintf(fo, "%3.0f %3.0f %3.0f %3.0f %3.0f %3.0f\n",
+				cfprintf(fo, "%3.0f %3.0f %3.0f %3.0f %3.0f %3.0f\n",
 					qh.loadhl, qh.loadcl, qh.hinl, qh.vol, qh.vrl, qh.stol)
 			}
 		}
@@ -434,17 +434,17 @@ func Helmsurfprint(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, time 
 
 		for j = 0; j < 2; j++ {
 			if j == 0 {
-				fmt.Fprintf(fo, "-cat\n")
+				cfprintf(fo, "-cat\n")
 			}
 			helmsfprint(fo, Simc.Runtime.HelmsurfprintState.id, Room)
 			if j == 0 {
-				fmt.Fprintf(fo, "*\n#\n")
+				cfprintf(fo, "*\n#\n")
 			}
 			Simc.Runtime.HelmsurfprintState.id++
 		}
 	}
 
-	fmt.Fprintf(fo, "%02d %02d %5.2f\n", mon, day, time)
+	cfprintf(fo, "%02d %02d %5.2f\n", mon, day, time)
 	helmsfprint(fo, Simc.Runtime.HelmsurfprintState.id, Room)
 }
 
@@ -484,7 +484,7 @@ func helmsfprint(fo io.Writer, id int, _Room []*ROOM) {
 	switch id {
 	case 0:
 		if len(_Room) > 0 {
-			fmt.Fprintf(fo, "%s %d\n", ROOM_TYPE, len(_Room))
+			cfprintf(fo, "%s %d\n", ROOM_TYPE, len(_Room))
 		}
 
 		for i := range _Room {
@@ -496,7 +496,7 @@ func helmsfprint(fo io.Writer, id int, _Room []*ROOM) {
 					Nsf++
 				}
 			}
-			fmt.Fprintf(fo, "%s 1 %d\n", Room.Name, 6*Nsf)
+			cfprintf(fo, "%s 1 %d\n", Room.Name, 6*Nsf)
 
 		}
 
@@ -513,8 +513,8 @@ func helmsfprint(fo io.Writer, id int, _Room []*ROOM) {
 						s = fmt.Sprintf(s, "%s-%s", Room.Name, Sd.Name)
 					}
 
-					fmt.Fprintf(fo, "%s_trs t f %s_so f %s_sg t f ", s, s, s)
-					fmt.Fprintf(fo, "%s_rn t f %s_in t f %s_pnl t f\n", s, s, s)
+					cfprintf(fo, "%s_trs t f %s_so f %s_sg t f ", s, s, s)
+					cfprintf(fo, "%s_rn t f %s_in t f %s_pnl t f\n", s, s, s)
 				}
 			}
 		}
@@ -527,8 +527,8 @@ func helmsfprint(fo io.Writer, id int, _Room []*ROOM) {
 				rmsb := Room.rmqe.rmsb[j]
 				if Sd.sfepri {
 					Ts := &rmsb.Ts
-					fmt.Fprintf(fo, "%5.2f %5.2f %5.2f ", Ts.trs, Ts.so, Ts.sg)
-					fmt.Fprintf(fo, "%5.2f %5.2f %5.2f\n", Ts.rn, Ts.in, Ts.pnl)
+					cfprintf(fo, "%5.2f %5.2f %5.2f ", Ts.trs, Ts.so, Ts.sg)
+					cfprintf(fo, "%5.2f %5.2f %5.2f\n", Ts.rn, Ts.in, Ts.pnl)
 				}
 			}
 
@@ -647,17 +647,17 @@ func Helmdyprint(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, Room []
 
 		for j = 0; j < 2; j++ {
 			if j == 0 {
-				fmt.Fprintf(fo, "-cat\n")
+				cfprintf(fo, "-cat\n")
 			}
 			helmrmdyprint(Simc, fo, Simc.Runtime.HelmdyprintState.id, Room, Qetotal)
 			if j == 0 {
-				fmt.Fprintf(fo, "*\n#\n")
+				cfprintf(fo, "*\n#\n")
 			}
 			Simc.Runtime.HelmdyprintState.id++
 		}
 	}
 
-	fmt.Fprintf(fo, "%02d %02d\n", mon, day)
+	cfprintf(fo, "%02d %02d\n", mon, day)
 	helmrmdyprint(Simc, fo, Simc.Runtime.HelmdyprintState.id, Room, Qetotal)
 }
 
@@ -697,16 +697,16 @@ func helmrmdyprint(Simc *SIMCONTL, fo io.Writer, id int, _Room []*ROOM, Qetotal 
 	switch id {
 	case 0:
 		if Nroom > 0 {
-			fmt.Fprintf(fo, "%s %d\n", ROOM_TYPE, Nroom+1)
+			cfprintf(fo, "%s %d\n", ROOM_TYPE, Nroom+1)
 		}
 
 		for i = 0; i < Nroom; i++ {
 			Room := _Room[i]
 			if Room.rmqe != nil {
-				fmt.Fprintf(fo, "%s 1 %d\n", Room.Name, 29)
+				cfprintf(fo, "%s 1 %d\n", Room.Name, 29)
 			}
 		}
-		fmt.Fprintf(fo, "%s 1 %d\n", Qetotal.Name, 29)
+		cfprintf(fo, "%s 1 %d\n", Qetotal.Name, 29)
 
 	case 1:
 		for i = 0; i < Nroom+1; i++ {
@@ -718,18 +718,18 @@ func helmrmdyprint(Simc *SIMCONTL, fo io.Writer, id int, _Room []*ROOM, Qetotal 
 				name = Qetotal.Name
 			}
 
-			fmt.Fprintf(fo, "%s_qldh Q f %s_qldc Q f ", name, name)
-			fmt.Fprintf(fo, "%s_slo Q f %s_slw Q f %s_asl Q f %s_tsol Q f %s_hins Q f\n",
+			cfprintf(fo, "%s_qldh Q f %s_qldc Q f ", name, name)
+			cfprintf(fo, "%s_slo Q f %s_slw Q f %s_asl Q f %s_tsol Q f %s_hins Q f\n",
 				name, name, name, name, name)
-			fmt.Fprintf(fo, "%s_so Q f %s_sw Q f %s_rn Q f %s_in Q f %s_pnl Q f\n",
+			cfprintf(fo, "%s_so Q f %s_sw Q f %s_rn Q f %s_in Q f %s_pnl Q f\n",
 				name, name, name, name, name)
-			fmt.Fprintf(fo, "%s_trs Q f %s_qew Q f %s_qwn Q f %s_qgd Q f %s_qnx Q f ",
+			cfprintf(fo, "%s_trs Q f %s_qew Q f %s_qwn Q f %s_qgd Q f %s_qnx Q f ",
 				name, name, name, name, name)
-			fmt.Fprintf(fo, "%s_qi Q f %s_qc Q f %s_qf Q f\n",
+			cfprintf(fo, "%s_qi Q f %s_qc Q f %s_qf Q f\n",
 				name, name, name)
-			fmt.Fprintf(fo, "%s_qvo Q f %s_qvr Q f %s_sto Q f\n", name, name, name)
-			fmt.Fprintf(fo, "%s_qldhl Q f %s_qldcl Q f %s_hinl Q f\n", name, name, name)
-			fmt.Fprintf(fo, "%s_vol Q f %s_vrl Q f %s_stol Q f\n", name, name, name)
+			cfprintf(fo, "%s_qvo Q f %s_qvr Q f %s_sto Q f\n", name, name, name)
+			cfprintf(fo, "%s_qldhl Q f %s_qldcl Q f %s_hinl Q f\n", name, name, name)
+			cfprintf(fo, "%s_vol Q f %s_vrl Q f %s_stol Q f\n", name, name, name)
 		}
 
 	default:
@@ -738,42 +738,42 @@ func helmrmdyprint(Simc *SIMCONTL, fo io.Writer, id int, _Room []*ROOM, Qetotal 
 				Room := _Room[i]
 				q = &Room.rmqe.qelmdy.qe
 				qh = &Room.rmqe.qelmdy
-				fmt.Fprintf(fo, "%3.1f %3.1f ",
+				cfprintf(fo, "%3.1f %3.1f ",
 					qh.loadh*Simc.CffKWh, qh.loadc*Simc.CffKWh)
-				fmt.Fprintf(fo, "%3.1f %3.1f %3.1f %3.1f %3.1f  ",
+				cfprintf(fo, "%3.1f %3.1f %3.1f %3.1f %3.1f  ",
 					qh.slo*Simc.CffKWh, qh.slw*Simc.CffKWh, qh.asl*Simc.CffKWh,
 					qh.tsol*Simc.CffKWh, qh.hins*Simc.CffKWh)
-				fmt.Fprintf(fo, "%3.1f %3.1f %3.1f %3.1f %3.1f  ",
+				cfprintf(fo, "%3.1f %3.1f %3.1f %3.1f %3.1f  ",
 					q.so*Simc.CffKWh, q.sg*Simc.CffKWh, q.rn*Simc.CffKWh,
 					q.in*Simc.CffKWh, q.pnl*Simc.CffKWh)
-				fmt.Fprintf(fo, "%3.1f %3.1f %3.1f %3.1f %3.1f ",
+				cfprintf(fo, "%3.1f %3.1f %3.1f %3.1f %3.1f ",
 					q.trs*Simc.CffKWh, qh.ew*Simc.CffKWh,
 					qh.wn*Simc.CffKWh, qh.gd*Simc.CffKWh, qh.nx*Simc.CffKWh)
-				fmt.Fprintf(fo, "%3.1f %3.1f %3.1f %3.1f %3.1f %3.1f ",
+				cfprintf(fo, "%3.1f %3.1f %3.1f %3.1f %3.1f %3.1f ",
 					qh.i*Simc.CffKWh, qh.c*Simc.CffKWh, qh.f*Simc.CffKWh,
 					qh.vo*Simc.CffKWh, qh.vr*Simc.CffKWh, qh.sto*Simc.CffKWh)
-				fmt.Fprintf(fo, "%3.1f %3.1f %3.1f %3.1f %3.1f %3.1f\n",
+				cfprintf(fo, "%3.1f %3.1f %3.1f %3.1f %3.1f %3.1f\n",
 					qh.loadhl*Simc.CffKWh, qh.loadcl*Simc.CffKWh, qh.hinl*Simc.CffKWh,
 					qh.vol*Simc.CffKWh, qh.vrl*Simc.CffKWh, qh.stol*Simc.CffKWh)
 			} else {
 				q = &Qetotal.Qelmdy.qe
 				qh = &Qetotal.Qelmdy
-				fmt.Fprintf(fo, "%3.1f %3.1f ",
+				cfprintf(fo, "%3.1f %3.1f ",
 					qh.loadh*Simc.CffKWh, qh.loadc*Simc.CffKWh)
-				fmt.Fprintf(fo, "%3.1f %3.1f %3.1f %3.1f %3.1f  ",
+				cfprintf(fo, "%3.1f %3.1f %3.1f %3.1f %3.1f  ",
 					qh.slo*Simc.CffKWh, qh.slw*Simc.CffKWh, qh.asl*Simc.CffKWh,
 					qh.tsol*Simc.CffKWh, qh.hins*Simc.CffKWh)
 
-				fmt.Fprintf(fo, "%3.1f %3.1f %3.1f %3.1f %3.1f  ",
+				cfprintf(fo, "%3.1f %3.1f %3.1f %3.1f %3.1f  ",
 					q.so*Simc.CffKWh, q.sg*Simc.CffKWh, q.rn*Simc.CffKWh,
 					q.in*Simc.CffKWh, q.pnl*Simc.CffKWh)
-				fmt.Fprintf(fo, "%3.1f %3.1f %3.1f %3.1f %3.1f ",
+				cfprintf(fo, "%3.1f %3.1f %3.1f %3.1f %3.1f ",
 					q.trs*Simc.CffKWh, qh.ew*Simc.CffKWh,
 					qh.wn*Simc.CffKWh, qh.gd*Simc.CffKWh, qh.nx*Simc.CffKWh)
-				fmt.Fprintf(fo, "%3.1f %3.1f %3.1f %3.1f %3.1f %3.1f ",
+				cfprintf(fo, "%3.1f %3.1f %3.1f %3.1f %3.1f %3.1f ",
 					qh.i*Simc.CffKWh, qh.c*Simc.CffKWh, qh.f*Simc.CffKWh,
 					qh.vo*Simc.CffKWh, qh.vr*Simc.CffKWh, qh.sto*Simc.CffKWh)
-				fmt.Fprintf(fo, "%3.1f %3.1f %3.1f %3.1f %3.1f %3.1f\n",
+				cfprintf(fo, "%3.1f %3.1f %3.1f %3.1f %3.1f %3.1f\n",
 					qh.loadhl*Simc.CffKWh, qh.loadcl*Simc.CffKWh, qh.hinl*Simc.CffKWh,
 					qh.vol*Simc.CffKWh, qh.vrl*Simc.CffKWh, qh.stol*Simc.CffKWh)
 			}

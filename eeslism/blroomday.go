@@ -18,7 +18,6 @@
 package eeslism
 
 import (
-	"fmt"
 	"io"
 )
 
@@ -284,8 +283,8 @@ func Rmdyprint(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, Rm []*ROO
 		Simc.Runtime.RmdyprintState.id++
 
 		ttldyprint(fo, mrk, Simc)
-		fmt.Fprintf(fo, "-cat\n")
-		fmt.Fprintf(fo, "%s %d\n", ROOM_TYPE, len(Rm))
+		cfprintf(fo, "-cat\n")
+		cfprintf(fo, "%s %d\n", ROOM_TYPE, len(Rm))
 
 		for i := range Rm {
 			Room := Rm[i]
@@ -297,11 +296,11 @@ func Rmdyprint(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, Rm []*ROO
 				Nload = 0
 			}
 
-			fmt.Fprintf(fo, " %s 5 %d 24 %d %d %d\n", Room.Name,
+			cfprintf(fo, " %s 5 %d 24 %d %d %d\n", Room.Name,
 				24+Nload+6*Room.Nasup+2*len(Room.rmpnl),
 				Nload, 6*Room.Nasup, 2*len(Room.rmpnl))
 		}
-		fmt.Fprintf(fo, "*\n#\n")
+		cfprintf(fo, "*\n#\n")
 	}
 
 	if Simc.Runtime.RmdyprintState.id == 1 && len(Rm) > 0 {
@@ -310,29 +309,29 @@ func Rmdyprint(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, Rm []*ROO
 		for i := range Rm {
 			Room := Rm[i]
 
-			fmt.Fprintf(fo, "%s_Ht H d %s_Tr T f %s_ttn h d %s_Trn t f %s_ttm h d %s_Trm t f\n",
+			cfprintf(fo, "%s_Ht H d %s_Tr T f %s_ttn h d %s_Trn t f %s_ttm h d %s_Trm t f\n",
 				Room.Name, Room.Name, Room.Name, Room.Name, Room.Name, Room.Name)
-			fmt.Fprintf(fo, "%s_Hx H d %s_xr X f %s_txn h d %s_xrn x f %s_txm h d %s_xrm x f\n",
+			cfprintf(fo, "%s_Hx H d %s_xr X f %s_txn h d %s_xrn x f %s_txm h d %s_xrm x f\n",
 				Room.Name, Room.Name, Room.Name, Room.Name, Room.Name, Room.Name)
-			fmt.Fprintf(fo, "%s_Hr H d %s_RH R f %s_trn h d %s_RHn r f %s_trm h d %s_RHm r f\n",
+			cfprintf(fo, "%s_Hr H d %s_RH R f %s_trn h d %s_RHn r f %s_trm h d %s_RHm r f\n",
 				Room.Name, Room.Name, Room.Name, Room.Name, Room.Name, Room.Name)
-			fmt.Fprintf(fo, "%s_Hs H d %s_Ts T f %s_tsn h d %s_Tsn t f %s_tsm h d %s_Tsm t f\n",
+			cfprintf(fo, "%s_Hs H d %s_Ts T f %s_tsn h d %s_Tsn t f %s_tsm h d %s_Tsm t f\n",
 				Room.Name, Room.Name, Room.Name, Room.Name, Room.Name, Room.Name)
 
 			if Room.rmld != nil {
-				fmt.Fprintf(fo, "%s_Hsh H d %s_Lsh Q f %s_Hsc H d %s_Lsc Q f ",
+				cfprintf(fo, "%s_Hsh H d %s_Lsh Q f %s_Hsc H d %s_Lsc Q f ",
 					Room.Name, Room.Name, Room.Name, Room.Name)
-				fmt.Fprintf(fo, "%s_tsh h d %s_Lqsh q f %s_tsc h d %s_Lqsc q f\n",
-					Room.Name, Room.Name, Room.Name, Room.Name)
-
-				fmt.Fprintf(fo, "%s_Hlh H d %s_Llh Q f %s_Hlc H d %s_Llc Q f ",
-					Room.Name, Room.Name, Room.Name, Room.Name)
-				fmt.Fprintf(fo, "%s_tlh h d %s_Lqlh q f %s_tlc h d %s_Lqlc q f\n",
+				cfprintf(fo, "%s_tsh h d %s_Lqsh q f %s_tsc h d %s_Lqsc q f\n",
 					Room.Name, Room.Name, Room.Name, Room.Name)
 
-				fmt.Fprintf(fo, "%s_Hth H d %s_Lth Q f %s_Htc H d %s_Ltc Q f ",
+				cfprintf(fo, "%s_Hlh H d %s_Llh Q f %s_Hlc H d %s_Llc Q f ",
 					Room.Name, Room.Name, Room.Name, Room.Name)
-				fmt.Fprintf(fo, "%s_tth h d %s_Lqth q f %s_ttc h d %s_Lqtc q f\n",
+				cfprintf(fo, "%s_tlh h d %s_Lqlh q f %s_tlc h d %s_Lqlc q f\n",
+					Room.Name, Room.Name, Room.Name, Room.Name)
+
+				cfprintf(fo, "%s_Hth H d %s_Lth Q f %s_Htc H d %s_Ltc Q f ",
+					Room.Name, Room.Name, Room.Name, Room.Name)
+				cfprintf(fo, "%s_tth h d %s_Lqth q f %s_ttc h d %s_Lqtc q f\n",
 					Room.Name, Room.Name, Room.Name, Room.Name)
 			}
 
@@ -341,83 +340,83 @@ func Rmdyprint(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, Rm []*ROO
 					Ei := Room.cmp.Elins[len(Room.achr)+len(Room.rmpnl)+j]
 
 					if Ei.Lpath == nil {
-						fmt.Fprintf(fo, "%s:%d_Qash Q f %s:%d_Qasc Q f ",
+						cfprintf(fo, "%s:%d_Qash Q f %s:%d_Qasc Q f ",
 							Room.Name, j, Room.Name, j)
-						fmt.Fprintf(fo, "%s:%d_Qalh Q f %s:%d_Qalc Q f ",
+						cfprintf(fo, "%s:%d_Qalh Q f %s:%d_Qalc Q f ",
 							Room.Name, j, Room.Name, j)
-						fmt.Fprintf(fo, "%s:%d_Qath Q f %s:%d_Qatc Q f\n",
+						cfprintf(fo, "%s:%d_Qath Q f %s:%d_Qatc Q f\n",
 							Room.Name, j, Room.Name, j)
 					} else {
 						lpathName := get_string_or_null(Ei.Lpath.Name)
-						fmt.Fprintf(fo, "%s:%s_Qash Q f %s:%s_Qasc Q f ",
+						cfprintf(fo, "%s:%s_Qash Q f %s:%s_Qasc Q f ",
 							Room.Name, lpathName, Room.Name, lpathName)
-						fmt.Fprintf(fo, "%s:%s_Qalh Q f %s:%s_Qalc Q f ",
+						cfprintf(fo, "%s:%s_Qalh Q f %s:%s_Qalc Q f ",
 							Room.Name, lpathName, Room.Name, lpathName)
-						fmt.Fprintf(fo, "%s:%s_Qath Q f %s:%s_Qatc Q f\n",
+						cfprintf(fo, "%s:%s_Qath Q f %s:%s_Qatc Q f\n",
 							Room.Name, lpathName, Room.Name, lpathName)
 					}
 				}
 			}
 			for j := 0; j < len(Room.rmpnl); j++ {
 				rpnl := Room.rmpnl[j]
-				fmt.Fprintf(fo, "%s:%s_Qh Q f %s:%s_Qc Q f ", Room.Name, rpnl.pnl.Name,
+				cfprintf(fo, "%s:%s_Qh Q f %s:%s_Qc Q f ", Room.Name, rpnl.pnl.Name,
 					Room.Name, rpnl.pnl.Name)
 			}
-			fmt.Fprintf(fo, "\n")
+			cfprintf(fo, "\n")
 		}
 	}
 
-	fmt.Fprintf(fo, "%02d %02d\n", mon, day)
+	cfprintf(fo, "%02d %02d\n", mon, day)
 
 	for i := range Rm {
 		Room := Rm[i]
 
-		fmt.Fprintf(fo, "%1d %4.2f %1d %4.2f %1d %4.2f ",
+		cfprintf(fo, "%1d %4.2f %1d %4.2f %1d %4.2f ",
 			Room.Trdy.Day.Hrs, Room.Trdy.Day.M, Room.Trdy.Day.Mntime,
 			Room.Trdy.Day.Mn, Room.Trdy.Day.Mxtime, Room.Trdy.Day.Mx)
-		fmt.Fprintf(fo, "%1d %5.4f %1d %5.4f %1d %5.4f\n",
+		cfprintf(fo, "%1d %5.4f %1d %5.4f %1d %5.4f\n",
 			Room.xrdy.Day.Hrs, Room.xrdy.Day.M, Room.xrdy.Day.Mntime,
 			Room.xrdy.Day.Mn, Room.xrdy.Day.Mxtime, Room.xrdy.Day.Mx)
-		fmt.Fprintf(fo, "%1d %2.0f %1d %2.0f %1d %2.0f ",
+		cfprintf(fo, "%1d %2.0f %1d %2.0f %1d %2.0f ",
 			Room.RHdy.Day.Hrs, Room.RHdy.Day.M, Room.RHdy.Day.Mntime,
 			Room.RHdy.Day.Mn, Room.RHdy.Day.Mxtime, Room.RHdy.Day.Mx)
-		fmt.Fprintf(fo, "%1d %4.2f %1d %4.2f %1d %4.2f\n",
+		cfprintf(fo, "%1d %4.2f %1d %4.2f %1d %4.2f\n",
 			Room.Tsavdy.Day.Hrs, Room.Tsavdy.Day.M, Room.Tsavdy.Day.Mntime,
 			Room.Tsavdy.Day.Mn, Room.Tsavdy.Day.Mxtime, Room.Tsavdy.Day.Mx)
 
 		R := Room.rmld
 		if R != nil {
-			fmt.Fprintf(fo, "%1d %.2f ", R.Qdys.Day.Hhr, R.Qdys.Day.H)
-			fmt.Fprintf(fo, "%1d %.2f ", R.Qdys.Day.Chr, R.Qdys.Day.C)
-			fmt.Fprintf(fo, "%4d %2.0f ", R.Qdys.Day.Hmxtime, R.Qdys.Day.Hmx)
-			fmt.Fprintf(fo, "%4d %2.0f ", R.Qdys.Day.Cmxtime, R.Qdys.Day.Cmx)
+			cfprintf(fo, "%1d %.2f ", R.Qdys.Day.Hhr, R.Qdys.Day.H)
+			cfprintf(fo, "%1d %.2f ", R.Qdys.Day.Chr, R.Qdys.Day.C)
+			cfprintf(fo, "%4d %2.0f ", R.Qdys.Day.Hmxtime, R.Qdys.Day.Hmx)
+			cfprintf(fo, "%4d %2.0f ", R.Qdys.Day.Cmxtime, R.Qdys.Day.Cmx)
 
-			fmt.Fprintf(fo, "%1d %.2f ", R.Qdyl.Day.Hhr, R.Qdyl.Day.H)
-			fmt.Fprintf(fo, "%1d %.2f ", R.Qdyl.Day.Chr, R.Qdyl.Day.C)
-			fmt.Fprintf(fo, "%4d %2.0f ", R.Qdyl.Day.Hmxtime, R.Qdyl.Day.Hmx)
-			fmt.Fprintf(fo, "%4d %2.0f ", R.Qdyl.Day.Cmxtime, R.Qdyl.Day.Cmx)
+			cfprintf(fo, "%1d %.2f ", R.Qdyl.Day.Hhr, R.Qdyl.Day.H)
+			cfprintf(fo, "%1d %.2f ", R.Qdyl.Day.Chr, R.Qdyl.Day.C)
+			cfprintf(fo, "%4d %2.0f ", R.Qdyl.Day.Hmxtime, R.Qdyl.Day.Hmx)
+			cfprintf(fo, "%4d %2.0f ", R.Qdyl.Day.Cmxtime, R.Qdyl.Day.Cmx)
 
-			fmt.Fprintf(fo, "%1d %.2f ", R.Qdyt.Day.Hhr, R.Qdyt.Day.H)
-			fmt.Fprintf(fo, "%1d %.2f ", R.Qdyt.Day.Chr, R.Qdyt.Day.C)
-			fmt.Fprintf(fo, "%4d %2.0f ", R.Qdyt.Day.Hmxtime, R.Qdyt.Day.Hmx)
-			fmt.Fprintf(fo, "%4d %2.0f\n", R.Qdyt.Day.Cmxtime, R.Qdyt.Day.Cmx)
+			cfprintf(fo, "%1d %.2f ", R.Qdyt.Day.Hhr, R.Qdyt.Day.H)
+			cfprintf(fo, "%1d %.2f ", R.Qdyt.Day.Chr, R.Qdyt.Day.C)
+			cfprintf(fo, "%4d %2.0f ", R.Qdyt.Day.Hmxtime, R.Qdyt.Day.Hmx)
+			cfprintf(fo, "%4d %2.0f\n", R.Qdyt.Day.Cmxtime, R.Qdyt.Day.Cmx)
 		}
 		if Room.Nasup > 0 {
 			for j := 0; j < Room.Nasup; j++ {
 				A := Room.Arsp[j]
-				fmt.Fprintf(fo, "%3.1f %.2f ", A.Qdys.Day.H, A.Qdys.Day.C)
-				fmt.Fprintf(fo, "%3.1f %.2f ", A.Qdyl.Day.H, A.Qdyl.Day.C)
-				fmt.Fprintf(fo, "%3.1f %.2f ", A.Qdyt.Day.H, A.Qdyt.Day.C)
+				cfprintf(fo, "%3.1f %.2f ", A.Qdys.Day.H, A.Qdys.Day.C)
+				cfprintf(fo, "%3.1f %.2f ", A.Qdyl.Day.H, A.Qdyl.Day.C)
+				cfprintf(fo, "%3.1f %.2f ", A.Qdyt.Day.H, A.Qdyt.Day.C)
 			}
-			fmt.Fprintf(fo, "\n")
+			cfprintf(fo, "\n")
 		}
 		if len(Room.rmpnl) > 0 {
 			for j := 0; j < len(Room.rmpnl); j++ {
 				rpnl := Room.rmpnl[j]
-				fmt.Fprintf(fo, "%.2f %.2f\n", -rpnl.pnl.Qdy.Day.C, -rpnl.pnl.Qdy.Day.H)
+				cfprintf(fo, "%.2f %.2f\n", -rpnl.pnl.Qdy.Day.C, -rpnl.pnl.Qdy.Day.H)
 			}
 		}
-		fmt.Fprintf(fo, "\n")
+		cfprintf(fo, "\n")
 	}
 }
 
@@ -457,8 +456,8 @@ func Rmmonprint(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, Rm []*RO
 		Simc.Runtime.RmmonprintState.id++
 
 		ttldyprint(fo, mrk, Simc)
-		fmt.Fprintf(fo, "-cat\n")
-		fmt.Fprintf(fo, "%s %d\n", ROOM_TYPE, Nroom)
+		cfprintf(fo, "-cat\n")
+		cfprintf(fo, "%s %d\n", ROOM_TYPE, Nroom)
 
 		for i := 0; i < Nroom; i++ {
 			Room := Rm[i]
@@ -469,11 +468,11 @@ func Rmmonprint(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, Rm []*RO
 			} else {
 				Nload = 0
 			}
-			fmt.Fprintf(fo, " %s 5 %d 24 %d %d %d\n", Room.Name,
+			cfprintf(fo, " %s 5 %d 24 %d %d %d\n", Room.Name,
 				24+Nload+6*Room.Nasup+2*len(Room.rmpnl),
 				Nload, 6*Room.Nasup, 2*len(Room.rmpnl))
 		}
-		fmt.Fprintf(fo, "*\n#\n")
+		cfprintf(fo, "*\n#\n")
 	}
 
 	if Simc.Runtime.RmmonprintState.id == 1 && Nroom > 0 {
@@ -482,29 +481,29 @@ func Rmmonprint(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, Rm []*RO
 		for i := 0; i < Nroom; i++ {
 			Room := Rm[i]
 
-			fmt.Fprintf(fo, "%s_Ht H d %s_Tr T f %s_ttn h d %s_Trn t f %s_ttm h d %s_Trm t f\n",
+			cfprintf(fo, "%s_Ht H d %s_Tr T f %s_ttn h d %s_Trn t f %s_ttm h d %s_Trm t f\n",
 				Room.Name, Room.Name, Room.Name, Room.Name, Room.Name, Room.Name)
-			fmt.Fprintf(fo, "%s_Hx H d %s_xr X f %s_txn h d %s_xrn x f %s_txm h d %s_xrm x f\n",
+			cfprintf(fo, "%s_Hx H d %s_xr X f %s_txn h d %s_xrn x f %s_txm h d %s_xrm x f\n",
 				Room.Name, Room.Name, Room.Name, Room.Name, Room.Name, Room.Name)
-			fmt.Fprintf(fo, "%s_Hr H d %s_RH R f %s_trn h d %s_RHn r f %s_trm h d %s_RHm r f\n",
+			cfprintf(fo, "%s_Hr H d %s_RH R f %s_trn h d %s_RHn r f %s_trm h d %s_RHm r f\n",
 				Room.Name, Room.Name, Room.Name, Room.Name, Room.Name, Room.Name)
-			fmt.Fprintf(fo, "%s_Hs H d %s_Ts T f %s_tsn h d %s_Tsn t f %s_tsm h d %s_Tsm t f\n",
+			cfprintf(fo, "%s_Hs H d %s_Ts T f %s_tsn h d %s_Tsn t f %s_tsm h d %s_Tsm t f\n",
 				Room.Name, Room.Name, Room.Name, Room.Name, Room.Name, Room.Name)
 
 			if Room.rmld != nil {
-				fmt.Fprintf(fo, "%s_Hsh H d %s_Lsh Q f %s_Hsc H d %s_Lsc Q f ",
+				cfprintf(fo, "%s_Hsh H d %s_Lsh Q f %s_Hsc H d %s_Lsc Q f ",
 					Room.Name, Room.Name, Room.Name, Room.Name)
-				fmt.Fprintf(fo, "%s_tsh h d %s_Lqsh q f %s_tsc h d %s_Lqsc q f\n",
-					Room.Name, Room.Name, Room.Name, Room.Name)
-
-				fmt.Fprintf(fo, "%s_Hlh H d %s_Llh Q f %s_Hlc H d %s_Llc Q f ",
-					Room.Name, Room.Name, Room.Name, Room.Name)
-				fmt.Fprintf(fo, "%s_tlh h d %s_Lqlh q f %s_tlc h d %s_Lqlc q f\n",
+				cfprintf(fo, "%s_tsh h d %s_Lqsh q f %s_tsc h d %s_Lqsc q f\n",
 					Room.Name, Room.Name, Room.Name, Room.Name)
 
-				fmt.Fprintf(fo, "%s_Hth H d %s_Lth Q f %s_Htc H d %s_Ltc Q f ",
+				cfprintf(fo, "%s_Hlh H d %s_Llh Q f %s_Hlc H d %s_Llc Q f ",
 					Room.Name, Room.Name, Room.Name, Room.Name)
-				fmt.Fprintf(fo, "%s_tth h d %s_Lqth q f %s_ttc h d %s_Lqtc q f\n",
+				cfprintf(fo, "%s_tlh h d %s_Lqlh q f %s_tlc h d %s_Lqlc q f\n",
+					Room.Name, Room.Name, Room.Name, Room.Name)
+
+				cfprintf(fo, "%s_Hth H d %s_Lth Q f %s_Htc H d %s_Ltc Q f ",
+					Room.Name, Room.Name, Room.Name, Room.Name)
+				cfprintf(fo, "%s_tth h d %s_Lqth q f %s_ttc h d %s_Lqtc q f\n",
 					Room.Name, Room.Name, Room.Name, Room.Name)
 			}
 
@@ -513,83 +512,83 @@ func Rmmonprint(fo io.Writer, mrk string, Simc *SIMCONTL, mon, day int, Rm []*RO
 					Ei := Room.cmp.Elins[len(Room.achr)+len(Room.rmpnl)+j]
 
 					if Ei.Lpath == nil {
-						fmt.Fprintf(fo, "%s:%d_Qash Q f %s:%d_Qasc Q f ",
+						cfprintf(fo, "%s:%d_Qash Q f %s:%d_Qasc Q f ",
 							Room.Name, j, Room.Name, j)
-						fmt.Fprintf(fo, "%s:%d_Qalh Q f %s:%d_Qalc Q f ",
+						cfprintf(fo, "%s:%d_Qalh Q f %s:%d_Qalc Q f ",
 							Room.Name, j, Room.Name, j)
-						fmt.Fprintf(fo, "%s:%d_Qath Q f %s:%d_Qatc Q f\n",
+						cfprintf(fo, "%s:%d_Qath Q f %s:%d_Qatc Q f\n",
 							Room.Name, j, Room.Name, j)
 					} else {
 						lpathName := get_string_or_null(Ei.Lpath.Name)
-						fmt.Fprintf(fo, "%s:%s_Qash Q f %s:%s_Qasc Q f ",
+						cfprintf(fo, "%s:%s_Qash Q f %s:%s_Qasc Q f ",
 							Room.Name, lpathName, Room.Name, lpathName)
-						fmt.Fprintf(fo, "%s:%s_Qalh Q f %s:%s_Qalc Q f ",
+						cfprintf(fo, "%s:%s_Qalh Q f %s:%s_Qalc Q f ",
 							Room.Name, lpathName, Room.Name, lpathName)
-						fmt.Fprintf(fo, "%s:%s_Qath Q f %s:%s_Qatc Q f\n",
+						cfprintf(fo, "%s:%s_Qath Q f %s:%s_Qatc Q f\n",
 							Room.Name, lpathName, Room.Name, lpathName)
 					}
 				}
 			}
 			for j := 0; j < len(Room.rmpnl); j++ {
 				rpnl := Room.rmpnl[j]
-				fmt.Fprintf(fo, "%s:%s_Qh Q f %s:%s_Qc Q f ", Room.Name, rpnl.pnl.Name,
+				cfprintf(fo, "%s:%s_Qh Q f %s:%s_Qc Q f ", Room.Name, rpnl.pnl.Name,
 					Room.Name, rpnl.pnl.Name)
 			}
-			fmt.Fprintf(fo, "\n")
+			cfprintf(fo, "\n")
 		}
 	}
 
-	fmt.Fprintf(fo, "%02d %02d\n", mon, day)
+	cfprintf(fo, "%02d %02d\n", mon, day)
 
 	for i := 0; i < Nroom; i++ {
 		Room := Rm[i]
 
-		fmt.Fprintf(fo, "%1d %4.2f %1d %4.2f %1d %4.2f ",
+		cfprintf(fo, "%1d %4.2f %1d %4.2f %1d %4.2f ",
 			Room.Trdy.Mon.Hrs, Room.Trdy.Mon.M, Room.Trdy.Mon.Mntime,
 			Room.Trdy.Mon.Mn, Room.Trdy.Mon.Mxtime, Room.Trdy.Mon.Mx)
-		fmt.Fprintf(fo, "%1d %5.4f %1d %5.4f %1d %5.4f\n",
+		cfprintf(fo, "%1d %5.4f %1d %5.4f %1d %5.4f\n",
 			Room.xrdy.Mon.Hrs, Room.xrdy.Mon.M, Room.xrdy.Mon.Mntime,
 			Room.xrdy.Mon.Mn, Room.xrdy.Mon.Mxtime, Room.xrdy.Mon.Mx)
-		fmt.Fprintf(fo, "%1d %2.0f %1d %2.0f %1d %2.0f ",
+		cfprintf(fo, "%1d %2.0f %1d %2.0f %1d %2.0f ",
 			Room.RHdy.Mon.Hrs, Room.RHdy.Mon.M, Room.RHdy.Mon.Mntime,
 			Room.RHdy.Mon.Mn, Room.RHdy.Mon.Mxtime, Room.RHdy.Mon.Mx)
-		fmt.Fprintf(fo, "%1d %4.2f %1d %4.2f %1d %4.2f\n",
+		cfprintf(fo, "%1d %4.2f %1d %4.2f %1d %4.2f\n",
 			Room.Tsavdy.Mon.Hrs, Room.Tsavdy.Mon.M, Room.Tsavdy.Mon.Mntime,
 			Room.Tsavdy.Mon.Mn, Room.Tsavdy.Mon.Mxtime, Room.Tsavdy.Mon.Mx)
 
 		R := Room.rmld
 		if R != nil {
-			fmt.Fprintf(fo, "%1d %3.1f ", R.Qdys.Mon.Hhr, R.Qdys.Mon.H)
-			fmt.Fprintf(fo, "%1d %3.1f ", R.Qdys.Mon.Chr, R.Qdys.Mon.C)
-			fmt.Fprintf(fo, "%4d %2.0f ", R.Qdys.Mon.Hmxtime, R.Qdys.Mon.Hmx)
-			fmt.Fprintf(fo, "%4d %2.0f ", R.Qdys.Mon.Cmxtime, R.Qdys.Mon.Cmx)
+			cfprintf(fo, "%1d %3.1f ", R.Qdys.Mon.Hhr, R.Qdys.Mon.H)
+			cfprintf(fo, "%1d %3.1f ", R.Qdys.Mon.Chr, R.Qdys.Mon.C)
+			cfprintf(fo, "%4d %2.0f ", R.Qdys.Mon.Hmxtime, R.Qdys.Mon.Hmx)
+			cfprintf(fo, "%4d %2.0f ", R.Qdys.Mon.Cmxtime, R.Qdys.Mon.Cmx)
 
-			fmt.Fprintf(fo, "%1d %3.1f ", R.Qdyl.Mon.Hhr, R.Qdyl.Mon.H)
-			fmt.Fprintf(fo, "%1d %3.1f ", R.Qdyl.Mon.Chr, R.Qdyl.Mon.C)
-			fmt.Fprintf(fo, "%4d %2.0f ", R.Qdyl.Mon.Hmxtime, R.Qdyl.Mon.Hmx)
-			fmt.Fprintf(fo, "%4d %2.0f ", R.Qdyl.Mon.Cmxtime, R.Qdyl.Mon.Cmx)
+			cfprintf(fo, "%1d %3.1f ", R.Qdyl.Mon.Hhr, R.Qdyl.Mon.H)
+			cfprintf(fo, "%1d %3.1f ", R.Qdyl.Mon.Chr, R.Qdyl.Mon.C)
+			cfprintf(fo, "%4d %2.0f ", R.Qdyl.Mon.Hmxtime, R.Qdyl.Mon.Hmx)
+			cfprintf(fo, "%4d %2.0f ", R.Qdyl.Mon.Cmxtime, R.Qdyl.Mon.Cmx)
 
-			fmt.Fprintf(fo, "%1d %3.1f ", R.Qdyt.Mon.Hhr, R.Qdyt.Mon.H)
-			fmt.Fprintf(fo, "%1d %3.1f ", R.Qdyt.Mon.Chr, R.Qdyt.Mon.C)
-			fmt.Fprintf(fo, "%4d %2.0f ", R.Qdyt.Mon.Hmxtime, R.Qdyt.Mon.Hmx)
-			fmt.Fprintf(fo, "%4d %2.0f\n", R.Qdyt.Mon.Cmxtime, R.Qdyt.Mon.Cmx)
+			cfprintf(fo, "%1d %3.1f ", R.Qdyt.Mon.Hhr, R.Qdyt.Mon.H)
+			cfprintf(fo, "%1d %3.1f ", R.Qdyt.Mon.Chr, R.Qdyt.Mon.C)
+			cfprintf(fo, "%4d %2.0f ", R.Qdyt.Mon.Hmxtime, R.Qdyt.Mon.Hmx)
+			cfprintf(fo, "%4d %2.0f\n", R.Qdyt.Mon.Cmxtime, R.Qdyt.Mon.Cmx)
 		}
 		if Room.Nasup > 0 {
 			for j := 0; j < Room.Nasup; j++ {
 				A := Room.Arsp[j]
-				fmt.Fprintf(fo, "%3.1f %3.1f ", A.Qdys.Mon.H, A.Qdys.Mon.C)
-				fmt.Fprintf(fo, "%3.1f %3.1f ", A.Qdyl.Mon.H, A.Qdyl.Mon.C)
-				fmt.Fprintf(fo, "%3.1f %3.1f ", A.Qdyt.Mon.H, A.Qdyt.Mon.C)
+				cfprintf(fo, "%3.1f %3.1f ", A.Qdys.Mon.H, A.Qdys.Mon.C)
+				cfprintf(fo, "%3.1f %3.1f ", A.Qdyl.Mon.H, A.Qdyl.Mon.C)
+				cfprintf(fo, "%3.1f %3.1f ", A.Qdyt.Mon.H, A.Qdyt.Mon.C)
 			}
-			fmt.Fprintf(fo, "\n")
+			cfprintf(fo, "\n")
 		}
 		if len(Room.rmpnl) > 0 {
 			for j := 0; j < len(Room.rmpnl); j++ {
 				rpnl := Room.rmpnl[j]
-				fmt.Fprintf(fo, "%3.1f %3.1f\n", -rpnl.pnl.Qdy.Mon.C, -rpnl.pnl.Qdy.Mon.H)
+				cfprintf(fo, "%3.1f %3.1f\n", -rpnl.pnl.Qdy.Mon.C, -rpnl.pnl.Qdy.Mon.H)
 			}
 		}
-		fmt.Fprintf(fo, "\n")
+		cfprintf(fo, "\n")
 	}
 }
 
@@ -658,7 +657,7 @@ func paneldmprt(fo io.Writer, id int, _Rdpnl []*RDPNL, k dmKind) {
 	switch id {
 	case 0:
 		if len(_Rdpnl) > 0 {
-			fmt.Fprintf(fo, "%s %d\n", RDPANEL_TYPE, len(_Rdpnl))
+			cfprintf(fo, "%s %d\n", RDPANEL_TYPE, len(_Rdpnl))
 		}
 
 		for i := range _Rdpnl {
@@ -667,13 +666,13 @@ func paneldmprt(fo io.Writer, id int, _Rdpnl []*RDPNL, k dmKind) {
 
 			if Wall.WallType == WallType_P {
 				// 床暖房パネルの場合
-				fmt.Fprintf(fo, " %s 1 20\n", Rdpnl.Name)
+				cfprintf(fo, " %s 1 20\n", Rdpnl.Name)
 			} else if Rdpnl.sd[0].PVwallFlg {
 				//太陽電池一体型の場合
-				fmt.Fprintf(fo, " %s 1 36\n", Rdpnl.Name)
+				cfprintf(fo, " %s 1 36\n", Rdpnl.Name)
 			} else {
 				// その他
-				fmt.Fprintf(fo, " %s 1 28\n", Rdpnl.Name)
+				cfprintf(fo, " %s 1 28\n", Rdpnl.Name)
 			}
 		}
 
@@ -682,28 +681,28 @@ func paneldmprt(fo io.Writer, id int, _Rdpnl []*RDPNL, k dmKind) {
 			Rdpnl := _Rdpnl[i]
 			Wall := Rdpnl.sd[0].mw.wall
 
-			fmt.Fprintf(fo, "%s_Hto H d %s_To T f ", Rdpnl.Name, Rdpnl.Name)
-			fmt.Fprintf(fo, "%s_ttno h d %s_Ton t f %s_ttm h d %s_Tom t f ",
+			cfprintf(fo, "%s_Hto H d %s_To T f ", Rdpnl.Name, Rdpnl.Name)
+			cfprintf(fo, "%s_ttno h d %s_Ton t f %s_ttm h d %s_Tom t f ",
 				Rdpnl.Name, Rdpnl.Name, Rdpnl.Name, Rdpnl.Name)
-			fmt.Fprintf(fo, "%s_Ht H d %s_T T f ", Rdpnl.Name, Rdpnl.Name)
-			fmt.Fprintf(fo, "%s_ttn h d %s_Tn t f %s_ttm h d %s_Tm t f ",
+			cfprintf(fo, "%s_Ht H d %s_T T f ", Rdpnl.Name, Rdpnl.Name)
+			cfprintf(fo, "%s_ttn h d %s_Tn t f %s_ttm h d %s_Tm t f ",
 				Rdpnl.Name, Rdpnl.Name, Rdpnl.Name, Rdpnl.Name)
-			fmt.Fprintf(fo, "%s_Hh H d %s_Qh Q f %s_Hc H d %s_Qc Q f",
+			cfprintf(fo, "%s_Hh H d %s_Qh Q f %s_Hc H d %s_Qc Q f",
 				Rdpnl.Name, Rdpnl.Name, Rdpnl.Name, Rdpnl.Name)
-			fmt.Fprintf(fo, "%s_th h d %s_qh q f %s_tc h d %s_qc q f\n",
+			cfprintf(fo, "%s_th h d %s_qh q f %s_tc h d %s_qc q f\n",
 				Rdpnl.Name, Rdpnl.Name, Rdpnl.Name, Rdpnl.Name)
 
 			if Wall.WallType == WallType_C {
-				fmt.Fprintf(fo, "%s_ScolHh H d %s_ScolQh Q f %s_ScolHc H d %s_ScolQc Q f",
+				cfprintf(fo, "%s_ScolHh H d %s_ScolQh Q f %s_ScolHc H d %s_ScolQc Q f",
 					Rdpnl.Name, Rdpnl.Name, Rdpnl.Name, Rdpnl.Name)
-				fmt.Fprintf(fo, "%s_Scolth h d %s_Scolqh q f %s_Scoltc h d %s_Scolqc q f\n",
+				cfprintf(fo, "%s_Scolth h d %s_Scolqh q f %s_Scoltc h d %s_Scolqc q f\n",
 					Rdpnl.Name, Rdpnl.Name, Rdpnl.Name, Rdpnl.Name)
 
 				if Rdpnl.sd[0].PVwallFlg {
-					fmt.Fprintf(fo, "%s_PVHt H d %s_TPV T f ", Rdpnl.Name, Rdpnl.Name)
-					fmt.Fprintf(fo, "%s_PVttn h d %s_TPVn t f %s_PVttm h d %s_TPVm t f ",
+					cfprintf(fo, "%s_PVHt H d %s_TPV T f ", Rdpnl.Name, Rdpnl.Name)
+					cfprintf(fo, "%s_PVttn h d %s_TPVn t f %s_PVttm h d %s_TPVm t f ",
 						Rdpnl.Name, Rdpnl.Name, Rdpnl.Name, Rdpnl.Name)
-					fmt.Fprintf(fo, "%s_PVH h d %s_E E f\n", Rdpnl.Name, Rdpnl.Name)
+					cfprintf(fo, "%s_PVH h d %s_E E f\n", Rdpnl.Name, Rdpnl.Name)
 				}
 			}
 		}
@@ -713,28 +712,28 @@ func paneldmprt(fo io.Writer, id int, _Rdpnl []*RDPNL, k dmKind) {
 			Rdpnl := _Rdpnl[i]
 			Wall := Rdpnl.sd[0].mw.wall
 
-			fmt.Fprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
+			cfprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
 				Rdpnl.Tpody.at(k).Hrs, Rdpnl.Tpody.at(k).M, Rdpnl.Tpody.at(k).Mntime,
 				Rdpnl.Tpody.at(k).Mn, Rdpnl.Tpody.at(k).Mxtime, Rdpnl.Tpody.at(k).Mx)
-			fmt.Fprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
+			cfprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
 				Rdpnl.Tpidy.at(k).Hrs, Rdpnl.Tpidy.at(k).M, Rdpnl.Tpidy.at(k).Mntime,
 				Rdpnl.Tpidy.at(k).Mn, Rdpnl.Tpidy.at(k).Mxtime, Rdpnl.Tpidy.at(k).Mx)
-			fmt.Fprintf(fo, "%1d %3.1f ", Rdpnl.Qdy.at(k).Hhr, Rdpnl.Qdy.at(k).H)
-			fmt.Fprintf(fo, "%1d %3.1f ", Rdpnl.Qdy.at(k).Chr, Rdpnl.Qdy.at(k).C)
-			fmt.Fprintf(fo, "%1d %2.0f ", Rdpnl.Qdy.at(k).Hmxtime, Rdpnl.Qdy.at(k).Hmx)
-			fmt.Fprintf(fo, "%1d %2.0f\n", Rdpnl.Qdy.at(k).Cmxtime, Rdpnl.Qdy.at(k).Cmx)
+			cfprintf(fo, "%1d %3.1f ", Rdpnl.Qdy.at(k).Hhr, Rdpnl.Qdy.at(k).H)
+			cfprintf(fo, "%1d %3.1f ", Rdpnl.Qdy.at(k).Chr, Rdpnl.Qdy.at(k).C)
+			cfprintf(fo, "%1d %2.0f ", Rdpnl.Qdy.at(k).Hmxtime, Rdpnl.Qdy.at(k).Hmx)
+			cfprintf(fo, "%1d %2.0f\n", Rdpnl.Qdy.at(k).Cmxtime, Rdpnl.Qdy.at(k).Cmx)
 
 			if Wall.WallType == WallType_C {
-				fmt.Fprintf(fo, "%1d %3.1f ", Rdpnl.Scoldy.at(k).Hhr, Rdpnl.Scoldy.at(k).H)
-				fmt.Fprintf(fo, "%1d %3.1f ", Rdpnl.Scoldy.at(k).Chr, Rdpnl.Scoldy.at(k).C)
-				fmt.Fprintf(fo, "%1d %2.0f ", Rdpnl.Scoldy.at(k).Hmxtime, Rdpnl.Scoldy.at(k).Hmx)
-				fmt.Fprintf(fo, "%1d %2.0f\n", Rdpnl.Scoldy.at(k).Cmxtime, Rdpnl.Scoldy.at(k).Cmx)
+				cfprintf(fo, "%1d %3.1f ", Rdpnl.Scoldy.at(k).Hhr, Rdpnl.Scoldy.at(k).H)
+				cfprintf(fo, "%1d %3.1f ", Rdpnl.Scoldy.at(k).Chr, Rdpnl.Scoldy.at(k).C)
+				cfprintf(fo, "%1d %2.0f ", Rdpnl.Scoldy.at(k).Hmxtime, Rdpnl.Scoldy.at(k).Hmx)
+				cfprintf(fo, "%1d %2.0f\n", Rdpnl.Scoldy.at(k).Cmxtime, Rdpnl.Scoldy.at(k).Cmx)
 
 				if Rdpnl.sd[0].PVwallFlg {
-					fmt.Fprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
+					cfprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
 						Rdpnl.TPVdy.at(k).Hrs, Rdpnl.TPVdy.at(k).M, Rdpnl.TPVdy.at(k).Mntime,
 						Rdpnl.TPVdy.at(k).Mn, Rdpnl.TPVdy.at(k).Mxtime, Rdpnl.TPVdy.at(k).Mx)
-					fmt.Fprintf(fo, "%1d %.1f\n", Rdpnl.PVdy.at(k).Hhr, Rdpnl.PVdy.at(k).H)
+					cfprintf(fo, "%1d %.1f\n", Rdpnl.PVdy.at(k).Hhr, Rdpnl.PVdy.at(k).H)
 				}
 			}
 		}
@@ -745,21 +744,21 @@ func panelmtprt(Simc *SIMCONTL, fo io.Writer, id int, Rdpnl []*RDPNL, Mo int, tt
 	switch id {
 	case 0:
 		if len(Rdpnl) > 0 {
-			fmt.Fprintf(fo, "%s %d\n", RDPANEL_TYPE, len(Rdpnl))
+			cfprintf(fo, "%s %d\n", RDPANEL_TYPE, len(Rdpnl))
 		}
 		for i := range Rdpnl {
 			Rdpnl := Rdpnl[i]
-			fmt.Fprintf(fo, " %s 1 1\n", Rdpnl.Name)
+			cfprintf(fo, " %s 1 1\n", Rdpnl.Name)
 		}
 	case 1:
 		for i := range Rdpnl {
 			Rdpnl := Rdpnl[i]
-			fmt.Fprintf(fo, "%s_E E f \n", Rdpnl.Name)
+			cfprintf(fo, "%s_E E f \n", Rdpnl.Name)
 		}
 	default:
 		for i := range Rdpnl {
 			Rdpnl := Rdpnl[i]
-			fmt.Fprintf(fo, " %.2f \n", Rdpnl.mtPVdy[Mo-1][tt-1].D*Simc.CffKWh)
+			cfprintf(fo, " %.2f \n", Rdpnl.mtPVdy[Mo-1][tt-1].D*Simc.CffKWh)
 		}
 	}
 }

@@ -155,7 +155,7 @@ func Htrcf(Simc *SIMCONTL, alc, alo *float64, alotype AloType, Exs []*EXSF, Tr f
 		}
 
 		if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
-			fmt.Fprintf(Simc.Ferr, "----- Htrcf n=%2d ble=%c Ts=%.1f Tr=%.1f alic=%.3f alir=%.3f rmname=%s\n",
+			cfprintf(Simc.Ferr, "----- Htrcf n=%2d ble=%c Ts=%.1f Tr=%.1f alic=%.3f alir=%.3f rmname=%s\n",
 				n, Sd.ble, Sd.Ts, Tr, Sd.alic, Sd.alir, Sd.room.Name)
 		}
 	}

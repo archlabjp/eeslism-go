@@ -417,34 +417,34 @@ func hccprint(fo io.Writer, id int, Hcc []*HCC) {
 	switch id {
 	case 0:
 		if len(Hcc) > 0 {
-			fmt.Fprintf(fo, "%s %d\n", HCCOIL_TYPE, len(Hcc))
+			cfprintf(fo, "%s %d\n", HCCOIL_TYPE, len(Hcc))
 		}
 		for _, hcc := range Hcc {
-			fmt.Fprintf(fo, " %s 1 16\n", hcc.Name)
+			cfprintf(fo, " %s 1 16\n", hcc.Name)
 		}
 	case 1:
 		for _, hcc := range Hcc {
-			fmt.Fprintf(fo, "%s_ca c c %s_Ga m f %s_Ti t f %s_To t f %s_Qs q f\n", hcc.Name, hcc.Name, hcc.Name, hcc.Name, hcc.Name)
-			fmt.Fprintf(fo, "%s_cx c c %s_xi x f %s_xo x f %s_Ql q f\n", hcc.Name, hcc.Name, hcc.Name, hcc.Name)
-			fmt.Fprintf(fo, "%s_cw c c %s_Gw m f %s_Twi t f %s_Two t f %s_Qt q f\n", hcc.Name, hcc.Name, hcc.Name, hcc.Name, hcc.Name)
-			fmt.Fprintf(fo, "%s_et m f %s_eh m f\n\n", hcc.Name, hcc.Name)
+			cfprintf(fo, "%s_ca c c %s_Ga m f %s_Ti t f %s_To t f %s_Qs q f\n", hcc.Name, hcc.Name, hcc.Name, hcc.Name, hcc.Name)
+			cfprintf(fo, "%s_cx c c %s_xi x f %s_xo x f %s_Ql q f\n", hcc.Name, hcc.Name, hcc.Name, hcc.Name)
+			cfprintf(fo, "%s_cw c c %s_Gw m f %s_Twi t f %s_Two t f %s_Qt q f\n", hcc.Name, hcc.Name, hcc.Name, hcc.Name, hcc.Name)
+			cfprintf(fo, "%s_et m f %s_eh m f\n\n", hcc.Name, hcc.Name)
 		}
 	default:
 		for _, hcc := range Hcc {
 			// 給排気温度に関する事項
 			eo_ta := hcc.Cmp.Elouts[0]
-			fmt.Fprintf(fo, "%c %6.4g %4.1f %4.1f %2.0f ", eo_ta.Control, hcc.Ga, hcc.Tain, eo_ta.Sysv, hcc.Qs)
+			cfprintf(fo, "%c %6.4g %4.1f %4.1f %2.0f ", eo_ta.Control, hcc.Ga, hcc.Tain, eo_ta.Sysv, hcc.Qs)
 
 			// 給排気湿度に関する事項
 			eo_xa := hcc.Cmp.Elouts[1]
-			fmt.Fprintf(fo, "%c %5.3f %5.3f %2.0f ", eo_xa.Control, hcc.Xain, eo_xa.Sysv, hcc.Ql)
+			cfprintf(fo, "%c %5.3f %5.3f %2.0f ", eo_xa.Control, hcc.Xain, eo_xa.Sysv, hcc.Ql)
 
 			// 給排水温度に関する事項
 			eo_tw := hcc.Cmp.Elouts[2]
-			fmt.Fprintf(fo, "%c %6.4g %4.1f %4.1f %2.0f ", eo_tw.Control, hcc.Gw, hcc.Twin, eo_tw.Sysv, hcc.Qt)
+			cfprintf(fo, "%c %6.4g %4.1f %4.1f %2.0f ", eo_tw.Control, hcc.Gw, hcc.Twin, eo_tw.Sysv, hcc.Qt)
 
 			// 温度効率、エンタルピー
-			fmt.Fprintf(fo, "%6.4g %6.4g\n", hcc.et, hcc.eh)
+			cfprintf(fo, "%6.4g %6.4g\n", hcc.et, hcc.eh)
 		}
 	}
 }
@@ -585,65 +585,65 @@ func hccdmprt(fo io.Writer, id int, Hcc []*HCC, k dmKind) {
 	switch id {
 	case 0:
 		if len(Hcc) > 0 {
-			fmt.Fprintf(fo, "%s %d\n", HCCOIL_TYPE, len(Hcc))
+			cfprintf(fo, "%s %d\n", HCCOIL_TYPE, len(Hcc))
 		}
 		for _, hcc := range Hcc {
-			fmt.Fprintf(fo, "%s 4 42 14 14 14\n", hcc.Name)
+			cfprintf(fo, "%s 4 42 14 14 14\n", hcc.Name)
 		}
 	case 1:
 		for _, hcc := range Hcc {
-			fmt.Fprintf(fo, "%s_Ht H d %s_T T f ", hcc.Name, hcc.Name)
-			fmt.Fprintf(fo, "%s_ttn h d %s_Tn t f %s_ttm h d %s_Tm t f\n",
+			cfprintf(fo, "%s_Ht H d %s_T T f ", hcc.Name, hcc.Name)
+			cfprintf(fo, "%s_ttn h d %s_Tn t f %s_ttm h d %s_Tm t f\n",
 				hcc.Name, hcc.Name, hcc.Name, hcc.Name)
-			fmt.Fprintf(fo, "%s_Hsh H d %s_Qsh Q f %s_Hsc H d %s_Qsc Q f\n",
+			cfprintf(fo, "%s_Hsh H d %s_Qsh Q f %s_Hsc H d %s_Qsc Q f\n",
 				hcc.Name, hcc.Name, hcc.Name, hcc.Name)
-			fmt.Fprintf(fo, "%s_tsh h d %s_qsh q f %s_tsc h d %s_qsc q f\n",
-				hcc.Name, hcc.Name, hcc.Name, hcc.Name)
-
-			fmt.Fprintf(fo, "%s_Hx H d %s_x X f ", hcc.Name, hcc.Name)
-			fmt.Fprintf(fo, "%s_txn h d %s_xn x f %s_txm h d %s_xm c f\n",
-				hcc.Name, hcc.Name, hcc.Name, hcc.Name)
-			fmt.Fprintf(fo, "%s_Hlh H d %s_Qlh Q f %s_Hlc H d %s_Qlc Q f\n",
-				hcc.Name, hcc.Name, hcc.Name, hcc.Name)
-			fmt.Fprintf(fo, "%s_tlh h d %s_qlh q f %s_tlc h d %s_qlc q f\n",
+			cfprintf(fo, "%s_tsh h d %s_qsh q f %s_tsc h d %s_qsc q f\n",
 				hcc.Name, hcc.Name, hcc.Name, hcc.Name)
 
-			fmt.Fprintf(fo, "%s_Htw H d %s_Tw T f ", hcc.Name, hcc.Name)
-			fmt.Fprintf(fo, "%s_ttwn h d %s_Twn t f %s_ttwm h d %s_Twm t f\n",
+			cfprintf(fo, "%s_Hx H d %s_x X f ", hcc.Name, hcc.Name)
+			cfprintf(fo, "%s_txn h d %s_xn x f %s_txm h d %s_xm c f\n",
 				hcc.Name, hcc.Name, hcc.Name, hcc.Name)
-			fmt.Fprintf(fo, "%s_Hth H d %s_Qth Q f %s_Htc H d %s_Qtc Q f\n",
+			cfprintf(fo, "%s_Hlh H d %s_Qlh Q f %s_Hlc H d %s_Qlc Q f\n",
 				hcc.Name, hcc.Name, hcc.Name, hcc.Name)
-			fmt.Fprintf(fo, "%s_tth h d %s_qth q f %s_ttc h d %s_qtc q f\n\n",
+			cfprintf(fo, "%s_tlh h d %s_qlh q f %s_tlc h d %s_qlc q f\n",
+				hcc.Name, hcc.Name, hcc.Name, hcc.Name)
+
+			cfprintf(fo, "%s_Htw H d %s_Tw T f ", hcc.Name, hcc.Name)
+			cfprintf(fo, "%s_ttwn h d %s_Twn t f %s_ttwm h d %s_Twm t f\n",
+				hcc.Name, hcc.Name, hcc.Name, hcc.Name)
+			cfprintf(fo, "%s_Hth H d %s_Qth Q f %s_Htc H d %s_Qtc Q f\n",
+				hcc.Name, hcc.Name, hcc.Name, hcc.Name)
+			cfprintf(fo, "%s_tth h d %s_qth q f %s_ttc h d %s_qtc q f\n\n",
 				hcc.Name, hcc.Name, hcc.Name, hcc.Name)
 		}
 	default:
 		for _, hcc := range Hcc {
-			fmt.Fprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
+			cfprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
 				hcc.Taidy.at(k).Hrs, hcc.Taidy.at(k).M,
 				hcc.Taidy.at(k).Mntime, hcc.Taidy.at(k).Mn,
 				hcc.Taidy.at(k).Mxtime, hcc.Taidy.at(k).Mx)
-			fmt.Fprintf(fo, "%1d %3.1f ", hcc.Qdys.at(k).Hhr, hcc.Qdys.at(k).H)
-			fmt.Fprintf(fo, "%1d %3.1f ", hcc.Qdys.at(k).Chr, hcc.Qdys.at(k).C)
-			fmt.Fprintf(fo, "%1d %2.0f ", hcc.Qdys.at(k).Hmxtime, hcc.Qdys.at(k).Hmx)
-			fmt.Fprintf(fo, "%1d %2.0f ", hcc.Qdys.at(k).Cmxtime, hcc.Qdys.at(k).Cmx)
+			cfprintf(fo, "%1d %3.1f ", hcc.Qdys.at(k).Hhr, hcc.Qdys.at(k).H)
+			cfprintf(fo, "%1d %3.1f ", hcc.Qdys.at(k).Chr, hcc.Qdys.at(k).C)
+			cfprintf(fo, "%1d %2.0f ", hcc.Qdys.at(k).Hmxtime, hcc.Qdys.at(k).Hmx)
+			cfprintf(fo, "%1d %2.0f ", hcc.Qdys.at(k).Cmxtime, hcc.Qdys.at(k).Cmx)
 
-			fmt.Fprintf(fo, "%1d %5.4f %1d %5.4f %1d %5.4f ",
+			cfprintf(fo, "%1d %5.4f %1d %5.4f %1d %5.4f ",
 				hcc.xaidy.at(k).Hrs, hcc.xaidy.at(k).M,
 				hcc.xaidy.at(k).Mntime, hcc.xaidy.at(k).Mn,
 				hcc.xaidy.at(k).Mxtime, hcc.xaidy.at(k).Mx)
-			fmt.Fprintf(fo, "%1d %3.1f ", hcc.Qdyl.at(k).Hhr, hcc.Qdyl.at(k).H)
-			fmt.Fprintf(fo, "%1d %3.1f ", hcc.Qdyl.at(k).Chr, hcc.Qdyl.at(k).C)
-			fmt.Fprintf(fo, "%1d %2.0f ", hcc.Qdyl.at(k).Hmxtime, hcc.Qdyl.at(k).Hmx)
-			fmt.Fprintf(fo, "%1d %2.0f ", hcc.Qdyl.at(k).Cmxtime, hcc.Qdyl.at(k).Cmx)
+			cfprintf(fo, "%1d %3.1f ", hcc.Qdyl.at(k).Hhr, hcc.Qdyl.at(k).H)
+			cfprintf(fo, "%1d %3.1f ", hcc.Qdyl.at(k).Chr, hcc.Qdyl.at(k).C)
+			cfprintf(fo, "%1d %2.0f ", hcc.Qdyl.at(k).Hmxtime, hcc.Qdyl.at(k).Hmx)
+			cfprintf(fo, "%1d %2.0f ", hcc.Qdyl.at(k).Cmxtime, hcc.Qdyl.at(k).Cmx)
 
-			fmt.Fprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
+			cfprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
 				hcc.Twidy.at(k).Hrs, hcc.Twidy.at(k).M,
 				hcc.Twidy.at(k).Mntime, hcc.Twidy.at(k).Mn,
 				hcc.Twidy.at(k).Mxtime, hcc.Twidy.at(k).Mx)
-			fmt.Fprintf(fo, "%1d %3.1f ", hcc.Qdyt.at(k).Hhr, hcc.Qdyt.at(k).H)
-			fmt.Fprintf(fo, "%1d %3.1f ", hcc.Qdyt.at(k).Chr, hcc.Qdyt.at(k).C)
-			fmt.Fprintf(fo, "%1d %2.0f ", hcc.Qdyt.at(k).Hmxtime, hcc.Qdyt.at(k).Hmx)
-			fmt.Fprintf(fo, "%1d %2.0f\n", hcc.Qdyt.at(k).Cmxtime, hcc.Qdyt.at(k).Cmx)
+			cfprintf(fo, "%1d %3.1f ", hcc.Qdyt.at(k).Hhr, hcc.Qdyt.at(k).H)
+			cfprintf(fo, "%1d %3.1f ", hcc.Qdyt.at(k).Chr, hcc.Qdyt.at(k).C)
+			cfprintf(fo, "%1d %2.0f ", hcc.Qdyt.at(k).Hmxtime, hcc.Qdyt.at(k).Hmx)
+			cfprintf(fo, "%1d %2.0f\n", hcc.Qdyt.at(k).Cmxtime, hcc.Qdyt.at(k).Cmx)
 		}
 	}
 }

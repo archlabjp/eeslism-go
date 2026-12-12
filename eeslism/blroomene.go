@@ -543,7 +543,7 @@ func rmqaprint(fo io.Writer, id int, Rooms []*ROOM) {
 	switch id {
 	case 0:
 		if len(Rooms) > 0 {
-			fmt.Fprintf(fo, "%s %d\n", ROOM_TYPE, len(Rooms))
+			cfprintf(fo, "%s %d\n", ROOM_TYPE, len(Rooms))
 		}
 		for _, Room := range Rooms {
 			if Room.rmld != nil {
@@ -561,35 +561,35 @@ func rmqaprint(fo io.Writer, id int, Rooms []*ROOM) {
 			if Room.setpri {
 				Nset = 1
 			}
-			fmt.Fprintf(fo, " %s 5 %d 4 %d %d %d\n", Room.Name,
+			cfprintf(fo, " %s 5 %d 4 %d %d %d\n", Room.Name,
 				4+Nload+Room.Nasup*5+len(Room.rmpnl)+Nfnt+Nset,
 				Nload, Room.Nasup*5, len(Room.rmpnl))
 		}
 	case 1:
 		for _, Room := range Rooms {
-			fmt.Fprintf(fo, "%s_Tr t f %s_xr x f %s_RH r f %s_Ts t f ",
+			cfprintf(fo, "%s_Tr t f %s_xr x f %s_RH r f %s_Ts t f ",
 				Room.Name, Room.Name, Room.Name, Room.Name)
 
 			if Room.setpri {
-				fmt.Fprintf(fo, "%s_SET* t f ", Room.Name)
+				cfprintf(fo, "%s_SET* t f ", Room.Name)
 			}
 
 			if Room.FunHcap > 0.0 {
-				fmt.Fprintf(fo, "%s_TM t f %s_QM q f %s_QMsol q f %s_PCMQl q f ", Room.Name, Room.Name, Room.Name, Room.Name)
+				cfprintf(fo, "%s_TM t f %s_QM q f %s_QMsol q f %s_PCMQl q f ", Room.Name, Room.Name, Room.Name, Room.Name)
 			}
 
 			if Room.rmld != nil {
-				fmt.Fprintf(fo, "%s_Ls q f %s_Lt q f ", Room.Name, Room.Name)
+				cfprintf(fo, "%s_Ls q f %s_Lt q f ", Room.Name, Room.Name)
 			}
 
 			if Room.Nasup > 0 {
-				Ei := Room.cmp.Elins[len(Room.achr)+len(Room.rmpnl)]
 				for j := 0; j < Room.Nasup; j++ {
+					Ei := Room.cmp.Elins[len(Room.achr)+len(Room.rmpnl)+j]
 					if Ei.Lpath == nil {
-						fmt.Fprintf(fo, "%s:%1d_G m f %s:%1d_Tin t f %s:%1d_Xin x f %s:%1d_Qas q f %s:%1d_Qat q f ",
+						cfprintf(fo, "%s:%1d_G m f %s:%1d_Tin t f %s:%1d_Xin x f %s:%1d_Qas q f %s:%1d_Qat q f ",
 							Room.Name, j, Room.Name, j, Room.Name, j, Room.Name, j, Room.Name, j)
 					} else {
-						fmt.Fprintf(fo, "%s:%s_G m f %s:%s_Tin t f %s:%s_Xin x f %s:%s_Qas q f %s:%s_Qat q f ",
+						cfprintf(fo, "%s:%s_G m f %s:%s_Tin t f %s:%s_Xin x f %s:%s_Qas q f %s:%s_Qat q f ",
 							Room.Name, Ei.Lpath.Name, Room.Name, Ei.Lpath.Name, Room.Name, Ei.Lpath.Name, Room.Name, Ei.Lpath.Name,
 							Room.Name, Ei.Lpath.Name)
 					}
@@ -598,41 +598,41 @@ func rmqaprint(fo io.Writer, id int, Rooms []*ROOM) {
 
 			for j := 0; j < len(Room.rmpnl); j++ {
 				rpnl := Room.rmpnl[j]
-				fmt.Fprintf(fo, "%s:%s_Qp q f ", Room.Name, rpnl.pnl.Name)
+				cfprintf(fo, "%s:%s_Qp q f ", Room.Name, rpnl.pnl.Name)
 			}
 
-			fmt.Fprintf(fo, "\n")
+			cfprintf(fo, "\n")
 		}
 	default:
 		for _, Room := range Rooms {
-			fmt.Fprintf(fo, "%.2f %5.4f %2.0f %.2f ",
+			cfprintf(fo, "%.2f %5.4f %2.0f %.2f ",
 				Room.Tr, Room.xr, Room.RH, Room.Tsav)
 
 			if Room.setpri {
-				fmt.Fprintf(fo, "%.2f ", Room.SET)
+				cfprintf(fo, "%.2f ", Room.SET)
 			}
 
 			if Room.FunHcap > 0.0 {
-				fmt.Fprintf(fo, "%.2f %.2f %.2f %.2f ", Room.TM, Room.QM, Room.Qsolm, Room.PCMQl)
+				cfprintf(fo, "%.2f %.2f %.2f %.2f ", Room.TM, Room.QM, Room.Qsolm, Room.PCMQl)
 			}
 
 			if Room.rmld != nil {
-				fmt.Fprintf(fo, "%.2f %.2f ", Room.rmld.Qs, Room.rmld.Qt)
+				cfprintf(fo, "%.2f %.2f ", Room.rmld.Qs, Room.rmld.Qt)
 			}
 
 			if Room.Nasup > 0 {
 				for j := 0; j < Room.Nasup; j++ {
 					A := Room.Arsp[j]
-					fmt.Fprintf(fo, "%.4g %4.1f %.4f %.2f %.2f ", A.G, A.Tin, A.Xin, A.Qs, A.Qt)
+					cfprintf(fo, "%.4g %4.1f %.4f %.2f %.2f ", A.G, A.Tin, A.Xin, A.Qs, A.Qt)
 				}
 			}
 
 			for j := 0; j < len(Room.rmpnl); j++ {
 				rpnl := Room.rmpnl[j]
-				fmt.Fprintf(fo, " %.2f", -rpnl.pnl.Q)
+				cfprintf(fo, " %.2f", -rpnl.pnl.Q)
 			}
 
-			fmt.Fprintf(fo, "\n")
+			cfprintf(fo, "\n")
 		}
 	}
 }
@@ -678,22 +678,22 @@ func panelprint(fo io.Writer, id int, Rdpnl []*RDPNL) {
 	switch id {
 	case 0:
 		if len(Rdpnl) > 0 {
-			fmt.Fprintf(fo, "%s %d\n", RDPANEL_TYPE, len(Rdpnl))
+			cfprintf(fo, "%s %d\n", RDPANEL_TYPE, len(Rdpnl))
 		}
 		for i := range Rdpnl {
 			Sd := Rdpnl[i].sd[0]
 			Wall = Sd.mw.wall
 			if Sd.mw.wall.WallType == WallType_P {
-				fmt.Fprintf(fo, " %s 1 5\n", Rdpnl[i].Name)
+				cfprintf(fo, " %s 1 5\n", Rdpnl[i].Name)
 			} else {
 				ld = 0
 				if Wall.chrRinput {
 					ld = 5
 				}
 				if Rdpnl[i].sd[0].PVwallFlg {
-					fmt.Fprintf(fo, " %s 1 %d\n", Rdpnl[i].Name, Sd.Ndiv+11+ld)
+					cfprintf(fo, " %s 1 %d\n", Rdpnl[i].Name, Sd.Ndiv+11+ld)
 				} else {
-					fmt.Fprintf(fo, " %s 1 %d\n", Rdpnl[i].Name, Sd.Ndiv+8+ld)
+					cfprintf(fo, " %s 1 %d\n", Rdpnl[i].Name, Sd.Ndiv+8+ld)
 				}
 			}
 		}
@@ -702,14 +702,14 @@ func panelprint(fo io.Writer, id int, Rdpnl []*RDPNL) {
 			Sd := Rdpnl[i].sd[0]
 			Wall = Sd.mw.wall
 			if Sd.mw.wall.WallType == WallType_P {
-				fmt.Fprintf(fo, "%s_c c c %s_G m f %s_Ti t f %s_To t f %s_Q q f\n",
+				cfprintf(fo, "%s_c c c %s_G m f %s_Ti t f %s_To t f %s_Q q f\n",
 					Rdpnl[i].Name, Rdpnl[i].Name, Rdpnl[i].Name, Rdpnl[i].Name, Rdpnl[i].Name)
 			} else {
 				if !Sd.PVwallFlg {
-					fmt.Fprintf(fo, "%s_c c c %s_G m f %s_Ti t f %s_To t f %s_Te t f %s_Tf t f %s_Q q f %s_S q f\n",
+					cfprintf(fo, "%s_c c c %s_G m f %s_Ti t f %s_To t f %s_Te t f %s_Tf t f %s_Q q f %s_S q f\n",
 						Rdpnl[i].Name, Rdpnl[i].Name, Rdpnl[i].Name, Rdpnl[i].Name, Rdpnl[i].Name, Rdpnl[i].Name, Rdpnl[i].Name, Rdpnl[i].Name)
 				} else {
-					fmt.Fprintf(fo, "%s_c c c %s_G m f %s_Ti t f %s_To t f %s_Te t f %s_Tf t f %s_Q q f %s_S q f  %s_TPV t f  %s_Iw  q f  %s_P q f\n",
+					cfprintf(fo, "%s_c c c %s_G m f %s_Ti t f %s_To t f %s_Te t f %s_Tf t f %s_Q q f %s_S q f  %s_TPV t f  %s_Iw  q f  %s_P q f\n",
 						Rdpnl[i].Name, Rdpnl[i].Name, Rdpnl[i].Name, Rdpnl[i].Name, Rdpnl[i].Name, Rdpnl[i].Name, Rdpnl[i].Name,
 						Rdpnl[i].Name, Rdpnl[i].Name, Rdpnl[i].Name, Rdpnl[i].Name)
 				}
@@ -717,14 +717,14 @@ func panelprint(fo io.Writer, id int, Rdpnl []*RDPNL) {
 				// C版 blroomene.c panelprint case 1 では chrRinput / Ndiv のヘッダ出力は
 				// PVwallFlg の if/else と同じ階層（非PV集熱器でも出力）にある。
 				if Wall.chrRinput {
-					fmt.Fprintf(fo, "%s_Ksu q f %s_Ksd q f %s_Kc q f %s_Tsu t f %s_Tsd t f\n", Rdpnl[i].Name, Rdpnl[i].Name, Rdpnl[i].Name, Rdpnl[i].Name, Rdpnl[i].Name)
+					cfprintf(fo, "%s_Ksu q f %s_Ksd q f %s_Kc q f %s_Tsu t f %s_Tsd t f\n", Rdpnl[i].Name, Rdpnl[i].Name, Rdpnl[i].Name, Rdpnl[i].Name, Rdpnl[i].Name)
 				}
 
 				if Sd.Ndiv > 0 {
 					for k := 0; k < Sd.Ndiv; k++ {
-						fmt.Fprintf(fo, "%s_Tc[%d] t f  ", Rdpnl[i].Name, k+1)
+						cfprintf(fo, "%s_Tc[%d] t f  ", Rdpnl[i].Name, k+1)
 					}
-					fmt.Fprintf(fo, "\n")
+					cfprintf(fo, "\n")
 				}
 			}
 		}
@@ -733,7 +733,7 @@ func panelprint(fo io.Writer, id int, Rdpnl []*RDPNL) {
 			Sd := Rdpnl[i].sd[0]
 			Wall = Sd.mw.wall
 			if Sd.mw.wall.WallType == WallType_P {
-				fmt.Fprintf(fo, "%c %g  %4.1f %4.1f %3.0f\n", Rdpnl[i].cmp.Elouts[0].Control,
+				cfprintf(fo, "%c %g  %4.1f %4.1f %3.0f\n", Rdpnl[i].cmp.Elouts[0].Control,
 					Rdpnl[i].cmp.Elouts[0].G, Rdpnl[i].Tpi, Rdpnl[i].cmp.Elouts[0].Sysv, Rdpnl[i].Q)
 			} else {
 				Eo := Rdpnl[i].cmp.Elouts[0]
@@ -743,24 +743,24 @@ func panelprint(fo io.Writer, id int, Rdpnl []*RDPNL) {
 					G = Eo.G
 				}
 
-				fmt.Fprintf(fo, "%c %g  %4.1f %4.1f %4.1f %4.1f %3.0f %3.0f  ", Eo.Control,
+				cfprintf(fo, "%c %g  %4.1f %4.1f %4.1f %4.1f %3.0f %3.0f  ", Eo.Control,
 					G, Rdpnl[i].Tpi, Eo.Sysv, Sd.Tcole, Sd.Tf, Rdpnl[i].Q, Sd.Iwall*Sd.A)
 
 				if Sd.PVwallFlg {
-					fmt.Fprintf(fo, "%4.1f %4.0f %3.0f\n", Sd.PVwall.TPV, Sd.Iwall, Sd.PVwall.Power)
+					cfprintf(fo, "%4.1f %4.0f %3.0f\n", Sd.PVwall.TPV, Sd.Iwall, Sd.PVwall.Power)
 				} else {
-					fmt.Fprintf(fo, "\n")
+					cfprintf(fo, "\n")
 				}
 
 				if Wall.chrRinput {
-					fmt.Fprintf(fo, "%.3f %.3f %.3f %.1f %.1f\n", Sd.dblKsu, Sd.dblKsd, Sd.dblKc, Sd.dblTsu, Sd.dblTsd)
+					cfprintf(fo, "%.3f %.3f %.3f %.1f %.1f\n", Sd.dblKsu, Sd.dblKsd, Sd.dblKc, Sd.dblTsu, Sd.dblTsd)
 				}
 
 				if Sd.Ndiv > 0 {
 					for k := 0; k < Sd.Ndiv; k++ {
-						fmt.Fprintf(fo, "%4.1f ", Sd.Tc[k])
+						cfprintf(fo, "%4.1f ", Sd.Tc[k])
 					}
-					fmt.Fprintf(fo, "\n")
+					cfprintf(fo, "\n")
 				}
 			}
 		}

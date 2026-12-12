@@ -784,31 +784,31 @@ func stankcmpprt(fo io.Writer, id int, Stank []*STANK) {
 	switch id {
 	case 0:
 		if len(Stank) > 0 {
-			fmt.Fprintf(fo, "%s %d\n", STANK_TYPE, len(Stank))
+			cfprintf(fo, "%s %d\n", STANK_TYPE, len(Stank))
 		}
 
 		for _, stank := range Stank {
-			fmt.Fprintf(fo, "%s:%d", stank.Name, stank.Nin)
+			cfprintf(fo, "%s:%d", stank.Name, stank.Nin)
 			for i := 0; i < stank.Nin; i++ {
-				fmt.Fprintf(fo, "%c", stank.Cmp.Idi[i])
+				cfprintf(fo, "%c", stank.Cmp.Idi[i])
 			}
 
-			fmt.Fprintf(fo, " 1 %d\n", stank.Nin*5+2+stank.Ndiv+stank.Ncalcihex)
+			cfprintf(fo, " 1 %d\n", stank.Nin*5+2+stank.Ndiv+stank.Ncalcihex)
 		}
 	case 1:
 		for _, stank := range Stank {
 			for i := 0; i < stank.Nin; i++ {
 				c := stank.Cmp.Idi[i]
-				fmt.Fprintf(fo, "%s:%c_c c c %s:%c_G m f %s:%c_Ti t f %s:%c_To t f %s:%c_Q q f  ",
+				cfprintf(fo, "%s:%c_c c c %s:%c_G m f %s:%c_Ti t f %s:%c_To t f %s:%c_Q q f  ",
 					stank.Name, c, stank.Name, c, stank.Name, c, stank.Name, c, stank.Name, c)
 				if stank.KAinput[i] == KAinput_C {
-					fmt.Fprintf(fo, "%s:%c_KA q f  ", stank.Name, c)
+					cfprintf(fo, "%s:%c_KA q f  ", stank.Name, c)
 				}
 				fmt.Fprintln(fo)
 			}
-			fmt.Fprintf(fo, "%s_Qls q f %s_Qst q f\n ", stank.Name, stank.Name)
+			cfprintf(fo, "%s_Qls q f %s_Qst q f\n ", stank.Name, stank.Name)
 			for i := 0; i < stank.Ndiv; i++ {
-				fmt.Fprintf(fo, "%s_Ts[%d] t f ", stank.Name, i+1)
+				cfprintf(fo, "%s_Ts[%d] t f ", stank.Name, i+1)
 			}
 			fmt.Fprintln(fo)
 		}
@@ -819,21 +819,21 @@ func stankcmpprt(fo io.Writer, id int, Stank []*STANK) {
 				Twin := &stank.Twin[i]
 				Q := &stank.Q[i]
 				Eo := stank.Cmp.Elouts[i]
-				fmt.Fprintf(fo, "%c %.5g %4.1f %4.1f %3.0f  ", Ei.Lpath.Control,
+				cfprintf(fo, "%c %.5g %4.1f %4.1f %3.0f  ", Ei.Lpath.Control,
 					Eo.G, *Twin, Eo.Sysv, *Q)
 
 				if stank.KAinput[i] == KAinput_C {
 					if Eo.G > 0.0 {
-						fmt.Fprintf(fo, "%.2f  ", stank.KA[i])
+						cfprintf(fo, "%.2f  ", stank.KA[i])
 					} else {
-						fmt.Fprintf(fo, "%.2f  ", 0.0)
+						cfprintf(fo, "%.2f  ", 0.0)
 					}
 				}
 			}
-			fmt.Fprintf(fo, "%2.0f %3.0f\n", stank.Qloss, stank.Qsto)
+			cfprintf(fo, "%2.0f %3.0f\n", stank.Qloss, stank.Qsto)
 
 			for i := 0; i < stank.Ndiv; i++ {
-				fmt.Fprintf(fo, " %4.1f", stank.Tss[i])
+				cfprintf(fo, " %4.1f", stank.Tss[i])
 			}
 			fmt.Fprintln(fo)
 		}
@@ -844,14 +844,14 @@ func stankcmpprt(fo io.Writer, id int, Stank []*STANK) {
 func stankivprt(fo io.Writer, id int, Stank []*STANK) {
 	if id == 0 && len(Stank) > 0 {
 		for m, stank := range Stank {
-			fmt.Fprintf(fo, "m=%d  %s  %d\n", m, stank.Name, stank.Ndiv)
+			cfprintf(fo, "m=%d  %s  %d\n", m, stank.Name, stank.Ndiv)
 		}
 	} else {
 		for m, stank := range Stank {
-			fmt.Fprintf(fo, "m=%d  ", m)
+			cfprintf(fo, "m=%d  ", m)
 
 			for i := 0; i < stank.Ndiv; i++ {
-				fmt.Fprintf(fo, " %5.1f", stank.Tss[i])
+				cfprintf(fo, " %5.1f", stank.Tss[i])
 			}
 			fmt.Fprintln(fo)
 		}
@@ -940,55 +940,55 @@ func stankdmprt(Simc *SIMCONTL, fo io.Writer, id int, Stank []*STANK, k dmKind) 
 	switch id {
 	case 0:
 		if len(Stank) > 0 {
-			fmt.Fprintf(fo, "%s %d\n", STANK_TYPE, len(Stank))
+			cfprintf(fo, "%s %d\n", STANK_TYPE, len(Stank))
 		}
 
 		for _, stank := range Stank {
-			fmt.Fprintf(fo, "%s:%d", stank.Name, stank.Nin)
+			cfprintf(fo, "%s:%d", stank.Name, stank.Nin)
 
 			for i := 0; i < stank.Nin; i++ {
-				fmt.Fprintf(fo, "%c", stank.Cmp.Idi[i])
+				cfprintf(fo, "%c", stank.Cmp.Idi[i])
 			}
 
-			fmt.Fprintf(fo, " 1 %d\n", stank.Nin*14+2+1)
+			cfprintf(fo, " 1 %d\n", stank.Nin*14+2+1)
 		}
 
 	case 1:
 		for _, stank := range Stank {
-			fmt.Fprintf(fo, "%s_Ts t f \n", stank.Name)
+			cfprintf(fo, "%s_Ts t f \n", stank.Name)
 
 			for i := 0; i < stank.Nin; i++ {
 				c := stank.Cmp.Idi[i]
-				fmt.Fprintf(fo, "%s:%c_Ht H d %s:%c_T T f ", stank.Name, c, stank.Name, c)
-				fmt.Fprintf(fo, "%s:%c_ttn h d %s:%c_Tn t f %s:%c_ttm h d %s:%c_Tm t f\n",
+				cfprintf(fo, "%s:%c_Ht H d %s:%c_T T f ", stank.Name, c, stank.Name, c)
+				cfprintf(fo, "%s:%c_ttn h d %s:%c_Tn t f %s:%c_ttm h d %s:%c_Tm t f\n",
 					stank.Name, c, stank.Name, c, stank.Name, c, stank.Name, c)
-				fmt.Fprintf(fo, "%s:%c_Hh H d %s:%c_Qh Q f %s:%c_Hc H d %s:%c_Qc Q f\n",
+				cfprintf(fo, "%s:%c_Hh H d %s:%c_Qh Q f %s:%c_Hc H d %s:%c_Qc Q f\n",
 					stank.Name, c, stank.Name, c, stank.Name, c, stank.Name, c)
-				fmt.Fprintf(fo, "%s:%c_th h d %s:%c_qh q f %s:%c_tc h d %s:%c_qc q f\n",
+				cfprintf(fo, "%s:%c_th h d %s:%c_qh q f %s:%c_tc h d %s:%c_qc q f\n",
 					stank.Name, c, stank.Name, c, stank.Name, c, stank.Name, c)
 			}
-			fmt.Fprintf(fo, "%s_Qls Q f %s_Qst Q f\n\n", stank.Name, stank.Name)
+			cfprintf(fo, "%s_Qls Q f %s_Qst Q f\n\n", stank.Name, stank.Name)
 		}
 
 	default:
 		for _, stank := range Stank {
 			S := &stank.Stkdy[0]
 
-			fmt.Fprintf(fo, "%.1f\n", S.Tsdy.at(k).M)
+			cfprintf(fo, "%.1f\n", S.Tsdy.at(k).M)
 			for j := 0; j < stank.Nin; j++ {
 				S := &stank.Stkdy[j]
 
-				fmt.Fprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
+				cfprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
 					S.Tidy.at(k).Hrs, S.Tidy.at(k).M,
 					S.Tidy.at(k).Mntime, S.Tidy.at(k).Mn,
 					S.Tidy.at(k).Mxtime, S.Tidy.at(k).Mx)
 
-				fmt.Fprintf(fo, "%1d %3.1f ", S.Qdy.at(k).Hhr, S.Qdy.at(k).H)
-				fmt.Fprintf(fo, "%1d %3.1f ", S.Qdy.at(k).Chr, S.Qdy.at(k).C)
-				fmt.Fprintf(fo, "%1d %2.0f ", S.Qdy.at(k).Hmxtime, S.Qdy.at(k).Hmx)
-				fmt.Fprintf(fo, "%1d %2.0f ", S.Qdy.at(k).Cmxtime, S.Qdy.at(k).Cmx)
+				cfprintf(fo, "%1d %3.1f ", S.Qdy.at(k).Hhr, S.Qdy.at(k).H)
+				cfprintf(fo, "%1d %3.1f ", S.Qdy.at(k).Chr, S.Qdy.at(k).C)
+				cfprintf(fo, "%1d %2.0f ", S.Qdy.at(k).Hmxtime, S.Qdy.at(k).Hmx)
+				cfprintf(fo, "%1d %2.0f ", S.Qdy.at(k).Cmxtime, S.Qdy.at(k).Cmx)
 			}
-			fmt.Fprintf(fo, " %3.1f %3.1f\n",
+			cfprintf(fo, " %3.1f %3.1f\n",
 				*stank.Qlossdy.at(k)*Simc.CffKWh, *stank.Qstody.at(k)*Simc.CffKWh)
 		}
 	}

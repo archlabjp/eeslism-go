@@ -45,7 +45,7 @@ func Syseqv(Simc *SIMCONTL, _Elout []*ELOUT, Syseq *SYSEQ) {
 		}
 
 		if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
-			fmt.Fprintf(Simc.Ferr, "xxx syseqv  Eo name=%s control=%c sysld=%c i=%d MAX=%d\n",
+			cfprintf(Simc.Ferr, "xxx syseqv  Eo name=%s control=%c sysld=%c i=%d MAX=%d\n",
 				Elout.Cmp.Name, Elout.Control, ynChar(Elout.Sysld), i, Nelout)
 		}
 
@@ -99,7 +99,7 @@ func Syseqv(Simc *SIMCONTL, _Elout []*ELOUT, Syseq *SYSEQ) {
 		}
 
 		if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
-			fmt.Fprintf(Simc.Ferr, "xxx syseqv Elout=%d %s Ni=%d cfo=%f\n",
+			cfprintf(Simc.Ferr, "xxx syseqv Elout=%d %s Ni=%d cfo=%f\n",
 				i, elout.Cmp.Name, len(elout.Elins), elout.Coeffo)
 		}
 
@@ -141,7 +141,7 @@ func Syseqv(Simc *SIMCONTL, _Elout []*ELOUT, Syseq *SYSEQ) {
 				}
 
 				if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
-					fmt.Fprintf(Simc.Ferr, "xxx syseqv Elout=%d %s  in=%d elov=%s  control=%c sys=%f\n",
+					cfprintf(Simc.Ferr, "xxx syseqv Elout=%d %s  in=%d elov=%s  control=%c sys=%f\n",
 						i, elout.Cmp.Name, j,
 						elov.Cmp.Name, elov.Control, elov.Sysv)
 				}
@@ -161,7 +161,7 @@ func Syseqv(Simc *SIMCONTL, _Elout []*ELOUT, Syseq *SYSEQ) {
 					}
 
 					if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
-						fmt.Fprintf(Simc.Ferr, "xxx syseqv elov=%s  control=%c sys=%f\n",
+						cfprintf(Simc.Ferr, "xxx syseqv elov=%s  control=%c sys=%f\n",
 							elov.Cmp.Name, elov.Control, elov.Sysv)
 					}
 
@@ -225,9 +225,9 @@ func Syseqv(Simc *SIMCONTL, _Elout []*ELOUT, Syseq *SYSEQ) {
 
 	if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
 		for i = 0; i < Nsv; i++ {
-			fmt.Fprintf(Simc.Ferr, "Y[%d]=%6.3f  mrk=%c  Elo=%s\n",
+			cfprintf(Simc.Ferr, "Y[%d]=%6.3f  mrk=%c  Elo=%s\n",
 				i, Y[i], mrk[i], elosv[i].Cmp.Name)
 		}
-		fmt.Fprintf(Simc.Ferr, "\n")
+		cfprintf(Simc.Ferr, "\n")
 	}
 }

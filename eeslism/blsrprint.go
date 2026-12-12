@@ -20,7 +20,6 @@ package eeslism
 /*  時間別PMVの出力  */
 
 import (
-	"fmt"
 	"io"
 )
 
@@ -38,30 +37,30 @@ func Pmvprint(Simc *SIMCONTL, fpout io.Writer, title string, Room []*ROOM, Mon, 
 			}
 		}
 
-		fmt.Fprintf(fpout, "%s ;\n", title)
-		fmt.Fprintf(fpout, "%d ", Nr)
+		cfprintf(fpout, "%s ;\n", title)
+		cfprintf(fpout, "%d ", Nr)
 
 		for i := range Room {
 			Rm := Room[i]
 			if Rm.Metsch != nil {
-				fmt.Fprintf(fpout, "  %s ", Rm.Name)
+				cfprintf(fpout, "  %s ", Rm.Name)
 			}
 		}
 
-		fmt.Fprintf(fpout, "\n")
+		cfprintf(fpout, "\n")
 
 		Simc.Runtime.PmvprintState.count = 1
 	}
 
-	fmt.Fprintf(fpout, "%02d %02d %5.2f ", Mon, Day, time)
+	cfprintf(fpout, "%02d %02d %5.2f ", Mon, Day, time)
 
 	for i := range Room {
 		Rm := Room[i]
 		if Rm.Metsch != nil {
-			fmt.Fprintf(fpout, " %4.3f ", Rm.PMV)
+			cfprintf(fpout, " %4.3f ", Rm.PMV)
 		}
 	}
-	fmt.Fprintf(fpout, "\n")
+	cfprintf(fpout, "\n")
 }
 
 /* ----------------------------------------------------- */
@@ -74,27 +73,33 @@ type rmevprintStateT struct {
 }
 
 func Rmevprint(Simc *SIMCONTL, fpout io.Writer, title string, Room []*ROOM, Mon, Day int, time float64) {
+	// C 版は Room != NULL のときだけ出力する。C の Room は室が1つ以上あるときだけ
+	// 確保される（Roomdata）ので、室が無いときは何も書かない。
+	if len(Room) == 0 {
+		return
+	}
+
 	if Simc.Runtime.RmevprintState.count == 0 {
-		fmt.Fprintf(fpout, "%s ;\n", title)
-		fmt.Fprintf(fpout, "%d室\t\t\t", len(Room))
+		cfprintf(fpout, "%s ;\n", title)
+		cfprintf(fpout, "%d室\t\t\t", len(Room))
 
 		for i := range Room {
 			Rm := Room[i]
-			fmt.Fprintf(fpout, "%s\t\t\t\t", Rm.Name)
+			cfprintf(fpout, "%s\t\t\t\t", Rm.Name)
 		}
-		fmt.Fprintf(fpout, "\n")
+		cfprintf(fpout, "\n")
 
 		Simc.Runtime.RmevprintState.count = 1
 	}
 	/*======================================= */
-	fmt.Fprintf(fpout, "%d\t%d\t%.2f\t", Mon, Day, time)
+	cfprintf(fpout, "%d\t%d\t%.2f\t", Mon, Day, time)
 
 	for i := range Room {
 		Rm := Room[i]
-		fmt.Fprintf(fpout, "%.1f\t%.4f\t%.1f\t%.0f\t", Rm.Tr, Rm.xr, Rm.Tsav, Rm.RH)
+		cfprintf(fpout, "%.1f\t%.4f\t%.1f\t%.0f\t", Rm.Tr, Rm.xr, Rm.Tsav, Rm.RH)
 	}
 
-	fmt.Fprintf(fpout, "\n")
+	cfprintf(fpout, "\n")
 }
 
 /* ----------------------------------------------------- */

@@ -502,21 +502,21 @@ func refaprint(fo io.Writer, id int, Refa []*REFA) {
 	switch id {
 	case 0:
 		if len(Refa) > 0 {
-			fmt.Fprintf(fo, "%s %d\n", REFACOMP_TYPE, len(Refa))
+			cfprintf(fo, "%s %d\n", REFACOMP_TYPE, len(Refa))
 		}
 		for _, refa := range Refa {
-			fmt.Fprintf(fo, " %s 1 7\n", refa.Name)
+			cfprintf(fo, " %s 1 7\n", refa.Name)
 		}
 	case 1:
 		for _, refa := range Refa {
-			fmt.Fprintf(fo, "%s_c c c %s_G m f %s_Ti t f %s_To t f ",
+			cfprintf(fo, "%s_c c c %s_G m f %s_Ti t f %s_To t f ",
 				refa.Name, refa.Name, refa.Name, refa.Name)
-			fmt.Fprintf(fo, "%s_Q q f  %s_E e f %s_P e f\n",
+			cfprintf(fo, "%s_Q q f  %s_E e f %s_P e f\n",
 				refa.Name, refa.Name, refa.Name)
 		}
 	default:
 		for _, refa := range Refa {
-			fmt.Fprintf(fo, "%c %6.4g %4.1f %4.1f %3.0f %3.0f %2.0f\n",
+			cfprintf(fo, "%c %6.4g %4.1f %4.1f %3.0f %3.0f %2.0f\n",
 				refa.Cmp.Elouts[0].Control, refa.Cmp.Elouts[0].G, refa.Tin,
 				refa.Cmp.Elouts[0].Sysv, refa.Q, refa.E, refa.Ph)
 		}
@@ -583,42 +583,42 @@ func refadmprt(fo io.Writer, id int, Refa []*REFA, k dmKind) {
 	switch id {
 	case 0:
 		if len(Refa) > 0 {
-			fmt.Fprintf(fo, "%s %d\n", REFACOMP_TYPE, len(Refa))
+			cfprintf(fo, "%s %d\n", REFACOMP_TYPE, len(Refa))
 		}
 		for _, refa := range Refa {
-			fmt.Fprintf(fo, " %s 1 22\n", refa.Name)
+			cfprintf(fo, " %s 1 22\n", refa.Name)
 		}
 	case 1:
 		for _, refa := range Refa {
-			fmt.Fprintf(fo, "%s_Ht H d %s_T T f ", refa.Name, refa.Name)
-			fmt.Fprintf(fo, "%s_ttn h d %s_Tn t f %s_ttm h d %s_Tm t f\n",
+			cfprintf(fo, "%s_Ht H d %s_T T f ", refa.Name, refa.Name)
+			cfprintf(fo, "%s_ttn h d %s_Tn t f %s_ttm h d %s_Tm t f\n",
 				refa.Name, refa.Name, refa.Name, refa.Name)
-			fmt.Fprintf(fo, "%s_Hh H d %s_Qh Q f %s_Hc H d %s_Qc Q f\n",
+			cfprintf(fo, "%s_Hh H d %s_Qh Q f %s_Hc H d %s_Qc Q f\n",
 				refa.Name, refa.Name, refa.Name, refa.Name)
-			fmt.Fprintf(fo, "%s_th h d %s_qh q f %s_tc h d %s_qc q f\n",
+			cfprintf(fo, "%s_th h d %s_qh q f %s_tc h d %s_qc q f\n",
 				refa.Name, refa.Name, refa.Name, refa.Name)
-			fmt.Fprintf(fo, "%s_He H d %s_E E f %s_te h d %s_Em e f\n",
+			cfprintf(fo, "%s_He H d %s_E E f %s_te h d %s_Em e f\n",
 				refa.Name, refa.Name, refa.Name, refa.Name)
-			fmt.Fprintf(fo, "%s_Hp H d %s_P E f %s_tp h d %s_Pm e f\n\n",
+			cfprintf(fo, "%s_Hp H d %s_P E f %s_tp h d %s_Pm e f\n\n",
 				refa.Name, refa.Name, refa.Name, refa.Name)
 		}
 	default:
 		for _, refa := range Refa {
-			fmt.Fprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
+			cfprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
 				refa.Tidy.at(k).Hrs, refa.Tidy.at(k).M,
 				refa.Tidy.at(k).Mntime, refa.Tidy.at(k).Mn,
 				refa.Tidy.at(k).Mxtime, refa.Tidy.at(k).Mx)
 
-			fmt.Fprintf(fo, "%1d %3.1f ", refa.Qdy.at(k).Hhr, refa.Qdy.at(k).H)
-			fmt.Fprintf(fo, "%1d %3.1f ", refa.Qdy.at(k).Chr, refa.Qdy.at(k).C)
-			fmt.Fprintf(fo, "%1d %2.0f ", refa.Qdy.at(k).Hmxtime, refa.Qdy.at(k).Hmx)
-			fmt.Fprintf(fo, "%1d %2.0f ", refa.Qdy.at(k).Cmxtime, refa.Qdy.at(k).Cmx)
+			cfprintf(fo, "%1d %3.1f ", refa.Qdy.at(k).Hhr, refa.Qdy.at(k).H)
+			cfprintf(fo, "%1d %3.1f ", refa.Qdy.at(k).Chr, refa.Qdy.at(k).C)
+			cfprintf(fo, "%1d %2.0f ", refa.Qdy.at(k).Hmxtime, refa.Qdy.at(k).Hmx)
+			cfprintf(fo, "%1d %2.0f ", refa.Qdy.at(k).Cmxtime, refa.Qdy.at(k).Cmx)
 
-			fmt.Fprintf(fo, "%1d %3.1f ", refa.Edy.at(k).Hrs, refa.Edy.at(k).D)
-			fmt.Fprintf(fo, "%1d %2.0f ", refa.Edy.at(k).Mxtime, refa.Edy.at(k).Mx)
+			cfprintf(fo, "%1d %3.1f ", refa.Edy.at(k).Hrs, refa.Edy.at(k).D)
+			cfprintf(fo, "%1d %2.0f ", refa.Edy.at(k).Mxtime, refa.Edy.at(k).Mx)
 
-			fmt.Fprintf(fo, "%1d %3.1f ", refa.Phdy.at(k).Hrs, refa.Phdy.at(k).D)
-			fmt.Fprintf(fo, "%1d %2.0f\n", refa.Phdy.at(k).Mxtime, refa.Phdy.at(k).Mx)
+			cfprintf(fo, "%1d %3.1f ", refa.Phdy.at(k).Hrs, refa.Phdy.at(k).D)
+			cfprintf(fo, "%1d %2.0f\n", refa.Phdy.at(k).Mxtime, refa.Phdy.at(k).Mx)
 		}
 	}
 }
@@ -627,18 +627,18 @@ func refamtprt(Simc *SIMCONTL, fo io.Writer, id int, Refa []*REFA, Mo int, tt in
 	switch id {
 	case 0:
 		if len(Refa) > 0 {
-			fmt.Fprintf(fo, "%s %d\n", REFACOMP_TYPE, len(Refa))
+			cfprintf(fo, "%s %d\n", REFACOMP_TYPE, len(Refa))
 		}
 		for _, refa := range Refa {
-			fmt.Fprintf(fo, " %s 1 2\n", refa.Name)
+			cfprintf(fo, " %s 1 2\n", refa.Name)
 		}
 	case 1:
 		for _, refa := range Refa {
-			fmt.Fprintf(fo, "%s_E E f %s_Ph E f \n", refa.Name, refa.Name)
+			cfprintf(fo, "%s_E E f %s_Ph E f \n", refa.Name, refa.Name)
 		}
 	default:
 		for _, refa := range Refa {
-			fmt.Fprintf(fo, " %.2f %.2f\n", refa.mtEdy[Mo-1][tt-1].D*Simc.CffKWh, refa.mtPhdy[Mo-1][tt-1].D*Simc.CffKWh)
+			cfprintf(fo, " %.2f %.2f\n", refa.mtEdy[Mo-1][tt-1].D*Simc.CffKWh, refa.mtPhdy[Mo-1][tt-1].D*Simc.CffKWh)
 		}
 	}
 }

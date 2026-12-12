@@ -54,7 +54,7 @@ func eloutprint(id int, E []*ELOUT, cmp []*COMPNT) {
 
 func eloutfprint(Ferr *os.File, id int, E []*ELOUT, cmp []*COMPNT) {
 	if id == 1 {
-		fmt.Fprintf(Ferr, "ELOUT\n  n         id fld contl sysld Cmp   G      cfo    cfin\n")
+		cfprintf(Ferr, "ELOUT\n  n         id fld contl sysld Cmp   G      cfo    cfin\n")
 	}
 	for i := range E {
 		e := E[i]
@@ -64,14 +64,14 @@ func eloutfprint(Ferr *os.File, id int, E []*ELOUT, cmp []*COMPNT) {
 				break
 			}
 		}
-		fmt.Fprintf(Ferr, "%3d (%-6s) %c   %c   %c    %c  %4d [%5.3f]  %6.3f",
+		cfprintf(Ferr, "%3d (%-6s) %c   %c   %c    %c  %4d [%5.3f]  %6.3f",
 			i, e.Cmp.Name, e.Id, e.Fluid, e.Control, ynChar(e.Sysld), cmp_idx, e.G, e.Coeffo)
 
 		for j := 0; j < len(e.Elins); j++ {
-			fmt.Fprintf(Ferr, " %6.3f", e.Coeffin[j])
+			cfprintf(Ferr, " %6.3f", e.Coeffin[j])
 		}
 
-		fmt.Fprintf(Ferr, " Co=%6.4f\n", e.Co)
+		cfprintf(Ferr, " Co=%6.4f\n", e.Co)
 	}
 }
 
@@ -140,7 +140,7 @@ func elinfprint(Ferr *os.File, id int, C []*COMPNT, eo []*ELOUT, ei []*ELIN) {
 	var o, v int
 
 	if id == 1 {
-		fmt.Fprintf(Ferr, "ELIN\n  n  id   upo  upv\n")
+		cfprintf(Ferr, "ELIN\n  n  id   upo  upv\n")
 	}
 
 	for i := range C {
@@ -178,15 +178,15 @@ func elinfprint(Ferr *os.File, id int, C []*COMPNT, eo []*ELOUT, ei []*ELIN) {
 						break
 					}
 				}
-				fmt.Fprintf(Ferr, "%3d (%-6s) %c   %3d   %3d",
+				cfprintf(Ferr, "%3d (%-6s) %c   %3d   %3d",
 					l, Ci.Name, E.Id, o, v)
 				if E.Upo != nil {
-					fmt.Fprintf(Ferr, " upo=(%-6s)", E.Upo.Cmp.Name)
+					cfprintf(Ferr, " upo=(%-6s)", E.Upo.Cmp.Name)
 				}
 				if E.Upv != nil {
-					fmt.Fprintf(Ferr, " upv=(%-6s)", E.Upv.Cmp.Name)
+					cfprintf(Ferr, " upv=(%-6s)", E.Upv.Cmp.Name)
 				}
-				fmt.Fprintf(Ferr, "\n")
+				cfprintf(Ferr, "\n")
 			}
 		}
 	}

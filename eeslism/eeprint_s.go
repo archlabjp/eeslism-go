@@ -157,11 +157,11 @@ func Eeprintd(Daytm *DAYTM, Simc *SIMCONTL, flout []*FLOUT, Rmvls *RMVLS, Exs []
 			case PRTWK:
 				// 計算年月日出力
 				if Simc.Runtime.EeprintdState.ic == 0 {
-					fmt.Fprintf(flo.F, "Mo Nd Day Week\n")
+					cfprintf(flo.F, "Mo Nd Day Week\n")
 					Simc.Runtime.EeprintdState.ic = 1
 				}
 
-				fmt.Fprintf(flo.F, "%2d %2d %3d %s\n", Mon, Day, Daytm.DayOfYear, DAYweek[Simc.Daywk[Daytm.DayOfYear]])
+				cfprintf(flo.F, "%2d %2d %3d %s\n", Mon, Day, Daytm.DayOfYear, DAYweek[Simc.Daywk[Daytm.DayOfYear]])
 			case PRTDYCOMP:
 				// システム要素機器の日集計結果出力
 				Compodyprt(flo.F, string(PRTDYCOMP), Simc, Mon, Day, Eqsys, Rmvls.Rdpnl)

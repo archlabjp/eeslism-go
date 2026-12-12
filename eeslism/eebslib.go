@@ -38,7 +38,7 @@ func parseExsrf(section *EeTokens, ferr *os.File) *ExsrfInput {
 			// 全面地物の日射反射率[-]
 			dfrg, err := readFloat(s[2:])
 			if err != nil || dfrg < 0.0 || dfrg > 1.0 {
-				fmt.Fprintf(os.Stderr, "%s の設置値が不適切です", s)
+				cfprintf(os.Stderr, "%s の設置値が不適切です", s)
 				os.Exit(1)
 			}
 			in.GroundReflectance = dfrg

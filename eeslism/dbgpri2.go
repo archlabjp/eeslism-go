@@ -90,23 +90,23 @@ func xprroom(Simc *SIMCONTL, R []*ROOM) {
 		fmt.Fprintln(Simc.Ferr, "--- xprroom")
 		for i := range R {
 			Room = R[i]
-			fmt.Fprintf(Simc.Ferr, "Room:\tname=%s\tMRM=%.4g\tGRM=%.4g\n", Room.Name, Room.MRM, Room.GRM)
-			fmt.Fprintf(Simc.Ferr, "\tRMt=%.4g\n", Room.RMt)
+			cfprintf(Simc.Ferr, "Room:\tname=%s\tMRM=%.4g\tGRM=%.4g\n", Room.Name, Room.MRM, Room.GRM)
+			cfprintf(Simc.Ferr, "\tRMt=%.4g\n", Room.RMt)
 
 			ARN = Room.ARN
 			for j = 0; j < len(Room.trnx); j++ {
-				fmt.Fprintf(Simc.Ferr, "\tARN[%d]=%.4g", j, ARN[j])
+				cfprintf(Simc.Ferr, "\tARN[%d]=%.4g", j, ARN[j])
 			}
 			fmt.Fprintln(Simc.Ferr)
 
 			RMP = Room.RMP
 			for j = 0; j < len(Room.rmpnl); j++ {
-				fmt.Fprintf(Simc.Ferr, "\tRMP[%d]=%.4g", j, RMP[j])
+				cfprintf(Simc.Ferr, "\tRMP[%d]=%.4g", j, RMP[j])
 			}
 			fmt.Fprintln(Simc.Ferr)
 
-			fmt.Fprintf(Simc.Ferr, "\tRMC=%.4g\n", Room.RMC)
-			fmt.Fprintf(Simc.Ferr, "\tRMx=%.2g\t\tRMXC=%.2g\n", Room.RMx, Room.RMXC)
+			cfprintf(Simc.Ferr, "\tRMC=%.4g\n", Room.RMC)
+			cfprintf(Simc.Ferr, "\tRMx=%.2g\t\tRMXC=%.2g\n", Room.RMx, Room.RMXC)
 		}
 	}
 }
@@ -248,11 +248,11 @@ func xprvent(Simc *SIMCONTL, R []*ROOM) {
 
 		for i := range R {
 			Room = R[i]
-			fmt.Fprintf(Simc.Ferr, "\t[%d]\t%s\tGvent=%.3g\n\t\t", i, Room.Name, Room.Gvent)
+			cfprintf(Simc.Ferr, "\t[%d]\t%s\tGvent=%.3g\n\t\t", i, Room.Name, Room.Gvent)
 
 			for j = 0; j < len(Room.achr); j++ {
 				A = Room.achr[j]
-				fmt.Fprintf(Simc.Ferr, "\t<%d>=%.2g", A.rm, A.Gvr)
+				cfprintf(Simc.Ferr, "\t<%d>=%.2g", A.rm, A.Gvr)
 			}
 			fmt.Fprintln(Simc.Ferr)
 		}

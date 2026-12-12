@@ -40,14 +40,14 @@ func bdhpri(ofile string, rmvls *RMVLS, exs *EXSFS, ferr *os.File) {
 	}
 	defer fp.Close()
 
-	fmt.Fprintf(fp, "%d\n", Nroom)
+	cfprintf(fp, "%d\n", Nroom)
 
 	for i := 0; i < Nroom; i++ {
 		room := rmvls.Room[i]
-		fmt.Fprintf(fp, "%s\t", room.Name)
-		fmt.Fprintf(fp, "%d\t", room.N)
-		fmt.Fprintf(fp, "%.3f\t", room.FArea)
-		fmt.Fprintf(fp, "%.3f\t#\n", room.VRM)
+		cfprintf(fp, "%s\t", room.Name)
+		cfprintf(fp, "%d\t", room.N)
+		cfprintf(fp, "%.3f\t", room.FArea)
+		cfprintf(fp, "%.3f\t#\n", room.VRM)
 
 		for j := 0; j < room.N; j++ {
 			r := room.rsrf[j]
@@ -57,21 +57,21 @@ func bdhpri(ofile string, rmvls *RMVLS, exs *EXSFS, ferr *os.File) {
 					panic("bdhpri: exs < 0")
 				}
 				er := e[r.exs]
-				fmt.Fprintf(fp, "\t%s", er.Name)
+				cfprintf(fp, "\t%s", er.Name)
 			} else if r.nextroom != nil && r.nextroom.Name != "" {
-				fmt.Fprintf(fp, "\t%s", r.nextroom.Name)
+				cfprintf(fp, "\t%s", r.nextroom.Name)
 			} else {
-				fmt.Fprintf(fp, "\t-")
+				cfprintf(fp, "\t-")
 			}
 
 			if r.Name != "" && len(r.Name) > 0 {
-				fmt.Fprintf(fp, "\t%s\t", r.Name)
+				cfprintf(fp, "\t%s\t", r.Name)
 			} else {
-				fmt.Fprintf(fp, "\t-\t")
+				cfprintf(fp, "\t-\t")
 			}
 
-			fmt.Fprintf(fp, "%c\t", r.ble)
-			fmt.Fprintf(fp, "%.3f\t", r.A)
+			cfprintf(fp, "%c\t", r.ble)
+			cfprintf(fp, "%.3f\t", r.A)
 
 			if r.A < 0.0 {
 				E := fmt.Sprintf("RmName=%s Ble=%c A=%.3f\n", room.Name, r.ble, r.A)
@@ -79,13 +79,13 @@ func bdhpri(ofile string, rmvls *RMVLS, exs *EXSFS, ferr *os.File) {
 			}
 
 			if r.Rwall >= 0.0 {
-				fmt.Fprintf(fp, "%.3f\t%.2f\t;\n", r.Rwall, r.CAPwall)
+				cfprintf(fp, "%.3f\t%.2f\t;\n", r.Rwall, r.CAPwall)
 			} else {
 				//E := fmt.Sprintf("Rmname=%s Ble=%c  Not Defined", room.Name, r.ble)
 				//Errprint(1, "<bdhpri>", E)
-				fmt.Fprintf(fp, "\t\t;\n")
+				cfprintf(fp, "\t\t;\n")
 			}
 		}
-		fmt.Fprintf(fp, "*\n")
+		cfprintf(fp, "*\n")
 	}
 }

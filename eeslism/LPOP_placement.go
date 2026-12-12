@@ -88,29 +88,29 @@ func HOUSING_PLACE(lp, mp []*P_MENN, RET string) {
 	defer fp3.Close()
 
 	// LPの位置データの書き込み => fp1, fp3
-	fmt.Fprintf(fp1, "%d ", lpn)
-	fmt.Fprintf(fp3, "%d ", mlpn)
+	cfprintf(fp1, "%d ", lpn)
+	cfprintf(fp3, "%d ", mlpn)
 	for i := 0; i < lpn; i++ {
-		fmt.Fprintf(fp1, "%s %d\n", lp[i].opname, len(lp[i].P))
-		fmt.Fprintf(fp3, "%s %d\n", lp[i].opname, len(lp[i].P))
-		fmt.Fprintf(fp1, "%f %f %f\n", lp[i].rgb[0], lp[i].rgb[1], lp[i].rgb[2])
-		fmt.Fprintf(fp3, "%f %f %f\n", lp[i].rgb[0], lp[i].rgb[1], lp[i].rgb[2])
+		cfprintf(fp1, "%s %d\n", lp[i].opname, len(lp[i].P))
+		cfprintf(fp3, "%s %d\n", lp[i].opname, len(lp[i].P))
+		cfprintf(fp1, "%f %f %f\n", lp[i].rgb[0], lp[i].rgb[1], lp[i].rgb[2])
+		cfprintf(fp3, "%f %f %f\n", lp[i].rgb[0], lp[i].rgb[1], lp[i].rgb[2])
 		for j := 0; j < len(lp[i].P); j++ {
-			fmt.Fprintf(fp1, "%f %f %f\n", lp[i].P[j].X, lp[i].P[j].Y, lp[i].P[j].Z)
-			fmt.Fprintf(fp3, "%f %f %f\n", lp[i].P[j].X, lp[i].P[j].Y, lp[i].P[j].Z)
+			cfprintf(fp1, "%f %f %f\n", lp[i].P[j].X, lp[i].P[j].Y, lp[i].P[j].Z)
+			cfprintf(fp3, "%f %f %f\n", lp[i].P[j].X, lp[i].P[j].Y, lp[i].P[j].Z)
 		}
 	}
 
 	// OPの位置データの書き込み => fp2, fp3
-	fmt.Fprintf(fp2, "%d ", mpn)
+	cfprintf(fp2, "%d ", mpn)
 	for i := 0; i < mpn; i++ {
-		fmt.Fprintf(fp2, "%s %d\n", mp[i].opname, len(mp[i].P))
-		fmt.Fprintf(fp3, "%s %d\n", mp[i].opname, len(mp[i].P))
-		fmt.Fprintf(fp2, "%f %f %f\n", mp[i].rgb[0], mp[i].rgb[1], mp[i].rgb[2])
-		fmt.Fprintf(fp3, "%f %f %f\n", mp[i].rgb[0], mp[i].rgb[1], mp[i].rgb[2])
+		cfprintf(fp2, "%s %d\n", mp[i].opname, len(mp[i].P))
+		cfprintf(fp3, "%s %d\n", mp[i].opname, len(mp[i].P))
+		cfprintf(fp2, "%f %f %f\n", mp[i].rgb[0], mp[i].rgb[1], mp[i].rgb[2])
+		cfprintf(fp3, "%f %f %f\n", mp[i].rgb[0], mp[i].rgb[1], mp[i].rgb[2])
 		for j := 0; j < len(mp[i].P); j++ {
-			fmt.Fprintf(fp2, "%f %f %f\n", mp[i].P[j].X, mp[i].P[j].Y, mp[i].P[j].Z)
-			fmt.Fprintf(fp3, "%f %f %f\n", mp[i].P[j].X, mp[i].P[j].Y, mp[i].P[j].Z)
+			cfprintf(fp2, "%f %f %f\n", mp[i].P[j].X, mp[i].P[j].Y, mp[i].P[j].Z)
+			cfprintf(fp3, "%f %f %f\n", mp[i].P[j].X, mp[i].P[j].Y, mp[i].P[j].Z)
 		}
 	}
 }

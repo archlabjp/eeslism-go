@@ -475,15 +475,15 @@ func pumpprint(fo io.Writer, id int, Pump []*PUMP) {
 	switch id {
 	case 0:
 		if len(Pump) > 0 {
-			fmt.Fprintf(fo, "%s  %d\n", PUMP_TYPE, len(Pump))
+			cfprintf(fo, "%s  %d\n", PUMP_TYPE, len(Pump))
 		}
 		for _, p := range Pump {
-			fmt.Fprintf(fo, " %s 1 6\n", p.Name)
+			cfprintf(fo, " %s 1 6\n", p.Name)
 		}
 	case 1:
 		for _, p := range Pump {
-			fmt.Fprintf(fo, "%s_c c c %s_Ti t f %s_To t f ", p.Name, p.Name, p.Name)
-			fmt.Fprintf(fo, "%s_Q q f  %s_E e f %s_G m f\n", p.Name, p.Name, p.Name)
+			cfprintf(fo, "%s_c c c %s_Ti t f %s_To t f ", p.Name, p.Name, p.Name)
+			cfprintf(fo, "%s_Q q f  %s_E e f %s_G m f\n", p.Name, p.Name, p.Name)
 		}
 	default:
 		for _, p := range Pump {
@@ -492,7 +492,7 @@ func pumpprint(fo io.Writer, id int, Pump []*PUMP) {
 			} else {
 				G = 0.0
 			}
-			fmt.Fprintf(fo, "%c %4.1f %4.1f %4.0f %4.0f %.5g\n", p.Cmp.Elouts[0].Control,
+			cfprintf(fo, "%c %4.1f %4.1f %4.0f %4.0f %.5g\n", p.Cmp.Elouts[0].Control,
 				p.Tin, p.Cmp.Elouts[0].Sysv, p.Q, p.E*p.PLC, G)
 		}
 	}
@@ -633,28 +633,28 @@ func pumpdmprt(fo io.Writer, id int, Pump []*PUMP, k dmKind) {
 	switch id {
 	case 0:
 		if len(Pump) > 0 {
-			fmt.Fprintf(fo, "%s  %d\n", PUMP_TYPE, len(Pump))
+			cfprintf(fo, "%s  %d\n", PUMP_TYPE, len(Pump))
 		}
 		for _, p := range Pump {
-			fmt.Fprintf(fo, " %s 1 12\n", p.Name)
+			cfprintf(fo, " %s 1 12\n", p.Name)
 		}
 	case 1:
 		for _, p := range Pump {
-			fmt.Fprintf(fo, "%s_Hq H d %s_Q Q f %s_tq h d %s_Qm q f\n",
+			cfprintf(fo, "%s_Hq H d %s_Q Q f %s_tq h d %s_Qm q f\n",
 				p.Name, p.Name, p.Name, p.Name)
-			fmt.Fprintf(fo, "%s_He H d %s_E E f %s_te h d %s_Em e f\n",
+			cfprintf(fo, "%s_He H d %s_E E f %s_te h d %s_Em e f\n",
 				p.Name, p.Name, p.Name, p.Name)
-			fmt.Fprintf(fo, "%s_Hg H d %s_G M f %s_tg h d %s_Gm m f\n\n",
+			cfprintf(fo, "%s_Hg H d %s_G M f %s_tg h d %s_Gm m f\n\n",
 				p.Name, p.Name, p.Name, p.Name)
 		}
 	default:
 		for _, p := range Pump {
-			fmt.Fprintf(fo, "%1d %3.1f ", p.Qdy.at(k).Hrs, p.Qdy.at(k).D)
-			fmt.Fprintf(fo, "%1d %2.0f ", p.Qdy.at(k).Mxtime, p.Qdy.at(k).Mx)
-			fmt.Fprintf(fo, "%1d %3.1f ", p.Edy.at(k).Hrs, p.Edy.at(k).D)
-			fmt.Fprintf(fo, "%1d %2.0f ", p.Edy.at(k).Mxtime, p.Edy.at(k).Mx)
-			fmt.Fprintf(fo, "%1d %3.1f ", p.Gdy.at(k).Hrs, p.Gdy.at(k).D)
-			fmt.Fprintf(fo, "%1d %2.0f\n", p.Gdy.at(k).Mxtime, p.Gdy.at(k).Mx)
+			cfprintf(fo, "%1d %3.1f ", p.Qdy.at(k).Hrs, p.Qdy.at(k).D)
+			cfprintf(fo, "%1d %2.0f ", p.Qdy.at(k).Mxtime, p.Qdy.at(k).Mx)
+			cfprintf(fo, "%1d %3.1f ", p.Edy.at(k).Hrs, p.Edy.at(k).D)
+			cfprintf(fo, "%1d %2.0f ", p.Edy.at(k).Mxtime, p.Edy.at(k).Mx)
+			cfprintf(fo, "%1d %3.1f ", p.Gdy.at(k).Hrs, p.Gdy.at(k).D)
+			cfprintf(fo, "%1d %2.0f\n", p.Gdy.at(k).Mxtime, p.Gdy.at(k).Mx)
 		}
 	}
 }
@@ -662,18 +662,18 @@ func pumpmtprt(Simc *SIMCONTL, fo io.Writer, id int, Pump []*PUMP, Mo, tt int) {
 	switch id {
 	case 0:
 		if len(Pump) > 0 {
-			fmt.Fprintf(fo, "%s %d\n", PUMP_TYPE, len(Pump))
+			cfprintf(fo, "%s %d\n", PUMP_TYPE, len(Pump))
 		}
 		for _, p := range Pump {
-			fmt.Fprintf(fo, " %s 1 1\n", p.Name)
+			cfprintf(fo, " %s 1 1\n", p.Name)
 		}
 	case 1:
 		for _, p := range Pump {
-			fmt.Fprintf(fo, "%s_E E f \n", p.Name)
+			cfprintf(fo, "%s_E E f \n", p.Name)
 		}
 	default:
 		for _, p := range Pump {
-			fmt.Fprintf(fo, " %.2f \n", p.MtEdy[Mo-1][tt-1].D*Simc.CffKWh)
+			cfprintf(fo, " %.2f \n", p.MtEdy[Mo-1][tt-1].D*Simc.CffKWh)
 		}
 	}
 }

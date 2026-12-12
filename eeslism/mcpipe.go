@@ -261,19 +261,19 @@ func pipeprint(fo io.Writer, id int, Pipe []*PIPE) {
 	switch id {
 	case 0:
 		if len(Pipe) > 0 {
-			fmt.Fprintf(fo, "%s %d\n", PIPEDUCT_TYPE, len(Pipe))
+			cfprintf(fo, "%s %d\n", PIPEDUCT_TYPE, len(Pipe))
 		}
 		for _, pipe := range Pipe {
-			fmt.Fprintf(fo, " %s 1 5\n", pipe.Name)
+			cfprintf(fo, " %s 1 5\n", pipe.Name)
 		}
 	case 1:
 		for _, pipe := range Pipe {
-			fmt.Fprintf(fo, "%s_c c c %s_G m f %s_Ti t f %s_To t f %s_Q q f\n",
+			cfprintf(fo, "%s_c c c %s_G m f %s_Ti t f %s_To t f %s_Q q f\n",
 				pipe.Name, pipe.Name, pipe.Name, pipe.Name, pipe.Name)
 		}
 	default:
 		for _, pipe := range Pipe {
-			fmt.Fprintf(fo, "%c %6.4g %4.1f %4.1f %.2f\n",
+			cfprintf(fo, "%c %6.4g %4.1f %4.1f %.2f\n",
 				pipe.Cmp.Elouts[0].Control, pipe.Cmp.Elouts[0].G,
 				pipe.Tin, pipe.Cmp.Elouts[0].Sysv, pipe.Q)
 		}
@@ -329,29 +329,29 @@ func pipedmprt(fo io.Writer, id int, Pipe []*PIPE, k dmKind) {
 	switch id {
 	case 0:
 		if len(Pipe) > 0 {
-			fmt.Fprintf(fo, "%s %d\n", PIPEDUCT_TYPE, len(Pipe))
+			cfprintf(fo, "%s %d\n", PIPEDUCT_TYPE, len(Pipe))
 		}
 		for _, pipe := range Pipe {
-			fmt.Fprintf(fo, " %s 1 14\n", pipe.Name)
+			cfprintf(fo, " %s 1 14\n", pipe.Name)
 		}
 
 	case 1:
 		for _, pipe := range Pipe {
-			fmt.Fprintf(fo, "%s_Ht H d %s_T T f ", pipe.Name, pipe.Name)
-			fmt.Fprintf(fo, "%s_ttn h d %s_Tn t f %s_ttm h d %s_Tm t f\n", pipe.Name, pipe.Name, pipe.Name, pipe.Name)
-			fmt.Fprintf(fo, "%s_Hh H d %s_Qh Q f %s_Hc H d %s_Qc Q f\n", pipe.Name, pipe.Name, pipe.Name, pipe.Name)
-			fmt.Fprintf(fo, "%s_th h d %s_qh q f %s_tc h d %s_qc q f\n\n", pipe.Name, pipe.Name, pipe.Name, pipe.Name)
+			cfprintf(fo, "%s_Ht H d %s_T T f ", pipe.Name, pipe.Name)
+			cfprintf(fo, "%s_ttn h d %s_Tn t f %s_ttm h d %s_Tm t f\n", pipe.Name, pipe.Name, pipe.Name, pipe.Name)
+			cfprintf(fo, "%s_Hh H d %s_Qh Q f %s_Hc H d %s_Qc Q f\n", pipe.Name, pipe.Name, pipe.Name, pipe.Name)
+			cfprintf(fo, "%s_th h d %s_qh q f %s_tc h d %s_qc q f\n\n", pipe.Name, pipe.Name, pipe.Name, pipe.Name)
 		}
 
 	default:
 		for _, pipe := range Pipe {
-			fmt.Fprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
+			cfprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
 				pipe.Tidy.at(k).Hrs, pipe.Tidy.at(k).M, pipe.Tidy.at(k).Mntime,
 				pipe.Tidy.at(k).Mn, pipe.Tidy.at(k).Mxtime, pipe.Tidy.at(k).Mx)
-			fmt.Fprintf(fo, "%1d %3.1f ", pipe.Qdy.at(k).Hhr, pipe.Qdy.at(k).H)
-			fmt.Fprintf(fo, "%1d %3.1f ", pipe.Qdy.at(k).Chr, pipe.Qdy.at(k).C)
-			fmt.Fprintf(fo, "%1d %2.0f ", pipe.Qdy.at(k).Hmxtime, pipe.Qdy.at(k).Hmx)
-			fmt.Fprintf(fo, "%1d %2.0f\n", pipe.Qdy.at(k).Cmxtime, pipe.Qdy.at(k).Cmx)
+			cfprintf(fo, "%1d %3.1f ", pipe.Qdy.at(k).Hhr, pipe.Qdy.at(k).H)
+			cfprintf(fo, "%1d %3.1f ", pipe.Qdy.at(k).Chr, pipe.Qdy.at(k).C)
+			cfprintf(fo, "%1d %2.0f ", pipe.Qdy.at(k).Hmxtime, pipe.Qdy.at(k).Hmx)
+			cfprintf(fo, "%1d %2.0f\n", pipe.Qdy.at(k).Cmxtime, pipe.Qdy.at(k).Cmx)
 		}
 	}
 }

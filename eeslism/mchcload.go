@@ -21,7 +21,6 @@ package eeslism
 
 import (
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"strconv"
@@ -818,33 +817,33 @@ func hcldprint(fo io.Writer, id int, _Hcload []*HCLOAD) {
 	switch id {
 	case 0:
 		if len(_Hcload) > 0 {
-			fmt.Fprintf(fo, "%s %d\n", HCLOAD_TYPE, len(_Hcload))
+			cfprintf(fo, "%s %d\n", HCLOAD_TYPE, len(_Hcload))
 		}
 		for _, Hcload := range _Hcload {
 			if Hcload.Type == HCLoadType_W {
-				fmt.Fprintf(fo, " %s 1 15\n", Hcload.Name)
+				cfprintf(fo, " %s 1 15\n", Hcload.Name)
 			} else {
 				if Hcload.RMACFlg == RMACFlg_RMAC || Hcload.RMACFlg == RMACFlg_RMACD {
-					fmt.Fprintf(fo, " %s 1 14\n", Hcload.Name)
+					cfprintf(fo, " %s 1 14\n", Hcload.Name)
 				} else {
-					fmt.Fprintf(fo, " %s 1 11\n", Hcload.Name)
+					cfprintf(fo, " %s 1 11\n", Hcload.Name)
 				}
 			}
 		}
 	case 1:
 		for _, Hcload := range _Hcload {
-			fmt.Fprintf(fo, "%s_ca c c %s_Ga m f %s_Ti t f %s_To t f %s_Qs q f\n",
+			cfprintf(fo, "%s_ca c c %s_Ga m f %s_Ti t f %s_To t f %s_Qs q f\n",
 				Hcload.Name, Hcload.Name, Hcload.Name, Hcload.Name, Hcload.Name)
-			fmt.Fprintf(fo, "%s_cx c c %s_xi x f %s_xo x f %s_RHo r f %s_Ql q f",
+			cfprintf(fo, "%s_cx c c %s_xi x f %s_xo x f %s_RHo r f %s_Ql q f",
 				Hcload.Name, Hcload.Name, Hcload.Name, Hcload.Name, Hcload.Name)
 			if Hcload.Type == 'W' {
-				fmt.Fprintf(fo, "%s_cw c c %s_G m f %s_Twi t f %s_Two t f",
+				cfprintf(fo, "%s_cw c c %s_G m f %s_Twi t f %s_Two t f",
 					Hcload.Name, Hcload.Name, Hcload.Name, Hcload.Name)
 			}
-			fmt.Fprintf(fo, " %s_Qt q f\n", Hcload.Name)
+			cfprintf(fo, " %s_Qt q f\n", Hcload.Name)
 
 			if Hcload.RMACFlg == RMACFlg_RMAC || Hcload.RMACFlg == RMACFlg_RMACD {
-				fmt.Fprintf(fo, " %s_Qfusoku q f %s_Ele E f %s_COP C f\n",
+				cfprintf(fo, " %s_Qfusoku q f %s_Ele E f %s_COP C f\n",
 					Hcload.Name, Hcload.Name, Hcload.Name)
 			}
 		}
@@ -852,7 +851,7 @@ func hcldprint(fo io.Writer, id int, _Hcload []*HCLOAD) {
 		for _, Hcload := range _Hcload {
 			el := Hcload.Cmp.Elouts[0]
 			Taout := el.Sysv
-			fmt.Fprintf(fo, "%c %6.4g %4.2f %4.2f %.2f ",
+			cfprintf(fo, "%c %6.4g %4.2f %4.2f %.2f ",
 				el.Control, Hcload.Ga, Hcload.Tain, el.Sysv, Hcload.Qs)
 
 			el = Hcload.Cmp.Elouts[1]
@@ -863,18 +862,18 @@ func hcldprint(fo io.Writer, id int, _Hcload []*HCLOAD) {
 				RHout = -99.0
 			}
 
-			fmt.Fprintf(fo, "%c %.4f %.4f %3.0f %.2f ",
+			cfprintf(fo, "%c %.4f %.4f %3.0f %.2f ",
 				el.Control, Hcload.Xain, el.Sysv, RHout, Hcload.Ql)
 
 			if Hcload.Type == 'W' {
 				el = Hcload.Cmp.Elouts[2]
-				fmt.Fprintf(fo, "%c %6.4g %4.1f %4.1f",
+				cfprintf(fo, "%c %6.4g %4.1f %4.1f",
 					el.Control, Hcload.Gw, Hcload.Twin, el.Sysv)
 			}
-			fmt.Fprintf(fo, " %.2f\n", Hcload.Qt)
+			cfprintf(fo, " %.2f\n", Hcload.Qt)
 
 			if Hcload.RMACFlg == RMACFlg_RMAC || Hcload.RMACFlg == RMACFlg_RMACD {
-				fmt.Fprintf(fo, " %.0f %.0f %.2f\n", Hcload.Qfusoku, Hcload.Ele, Hcload.COP)
+				cfprintf(fo, " %.0f %.0f %.2f\n", Hcload.Qfusoku, Hcload.Ele, Hcload.COP)
 			}
 		}
 	}
@@ -952,58 +951,58 @@ func hclddmprt(fo io.Writer, id int, _Hcload []*HCLOAD, k dmKind) {
 	switch id {
 	case 0:
 		if len(_Hcload) > 0 {
-			fmt.Fprintf(fo, "%s %d\n", HCLOAD_TYPE, len(_Hcload))
+			cfprintf(fo, "%s %d\n", HCLOAD_TYPE, len(_Hcload))
 		}
 		for _, Hcload := range _Hcload {
-			fmt.Fprintf(fo, "%s 4 36 14 14 8\n", Hcload.Name)
+			cfprintf(fo, "%s 4 36 14 14 8\n", Hcload.Name)
 		}
 
 	case 1:
 		for _, Hcload := range _Hcload {
-			fmt.Fprintf(fo, "%s_Ht H d %s_T T f ", Hcload.Name, Hcload.Name)
-			fmt.Fprintf(fo, "%s_ttn h d %s_Tn t f %s_ttm h d %s_Tm t f\n",
+			cfprintf(fo, "%s_Ht H d %s_T T f ", Hcload.Name, Hcload.Name)
+			cfprintf(fo, "%s_ttn h d %s_Tn t f %s_ttm h d %s_Tm t f\n",
 				Hcload.Name, Hcload.Name, Hcload.Name, Hcload.Name)
-			fmt.Fprintf(fo, "%s_Hsh H d %s_Qsh Q f %s_Hsc H d %s_Qsc Q f\n",
+			cfprintf(fo, "%s_Hsh H d %s_Qsh Q f %s_Hsc H d %s_Qsc Q f\n",
 				Hcload.Name, Hcload.Name, Hcload.Name, Hcload.Name)
-			fmt.Fprintf(fo, "%s_tsh h d %s_qsh q f %s_tsc h d %s_qsc q f\n",
+			cfprintf(fo, "%s_tsh h d %s_qsh q f %s_tsc h d %s_qsc q f\n",
 				Hcload.Name, Hcload.Name, Hcload.Name, Hcload.Name)
-			fmt.Fprintf(fo, "%s_Hx H d %s_x X f ", Hcload.Name, Hcload.Name)
-			fmt.Fprintf(fo, "%s_txn h d %s_xn x f %s_txm h d %s_xm c f\n",
+			cfprintf(fo, "%s_Hx H d %s_x X f ", Hcload.Name, Hcload.Name)
+			cfprintf(fo, "%s_txn h d %s_xn x f %s_txm h d %s_xm c f\n",
 				Hcload.Name, Hcload.Name, Hcload.Name, Hcload.Name)
-			fmt.Fprintf(fo, "%s_Hlh H d %s_Qlh Q f %s_Hlc H d %s_Qlc Q f\n",
+			cfprintf(fo, "%s_Hlh H d %s_Qlh Q f %s_Hlc H d %s_Qlc Q f\n",
 				Hcload.Name, Hcload.Name, Hcload.Name, Hcload.Name)
-			fmt.Fprintf(fo, "%s_tlh h d %s_qlh q f %s_tlc h d %s_qlc q f\n",
+			cfprintf(fo, "%s_tlh h d %s_qlh q f %s_tlc h d %s_qlc q f\n",
 				Hcload.Name, Hcload.Name, Hcload.Name, Hcload.Name)
-			fmt.Fprintf(fo, "%s_Hth H d %s_Qth Q f %s_Htc H d %s_Qtc Q f\n",
+			cfprintf(fo, "%s_Hth H d %s_Qth Q f %s_Htc H d %s_Qtc Q f\n",
 				Hcload.Name, Hcload.Name, Hcload.Name, Hcload.Name)
-			fmt.Fprintf(fo, "%s_tth h d %s_qth q f %s_ttc h d %s_qtc q f\n\n",
+			cfprintf(fo, "%s_tth h d %s_qth q f %s_ttc h d %s_qtc q f\n\n",
 				Hcload.Name, Hcload.Name, Hcload.Name, Hcload.Name)
 		}
 
 	default:
 		for _, Hcload := range _Hcload {
-			fmt.Fprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
+			cfprintf(fo, "%1d %3.1f %1d %3.1f %1d %3.1f ",
 				Hcload.Taidy.at(k).Hrs, Hcload.Taidy.at(k).M,
 				Hcload.Taidy.at(k).Mntime, Hcload.Taidy.at(k).Mn,
 				Hcload.Taidy.at(k).Mxtime, Hcload.Taidy.at(k).Mx)
-			fmt.Fprintf(fo, "%1d %3.1f ", Hcload.Qdys.at(k).Hhr, Hcload.Qdys.at(k).H)
-			fmt.Fprintf(fo, "%1d %3.1f ", Hcload.Qdys.at(k).Chr, Hcload.Qdys.at(k).C)
-			fmt.Fprintf(fo, "%1d %2.0f ", Hcload.Qdys.at(k).Hmxtime, Hcload.Qdys.at(k).Hmx)
-			fmt.Fprintf(fo, "%1d %2.0f ", Hcload.Qdys.at(k).Cmxtime, Hcload.Qdys.at(k).Cmx)
+			cfprintf(fo, "%1d %3.1f ", Hcload.Qdys.at(k).Hhr, Hcload.Qdys.at(k).H)
+			cfprintf(fo, "%1d %3.1f ", Hcload.Qdys.at(k).Chr, Hcload.Qdys.at(k).C)
+			cfprintf(fo, "%1d %2.0f ", Hcload.Qdys.at(k).Hmxtime, Hcload.Qdys.at(k).Hmx)
+			cfprintf(fo, "%1d %2.0f ", Hcload.Qdys.at(k).Cmxtime, Hcload.Qdys.at(k).Cmx)
 
-			fmt.Fprintf(fo, "%1d %5.4f %1d %5.4f %1d %5.4f ",
+			cfprintf(fo, "%1d %5.4f %1d %5.4f %1d %5.4f ",
 				Hcload.xaidy.at(k).Hrs, Hcload.xaidy.at(k).M,
 				Hcload.xaidy.at(k).Mntime, Hcload.xaidy.at(k).Mn,
 				Hcload.xaidy.at(k).Mxtime, Hcload.xaidy.at(k).Mx)
-			fmt.Fprintf(fo, "%1d %3.1f ", Hcload.Qdyl.at(k).Hhr, Hcload.Qdyl.at(k).H)
-			fmt.Fprintf(fo, "%1d %3.1f ", Hcload.Qdyl.at(k).Chr, Hcload.Qdyl.at(k).C)
-			fmt.Fprintf(fo, "%1d %2.0f ", Hcload.Qdyl.at(k).Hmxtime, Hcload.Qdyl.at(k).Hmx)
-			fmt.Fprintf(fo, "%1d %2.0f ", Hcload.Qdyl.at(k).Cmxtime, Hcload.Qdyl.at(k).Cmx)
+			cfprintf(fo, "%1d %3.1f ", Hcload.Qdyl.at(k).Hhr, Hcload.Qdyl.at(k).H)
+			cfprintf(fo, "%1d %3.1f ", Hcload.Qdyl.at(k).Chr, Hcload.Qdyl.at(k).C)
+			cfprintf(fo, "%1d %2.0f ", Hcload.Qdyl.at(k).Hmxtime, Hcload.Qdyl.at(k).Hmx)
+			cfprintf(fo, "%1d %2.0f ", Hcload.Qdyl.at(k).Cmxtime, Hcload.Qdyl.at(k).Cmx)
 
-			fmt.Fprintf(fo, "%1d %3.1f ", Hcload.Qdyt.at(k).Hhr, Hcload.Qdyt.at(k).H)
-			fmt.Fprintf(fo, "%1d %3.1f ", Hcload.Qdyt.at(k).Chr, Hcload.Qdyt.at(k).C)
-			fmt.Fprintf(fo, "%1d %2.0f ", Hcload.Qdyt.at(k).Hmxtime, Hcload.Qdyt.at(k).Hmx)
-			fmt.Fprintf(fo, "%1d %2.0f\n", Hcload.Qdyt.at(k).Cmxtime, Hcload.Qdyt.at(k).Cmx)
+			cfprintf(fo, "%1d %3.1f ", Hcload.Qdyt.at(k).Hhr, Hcload.Qdyt.at(k).H)
+			cfprintf(fo, "%1d %3.1f ", Hcload.Qdyt.at(k).Chr, Hcload.Qdyt.at(k).C)
+			cfprintf(fo, "%1d %2.0f ", Hcload.Qdyt.at(k).Hmxtime, Hcload.Qdyt.at(k).Hmx)
+			cfprintf(fo, "%1d %2.0f\n", Hcload.Qdyt.at(k).Cmxtime, Hcload.Qdyt.at(k).Cmx)
 		}
 	}
 }
@@ -1012,20 +1011,20 @@ func hcldmtprt(Simc *SIMCONTL, fo io.Writer, id, Mo, tt int, _Hcload []*HCLOAD) 
 	switch id {
 	case 0:
 		if len(_Hcload) > 0 {
-			fmt.Fprintf(fo, "%s %d\n", HCLOAD_TYPE, len(_Hcload))
+			cfprintf(fo, "%s %d\n", HCLOAD_TYPE, len(_Hcload))
 		}
 		for _, Hcload := range _Hcload {
-			fmt.Fprintf(fo, " %s 1 1\n", Hcload.Name)
+			cfprintf(fo, " %s 1 1\n", Hcload.Name)
 		}
 
 	case 1:
 		for _, Hcload := range _Hcload {
-			fmt.Fprintf(fo, "%s_E E f \n", Hcload.Name)
+			cfprintf(fo, "%s_E E f \n", Hcload.Name)
 		}
 
 	default:
 		for _, Hcload := range _Hcload {
-			fmt.Fprintf(fo, " %.2f \n", Hcload.mtEdy[Mo-1][tt-1].D*Simc.CffKWh)
+			cfprintf(fo, " %.2f \n", Hcload.mtEdy[Mo-1][tt-1].D*Simc.CffKWh)
 		}
 	}
 }

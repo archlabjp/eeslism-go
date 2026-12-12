@@ -275,13 +275,13 @@ func Pflow(Simc *SIMCONTL, _Mpath []*MPATH, Wd *WDAT) {
 
 				if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
 					for i = 0; i < NG; i++ {
-						fmt.Fprintf(Simc.Ferr, "%s\t", Mpath.Cbcmp[i].Name)
+						cfprintf(Simc.Ferr, "%s\t", Mpath.Cbcmp[i].Name)
 
 						for j = 0; j < NG; j++ {
-							fmt.Fprintf(Simc.Ferr, "\t%.1g", A[i*NG+j])
+							cfprintf(Simc.Ferr, "\t%.1g", A[i*NG+j])
 						}
 
-						fmt.Fprintf(Simc.Ferr, "\t\t%.2g\n", Y[i])
+						cfprintf(Simc.Ferr, "\t\t%.2g\n", Y[i])
 					}
 				}
 
@@ -301,7 +301,7 @@ func Pflow(Simc *SIMCONTL, _Mpath []*MPATH, Wd *WDAT) {
 
 				if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
 					for i = 0; i < NG; i++ {
-						fmt.Fprintf(Simc.Ferr, "\t\t%.2g\n", X[i])
+						cfprintf(Simc.Ferr, "\t\t%.2g\n", X[i])
 					}
 				}
 			}

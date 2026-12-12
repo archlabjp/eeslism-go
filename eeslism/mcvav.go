@@ -334,18 +334,18 @@ func vavprint(fo io.Writer, id int, VAVs []*VAV) {
 	switch id {
 	case 0:
 		if len(VAVs) > 0 {
-			fmt.Fprintf(fo, "%s %d\n", VAV_TYPE, len(VAVs))
+			cfprintf(fo, "%s %d\n", VAV_TYPE, len(VAVs))
 		}
 		for _, vav := range VAVs {
-			fmt.Fprintf(fo, " %s 1 2\n", vav.Name)
+			cfprintf(fo, " %s 1 2\n", vav.Name)
 		}
 	case 1:
 		for _, vav := range VAVs {
-			fmt.Fprintf(fo, "%s_c c c %s_G m f\n", vav.Name, vav.Name)
+			cfprintf(fo, "%s_c c c %s_G m f\n", vav.Name, vav.Name)
 		}
 	default:
 		for _, vav := range VAVs {
-			fmt.Fprintf(fo, "%c %6.4g\n", vav.Cmp.Elouts[0].Control, vav.Cmp.Elouts[0].G)
+			cfprintf(fo, "%c %6.4g\n", vav.Cmp.Elouts[0].Control, vav.Cmp.Elouts[0].G)
 		}
 	}
 }

@@ -110,7 +110,7 @@ func Errprint(ferr *os.File, err int, key string, s string) {
 func Eprint(ferr *os.File, key string, s string) {
 	fmt.Printf(ERRFMTA, key, s)
 	if ferr != nil {
-		fmt.Fprintf(ferr, ERRFMTA, key, s)
+		cfprintf(ferr, ERRFMTA, key, s)
 	}
 }
 

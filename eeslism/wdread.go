@@ -195,10 +195,10 @@ func Weatherdt(Simc *SIMCONTL, Daytm *DAYTM, Loc *LOCAT, Wd *WDAT, Exs []*EXSF, 
 
 	if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
 		fmt.Fprintln(Simc.Ferr, "\n\n<Weatherdt>  ***** Wdata *****\n\n=================")
-		fmt.Fprintf(Simc.Ferr, "\tT=%.1f\n\tx=%.4f\n\tRH=%.0f\n", Wd.T, Wd.X, Wd.RH)
-		fmt.Fprintf(Simc.Ferr, "\tIdn=%.0f\n\tIsky=%.0f\n\tIhor=%.0f\n", Wd.Idn, Wd.Isky, Wd.Ihor)
-		fmt.Fprintf(Simc.Ferr, "\tRN=%.0f\n\tCC=%.0f\n\tWdre=%.0f\n\tWv=%.1f\n", Wd.RN, Wd.CC, Wd.Wdre, Wd.Wv)
-		fmt.Fprintf(Simc.Ferr, "\th=%.0f\n==================\n", Wd.H)
+		cfprintf(Simc.Ferr, "\tT=%.1f\n\tx=%.4f\n\tRH=%.0f\n", Wd.T, Wd.X, Wd.RH)
+		cfprintf(Simc.Ferr, "\tIdn=%.0f\n\tIsky=%.0f\n\tIhor=%.0f\n", Wd.Idn, Wd.Isky, Wd.Ihor)
+		cfprintf(Simc.Ferr, "\tRN=%.0f\n\tCC=%.0f\n\tWdre=%.0f\n\tWv=%.1f\n", Wd.RN, Wd.CC, Wd.Wdre, Wd.Wv)
+		cfprintf(Simc.Ferr, "\th=%.0f\n==================\n", Wd.H)
 	}
 
 	Simc.Runtime.WeatherdtState.ptt = tt
@@ -342,8 +342,8 @@ func hspwdread(Simc *SIMCONTL, fp io.ReadSeeker, nday int, Loc *LOCAT, dt *[7][2
 		Loc.Name = s
 
 		if Simc.Ferr != nil {
-			fmt.Fprintf(Simc.Ferr, "\n------> <hspwdread> \n")
-			fmt.Fprintf(Simc.Ferr, "\nName=%s\tLat=%.4g\tLon=%.4g\tLs=%.4g\ta=%.4g\tb=%.4g\tc=%.4g\n",
+			cfprintf(Simc.Ferr, "\n------> <hspwdread> \n")
+			cfprintf(Simc.Ferr, "\nName=%s\tLat=%.4g\tLon=%.4g\tLs=%.4g\ta=%.4g\tb=%.4g\tc=%.4g\n",
 				Loc.Name, Loc.Lat, Loc.Lon, Loc.Ls, a, b, c)
 		}
 

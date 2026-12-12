@@ -577,27 +577,27 @@ func Evacprint(fo io.Writer, id int, Evac []*EVAC) {
 	switch id {
 	case 0:
 		if len(Evac) > 0 {
-			fmt.Fprintf(fo, "%s %d\n", EVAC_TYPE, len(Evac))
+			cfprintf(fo, "%s %d\n", EVAC_TYPE, len(Evac))
 		}
 		for _, evac := range Evac {
-			fmt.Fprintf(fo, " %s 1 %d\n", evac.Name, 18+8*evac.Cat.N)
+			cfprintf(fo, " %s 1 %d\n", evac.Name, 18+8*evac.Cat.N)
 		}
 
 	case 1:
 		for _, evac := range Evac {
 			// Wet側出力
-			fmt.Fprintf(fo, "%s_cw c c %s_Gw m f %s_Twi t f %s_Two t f %s_xwi x f %s_xwo x f\n",
+			cfprintf(fo, "%s_cw c c %s_Gw m f %s_Twi t f %s_Two t f %s_xwi x f %s_xwo x f\n",
 				evac.Name, evac.Name, evac.Name, evac.Name, evac.Name, evac.Name)
-			fmt.Fprintf(fo, "%s_Qws q f %s_Qwl q f %s_Qwt q f\n",
+			cfprintf(fo, "%s_Qws q f %s_Qwl q f %s_Qwt q f\n",
 				evac.Name, evac.Name, evac.Name)
 			// Dry側出力
-			fmt.Fprintf(fo, "%s_cd c c %s_Gd m f %s_Tdi t f %s_Tdo t f %s_xdi x f %s_xdo x f\n",
+			cfprintf(fo, "%s_cd c c %s_Gd m f %s_Tdi t f %s_Tdo t f %s_xdi x f %s_xdo x f\n",
 				evac.Name, evac.Name, evac.Name, evac.Name, evac.Name, evac.Name)
-			fmt.Fprintf(fo, "%s_Qds q f %s_Qdl q f %s_Qdt q f\n",
+			cfprintf(fo, "%s_Qds q f %s_Qdl q f %s_Qdt q f\n",
 				evac.Name, evac.Name, evac.Name)
 			// 内部変数
 			for ii := 0; ii < evac.Cat.N; ii++ {
-				fmt.Fprintf(fo, "%s_Tw[%d] t f %s_xw[%d] x f %s_RHw[%d] r f %s_Ts[%d] t f %s_Td[%d] t f %s_xd[%d] x f %s_RHd[%d] r f %s_M[%d] m f\n",
+				cfprintf(fo, "%s_Tw[%d] t f %s_xw[%d] x f %s_RHw[%d] r f %s_Ts[%d] t f %s_Td[%d] t f %s_xd[%d] x f %s_RHd[%d] r f %s_M[%d] m f\n",
 					evac.Name, ii, evac.Name, ii, evac.Name, ii, evac.Name, ii, evac.Name, ii, evac.Name, ii, evac.Name, ii, evac.Name, ii)
 			}
 		}
@@ -606,11 +606,11 @@ func Evacprint(fo io.Writer, id int, Evac []*EVAC) {
 		for _, evac := range Evac {
 			// Wet側出力
 			elo := evac.Cmp.Elouts[2]
-			fmt.Fprintf(fo, "%c %g %.1f %.1f %.3f %.3f %.1f %.1f %.1f\n",
+			cfprintf(fo, "%c %g %.1f %.1f %.3f %.3f %.1f %.1f %.1f\n",
 				elo.Control, elo.G, evac.Tweti, evac.Tweto, evac.Xweti, evac.Xweto, evac.Qswet, evac.Qlwet, evac.Qtwet)
 			// Dry側出力
 			elo = evac.Cmp.Elouts[0]
-			fmt.Fprintf(fo, "%c %g %.1f %.1f %.3f %.3f %.1f %.1f %.1f\n",
+			cfprintf(fo, "%c %g %.1f %.1f %.3f %.3f %.1f %.1f %.1f\n",
 				elo.Control, elo.G, evac.Tdryi, evac.Tdryo, evac.Xdryi, evac.Xdryo, evac.Qsdry, evac.Qldry, evac.Qtdry)
 			// 内部変数
 			Tdry := evac.Tdry
@@ -622,7 +622,7 @@ func Evacprint(fo io.Writer, id int, Evac []*EVAC) {
 			RHwet := evac.RHwet
 			M := evac.M
 			for ii := 0; ii < evac.Cat.N; ii++ {
-				fmt.Fprintf(fo, "%.1f %.3f %.0f %.1f %.1f %.3f %.0f %.3e\n",
+				cfprintf(fo, "%.1f %.3f %.0f %.1f %.1f %.3f %.0f %.3e\n",
 					Twet[ii], xwet[ii], RHwet[ii], Ts[ii], Tdry[ii], xdry[ii], RHdry[ii], M[ii])
 			}
 		}

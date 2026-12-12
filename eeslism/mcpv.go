@@ -251,21 +251,21 @@ func PVprint(fo io.Writer, id int, PV []*PV) {
 	switch id {
 	case 0:
 		if len(PV) > 0 {
-			fmt.Fprintf(fo, "%s %d\n", PV_TYPE, len(PV))
+			cfprintf(fo, "%s %d\n", PV_TYPE, len(PV))
 		}
 		for i := range PV {
-			fmt.Fprintf(fo, " %s 1 4\n", PV[i].Name)
+			cfprintf(fo, " %s 1 4\n", PV[i].Name)
 		}
 
 	case 1:
 		for i := range PV {
-			fmt.Fprintf(fo, " %s_TPV t f %s_I e f %s_P e f %s_Eff r f \n",
+			cfprintf(fo, " %s_TPV t f %s_I e f %s_P e f %s_Eff r f \n",
 				PV[i].Name, PV[i].Name, PV[i].Name, PV[i].Name)
 		}
 
 	default:
 		for i := range PV {
-			fmt.Fprintf(fo, " %4.1f %4.0f %3.0f %.3f\n",
+			cfprintf(fo, " %4.1f %4.0f %3.0f %.3f\n",
 				PV[i].TPV, PV[i].Iarea, PV[i].Power, PV[i].Eff)
 		}
 	}
@@ -337,24 +337,24 @@ func PVdmprt(fo io.Writer, id int, PV []*PV, k dmKind) {
 	switch id {
 	case 0:
 		if len(PV) > 0 {
-			fmt.Fprintf(fo, "%s %d\n", PV_TYPE, len(PV))
+			cfprintf(fo, "%s %d\n", PV_TYPE, len(PV))
 		}
 		for i := range PV {
-			fmt.Fprintf(fo, " %s 1 8\n", PV[i].Name)
+			cfprintf(fo, " %s 1 8\n", PV[i].Name)
 		}
 	case 1:
 		for i := range PV {
-			fmt.Fprintf(fo, "%s_Hh H d %s_E E f\n", PV[i].Name, PV[i].Name)
-			fmt.Fprintf(fo, "%s_th h d %s_Em e f\n", PV[i].Name, PV[i].Name)
-			fmt.Fprintf(fo, "%s_He H d %s_S E f %s_te h d %s_Sm e f\n\n", PV[i].Name, PV[i].Name, PV[i].Name, PV[i].Name)
+			cfprintf(fo, "%s_Hh H d %s_E E f \n", PV[i].Name, PV[i].Name)
+			cfprintf(fo, "%s_th h d %s_Em e f \n", PV[i].Name, PV[i].Name)
+			cfprintf(fo, "%s_He H d %s_S E f %s_te h d %s_Sm e f\n\n", PV[i].Name, PV[i].Name, PV[i].Name, PV[i].Name)
 		}
 	default:
 		for i := range PV {
-			fmt.Fprintf(fo, "%1d %3.1f ", PV[i].Edy.at(k).Hhr, PV[i].Edy.at(k).H)
-			fmt.Fprintf(fo, "%1d %2.0f\n", PV[i].Edy.at(k).Hmxtime, PV[i].Edy.at(k).Hmx)
+			cfprintf(fo, "%1d %3.1f ", PV[i].Edy.at(k).Hhr, PV[i].Edy.at(k).H)
+			cfprintf(fo, "%1d %2.0f\n", PV[i].Edy.at(k).Hmxtime, PV[i].Edy.at(k).Hmx)
 
-			fmt.Fprintf(fo, "%1d %3.1f ", PV[i].Soldy.at(k).Hrs, PV[i].Soldy.at(k).D)
-			fmt.Fprintf(fo, "%1d %2.0f\n", PV[i].Soldy.at(k).Mxtime, PV[i].Soldy.at(k).Mx)
+			cfprintf(fo, "%1d %3.1f ", PV[i].Soldy.at(k).Hrs, PV[i].Soldy.at(k).D)
+			cfprintf(fo, "%1d %2.0f\n", PV[i].Soldy.at(k).Mxtime, PV[i].Soldy.at(k).Mx)
 		}
 	}
 }
@@ -363,18 +363,18 @@ func PVmtprt(Simc *SIMCONTL, fo io.Writer, id int, PV []*PV, Mo int, tt int) {
 	switch id {
 	case 0:
 		if len(PV) > 0 {
-			fmt.Fprintf(fo, "%s %d\n", PV_TYPE, len(PV))
+			cfprintf(fo, "%s %d\n", PV_TYPE, len(PV))
 		}
 		for i := range PV {
-			fmt.Fprintf(fo, " %s 1 1\n", PV[i].Name)
+			cfprintf(fo, " %s 1 1\n", PV[i].Name)
 		}
 	case 1:
 		for i := range PV {
-			fmt.Fprintf(fo, "%s_E E f\n", PV[i].Name)
+			cfprintf(fo, "%s_E E f \n", PV[i].Name)
 		}
 	default:
 		for i := range PV {
-			fmt.Fprintf(fo, " %.2f\n", PV[i].mtEdy[Mo-1][tt-1].D*Simc.CffKWh)
+			cfprintf(fo, " %.2f \n", PV[i].mtEdy[Mo-1][tt-1].D*Simc.CffKWh)
 		}
 	}
 }

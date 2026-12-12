@@ -41,27 +41,27 @@ func Rmsfprint(Simc *SIMCONTL, fo io.Writer, title string, Mon, Day int, time fl
 			}
 		}
 
-		fmt.Fprintf(fo, "%s;\n %d\n", title, n)
+		cfprintf(fo, "%s;\n %d\n", title, n)
 		fmt.Fprint(fo, "Mo\tNd\ttime\t")
 
 		for i := range Room {
 			Rm := Room[i]
 			if Rm.sfpri {
-				fmt.Fprintf(fo, "%s\t", Rm.Name)
+				cfprintf(fo, "%s\t", Rm.Name)
 
 				for n := 0; n < Rm.N; n++ {
 					S := Sd[Rm.Brs+n]
 					if S.Name == "" {
-						fmt.Fprintf(fo, "%d-%c_Ts\t", n, S.ble)
+						cfprintf(fo, "%d-%c_Ts\t", n, S.ble)
 					} else {
-						fmt.Fprintf(fo, "%s_Ts\t", S.Name)
+						cfprintf(fo, "%s_Ts\t", S.Name)
 					}
 				}
 			}
 		}
 		fmt.Fprint(fo, "\n")
 	}
-	fmt.Fprintf(fo, "%d\t%d\t%.2f\t", Mon, Day, time)
+	cfprintf(fo, "%d\t%d\t%.2f\t", Mon, Day, time)
 
 	for i := range Room {
 		Rm := Room[i]
@@ -70,7 +70,7 @@ func Rmsfprint(Simc *SIMCONTL, fo io.Writer, title string, Mon, Day int, time fl
 
 			for n := 0; n < Rm.N; n++ {
 				S := Sd[Rm.Brs+n]
-				fmt.Fprintf(fo, "%.1f\t", S.Ts)
+				cfprintf(fo, "%.1f\t", S.Ts)
 			}
 		}
 	}
@@ -96,22 +96,22 @@ func Rmsfqprint(Simc *SIMCONTL, fo io.Writer, title string, Mon, Day int, time f
 			}
 		}
 
-		fmt.Fprintf(fo, "%s;\n %d\n", title, n)
+		cfprintf(fo, "%s;\n %d\n", title, n)
 		fmt.Fprint(fo, "Mo\tNd\ttime\t")
 
 		for i := range Room {
 			Rm := Room[i]
 			if Rm.sfpri {
-				fmt.Fprintf(fo, "%s\t", Rm.Name)
+				cfprintf(fo, "%s\t", Rm.Name)
 
 				for n := 0; n < Rm.N; n++ {
 					S := Sd[Rm.Brs+n]
 					if S.Name == "" {
-						fmt.Fprintf(fo, "%d-%c_Qc\t%d-%c_Qr\t%d-%c_RS\t%d-%c_Qi\t%d-%c_RSsol\t%d-%c_RSli\t%d-%c_tsol\t%d-%c_asol\t%d-%c_rn\t",
+						cfprintf(fo, "%d-%c_Qc\t%d-%c_Qr\t%d-%c_RS\t%d-%c_Qi\t%d-%c_RSsol\t%d-%c_RSli\t%d-%c_tsol\t%d-%c_asol\t%d-%c_rn\t",
 							n, S.ble, n, S.ble, n, S.ble,
 							n, S.ble, n, S.ble, n, S.ble, n, S.ble, n, S.ble, n, S.ble)
 					} else {
-						fmt.Fprintf(fo, "%s_Qc\t%s_Qr\t%s_RS\t%s_Qi\t%s_RSsol\t%s_RSli\t%s_tsol\t%s_asol\t%s_rn\t",
+						cfprintf(fo, "%s_Qc\t%s_Qr\t%s_RS\t%s_Qi\t%s_RSsol\t%s_RSli\t%s_tsol\t%s_asol\t%s_rn\t",
 							S.Name, S.Name, S.Name, S.Name, S.Name, S.Name, S.Name, S.Name, S.Name)
 					}
 				}
@@ -119,7 +119,7 @@ func Rmsfqprint(Simc *SIMCONTL, fo io.Writer, title string, Mon, Day int, time f
 		}
 		fmt.Fprint(fo, "\n")
 	}
-	fmt.Fprintf(fo, "%d\t%d\t%.2f\t", Mon, Day, time)
+	cfprintf(fo, "%d\t%d\t%.2f\t", Mon, Day, time)
 
 	for i := range Room {
 		Rm := Room[i]
@@ -129,7 +129,7 @@ func Rmsfqprint(Simc *SIMCONTL, fo io.Writer, title string, Mon, Day int, time f
 			// 2003/9/10　表面熱取得を負とするために短波長成分RSの符号を変更した。
 			for n := 0; n < Rm.N; n++ {
 				S := Sd[Rm.Brs+n]
-				fmt.Fprintf(fo, "%.4e\t%.4e\t%.4e\t%.4e\t%.4e\t%.4e\t%.4e\t%.4e\t%.4e\t", S.Qc, S.Qr,
+				cfprintf(fo, "%.4e\t%.4e\t%.4e\t%.4e\t%.4e\t%.4e\t%.4e\t%.4e\t%.4e\t", S.Qc, S.Qr,
 					-S.RS*S.A, S.Qi, -S.RSsol*S.A, -S.RSli*S.A, S.Qgt, S.Qga, S.Qrn)
 			}
 		}
@@ -156,21 +156,21 @@ func Rmsfaprint(Simc *SIMCONTL, fo io.Writer, title string, Mon, Day int, time f
 			}
 		}
 
-		fmt.Fprintf(fo, "%s;\n %d\n", title, n)
+		cfprintf(fo, "%s;\n %d\n", title, n)
 		fmt.Fprint(fo, "Mo\tNd\ttime\t")
 
 		for i := range Room {
 			Rm := Room[i]
 			if Rm.sfpri {
-				fmt.Fprintf(fo, "%s\t", Rm.Name)
+				cfprintf(fo, "%s\t", Rm.Name)
 
 				for nn := 0; nn < Rm.N; nn++ {
 					S := Sd[Rm.Brs+nn]
 					if S.Name == "" {
-						fmt.Fprintf(fo, "%d-%c_K\t%d-%c_alc\t%d-%c_alr\t",
+						cfprintf(fo, "%d-%c_K\t%d-%c_alc\t%d-%c_alr\t",
 							nn, S.ble, nn, S.ble, nn, S.ble)
 					} else {
-						fmt.Fprintf(fo, "%s_K\t%s_alc\t%s_alr\t",
+						cfprintf(fo, "%s_K\t%s_alc\t%s_alr\t",
 							S.Name, S.Name, S.Name)
 					}
 				}
@@ -178,7 +178,7 @@ func Rmsfaprint(Simc *SIMCONTL, fo io.Writer, title string, Mon, Day int, time f
 		}
 		fmt.Fprint(fo, "\n")
 	}
-	fmt.Fprintf(fo, "%d\t%d\t%.2f\t", Mon, Day, time)
+	cfprintf(fo, "%d\t%d\t%.2f\t", Mon, Day, time)
 
 	for i := range Room {
 		Rm := Room[i]
@@ -187,7 +187,7 @@ func Rmsfaprint(Simc *SIMCONTL, fo io.Writer, title string, Mon, Day int, time f
 
 			for nn := 0; nn < Rm.N; nn++ {
 				S := Sd[Rm.Brs+nn]
-				fmt.Fprintf(fo, "%.3g\t%.3g\t%.3g\t", S.K, S.alic, S.alir)
+				cfprintf(fo, "%.3g\t%.3g\t%.3g\t", S.K, S.alic, S.alir)
 			}
 		}
 	}
@@ -211,21 +211,21 @@ func Dysfprint(Simc *SIMCONTL, fo io.Writer, title string, Mon, Day int, Room []
 			}
 		}
 
-		fmt.Fprintf(fo, "%s;\n %d\n", title, n)
+		cfprintf(fo, "%s;\n %d\n", title, n)
 		fmt.Fprint(fo, "Mo\tNd\t")
 
 		for i := range Room {
 			Rm := Room[i]
 			if Rm.sfpri {
-				fmt.Fprintf(fo, "%s\t", Rm.Name)
+				cfprintf(fo, "%s\t", Rm.Name)
 
 				for n := 0; n < Rm.N; n++ {
 					Sd := Rm.rsrf[n]
 					if Sd.Name == "" {
-						fmt.Fprintf(fo, "%d-%c_Ts\t%d-%c_Tsmax\t%d-%c_Tsmin\t%d-%c_Qih\t%d-%c_Qic\t",
+						cfprintf(fo, "%d-%c_Ts\t%d-%c_Tsmax\t%d-%c_Tsmin\t%d-%c_Qih\t%d-%c_Qic\t",
 							n, Sd.ble, n, Sd.ble, n, Sd.ble, n, Sd.ble, n, Sd.ble)
 					} else {
-						fmt.Fprintf(fo, "%s_Ts\t%s_Tsmax\t%s_Tsmin\t%s_Qih\t%s_Qic\t",
+						cfprintf(fo, "%s_Ts\t%s_Tsmax\t%s_Tsmin\t%s_Qih\t%s_Qic\t",
 							Sd.Name, Sd.Name, Sd.Name, Sd.Name, Sd.Name)
 					}
 				}
@@ -234,7 +234,7 @@ func Dysfprint(Simc *SIMCONTL, fo io.Writer, title string, Mon, Day int, Room []
 		fmt.Fprint(fo, "\n")
 	}
 
-	fmt.Fprintf(fo, "%d\t%d\t", Mon, Day)
+	cfprintf(fo, "%d\t%d\t", Mon, Day)
 
 	for i := range Room {
 		Rm := Room[i]
@@ -243,7 +243,7 @@ func Dysfprint(Simc *SIMCONTL, fo io.Writer, title string, Mon, Day int, Room []
 
 			for n := 0; n < Rm.N; n++ {
 				Sd := Rm.rsrf[n]
-				fmt.Fprintf(fo, "%.2f\t%.2f\t%.2f\t%.3g\t%.3g\t",
+				cfprintf(fo, "%.2f\t%.2f\t%.2f\t%.3g\t%.3g\t",
 					Sd.Tsdy.Day.M, Sd.Tsdy.Day.Mx, Sd.Tsdy.Day.Mn, Sd.SQi.Day.H, Sd.SQi.Day.C)
 			}
 		}
@@ -272,22 +272,22 @@ func Shdprint(Simc *SIMCONTL, fo io.Writer, title string, Mon, Day int, time flo
 			}
 		}
 
-		fmt.Fprintf(fo, "%s;\n %d\n", title, m)
+		cfprintf(fo, "%s;\n %d\n", title, m)
 
 		for i := range Sd {
 			Sdd := Sd[i]
 			if Sdd.shdpri && Sdd.sb >= 0 {
-				fmt.Fprintf(fo, "%s\t%d:%s\n", Sdd.room.Name, i-Sdd.room.Brs, Sdd.Name)
+				cfprintf(fo, "%s\t%d:%s\n", Sdd.room.Name, i-Sdd.room.Brs, Sdd.Name)
 			}
 		}
 	}
 
-	fmt.Fprintf(fo, "%d\t%d\t%.2f\t", Mon, Day, time)
+	cfprintf(fo, "%d\t%d\t%.2f\t", Mon, Day, time)
 
 	for i := range Sd {
 		Sdd := Sd[i]
 		if Sdd.shdpri && Sdd.sb >= 0 {
-			fmt.Fprintf(fo, "%.2f\t", Sdd.Fsdworg)
+			cfprintf(fo, "%.2f\t", Sdd.Fsdworg)
 		}
 	}
 
@@ -313,17 +313,17 @@ func Wallprint(Simc *SIMCONTL, fo io.Writer, title string, Mon, Day int, time fl
 			}
 		}
 
-		fmt.Fprintf(fo, "%s;\n %d\n", title, m)
+		cfprintf(fo, "%s;\n %d\n", title, m)
 
 		for i := range Sd {
 			Sdd := Sd[i]
 			if Sdd.wlpri && Sdd.wd >= 0 {
-				fmt.Fprintf(fo, "%s\t%d-%c:%s\t%d\n", Sdd.room.Name, i-Sdd.room.Brs, Sdd.ble, Sdd.Name, Sdd.mw.M)
+				cfprintf(fo, "%s\t%d-%c:%s\t%d\n", Sdd.room.Name, i-Sdd.room.Brs, Sdd.ble, Sdd.Name, Sdd.mw.M)
 			}
 		}
 	}
 
-	fmt.Fprintf(fo, "%d\t%d\t%.2f\t", Mon, Day, time)
+	cfprintf(fo, "%d\t%d\t%.2f\t", Mon, Day, time)
 
 	for i := range Sd {
 		Sdd := Sd[i]
@@ -333,11 +333,11 @@ func Wallprint(Simc *SIMCONTL, fo io.Writer, title string, Mon, Day int, time fl
 			// 室内が壁体０側の場合
 			if Sdd.mwside == RMSRFMwSideType_i {
 				for m := 0; m < Mw.M; m++ {
-					fmt.Fprintf(fo, "\t%.2f", Mw.Tw[m])
+					cfprintf(fo, "\t%.2f", Mw.Tw[m])
 				}
 			} else { // 室内が壁体M側の場合
 				for m := Mw.M - 1; m >= 0; m-- {
-					fmt.Fprintf(fo, "\t%.2f", Mw.Tw[m])
+					cfprintf(fo, "\t%.2f", Mw.Tw[m])
 				}
 			}
 
@@ -371,7 +371,7 @@ func PCMprint(Simc *SIMCONTL, fo io.Writer, title string, Mon, Day int, time flo
 			Sdd = Sd[i]
 		}
 
-		fmt.Fprintf(fo, "%s;\n %d\n", title, m)
+		cfprintf(fo, "%s;\n %d\n", title, m)
 
 		for i := range Sd {
 			Sdd := Sd[i]
@@ -380,7 +380,7 @@ func PCMprint(Simc *SIMCONTL, fo io.Writer, title string, Mon, Day int, time flo
 					for m := 0; m < Sdd.mw.M; m++ {
 						pcmstate = Sdd.pcmstate[m]
 						if pcmstate != nil && pcmstate.Name != nil {
-							fmt.Fprintf(fo, "%s\t%d-%c:%s\t%s\tTpcm\tcp\tLamda\n", Sdd.room.Name, i-Sdd.room.Brs, Sdd.ble, Sdd.Name, *pcmstate.Name)
+							cfprintf(fo, "%s\t%d-%c:%s\t%s\tTpcm\tcp\tLamda\n", Sdd.room.Name, i-Sdd.room.Brs, Sdd.ble, Sdd.Name, *pcmstate.Name)
 						}
 					}
 				}
@@ -388,7 +388,7 @@ func PCMprint(Simc *SIMCONTL, fo io.Writer, title string, Mon, Day int, time flo
 		}
 	}
 
-	fmt.Fprintf(fo, "%d\t%d\t%.2f\t", Mon, Day, time)
+	cfprintf(fo, "%d\t%d\t%.2f\t", Mon, Day, time)
 
 	for _, Sdd := range Sd {
 		if Sdd.pcmpri && Sdd.wd >= 0 {
@@ -398,7 +398,7 @@ func PCMprint(Simc *SIMCONTL, fo io.Writer, title string, Mon, Day int, time flo
 				for j := 0; j < Mw.M; j++ {
 					pcmstate = Sdd.pcmstate[j]
 					if pcmstate != nil && pcmstate.Name != nil {
-						fmt.Fprintf(fo, "\t%.3f\t%.3f\t%.3f\t%.0f\t%.0f\t%.4g\t%.4g",
+						cfprintf(fo, "\t%.3f\t%.3f\t%.3f\t%.0f\t%.0f\t%.4g\t%.4g",
 							pcmstate.TempPCMNodeL, pcmstate.TempPCMNodeR,
 							pcmstate.TempPCMave, pcmstate.CapmL, pcmstate.CapmR,
 							pcmstate.LamdaL, pcmstate.LamdaR)
@@ -406,11 +406,11 @@ func PCMprint(Simc *SIMCONTL, fo io.Writer, title string, Mon, Day int, time flo
 				}
 			}
 
-			fmt.Fprintf(fo, "\t")
+			cfprintf(fo, "\t")
 		}
 	}
 
-	fmt.Fprintf(fo, "\n")
+	cfprintf(fo, "\n")
 }
 
 /* ---------------------------------------------------------------- */
@@ -434,7 +434,7 @@ func Qrmprint(Simc *SIMCONTL, fo io.Writer, title string, Mon, Day int, time flo
 			}
 		}
 
-		fmt.Fprintf(fo, "%s;\n %d\n", title, n)
+		cfprintf(fo, "%s;\n %d\n", title, n)
 		fmt.Fprint(fo, "Mo\tNd\ttt\t")
 
 		key := []string{"tsol", "asol", "arn", "hums", "light", "apls",
@@ -443,7 +443,7 @@ func Qrmprint(Simc *SIMCONTL, fo io.Writer, title string, Mon, Day int, time flo
 		for _, Rm := range Room {
 			if Rm.eqpri {
 				for j := range key {
-					fmt.Fprintf(fo, "%s_%s\t", Rm.Name, key[j])
+					cfprintf(fo, "%s_%s\t", Rm.Name, key[j])
 				}
 			}
 		}
@@ -451,15 +451,15 @@ func Qrmprint(Simc *SIMCONTL, fo io.Writer, title string, Mon, Day int, time flo
 		fmt.Fprint(fo, "\n")
 	}
 
-	fmt.Fprintf(fo, "%d\t%d\t%.2f\t", Mon, Day, time)
+	cfprintf(fo, "%d\t%d\t%.2f\t", Mon, Day, time)
 
 	for i, Rm := range Room {
 		if Rm.eqpri {
 			Q := Qrm[i]
-			fmt.Fprintf(fo, "%.5g\t%.5g\t%.5g\t%.5g\t%.5g\t%.5g\t%.5g\t%.5g\t%.5g\t%.5g\t%.5g\t%.5g\t",
+			cfprintf(fo, "%.5g\t%.5g\t%.5g\t%.5g\t%.5g\t%.5g\t%.5g\t%.5g\t%.5g\t%.5g\t%.5g\t%.5g\t",
 				Q.Tsol, Q.Asol, Q.Arn, Q.Hums, Q.Light, Q.Apls, Q.Huml, Q.Apll, Q.Qeqp, Rm.QM, Q.Qinfs, Q.Qinfl)
-			fmt.Fprintf(fo, "%.5g\t%.5g\t", Q.Qsto, Q.Qstol)
-			fmt.Fprintf(fo, "%.5g\t%.5g\t", Q.AE, Q.AG)
+			cfprintf(fo, "%.5g\t%.5g\t", Q.Qsto, Q.Qstol)
+			cfprintf(fo, "%.5g\t%.5g\t", Q.AE, Q.AG)
 		}
 	}
 
@@ -487,8 +487,8 @@ func Dyqrmprint(Simc *SIMCONTL, fo io.Writer, title string, Mon int, Day int, Ro
 			}
 		}
 
-		fmt.Fprintf(fo, "%s;\n %d\n", title, n)
-		fmt.Fprintf(fo, "Mo\tNd\t")
+		cfprintf(fo, "%s;\n %d\n", title, n)
+		cfprintf(fo, "Mo\tNd\t")
 
 		key := [16]string{"Tr", "tsol", "asol", "arn", "hums", "light", "apls",
 			"huml", "apll", "Qeqp", "Qis", "Qil", "Qsto", "Qstol", "AE", "AG"}
@@ -497,27 +497,27 @@ func Dyqrmprint(Simc *SIMCONTL, fo io.Writer, title string, Mon int, Day int, Ro
 			Rm := Room[i]
 			if Rm.eqpri {
 				for j := 0; j < 16; j++ {
-					fmt.Fprintf(fo, "%s_%s\t", Rm.Name, key[j])
+					cfprintf(fo, "%s_%s\t", Rm.Name, key[j])
 				}
 			}
 		}
 
-		fmt.Fprintf(fo, "\n")
+		cfprintf(fo, "\n")
 	}
 
-	fmt.Fprintf(fo, "%d\t%d\t", Mon, Day)
+	cfprintf(fo, "%d\t%d\t", Mon, Day)
 
 	for i := range Room {
 		if Room[i].eqpri {
 			Q := Qrmd[i]
-			fmt.Fprintf(fo,
+			cfprintf(fo,
 				"%.1f\t%.4g\t%.4g\t%.4g\t%.4g\t%.4g\t%.4g\t%.4g\t%.4g\t%.4g\t%.4g\t%.4g\t%.4g\t%.4g\t%.4g\t%.4g\t",
 				Trdav[i], Q.Tsol, Q.Asol, Q.Arn, Q.Hums, Q.Light, Q.Apls, Q.Huml, Q.Apll,
 				Q.Qeqp, Q.Qinfs, Q.Qinfl, Q.Qsto, Q.Qstol, Q.AE, Q.AG)
 		}
 	}
 
-	fmt.Fprintf(fo, "\n")
+	cfprintf(fo, "\n")
 }
 
 /* ---------------------------------------------------------------- */

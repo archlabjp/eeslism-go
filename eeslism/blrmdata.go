@@ -424,6 +424,7 @@ func parseRoom(tokens *EeTokens, debug bool, ferr *os.File) *RoomInput {
 						} else {
 							err := fmt.Sprintf("Room=%s ble=%c s=%s\n", rd.Name, ble, s)
 							Eprint(ferr, "<Roomdata>", err)
+							Preexit()
 							os.Exit(1)
 						}
 					}
@@ -593,6 +594,7 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 			if Rm.PCM == nil {
 				Er = fmt.Sprintf("Roomname=%s %sが見つかりません", Rm.Name, Rm.PCMfurnname)
 				Eprint(Simc.Ferr, Er, "<Roomdata>")
+				Preexit()
 				os.Exit(1)
 			}
 		}
@@ -675,6 +677,7 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 					// 分割前と同じく、トークン `if` をそのままメッセージに出す
 					err := fmt.Sprintf("Room=%s <window> %s", Rm.Name, "if")
 					Eprint(Simc.Ferr, "<Roomdata>", err)
+					Preexit()
 					os.Exit(1)
 				}
 			}
@@ -709,6 +712,7 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 				if len(Rmvls.Window) == 0 {
 					err := fmt.Sprintf("Room=%s <window> %s", Rm.Name, wr.Name)
 					Eprint(Simc.Ferr, "<Roomdata>", err)
+					Preexit()
 					os.Exit(1)
 				}
 			}
@@ -751,6 +755,7 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 				if !found {
 					err := fmt.Sprintf("Room=%s <wall> ble=%c %s Undefined in <WALL>", Rm.Name, Sd.ble, sd.WallName)
 					Eprint(Simc.Ferr, "<Roomdata>", err)
+					Preexit()
 					os.Exit(1)
 				}
 			}
@@ -768,6 +773,7 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 				if len(Exs) == 0 {
 					err := fmt.Sprintf("Room=%s <exsrf> e=%s\n", Rm.Name, sd.ExsName)
 					Eprint(Simc.Ferr, "<Roomdata>", err)
+					Preexit()
 					os.Exit(1)
 				}
 			}
@@ -785,6 +791,7 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 				if len(Rmvls.Snbk) == 0 {
 					err := fmt.Sprintf("Room=%s <Snbrk> sb=%s\n", Rm.Name, sd.SunbrkName)
 					Eprint(Simc.Ferr, "<Roomdata>", err)
+					Preexit()
 					os.Exit(1)
 				}
 			}
@@ -871,6 +878,7 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 					if Sd.exs == -1 {
 						err := fmt.Sprintf("Room=%s  (%s)\n --- %s", Rm.Name, dexsname, roomSurfaceLabel(sd, nr))
 						Eprint(Simc.Ferr, "<Roomdata>", err)
+						Preexit()
 						os.Exit(1)
 					}
 				}
@@ -1112,6 +1120,7 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 		if rsd.nxn < 0 && rsd.mwtype == RMSRFMwType_C {
 			err := fmt.Sprintf("%s    room=%s  xxx  (%s):  -%c\n", Er, Rmvls.Room[rsd.rm].Name, Rmvls.Room[rsd.nxrm].Name, rsd.ble)
 			Eprint(Simc.Ferr, "<Roomdata>", err)
+			Preexit()
 			os.Exit(1)
 		}
 	}
@@ -1120,6 +1129,7 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 	for _, rsd := range Rmvls.Sd {
 		if rsd.A <= 0.0 {
 			fmt.Printf("Room=%s  ble=%c  A=%f\n", rsd.room.Name, rsd.ble, rsd.A)
+			Preexit()
 			os.Exit(1)
 		}
 	}
@@ -1446,6 +1456,7 @@ func Balloc(Sd []*RMSRF, Wall []*WALL, Mwall *[]*MWALL) {
 					fmt.Printf("<%s> name=%s PVcap=%g ですが、WALLで太陽電池付が指定されていません\n",
 						ssd.room.Name, ssd.Name, ssd.PVwall.PVcap)
 					ssd.PVwall.PVcap = FNAN
+					Preexit()
 					os.Exit(1)
 				}
 			}

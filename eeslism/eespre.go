@@ -18,8 +18,10 @@ func Eesprera(file string) string {
 	// 設定ファイルを開く
 	fi, err := os.Open(file)
 	if err != nil {
-		fmt.Printf("File not found '%s'\n", file)
-		os.Exit(1)
+		// C版 eesprera と同じ文言・終了コード(この時点では SIMCONTL.Ferr は未オープン)
+		Eprint(nil, "<eesprera>", file)
+		Preexit()
+		os.Exit(EXIT_INPUT)
 	}
 	defer fi.Close()
 
@@ -118,6 +120,9 @@ func processLine(line string) string {
 func Eespre(Simc *SIMCONTL, bdata0 string, Ipath string, key *int) (string, string, string, string) {
 	fi := strings.NewReader(bdata0) //bdata0.ewk 相当
 
+	// C版 Eeinput が "=== TITLE" の直後に表示する題目(空白の扱いまで C版どおり)
+	Simc.titleEcho = cTitleText(bdata0)
+
 	syspth := 0
 	syscmp := 0
 
@@ -178,7 +183,7 @@ func Eespre(Simc *SIMCONTL, bdata0 string, Ipath string, key *int) (string, stri
 		}
 	}
 
-	fmt.Println(sb.String())
+	// (C版 eespre は前処理済みの入力を標準出力にエコーしない)
 
 	// トークン分割
 	tokens = NewEeTokens(sb.String())
@@ -271,6 +276,56 @@ func Eespre(Simc *SIMCONTL, bdata0 string, Ipath string, key *int) (string, stri
 	}
 
 	return fb.String(), fs.String(), fsn.String(), fw.String()
+}
+
+// cTitleText は、C版で TITLE データセットの題目が eesprera → eespre → Eeinput を
+// 経て Simc->title になったときの文字列(C版 Eeinput が "=== TITLE" の直後に
+// `printf("%s\n", Simc->title)` で表示するもの)を、コメント除去済みの入力 bdata0
+// から再現する。該当する TITLE が無ければ空文字列を返す。
+//
+// C版の各段の処理:
+//   - eesprera: 空白類で区切ったトークンを " %s " の書式で bdata0.ewk に書く
+//     (全角空白1文字だけのトークンは "  ")。`;` `#` `*` で終わるトークンの後は改行。
+//   - eespre: "TITLE" の後を `fscanf(fi, " %[^;];", s)`(先頭の空白類を飛ばして
+//     `;` の手前まで)で読み、"TITLE  %s ;\n" として bdata.ewk に書く。
+//   - Eeinput: "TITLE" を読んだ後 `fscanf(fi, "%[^;];", Simc->title)` で読む。
+//
+// 結果として題目は "  " + (eespre が読んだ文字列) + " " になる。例えば
+// "TITLE Test Case ;" は "  Test  Case   " になる。
+func cTitleText(bdata0 string) string {
+	// C の isspace に相当する区切り(全角空白はトークンの一部として扱う)
+	fields := strings.FieldsFunc(bdata0, func(r rune) bool {
+		return r == ' ' || r == '\t' || r == '\n' || r == '\v' || r == '\f' || r == '\r'
+	})
+
+	i := slices.Index(fields, "TITLE")
+	if i < 0 {
+		return ""
+	}
+
+	// eesprera が bdata0.ewk に書く形を `;` を含むトークンまで組み立てる
+	var b strings.Builder
+	for _, f := range fields[i+1:] {
+		if f == "　" {
+			b.WriteString("  ")
+		} else {
+			b.WriteString(" " + f + " ")
+		}
+		if strings.HasSuffix(f, ";") || strings.HasSuffix(f, "#") || strings.HasSuffix(f, "*") {
+			b.WriteString("\n")
+		}
+		if strings.ContainsRune(f, ';') {
+			break
+		}
+	}
+
+	// eespre の " %[^;];": 先頭の空白類を飛ばし、`;` の手前まで
+	s := strings.TrimLeft(b.String(), " \t\n\v\f\r")
+	if st := strings.IndexRune(s, ';'); st != -1 {
+		s = s[:st]
+	}
+
+	return "  " + s + " "
 }
 
 /******************************************************************/

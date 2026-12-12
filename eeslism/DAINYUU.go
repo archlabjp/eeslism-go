@@ -167,7 +167,8 @@ func DAINYUU_GP(p *XYZ, O XYZ, E XYZ, ls float64, ms float64, ns float64) {
 		p.Y = ms * t
 		p.Z = ns * t
 	} else {
-		fmt.Println("error DAINYUU_GP")
+		fmt.Println("error DAINYUU.c GP")
+		Preexit()
 		os.Exit(1)
 	}
 }

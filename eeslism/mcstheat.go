@@ -182,6 +182,7 @@ func Stheatint(_stheat []*STHEAT, Simc *SIMCONTL, Compnt []*COMPNT, Wd *WDAT, _P
 			if stheat.Pcm == nil {
 				Err := fmt.Sprintf("STHEAT %s のPCM=%sが見つかりません", stheat.Name, stheat.Cat.PCMName)
 				Eprint(Simc.Ferr, Err, "<Stheatint>")
+				Preexit()
 				os.Exit(1)
 			}
 		}

@@ -1,7 +1,5 @@
 package eeslism
 
-import "os"
-
 /*
 NewSIMCONTL (New Simulation Control Object)
 
@@ -34,7 +32,7 @@ func NewSIMCONTL() *SIMCONTL {
 	S.Unitdy = ""
 	S.Fwdata = nil
 	S.Fwdata2 = nil
-	S.Ferr = os.Stderr
+	S.Ferr = nil // C版 e79.c の `ferr = NULL`。Gdata が `<出力名>.log` を開くまではメッセージを標準出力にだけ出す
 	S.Ftsupw = nil
 	S.Timeid = []rune{' ', ' ', ' ', ' ', ' '}
 	S.Helmkey = false

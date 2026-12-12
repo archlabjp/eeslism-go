@@ -63,7 +63,7 @@ func Entry(InFile string, efl_path string) error {
 	// 呼ばれない上に出力ファイル専用のため、入力側はここで defer して分離する。
 	defer Simc.eeflcloseInput()
 	// Gdata が開いたログファイル(Simc.Ferr)も、エラー返却・panic の経路で閉じる。
-	// 正常終了時は Eeflclose が閉じて os.Stderr に戻しているので何もしない。
+	// 正常終了時は Eeflclose が閉じて nil に戻しているので何もしない。
 	defer Simc.closeLogFile()
 
 	// 入力読み込み・モデル構築

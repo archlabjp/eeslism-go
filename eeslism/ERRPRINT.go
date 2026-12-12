@@ -40,7 +40,7 @@ func errbekt_print(m int, a []bekt, name string) {
 
 	fp, err := os.Create(name)
 	if err != nil {
-		fmt.Println("File not open errbektPrintf")
+		fmt.Println("File not open errbekt_printf")
 		os.Exit(1)
 	}
 	defer fp.Close()
@@ -84,7 +84,7 @@ func e_printf(p []*P_MENN, name string) {
 
 	fp, err := os.Create(name)
 	if err != nil {
-		fmt.Println("File not open ePrintf")
+		fmt.Println("File not open e_printf")
 		os.Exit(1)
 	}
 	defer fp.Close()
@@ -117,7 +117,7 @@ func mp_printf(mp []*P_MENN, name string) {
 
 	fp, err := os.Create(name)
 	if err != nil {
-		fmt.Println("File not open mpPrintf")
+		fmt.Println("File not open mp_printf")
 		os.Exit(1)
 	}
 	defer fp.Close()
@@ -141,7 +141,7 @@ func gp_printf(gp [][]XYZ, mp []*P_MENN, name string) {
 
 	fp, err := os.Create(name)
 	if err != nil {
-		fmt.Println("File not open gpPrintf")
+		fmt.Println("File not open gp_printf")
 		os.Exit(1)
 	}
 	defer fp.Close()
@@ -165,7 +165,7 @@ func lp_printf(lp []*P_MENN, name string) {
 
 	fp, err := os.Create(name)
 	if err != nil {
-		fmt.Println("File not open lpPrintf")
+		fmt.Println("File not open")
 		os.Exit(1)
 	}
 	defer fp.Close()
@@ -188,7 +188,7 @@ func lp_shad_printf(lp []*P_MENN, name string) {
 
 	fp, err := os.Create(name)
 	if err != nil {
-		fmt.Println("File not open lpShadPrintf")
+		fmt.Println("File not open lp_shad_printf")
 		os.Exit(1)
 	}
 	defer fp.Close()

@@ -329,6 +329,7 @@ func Refacfv(Refa []*REFA, ferr *os.File) {
 						s := fmt.Sprintf("xxxxx refacoeff xxx stop xx  %s chmode=%c  monitor=%s",
 							refa.Name, refa.Chmode, refa.Cmp.Elouts[0].Emonitr.Cmp.Name)
 						Eprint(ferr, "<Refacfv>", s)
+						Preexit()
 						os.Exit(EXIT_REFA)
 					}
 				}

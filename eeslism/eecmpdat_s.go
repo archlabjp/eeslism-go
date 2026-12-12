@@ -61,6 +61,7 @@ func Compodata(f *EeTokens, Rmvls *RMVLS, Eqcat *EQCAT, Cmp *[]*COMPNT, Eqsys *E
 	// if fi, err := os.Open("bdata.ewk"); err != nil {
 	if f == nil {
 		Eprint(ferr, "bdata.ewk", "<Compodata>")
+		Preexit()
 		os.Exit(EXIT_BDATA)
 	}
 

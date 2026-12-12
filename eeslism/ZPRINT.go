@@ -33,7 +33,8 @@ func ZPRINT(lp []*P_MENN, op []*P_MENN, name string) {
 	fp, err := os.Create(name)
 	if err != nil {
 		fmt.Println("File not open")
-		os.Exit(1)
+		Preexit()
+		os.Exit(EXIT_ZPRI)
 	}
 	defer fp.Close()
 

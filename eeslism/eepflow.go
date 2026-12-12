@@ -226,6 +226,7 @@ func Pflow(Simc *SIMCONTL, _Mpath []*MPATH, Wd *WDAT) {
 						if n < 0 || n >= NG {
 							Err = fmt.Sprintf("n=%d", n)
 							Eprint(Simc.Ferr, "<Pflow>", Err)
+							Preexit()
 							os.Exit(EXIT_PFLOW)
 						}
 
@@ -249,6 +250,7 @@ func Pflow(Simc *SIMCONTL, _Mpath []*MPATH, Wd *WDAT) {
 						if n < 0 || n >= NG {
 							Err = fmt.Sprintf(Err, "n=%d", n)
 							Eprint(Simc.Ferr, "<Pflow>", Err)
+							Preexit()
 							os.Exit(EXIT_PFLOW)
 						}
 

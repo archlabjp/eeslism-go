@@ -51,18 +51,21 @@ func (Simc *SIMCONTL) eeflopen(Flout []*FLOUT, efl_path string) {
 		var err error
 		Simc.Fwdata, err = os.Open(fullpath)
 		if err != nil {
-			Eprint(Simc.Ferr, "<eeflopen>", fullpath)
+			Eprint(Simc.Ferr, "<eeflopen>", Simc.Wfname) // C版はパスを付けない気象データファイル名を出す
+			Preexit()
 			os.Exit(EXIT_WFILE)
 		}
 		Simc.Fwdata2, err = os.Open(fullpath)
 		if err != nil {
-			Eprint(Simc.Ferr, "<eeflopen>", fullpath)
+			Eprint(Simc.Ferr, "<eeflopen>", Simc.Wfname)
+			Preexit()
 			os.Exit(EXIT_WFILE)
 		}
 
 		Simc.Ftsupw, err = ioutil.ReadFile(filepath.Join(efl_path, "supw.efl"))
 		if err != nil {
 			Eprint(Simc.Ferr, "<eeflopen>", "supw.efl")
+			Preexit()
 			os.Exit(EXIT_SUPW)
 		}
 	}
@@ -125,18 +128,20 @@ func (Simc *SIMCONTL) eeflcloseInput() {
 }
 
 // SIMCONTL.Ferr はログ(デバッグ出力)の出力先(旧パッケージ変数 Ferr、C 版の ferr)。
-// NewSIMCONTL で os.Stderr、Gdata が `<出力名>.log` を開いて差し替え(`*log` 無しなら nil)、
-// Eeflclose(またはエラー時の Entry の defer)がこの closeLogFile で閉じて os.Stderr に戻す。
+// NewSIMCONTL で nil(C版 e79.c の `ferr = NULL`)、Gdata が `<出力名>.log` を開いて
+// 差し替え(`*log` 無しなら nil)、Eeflclose(またはエラー時の Entry の defer)が
+// この closeLogFile で閉じて nil に戻す。nil のとき Eprint は標準出力にだけ出す(C版と同じ)。
 // Fwdata と同じく入力処理中に開いて終了時に閉じるファイルハンドルであり、
 // 計算中に変化する状態ではないので、Runtime ではなく SIMCONTL 直下に置いている。
 //
-// closeLogFile は Gdata が開いたログファイル(Simc.Ferr)を閉じて os.Stderr に戻す。
-// nil(`*log` 無し)や os.Stderr のときは何もしない。
+// closeLogFile は Gdata が開いたログファイル(Simc.Ferr)を閉じて nil に戻す。
+// nil(`*log` 無し)のときは何もしない。呼び出し側が os.Stderr 等を差し込んだ場合
+// (テスト等)はそれを閉じない。
 func (Simc *SIMCONTL) closeLogFile() {
 	f := Simc.Ferr
-	if f != nil && f != os.Stderr {
+	if f != nil && f != os.Stderr && f != os.Stdout {
 		f.Close()
-		Simc.Ferr = os.Stderr
+		Simc.Ferr = nil
 	}
 }
 
@@ -165,10 +170,8 @@ Eeflclose (Energy Simulation File Close)
 func Eeflclose(Simc *SIMCONTL, Flout []*FLOUT) {
 	var fl *FLOUT
 
-	// C版は `if (ferr) fclose(ferr)`。C版の ferr は未オープン時 NULL なので
-	// 標準エラーを閉じることはないが、Go版は既定値が os.Stderr のため
-	// そのまま移植するとプロセスの stderr を閉じてしまう。
-	// ログファイル(Gdata が開く <ofname>.log)のときだけ閉じる。
+	// C版は `if (ferr) fclose(ferr)`。ログファイル(Gdata が開く <ofname>.log)の
+	// ときだけ閉じる(テスト等で os.Stderr を差し込んだ場合に stderr を閉じないため)。
 	Simc.closeLogFile()
 
 	for _, fl = range Flout {

@@ -4,7 +4,7 @@
 // 原因は「比較テストは .es ファイルのみ比較し、stdout を誰も検証していない」こと。
 // さらに go test は非 verbose 実行時、PASS したパッケージの生 stdout を表示しない
 // ため、目視でも気づけない。再発防止として、Entry() 実行を伴うテストで stdout が
-// 既知の正規出力(C版由来の進捗表示・入力エコー等)のみであることを検証する。
+// 既知の正規出力(C版由来の進捗表示・診断メッセージ等)のみであることを検証する。
 //
 // 使い方:
 //
@@ -26,45 +26,45 @@ import (
 )
 
 // forbiddenStdoutPatterns は、1行でも一致したら即 FAIL とする禁止パターン。
-// 入力エコー領域(後述)を含む全行に適用される。
+// 先頭領域(後述)を含む全行に適用される。
 var forbiddenStdoutPatterns = []*regexp.Regexp{
 	// デバッグ print の典型署名(46538dc で混入 → dff8ec4 で除去した実績パターン)
 	regexp.MustCompile(`DEBUG`),
 }
 
 // allowedStdoutPatterns は、Entry() 実行中の正規 stdout 出力の allowlist。
-// 入力エコー領域の後の各行は、いずれかのパターンに完全一致しなければ FAIL。
-// 全パターンは tests/comparison/testdata の全79ケースを実行して実測した出力
+// 最初の "=== " 行以降の各行は、いずれかのパターンに完全一致しなければ FAIL。
+// 全パターンは tests/comparison/testdata の全比較ケース(main + variants)を C版と Go版で実行して照合した出力
 // (+出典ソース行の確認)に基づく。C版と同様に Eprint/Errprint はエラーファイル
 // (Ferr)だけでなく stdout にも出力される仕様のため、それらも正規出力に含む。
 var allowedStdoutPatterns = []*regexp.Regexp{
-	// 空行(進捗表示の改行や入力エコー末尾など)
+	// 空行
 	regexp.MustCompile(`^\s*$`),
 
 	// --- 入力解析フェーズ ---
 	// セクション解析マーカー「=== TITLE」「=== *」など (eeinput_s.go:686)
 	// ※「=== TITLE」直後のタイトル自由文1行は assertStdoutClean が文脈で許可する
 	regexp.MustCompile(`^=== (\*|[A-Z][A-Z0-9_]*)$`),
-	// 出力ファイル名の表示 (eeinput_s.go:725)
+	// 出力ファイル名の表示 (eeinput_s.go、C版 eeinput_s.c:197)
 	regexp.MustCompile(`^== File  Output=.*$`),
 	// C版由来の通知メッセージ ERRFMTA形式 "xxx %s xxx %s" (u_ees3lb.go Eprint/Errprint)
-	// 例: xxx <Gdata> xxx ; /
+	// 例: xxx <Eeinput> xxx xxxxx (Eeinput) xxxxx :   E
 	//     xxx PUMP oir FAN xxx <PumpFanPLC>  PFtype=F  type=
 	// ※ `xxx Compodata xxx <カタログ名>` は eqpcat の戻り値取り違えで
 	//   「カタログが見つかったとき」に出ていたもの。修正済みなので
 	//   正常な入力では出ない(未定義のカタログ名を書いたときだけ出る)。
 	regexp.MustCompile(`^xxx .* xxx.*$`),
-	// 同 ERRFMT形式 "xxxxx %s xxxxx : " (mceqcadat.go:95 ほか)
-	// 例: xxxxx Eqcadata xxxxx :  FAN
+	// 同 ERRFMT形式 "xxxxx %s xxxxx : " (mceqcadat.go ほか)
+	// 例: xxxxx Eqcadata xxxxx :  Qmax
 	regexp.MustCompile(`^xxxxx .* xxxxx :.*$`),
 	// GDAT: 計算時間間隔の表示 (eegndata.go:223)
 	regexp.MustCompile(`^<<Gdata>> dtm=\d+$`),
 	// DIVID: 壁体分割・モンテカルロ点数 (eeinput_s.go:907-908)
 	regexp.MustCompile(`^deviding of wall mm: [0-9.]+$`),
 	regexp.MustCompile(`^number of point in montekalro: \d+$`),
-	// 読み取りデータ数の集計 (eeinput_s.go:1058-1072)
-	regexp.MustCompile(`^読み取りデータ数$`),
-	regexp.MustCompile(`^(SHDSCHTB|TREE|OBS|POLYGON|COORDNT|WINDOW|WALL|RESI|SYSCMP|SYSPTH|ROOM|EXSRF|CONTL): \d+$`),
+	// TREE / POLYGON の定義数 (eeinput_s.go、C版 DATAIN.c treedata/polydata)
+	regexp.MustCompile(`^<treedata> Ntree=\d+$`),
+	regexp.MustCompile(`^<polydata> Npoly=\d+$`),
 	// システム変数ポインタ設定の通知 (eenvptr.go:59, 64)
 	regexp.MustCompile(`^<\*envptr>( .*)?$`),
 	regexp.MustCompile(`^xxxx  .*$`),
@@ -72,9 +72,8 @@ var allowedStdoutPatterns = []*regexp.Regexp{
 	regexp.MustCompile(`^esondat  (title|w|tid|Ntime|tmdt|flid)=.*$`),
 
 	// --- 気象データ・地表面温度 ---
-	// 気象データ読み込み進捗 (wdread.go:131 は "Mon=%d  Day=%d"、400 は "C Mon=%s Day=%s")
-	regexp.MustCompile(`^Mon=\d+  Day=\d+$`),
-	regexp.MustCompile(`^C Mon=\s*\d+ Day=\s*\d+$`),
+	// (気象データ読み込み進捗 "Mon=%d  Day=%d" / "C Mon=%s Day=%s" は C版で
+	//  コメントアウトされているので出さない)
 	// 地表面温度の計算 (wdread.go:602, 678)
 	regexp.MustCompile(`^地表面温度の計算(開始|終了)$`),
 
@@ -94,6 +93,10 @@ var allowedStdoutPatterns = []*regexp.Regexp{
 	// VWVユニットの通知 (mcvav.go:105, 213)
 	regexp.MustCompile(`^xxxxxxxxx .* xxxxxxxxxxx$`),
 	regexp.MustCompile(`^<VAVene> VWV SetDifferencialTemp\.=-?[0-9.]+$`),
+
+	// --- 異常終了 ---
+	// 致命的エラー時の案内 (u_ees3lb.go Preexit、C版 u_ees3lb.c preexit)
+	regexp.MustCompile(`^Press Hit Return Key \.\.\.\.\.\.\.$`),
 }
 
 // captureStdout は f() 実行中に os.Stdout へ書かれた内容を捕捉して返す。
@@ -141,11 +144,10 @@ func captureStdout(t *testing.T, f func()) string {
 // ことを検証する。想定外の行(デバッグ print の混入など)があればテストを FAIL
 // させる。
 //
-// 入力エコー領域の扱い: eespre.go:181 が前処理済み入力ファイルの全文を1回だけ
-// stdout へエコーする(C版と同じ挙動)。この領域は入力ファイル由来の任意テキスト
-// のため allowlist 照合の対象外とし、最初の "=== " 行(セクション解析開始)以降を
-// 照合対象とする。ただし forbiddenStdoutPatterns(DEBUG 等)はエコー領域を含む
-// 全行に適用する。
+// 先頭領域の扱い: 最初の "=== " 行(セクション解析開始)より前の行は allowlist
+// 照合の対象外とする。かつて Go 版は前処理済み入力ファイルの全文をここに
+// エコーしていた(C版には無い出力のため削除済み)。ただし
+// forbiddenStdoutPatterns(DEBUG 等)は先頭領域を含む全行に適用する。
 func assertStdoutClean(t *testing.T, output string) {
 	t.Helper()
 
@@ -158,11 +160,11 @@ func assertStdoutClean(t *testing.T, output string) {
 		}
 	}
 
-	inEcho := true        // 入力エコー領域内か
+	inEcho := true        // 先頭領域(最初の "=== " 行より前)内か
 	titleFollows := false // 直前の行が "=== TITLE" か(直後の1行はタイトル自由文)
 
 	for i, line := range strings.Split(output, "\n") {
-		// 禁止パターンはエコー領域を含む全行を検査
+		// 禁止パターンは先頭領域を含む全行を検査
 		for _, re := range forbiddenStdoutPatterns {
 			if re.MatchString(line) {
 				report("stdout line %d: forbidden pattern %q matched: %q", i+1, re.String(), line)
@@ -176,7 +178,7 @@ func assertStdoutClean(t *testing.T, output string) {
 			continue
 		}
 
-		// タイトル自由文 (eeinput_s.go:699 が "=== TITLE" の直後に出力)
+		// タイトル自由文 (eeinput_s.go が "=== TITLE" の直後に出力)
 		if titleFollows {
 			titleFollows = false
 			continue

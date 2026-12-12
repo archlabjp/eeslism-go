@@ -155,13 +155,16 @@ func parseGdatFile(line []string, f *RunFileOptions, ferr *os.File) {
 // 行頭で InitialTemp を nil に戻す(RUN 行が複数あるときの後勝ちを再現する)。
 //
 // 引数 line には行末の `;` トークンも含まれる。C版は `;` をループ条件で
-// 弾くが、旧 Go 版は `;` まで読んで `<Gdata> ;` の警告を出していたため、
-// 出力を変えないようにその挙動を維持している。
+// 弾く(`while (fscanf(fi, "%s", s), s[0] != ';')`)ので、`;` で始まる
+// トークンに達したら終える(C版に無い `<Gdata> ;` の警告を出さない)。
 func parseGdatRun(line []string, r *RunSpec, ferr *os.File) {
 	r.InitialTemp = nil
 
 	for i := 1; i < len(line); i++ {
 		s := line[i]
+		if s[0] == ';' {
+			break
+		}
 
 		if strings.HasPrefix(s, "Tinit") {
 			// C版は `s[0] == 'T'` という1文字判定。書式仕様上のキーは

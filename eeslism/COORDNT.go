@@ -812,6 +812,7 @@ func LP_COORDNT(
 			lp = append(lp, lp_k)
 		default:
 			fmt.Printf("error--**COORDNT-lp\n")
+			Preexit()
 			os.Exit(1)
 		}
 
@@ -1608,6 +1609,7 @@ func LP_COORDNT(
 			lp = append(lp, lp_20)
 		} else {
 			fmt.Printf("error--**COORDNT-lp TREE \n")
+			Preexit()
 			os.Exit(1)
 		}
 	}

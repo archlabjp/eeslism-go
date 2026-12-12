@@ -126,7 +126,7 @@ func Weatherdt(Simc *SIMCONTL, Daytm *DAYTM, Loc *LOCAT, Wd *WDAT, Exs []*EXSF, 
 		if Simc.Wdtype == 'H' {
 			if Simc.DTm < 3600 {
 				_, Mon, Day, _ = hspwdread(Simc, Simc.Fwdata, Daytm.DayOfYear-1, Loc, &Simc.Runtime.WeatherdtState.dtL)
-				fmt.Printf("Mon=%d  Day=%d\n", Mon, Day)
+				// C版 wdread.c はここの `printf("Mon=%d  Day=%d\n", ...)` をコメントアウトしている
 			}
 
 			_, Mon, Day, _ = hspwdread(Simc, Simc.Fwdata, Daytm.DayOfYear, Loc, &Simc.Runtime.WeatherdtState.dt)
@@ -258,6 +258,7 @@ func gtsupw(Simc *SIMCONTL, loc string, nmx *int, Tgrav, DTgr *float64, Tsupw *[
 		if scanner.Err() != nil {
 			E := fmt.Sprintf("supw.eflに%sが登録されていません。\n", s)
 			Eprint(Simc.Ferr, "<gtsupw>", E)
+			Preexit()
 			os.Exit(EXIT_GTSUPW)
 		}
 
@@ -281,6 +282,7 @@ func gtsupw(Simc *SIMCONTL, loc string, nmx *int, Tgrav, DTgr *float64, Tsupw *[
 		if flg == 0 {
 			E := fmt.Sprintf("supw.eflに%sが登録されていません。\n", s)
 			Eprint(Simc.Ferr, "<gtsupw>", E)
+			Preexit()
 			os.Exit(1)
 		}
 	}
@@ -393,7 +395,7 @@ func hspwdread(Simc *SIMCONTL, fp io.ReadSeeker, nday int, Loc *LOCAT, dt *[7][2
 		}
 	}
 
-	fmt.Printf("C Mon=%s Day=%s\n", Mon, Day)
+	// C版 hspwdread の `printf("C Mon=%s Day=%s\n", ...)` はコメントアウトされている
 
 	year, _ = strconv.Atoi(strings.TrimSpace(string(Yr[:])))
 	mon, _ = strconv.Atoi(strings.TrimSpace(string(Mon[:])))

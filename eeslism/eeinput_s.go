@@ -591,7 +591,6 @@ func Eeinput(Ipath string, efl_path string, bdata, week, schtba, schnma string, 
 	}
 
 	M := newModel()
-	Exsf := &M.Exsf
 	Rmvls := M.Rmvls
 
 	var j int
@@ -764,23 +763,6 @@ func Eeinput(Ipath string, efl_path string, bdata, week, schtba, schnma string, 
 		addFlout(PRTMWD) // 月別計算値(気象データ月集計値出力)
 	}
 
-	// DEBUG
-	fmt.Printf("読み取りデータ数\n")
-	fmt.Printf("SHDSCHTB: %d\n", len(M.Shadtb))   // 落葉スケジュール
-	fmt.Printf("TREE: %d\n", len(M.Tree))         // 樹木データ
-	fmt.Printf("OBS: %d\n", len(M.Obs))           // 障害物データ
-	fmt.Printf("POLYGON: %d\n", len(M.Poly))      // 多角形障害物直接入力分
-	fmt.Printf("COORDNT: %d\n", len(M.BDP))       // 対象建物データ
-	fmt.Printf("WINDOW: %d\n", len(Rmvls.Window)) // 窓データ
-	fmt.Printf("WALL: %d\n", len(Rmvls.Wall))     // 壁データ
-
-	fmt.Printf("RESI: %d\n", len(Rmvls.Room))
-	fmt.Printf("SYSCMP: %d\n", len(M.Compnt))
-	fmt.Printf("SYSPTH: %d\n", len(M.Mpath))
-	fmt.Printf("ROOM: %d\n", len(Rmvls.Room))
-	fmt.Printf("EXSRF: %d\n", len(Exsf.Exs))
-	fmt.Printf("CONTL: %d\n", len(M.Contl))
-
 	return M, Flout
 }
 
@@ -812,6 +794,7 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 	var fi_dayweek []byte
 	if fi_dayweek, err = ioutil.ReadFile(filepath.Join(efl_path, "dayweek.efl")); err != nil {
 		Eprint(Simc.Ferr, "<Eeinput>", "dayweek.efl")
+		Preexit()
 		os.Exit(EXIT_DAYWEK)
 	}
 	Dayweek(string(fi_dayweek), week, Simc.Daywk, key, Simc.Ferr)
@@ -829,14 +812,33 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 	// 入力を正規化することで後処理を簡単にする
 	tokens := NewEeTokens(bdata)
 
+	// C版 eespre が bdata.ewk の末尾に施す書き換え(cEespreTail)を受けたかどうか。
+	// 受けた場合、入力の最後のトークンの後に C版と同じく `*` を1つ補う。
+	tailRewritten := false
+	endMarkSeen := false // 入力末尾の `*` に達したか
+
 	for !tokens.IsEnd() {
 		s := tokens.GetToken()
 		if s == "\n" || s == ";" {
 			continue
 		}
+		if !tailRewritten && isLastToken(tokens) {
+			var ok bool
+			if s, ok = cEespreTail(s); ok {
+				tailRewritten = true
+				if s == "" {
+					s = "*"
+				}
+			}
+		}
+
+		// C版 `while (fscanf(fi, "%s", s) != EOF && (printf("=== %s\n", s), s[0] != '*'))`:
+		// 各セクションの終端 `*` はセクションの読み取り側が消費するので、ここで `*` に
+		// 出会うのは全セクションの後(入力末尾の `*`)であり、そこで読み取りを終える。
 		fmt.Printf("=== %s\n", s)
-		if s == "*" {
-			continue
+		if s[0] == '*' {
+			endMarkSeen = true
+			break
 		}
 
 		sec := InputSection{Name: s}
@@ -849,7 +851,8 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 				line = line[:len(line)-1]
 			}
 			Simc.Title = strings.Join(line, " ")
-			fmt.Printf("%s\n", Simc.Title)
+			// C版は空白を含めて読んだ題目をそのまま表示する(cTitleText)
+			fmt.Printf("%s\n", Simc.titleEcho)
 			sec.Title = Simc.Title
 		case "GDAT":
 			section := tokens.GetSection()
@@ -896,6 +899,7 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 			var fbmContent []byte
 			if fbmContent, err = ioutil.ReadFile(fullpath); err != nil {
 				Eprint(Simc.Ferr, "<Eeinput>", "wbmlist.efl")
+				Preexit()
 				os.Exit(EXIT_WBMLST)
 			}
 
@@ -910,6 +914,8 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 			// ROOM は室が行頭 `*` で閉じる2階層構造なので、セクションを切り出さず
 			// 本体のトークン列から直接読む
 			sec.Room = parseRoom(tokens, Simc.Debug, Simc.Ferr)
+			// C版 Roomdata は室の並びの終端 `*` まで読む
+			skipSectionTerminator(tokens)
 
 		case "RAICH", "VENT":
 			sec.Vent = parseVent(tokens.GetSection(), Simc.Ferr)
@@ -962,17 +968,34 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 
 		/*--樹木データ読み込み--*/
 		case "TREE":
-			sec.Tree = parseTree(tokens.GetSection())
+			section := tokens.GetSection()
+			fmt.Printf("<treedata> Ntree=%d\n", InputCount(section, ";")) // C版 treedata
+			sec.Tree = parseTree(section)
 
 		/*--多角形障害物直接入力分の読み込み--*/
 		case "POLYGON":
-			sec.Polygon = parsePolygon(tokens.GetSection())
+			section := tokens.GetSection()
+			fmt.Printf("<polydata> Npoly=%d\n", InputCount(section, ";")) // C版 polydata
+			sec.Polygon = parsePolygon(section)
 
 		/*--落葉スケジュール読み込み--*/
 		case "SHDSCHTB":
 			sec.Shdschtb = parseShdschtb(tokens.GetSection())
 
 		/*----------higuchi add-----------------end-*/
+
+		case "SCHTB", "SCHNM":
+			// C版 Eeinput は本体の SCHTB / SCHNM データセットを Schtable / Schdata で
+			// 読む。`%s` / `%sn` で始まる行は eespre が schtba.ewk / schnma.ewk に
+			// 振り分け済みで(Go版も同じ)、通常この位置のデータセットは空(`*` だけ)。
+			// 空でない場合(`%s` 等を付けずに書いた定義)は Go版では未対応なので、
+			// 従来どおり不明なデータセットとして警告を出す。
+			section := tokens.GetSection()
+			if !isEmptySection(section) {
+				Err = Err + "  " + s
+				Eprint(Simc.Ferr, "<Eeinput>", Err)
+			}
+			continue
 
 		default:
 			Err = Err + "  " + s
@@ -983,7 +1006,85 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 		doc.Sections = append(doc.Sections, sec)
 	}
 
+	// 最後の語が書き換えられた場合、C版ではその後に eespre が補った `*` を読んで終わる
+	if tailRewritten && !endMarkSeen {
+		fmt.Printf("=== *\n")
+	}
+
 	return doc
+}
+
+// isLastToken は、直前に読んだトークンが入力の最後のトークン(後ろに改行しか無い)か
+// どうかを返す。
+func isLastToken(tokens *EeTokens) bool {
+	for i := tokens.pos; i < len(tokens.tokens); i++ {
+		if tokens.tokens[i] != "\n" {
+			return false
+		}
+	}
+	return true
+}
+
+// isEmptySection は GetSection で切り出したセクションが終端の `*` と改行・`;` だけ
+// から成るかどうかを返す。
+func isEmptySection(section *EeTokens) bool {
+	for _, t := range section.tokens {
+		if t != "*" && t != "\n" && t != ";" {
+			return false
+		}
+	}
+	return true
+}
+
+// skipSectionTerminator は、改行を読み飛ばした次のトークンが `*` ならそれを消費する。
+func skipSectionTerminator(tokens *EeTokens) {
+	pos := tokens.GetPos()
+	for !tokens.IsEnd() {
+		t := tokens.GetToken()
+		if t == "\n" {
+			continue
+		}
+		if t == "*" {
+			return
+		}
+		break
+	}
+	tokens.RestorePos(pos)
+}
+
+/*
+cEespreTail は、C版 eespre が bdata.ewk の末尾に施す書き換えを入力の最後の
+トークン last に適用した結果を返す(Linux 版の挙動)。書き換えが起きない場合は
+ok=false を返す。
+
+C版 eespre は入力を書き終えた後、
+
+	fprintf(fb, "\n");
+	ad = ftell(fb);
+	fseek(fb, ad - 4, SEEK_SET);   // Windows 版は ad - 6
+	fprintf(fb, " *\n");
+
+として末尾の4バイトを " *\n" で上書きする。入力が `*` で終わる場合(最後の
+トークンが " * \n" と書かれる)は `*` が `*` で上書きされるだけで内容は変わらない。
+`END` のように `;` `#` `*` で終わらない語で入力が終わる場合は " END \n" の
+"ND \n" 以降が上書きされ、語の末尾2文字が失われてその後に `*` が続く
+(`END` は `E` と `*` になる)。語が2文字以下なら語は消えて `*` だけが残る。
+このとき ok=true とし、切り詰めた語(空なら "")を返す。呼び出し側はその後に
+`*` を補う。`;` または `#` で終わる語の場合も末尾が書き換わるが(`;` が `*` に
+なる)、入力として意味のある形にならないので再現しない(ok=false)。
+*/
+func cEespreTail(last string) (string, bool) {
+	if last == "" {
+		return last, false
+	}
+	switch last[len(last)-1] {
+	case '*', ';', '#':
+		return last, false
+	}
+	if len(last) <= 2 {
+		return "", true
+	}
+	return last[:len(last)-2], true
 }
 
 // buildModelResult は buildModel が Eeinput の後段(計算期間・出力ファイルの設定)に返す値。

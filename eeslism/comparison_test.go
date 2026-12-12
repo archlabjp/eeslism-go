@@ -1014,6 +1014,14 @@ func TestComparison_L1_SimpleRoomNaturalConvection(t *testing.T) {
 	runComparisonTest(t, "simple_room_natural_convection", refDir, testDir)
 }
 
+// 窓の切り替え(切替スケジュール `-W D:窓1 N:窓2 sw=切替名` と
+// 動的カーテン `if (条件) 窓名`)。Windowschdlr が毎時刻 RMSRF の窓物性を上書きする。
+func TestComparison_L1_SimpleRoomWindowSwitch(t *testing.T) {
+	refDir := "../tests/comparison/testdata/L1_basic/simple_room_window_switch/c_output"
+	testDir := "../tests/comparison/testdata/L1_basic/simple_room_window_switch/go_output"
+	runComparisonTest(t, "simple_room_window_switch", refDir, testDir)
+}
+
 // ============================================================================
 // L2_equipment 比較テスト
 // ============================================================================

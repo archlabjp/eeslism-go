@@ -1,0 +1,84 @@
+! ========================================================================
+! L1-WINSW: 単室・窓の切り替えテスト
+! Simple Room with Window Switching (schedule / dynamic curtain)
+! ========================================================================
+!
+! 目的：
+! - 窓面の候補窓 `-W D:窓1 N:窓2 sw=切替名` を切替スケジュール(%s -s)で
+!   選ぶ機能(Windowschdlr)の C/Go 比較
+! - 動的カーテン `if (条件) 窓名` (条件成立時に優先)の C/Go 比較
+! - 南: スケジュール切替のみ(昼 Glass / 夜 Shutter)
+!   西: 動的カーテンのみ(西面全日射 > 100 W/m2 で Blind)
+!   東: スケジュール切替 + 動的カーテン(動的カーテンが優先)
+! - Glass/Shutter/Blind は日射透過率・熱抵抗・放射率が大きく異なるので、
+!   切り替えの効果が室温・表面温度・日射取得に表れる
+!
+! ========================================================================
+
+TITLE
+	L1-WINSW Simple Room Window Switching Test ;
+
+GDAT
+	FILE w=tokyo_3column_SI.has ;
+	RUN (1/1) 1/1-1/5 ;
+	PRINT 1/1-1/5 *wd ;
+*
+
+SCHTB
+	%s -s WSW 001-(N)-700 701-(D)-1700 1701-(N)-2400 ;
+*
+
+EXSRF
+	r=0.2 ;
+	south a=0.0 ;
+	north a=180.0 ;
+	east  a=90.0 ;
+	west  a=270.0 ;
+	Hor ;
+	earth Z=1.5 ;
+*
+
+WALL
+	-E:ExtWall  RC-150 FPS-50 GPB-12 ;
+	-R:Roof     FPS-100 GPB-12 ;
+	-F:Floor    GPB-12 FPS-100 RC-150 ;
+*
+
+WINDOW
+	Glass    t=0.79 B=0.07 R=0.17 ;
+	Shutter  t=0.02 B=0.40 R=1.20 Ei=0.6 Eo=0.8 ;
+	Blind    t=0.30 B=0.30 R=0.30 Ei=0.5 ;
+*
+
+ROOM
+	TestRoom  Vol=5.0*4.0*5.0
+		*s
+		alc=4.6
+
+		south: -E 14.0 ;
+			-W D:Glass N:Shutter sw=WSW 6.0 ;
+		north: -E 20.0 ;
+		east:  -E 9.5 ;
+			-W D:Glass N:Shutter sw=WSW if (east_Iw > 100) Blind 3.0 ;
+		west:  -E 9.5 ;
+			-W Glass if (west_Iw > 100) Blind 3.0 ;
+
+		Hor:   -R 40.0 ;
+		earth: -F 40.0 ;
+	*
+*
+
+EQPCAT
+	BOI testboi Qo=5000 eff=0.85 ;
+*
+
+SYSCMP
+	Boiler1 -c testboi ;
+*
+
+SYSPTH
+	HeatPath -sys A -f W
+		> (0.01) Boiler1 > ;
+*
+
+END

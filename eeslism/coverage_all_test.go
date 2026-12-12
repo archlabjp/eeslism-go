@@ -43,6 +43,7 @@ func TestCoverage_AllComparisonCases(t *testing.T) {
 		"L1_basic/simple_room_vent/simple_room_vent_test.txt",
 		"L1_basic/simple_room_natural_convection/simple_room_natural_convection_test.txt",
 		"L1_basic/simple_room_vent_scheduled/simple_room_vent_scheduled_test.txt",
+		"L1_basic/simple_room_window_switch/simple_room_window_switch_test.txt",
 		// L2_equipment
 		"L2_equipment/air_collector/air_collector_test.txt",
 		"L2_equipment/boiler_heating/boiler_test.txt",

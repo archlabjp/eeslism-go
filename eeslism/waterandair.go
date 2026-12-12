@@ -15,7 +15,6 @@
 
 package eeslism
 
-import "math"
 
 // 水、空気の物性値の計算
 // パソコンによる空気調和計算法より作成
@@ -454,7 +453,7 @@ func FNGr(strF byte, dblTs, dblTa, dblx float64) float64 {
 	dblT := (dblTs + dblTa) / 2.
 
 	// 温度差の計算
-	dbldT := math.Max(mathAbs(dblTs-dblTa), 0.1)
+	dbldT := dmax(mathAbs(dblTs-dblTa), 0.1)
 
 	var dblBeta, n float64
 	switch strF {

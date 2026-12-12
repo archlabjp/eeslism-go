@@ -21,7 +21,6 @@ package eeslism
 
 import (
 	"fmt"
-	"math"
 	"strconv"
 	"strings"
 )
@@ -179,7 +178,7 @@ func OMflowcalc(OMvav *OMVAV, Wd *WDAT) float64 {
 				fmt.Printf("%s  風量が収束しませんでした。 G=%f\n", OMvav.Name, G)
 			}
 		}
-		G = math.Min(math.Max(OMvav.Cat.Gmin, G), OMvav.Cat.Gmax)
+		G = dmin(dmax(OMvav.Cat.Gmin, G), OMvav.Cat.Gmax)
 	}
 
 	return G

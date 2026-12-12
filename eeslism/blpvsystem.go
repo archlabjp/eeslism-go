@@ -17,7 +17,6 @@
 
 package eeslism
 
-import "math"
 
 /*
 FNKPT (Function for Temperature Correction Factor of PV)
@@ -203,7 +202,7 @@ func CalcPowerOutput(Sd []*RMSRF, Wd *WDAT, Exsfs *EXSFS) {
 				pvwall.KPT = FNKPT(pvwall.TPV, wall.PVwallcat.Apmax)
 				pvwall.KTotal = wall.PVwallcat.KConst * pvwall.KPT
 
-				pvwall.Power = math.Max(Sd[i].PVwall.PVcap*pvwall.KTotal*Sd[i].Iwall/1000.0, 0.0)
+				pvwall.Power = dmax(Sd[i].PVwall.PVcap*pvwall.KTotal*Sd[i].Iwall/1000.0, 0.0)
 
 				// 発電効率の計算
 				if Sd[i].Iwall > 0.0 {

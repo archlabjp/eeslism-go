@@ -20,7 +20,6 @@ package eeslism
 import (
 	"fmt"
 	"io"
-	"math"
 )
 
 // DEBUG_RDPNL: パネルエネルギー計算のデバッグ出力フラグ
@@ -311,7 +310,7 @@ func PCMwlchk(Simc *SIMCONTL, counter int, Rmvls *RMVLS, Exsfs *EXSFS, Wd *WDAT,
 							if nWeightR > 0.0 && nWeightL > 0.0 {
 								nWeight = (nWeightR + nWeightL) / 2.0
 							} else {
-								nWeight = math.Max(nWeightR, nWeightL)
+								nWeight = dmax(nWeightR, nWeightL)
 							}
 							// C version has this reset code commented out
 							// (see open_eeslism/Source/bl/blroomene.c lines 326-330)

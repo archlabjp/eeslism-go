@@ -18,7 +18,6 @@ package eeslism
 
 import (
 	"fmt"
-	"math"
 	"os"
 	"regexp"
 	"strconv"
@@ -940,7 +939,7 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 					if Sd.tnxt < 0.0 {
 						Sd.tnxt = w.tnxt
 					}
-					Sd.tnxt = math.Max(Sd.tnxt, 0.0)
+					Sd.tnxt = dmax(Sd.tnxt, 0.0)
 				}
 			}
 

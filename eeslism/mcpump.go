@@ -20,7 +20,6 @@ package eeslism
 import (
 	"fmt"
 	"io"
-	"math"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -410,7 +409,7 @@ func PumpFanPLC(XQ float64, Pump *PUMP) (float64, error) {
 	var err error
 	cat := Pump.Cat
 
-	dQ = math.Min(1.0, math.Max(XQ, 0.25))
+	dQ = dmin(1.0, dmax(XQ, 0.25))
 
 	if cat.pfcmp == nil {
 		Err := fmt.Sprintf("<PumpFanPLC>  PFtype=%c  type=%s", cat.pftype, get_string_or_null(cat.Type))

@@ -19,7 +19,6 @@ package eeslism
 
 import (
 	"fmt"
-	"math"
 )
 
 /* --------------------------------------------- */
@@ -121,7 +120,7 @@ func (Room *ROOM) Qischdlr(Simc *SIMCONTL) {
 				Tr = Room.rmld.Tset
 			}
 
-			Q := math.Max((Hs24[wk]-d[wk]*(Tr-24.0)), 0.) * N
+			Q := dmax((Hs24[wk]-d[wk]*(Tr-24.0)), 0.) * N
 			Room.Hc = Q * 0.5
 			Room.Hr = Q * 0.5
 			Room.HL = Ht[wk]*N - Q

@@ -17,7 +17,6 @@
 
 package eeslism
 
-import "math"
 
 /*   作用温度制御時の設定室内空気温度  */
 
@@ -230,7 +229,7 @@ func SET_star(TA, TR, VEL, RH, MET, CLO, WME, PATM float64) float64 {
 	const LTIME = 60
 	var PS = FindSaturatedVaporPressureTorr(TA)
 	var VaporPressure = RH * PS / 100.0
-	var AirVelocity = math.Max(VEL, 0.1)
+	var AirVelocity = dmax(VEL, 0.1)
 	const TempSkinNeutral = 33.7
 	const TempCoreNeutral = 36.49
 	const TempBodyNeutral = 36.49
@@ -259,7 +258,7 @@ func SET_star(TA, TR, VEL, RH, MET, CLO, WME, PATM float64) float64 {
 	}
 	var CHC = 3.0 * mathPow(PressureInAtmospheres, 0.53)
 	var CHCV = 8.600001 * mathPow((AirVelocity*PressureInAtmospheres), 0.53)
-	CHC = math.Max(CHC, CHCV)
+	CHC = dmax(CHC, CHCV)
 	var CHR = 4.7
 	var CTC = CHR + CHC
 	var RA = 1.0 / (FACL * CTC) //Resistance of air layer to dry heat transfer
@@ -332,9 +331,9 @@ func SET_star(TA, TR, VEL, RH, MET, CLO, WME, PATM float64) float64 {
 			WARMB = 0
 		}
 		SkinBloodFlow = (SkinBloodFlowNeutral + CDIL*WARMC) / (1. + CSTR*COLDS)
-		SkinBloodFlow = math.Max(0.5, math.Min(90.0, SkinBloodFlow))
+		SkinBloodFlow = dmax(0.5, dmin(90.0, SkinBloodFlow))
 		REGSW = CSW * WARMB * mathExp(WARMS/10.7)
-		REGSW = math.Min(REGSW, 500.0)
+		REGSW = dmin(REGSW, 500.0)
 		var ERSW = 0.68 * REGSW
 		var REA = 1.0 / (LR * FACL * CHC) //Evaporative resistance of air layer
 		var RECL = RCL / (LR * ICL)       //Evaporative resistance of clothing (icl=.45)
@@ -382,7 +381,7 @@ func SET_star(TA, TR, VEL, RH, MET, CLO, WME, PATM float64) float64 {
 		CHCS = 3.0
 	} else {
 		CHCS = 5.66 * mathPow((MET-0.85), 0.39)
-		CHCS = math.Max(CHCS, 3.0)
+		CHCS = dmax(CHCS, 3.0)
 	}
 	var CTCS = CHCS + CHRS
 	var RCLOS = 1.52/((MET-WME/METFACTOR)+0.6944) - 0.1835

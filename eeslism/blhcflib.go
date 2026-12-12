@@ -19,7 +19,6 @@ package eeslism
 
 import (
 	"fmt"
-	"math"
 )
 
 const (
@@ -328,7 +327,7 @@ func Radshfc(FArea, Aroom float64, Sd0 []*RMSRF, tfsol, eqcv float64, Rmname str
 		Sd := Sd0[n]
 		Sd.eqrd = (1.0 - eqcv) * Sd.A / Aroom
 
-		dblTemp = math.Max((1.0-tfsol), 0.0) * Sd.A / Aroom
+		dblTemp = dmax((1.0-tfsol), 0.0) * Sd.A / Aroom
 		if Sd.fsol != nil {
 			v := *(Sd.fsol) + dblTemp
 			Sd.srg = v

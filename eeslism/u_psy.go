@@ -11,7 +11,6 @@ package eeslism
 
 import (
 	"fmt"
-	"math"
 )
 
 // 湿り空気の状態値計算に用いる物性定数（すべて SI 単位系）。
@@ -268,7 +267,7 @@ FNDbrh (Function for Dry Bulb Temperature from Relative Humidity and Enthalpy)
 */
 func FNDbrh(Rh, H float64) float64 {
 	var T0, F, Fd, Dbrh float64
-	T0 = math.Min(FNDbxh(0., H), 30.)
+	T0 = dmin(FNDbxh(0., H), 30.)
 	for I := 1; I <= 10; I++ {
 		F = H - FNH(T0, FNXtr(T0, Rh))
 		Fd = (H - FNH(T0+.1, FNXtr(T0+.1, Rh)) - F) / .1

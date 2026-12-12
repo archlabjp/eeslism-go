@@ -2,7 +2,6 @@ package eeslism
 
 import (
 	"fmt"
-	"math"
 	"os"
 	"strings"
 )
@@ -398,5 +397,5 @@ func Glasstga(Ag, tgtn, Bn, cinc, Fsdw, Idr, Idf float64, Cidtype string, Profil
 //
 //	ガラスの直達日射透過率標準特性 Cid [-]
 func Glscid(cinc float64) float64 {
-	return math.Max(0, cinc*(3.4167+cinc*(-4.389+cinc*(2.4948-0.5224*cinc))))
+	return dmax(0, cinc*(3.4167+cinc*(-4.389+cinc*(2.4948-0.5224*cinc))))
 }

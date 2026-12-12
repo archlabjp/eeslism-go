@@ -21,7 +21,6 @@ import (
 	"os"
 	"fmt"
 	"io"
-	"math"
 	"strconv"
 	"strings"
 )
@@ -304,9 +303,9 @@ Thexcfv (Total Heat Exchanger Characteristic Function Value Calculation)
   全熱交換器の潜熱交換能力を示す指標です。
   `thex.Cat.eh`から設定されます。
 - **有効熱容量流量 (etCGmin, ehGmin)**:
-  - `etCGmin = thex.ET * math.Min(thex.CGe, thex.CGo)` は、
+  - `etCGmin = thex.ET * dmin(thex.CGe, thex.CGo)` は、
     顕熱交換器が実際に交換できる顕熱量の上限を示します。
-  - `ehGmin = thex.EH * math.Min(thex.Ge, thex.Go)` は、
+  - `ehGmin = thex.EH * dmin(thex.Ge, thex.Go)` は、
     潜熱交換器が実際に交換できる潜熱量の上限を示します。
   これらの値は、全熱交換器の効率と、熱容量流量の小さい方の値によって決定されます。
 - **出口温度・湿度の係数設定**: 計算された全熱交換器の特性に基づいて、
@@ -347,8 +346,8 @@ func Thexcfv(Simc *SIMCONTL, Thex []*THEX) {
 
 			thex.CGe = spcheatWarn(Simc.Ferr, Eoet.Fluid) * thex.Ge
 			thex.CGo = spcheatWarn(Simc.Ferr, Eoot.Fluid) * thex.Go
-			etCGmin = thex.ET * math.Min(thex.CGe, thex.CGo)
-			ehGmin = thex.EH * math.Min(thex.Ge, thex.Go)
+			etCGmin = thex.ET * dmin(thex.CGe, thex.CGo)
+			ehGmin = thex.EH * dmin(thex.Ge, thex.Go)
 
 			Aein = Ca + Cv*thex.Xeinold
 			Aeout = Ca + Cv*thex.Xeoutold

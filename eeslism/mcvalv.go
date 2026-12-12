@@ -92,7 +92,7 @@ func Valvene(Simc *SIMCONTL, Valv []*VALV, Valvreset *int) {
 
 				if math.Abs(*v.Tout-*v.Tset) >= 1.0e-3 && math.Abs(T1-T2) >= 1.0e-3 {
 					r = (*v.Tset - T2) / (T1 - T2)
-					r = math.Min(1.0, math.Max(r, 0.0))
+					r = dmin(1.0, dmax(r, 0.0))
 					v.X = r
 					Vcb.X = 1.0 - r
 

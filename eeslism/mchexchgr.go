@@ -20,7 +20,6 @@ package eeslism
 import (
 	"fmt"
 	"io"
-	"math"
 	"os"
 	"strconv"
 	"strings"
@@ -131,7 +130,7 @@ Hexcfv (Heat Exchanger Characteristic Function Value Calculation)
     `'k'`（KA値変動タイプ）の場合は、`FNhccet`関数を用いて熱容量流量と`KA`値から計算します。
     これにより、熱交換器の熱交換性能を正確にモデル化できます。
   - **熱交換能力 (eCGmin)**:
-    `eCGmin = hex.Eff * math.Min(hex.CGc, hex.CGh)` は、
+    `eCGmin = hex.Eff * dmin(hex.CGc, hex.CGh)` は、
     熱交換器が実際に交換できる熱量の上限を示します。
     これは、熱交換器の効率と、熱容量流量の小さい方の値によって決定されます。
   - **出口温度の係数設定**: 計算された熱交換器の特性に基づいて、
@@ -178,7 +177,7 @@ func Hexcfv(Hex []*HEX, ferr *os.File) {
 				hex.Eff = FNhccet(hex.CGc, hex.CGh, hex.Cat.KA)
 			}
 
-			eCGmin := hex.Eff * math.Min(hex.CGc, hex.CGh)
+			eCGmin := hex.Eff * dmin(hex.CGc, hex.CGh)
 			eoc.Coeffin[0] = -hex.CGc + eCGmin
 			eoc.Coeffin[1] = -eCGmin
 			eoc.Coeffo = hex.CGc

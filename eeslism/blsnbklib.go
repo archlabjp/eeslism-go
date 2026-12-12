@@ -19,7 +19,6 @@ package eeslism
 
 import (
 	"fmt"
-	"math"
 )
 
 /*
@@ -140,22 +139,22 @@ func FNAsdw1(Da, Dp, Wr, Hr, Wi1, Hi, Wi2 float64) float64 {
 
 	Daa := mathAbs(Da)
 
-	Dha := Wi*Dp/math.Max(Wi, Daa) - Hi
-	Dha = math.Min(math.Max(0.0, Dha), Hr)
+	Dha := Wi*Dp/dmax(Wi, Daa) - Hi
+	Dha = dmin(dmax(0.0, Dha), Hr)
 
-	Dhb := (Wi+Wr)*Dp/math.Max(Wi+Wr, Daa) - Hi
-	Dhb = math.Min(math.Max(0.0, Dhb), Hr)
+	Dhb := (Wi+Wr)*Dp/dmax(Wi+Wr, Daa) - Hi
+	Dhb = dmin(dmax(0.0, Dhb), Hr)
 
 	var Dwa float64
 	if Hi >= Dp {
 		Dwa = 0.0
 	} else {
 		Dwa = (Wi + Wr) - Hi*Daa/Dp
-		Dwa = math.Min(math.Max(0.0, Dwa), Wr)
+		Dwa = dmin(dmax(0.0, Dwa), Wr)
 	}
 
-	Dwb := (Wi + Wr) - (Hi+Hr)*Daa/math.Max(Hi+Hr, Dp)
-	Dwb = math.Min(math.Max(0.0, Dwb), Wr)
+	Dwb := (Wi + Wr) - (Hi+Hr)*Daa/dmax(Hi+Hr, Dp)
+	Dwb = dmin(dmax(0.0, Dwb), Wr)
 
 	Asdw := Dwa*Dha + 0.5*(Dwa+Dwb)*(Dhb-Dha)
 
@@ -195,7 +194,7 @@ func FNAsdw2(Dp, Hr, Wr, Hi float64) float64 {
 		return 0.0
 	}
 
-	Dh := math.Min(math.Max(0.0, Dp-Hi), Hr)
+	Dh := dmin(dmax(0.0, Dp-Hi), Hr)
 	Asdw := Wr * Dh
 	return Asdw
 }
@@ -231,10 +230,10 @@ FNAsdw3 (Function for Shaded Area Calculation for Type 3 Sunbreak)
 昼光利用の最適化、および日影計算を行うための重要な役割を果たします。
 */
 func FNAsdw3(Da, Dp, Wr, Hr, Wi1, Hi1, Wi2, Hi2 float64) float64 {
-	Dw1 := math.Min(math.Max(0.0, Da-Wi1), Wr)
-	Dw2 := math.Min(math.Max(0.0, -Da-Wi2), Wr)
-	Dh1 := math.Min(math.Max(0.0, Dp-Hi1), Hr)
-	Dh2 := math.Min(math.Max(0.0, -Dp-Hi2), Hr)
+	Dw1 := dmin(dmax(0.0, Da-Wi1), Wr)
+	Dw2 := dmin(dmax(0.0, -Da-Wi2), Wr)
+	Dh1 := dmin(dmax(0.0, Dp-Hi1), Hr)
+	Dh2 := dmin(dmax(0.0, -Dp-Hi2), Hr)
 	Asdw := Wr*(Dh1+Dh2) + (Dw1+Dw2)*(Hr-Dh1-Dh2)
 
 	return Asdw

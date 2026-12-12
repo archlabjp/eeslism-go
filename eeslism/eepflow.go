@@ -2,7 +2,6 @@ package eeslism
 
 import (
 	"fmt"
-	"math"
 	"os"
 )
 
@@ -147,9 +146,9 @@ func Pflow(Simc *SIMCONTL, _Mpath []*MPATH, Wd *WDAT) {
 							vav = Pelm.Cmp.Eqp.(*VAV)
 
 							if vav.Count == 0 {
-								G = math.Max(G, vav.Cat.Gmax)
+								G = dmax(G, vav.Cat.Gmax)
 							} else {
-								G = math.Max(G, vav.G)
+								G = dmax(G, vav.G)
 							}
 						}
 					}

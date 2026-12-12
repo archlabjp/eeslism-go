@@ -25,7 +25,6 @@ import (
 	"os"
 	"fmt"
 	"io"
-	"math"
 	"strconv"
 	"strings"
 )
@@ -536,7 +535,7 @@ func Evacene(Evac []*EVAC, Evacreset *int) {
 				RHwet[ii] = FNRhtx(Twet[ii], xwet[ii])
 
 				// 蒸発量の計算
-				M[ii] = kx[ii] * math.Max(xs[ii]-xwet[ii], 0.0) * cat.Awet
+				M[ii] = kx[ii] * dmax(xs[ii]-xwet[ii], 0.0) * cat.Awet
 
 				Scmp = Scmp[5:]
 			}

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -16,6 +17,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/fstest"
 	"time"
 )
 
@@ -280,19 +282,17 @@ type fuzzOutcome struct {
 	stack   string // ハング時の全ゴルーチンのスタック
 }
 
-// runFuzzEntry は input を一時ディレクトリに書いて EntryWithOptions を実行する。
+// runFuzzEntry は input をメモリ上の入力ファイル(fuzzEntryMem)として EntryWithOptions を実行する。
+// 入力・カタログ・出力ともメモリなので、試行ごとの一時ディレクトリは要らない
+// (以前は t.TempDir に入力を書き、.es・.ewk 等もそこに書かれていた)。
 // Entry 自体は中断できないので、タイムアウトしたらゴルーチンを残したまま「ハング」を返す。
-func runFuzzEntry(t *testing.T, input string, eflPath string) fuzzOutcome {
+func runFuzzEntry(t *testing.T, input string, catalog fs.FS) fuzzOutcome {
 	t.Helper()
-	dir := t.TempDir()
-	p := filepath.Join(dir, "fuzz.txt")
-	if err := os.WriteFile(p, []byte(input), 0644); err != nil {
-		t.Fatal(err)
-	}
 	done := make(chan error, 1)
 	start := time.Now()
 	go func() {
-		done <- EntryWithOptions(p, eflPath, EntryOptions{Stdout: io.Discard, Stderr: io.Discard})
+		_, err := fuzzEntryMem(input, catalog, EntryOptions{Stdout: io.Discard, Stderr: io.Discard})
+		done <- err
 	}()
 	select {
 	case err := <-done:
@@ -389,6 +389,53 @@ func fuzzStdoutSize() int64 {
 	return st.Size()
 }
 
+// fuzzEntryMem は input を入力ファイル "fuzz.txt" として、カタログ catalog・出力 MemOutput の
+// メモリ上の入出力で EntryWithOptions を実行する(ディスクに何も書かない)。
+func fuzzEntryMem(input string, catalog fs.FS, opts EntryOptions) (*MemOutput, error) {
+	out := NewMemOutput()
+	opts.InputFS = fstest.MapFS{"fuzz.txt": {Data: []byte(input)}}
+	opts.CatalogFS = catalog
+	opts.Output = out
+	return out, EntryWithOptions("fuzz.txt", ".", opts)
+}
+
+var (
+	fuzzCatalogOnce sync.Once
+	fuzzCatalogMap  fstest.MapFS
+	fuzzCatalogErr  error
+)
+
+// fuzzCatalog はカタログ(../Base の全ファイル)をメモリに読み込んだ fs.FS を返す(プロセスで1回だけ読む)。
+func fuzzCatalog(tb testing.TB) fs.FS {
+	fuzzCatalogOnce.Do(func() {
+		fuzzCatalogMap, fuzzCatalogErr = loadMapFS(fuzzEflPath(tb))
+	})
+	if fuzzCatalogErr != nil {
+		tb.Fatal(fuzzCatalogErr)
+	}
+	return fuzzCatalogMap
+}
+
+// loadMapFS はディレクトリ dir 直下の通常ファイルを fstest.MapFS に読み込む。
+func loadMapFS(dir string) (fstest.MapFS, error) {
+	ents, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, err
+	}
+	m := fstest.MapFS{}
+	for _, e := range ents {
+		if !e.Type().IsRegular() {
+			continue
+		}
+		b, err := os.ReadFile(filepath.Join(dir, e.Name()))
+		if err != nil {
+			return nil, err
+		}
+		m[e.Name()] = &fstest.MapFile{Data: b}
+	}
+	return m, nil
+}
+
 func fuzzEflPath(tb testing.TB) string {
 	p, err := filepath.Abs("../Base")
 	if err != nil {
@@ -397,11 +444,38 @@ func fuzzEflPath(tb testing.TB) string {
 	return p
 }
 
-func fuzzOne(t *testing.T, input, eflPath string) {
+func fuzzOne(t *testing.T, input string, catalog fs.FS) {
 	before := fuzzStdoutSize()
-	out := runFuzzEntry(t, input, eflPath)
+	cwdBefore := fuzzCwdNames()
+	out := runFuzzEntry(t, input, catalog)
 	leak := before >= 0 && fuzzStdoutSize() > before
 	checkFuzzOutcome(t, input, out, leak)
+	// 入出力はすべてメモリなので、作業ディレクトリにファイルが増えたら
+	// OutputFS を素通りした直接のファイル作成(探索モードのみ調べる)
+	if cwdBefore != nil {
+		for n := range fuzzCwdNames() {
+			if !cwdBefore[n] {
+				recordFuzzFinding(t, os.Getenv("EESLISM_FUZZ_FINDINGS"), "file", "direct file creation: "+n, input, "")
+				_ = os.Remove(n)
+			}
+		}
+	}
+}
+
+// fuzzCwdNames は探索モードのとき作業ディレクトリ直下の名前の集合を返す(それ以外は nil)。
+func fuzzCwdNames() map[string]bool {
+	if os.Getenv("EESLISM_FUZZ_FINDINGS") == "" {
+		return nil
+	}
+	ents, err := os.ReadDir(".")
+	if err != nil {
+		return nil
+	}
+	m := make(map[string]bool, len(ents))
+	for _, e := range ents {
+		m[e.Name()] = true
+	}
+	return m
 }
 
 // FuzzEntry は短期間化したシード入力(testdata/fuzzseeds)にトークン・行単位の
@@ -416,10 +490,10 @@ func FuzzEntry(f *testing.F) {
 	f.Add(uint8(0), []byte{0x00, 0x00, 0x10})
 	f.Add(uint8(1), []byte{0x04, 0x00, 0x20})
 	f.Add(uint8(2), []byte{0x05, 0x00, 0x03, 0x07, 0x00, 0x09})
-	eflPath := fuzzEflPath(f)
+	catalog := fuzzCatalog(f)
 	f.Fuzz(func(t *testing.T, seed uint8, ops []byte) {
 		input := mutateFuzzInput(seeds[int(seed)%len(seeds)], ops)
-		fuzzOne(t, input, eflPath)
+		fuzzOne(t, input, catalog)
 	})
 }
 
@@ -428,12 +502,12 @@ func FuzzEntryRaw(f *testing.F) {
 	for _, s := range cachedFuzzSeeds(f) {
 		f.Add([]byte(s))
 	}
-	eflPath := fuzzEflPath(f)
+	catalog := fuzzCatalog(f)
 	f.Fuzz(func(t *testing.T, data []byte) {
 		if len(data) > fuzzMaxInput {
 			t.Skip()
 		}
-		fuzzOne(t, string(data), eflPath)
+		fuzzOne(t, string(data), catalog)
 	})
 }
 
@@ -519,7 +593,7 @@ func TestFuzzRunInput(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out := runFuzzEntry(t, string(b), fuzzEflPath(t))
+	out := runFuzzEntry(t, string(b), fuzzCatalog(t))
 	if out.hung {
 		t.Fatalf("hang (%v)\n%s", out.elapsed, out.stack)
 	}

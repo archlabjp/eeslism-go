@@ -45,15 +45,11 @@ func fuzzRegressInput(t *testing.T, tc fuzzRegressCase) string {
 // 標準出力のメッセージを確かめる。
 func runFuzzRegressCases(t *testing.T, cases []fuzzRegressCase) {
 	t.Helper()
-	eflPath := fuzzEflPath(t)
+	catalog := fuzzCatalog(t)
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			p := filepath.Join(t.TempDir(), "fuzz.txt")
-			if err := os.WriteFile(p, []byte(fuzzRegressInput(t, tc)), 0644); err != nil {
-				t.Fatal(err)
-			}
 			var out strings.Builder
-			err := EntryWithOptions(p, eflPath, EntryOptions{Stdout: &out})
+			_, err := fuzzEntryMem(fuzzRegressInput(t, tc), catalog, EntryOptions{Stdout: &out})
 			var pe *PanicError
 			if errors.As(err, &pe) {
 				t.Fatalf("Entry returned *PanicError: %v", pe)

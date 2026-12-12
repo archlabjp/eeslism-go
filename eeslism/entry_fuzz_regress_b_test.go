@@ -252,18 +252,14 @@ func TestEntry_FuzzRegressB(t *testing.T) {
 // 黙って読み飛ばして計算を最後まで行うことを確かめる(旧 Go は panic、一時は入力エラーにしていた。
 // C版と Go 版の .es 22 ファイルがバイト一致することを確認済み)。
 func TestEntry_FuzzGdatRunIgnored(t *testing.T) {
-	eflPath := fuzzEflPath(t)
+	catalog := fuzzCatalog(t)
 	for _, tc := range []fuzzRegressCase{
 		{name: "unknown_key", seed: "annual_house.txt", replace: [][2]string{{"MaxIterate=100", "Bogus=100"}}},
 		{name: "Tinit_without_equal", seed: "annual_house.txt", replace: [][2]string{{"MaxIterate=100", "Tinit"}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			p := filepath.Join(t.TempDir(), "fuzz.txt")
-			if err := os.WriteFile(p, []byte(fuzzRegressInput(t, tc)), 0644); err != nil {
-				t.Fatal(err)
-			}
 			var out strings.Builder
-			if err := EntryWithOptions(p, eflPath, EntryOptions{Stdout: &out}); err != nil {
+			if _, err := fuzzEntryMem(fuzzRegressInput(t, tc), catalog, EntryOptions{Stdout: &out}); err != nil {
 				t.Fatalf("Entry error = %v\nstdout:\n%s", err, out.String())
 			}
 			if strings.Contains(out.String(), "xxx <Gdata>") {

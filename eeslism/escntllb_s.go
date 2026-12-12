@@ -272,32 +272,56 @@ func pathvptr(key []string, Mpath []*MPATH) (VPTR, CTLPATH, error) {
 	}
 
 	if found == false {
+		// C版はここで err=1 になり、末端経路名に一致しても err を 0 に戻さない
+		// (`if (Plist == Plie) err = 1;` は「見つからなかった」ときの再代入にすぎない)。
+		// したがって末端経路名は vptr/vpath こそ設定されるものの、kynameptr/ctlvptr
+		// からは解決失敗(err!=0)として返り、`<kynameptr>`/`<ctlvptr>` の診断が出る。
+		//   - 条件式・右辺(buildContlCond / ctlrgtptr)は err を見ずに vptr を使うので、
+		//     `if (LD:xxx_G > 0.1)` のような読み出しは C版でも機能する。
+		//   - 左辺(buildContl)は err を見るので、末端経路名への代入は常に失敗する
+		//     (C版は失敗した Ctlst を未初期化のまま残し、実行時に NULL 参照で落ちる。
+		//     Go版は Contl.Cst=nil にして代入を捨てる)。
+		// C版の挙動どおりとし、err はリセットしない。
 		err = errors.New("i == Nmpath")
-		Mpe := Mpath[len(Mpath)-1]
 
+		// C版は末端経路を
+		//
+		//	Mpe = Mp + Nmpath - 1;
+		//	Plie = Mpe->plist + Mpe->Nlpath;
+		//	for (Plist = Mp->plist; Plist < Plie; Plist++)
+		//
+		// と**先頭の経路の plist から最後の経路の plist の末尾まで**走査する。
+		// Pathdata は全経路の PLIST を1本の配列に経路順(空気経路の直後に
+		// その湿度経路 `.x`)で詰めているので、これは「全経路の全末端経路を
+		// 経路順に」探すことと同じ。Go版は各 MPATH が自分の Plist を持つので、
+		// 経路順に各 Plist を走査して最初の一致を採る。
+		// (以前は最後の経路の Plist しか探しておらず、最後以外の経路の
+		// 末端経路名を条件式で読めなかった。)
 		foundInPlist := false
-		for _, Plist := range Mpe.Plist {
-			if Plist.Name != "" {
-				if key[0] == Plist.Name {
-					vpath = CTLPATH{
-						Type:  LOCAL_CPTYPE,
-						Plist: Plist,
-					}
-
-					if len(key) == 1 || key[1] == "control" {
-						vptr = VPTR{
-							Type: SW_CTYPE,
-							S:    &Plist.Control,
-						}
-					} else if key[1] == "G" {
-						vptr = VPTR{
-							Type: VAL_CTYPE,
-							V:    &Plist.G,
-						}
-					}
-					foundInPlist = true
-					break
+	plistSearch:
+		for _, Mpe := range Mpath {
+			for _, Plist := range Mpe.Plist {
+				if Plist.Name == "" || key[0] != Plist.Name {
+					continue
 				}
+				vpath = CTLPATH{
+					Type:  LOCAL_CPTYPE,
+					Plist: Plist,
+				}
+
+				if len(key) == 1 || key[1] == "control" {
+					vptr = VPTR{
+						Type: SW_CTYPE,
+						S:    &Plist.Control,
+					}
+				} else if key[1] == "G" {
+					vptr = VPTR{
+						Type: VAL_CTYPE,
+						V:    &Plist.G,
+					}
+				}
+				foundInPlist = true
+				break plistSearch
 			}
 		}
 		if !foundInPlist {

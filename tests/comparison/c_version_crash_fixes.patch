@@ -165,6 +165,29 @@ index d901c2c..9a2abe4 100644
  		}
  	}
  }
+diff --git a/Source/e79.c b/Source/e79.c
+index eecb2c3..d986d0b 100644
+--- a/Source/e79.c
++++ b/Source/e79.c
+@@ -1109,18 +1109,6 @@ int main(int Narg, char **File)
+ 					if (i == 0)
+ 						hcldwetmdreset(&Eqsys);
+ 
+-					// DEBUG: 4/25 20:00 付近の詳細
+-					if (Daytm.Mon == 4 && Daytm.Day == 25 && Daytm.time >= 19.0 && Daytm.time <= 21.0) {
+-						int k;
+-						for (k = 0; k < Eqsys.Nhcload; k++) {
+-							HCLOAD *hl = &Eqsys.Hcload[k];
+-							if (hl->cmp != NULL && strcmp(hl->cmp->name, "RoomAC") == 0) {
+-								printf("DEBUG C e79: Day=%d Time=%.1f iter=%d wetmode=%c wet=%c xain=%.6f\n",
+-									Daytm.Day, Daytm.time, i, hl->wetmode, hl->wet, hl->xain);
+-							}
+-						}
+-					}
+-
+ 					if (DEBUG)
+ 						printf("再計算が必要な機器のループ %d\n", i);
+ 
 diff --git a/Source/ee/eeinput_s.c b/Source/ee/eeinput_s.c
 index a660340..880d3a8 100644
 --- a/Source/ee/eeinput_s.c
@@ -540,7 +563,7 @@ index ac9bbff..8cee2bd 100644
  		if (type == vptr.type)
  		{
 diff --git a/Source/esy/escntllb_s.c b/Source/esy/escntllb_s.c
-index 2cc09d8..e2e7c71 100644
+index 2cc09d8..06e334d 100644
 --- a/Source/esy/escntllb_s.c
 +++ b/Source/esy/escntllb_s.c
 @@ -66,7 +66,7 @@ int ctlvptr(char *s, SIMCONTL *Simc, int Ncompnt, COMPNT *Compnt, int Nmpath, MP
@@ -552,8 +575,17 @@ index 2cc09d8..e2e7c71 100644
  	int  i, nk;
  	
  	if ((i = (int)strlen(s)) == 0)
+@@ -236,7 +236,7 @@ int kynameptr(char *s, SIMCONTL *Simc, int Ncompnt, COMPNT *Compnt, int Nmpath,
+ 								err = pipevptr(key, (PIPE *)Compnt->eqp, vptr) ;
+ 							else if (strcmp(e, RDPANEL_TYPE) == 0)
+ 								err = rdpnlvptr(key, (RDPNL *)Compnt->eqp, vptr) ;
+-							else if (strcmp(e, VALV_TYPE) == 0 || strcmp(key, TVALV_TYPE) == 0)
++							else if (strcmp(e, VALV_TYPE) == 0 || strcmp(e, TVALV_TYPE) == 0)
+ 								err = valv_vptr(key, (VALV*)Compnt->eqp, vptr);
+ 							else
+ 								Eprint ( "CONTL", Compnt->name ) ;
 diff --git a/Source/esy/escntlsch_s.c b/Source/esy/escntlsch_s.c
-index 139974a..876581f 100644
+index 139974a..517676d 100644
 --- a/Source/esy/escntlsch_s.c
 +++ b/Source/esy/escntlsch_s.c
 @@ -95,7 +95,8 @@ void Contlschdlr(double dTM, int Ncontl, CONTL *Contl, int Nmpath, MPATH *Mpath,
@@ -566,6 +598,19 @@ index 139974a..876581f 100644
  			{
  				if (Contl->cst->type == VAL_CTYPE)
  				{
+@@ -653,12 +654,6 @@ int	chqlreset ( HCLOAD *Hcload )
+ 
+ 	Elo++ ;
+ 
+-	// DEBUG output for VAV investigation
+-	if (strcmp(Hcload->cmp->name, "RoomAC") == 0) {
+-		printf("DEBUG C chqlreset: name=%s wet=%c Ql=%.6f Qs=%.6f Chmode=%c\n",
+-			Hcload->cmp->name, wet, Ql, Qs, chmode);
+-	}
+-
+ 	//if ( chmode == COOLING_SW && wet == 'y' && Ql > 0.0 )
+ 	if ( wet == 'y' && Ql > 1.e-6 || wet=='y' && Qs>=0.0)
+ 	{
 diff --git a/Source/func/DAINYUU.c b/Source/func/DAINYUU.c
 index 489a320..1b964a8 100644
 --- a/Source/func/DAINYUU.c
@@ -752,10 +797,10 @@ index 502b8cb..133378f 100644
  			Eoet = Thex->cmp->elouts ;			// 排気系統（温度）
  			Eoex = Thex->cmp->elouts + 1 ;		// 排気系統（エンタルピー）
 diff --git a/Source/mc/mcvav.c b/Source/mc/mcvav.c
-index bce57d5..b631225 100644
+index bce57d5..d10be9e 100644
 --- a/Source/mc/mcvav.c
 +++ b/Source/mc/mcvav.c
-@@ -248,7 +248,7 @@ void VAVene(int Nvav, VAV *vav, int *VAVrest)
+@@ -248,17 +248,11 @@ void VAVene(int Nvav, VAV *vav, int *VAVrest)
  			elo->control = ON_SW;
  			elo->sysld = 'n';
  			
@@ -764,3 +809,13 @@ index bce57d5..b631225 100644
  				elo->emonitr->control = ON_SW;
  			
  			rest = chvavswreset(vav->Q, vav->chmode, vav) ;
+ 
+-			// DEBUG: VAVene flow change
+-			if (strcmp(vav->name, "VAVUnit") == 0) {
+-				printf("DEBUG C VAVene: name=%s type=%d Go=%.6f G=%.6f diff=%.6f rest=%d Q=%.2f chmode=%c\n",
+-					vav->name, vav->cat->type, Go, vav->G, fabs(vav->G - Go), rest, vav->Q, vav->chmode);
+-			}
+-
+ 			if ( rest == 1 || fabs ( vav->G - Go ) > 1.0e-5 )
+ 			{
+ 				//printf ("VAV 再計算!!\n" ) ;

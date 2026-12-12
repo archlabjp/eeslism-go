@@ -53,7 +53,13 @@ Entry (Main Entry Point for Building Energy Simulation)
     ファイルが開けない等)では、メッセージを標準出力(とログ)に出したのち
     計算を打ち切り、終了コードを持つ *ExitError を返す(winerror.go)。
     プロセスは終了しない。errors.As で取り出した Code が C版の終了コードである。
-  - それ以外の panic(Go 版のバグ等)は error に変えず、そのまま呼び出し元へ伝える。
+  - それ以外の panic(Go 版のバグや、想定外の入力による範囲外アクセス・nil 参照・
+    ゼロ除算等の実行時エラー、パーサの panic)も呼び出し元へは伝えず、計算を打ち切って
+    *PanicError を返す(winerror.go)。panic の値・発生箇所・スタックトレースを持ち、
+    値が error(runtime.Error 等)なら errors.As / errors.Unwrap で元の値に届く。
+    どちらの場合も、それまでに開いたファイルは閉じてから返る。
+    CLI のように Go ランタイムの panic 表示のまま終了したい場合は
+    EntryWithOptions に EntryOptions.PropagatePanics を指定する。
 
 標準出力・標準エラー:
   - Entry は os.Stdout / os.Stderr に出力する(CLI と同じ)。
@@ -79,6 +85,15 @@ type EntryOptions struct {
 
 	// Stderr は標準エラー相当の出力先。nil なら何も出さない(io.Discard と同じ)。
 	Stderr io.Writer
+
+	// PropagatePanics を true にすると、致命的エラー(eeslismExit)以外の panic を
+	// *PanicError に変えず、recover しないままそのまま呼び出し元へ伝える。
+	// Go ランタイムの未回収 panic の表示("panic: runtime error: ..." と、panic の
+	// 発生箇所を起点とする goroutine のスタックトレース)と終了コード 2 を保ちたい
+	// CLI(main.go)や、デバッガで panic の発生箇所に止めたい場合のためのもの。
+	// 既定(false)ではすべての panic を *PanicError として返し、呼び出し元の
+	// プロセスを落とさない。致命的エラーは true でも *ExitError として返す。
+	PropagatePanics bool
 }
 
 /*
@@ -96,17 +111,29 @@ opts.Stdout / opts.Stderr に書く(Go 独自の関数。C版に対応する関�
 (同じ Writer を複数の実行で共有する場合の排他は呼び出し側の責任)。
 致命的エラー(*ExitError)のときも、メッセージは返る前に opts.Stdout に書き終えている。
 
-出力ファイル(.es・.log 等)の扱いとエラーの返し方は Entry と同じ。
-Go のバグ等による panic の表示(ランタイムが os.Stderr に出すもの)は対象外。
+出力ファイル(.es・.log 等)の扱いとエラーの返し方(*ExitError / *PanicError)は Entry と同じ。
+opts.PropagatePanics を指定したときの panic の表示(ランタイムが os.Stderr に出すもの)は
+opts.Stderr の対象外。
 */
 func EntryWithOptions(InFile string, efl_path string, opts EntryOptions) (err error) {
-	// 致命的エラー(eeslismExit による panic)を *ExitError として返す。
+	// 致命的エラー(eeslismExit による panic)を *ExitError として、それ以外の
+	// panic を *PanicError として返す。
 	// 最初に登録するので最後に実行され、以下の defer(入力ファイル・ログファイル・
 	// 日影計算の出力ファイルのクローズ)はすべてこの前に走る。
-	// eeslismExit 以外の panic は recover しない(panicFromEeslismExit 参照)。
+	// PropagatePanics のときは eeslismExit 以外の panic を recover しない
+	// (recover → 再 panic だと表示とスタックトレースが変わるため。panicFromEeslismExit 参照)。
 	defer func() {
 		if panicFromEeslismExit() {
 			err = recover().(*ExitError)
+			return
+		}
+		if opts.PropagatePanics {
+			return
+		}
+		// 発生箇所とスタックは recover する前(panic を起こしたスタックの上)で採る。
+		if pe := newPanicError(); pe != nil {
+			pe.Value = recover()
+			err = pe
 		}
 	}()
 
@@ -290,6 +317,21 @@ func newShadowCalc(Simc *SIMCONTL, M *Model, s string) (*shadowCalc, error) {
 	RET3 += "_ffactor.gchi"
 	RET14 += "_lwr.gchi"
 
+	// 開いた出力ファイルは、成功して sh に渡したあとは Entry の defer が閉じる。
+	// それまでに error を返す・panic する経路(Entry が *PanicError に変える)では
+	// ここで閉じる(ライブラリとして繰り返し呼んだときにディスクリプタを漏らさないため)。
+	handedOver := false
+	defer func() {
+		if handedOver {
+			return
+		}
+		for _, fp := range []*os.File{fp1, fp2, fp3, fp4} {
+			if fp != nil {
+				fp.Close()
+			}
+		}
+	}()
+
 	var err error
 	if fp1, err = os.Create(RET); err != nil {
 		return nil, fmt.Errorf("File not open _shadow.gchi")
@@ -438,6 +480,7 @@ func newShadowCalc(Simc *SIMCONTL, M *Model, s string) (*shadowCalc, error) {
 	sh.uop, sh.ulp, sh.ullp, sh.ulmp = uop, ulp, ullp, ulmp
 	sh.wap, sh.wip, sh.gp = wap, wip, gp
 	sh.fp1, sh.fp2, sh.fp3, sh.fp4 = fp1, fp2, fp3, fp4
+	handedOver = true
 	return sh, nil
 }
 

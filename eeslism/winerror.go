@@ -9,8 +9,11 @@ package eeslism
 
 import (
 	"fmt"
+	"path/filepath"
 	"reflect"
 	"runtime"
+	"runtime/debug"
+	"strings"
 )
 
 const (
@@ -141,5 +144,125 @@ func panicFromEeslismExit() bool {
 		if !more {
 			return false
 		}
+	}
+}
+
+/*
+PanicError は、致命的エラー(eeslismExit)以外の panic により Entry / EntryWithOptions が
+計算を打ち切ったことを表す error である(Go 独自の型。C版に対応するものは無い)。
+
+C版にはない Go 版のバグや、想定外の入力による実行時エラー(範囲外アクセス・nil 参照・
+ゼロ除算等)、パーサの panic(数値の解釈に失敗した strconv のエラー等)が該当する。
+ライブラリとして呼んだときに呼び出し元のプロセスを落とさないよう、Entry の入口で
+recover して返す(doc/library_api_design.md「panic のエラー化」)。
+
+	var pe *eeslism.PanicError
+	if errors.As(err, &pe) {
+		log.Printf("%v\n%s", pe, pe.Stack)
+	}
+	var re runtime.Error // panic の値が error なら Unwrap で届く
+	if errors.As(err, &re) { ... }
+
+Value と発生箇所(Func/File/Line)で panic を区別できるので、壊れた入力を大量に
+与える試験(ファジング)では同じ不具合の重複をまとめる鍵に使える。
+*/
+type PanicError struct {
+	// Value は recover() が返した panic の値(runtime.Error・error・string 等)。
+	Value any
+
+	// Stack は panic 発生時の goroutine のスタックトレース(runtime/debug.Stack の形式)。
+	// 先頭付近は recover 処理と runtime.gopanic のフレームで、その下に panic を起こした
+	// 関数から Entry までのフレームが並ぶ。
+	Stack []byte
+
+	// Func・File・Line は panic を起こした箇所。runtime パッケージ内のフレーム
+	// (runtime.panicdivide・runtime.sigpanic 等)を飛ばし、eeslism パッケージ内で
+	// 最も内側のフレームを採る(strconv 等の標準ライブラリ内で起きた panic なら、
+	// それを呼んだ eeslism の関数)。eeslism パッケージのフレームが無ければ
+	// runtime 以外で最も内側のフレーム。Func は完全修飾名
+	// (例: "github.com/archlabjp/eeslism-go/eeslism.Rmexct")。特定できなければ空。
+	Func string
+	File string
+	Line int
+}
+
+// Error は「どの関数で何が起きたか」を1行で返す。例:
+//
+//	eeslism: Rmexct (blrmaceqcf.go:211) で panic: runtime error: invalid memory address or nil pointer dereference
+func (e *PanicError) Error() string {
+	if e.Func == "" {
+		return fmt.Sprintf("eeslism: panic: %v", e.Value)
+	}
+	return fmt.Sprintf("eeslism: %s (%s:%d) で panic: %v", shortFuncName(e.Func), filepath.Base(e.File), e.Line, e.Value)
+}
+
+// Unwrap は panic の値が error(runtime.Error・*strconv.NumError 等)ならそれを返す。
+// errors.As / errors.Is で元の値に届く。error でなければ nil。
+func (e *PanicError) Unwrap() error {
+	err, _ := e.Value.(error)
+	return err
+}
+
+// shortFuncName は完全修飾の関数名からパッケージのパスを除く
+// ("github.com/archlabjp/eeslism-go/eeslism.(*simRun).dayLoop" → "(*simRun).dayLoop")。
+func shortFuncName(name string) string {
+	if i := strings.LastIndex(name, "/"); i >= 0 {
+		name = name[i+1:]
+	}
+	if i := strings.Index(name, "."); i >= 0 {
+		name = name[i+1:]
+	}
+	return name
+}
+
+// eeslismPkgPrefix は eeslism パッケージの関数の完全修飾名の接頭辞
+// ("github.com/archlabjp/eeslism-go/eeslism.")。
+var eeslismPkgPrefix = eeslismExitFuncName[:strings.LastIndex(eeslismExitFuncName, ".")+1]
+
+/*
+newPanicError は、進行中の panic の発生箇所とスタックトレースを持つ *PanicError を返す
+(Value は呼び出し側が recover() の値を入れる)。panic 中でなければ nil。
+Go 独自の補助関数。
+
+Entry の defer から、recover する前に呼ぶ(panicFromEeslismExit と同じく、
+defer 関数は panic を起こしたゴルーチンのスタックの上で実行されるので、
+runtime.gopanic より下のフレームを辿ると発生箇所が分かる)。
+*/
+func newPanicError() *PanicError {
+	var pcs [128]uintptr
+	// 0: runtime.Callers, 1: newPanicError
+	n := runtime.Callers(2, pcs[:])
+	frames := runtime.CallersFrames(pcs[:n])
+	afterGopanic := false
+	var origin, firstNonRuntime runtime.Frame
+	for {
+		f, more := frames.Next()
+		if afterGopanic && !strings.HasPrefix(f.Function, "runtime.") {
+			if firstNonRuntime.Function == "" {
+				firstNonRuntime = f
+			}
+			if strings.HasPrefix(f.Function, eeslismPkgPrefix) {
+				origin = f
+				break
+			}
+		}
+		if !afterGopanic && f.Function == "runtime.gopanic" {
+			afterGopanic = true
+		}
+		if !more {
+			break
+		}
+	}
+	if !afterGopanic {
+		return nil
+	}
+	if origin.Function == "" {
+		origin = firstNonRuntime
+	}
+	return &PanicError{
+		Stack: debug.Stack(),
+		Func:  origin.Function,
+		File:  origin.File,
+		Line:  origin.Line,
 	}
 }

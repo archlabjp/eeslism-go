@@ -26,9 +26,9 @@ main (Main Entry Point of EESLISM Go)
     機器のカタログデータなどが格納されたディレクトリを指定します。
   これらの引数は、シミュレーションの入力条件を定義し、
   様々な建物のエネルギー性能を評価するための柔軟性を提供します。
-- **シミュレーションの実行**: `eeslism.Entry(*filename, *efl_path)` を呼び出すことで、
+- **シミュレーションの実行**: `eeslism.EntryWithOptions(*filename, *efl_path, opts)` を呼び出すことで、
   実際のエネルギーシミュレーションが開始されます。
-  `eeslism.Entry`関数は、入力データの読み込み、モデルの初期化、
+  `eeslism.EntryWithOptions`関数は、入力データの読み込み、モデルの初期化、
   時間ステップごとの計算ループ、そして結果の出力といった一連のプロセスを統括します。
 - **ログ出力**: `log.SetFlags(log.Lmicroseconds)` は、
   ログメッセージにマイクロ秒単位のタイムスタンプを含める設定です。
@@ -63,7 +63,11 @@ func main() {
 	// 	os.Chdir(*efl_path)
 	// }
 
-	if err := eeslism.Entry(*filename, *efl_path); err != nil {
+	// Entry と同じく os.Stdout / os.Stderr に出す。PropagatePanics により、Go の panic
+	// (Go 版のバグや想定外の入力による実行時エラー)は *PanicError に変えず、従来どおり
+	// Go ランタイムの panic 表示(発生箇所からのスタックトレース)・終了コード 2 で終わる。
+	opts := eeslism.EntryOptions{Stdout: os.Stdout, Stderr: os.Stderr, PropagatePanics: true}
+	if err := eeslism.EntryWithOptions(*filename, *efl_path, opts); err != nil {
 		// C版が exit(code) していた致命的エラー。メッセージは Entry が出力済みなので
 		// 何も表示せず、C版と同じ終了コードで終了する。
 		var exitErr *eeslism.ExitError

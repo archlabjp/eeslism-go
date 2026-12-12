@@ -321,7 +321,7 @@ Go 版は警告を出す。Go 版の方が安全なので追随しない)。
 | ~~`ResetGlobalState` が `Entry` から呼ばれていない~~ | **解決済**(`719a2e5`)。`Entry` 冒頭で呼ぶ。回帰テスト `TestEntry_TwiceProducesIdenticalOutput` |
 | ~~FD の Close 漏れ(`Fwdata`/`Fwdata2`/`VCFILE.Fi`)~~ | **解決済**(`719a2e5`)。`Simc` 生成直後に `defer eeflcloseInput()`。回帰テスト `TestEntry_DoesNotLeakFileDescriptors` |
 | ~~`Preexit()` の `os.Stdin.Read`~~ | **解決済**(`719a2e5`)。キー入力待ちを除去(C版 `-nstop` 常時有効と等価) |
-| ~~`os.Exit` 67件~~・`panic` 189件 | `os.Exit` は**解決済**。全67箇所を `eeslismExit(code)`(`*ExitError` を値とする panic)に置換し、`Entry` の入口の defer で recover して `*ExitError{Code}` を返す(`winerror.go`)。`main.go` は `errors.As` で取り出した `Code` で `os.Exit` する(CLI の標準出力・標準エラー・終了コード・出力ファイルは不変。snapshot 差分ゼロ)。それ以外の `panic` は未着手(下記) |
+| ~~`os.Exit` 67件~~・~~`panic` 189件~~ | **解決済**。`os.Exit` は全67箇所を `eeslismExit(code)`(`*ExitError` を値とする panic)に置換し、`Entry` の入口の defer で recover して `*ExitError{Code}` を返す(`winerror.go`)。それ以外の panic(明示的な `panic(` と実行時エラー)は同じ defer で recover して `*PanicError{Value, Stack, Func, File, Line}` を返す(下記「panic のエラー化」)。CLI は `EntryOptions.PropagatePanics` で従来どおり Go ランタイムの panic 表示・終了コード 2(snapshot 差分ゼロ)。個々の panic を入力エラーとして C版どおりの文言で報告する作業は未(ファジングで洗い出す) |
 | 気象/カタログ/VCFILE のファイル依存 | 具体型注入点は3箇所のみ(`eefiles.go:51,56`, `eevcdat.go:86`)。`io.ReaderAt` / `fs.FS` 化 |
 | ~~標準出力・標準エラーへの直接出力(`fmt.Print*` 約470件)~~ | **解決済**。実行ごとの出力先 `SIMCONTL.Stdout`/`Stderr` 経由にし、`EntryWithOptions(..., EntryOptions{Stdout, Stderr})` で呼び出し側の `io.Writer` を渡せる(下記「標準出力・標準エラーの出力先」)。例外は `FNPws`/`FNXp` の2件 |
 | `Entry` が結果を返さない | 出力は既に `strings.Builder` に全量あり `Eeflclose` も破棄しない。`Entry` のシグネチャは保ち、結果を返す入口を別に設ける |
@@ -358,7 +358,7 @@ Go 版は警告を出す。Go 版の方が安全なので追随しない)。
 | 7-3. 日影・幾何(DIVID/COORDNT/OBS/TREE/POLYGON/SHDSCHTB) | 完了(`dto_shadow.go` + `DATAIN.go`) |
 | `Model` 型・`Eeinput` の2段化 | 完了(`Model` = `eeinput_s.go`、`InputDocument` = `dto_document.go`。`parseInputDocument` → `buildModel`。GDAT/TITLE/WEEK はパース段で `Simc` に即時適用) |
 | `Run(model, opts)` 入口 | 未 |
-| `os.Exit`/`panic` のエラー化 | `os.Exit` は完了(`*ExitError`。下記「`os.Exit` のエラー化」)。`panic` は未 |
+| `os.Exit`/`panic` のエラー化 | 完了(`*ExitError` / `*PanicError`。下記「`os.Exit` のエラー化」「panic のエラー化」) |
 | 結果 DTO / フック | 未 |
 | 標準出力・標準エラーの出力先 | 完了(`EntryOptions`/`EntryWithOptions`。下記「標準出力・標準エラーの出力先」) |
 | ファイル I/O 抽象化 | 未(注入点3箇所 + `Eespre` の `.ewk` 書き出し) |
@@ -393,8 +393,8 @@ API のエラー契約を作り直すことになるため。
    **`Eeinput` の switch を「テキスト→DTO を集める第1パス」と「DTO→内部モデルを
    固定順で構築する第2パス」に割る**のが自然で、第1パスは既に全部揃っている。
 3. **~~`os.Exit` 72件~~ / `panic` 181件**: 実質的なブロッカーはこちら(DTO 化より数が多い)。
-   `os.Exit` は完了(下記「`os.Exit` のエラー化」)。残りは `panic` の扱いと、
-   エラーに「どのセクションのどのエントリか」を載せること。
+   `os.Exit` と `panic` の入口での error 化は完了(下記「`os.Exit` のエラー化」「panic のエラー化」)。
+   残りはエラーに「どのセクションのどのエントリか」を載せること。
    `os.Exit`→`panic`+入口 `recover` の2段構えでよいが、**`recover` 後に返すエラー型**
    (どのセクションのどのエントリか)を決めないと利用者体験は panic と大差ない。
    DTO 化で「どのエントリか」が構造として分かるようになったので索引付きの
@@ -423,12 +423,10 @@ C版が `exit(code)` していた致命的エラー(入力エラー・特異行�
   途中終了でも FD は漏れない(`TestEntry_ExitErrorDoesNotLeakFileDescriptors`)。
   出力ファイルはすべて非バッファの `*os.File` への直接書き込みか、`Eeflclose` での一括書き出し
   なので、defer が走るようになっても途中終了時のファイルの有無・中身は変わらない。
-- **それ以外の panic は recover しない**: 進行中の panic が `eeslismExit` から起きたかを
-  recover せずに `runtime.Callers` で判定する(`panicFromEeslismExit`。`runtime.gopanic` の
-  直下のフレームを見る)。recover → 再 panic だと Go 1.25 以降は表示が
-  `panic: ... [recovered, repanicked]` に変わり、スタックトレースの起点も Entry に変わるため。
-  Go のバグ等による panic は従来どおりの表示・終了コード 2 で落ちる
-  (`TestEntry_NonExitPanicIsNotRecovered`、snapshot の `pcm_spc_table`)。
+- **判別**: 進行中の panic が `eeslismExit` から起きたかを recover せずに
+  `runtime.Callers` で判定する(`panicFromEeslismExit`。`runtime.gopanic` の直下のフレームを見る)。
+  それ以外の panic は当初 recover しなかったが、現在は `*PanicError` として返す
+  (下記「panic のエラー化」。CLI は `PropagatePanics` で recover しない)。
 - **CLI**: `main.go` は `*ExitError` なら何も表示せず `os.Exit(Code)`。それ以外の error は
   従来どおり stderr に出して終了コード 1。
 - **並行実行**: グローバル状態は増やしていない(panic 値と Entry のローカル変数のみ)。
@@ -437,6 +435,75 @@ C版が `exit(code)` していた致命的エラー(入力エラー・特異行�
   `TestMatinvExit_ExitCode`(子プロセス → プロセス内)、`TestBuildVcfile_MissingFileStopsWithExitError`、
   `Test_Sample`(skip 解除)、`TestCoverage_AllComparisonCases` に `simple_cooling_test` と
   `vwv_hcldw_test` を戻した。
+
+## panic のエラー化(完了)
+
+致命的エラー(`eeslismExit`)以外の panic — Go 版のバグや想定外の入力による実行時エラー
+(範囲外アクセス・nil 参照・ゼロ除算等)、パーサの明示的な `panic(err)` / `panic("...")`
+(非テストコードに約154箇所) — でも、ライブラリとして呼んだ `Entry` / `EntryWithOptions` が
+呼び出し元のプロセスを落とさないようにした。
+
+- **型**: `PanicError{Value any; Stack []byte; Func, File string; Line int}`(公開。`winerror.go`)。
+  `Value` は `recover()` の値、`Stack` は `runtime/debug.Stack()`(panic を起こしたスタックの上で採る)。
+  `Func`/`File`/`Line` は発生箇所で、`runtime.gopanic` より下のフレームから runtime パッケージの
+  フレーム(`panicdivide`・`sigpanic` 等)を飛ばし、eeslism パッケージ内で最も内側のものを採る
+  (strconv 等の標準ライブラリ内の panic なら、それを呼んだ eeslism の関数。インライン展開された
+  関数も `runtime.CallersFrames` で展開されるので元の関数名になる)。
+- **`Error()`**: どの関数で何が起きたかを1行で返す。例:
+  - `eeslism: Rmexct (blrmaceqcf.go:211) で panic: runtime error: invalid memory address or nil pointer dereference`
+  - `eeslism: parseRoom (blrmdata.go:293) で panic: strconv.ParseFloat: parsing "abc": invalid syntax`
+  - `eeslism: parseRoom (blrmdata.go:255) で panic: Invalid ble 'Q' at "north: -Q 20.0 ;"`
+  - `eeslism: (*simRun).dayLoop (e79.go:624) で panic: runtime error: integer divide by zero`
+- **`Unwrap()`**: `Value` が error(`runtime.Error`・`*strconv.NumError` 等)ならそれを返すので、
+  `errors.As(err, &runtimeErr)` / `errors.Is` で元の値に届く。error でなければ nil。
+  `*ExitError` とは別の型で、`errors.As(err, &exitErr)` には掛からない。
+- **回収**: `*ExitError` と同じ `EntryWithOptions` 冒頭の defer。`panicFromEeslismExit` が偽なら、
+  recover する前に `newPanicError()` で発生箇所とスタックを採り、`recover()` の値を入れて返す。
+  最後に走る defer なので、入力ファイル(気象データ・VCFILE)・ログ・日影計算の出力ファイルは
+  先に閉じられる。`newShadowCalc` は `_shadow.gchi` 等を開いてから `sh` に渡すまでの間に
+  error を返す・panic する経路で開いたファイルを閉じるようにした(以前は Entry の defer 登録前なので漏れた)。
+  その他の `os.Create`/`os.Open` はすべて開いた関数内で defer Close 済みであることを確認した。
+- **Entry も recover する**: `Entry` は互換の入口だがライブラリ利用者も呼ぶので、既定で
+  `*PanicError` を返す(プロセスを落とさない)側に揃えた。
+- **CLI との切り分け**: `EntryOptions.PropagatePanics bool`(既定 false)。true なら
+  `eeslismExit` 以外の panic を recover しない(`*ExitError` は true でも error で返る)。
+  `main.go` は `Entry` の代わりに `EntryWithOptions(..., EntryOptions{Stdout: os.Stdout, Stderr: os.Stderr,
+  PropagatePanics: true})` を呼ぶ。recover しないので Go ランタイムの表示
+  (`panic: runtime error: ...`、発生箇所を起点とする goroutine スタック、終了コード 2)は従来と同じ。
+  recover して main で再 panic / 同等表示する案は、表示が `[recovered, repanicked]` になったり
+  スタックの起点が変わったりするので採らなかった。スタック上の差は、`main.main` と
+  `EntryWithOptions` の間にあったインライン展開の `eeslism.Entry(...)` フレームが無くなったことと
+  行番号のみ(snapshot は `goroutine N [` 以降を比較しない)。デバッガで発生箇所に止めたい
+  ライブラリ利用者も同じオプションを使える。
+- **goroutine**: 非テストコードに `go` 文は無い(計算はすべて呼び出し元の goroutine で走る)ので、
+  入口の recover で全 panic を拾える。将来内部で goroutine を起動する場合は、その goroutine 内で
+  recover して呼び出し元へ渡す必要がある(入口の recover は別 goroutine の panic を拾えない)。
+- **状態汚染**: 実行ごとの状態は `SIMCONTL`/`Model`/`simRun` のローカルに閉じており、パッケージ変数は
+  読み取り専用のテーブル・正規表現のみ(`ResetGlobalState` はリセット対象なし)。panic 後に同じ
+  プロセスで正常実行しても結果は単独実行と一致する。グローバル状態は増やしていない。
+- **テスト**(`entry_panic_test.go`): `pcm_spc_table`(ゼロ除算)と手で壊した入力3つ
+  (`Vol=abc` → `*strconv.NumError`、未定義の窓名 → nil 参照、壁種別 `-Q` → 文字列 panic)で
+  `*PanicError`(値の型・Func・File:Line・Stack・Unwrap)を返す、`Entry` も同じ、`PropagatePanics` では
+  元の値のまま panic し `*ExitError` は error で返る、panic 後の正常実行が単独実行と一致、
+  panic 1本+正常2本の並行実行(`-race`)、panic 経路で FD が漏れない(ログ・気象データを開いた後)、
+  CLI をビルドしてサブプロセスで実行し終了コード 2・stderr 先頭が
+  `panic: runtime error: integer divide by zero` で発生箇所のフレームから始まる。
+  旧 `TestEntry_NonExitPanicIsNotRecovered` は `TestEntry_PropagatePanics` に置き換えた。
+
+### ファジングへの申し送り
+
+- 入口は `EntryWithOptions(path, eflPath, EntryOptions{})`(出力は捨てる)。終了は
+  nil / `*ExitError`(C版どおりの入力エラー。想定内)/ `*PanicError`(Go 版が落ちた。要調査)の3種。
+  `*PanicError` の `Func`+`File:Line`(と `Value` の型)を重複除去の鍵に使える。
+- 入力はファイルパスでしか渡せないので、各試行で一時ディレクトリにファイルを書く必要がある。
+  出力ファイル(`.es`・`.ewk`・`.log`・`.gchi`)も入力の隣に書かれる(④ファイル I/O 抽象化で解消予定)。
+- 手で見つけた panic(数分で4種): 室の数値欄が数値でない(`parseRoom` の `panic(err)`)、未定義の窓名
+  (`Rmexct` の nil 参照)、壁種別記号の誤り(`parseRoom`)、未定義の機器名を経路に書く
+  (`buildPath` の `Component [...] not found`)、`RUN` の日付欠け(`parseGdatRun` の `panic(EOF)`)。
+  パーサの `panic(err)` は C版では入力エラー(`Eprint` + exit)に当たるものが多いと思われ、
+  C版の文言・終了コードに揃えて `*ExitError` にするかは個別に C版の挙動を確認して決める。
+- 無限ループ・巨大確保(壊れた期間指定等)は panic にならないので、⑤ context 中断・
+  試行ごとのタイムアウトが無いと止められない。
 
 ## 標準出力・標準エラーの出力先(完了)
 
@@ -448,7 +515,8 @@ C版が `stdout`/`stderr` に直接出していたもの(日別進捗 `1/1 *`、
 - **API**: `EntryWithOptions(inFile, eflPath string, opts EntryOptions) error`(`e79.go`)。
   `EntryOptions{Stdout, Stderr io.Writer}`。nil は出力しない(`io.Discard` と同じ)。
   `Entry(inFile, eflPath)` は互換のため残し、`EntryOptions{Stdout: os.Stdout, Stderr: os.Stderr}` を
-  渡すのと同じ(CLI の `main.go` は変更なし)。
+  渡すのと同じ(CLI の `main.go` はこの時点では変更なし。panic のエラー化で `PropagatePanics` 付きの
+  `EntryWithOptions` を呼ぶよう変えた)。
 
   ```go
   var out bytes.Buffer

@@ -273,35 +273,8 @@ func TestEntry_ExitErrorConcurrentWithNormalRuns(t *testing.T) {
 	}
 }
 
-// TestEntry_NonExitPanicIsNotRecovered は、eeslismExit 以外の panic(ここでは
-// 入力ではない PCM 比熱テーブルを入力として渡したときのゼロ除算)を Entry が
-// error に変えず、元の panic 値のまま呼び出し元へ伝えることを検証する。
-// CLI では従来どおり Go ランタイムの panic 表示・終了コード 2 になる
-// (snapshot の L3_system/pcm_wall/pcm_spc_table と同じ)。
-func TestEntry_NonExitPanicIsNotRecovered(t *testing.T) {
-	absEflPath := absBasePath(t)
-	p := prepareExitCaseInput(t, exitCase{input: "../tests/comparison/testdata/L3_system/pcm_wall/pcm_spc_table.txt"}, t.TempDir())
-
-	var recovered any
-	var entryErr error
-	func() {
-		defer func() { recovered = recover() }()
-		entryErr = entryQuiet(p, absEflPath)
-	}()
-	if recovered == nil {
-		t.Fatalf("Entry did not panic (err = %v)", entryErr)
-	}
-	if _, ok := recovered.(*ExitError); ok {
-		t.Fatalf("panic value is *ExitError, want the original runtime error")
-	}
-	re, ok := recovered.(runtime.Error)
-	if !ok {
-		t.Fatalf("panic value = %v (%T), want runtime.Error", recovered, recovered)
-	}
-	if !strings.Contains(re.Error(), "integer divide by zero") {
-		t.Errorf("panic value = %q, want integer divide by zero", re.Error())
-	}
-}
+// eeslismExit 以外の panic の扱い(既定では *PanicError、PropagatePanics では
+// recover しない)は entry_panic_test.go。
 
 // TestEeslismExit_OutsideEntryPanics は、Entry の外で eeslismExit が呼ばれた場合
 // (関数を直接呼ぶ単体テスト等)はプロセスを終了させず、*ExitError の panic として

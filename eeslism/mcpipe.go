@@ -21,7 +21,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"math"
 	"os"
 	"strconv"
 	"strings"
@@ -147,7 +146,7 @@ func Pipecfv(Pipe []*PIPE, ferr *os.File) {
 
 			Eo1 := pipe.Cmp.Elouts[0]
 			cG := spcheatWarn(ferr, Eo1.Fluid) * Eo1.G
-			pipe.Ep = 1.0 - math.Exp(-(pipe.Ko*pipe.L)/cG)
+			pipe.Ep = 1.0 - mathExp(-(pipe.Ko*pipe.L)/cG)
 			pipe.D1 = cG * pipe.Ep
 			pipe.Do = pipe.D1 * Te
 			Eo1.Coeffo = cG

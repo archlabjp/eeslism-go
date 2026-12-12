@@ -71,3 +71,11 @@ func mathCeil(x float64) float64 {
 func mathMod(x, y float64) float64 {
 	return float64(C.fmod(C.double(x), C.double(y)))
 }
+
+func mathCosh(x float64) float64 {
+	return float64(C.cosh(C.double(x)))
+}
+
+func mathErf(x float64) float64 {
+	return float64(C.erf(C.double(x)))
+}

@@ -67,3 +67,11 @@ func mathCeil(x float64) float64 {
 func mathMod(x, y float64) float64 {
 	return math.Mod(x, y)
 }
+
+func mathCosh(x float64) float64 {
+	return math.Cosh(x)
+}
+
+func mathErf(x float64) float64 {
+	return math.Erf(x)
+}

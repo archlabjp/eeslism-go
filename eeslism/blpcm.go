@@ -20,7 +20,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"math"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -667,7 +666,7 @@ func FNPCMState(Ctype int, Ss, Sl, Ql, Ts, Tl, Tp, T float64, PCMp *PCMPARAM) fl
 			}
 		}
 	case 3: // 双曲線関数
-		Temp := math.Cosh((2.0 * PCMp.B / PCMp.T) * (T - Tp))
+		Temp := mathCosh((2.0 * PCMp.B / PCMp.T) * (T - Tp))
 		Qla = 0.5 * Ql * (2.0 * PCMp.B / PCMp.T) / (Temp * Temp)
 	case 4: // ガウス関数（対象）
 		Temp := (T - Tp) / PCMp.b
@@ -682,7 +681,7 @@ func FNPCMState(Ctype int, Ss, Sl, Ql, Ts, Tl, Tp, T float64, PCMp *PCMPARAM) fl
 		Qla = PCMp.a * mathExp(-((T-Tp)/Temp)*((T-Tp)/Temp))
 	case 6: // 誤差関数歪度
 		//Temp := mathExp(-(T - Tp) * (T - Tp) / ((2.0 * PCMp.omega) * PCMp.omega))
-		Qla = Ql / mathSqrt(2.0*PI) * mathExp(-(T-Tp)*(T-Tp)/((2.0*PCMp.omega)*PCMp.omega)) * (1.0 + math.Erf(PCMp.skew*(T-Tp)/(mathSqrt(2.0)*PCMp.omega)))
+		Qla = Ql / mathSqrt(2.0*PI) * mathExp(-(T-Tp)*(T-Tp)/((2.0*PCMp.omega)*PCMp.omega)) * (1.0 + mathErf(PCMp.skew*(T-Tp)/(mathSqrt(2.0)*PCMp.omega)))
 	case 7: // 有理関数
 		if T < 0 {
 			Qla = 0.0

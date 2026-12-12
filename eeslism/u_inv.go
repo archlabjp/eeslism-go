@@ -29,9 +29,12 @@ func Matinv(a []float64, n, m int, s string) error {
 
 	for ipv := 0; ipv < m; ipv++ {
 		/* ---- 最大値探索 ---------------------------- */
+		// C版と同じく i を探索ループの外で宣言する。特異時のエラーメッセージは
+		// ループ脱出後の i(= m)を出す(ipv ではない)。
+		var i int
 		big := 0.0
 		pivot_row := ipv
-		for i := ipv; i < m; i++ {
+		for i = ipv; i < m; i++ {
 			if mathAbs(a[i*n+ipv]) > big {
 				big = mathAbs(a[i*n+ipv])
 				pivot_row = i
@@ -40,9 +43,9 @@ func Matinv(a []float64, n, m int, s string) error {
 		if big == 0.0 {
 			var E string
 			if s != "" {
-				E = fmt.Sprintf("対角要素に０があります  matrix=%dx%d  i=%d  [%s]", m, m, ipv, s)
+				E = fmt.Sprintf("対角要素に０があります  matrix=%dx%d  i=%d  [%s]", m, m, i, s)
 			} else {
-				E = fmt.Sprintf("対角要素に０があります  matrix=%dx%d  i=%d", m, m, ipv)
+				E = fmt.Sprintf("対角要素に０があります  matrix=%dx%d  i=%d", m, m, i)
 			}
 			Matprint("%.2g  ", m, mattemp)
 			return &EprintError{Key: "<matinv>", Msg: E}

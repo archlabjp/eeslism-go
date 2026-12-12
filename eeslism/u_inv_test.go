@@ -2,7 +2,11 @@ package eeslism
 
 import (
 	"bytes"
+	"errors"
 	"math"
+	"os"
+	"os/exec"
+	"strings"
 	"testing"
 )
 
@@ -344,4 +348,99 @@ func TestSeqprint(t *testing.T) {
 	t.Run("2x2 system", func(t *testing.T) {
 		Seqprint("%g ", 2, []float64{2, 1, 1, 3}, "%g", []float64{5, 10})
 	})
+}
+
+// TestMatinv_SingularMessage は特異行列のときのエラーメッセージが C版 matinv と
+// 一致することを確認する。
+//
+// C版はピボット探索ループ `for (i = ipv; i < m; i++)` を抜けた後の i を出すため、
+// どの ipv で特異が見つかっても i は常に m になる(ipv ではない)。
+// 期待値は open_eeslism/Source/lib/u_inv.c をそのままコンパイルし、Eprint/preexit
+// 等だけをスタブにしたハーネスで実行して得た出力(exit code 15)である。
+func TestMatinv_SingularMessage(t *testing.T) {
+	tests := []struct {
+		name    string
+		a       []float64
+		n, m    int
+		s       string
+		wantOut string // Matprint による標準出力(C版 matprint と同じ)
+		wantMsg string
+	}{
+		{
+			name: "zero first column (singular at ipv=0)",
+			a:    []float64{0, 1, 2, 0, 3, 4, 0, 5, 6},
+			n:    3, m: 3, s: "<case1>",
+			wantOut: "\n0  1  2  \n0  3  4  \n0  5  6  \n",
+			wantMsg: "対角要素に０があります  matrix=3x3  i=3  [<case1>]",
+		},
+		{
+			name: "zero last column (singular at ipv=2)",
+			a:    []float64{1, 2, 0, 3, 4, 0, 5, 6, 0},
+			n:    3, m: 3, s: "<case2>",
+			wantOut: "\n1  2  0  \n3  4  0  \n5  6  0  \n",
+			wantMsg: "対角要素に０があります  matrix=3x3  i=3  [<case2>]",
+		},
+		{
+			// n > m(行の間隔が使用寸法より大きい)。C版は mattemp に a の先頭
+			// m*m 要素を詰めてコピーするため、表示される行列は a の先頭 9 要素。
+			name: "stride n=4, m=3 (singular at ipv=1)",
+			a:    []float64{1, 2, 0, 99, 3, 6, 1, 99, 0, 0, 0, 99},
+			n:    4, m: 3, s: "<case3>",
+			wantOut: "\n1  2  0  \n99  3  6  \n1  99  0  \n",
+			wantMsg: "対角要素に０があります  matrix=3x3  i=3  [<case3>]",
+		},
+		{
+			name: "1x1 zero without label",
+			a:    []float64{0},
+			n:    1, m: 1, s: "",
+			wantOut: "\n0  \n",
+			wantMsg: "対角要素に０があります  matrix=1x1  i=1",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var err error
+			out := captureStdout(t, func() {
+				err = Matinv(tt.a, tt.n, tt.m, tt.s)
+			})
+			if out != tt.wantOut {
+				t.Errorf("Matinv() stdout = %q, want %q", out, tt.wantOut)
+			}
+			var e *EprintError
+			if !errors.As(err, &e) {
+				t.Fatalf("Matinv() error = %v, want *EprintError", err)
+			}
+			if e.Key != "<matinv>" {
+				t.Errorf("Key = %q, want %q", e.Key, "<matinv>")
+			}
+			if e.Msg != tt.wantMsg {
+				t.Errorf("Msg = %q, want %q", e.Msg, tt.wantMsg)
+			}
+		})
+	}
+}
+
+// TestMatinvExit_ExitCode は特異行列で matinvExit が C版と同じ文言を標準出力に出し、
+// C版と同じ終了コード(EXIT_MATINV = 15)で終了することを子プロセスで確認する。
+func TestMatinvExit_ExitCode(t *testing.T) {
+	if os.Getenv("EESLISM_TEST_MATINV_EXIT") == "1" {
+		err := Matinv([]float64{1, 2, 0, 3, 4, 0, 5, 6, 0}, 3, 3, "<Syseqv>")
+		matinvExit(nil, err)
+		return
+	}
+	cmd := exec.Command(os.Args[0], "-test.run=^TestMatinvExit_ExitCode$")
+	cmd.Env = append(os.Environ(), "EESLISM_TEST_MATINV_EXIT=1")
+	out, err := cmd.Output()
+	var ee *exec.ExitError
+	if !errors.As(err, &ee) {
+		t.Fatalf("subprocess err = %v, want exit error", err)
+	}
+	if ee.ExitCode() != 15 {
+		t.Errorf("exit code = %d, want 15", ee.ExitCode())
+	}
+	want := "\n1  2  0  \n3  4  0  \n5  6  0  \n" +
+		"xxx <matinv> xxx 対角要素に０があります  matrix=3x3  i=3  [<Syseqv>]\n"
+	if !strings.HasPrefix(string(out), want) {
+		t.Errorf("stdout = %q, want prefix %q", out, want)
+	}
 }

@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"strconv"
 	"unicode"
 )
@@ -107,7 +106,7 @@ SIMCONTL を持たないパース・計算関数は、従来 `ferr msgOut`(= Sim
 type msgOut struct {
 	Stdout io.Writer // 標準出力相当(SIMCONTL.Stdout)。nil なら出さない
 	Stderr io.Writer // 標準エラー相当(SIMCONTL.Stderr)。nil なら出さない
-	Ferr   *os.File  // ログファイル(SIMCONTL.Ferr、C版 ferr)。nil なら出さない
+	Ferr   io.Writer // ログファイル(SIMCONTL.Ferr、C版 ferr)。nil なら出さない
 }
 
 // msg は Simc の現在の出力先から msgOut を作る。

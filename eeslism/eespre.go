@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"fmt"
 	"io"
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -14,9 +13,11 @@ import (
 /*        注釈文の除去             */
 
 // Eesprera removes comments from the input file.
-func Eesprera(file string, ferr msgOut) string {
+// files は入力の読み出し元と .ewk の書き出し先(EntryOptions.InputFS / Input / Output)。
+// nil なら OS のファイルシステム(file は OS のパス)。
+func Eesprera(file string, files *runFiles, ferr msgOut) string {
 	// 設定ファイルを開く
-	fi, err := os.Open(file)
+	fi, err := files.openInput(file)
 	if err != nil {
 		// C版 eesprera と同じ文言・終了コード(この時点では SIMCONTL.Ferr は未オープン)
 		Eprint(ferr, "<eesprera>", file)
@@ -79,13 +80,7 @@ func Eesprera(file string, ferr msgOut) string {
 	// fmt.Fprintln(fb, " ")
 
 	//互換性のために出力
-	fbo, err := os.Create(strings.Join([]string{RET, "bdata0.ewk"}, ""))
-	if err != nil {
-		fmt.Fprintln(ferr.stdout(), "Error creating file: ", err)
-	} else {
-		fmt.Fprint(fbo, fb)
-	}
-	defer fbo.Close()
+	files.writeWork(strings.Join([]string{RET, "bdata0.ewk"}, ""), fb.String(), ferr.stdout())
 
 	return fb.String()
 }
@@ -253,41 +248,17 @@ func Eespre(Simc *SIMCONTL, bdata0 string, Ipath string, key *int) (string, stri
 	fmt.Fprintln(fs, "*")
 	fmt.Fprintln(fsn, "*")
 
-	// ファイルに保存する(互換性のため)
-	fbo, err := os.Create(strings.Join([]string{Ipath, "bdata.ewk"}, ""))
-	if err != nil {
-		fmt.Fprintln(Simc.stdout(), "Error creating file: ", err)
-	} else {
-		fmt.Fprint(fbo, fb)
-		defer fbo.Close()
-	}
+	// ファイルに保存する(互換性のため。EntryOptions.Output 指定時は WriteWorkFiles のときだけ)
+	Simc.files.writeWork(strings.Join([]string{Ipath, "bdata.ewk"}, ""), fb.String(), Simc.stdout())
 
 	// SCHTBデータセット
-	fso, err := os.Create(strings.Join([]string{Ipath, "schtba.ewk"}, ""))
-	if err != nil {
-		fmt.Fprintln(Simc.stdout(), "Error creating file: ", err)
-	} else {
-		fmt.Fprint(fso, fs)
-		defer fso.Close()
-	}
+	Simc.files.writeWork(strings.Join([]string{Ipath, "schtba.ewk"}, ""), fs.String(), Simc.stdout())
 
 	// SCHNMAデータセット
-	fsno, err := os.Create(strings.Join([]string{Ipath, "schnma.ewk"}, ""))
-	if err != nil {
-		fmt.Fprintln(Simc.stdout(), "Error creating file: ", err)
-	} else {
-		fmt.Fprint(fsno, fsn)
-		defer fsno.Close()
-	}
+	Simc.files.writeWork(strings.Join([]string{Ipath, "schnma.ewk"}, ""), fsn.String(), Simc.stdout())
 
 	// WEEKデータセット
-	fwo, err := os.Create(strings.Join([]string{Ipath, "week.ewk"}, ""))
-	if err != nil {
-		fmt.Fprintln(Simc.stdout(), "Error creating file: ", err)
-	} else {
-		fmt.Fprint(fwo, fw)
-		defer fwo.Close()
-	}
+	Simc.files.writeWork(strings.Join([]string{Ipath, "week.ewk"}, ""), fw.String(), Simc.stdout())
 
 	return fb.String(), fs.String(), fsn.String(), fw.String()
 }

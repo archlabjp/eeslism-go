@@ -25,12 +25,12 @@ package eeslism
 
 import (
 	"fmt"
-	"os"
 )
 
-func ZPRINT(lp []*P_MENN, op []*P_MENN, name string, ferr msgOut) {
+// out は出力ファイルの作成先(OutputFS)。
+func ZPRINT(out OutputFS, lp []*P_MENN, op []*P_MENN, name string, ferr msgOut) {
 	name += ".gchi"
-	fp, err := os.Create(name)
+	fp, err := out.Create(name)
 	if err != nil {
 		fmt.Fprintln(ferr.stdout(), "File not open")
 		Preexit(ferr.stdout())

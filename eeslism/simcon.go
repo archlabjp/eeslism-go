@@ -38,7 +38,6 @@ package eeslism
 
 import (
 	"io"
-	"os"
 )
 
 const EEVERSION = "ES4.6"
@@ -104,7 +103,7 @@ type SIMCONTL struct {
 	Perio      bool          // 周期定常計算の時 true
 	Fwdata     io.ReadSeeker // 気象データファイルのファイルポインタ
 	Fwdata2    io.ReadSeeker // 気象データファイルのファイルポインタ(なぜ2つあるのか?)
-	Ferr       *os.File      // ログ(デバッグ出力)と Eprint/Errprint のエラーメッセージの出力先。旧パッケージ変数 Ferr。nil なら出さない(closeLogFile 参照)
+	Ferr       io.Writer     // ログ(デバッグ出力)と Eprint/Errprint のエラーメッセージの出力先(<出力名>.log)。旧パッケージ変数 Ferr。nil なら出さない(closeLogFile 参照)
 	Stdout     io.Writer     // 標準出力相当の出力先(C版の stdout)。進捗・Eprint・Preexit・デバッグ出力など。EntryWithOptions が EntryOptions.Stdout で設定する
 	Stderr     io.Writer     // 標準エラー相当の出力先(C版の stderr)。EntryWithOptions が EntryOptions.Stderr で設定する
 	Ftsupw     []byte        // 給水温度データのファイル(バイナリ)
@@ -136,6 +135,10 @@ type SIMCONTL struct {
 	// Runtime は実行中に変化する状態(C 版の関数内 static 変数・旧パッケージ変数)。
 	// パース・初期化後に不変な上記の設定とは区別する。NewSIMCONTL が newSimRuntime() で初期化する。
 	Runtime simRuntimeT
+
+	// files は入出力先(fileio.go。EntryOptions の InputFS / CatalogFS / Output)。
+	// nil は OS のファイルシステムをパスで直接使う(NewSIMCONTL の既定。単体テスト向け)。
+	files *runFiles
 }
 
 // simRuntimeT はシミュレーション実行中に変化する状態をまとめたもの。

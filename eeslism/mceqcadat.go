@@ -73,7 +73,8 @@ Eqcadata (Equipment Catalog Data Input)
 func Eqcadata(Simc *SIMCONTL, f *EeTokens, Eqcat *EQCAT, efl_path string) {
 	// 圧縮機特性リストを reflist.efl から、
 	// ポンプ・ファンの部分負荷特性の近似式係数を pumpfanlst.efl から読み取る。
-	buildEqcat(parseEqcat(f, Simc.msg()), Refcmpdat(efl_path, Simc.msg()), PFcmpdata(efl_path, Simc.msg()), Eqcat, Simc.msg())
+	efl := Simc.files.catalogFS(efl_path)
+	buildEqcat(parseEqcat(f, Simc.msg()), Refcmpdat(efl, Simc.msg()), PFcmpdata(efl, Simc.msg()), Eqcat, Simc.msg())
 }
 
 // parseEqcat は EQPCAT セクションのトークン列を解釈して DTO を返す。

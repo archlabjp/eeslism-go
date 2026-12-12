@@ -3,8 +3,7 @@ package eeslism
 import (
 	"bufio"
 	"fmt"
-	"io/ioutil"
-	"path/filepath"
+	"io/fs"
 	"strings"
 )
 
@@ -829,8 +828,12 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 	// -------------------------------------------------------
 	// 曜日設定ファイルの読み取り(曜日は実行条件なので Simc.Daywk に直ちに適用する)
 	// -------------------------------------------------------
+	// カタログ(efl_path。EntryOptions.CatalogFS)。OS の efl_path では従来どおり
+	// 絶対パスはそのまま、相対パスは efl_path 起点(osDirFS)。
+	efl := Simc.files.catalogFS(efl_path)
+
 	var fi_dayweek []byte
-	if fi_dayweek, err = ioutil.ReadFile(filepath.Join(efl_path, "dayweek.efl")); err != nil {
+	if fi_dayweek, err = fs.ReadFile(efl, "dayweek.efl"); err != nil {
 		Eprint(Simc.msg(), "<Eeinput>", "dayweek.efl")
 		Preexit(Simc.stdout())
 		eeslismExit(EXIT_DAYWEK)
@@ -925,15 +928,8 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 				File = Simc.Fbmlist
 			}
 
-			var fullpath string
-			if filepath.IsAbs(File) {
-				fullpath = File
-			} else {
-				fullpath = filepath.Join(efl_path, File)
-			}
-
 			var fbmContent []byte
-			if fbmContent, err = ioutil.ReadFile(fullpath); err != nil {
+			if fbmContent, err = fs.ReadFile(efl, File); err != nil {
 				Eprint(Simc.msg(), "<Eeinput>", "wbmlist.efl")
 				Preexit(Simc.stdout())
 				eeslismExit(EXIT_WBMLST)
@@ -969,8 +965,8 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 			// 圧縮機特性リストを reflist.efl から、
 			// ポンプ・ファンの部分負荷特性の近似式係数を pumpfanlst.efl から読み取る。
 			sec.Eqcat = parseEqcat(tokens.GetSection(), Simc.msg())
-			sec.RefCompressors = Refcmpdat(efl_path, Simc.msg())
-			sec.PumpFanCurves = PFcmpdata(efl_path, Simc.msg())
+			sec.RefCompressors = Refcmpdat(efl, Simc.msg())
+			sec.PumpFanCurves = PFcmpdata(efl, Simc.msg())
 
 		case "SYSCMP":
 			sec.Compnt = parseCompo(tokens.GetSection(), Simc.msg())
@@ -1198,7 +1194,7 @@ func buildModel(doc *InputDocument, Ipath string, Simc *SIMCONTL, M *Model) buil
 			buildSunbrk(sec.Sunbrk, &Rmvls.Snbk, Simc.msg())
 
 		case "PCM":
-			buildPCM(sec.PCM, pcmTableDir(filepath.Dir(Ipath)), &Rmvls.PCM, &Rmvls.Pcmiterate, Simc.msg())
+			buildPCM(sec.PCM, Simc.files.pcmTableFS(Ipath), &Rmvls.PCM, &Rmvls.Pcmiterate, Simc.msg())
 
 		case "WALL":
 			buildWall(sec.Wall, sec.WallCatalog, &Rmvls.Wall, &dfwl, Rmvls.PCM, Simc.msg())
@@ -1220,7 +1216,7 @@ func buildModel(doc *InputDocument, Ipath string, Simc *SIMCONTL, M *Model) buil
 			buildAppl(sec.Appl, Schdl, Rmvls.Room, Simc)
 
 		case "VCFILE":
-			buildVcfile(sec.Vcfile, vcfileCwd{}, Simc)
+			buildVcfile(sec.Vcfile, Simc.files.vcfileFS(), Simc)
 
 		case "EQPCAT":
 			buildEqcat(sec.Eqcat, sec.RefCompressors, sec.PumpFanCurves, Eqcat, Simc.msg())

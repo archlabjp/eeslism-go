@@ -26,19 +26,17 @@ package eeslism
 import (
 	"fmt"
 	"io"
-	"os"
 )
 
 /*------計算中の面から見える面と見えない面を判別する際に必要となる
   ベクトルの値を出力する-------------------------*/
 
-func errbekt_print(stdout io.Writer, m int, a []bekt, name string) {
+func errbekt_print(out OutputFS, stdout io.Writer, m int, a []bekt, name string) {
 	var i, j int
-	var fp *os.File
 
 	name += ".gchi"
 
-	fp, err := os.Create(name)
+	fp, err := out.Create(name)
 	if err != nil {
 		fmt.Fprintln(stdout, "File not open errbekt_printf")
 		eeslismExit(1)
@@ -76,13 +74,12 @@ func ffactor_printf(fp4 io.Writer, mp, lp []*P_MENN, Mon, Day int) {
 }
 
 /*-----------法線ベクトルの出力-----------*/
-func e_printf(stdout io.Writer, p []*P_MENN, name string) {
+func e_printf(out OutputFS, stdout io.Writer, p []*P_MENN, name string) {
 	var i int
-	var fp *os.File
 
 	name += ".gchi"
 
-	fp, err := os.Create(name)
+	fp, err := out.Create(name)
 	if err != nil {
 		fmt.Fprintln(stdout, "File not open e_printf")
 		eeslismExit(1)
@@ -109,13 +106,12 @@ func shadow_printf(fp io.Writer, M, D int, mt float64, mp []*P_MENN) {
 }
 
 /*------MP面の情報出力----------------------*/
-func mp_printf(stdout io.Writer, mp []*P_MENN, name string) {
+func mp_printf(out OutputFS, stdout io.Writer, mp []*P_MENN, name string) {
 	var i int
-	var fp *os.File
 
 	name += ".gchi"
 
-	fp, err := os.Create(name)
+	fp, err := out.Create(name)
 	if err != nil {
 		fmt.Fprintln(stdout, "File not open mp_printf")
 		eeslismExit(1)
@@ -133,13 +129,12 @@ func mp_printf(stdout io.Writer, mp []*P_MENN, name string) {
 }
 
 /*------MP面の前面地面のポイント座標出力---------------------*/
-func gp_printf(stdout io.Writer, gp [][]XYZ, mp []*P_MENN, name string) {
+func gp_printf(out OutputFS, stdout io.Writer, gp [][]XYZ, mp []*P_MENN, name string) {
 	var i, k int
-	var fp *os.File
 
 	name += ".gchi"
 
-	fp, err := os.Create(name)
+	fp, err := out.Create(name)
 	if err != nil {
 		fmt.Fprintln(stdout, "File not open gp_printf")
 		eeslismExit(1)
@@ -157,13 +152,12 @@ func gp_printf(stdout io.Writer, gp [][]XYZ, mp []*P_MENN, name string) {
 }
 
 /*------LP面の情報出力---------------------------*/
-func lp_printf(stdout io.Writer, lp []*P_MENN, name string) {
+func lp_printf(out OutputFS, stdout io.Writer, lp []*P_MENN, name string) {
 	var i int
-	var fp *os.File
 
 	name += ".gchi"
 
-	fp, err := os.Create(name)
+	fp, err := out.Create(name)
 	if err != nil {
 		fmt.Fprintln(stdout, "File not open")
 		eeslismExit(1)
@@ -179,14 +173,13 @@ func lp_printf(stdout io.Writer, lp []*P_MENN, name string) {
 }
 
 /*--------------LP面毎の日射遮蔽率出力--------------*/
-func lp_shad_printf(stdout io.Writer, lp []*P_MENN, name string) {
-	var fp *os.File
+func lp_shad_printf(out OutputFS, stdout io.Writer, lp []*P_MENN, name string) {
 	var i, j int
 	lpn := len(lp)
 
 	name += ".gchi"
 
-	fp, err := os.Create(name)
+	fp, err := out.Create(name)
 	if err != nil {
 		fmt.Fprintln(stdout, "File not open lp_shad_printf")
 		eeslismExit(1)

@@ -23,7 +23,6 @@ package eeslism
 
 import (
 	"fmt"
-	"os"
 )
 
 /*
@@ -56,13 +55,14 @@ CG（コンピュータグラフィックス）ソフトウェアで可視化す
 モデルの検証、日影・日射量分布の分析、
 および設計検討のための重要な可視化機能を提供します。
 */
-func HOUSING_PLACE(lp, mp []*P_MENN, RET string, ferr msgOut) {
+// out は出力ファイルの作成先(SIMCONTL.files。EntryOptions.Output)。
+func HOUSING_PLACE(out OutputFS, lp, mp []*P_MENN, RET string, ferr msgOut) {
 	lpn, mpn := len(lp), len(mp)
 	mlpn := lpn + mpn
 
 	// LPの位置データ用ファイル fp1
 	NAMAE1 := RET + "_placeLP.gchi"
-	fp1, err := os.Create(NAMAE1)
+	fp1, err := out.Create(NAMAE1)
 	if err != nil {
 		fmt.Fprintln(ferr.stdout(), "File not open _placeLP.gchi")
 		eeslismExit(1)
@@ -71,7 +71,7 @@ func HOUSING_PLACE(lp, mp []*P_MENN, RET string, ferr msgOut) {
 
 	// OPの位置データ用ファイル fp2
 	NAMAE2 := RET + "_placeOP.gchi"
-	fp2, err := os.Create(NAMAE2)
+	fp2, err := out.Create(NAMAE2)
 	if err != nil {
 		fmt.Fprintln(ferr.stdout(), "File not open _placeOP.gchi")
 		eeslismExit(1)
@@ -80,7 +80,7 @@ func HOUSING_PLACE(lp, mp []*P_MENN, RET string, ferr msgOut) {
 
 	// LPとOPの位置データ用ファイル fp3
 	NAMAE3 := RET + "_placeALL.gchi"
-	fp3, err := os.Create(NAMAE3)
+	fp3, err := out.Create(NAMAE3)
 	if err != nil {
 		fmt.Fprintln(ferr.stdout(), "File not open _placeALL.gchi")
 		eeslismExit(1)

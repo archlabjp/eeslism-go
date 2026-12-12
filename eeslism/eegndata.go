@@ -2,7 +2,6 @@ package eeslism
 
 import (
 	"fmt"
-	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -448,16 +447,21 @@ func buildGdat(in *RunOptions, Simc *SIMCONTL, Daytm *DAYTM, Wd *WDAT) GdatResul
 	s := filepath.Join(Simc.Ofname + ".log")
 
 	// Open the file for writing
-	var err error
-	Simc.Ferr, err = os.Create(s)
+	// (`*log` が無くても C版と同じく空のログファイルを作る。出力先は EntryOptions.Output)
+	Simc.Ferr = nil
+	fl, err := Simc.files.Create(s)
 	if err != nil {
 		// Handle error
+		fl = nil
 	}
 
 	if !in.Print.Log {
 		// Close the file and set ferr to nil if `*log` is not specified
-		Simc.Ferr.Close()
-		Simc.Ferr = nil
+		if fl != nil {
+			fl.Close()
+		}
+	} else if fl != nil {
+		Simc.Ferr = fl
 	}
 
 	return out

@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 )
 
 func cmpprint(stdout io.Writer, id, N int, cmp []COMPNT, Elout []*ELOUT, Elin []*ELIN) {
@@ -53,7 +52,7 @@ func eloutprint(stdout io.Writer, id int, E []*ELOUT, cmp []*COMPNT) {
 	}
 }
 
-func eloutfprint(Ferr *os.File, id int, E []*ELOUT, cmp []*COMPNT) {
+func eloutfprint(Ferr io.Writer, id int, E []*ELOUT, cmp []*COMPNT) {
 	if id == 1 {
 		cfprintf(Ferr, "ELOUT\n  n         id fld contl sysld Cmp   G      cfo    cfin\n")
 	}
@@ -135,7 +134,7 @@ func elinprint(stdout io.Writer, id int, C []*COMPNT, eo []*ELOUT, ei []*ELIN) {
 	}
 }
 
-func elinfprint(Ferr *os.File, id int, C []*COMPNT, eo []*ELOUT, ei []*ELIN) {
+func elinfprint(Ferr io.Writer, id int, C []*COMPNT, eo []*ELOUT, ei []*ELIN) {
 	var E *ELIN
 	var Eo *ELOUT
 	var o, v int

@@ -20,8 +20,7 @@ package eeslism
 import (
 	"fmt"
 	"io"
-	"os"
-	"path/filepath"
+	"io/fs"
 	"strconv"
 	"strings"
 )
@@ -720,9 +719,10 @@ PFcmpdata (Pump/Fan Characteristic Data)
 // 戻り値は DTO(PumpFanCurveSpec のリスト)で、buildEqcat に値として渡される。
 // ファイルが無い場合は空リストを返すので、`EqcatInput.PumpFanCurves` に
 // 特性式係数を直接書けばファイル無しでも PUMP/FAN を定義できる。
-func PFcmpdata(efl_path string, ferr msgOut) []PumpFanCurveSpec {
-	pumpfanlstPath := filepath.Join(efl_path, "pumpfanlst.efl")
-	fl, err := os.Open(pumpfanlstPath)
+//
+// efl はカタログの置き場(efl_path。EntryOptions.CatalogFS)。
+func PFcmpdata(efl fs.FS, ferr msgOut) []PumpFanCurveSpec {
+	fl, err := efl.Open("pumpfanlst.efl")
 	if err != nil {
 		// ファイルが見つからない場合は空のリストを返す
 		return make([]PumpFanCurveSpec, 0)

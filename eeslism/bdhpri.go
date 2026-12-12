@@ -25,15 +25,15 @@ package eeslism
 
 import (
 	"fmt"
-	"os"
 )
 
-func bdhpri(ofile string, rmvls *RMVLS, exs *EXSFS, ferr msgOut) {
+// out は出力ファイルの作成先(SIMCONTL.files。EntryOptions.Output)。
+func bdhpri(out OutputFS, ofile string, rmvls *RMVLS, exs *EXSFS, ferr msgOut) {
 	Nroom := len(rmvls.Room)
 	e := exs.Exs
 
 	file := ofile + "_bdh.es"
-	fp, err := os.Create(file)
+	fp, err := out.Create(file)
 	if err != nil {
 		fmt.Fprintln(ferr.stdout(), "Error opening file:", err)
 		return

@@ -92,9 +92,7 @@ func runBuildGdatWithFileSimc(t *testing.T, in *RunOptions, file string) (*gdatO
 
 	simc := &SIMCONTL{File: file, Dayprn: make([]int, 366), Perio: false}
 	t.Cleanup(func() {
-		if simc.Ferr != nil && simc.Ferr != os.Stderr {
-			simc.Ferr.Close()
-		}
+		simc.closeLogFile()
 	})
 	wd := &WDAT{RNtype: 'C', Intgtsupw: 'N'}
 	daytm := new(DAYTM)

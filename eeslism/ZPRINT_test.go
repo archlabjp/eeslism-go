@@ -54,7 +54,7 @@ func TestZPRINT(t *testing.T) {
 	}
 
 	// Call ZPRINT function
-	ZPRINT(lp, op, testFileName, msgOut{})
+	ZPRINT(osOutput{}, lp, op, testFileName, msgOut{})
 
 	// Check if file was created
 	outputFile := testFileName + ".gchi"
@@ -112,7 +112,7 @@ func TestZPRINT_EmptyData(t *testing.T) {
 	var lp []*P_MENN
 
 	// Should not panic with empty data
-	ZPRINT(lp, op, testFileName, msgOut{})
+	ZPRINT(osOutput{}, lp, op, testFileName, msgOut{})
 
 	// Check if file was created (should be empty or minimal content)
 	outputFile := testFileName + ".gchi"
@@ -188,7 +188,7 @@ func TestZPRINT_MultiplePolygons(t *testing.T) {
 	}
 
 	// Call ZPRINT function
-	ZPRINT(lp, op, testFileName, msgOut{})
+	ZPRINT(osOutput{}, lp, op, testFileName, msgOut{})
 
 	// Read and verify file content
 	outputFile := testFileName + ".gchi"

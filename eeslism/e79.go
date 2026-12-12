@@ -4,6 +4,7 @@ package eeslism
 import (
 	"fmt"
 	"io"
+	"io/fs"
 	"path/filepath"
 	"strings"
 
@@ -100,6 +101,39 @@ type EntryOptions struct {
 	// プロセスを落とさない。致命的エラーは true でも *ExitError として返す。
 	PropagatePanics bool
 
+	// InputFS は入力ファイルと、入力から名前で参照されるファイル(PCM の物性値テーブル
+	// spcheattable= / conducttable=、VCFILE の -f)を読むファイルシステム。
+	// CLI のカレントディレクトリに当たり、EntryWithOptions の InFile はこの上の
+	// スラッシュ区切りの名前("case.txt"、"sub/case.txt")になる。PCM テーブルは入力ファイルの
+	// あるディレクトリ、VCFILE はルートを起点に解決する(CLI と同じ)。
+	// nil なら OS のファイルシステム(InFile は OS のパス)。
+	// 指定したときは Output も指定すること(しないと EntryWithOptions はエラーを返す)。
+	InputFS fs.FS
+
+	// Input は入力ファイルの中身。nil でなければ InFile を開かずにこれを読む
+	// (InFile は出力ファイル名・.es ヘッダの元になる名前としてだけ使う)。
+	// 入力から参照されるファイルは InputFS から読む(InputFS が nil なら見つからない扱い)。
+	// 指定したときは Output も指定すること。
+	Input io.Reader
+
+	// CatalogFS はカタログ(efl_path 以下の dayweek.efl・wbmlist.efl・reflist.efl・
+	// pumpfanlst.efl・supw.efl と気象データ)を読むファイルシステム。
+	// 指定したときの efl_path は CatalogFS 内のディレクトリ名("" または "." ならルート)。
+	// nil なら OS のディレクトリ efl_path。
+	CatalogFS fs.FS
+
+	// Output は出力ファイル(.es・<出力名>.log・日影計算の .gchi)の作成先。
+	// DirOutput(ディレクトリに書く)・MemOutput(メモリに貯める)か、任意の OutputFS を渡す。
+	// nil なら OS のファイルシステムに、入力ファイル名(または GDAT の out=)から決まる
+	// パスで書く(Entry・CLI と同じ)。
+	Output OutputFS
+
+	// WriteWorkFiles を true にすると、前処理の中間ファイル(<入力名>bdata0.ewk・bdata.ewk・
+	// schtba.ewk・schnma.ewk・week.ewk)も Output に書く。C版の後段が読み直すための
+	// ファイルで、Go 版は内容をメモリで受け渡すため計算には使わない。
+	// Output が nil(OS に書く実行。CLI)では、互換のため常に書く。
+	WriteWorkFiles bool
+
 	// testHook はパッケージ内テスト専用の差し込み口(非公開)。nil でなければ
 	// 入力読み込みの直後("input")と日ループの先頭("day")で呼ぶ。壊れた入力の
 	// panic はファジングでほぼ入力エラーに直したので、*PanicError の回収・FD の後始末・
@@ -122,9 +156,34 @@ opts.Stdout / opts.Stderr に書く(Go 独自の関数。C版に対応する関�
 (同じ Writer を複数の実行で共有する場合の排他は呼び出し側の責任)。
 致命的エラー(*ExitError)のときも、メッセージは返る前に opts.Stdout に書き終えている。
 
-出力ファイル(.es・.log 等)の扱いとエラーの返し方(*ExitError / *PanicError)は Entry と同じ。
+エラーの返し方(*ExitError / *PanicError)は Entry と同じ。
 opts.PropagatePanics を指定したときの panic の表示(ランタイムが os.Stderr に出すもの)は
 opts.Stderr の対象外。
+
+ファイル入出力(fileio.go):
+  - opts.InputFS / Input / CatalogFS / Output を指定しなければ Entry と同じく OS の
+    ファイルシステムを使う(InFile・efl_path は OS のパス、出力は入力ファイルの隣)。
+  - opts.InputFS を指定すると InFile はその上のスラッシュ区切りの名前になり、PCM の
+    物性値テーブル・VCFILE のデータファイルもそこから読む。opts.CatalogFS を指定すると
+    efl_path はその中のディレクトリ名になる。opts.Output に MemOutput を渡せばディスクに
+    一切書かずに計算でき、結果は MemOutput.Files で取り出せる。
+
+	out := eeslism.NewMemOutput()
+	err := eeslism.EntryWithOptions("case.txt", ".", eeslism.EntryOptions{
+		InputFS:   os.DirFS("cases"), // または fstest.MapFS 等
+		CatalogFS: os.DirFS("Base"),
+		Output:    out,
+	})
+	rm, _ := out.File("case_rm.es")
+
+  - 入力を InputFS / Input で渡したときは Output も必須(無ければ計算せずにエラーを返す)。
+    CatalogFS 内のディレクトリとして efl_path が不正なときも計算せずにエラー(*fs.PathError)を返す。
+  - 出力先を指定した実行では、前処理の中間ファイル(.ewk)は opts.WriteWorkFiles のときだけ書く。
+  - 致命的エラー・panic で計算が途中で止まったときも、Output から作った書き込み先はすべて
+    閉じてから返る。そのとき残るファイル(.ewk・途中までの .log・日影の .gchi 等。.es は
+    書かれない)は CLI がディスクに残すものと同じ。
+  - 実行ごとの入出力先は SIMCONTL に持たせるので、同じ InputFS・CatalogFS を共有しても、
+    実行ごとに別の MemOutput を渡せば並行に呼んでよい。
 */
 func EntryWithOptions(InFile string, efl_path string, opts EntryOptions) (err error) {
 	// 致命的エラー(eeslismExit による panic)を *ExitError として、それ以外の
@@ -160,7 +219,16 @@ func EntryWithOptions(InFile string, efl_path string, opts EntryOptions) (err er
 	// 回帰テスト: TestEntry_TwiceProducesIdenticalOutput
 	ResetGlobalState()
 
+	// 入出力先(fileio.go)。出力ファイルは正常終了・致命的エラー・panic のいずれでも
+	// closeAll が閉じ残しを閉じる(recover の defer より後に登録するので先に走る)。
+	files, err := newRunFiles(efl_path, opts)
+	if err != nil {
+		return err
+	}
+	defer files.closeAll()
+
 	Simc := NewSIMCONTL()
+	Simc.files = files
 	// 標準出力・標準エラー相当の出力先(nil は出力しない)。
 	Simc.Stdout, Simc.Stderr = opts.Stdout, opts.Stderr
 	if Simc.Stdout == nil {
@@ -260,7 +328,7 @@ func eeReadInput(Simc *SIMCONTL, InFile string, efl_path string) (M *Model, Flou
 	Ifile = filepath.Dir(Ifile)
 
 	// 注釈文の除去
-	bdata0 := Eesprera(s, Simc.msg())
+	bdata0 := Eesprera(s, Simc.files, Simc.msg())
 
 	// スケジュ－ルデ－タの作成
 	EWKFile := strings.TrimSuffix(s, filepath.Ext(s))
@@ -301,10 +369,10 @@ type shadowCalc struct {
 	gp  [][]XYZ // 地面の座標(X,Y,Z)
 	co  float64 // 壁面への太陽光線の入射角
 
-	fp1 *os.File // _shadow.gchi : MPの影面積の出力
-	fp2 *os.File // _I.gchi : MPの日射量の出力
-	fp3 *os.File // _lwr.gchi : MPの長波長放射量の出力
-	fp4 *os.File // _ffactor.gchi : MPの形態係数の出力
+	fp1 io.WriteCloser // _shadow.gchi : MPの影面積の出力
+	fp2 io.WriteCloser // _I.gchi : MPの日射量の出力
+	fp3 io.WriteCloser // _lwr.gchi : MPの長波長放射量の出力
+	fp4 io.WriteCloser // _ffactor.gchi : MPの形態係数の出力
 }
 
 // newShadowCalc は外部障害物がある場合に、座標変換・形態係数(天空)・裏表判定ベクトルを
@@ -324,7 +392,7 @@ func newShadowCalc(Simc *SIMCONTL, M *Model, s string) (*shadowCalc, error) {
 	var wap []float64
 	var wip [][]float64
 	var gp [][]XYZ
-	var fp1, fp2, fp3, fp4 *os.File
+	var fp1, fp2, fp3, fp4 io.WriteCloser
 
 	RET := STRCUT(s, ".")
 	RET1 := RET
@@ -345,7 +413,7 @@ func newShadowCalc(Simc *SIMCONTL, M *Model, s string) (*shadowCalc, error) {
 		if handedOver {
 			return
 		}
-		for _, fp := range []*os.File{fp1, fp2, fp3, fp4} {
+		for _, fp := range []io.WriteCloser{fp1, fp2, fp3, fp4} {
 			if fp != nil {
 				fp.Close()
 			}
@@ -353,19 +421,19 @@ func newShadowCalc(Simc *SIMCONTL, M *Model, s string) (*shadowCalc, error) {
 	}()
 
 	var err error
-	if fp1, err = os.Create(RET); err != nil {
+	if fp1, err = Simc.files.Create(RET); err != nil {
 		return nil, fmt.Errorf("File not open _shadow.gchi")
 	}
 
-	if fp2, err = os.Create(RET1); err != nil {
+	if fp2, err = Simc.files.Create(RET1); err != nil {
 		return nil, fmt.Errorf("File not open _I.gchi")
 	}
 
-	if fp3, err = os.Create(RET14); err != nil {
+	if fp3, err = Simc.files.Create(RET14); err != nil {
 		return nil, fmt.Errorf("File not open _lwr.gchi")
 	}
 
-	if fp4, err = os.Create(RET3); err != nil {
+	if fp4, err = Simc.files.Create(RET3); err != nil {
 		return nil, fmt.Errorf("File not open _ffactor.gchi")
 	}
 
@@ -444,7 +512,7 @@ func newShadowCalc(Simc *SIMCONTL, M *Model, s string) (*shadowCalc, error) {
 	}
 
 	//------CG確認用データ作成-------
-	HOUSING_PLACE(lp, mp, RET15, Simc.msg())
+	HOUSING_PLACE(Simc.files, lp, mp, RET15, Simc.msg())
 
 	//----前面地面代表点および壁面の中心点Gを求める--------
 	GRGPOINT(mp)
@@ -626,7 +694,7 @@ func (r *simRun) initModel(efl_path string) {
 
 	*******************/
 
-	bdhpri(Simc.Ofname, Rmvls, Exsf, Simc.msg())
+	bdhpri(Simc.files, Simc.Ofname, Rmvls, Exsf, Simc.msg())
 }
 
 // dayLoop は日ループと時刻ループを回す。C版 e79.c の main() の

@@ -3,9 +3,8 @@ package eeslism
 import (
 	"fmt"
 	"io"
-	"io/ioutil"
+	"io/fs"
 	"os"
-	"path/filepath"
 	"strings"
 )
 
@@ -41,28 +40,25 @@ eeflopen (Energy Simulation File Open)
 func (Simc *SIMCONTL) eeflopen(Flout []*FLOUT, efl_path string) {
 	// 気象データファイルを開く
 	if Simc.Wdtype == 'H' {
-		var fullpath string
-		if filepath.IsAbs(Simc.Wfname) {
-			fullpath = Simc.Wfname
-		} else {
-			fullpath = filepath.Join(efl_path, Simc.Wfname)
-		}
+		// カタログ(efl_path。EntryOptions.CatalogFS)から開く。OS の efl_path では
+		// 従来どおり絶対パスはそのまま、相対パスは efl_path 起点(osDirFS)。
+		efl := Simc.files.catalogFS(efl_path)
 
 		var err error
-		Simc.Fwdata, err = os.Open(fullpath)
+		Simc.Fwdata, err = openReadSeeker(efl, Simc.Wfname)
 		if err != nil {
 			Eprint(Simc.msg(), "<eeflopen>", Simc.Wfname) // C版はパスを付けない気象データファイル名を出す
 			Preexit(Simc.stdout())
 			eeslismExit(EXIT_WFILE)
 		}
-		Simc.Fwdata2, err = os.Open(fullpath)
+		Simc.Fwdata2, err = openReadSeeker(efl, Simc.Wfname)
 		if err != nil {
 			Eprint(Simc.msg(), "<eeflopen>", Simc.Wfname)
 			Preexit(Simc.stdout())
 			eeslismExit(EXIT_WFILE)
 		}
 
-		Simc.Ftsupw, err = ioutil.ReadFile(filepath.Join(efl_path, "supw.efl"))
+		Simc.Ftsupw, err = fs.ReadFile(efl, "supw.efl")
 		if err != nil {
 			Eprint(Simc.msg(), "<eeflopen>", "supw.efl")
 			Preexit(Simc.stdout())
@@ -136,11 +132,13 @@ func (Simc *SIMCONTL) eeflcloseInput() {
 //
 // closeLogFile は Gdata が開いたログファイル(Simc.Ferr)を閉じて nil に戻す。
 // nil(`*log` 無し)のときは何もしない。呼び出し側が os.Stderr 等を差し込んだ場合
-// (テスト等)はそれを閉じない。
+// (テスト等)はそれを閉じない。io.Closer でない Writer(bytes.Buffer 等)は閉じずに nil に戻す。
 func (Simc *SIMCONTL) closeLogFile() {
 	f := Simc.Ferr
-	if f != nil && f != os.Stderr && f != os.Stdout {
-		f.Close()
+	if f != nil && f != io.Writer(os.Stderr) && f != io.Writer(os.Stdout) {
+		if c, ok := f.(io.Closer); ok {
+			c.Close()
+		}
 		Simc.Ferr = nil
 	}
 }
@@ -175,7 +173,7 @@ func Eeflclose(Simc *SIMCONTL, Flout []*FLOUT) {
 	Simc.closeLogFile()
 
 	for _, fl = range Flout {
-		fo, err := os.Create(fl.Fname)
+		fo, err := Simc.files.Create(fl.Fname)
 		if err != nil {
 			Eprint(Simc.msg(), "<eeflopen>", fl.Fname)
 			eeslismExit(EXIT_WFILE)

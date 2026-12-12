@@ -640,7 +640,7 @@ func TestEqcadata_IsCompositionOfParseAndBuild(t *testing.T) {
 	Eqcadata(NewSIMCONTL(), eqcatSection(t, eqcatSampleText), &e1, "../Base")
 
 	var e2 EQCAT
-	buildEqcat(eqcatSampleInput(), Refcmpdat("../Base", stderrMsg()), PFcmpdata("../Base", stderrMsg()), &e2, msgOut{})
+	buildEqcat(eqcatSampleInput(), Refcmpdat(osDirFS("../Base"), stderrMsg()), PFcmpdata(osDirFS("../Base"), stderrMsg()), &e2, msgOut{})
 
 	if diff := cmp.Diff(e1, e2, eqcatCmpOptions()); diff != "" {
 		t.Errorf("Eqcadata と build(手組み DTO) が一致しない (-Eqcadata +dto):\n%s", diff)

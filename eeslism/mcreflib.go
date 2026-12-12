@@ -20,8 +20,7 @@ package eeslism
 import (
 	"bufio"
 	"io"
-	"os"
-	"path/filepath"
+	"io/fs"
 	"strings"
 )
 
@@ -32,9 +31,10 @@ import (
 // (doc/library_api_design.md「カタログ(外部ファイル)も DTO にできる形にする」)。
 // ファイルが無い場合は空リストを返すので、`EqcatInput.Compressors` に
 // 圧縮機特性を直接書けばファイル無しでも REFA を定義できる。
-func Refcmpdat(efl_path string, ferr msgOut) []RefCompressorSpec {
-	reflistPath := filepath.Join(efl_path, "reflist.efl")
-	frf, err := os.Open(reflistPath)
+//
+// efl はカタログの置き場(efl_path。EntryOptions.CatalogFS)。
+func Refcmpdat(efl fs.FS, ferr msgOut) []RefCompressorSpec {
+	frf, err := efl.Open("reflist.efl")
 	if err != nil {
 		Eprint(ferr, " file ", "reflist.efl")
 		// ファイルが見つからない場合は空のスライスを返す

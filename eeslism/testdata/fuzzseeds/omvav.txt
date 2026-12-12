@@ -1,0 +1,71 @@
+
+TITLE
+	L2-11 OMVAV Solar Air Collector Test ;
+
+GDAT
+	FILE w=tokyo_3column_SI.has ;
+	RUN (1/1) 1/1-1/1 ;
+	PRINT 1/1-1/1 *wd ;
+*
+
+EXSRF
+	r=0.2 ;
+	south a=0.0 ;
+	north a=180.0 ;
+	east  a=90.0 ;
+	west  a=270.0 ;
+	Hor ;
+	earth Z=1.5 ;
+*
+
+WALL
+	-E:ExtWall  RC-150 FPS-50 GPB-12 ;
+
+	-F:Floor  GPB-12 FPS-100 RC-150 ;
+
+	-R:SolarRoof FPS-100 <C> GPB-12 type=A1 tra=0.8 Ksu=8.0 Ksd=4.0 fcu=0.5 fcd=0.5 t=50 Esu=0.9 Esd=0.9 ;
+*
+
+ROOM
+	TestRoom  Vol=100.0
+		*s
+		alc=4.6
+
+		south: -E ExtWall 20.0 ;
+		north: -E ExtWall 20.0 ;
+		east:  -E ExtWall 12.5 ;
+		west:  -E ExtWall 12.5 ;
+
+		Hor: -R SolarRoof alc=6.6 40.0 i=SolarPanel ;
+
+		earth: -F Floor 40.0 ;
+	*
+*
+
+EQPCAT
+	OMVAV omvavcat Gmax=0.3 Gmin=0.05 ;
+
+	FAN testfan Qmax=200.0 ;
+*
+
+SYSCMP
+	OMController -c omvavcat -control SolarPanel ;
+
+	SupplyFan -c testfan ;
+
+	TestRoom -Nin 1 ;
+*
+
+SYSPTH
+	SolarPath -sys A -f A
+		> _OA SolarPanel OMController SupplyFan TestRoom > ;
+*
+
+CONTL
+	%s -s SolarSchedule 801-(-)-1700 ;
+
+	LOAD -e OMController SolarPanel_Tout=55 ;
+
+	SolarPath=SolarSchedule ;
+*
+*

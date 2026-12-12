@@ -1,0 +1,60 @@
+
+TITLE
+	L2-08 STHEAT Electric Storage Heater Test ;
+
+GDAT
+	FILE w=tokyo_3column_SI.has ;
+	RUN (1/1) 1/1-1/1 ;
+	PRINT 1/1-1/1 *wd ;
+*
+
+EXSRF
+	r=0.2 ;
+	south a=0.0 ;
+	north a=180.0 ;
+	east  a=90.0 ;
+	west  a=270.0 ;
+	Hor ;
+	earth Z=1.5 ;
+*
+
+WALL
+	-E:ExtWall  RC-150 FPS-50 GPB-12 ;
+	-R:Roof  GPB-12 FPS-100 RC-150 ;
+	-F:Floor  GPB-12 FPS-100 RC-150 ;
+*
+
+ROOM
+	TestRoom  Vol=80.0
+		*s
+		alc=4.6
+		south: -E ExtWall 16.0 ;
+		north: -E ExtWall 16.0 ;
+		east:  -E ExtWall 10.0 ;
+		west:  -E ExtWall 10.0 ;
+		Hor: -R Roof 32.0 ;
+		earth: -F Floor 32.0 ;
+	*
+*
+
+EQPCAT
+	STHEAT shtcat Q=2000 eff=0.95 Hcap=10000000 KA=5.0 ;
+*
+
+SYSCMP
+	StorageHeater -c shtcat -room TestRoom -Tinit 40 ;
+
+	TestRoom -Nin 1 ;
+*
+
+SYSPTH
+	HeaterPath -sys A -f A
+		> (0.05) StorageHeater TestRoom > ;
+*
+
+CONTL
+	HeaterPath=HeaterSchedule ;
+
+	%s -s HeaterSchedule 0-(-)-700 2301-(-)-2400 ;
+*
+*

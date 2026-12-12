@@ -1,0 +1,65 @@
+
+TITLE
+	L2-01 Boiler Heating System Test ;
+
+GDAT
+	FILE w=tokyo_3column_SI.has ;
+	RUN (1/1) 1/1-1/1 ;
+	PRINT 1/1-1/1 *wd ;
+*
+
+EXSRF
+	r=0.2 ;
+	south a=0.0 ;
+	north a=180.0 ;
+	east  a=90.0 ;
+	west  a=270.0 ;
+	Hor ;
+	earth Z=1.5 ;
+*
+
+WALL
+	-E:ExtWall  RC-150 FPS-50 GPB-12 ;
+
+	-R:Roof     FPS-100 GPB-12 ;
+
+	-F:Floor    GPB-12 FPS-100 RC-150 ;
+*
+
+ROOM
+	TestRoom  Vol=100.0
+		*s
+		alc=4.6
+
+		south: -E ExtWall 20.0 ;
+		north: -E ExtWall 20.0 ;
+		east:  -E ExtWall 12.5 ;
+		west:  -E ExtWall 12.5 ;
+
+		Hor:   -R Roof 40.0 ;
+
+		earth: -F Floor 40.0 ;
+	*
+*
+
+EQPCAT
+	BOI testboi Qo=3200 ;
+*
+
+SYSCMP
+	Boiler -c testboi ;
+*
+
+SYSPTH
+	HeatingPath -sys A -f W
+		> (0.05) Boiler > ;
+*
+
+CONTL
+	HeatingPath=HeatingSchedule ;
+
+	LOAD -e Boiler Boiler_Tout=45 ;
+
+	%s -s HeatingSchedule 600-(-)-2200 ;
+*
+*

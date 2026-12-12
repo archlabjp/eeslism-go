@@ -1,0 +1,83 @@
+
+TITLE
+	L2-COORDNT-SBLK Sunbreak Test ;
+
+GDAT
+	FILE w=tokyo_3column_SI.has ;
+	RUN (7/20) 7/20-7/20 ;
+	PRINT 7/20-7/20 *wd ;
+*
+
+EXSRF
+	r=0.2 ;
+	south a=0.0 ;
+	north a=180.0 ;
+	east  a=90.0 ;
+	west  a=270.0 ;
+	Hor ;
+	earth Z=1.5 ;
+*
+
+WALL
+	-E:ExtWall  RC-150 FPS-50 GPB-12 ;
+
+	-R:Roof     FPS-100 GPB-12 ;
+
+	-F:Floor    GPB-12 FPS-100 RC-150 ;
+*
+
+WINDOW
+	SouthWindow
+		t=0.65 B=0.15 R=0.50 ;
+*
+
+COORDNT
+	BDP SouthWall -xyz 0.0 10.0 0.0 -WA 0.0 -WB 90.0 -WH 6.0 3.0 ;
+
+	SBLK HISASI Hisashi1 -xy 0.6 2.4 -DW 0.8 2.8 -a 90.0 -rgb 0.9 0.9 0.9 ;
+	SBLK SODEKABE Sode1 -xy 0.6 0.4 -DH 0.6 2.0 -a 90.0 -rgb 0.9 0.9 0.9 ;
+	SBLK BARUKONI Baruko1 -xy 3.6 2.4 -DHWh 1.0 2.0 1.2 1.1 -ref 0.2 -rgb 0.85 0.85 0.85 ;
+	SBLK MADOHIYOKE Screen1 -xy 5.0 2.4 -DHW 0.12 1.6 0.8 -rgb 0.5 0.5 0.5 ;
+
+	RMP SouthWin1 LivingRoom -xyb 1.0 0.8 -WH 2.0 1.5 -ref 0.3 ;
+	*
+*
+
+ROOM
+	LivingRoom  Vol=80.0
+		*s
+		alc=4.6
+
+		south: -E ExtWall 18.0 ;
+			-W SouthWindow 3.0 i=SouthWall rmp=SouthWin1 ;
+
+		north: -E ExtWall 16.0 ;
+
+		east:  -E ExtWall 10.0 ;
+
+		west:  -E ExtWall 10.0 ;
+
+		Hor:   -R Roof 32.0 ;
+
+		earth: -F Floor 32.0 ;
+	*
+*
+
+EQPCAT
+	BOI minboi Qo=100 ;
+*
+
+SYSCMP
+	MinBoiler -c minboi ;
+*
+
+SYSPTH
+	MinPath -sys A -f W
+		> (0.01) MinBoiler > ;
+*
+
+CONTL
+	MinPath=StopSchedule ;
+	%s -s StopSchedule 0-(-)-0 ;
+*
+*

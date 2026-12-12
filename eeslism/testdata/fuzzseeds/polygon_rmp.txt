@@ -1,0 +1,80 @@
+
+TITLE
+	L2-POLYGON-RMP Polygon Receiving Surface Test ;
+
+GDAT
+	FILE w=tokyo_3column_SI.has ;
+	RUN (7/20) 7/20-7/20 ;
+	PRINT 7/20-7/20 *wd ;
+*
+
+EXSRF
+	r=0.2 ;
+	south a=0.0 ;
+	north a=180.0 ;
+	east  a=90.0 ;
+	west  a=270.0 ;
+	Hor ;
+	earth Z=1.5 ;
+*
+
+WALL
+	-E:ExtWall  RC-150 FPS-50 GPB-12 ;
+
+	-R:Roof     FPS-100 GPB-12 ;
+
+	-F:Floor    GPB-12 FPS-100 RC-150 ;
+*
+
+WINDOW
+	SouthWindow
+		t=0.65 B=0.15 R=0.50 ;
+*
+
+POLYGON
+	RMP 4 SouthPoly LivingRoom
+		-xyz 0.0 10.0 0.0  6.0 10.0 0.0  6.0 10.0 3.0  0.0 10.0 3.0
+		-ref 0.1 -refg 0.2 -grpx 2.0 -rgb 0.85 0.85 0.9 ;
+	OBS 4 ShadeWall shade1
+		-xyz 0.0 16.0 0.0  8.0 16.0 0.0  8.0 16.0 5.0  0.0 16.0 5.0
+		-ref 0.3 -refg 0.2 -grpx 1.5 -rgb 0.7 0.7 0.7 ;
+*
+
+ROOM
+	LivingRoom  Vol=80.0
+		*s
+		alc=4.6
+
+		south: -E ExtWall 18.0 rmp=SouthPoly ;
+			-W SouthWindow 3.0 rmp=SouthPoly ;
+
+		north: -E ExtWall 16.0 ;
+
+		east:  -E ExtWall 10.0 ;
+
+		west:  -E ExtWall 10.0 ;
+
+		Hor:   -R Roof 32.0 ;
+
+		earth: -F Floor 32.0 ;
+	*
+*
+
+EQPCAT
+	BOI minboi Qo=100 ;
+*
+
+SYSCMP
+	MinBoiler -c minboi ;
+*
+
+SYSPTH
+	MinPath -sys A -f W
+		> (0.01) MinBoiler > ;
+*
+
+CONTL
+	MinPath=StopSchedule ;
+	%s -s StopSchedule 0-(-)-0 ;
+*
+*

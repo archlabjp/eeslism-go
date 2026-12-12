@@ -1,0 +1,109 @@
+
+TITLE
+	L2-06 Heating/Cooling Coil Test ;
+
+GDAT
+	FILE w=tokyo_3column_SI.has ;
+	RUN (7/25) 7/25-7/25 ;
+	PRINT 7/25-7/25 *wd ;
+*
+
+EXSRF
+	r=0.2 ;
+	south a=0.0 ;
+	north a=180.0 ;
+	east a=90.0 ;
+	west a=270.0 ;
+	Hor ;
+	earth Z=1.5 ;
+*
+
+WALL
+	-E:ExtWall RC-150 FPS-50 GPB-12 ;
+	-R:Roof FPS-100 GPB-12 ;
+	-F:Floor GPB-12 FPS-100 RC-150 ;
+*
+
+ROOM
+	TestRoom1 Vol=100.0
+		*s
+		alc=4.6
+		south: -E ExtWall 20.0 ;
+		north: -E ExtWall 20.0 ;
+		east: -E ExtWall 12.5 ;
+		west: -E ExtWall 12.5 ;
+		Hor: -R Roof 40.0 ;
+		earth: -F Floor 40.0 ;
+	*
+	TestRoom2 Vol=100.0
+		*s
+		alc=4.6
+		south: -E ExtWall 20.0 ;
+		north: -E ExtWall 20.0 ;
+		east: -E ExtWall 12.5 ;
+		west: -E ExtWall 12.5 ;
+		Hor: -R Roof 40.0 ;
+		earth: -F Floor 40.0 ;
+	*
+	TestRoom3 Vol=100.0
+		*s
+		alc=4.6
+		south: -E ExtWall 20.0 ;
+		north: -E ExtWall 20.0 ;
+		east: -E ExtWall 12.5 ;
+		west: -E ExtWall 12.5 ;
+		Hor: -R Roof 40.0 ;
+		earth: -F Floor 40.0 ;
+	*
+*
+
+EQPCAT
+	FAN testfan Qmax=100.0 ;
+
+	HCC dryhcc et=0.7 ;
+
+	HCC wethcc et=0.7 eh=0.6 ;
+
+	HCC kahcc KA=500 ;
+
+	REFA coolhp a=a c=R m=C Qo=10000 Go=0.1 Two=7 eo=0.7 Qex=12000 Gex=1.0 Tex=35 eex=0.8 W=1500 Ph=100 ;
+*
+
+SYSCMP
+	DryCoil -c dryhcc ;
+	WetCoil -c wethcc ;
+	KACoil -c kahcc ;
+
+	Fan1 -c testfan ;
+	Fan2 -c testfan ;
+	Fan3 -c testfan ;
+
+	Chiller -c coolhp ;
+*
+
+SYSPTH
+	AirPath1 -sys A -f A
+		> (0.1) _OA DryCoil Fan1 TestRoom1 > ;
+
+	AirPath2 -sys B -f A
+		> (0.1) _OA WetCoil Fan2 TestRoom2 > ;
+
+	AirPath3 -sys C -f A
+		> (0.1) _OA KACoil Fan3 TestRoom3 > ;
+
+	ChilledWaterPath -sys W -f W
+		> (0.06) Chiller DryCoil WetCoil KACoil > ;
+*
+
+CONTL
+	AirPath1=CoolingSchedule ;
+	AirPath2=CoolingSchedule ;
+	AirPath3=CoolingSchedule ;
+	ChilledWaterPath=CoolingSchedule ;
+
+	LOAD -e Chiller Chiller_Tout=7 ;
+
+	%s -s CoolingSchedule 800-(-)-1800 ;
+*
+
+END

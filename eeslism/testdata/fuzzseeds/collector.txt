@@ -1,0 +1,73 @@
+TITLE
+	L2-02v Two collectors sharing one catalog ;
+
+GDAT
+	FILE w=tokyo_3column_SI.has ;
+	RUN (7/20) 7/20-7/20 ;
+	PRINT 7/20-7/20 *wd ;
+*
+
+EXSRF
+	r=0.2 ;
+	south a=0.0 ;
+	north a=180.0 ;
+	east  a=90.0 ;
+	west  a=270.0 ;
+	Hor ;
+	earth Z=1.5 ;
+	CollSurf a=0.0 w=30.0 ;
+*
+
+WALL
+	-E:ExtWall  RC-150 FPS-50 GPB-12 ;
+	-R:Roof     FPS-100 GPB-12 ;
+	-F:Floor    GPB-12 FPS-100 RC-150 ;
+*
+
+ROOM
+	MachineRoom  Vol=100.0
+		*s
+		alc=4.6
+		south: -E ExtWall 20.0 ;
+		north: -E ExtWall 20.0 ;
+		east:  -E ExtWall 12.5 ;
+		west:  -E ExtWall 12.5 ;
+		Hor:   -R Roof 40.0 ;
+		earth: -F Floor 40.0 ;
+	*
+*
+
+EQPCAT
+	COL SolarCollector b0=0.78 b1=5.0 Fd=0.9 Ac=5.0 Ag=5.0 ;
+	FAN testfan Go=100.0 ;
+	HCC testhcc et=0.7 ;
+*
+
+SYSCMP
+	CollectorA -c SolarCollector -exs CollSurf ;
+	CollectorB -c SolarCollector -exs CollSurf ;
+	SupplyFanA -c testfan ;
+	SupplyFanB -c testfan ;
+	HeatingCoilA -c testhcc ;
+	HeatingCoilB -c testhcc ;
+*
+
+SYSPTH
+	AirPathA -sys A -f A
+		> (0.05) _OA HeatingCoilA SupplyFanA MachineRoom > ;
+	WaterPathA -sys W -f W
+		> (0.01) CollectorA HeatingCoilA > ;
+	AirPathB -sys A -f A
+		> (0.03) _OA HeatingCoilB SupplyFanB MachineRoom > ;
+	WaterPathB -sys W -f W
+		> (0.02) CollectorB HeatingCoilB > ;
+*
+
+CONTL
+	AirPathA=CollectSchedule ;
+	WaterPathA=CollectSchedule ;
+	AirPathB=CollectSchedule ;
+	WaterPathB=CollectSchedule ;
+	%s -s CollectSchedule 601-(-)-1800 ;
+*
+*

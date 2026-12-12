@@ -68,6 +68,8 @@ var allowedStdoutPatterns = []*regexp.Regexp{
 	// システム変数ポインタ設定の通知 (eenvptr.go:59, 64)
 	regexp.MustCompile(`^<\*envptr>( .*)?$`),
 	regexp.MustCompile(`^xxxx  .*$`),
+	// VCFILE データファイルのヘッダ解析結果 (epsinput.go esondat、C版 ee/epsinput.c と同文)
+	regexp.MustCompile(`^esondat  (title|w|tid|Ntime|tmdt|flid)=.*$`),
 
 	// --- 気象データ・地表面温度 ---
 	// 気象データ読み込み進捗 (wdread.go:131 は "Mon=%d  Day=%d"、400 は "C Mon=%s Day=%s")

@@ -48,6 +48,7 @@ func TestCoverage_AllComparisonCases(t *testing.T) {
 		"L2_equipment/air_collector/air_collector_test.txt",
 		"L2_equipment/boiler_heating/boiler_test.txt",
 		"L2_equipment/boiler_heating/pathvptr_plist_test.txt",
+		"L2_equipment/boiler_heating/vcfile_qo_test.txt",
 		"L2_equipment/cooling_coil/hcc_test.txt",
 		"L2_equipment/cooling_coil/hcc_ka_test.txt",
 		"L2_equipment/cooling_coil/hcc_wet_test.txt",
@@ -135,6 +136,15 @@ func TestCoverage_AllComparisonCases(t *testing.T) {
 		"L4_annual/standard_house/vav_annual_test.txt",
 	}
 
+	absEflPath, err := filepath.Abs(eflPath)
+	if err != nil {
+		t.Fatalf("Failed to get absolute efl path: %v", err)
+	}
+	origDir, err := os.Getwd()
+	if err != nil {
+		t.Fatalf("Failed to get current directory: %v", err)
+	}
+
 	for _, tf := range testFiles {
 		testFile := filepath.Join(baseDir, tf)
 		t.Run(tf, func(t *testing.T) {
@@ -142,7 +152,14 @@ func TestCoverage_AllComparisonCases(t *testing.T) {
 				t.Skipf("Test file not found: %s", testFile)
 				return
 			}
-			runSingleTest(t, testFile, eflPath)
+			// 入力が参照するデータファイル(VCFILE の `-f` 等)は C版どおり
+			// カレントディレクトリ起点で解決されるため、regenerate_c_output.sh /
+			// snapshot.sh / TestComparison と同じくケースのディレクトリで実行する。
+			if err := os.Chdir(filepath.Dir(testFile)); err != nil {
+				t.Fatalf("Failed to change to test directory: %v", err)
+			}
+			defer os.Chdir(origDir)
+			runSingleTest(t, filepath.Base(testFile), absEflPath)
 		})
 	}
 }

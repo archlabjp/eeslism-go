@@ -462,6 +462,41 @@ index 2b9eeb8..4776930 100644
  		{
  			S = Pump->sol->Iw;
  			
+diff --git a/Source/mc/mcthex.c b/Source/mc/mcthex.c
+index 502b8cb..133378f 100644
+--- a/Source/mc/mcthex.c
++++ b/Source/mc/mcthex.c
+@@ -64,16 +64,12 @@ void	Thexint ( int Nthex, THEX *Thex )
+ 
+ 	for ( i = 0; i < Nthex; i++, Thex++ )
+ 	{
+-		if ( Thex->cat->eh < 0.0 )
+-		{
+-			Thex->type = 't' ;
+-			Thex->cat->eh = 0.0 ;
+-		}
+-		else
+-		{
++		// カタログ(Thex->cat)は複数の機器で共有されうるので書き換えない。
++		// 型の判定は Elmalloc の入力数確保・Thexelm と同じ eh > 0 で行う
++		if ( Thex->cat->eh > 0.0 )
+ 			Thex->type = 'h' ;
+-			//Thex->cat->eh = 1.0 ;
+-		}
++		else
++			Thex->type = 't' ;
+ 
+ 		if ( Thex->cat->et < 0.0 )
+ 		{
+@@ -167,7 +163,7 @@ void	Thexcfv ( int Nthex, THEX *Thex )
+ 		if ( Thex->cmp->control != OFF_SW )
+ 		{
+ 			Thex->et = Thex->cat->et ;
+-			Thex->eh = Thex->cat->eh ;
++			Thex->eh = ( Thex->type == 'h' ) ? Thex->cat->eh : 0.0 ;
+ 
+ 			Eoet = Thex->cmp->elouts ;			// 排気系統（温度）
+ 			Eoex = Thex->cmp->elouts + 1 ;		// 排気系統（エンタルピー）
 diff --git a/Source/mc/mcvav.c b/Source/mc/mcvav.c
 index bce57d5..b631225 100644
 --- a/Source/mc/mcvav.c

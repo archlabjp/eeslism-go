@@ -62,7 +62,7 @@ func TestCEespreTail(t *testing.T) {
 // ROOM の終端 `*` は Roomdata が消費するので "=== *" は末尾の1回だけ。
 func TestParseInputDocument_SectionMarkers(t *testing.T) {
 	Simc := NewSIMCONTL()
-	Simc.titleEcho = "  Test   "
+	Simc.Title = "  Test   " // Eespre が設定する値
 	var Wd WDAT
 	bdata := "TITLE\nTest ;\nSCHTB\n*\nROOM\nR1 Vol=1.0 ;\n*\n*\nEND\n"
 

@@ -120,8 +120,11 @@ func processLine(line string) string {
 func Eespre(Simc *SIMCONTL, bdata0 string, Ipath string, key *int) (string, string, string, string) {
 	fi := strings.NewReader(bdata0) //bdata0.ewk 相当
 
-	// C版 Eeinput が "=== TITLE" の直後に表示する題目(空白の扱いまで C版どおり)
-	Simc.titleEcho = cTitleText(bdata0)
+	// 題目(C版 Simc->title)。C版は eespre が "TITLE  %s ;" として bdata.ewk に書き、
+	// Eeinput が `%[^;];` で空白込みのまま読む。Go の bdata はトークン化で空白が
+	// 失われるので、ここで C版と同じ文字列を作って Simc.Title に設定する。
+	// .es 等の題目行(-t)と Eeinput の "=== TITLE" 直後の表示はこれを使う。
+	Simc.Title = cTitleText(bdata0)
 
 	syspth := 0
 	syscmp := 0

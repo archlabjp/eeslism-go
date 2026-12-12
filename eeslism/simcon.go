@@ -93,8 +93,7 @@ const (
 
 type SIMCONTL struct {
 	File       string        // 入力ファイル名
-	Title      string        // 題目、注釈
-	titleEcho  string        // C版 Eeinput が "=== TITLE" の直後に表示する題目(C版 Simc->title。空白込み。Eespre が cTitleText で設定)
+	Title      string        // 題目、注釈(C版 Simc->title と同じく空白込み。Eespre が cTitleText で設定)
 	Wfname     string        // 気象データファイル名 (GDAT.FILE.w)
 	Ofname     string        // 出力ファイル名	(GDAT.FILE.out)
 	Unit       string        // 単位系

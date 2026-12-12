@@ -845,14 +845,12 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 
 		switch s {
 		case "TITLE":
-			line := tokens.GetLogicalLine()
-			// セミコロンを除去（C版と同じ動作）
-			if len(line) > 0 && line[len(line)-1] == ";" {
-				line = line[:len(line)-1]
-			}
-			Simc.Title = strings.Join(line, " ")
-			// C版は空白を含めて読んだ題目をそのまま表示する(cTitleText)
-			fmt.Printf("%s\n", Simc.titleEcho)
+			// C版は `fscanf(fi, "%[^;];", Simc->title)` で題目を空白込みで読む。
+			// トークン化した bdata では空白が失われるため、Eespre が
+			// コメント除去済み入力から C版と同じ文字列(cTitleText)を
+			// Simc.Title に設定済み。ここでは `;` までを読み飛ばすだけ。
+			tokens.GetLogicalLine()
+			fmt.Printf("%s\n", Simc.Title)
 			sec.Title = Simc.Title
 		case "GDAT":
 			section := tokens.GetSection()

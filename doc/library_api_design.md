@@ -323,6 +323,7 @@ Go 版は警告を出す。Go 版の方が安全なので追随しない)。
 | ~~`Preexit()` の `os.Stdin.Read`~~ | **解決済**(`719a2e5`)。キー入力待ちを除去(C版 `-nstop` 常時有効と等価) |
 | ~~`os.Exit` 67件~~・`panic` 189件 | `os.Exit` は**解決済**。全67箇所を `eeslismExit(code)`(`*ExitError` を値とする panic)に置換し、`Entry` の入口の defer で recover して `*ExitError{Code}` を返す(`winerror.go`)。`main.go` は `errors.As` で取り出した `Code` で `os.Exit` する(CLI の標準出力・標準エラー・終了コード・出力ファイルは不変。snapshot 差分ゼロ)。それ以外の `panic` は未着手(下記) |
 | 気象/カタログ/VCFILE のファイル依存 | 具体型注入点は3箇所のみ(`eefiles.go:51,56`, `eevcdat.go:86`)。`io.ReaderAt` / `fs.FS` 化 |
+| ~~標準出力・標準エラーへの直接出力(`fmt.Print*` 約470件)~~ | **解決済**。実行ごとの出力先 `SIMCONTL.Stdout`/`Stderr` 経由にし、`EntryWithOptions(..., EntryOptions{Stdout, Stderr})` で呼び出し側の `io.Writer` を渡せる(下記「標準出力・標準エラーの出力先」)。例外は `FNPws`/`FNXp` の2件 |
 | `Entry` が結果を返さない | 出力は既に `strings.Builder` に全量あり `Eeflclose` も破棄しない。`Entry` のシグネチャは保ち、結果を返す入口を別に設ける |
 
 ## リスク
@@ -359,6 +360,7 @@ Go 版は警告を出す。Go 版の方が安全なので追随しない)。
 | `Run(model, opts)` 入口 | 未 |
 | `os.Exit`/`panic` のエラー化 | `os.Exit` は完了(`*ExitError`。下記「`os.Exit` のエラー化」)。`panic` は未 |
 | 結果 DTO / フック | 未 |
+| 標準出力・標準エラーの出力先 | 完了(`EntryOptions`/`EntryWithOptions`。下記「標準出力・標準エラーの出力先」) |
 | ファイル I/O 抽象化 | 未(注入点3箇所 + `Eespre` の `.ewk` 書き出し) |
 
 **全セクションの DTO 化が完了**(2026-08-01)。テキスト経路はすべて DTO を通る。
@@ -412,7 +414,7 @@ C版が `exit(code)` していた致命的エラー(入力エラー・特異行�
 
 - **型**: `ExitError{Code int}`(公開。`winerror.go`)。`Code` は C版と同じ `EXIT_*`
   または 1。メッセージ(Eprint / `Preexit` の "Press Hit Return Key .......")は従来どおり
-  打ち切り前に標準出力・ログへ出し終えているので、`ExitError` は終了コードだけを運ぶ。
+  打ち切り前に標準出力(`EntryOptions.Stdout`)・ログへ出し終えているので、`ExitError` は終了コードだけを運ぶ。
 - **打ち切り**: 旧 `os.Exit(code)` の全67箇所を `eeslismExit(code)` に置換。
   `panic(&ExitError{Code: code})` で即座に処理を打ち切る(C の関数名・ファイル構成は不変)。
 - **回収**: `Entry` が最初に登録する defer で recover し、名前付き戻り値 `err` に入れる。
@@ -436,3 +438,53 @@ C版が `exit(code)` していた致命的エラー(入力エラー・特異行�
   `Test_Sample`(skip 解除)、`TestCoverage_AllComparisonCases` に `simple_cooling_test` と
   `vwv_hcldw_test` を戻した。
 
+## 標準出力・標準エラーの出力先(完了)
+
+C版が `stdout`/`stderr` に直接出していたもの(日別進捗 `1/1 *`、セクション解析マーカー
+`=== ...`、`Eprint`/`Errprint` のエラーメッセージ、`Preexit` の "Press Hit Return Key"、
+収束しない警告、`Simc.Debug` 時のデバッグ出力など。`fmt.Print*` 約470件)を、
+呼び出し側が渡す `io.Writer` に書けるようにした。
+
+- **API**: `EntryWithOptions(inFile, eflPath string, opts EntryOptions) error`(`e79.go`)。
+  `EntryOptions{Stdout, Stderr io.Writer}`。nil は出力しない(`io.Discard` と同じ)。
+  `Entry(inFile, eflPath)` は互換のため残し、`EntryOptions{Stdout: os.Stdout, Stderr: os.Stderr}` を
+  渡すのと同じ(CLI の `main.go` は変更なし)。
+
+  ```go
+  var out bytes.Buffer
+  err := eeslism.EntryWithOptions("input.txt", "Base", eeslism.EntryOptions{Stdout: &out, Stderr: io.Discard})
+  ```
+
+- **命名**: `RunOptions` は GDAT(入力ファイルに書かれた計算条件)の DTO なので、
+  入力に依らない「実行環境」(出力先。将来は `fs.FS` 等の I/O 注入点も)は別の型 `EntryOptions` にした。
+  `Run(model, opts)` 入口を作るときも同じ `EntryOptions` を併せて受ける想定。
+  Entry に可変長オプションを足す形は、`Entry` を関数値として使うコードを壊すので採らなかった。
+- **状態の置き場所**: `SIMCONTL.Stdout`/`Stderr`(実行ごと)。パッケージ変数は増やしていない。
+  `NewSIMCONTL` の既定は `os.Stdout`/`os.Stderr`(SIMCONTL を直接作る単体テスト向け)で、
+  `EntryWithOptions` が上書きする。`Simc.stdout()`/`stderr()` は nil を `io.Discard` として返す。
+- **Simc を持たない関数**: 従来 `ferr *os.File`(= `Simc.Ferr`)を受けていた引数を、同じ名前 `ferr` の
+  **`msgOut`**(`{Stdout, Stderr io.Writer; Ferr *os.File}`、C版のグローバル `stdout` と `ferr` の組)に
+  変えた。呼び出し側は `Simc.msg()` で作る(`Simc.Ferr` は Gdata がログを開くと差し替わるので
+  呼び出しの都度作る。従来 `Simc.Ferr` をその場で渡していたのと同じ意味)。
+  `Eprint`/`Errprint`/`Ercalloc`/`EprintErr` は `msgOut` を受け、`Preexit(stdout io.Writer)` は出力先を受ける。
+  出力先を持たなかったパース・計算関数(`DATAIN.go` の日影系パーサ、`INOROUT`/`SHADOW`/`KAUNT`、
+  `FNDbrh`、`Panelcf` 等)には `ferr msgOut` を、デバッグ表示関数(`xpr*`/`dpr*`/`Matprint` 等)には
+  先頭に `stdout io.Writer` を足した(C の関数名・ファイル構成は不変)。
+- **error 返却に寄せたもの**: `Matinv` は特異行列のとき C版が `Eprint` の前に行列を `printf` していた。
+  `Matinv` は出力先を持たない純粋関数なので、行列の表示を `EprintError.Pre` に入れて返し、
+  `EprintErr`(`matinvExit`)が Eprint の直前に出す(出力順は従来と同じ)。
+- **届かない箇所(例外 2件)**: 湿り空気の `FNPws`(`Tabs` ≒ 0 のゼロ割警告)と `FNXp`(`P-Pw` ≒ 0 のゼロ割警告)は
+  呼び出し元が数十か所の物性関数(`FNXtr`/`FNRhtx` 等)に広がり出力先を通せないため、`fmt.Printf`(os.Stdout)の
+  まま残している。絶対零度・沸点飽和という物理的にあり得ない入力でしか出ない。
+  残る `os.Stdout`/`os.Stderr` の参照は `Entry`(互換の既定)・`NewSIMCONTL`(既定値)・
+  `closeLogFile`(差し込まれた標準出力/標準エラーを閉じないための比較)のみ。
+- **CLI 不変**: `Entry` は呼び出し時の `os.Stdout`/`os.Stderr` を渡すだけなので、標準出力・標準エラーの
+  内容と順序・終了コード・出力ファイルは不変。snapshot check は全115ケース 3260 ファイルが完全一致
+  (LOOSE 0)。加えて変更前後のバイナリで全ケースの `_stdout`/`_stderr` をバイト比較して一致、
+  `*debug` を付けた L1〜L3 の113ケース(標準出力計約 319MB)でも一致を確認した。
+- **テスト**: `entry_writer_test.go`(Writer に全出力が入り os.Stdout/os.Stderr には何も出ない、
+  io.Discard/nil で何も出ない、`*ExitError` 時もメッセージが Writer に入る、3種×2本の並行実行で
+  各 Writer が単独実行と一致)。既存の Entry 系テストは `captureStdout`(os.Stdout 差し替え)から
+  `entryStdout`/`entryQuiet`(Writer 渡し)へ、パーサ系の単体テストは `captureMsg` へ置き換えた。
+  `captureStdout` は「os.Stdout に何も出ないこと」と CLI 経路の確認にだけ使う。
+  stdout_guard の allowlist(`assertStdoutClean`)は Writer の内容にそのまま適用している。

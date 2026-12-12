@@ -356,8 +356,8 @@ Go 版は警告を出す。Go 版の方が安全なので追随しない)。
 | 7-1. GDAT → `RunOptions` / VCFILE | 完了(`dto_gdat.go`/`dto_vcfile.go`) |
 | 7-2. SCHTB/SCHNM/WEEK | 完了(`dto_sched.go` + `eschdata.go`/`sched.go`) |
 | 7-3. 日影・幾何(DIVID/COORDNT/OBS/TREE/POLYGON/SHDSCHTB) | 完了(`dto_shadow.go` + `DATAIN.go`) |
-| `Model` 型・`Eeinput` の2段化 | 完了(`Model` = `eeinput_s.go`、`InputDocument` = `dto_document.go`。`parseInputDocument` → `buildModel`。GDAT/TITLE/WEEK はパース段で `Simc` に即時適用) |
-| `Run(model, opts)` 入口 | 未 |
+| `Model` 型・`Eeinput` の2段化 | 完了(`Model` = `eeinput_s.go`、`InputDocument` = `dto_document.go`。`parseInputDocument` → `applyInputDocument` → `buildModel`。GDAT/TITLE/WEEK の適用は段階2で parse から切り離した) |
+| `Run(ctx, b, opts)` 入口 | 完了(`Run(ctx, *Building, EntryOptions)`・`ParseBuilding`・`(*Building).Format`。下記「Building の計算・読み込み・書き出し(段階2)」) |
 | `os.Exit`/`panic` のエラー化 | 完了(`*ExitError` / `*PanicError`。下記「`os.Exit` のエラー化」「panic のエラー化」) |
 | 結果 DTO / フック | 未 |
 | 標準出力・標準エラーの出力先 | 完了(`EntryOptions`/`EntryWithOptions`。下記「標準出力・標準エラーの出力先」) |
@@ -845,14 +845,13 @@ godoc の Example: `ExampleEntryWithOptions_memOutput`・`ExampleEntryWithOption
 InputDocument ─buildModel→ Model(内部) → 計算
 ```
 
-- **段階1(今回)**: lift(`liftInputDocument`、InputDocument→Building)と lower
-  (`(*Building).lowerInputDocument`、Building→InputDocument)を書いた。`buildModel` は不変、CLI も
-  切り替えていない(テキスト経路は従来どおり parse → buildModel で、Validate も呼ばない。
-  エラーメッセージも不変)。lift/lower は非公開で、公開しているのは `Building` の型と操作だけ。
-- **段階2(未着手)**: `Run(b *Building, opts EntryOptions)` 等の入口を作り、Building を lower して
-  計算する(GDAT/WEEK/TITLE を Simc に適用する処理を parse から切り離す必要がある。現在は
-  `parseInputDocument` の中で Simc に適用しているため、JSON だけから作った Building はまだ計算できない)。
-  あわせて「テキストを読んで Building を返す」公開関数を足す。
+- **段階1(完了)**: lift(`liftInputDocument`、InputDocument→Building)と lower
+  (`(*Building).lowerInputDocument`、Building→InputDocument)を書いた。lift/lower は非公開で、
+  公開しているのは `Building` の型と操作だけ。
+- **段階2(完了。下記「Building の計算・読み込み・書き出し(段階2)」)**: 実行条件の適用を parse から
+  切り離し(`applyInputDocument`)、`Run(ctx, b, opts)`・`ParseBuilding`・`(*Building).Format` を足した。
+  CLI もテキスト → InputDocument → (条件付きで)Building → InputDocument → 既存の `buildModel` を通す。
+- **段階3(未着手)**: `buildModel` を Building 直受けに書き換える(申し送りは段階2の節の末尾)。
 - **範囲**: GDAT、SCHTB/SCHNM、WEEK、EXSRF、WALL(wbmlist の材料カタログを含む)、WINDOW、SUNBRK、
   PCM、ROOM(室・部位・窓・隣室・カーテン)、RAICH/VENT、RESI、APPL。機器・系統・制御・VCFILE・
   日影の幾何(EQPCAT/SYSCMP/SYSPTH/CONTL/VCFILE/COORDNT/OBS/POLYGON/TREE/SHDSCHTB 等)は `Raw` で素通し。
@@ -989,6 +988,186 @@ godoc の `ExampleBuilding`(`building_example_test.go`)も参照。
 - テキスト経路への影響: 既存ファイルへの変更は `InputDocument.Week`(parse 時の WEEK を保持。
   buildModel は使わない)と、テスト専用の `EntryOptions.docHook`(非公開。parse 直後の InputDocument を
   差し替える)だけ。
+
+## Building の計算・読み込み・書き出し(段階2)
+
+```
+テキスト ─ParseBuilding→ Building ─Run→ 計算(.es は EntryOptions.Output へ)
+                            └─Format→ テキスト(C版でも同じ入力を確かめられる)
+CLI: テキスト → parse → InputDocument →(viaBuilding: lift → Validate → lower)→ InputDocument → apply → build → 計算
+```
+
+### 公開 API(`building_run.go`・`building_format.go`)
+
+```go
+func Run(ctx context.Context, b *Building, opts EntryOptions) error
+func ParseBuilding(r io.Reader, opts EntryOptions) (*Building, error)
+type ParseError struct{ Msg string; Err error }   // Msg = C版と同じ文言("xxx <key> xxx ..." の行)、Err = *ExitError
+func (b *Building) Format(w io.Writer) error       // = FormatWith(w, FormatOptions{})
+func (b *Building) FormatWith(w io.Writer, opts FormatOptions) error
+func (b *Building) FormatMaterials(w io.Writer) error // Materials を wbmlist 形式で
+type FormatOptions struct{ MaterialCatalog string } // 空でなければ wbmlist=<名前>; を書く
+type EntryOptions struct{ ...; Name string }      // Run / ParseBuilding の入力名(既定 "building")
+```
+
+```go
+// 一から組んで計算(godoc: ExampleRun)
+out := eeslism.NewMemOutput()
+err := eeslism.Run(ctx, b, eeslism.EntryOptions{CatalogFS: os.DirFS("Base"), Output: out, Name: "room"})
+rm, _ := out.File("room_rm.es")
+
+// テキストを読み、編集して計算(godoc: ExampleParseBuilding)
+b, err := eeslism.ParseBuilding(strings.NewReader(text), eeslism.EntryOptions{CatalogFS: os.DirFS("Base")})
+c := b.Clone()
+c.Rooms.ByName("TestRoom").Volume = &vol
+err = eeslism.Run(ctx, c, eeslism.EntryOptions{CatalogFS: os.DirFS("Base"), Output: out, Name: "case"})
+```
+
+- **Run**: 最初に `b.Validate()` を呼び、問題があれば計算せずに `ValidationErrors` を返す。lower した
+  InputDocument から、テキスト経路と同じ `applyInputDocument` → `buildModel` → 計算(`runEntry` を
+  `EntryContext` と共有)を行う。b は変更しない。
+  - **Output は必須**(nil なら `errRunOutputRequired`)。Building には「入力ファイルの隣」が無いため
+    (メモリ入力の `errOutputRequired` と同じ考え)。
+  - **出力名は `opts.Name`**(テキスト経路の InFile に当たる。出力ファイル名・`.es` の見出し・PCM テーブルを
+    探すディレクトリの元)。空なら "building"。ctx を第1引数に取る形は `EntryContext` と同じ。
+  - **カタログ・気象データは `opts.CatalogFS` のルート**(nil なら OS の "Base"。CLI の `--efl` の既定)。
+    Building に無い参照ファイル(`PCMTables` に無い PCM テーブル、VCFILE のデータ)は `opts.InputFS`。`opts.Input` は使わない。
+  - テキストを読む段の通常メッセージ("=== GDAT"、`<<Gdata>>` 等)は出さず、`.ewk` も作らない。それ以外
+    (`.es`・`.log`・日影の `.gchi`・エラー時の標準出力)は同じ内容のテキストを `EntryContext` で計算したものと一致する。
+  - エラー・中断・後始末・並行実行は `EntryContext` と同じ(`*ExitError`/`*PanicError`/`*InterruptedError`。
+    開始前に取り消し済みなら `Func: "Run"`)。
+  - **外皮だけの Building(SYSCMP/SYSPTH が無い)も計算できる**: 室の要素(SYSCMP)と室の結線(SYSPTH の
+    `Roomelm`)は機器が無くても必要で、無いと Go は入力エラー「室の要素がありません」、C版はクラッシュ。
+    C版 eespre にはかつて空の `SYSCMP *`/`SYSPTH *` を末尾に足す処理があった(現在はコメントアウト)ので、
+    Run(と Format)は室があってこの2つが無い文書の末尾に空のセクションを足す(`ensureSystemSections`)。
+    テキスト経路は C版と同じく足さない。
+- **ParseBuilding**: CLI と同じパーサ(Eesprera → Eespre → parseInputDocument)で読み、lift する。
+  カタログは `opts.CatalogFS`(nil なら OS の "Base")から読み、壁体の材料は `Building.Materials`、EQPCAT の
+  特性は Raw に入る。解析で C版が exit する入力は `*ParseError`(`Msg` は Eprint 形式の行を出た順に。最後の
+  行が打ち切りの原因。`Err` は `*ExitError`)、Building で表せない書き方は `*LiftError`、Go 版の panic は
+  `*PanicError`。プロセスを終了せず panic もしない。`opts.Stdout` に CLI と同じ解析中の標準出力を書く。
+  ファイルは一切書かない(ログ・中間ファイルは捨てる)。Validate は呼ばない。
+
+### 適用処理の切り離し(`applyInputDocument`)
+
+`parseInputDocument` は Simc の実行条件にも `Wd` にも触らず、InputDocument(とカタログ)だけを作る。
+`applyInputDocument(doc, efl_path, Simc, Wd, parsed)` が InputDocument だけから適用する:
+曜日表 `Simc.Daywk`(WEEK + dayweek.efl)、題目 `Simc.Title`(TITLE)、GDAT(`applyGdat`: 計算期間・
+時間間隔・気象データ名・出力名・出力指定、`Wd.RNtype/Intgtsupw`、`Simc.Wdtype`、単位。結果は各 GDAT の
+`gdatApplied` に入れ、`buildModel` が C版と同じ位置で反映)。Building 経路(`parsed=false`)では
+ログファイルもここで作り、InputDocument に無いカタログ(dayweek.efl、材料の無い WALL の wbmlist.efl、
+EQPCAT の reflist/pumpfanlst)を読む。
+
+テキスト経路の出力(標準出力の順序・ログの中身・エラーの時点)を変えないため、パース段に残したもの:
+
+| パース段に残したもの | 理由 |
+|---|---|
+| GDAT を読んだ時点の入力エラーの検査(`checkGdat`: dTime<60・月日の範囲 FNNday) | 後続セクションのパースエラーより先に出る(どのエラーで止まるかが変わらない) |
+| GDAT を読んだ時点の通常メッセージ(`printGdat`: 周期定常の警告・`<<Gdata>> dtm=`、`== File  Output=`) | 標準出力の順序 |
+| GDAT を読んだ時点のログファイル作成(`openGdatLog`) | 後続セクションのパース時の診断メッセージがログに入る(C版と同じ) |
+| `*debug` の parseRoom への反映(ローカル変数) | 同上(`Simc.Debug` への適用は apply) |
+| カタログの読み込み(dayweek.efl・wbmlist.efl・reflist.efl・pumpfanlst.efl)→ InputDocument | 読めないときのエラーの時点。dayweek は `InputDocument.dayweek`(非公開)に入れる |
+| WEEK の曜日表の入力エラーの検査(作った表は捨てる) | 同上 |
+
+`buildGdat` は check/print/apply/openLog を C版 Gdata の順に呼ぶ関数として残した(単体テスト・`Gdata` 用)。
+`Eeinput` の後半は `eeinputDocument(doc, Ipath, efl_path, Simc, parsed)` に切り出し、Run と共有する。
+`EntryContext` の本体は `runEntry(ctx, efl_path, opts, files, read)` に切り出した(read がテキスト/Building)。
+
+### CLI の Building 経由(`viaBuilding`)
+
+`Eeinput` は parse の後に `viaBuilding(doc)` を呼び、lift → Validate → lower した文書で build する。
+ただし lower は表現を正規化する(ROOM のラベルの明示/省略位置、SCHNM の再グループ化、RESI/APPL の室順への
+整列、同じ室の VENT 行の後勝ちの解消、セクション順の固定)ので、壊れた入力では build の最初のエラー(= CLI の
+メッセージ)が変わりうる。実例: ファジング回帰 `001_Qischdlr` は RESI の2行に未定義のスケジュール名があり、
+Validate はそれを内部変数名(Expr)と区別できずに通すが、RESI を室順に整列すると先に評価される行が入れ替わり、
+`CBEResi` ではなく `MBResi` のエラーになった。そこで **lower した文書を使うのは次をすべて満たすときだけ** にし、
+それ以外は元の InputDocument で build する(= Building を通さない。C版と同じメッセージ):
+
+1. lift が成功する(`*LiftError` の入力 — 表すセクションの重複・依存順の違反・未定義の室への VENT 等 — は通さない)
+2. Validate が問題を報告しない(入力エラーのある Building は通さない)
+3. lower した文書のセクションの並びが元と同じで、**ROOM 以外のセクション(SCHTB/SCHNM/WEEK を含む)の内容が
+   元と JSON で一致する**。違ってよいのは ROOM の表現の正規化だけ(室・部位の並びは変わらず、参照先は
+   Validate がすべて解決済みなので build の評価順もエラーも変わらない)
+4. lift/lower/Validate が panic しない(Go 版のバグで CLI を落とさない)
+
+実績: 比較テストの全114入力 + ファジングのシード20件 + 回帰163件の 297 入力のうち 175 入力で lower した
+文書が使われ(残りは入力エラー・RESI/APPL の整列等で元の文書。既定の代表12ケースでは 195 入力中 74)、全入力で出力・標準出力・エラーが Building を
+通さない経路と完全一致(`TestEntry_ViaBuildingMatchesDirect`。テスト専用の `EntryOptions.directDoc` で比較)。
+`FuzzEntryBuilding` の不変条件にも「CLI の経路は Building を通さない経路と完全一致」を足した。
+
+### Format(`building_format.go`)
+
+`Format` は lower した InputDocument(Run と同じく `ensureSystemSections` を当てたもの)を、CLI・C版が読める
+テキストにする(`formatInputDocument`)。そのテキストを計算すると Run と同じ計算になる。
+
+- Building が表すセクション(TITLE、GDAT、SCHTB/SCHNM の `%s`/`%sn` 行、WEEK、EXSRF、PCM、WALL、WINDOW、
+  SUNBRK、ROOM、RESI、APPL、VENT)は Building の内容から書く(parse すると同じ DTO に戻る形)。
+- **Raw は原文を書く**: parse が Building の表さないセクションの原文トークン列(注釈・`%s` 行を除いた Eespre 後の
+  トークン)を `InputSection.src`(非公開。JSON には出ない。`Clone` は引き継ぐ)に残し、Format はそれを書く。
+  原文の無い Raw(JSON から読んだ Raw・プログラムで作った Raw)は Format がエラーを返す(空の SYSCMP/SYSPTH は除く)。
+  Raw の DTO を編集しても Format には反映されない(段階3で機器・系統を表すまでの制限)。
+- **材料**: テキストの WALL は材料をカタログから名前で引く。`FormatMaterials` が `Building.Materials` を wbmlist 形式
+  (容積比熱は kJ、build で元の値に戻る最短表記)で書き、`FormatWith(w, FormatOptions{MaterialCatalog: "my.wbm"})`
+  が WALL の前に `wbmlist=my.wbm;` を書く(そのファイルをカタログに置く)。空なら書かない(カタログの wbmlist.efl。
+  テキストから ParseBuilding した Building はこれで同じ計算になる)。
+- **題目**: `Building.Title` は「題目の語を空白1つで連結した素の文字列」にした(lift が C版の形
+  `"  語  語   "` から語を取り出し、lower が `cTitleText` で C版の形に戻す。全角空白だけの語も保つ。
+  読んだ題目から Title が変わっていなければ、lower は読んだ C版の形(非公開フィールド。Clone は引き継ぎ、JSON を通すと
+  消える)をそのまま使うので、`TITLE foo =;` のような題目も lift → lower で変わらない)。
+  これで一から組んだ Building でも Run と Format → テキストの .es の題目行が一致する。
+- 制限: PCMTables は書かない(テキストではファイル名で参照するので、同じ名前のファイルを入力の隣に置く)。
+  ROOM の形態係数の直接入力(Fij)は未対応でエラー。`TITLE foo;` のように `;` が語に付いた題目は Format したテキストでは末尾の空白が変わり(lift → lower だけなら変わらない)、
+  空の題目 `TITLE ;` は TITLE セクションごと落ちる(Simc.Title が "" になる。比較テストの入力には無い)。
+
+### Pos(行番号)
+
+今回は入れていない(`ValidationError.Pos` は常に 0)。設計:
+
+- 位置の元: `EeTokens` は行単位に作るので各トークンの行を持てる。ただし parse が見る bdata は Eesprera
+  (注釈・空行の除去)と Eespre(`%s`/`%sn`/WEEK の抜き出し、セクション名の改行、`*` の分離)を通った後の
+  テキストで、行番号は元の入力とずれる。Eesprera・Eespre に「出力行 → 元の行」の対応表(`[]int`)を持たせ、
+  `NewEeTokens` がトークンごとに元の行を記録する(`EeTokens.lines []int`)。
+- 記録先: InputDocument の各要素(EXSRF の行、WALL の行、ROOM の室・部位・窓、RESI/APPL/VENT の行、
+  SCHTB/SCHNM の行)に非公開の `pos int` を足し、各 parseXxx が要素の先頭トークンの行を入れる。
+- Building へ: lift が要素の pos を Building の要素の非公開フィールド(または Building が持つ
+  「Validate のパス → 行」の表)に写し、Validate が `ValidationError.Pos` に入れる。JSON・Clone では落としてよい
+  (テキスト由来の Building の診断用)。
+- 量: parseXxx(13 セクション)と DTO(約 30 型)・lift の全部に手が入るので、段階3(buildModel の
+  Building 直受け)と合わせて行うのがよい。
+
+### 検証(段階2)
+
+| テスト | 内容 | 結果 |
+|---|---|---|
+| snapshot check | CLI の全出力(.es・.ewk・.log・標準出力・終了コード) | 115 ケース 3259 ファイル完全一致(適用の切り離し後・CLI 切り替え後とも) |
+| ファジング回帰・シード | 変更前後で全183入力の標準出力・エラー・全出力ファイルをダンプして比較 | 完全一致 |
+| `TestEntry_ViaBuildingMatchesDirect` | CLI 経路と Building を通さない経路の出力・標準出力・エラー | 全件(114 + シード20 + 回帰163 = 297 入力、うち 175 で lower した文書を使用)一致 |
+| `TestRun_MatchesEntry` | テキスト → EntryContext と、テキスト → ParseBuilding → JSON → Building → Run の全出力・エラー | 全114件一致(`EESLISM_BUILDING_ALL=1`。既定は代表12件)。終了コード 9/15 で止まる2件もエラーと途中の出力まで一致 |
+| `TestRun_MinimalBuilding` | 一から組んだ外皮だけの1室(外壁4面・屋根・窓。SYSCMP 無し)を Run | 自然室温が計算される |
+| `TestBuildingFormat_MinimalMatchesC` | 上の Building の Run の .es と、Format したテキストを C 版で計算した .es(`testdata/building_minimal`) | 全12ファイル バイト一致 |
+| C版での Format の確認(手動) | 代表12ケースで、元のテキストと Format したテキストをそれぞれ C 版で計算 | 全ケース全 .es がバイト一致 |
+| `TestBuildingFormat_*` | Format の不動点(全114件)、テキスト → Building → テキスト → 計算が元とバイト一致(代表・全件)、一から組んだ Building(独自材料 + FormatMaterials)、原文の無い Raw のエラー、題目の往復 | 全件一致 |
+| `TestRun_Errors` | Validate の問題 → `ValidationErrors`(何も書かない)、Output なし・nil・取り消し済み、気象データ・カタログが無い → `*ExitError` | — |
+| `TestRun_ContextDeadline` / `TestRun_NoLeak` / `TestRun_Concurrent` | Building 経路の年間計算を 300 ms で中断(期限から 100 ms 以内に返る)、中断・入力エラー・正常を繰り返して FD・ゴルーチンが増えない、並行実行(年間計算の取り消しと混在)が単独実行と一致(`-race`) | — |
+| `TestParseBuilding_Errors` | 回帰163件: 71件が `*ParseError`(終了コード・文言が CLI と一致、標準出力も CLI と同じ)、5件 `*LiftError`、87件は解析成功 | — |
+| `FuzzEntryBuilding` | 不変条件に「CLI 経路は Building を通さない経路と完全一致」を追加 | 5分(24,856 実行)で違反なし。途中で見つかった1件(`;` が語に付いた題目が lift → lower で空白1つ変わる)は題目の原形の保持で直し、`testdata/fuzz/FuzzEntryBuilding` に回帰入力として残した |
+
+### 段階3への申し送り
+
+- **buildModel の Building 直受け**: 今は Building → lower → InputDocument → buildModel。直受けにすると lower の正規化
+  (RESI/APPL の整列・VENT の後勝ち等)が build の評価順に直接効くので、壊れた入力のエラーメッセージを C と
+  一致させる方針(`viaBuilding` の条件)をどう保つかを先に決める必要がある(テキスト経路は InputDocument の
+  buildModel を残すのが安全)。
+- **Validate で拾えない入力エラー**: `ValueRef.Expr`(内部変数名・未定義のスケジュール名)の存在確認。
+  `001_Qischdlr` のように「名前の解決が build まで遅れる」ものは、Building 経路では最初に見つかるエラーが
+  テキストと違いうる。内部変数名の一覧(室名_Tr 等)を Validate が作れるようにするのが本筋。
+- **Raw の名前・原文**: Raw(機器・系統・制御・日影)の中の室名等は文字列のまま改名に追従せず、Format は原文を
+  書くので Raw の DTO 編集は反映されない。機器・系統を Building に表すときに解消する。
+- **Pos(行番号)**: 上記「Pos」の設計(Eesprera/Eespre の行対応表 → EeTokens → DTO の pos → lift → Validate)。
+- **Run の標準出力**: テキスト経路の解析段の通常メッセージ("=== ..."、`<<Gdata>>` 等)は出さない。
+  必要なら applyInputDocument の Building 経路で `printGdat` 等を出す。
+- **ensureSystemSections**: 外皮だけの Building のために Run/Format が空の SYSCMP/SYSPTH を足す。機器・系統を
+  Building に表すときは、その表現の既定値として扱うのがよい。
 
 ## context による中断(完了)
 

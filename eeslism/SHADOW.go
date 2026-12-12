@@ -95,7 +95,9 @@ func SHADOW(
 		BMAX = int(mathCeil(Bm / DEM))
 
 		for loopA = 0; loopA < AMAX-1; loopA++ {
+			ferr.cancel.tick() // ctx による中断の確認(Go 独自。cancel.go)
 			for loopB = 0; loopB < BMAX-1; loopB++ {
+				ferr.cancel.tick()
 
 				A = (DEM / 2.0) + DEM*float64(loopA)
 				B = (DEM / 2.0) + DEM*float64(loopB)
@@ -347,7 +349,9 @@ func SHADOWlp(
 		//BMAX = (int)ceil(Bm / deb);
 
 		for loopA = 0; loopA < AMAX-1; loopA++ {
+			ferr.cancel.tick() // ctx による中断の確認(Go 独自。cancel.go)
 			for loopB = 0; loopB < BMAX-1; loopB++ {
+				ferr.cancel.tick()
 
 				/*--higuchi upd 20180125--*/
 				A = (DEM / 2.0) + DEM*float64(loopA)

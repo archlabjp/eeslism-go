@@ -410,7 +410,7 @@ func TestFNPCMstate_table(t *testing.T) {
 		T := 24.0
 		Ndiv := 10
 
-		result := FNPCMstate_table(ctEnthalpy, Told, T, Ndiv)
+		result := FNPCMstate_table(ctEnthalpy, Told, T, Ndiv, nil)
 
 		// Calculate expected apparent specific heat
 		oldEn := FNPCMenthalpy_table_lib(ctEnthalpy, Told) // 52000.0
@@ -427,7 +427,7 @@ func TestFNPCMstate_table(t *testing.T) {
 		T := 25.1 // Very small change, less than minTempChng
 		Ndiv := 10
 
-		result := FNPCMstate_table(ctEnthalpy, Told, T, Ndiv)
+		result := FNPCMstate_table(ctEnthalpy, Told, T, Ndiv, nil)
 
 		// Should use minTempChng for calculation
 		Tave := 0.5 * (T + Told)
@@ -445,7 +445,7 @@ func TestFNPCMstate_table(t *testing.T) {
 		T := 24.0
 		Ndiv := 2
 
-		result := FNPCMstate_table(ctConductivity, Told, T, Ndiv)
+		result := FNPCMstate_table(ctConductivity, Told, T, Ndiv, nil)
 
 		// For conductivity, should integrate over temperature range
 		dTemp := (T - Told) / float64(Ndiv)
@@ -466,7 +466,7 @@ func TestFNPCMstate_table(t *testing.T) {
 		T := 25.05 // Small change, less than minTempChng
 		Ndiv := 5
 
-		result := FNPCMstate_table(ctConductivity, Told, T, Ndiv)
+		result := FNPCMstate_table(ctConductivity, Told, T, Ndiv, nil)
 
 		// For conductivity with small change, should return average temperature value
 		Tave := 0.5 * (T + Told)
@@ -482,7 +482,7 @@ func TestFNPCMstate_table(t *testing.T) {
 		T := 26.0 // Exactly same temperature
 		Ndiv := 10
 
-		result := FNPCMstate_table(ctEnthalpy, Told, T, Ndiv)
+		result := FNPCMstate_table(ctEnthalpy, Told, T, Ndiv, nil)
 
 		// Should use minTempChng calculation
 		Tave := 0.5 * (T + Told) // = 26.0
@@ -798,7 +798,7 @@ func TestFNPCMStatefun(t *testing.T) {
 		oldT := 27.0
 		T := 27.00005 // Very small change < 1e-4
 
-		result := FNPCMStatefun(1, Ss, Sl, Ql, Ts, Tl, Tp, oldT, T, DivTemp, pcmp)
+		result := FNPCMStatefun(1, Ss, Sl, Ql, Ts, Tl, Tp, oldT, T, DivTemp, pcmp, nil)
 
 		// Should use average temperature calculation
 		avgT := (T + oldT) * 0.5
@@ -813,7 +813,7 @@ func TestFNPCMStatefun(t *testing.T) {
 		oldT := 26.5
 		T := 27.5
 
-		result := FNPCMStatefun(1, Ss, Sl, Ql, Ts, Tl, Tp, oldT, T, DivTemp, pcmp)
+		result := FNPCMStatefun(1, Ss, Sl, Ql, Ts, Tl, Tp, oldT, T, DivTemp, pcmp, nil)
 
 		// Should perform numerical integration
 		dTemp := (T - oldT) / float64(DivTemp)
@@ -833,7 +833,7 @@ func TestFNPCMStatefun(t *testing.T) {
 		oldT := 25.0
 		T := 29.0
 
-		result := FNPCMStatefun(0, Ss, Sl, Ql, Ts, Tl, Tp, oldT, T, DivTemp, pcmp)
+		result := FNPCMStatefun(0, Ss, Sl, Ql, Ts, Tl, Tp, oldT, T, DivTemp, pcmp, nil)
 
 		// For thermal conductivity (Ctype=0), should integrate over temperature range
 		dTemp := (T - oldT) / float64(DivTemp)
@@ -853,7 +853,7 @@ func TestFNPCMStatefun(t *testing.T) {
 		oldT := 27.0
 		T := 27.0 // Exactly same temperature
 
-		result := FNPCMStatefun(1, Ss, Sl, Ql, Ts, Tl, Tp, oldT, T, DivTemp, pcmp)
+		result := FNPCMStatefun(1, Ss, Sl, Ql, Ts, Tl, Tp, oldT, T, DivTemp, pcmp, nil)
 
 		// Should use average temperature (which equals the temperature)
 		expected := FNPCMState(1, Ss, Sl, Ql, Ts, Tl, Tp, T, pcmp)

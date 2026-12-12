@@ -324,9 +324,9 @@ func Wallfdc(Simc *SIMCONTL, M int, mp int, res []float64, cap []float64,
 				// m層の見かけの比熱
 				var Croa float64
 				if PCM.Spctype == 'm' {
-					Croa = FNPCMStatefun(PCM.Ctype, PCM.Cros, PCM.Crol, PCM.Ql, PCM.Ts, PCM.Tl, PCM.Tp, Toldn, T, PCM.DivTemp, &PCM.PCMp)
+					Croa = FNPCMStatefun(PCM.Ctype, PCM.Cros, PCM.Crol, PCM.Ql, PCM.Ts, PCM.Tl, PCM.Tp, Toldn, T, PCM.DivTemp, &PCM.PCMp, Simc.cancel)
 				} else {
-					Croa = FNPCMstate_table(&PCM.Chartable[0], Toldn, T, PCM.DivTemp)
+					Croa = FNPCMstate_table(&PCM.Chartable[0], Toldn, T, PCM.DivTemp, Simc.cancel)
 				}
 				if Croa < 0.0 {
 					fmt.Fprintf(Simc.stdout(), "Croa=%f\n", Croa)
@@ -343,9 +343,9 @@ func Wallfdc(Simc *SIMCONTL, M int, mp int, res []float64, cap []float64,
 				// m層の熱抵抗（見かけの比熱特性Typeはダミー値0）
 				var lamda float64
 				if PCM.Condtype == 'm' {
-					lamda = FNPCMStatefun(0, PCM.Conds, PCM.Condl, 0., PCM.Ts, PCM.Tl, PCM.Tp, Toldn, T, PCM.DivTemp, &PCM.PCMp)
+					lamda = FNPCMStatefun(0, PCM.Conds, PCM.Condl, 0., PCM.Ts, PCM.Tl, PCM.Tp, Toldn, T, PCM.DivTemp, &PCM.PCMp, Simc.cancel)
 				} else {
-					lamda = FNPCMstate_table(&PCM.Chartable[1], Toldn, T, PCM.DivTemp)
+					lamda = FNPCMstate_table(&PCM.Chartable[1], Toldn, T, PCM.DivTemp, Simc.cancel)
 				}
 				pcmstate.LamdaR = lamda
 				resm = Wall.L[m] / lamda
@@ -397,9 +397,9 @@ func Wallfdc(Simc *SIMCONTL, M int, mp int, res []float64, cap []float64,
 				// m層の見かけの比熱
 				var Croa float64
 				if PCM1.Spctype == 'm' {
-					Croa = FNPCMStatefun(PCM1.Ctype, PCM1.Cros, PCM1.Crol, PCM1.Ql, PCM1.Ts, PCM1.Tl, PCM1.Tp, Toldn, T, PCM1.DivTemp, &PCM1.PCMp)
+					Croa = FNPCMStatefun(PCM1.Ctype, PCM1.Cros, PCM1.Crol, PCM1.Ql, PCM1.Ts, PCM1.Tl, PCM1.Tp, Toldn, T, PCM1.DivTemp, &PCM1.PCMp, Simc.cancel)
 				} else {
-					Croa = FNPCMstate_table(&PCM1.Chartable[0], Toldn, T, PCM1.DivTemp)
+					Croa = FNPCMstate_table(&PCM1.Chartable[0], Toldn, T, PCM1.DivTemp, Simc.cancel)
 				}
 				if Croa < 0. {
 					fmt.Fprintf(Simc.stdout(), "Croa=%f\n", Croa)
@@ -416,9 +416,9 @@ func Wallfdc(Simc *SIMCONTL, M int, mp int, res []float64, cap []float64,
 				// m層の熱抵抗（見かけの比熱特性Typeはダミー値0）
 				var lamda float64
 				if PCM1.Condtype == 'm' {
-					lamda = FNPCMStatefun(0, PCM1.Conds, PCM1.Condl, 0., PCM1.Ts, PCM1.Tl, PCM1.Tp, Toldn, T, PCM1.DivTemp, &PCM1.PCMp)
+					lamda = FNPCMStatefun(0, PCM1.Conds, PCM1.Condl, 0., PCM1.Ts, PCM1.Tl, PCM1.Tp, Toldn, T, PCM1.DivTemp, &PCM1.PCMp, Simc.cancel)
 				} else {
-					lamda = FNPCMstate_table(&PCM1.Chartable[1], Toldn, T, PCM1.DivTemp)
+					lamda = FNPCMstate_table(&PCM1.Chartable[1], Toldn, T, PCM1.DivTemp, Simc.cancel)
 				}
 				pcmstate1.LamdaL = lamda
 				resm1 = Wall.L[m+1] / lamda

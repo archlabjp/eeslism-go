@@ -142,6 +142,10 @@ type SIMCONTL struct {
 
 	// docHook は EntryOptions.docHook(テスト専用)。Eeinput がパース結果を置き換える。
 	docHook func(*InputDocument) *InputDocument
+
+	// cancel は EntryContext の ctx による中断の確認(cancel.go)。nil は中断しない
+	// (取り消しのできない ctx、NewSIMCONTL の既定)。
+	cancel *cancelPoll
 }
 
 // simRuntimeT はシミュレーション実行中に変化する状態をまとめたもの。

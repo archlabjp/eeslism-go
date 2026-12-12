@@ -2,6 +2,7 @@
 package eeslism
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"io/fs"
@@ -162,6 +163,8 @@ opts.Stdout / opts.Stderr に書く(Go 独自の関数。C版に対応する関�
 致命的エラー(*ExitError)のときも、メッセージは返る前に opts.Stdout に書き終えている。
 
 エラーの返し方(*ExitError / *PanicError)は Entry と同じ。
+計算は中断しない(context.Background() で EntryContext を呼ぶ)。期限・取り消しで
+止めたい場合は EntryContext を使う。
 opts.PropagatePanics を指定したときの panic の表示(ランタイムが os.Stderr に出すもの)は
 opts.Stderr の対象外。
 
@@ -190,20 +193,63 @@ opts.Stderr の対象外。
   - 実行ごとの入出力先は SIMCONTL に持たせるので、同じ InputFS・CatalogFS を共有しても、
     実行ごとに別の MemOutput を渡せば並行に呼んでよい。
 */
-func EntryWithOptions(InFile string, efl_path string, opts EntryOptions) (err error) {
-	// 致命的エラー(eeslismExit による panic)を *ExitError として、それ以外の
+func EntryWithOptions(InFile string, efl_path string, opts EntryOptions) error {
+	return EntryContext(context.Background(), InFile, efl_path, opts)
+}
+
+/*
+EntryContext は EntryWithOptions と同じ計算を、ctx による中断付きで行う
+(Go 独自の関数。C版に対応する関数は無い)。EntryWithOptions は
+context.Background() を渡してこれを呼ぶ(中断しない。CLI もこちら)。
+
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	err := eeslism.EntryContext(ctx, "case.txt", ".", eeslism.EntryOptions{
+		InputFS: os.DirFS("cases"), CatalogFS: os.DirFS("Base"), Output: out,
+	})
+	if errors.Is(err, context.DeadlineExceeded) { ... } // 期限内に終わらなかった
+
+ctx が取り消される・期限が切れると、計算の区切り(時間ステップごと・収束計算の反復ごと・
+日影/形態係数/PCM の内側のループの一定回数ごと)で検出して打ち切り、ctx.Err() を包んだ
+*InterruptedError を返す(errors.Is(err, context.Canceled) / context.DeadlineExceeded で判定できる。
+*ExitError・*PanicError とは別の種類)。開始前に取り消し済みなら、何も読み書きせずに返す。
+検出の間隔は最悪でも数 ms で、取り消しから返るまでの時間もほぼそれだけである。
+
+中断のときも、致命的エラーと同じく開いた入力・出力はすべて閉じてから返る。
+出力に残るのは中断までに書いたもの(.ewk・<出力名>.log・日影の .gchi・_bdh.es 等。
+.es は計算の最後に一括して書くので残らない)で、Output に MemOutput / DirOutput を渡した場合も同じ
+(doc/library_api_design.md「context による中断」)。中断は実行ごとの状態に閉じているので、
+同じプロセスで続けて実行しても結果は単独実行と変わらない。
+
+ctx が nil ならエラーを返す(計算しない)。
+*/
+func EntryContext(ctx context.Context, InFile string, efl_path string, opts EntryOptions) (err error) {
+	if ctx == nil {
+		return errNilContext
+	}
+	// 開始前に取り消されていれば、出力先を作る前に返す。
+	if cerr := ctx.Err(); cerr != nil {
+		return &InterruptedError{Err: cerr, Func: "EntryContext"}
+	}
+
+	// 致命的エラー(eeslismExit による panic)を *ExitError として、ctx による中断
+	// (eeslismInterrupt による panic)を *InterruptedError として、それ以外の
 	// panic を *PanicError として返す。
 	// 最初に登録するので最後に実行され、以下の defer(入力ファイル・ログファイル・
 	// 日影計算の出力ファイルのクローズ)はすべてこの前に走る。
-	// PropagatePanics のときは eeslismExit 以外の panic を recover しない
+	// PropagatePanics のときは eeslismExit・eeslismInterrupt 以外の panic を recover しない
 	// (recover → 再 panic だと表示とスタックトレースが変わるため。panicFromEeslismExit 参照)。
 	defer func() {
 		if panicFromEeslismExit() {
-			ee := recover().(*ExitError)
-			if ee.pending != "" && opts.Stdout != nil {
-				io.WriteString(opts.Stdout, ee.pending)
+			switch v := recover().(type) {
+			case *ExitError:
+				if v.pending != "" && opts.Stdout != nil {
+					io.WriteString(opts.Stdout, v.pending)
+				}
+				err = v
+			case *InterruptedError:
+				err = v
 			}
-			err = ee
 			return
 		}
 		if opts.PropagatePanics {
@@ -234,6 +280,8 @@ func EntryWithOptions(InFile string, efl_path string, opts EntryOptions) (err er
 
 	Simc := NewSIMCONTL()
 	Simc.files = files
+	// ctx による中断の確認(cancel.go)。取り消しのできない ctx では nil(確認しない)。
+	Simc.cancel = newCancelPoll(ctx)
 	// 標準出力・標準エラー相当の出力先(nil は出力しない)。
 	Simc.Stdout, Simc.Stderr = opts.Stdout, opts.Stderr
 	Simc.docHook = opts.docHook
@@ -257,6 +305,7 @@ func EntryWithOptions(InFile string, efl_path string, opts EntryOptions) (err er
 	if opts.testHook != nil {
 		opts.testHook("input")
 	}
+	Simc.cancel.check()
 
 	// 外部障害物による日影・形態係数計算の準備(higuchi 追加分)
 	sh, err := newShadowCalc(Simc, M, s)
@@ -288,6 +337,7 @@ func EntryWithOptions(InFile string, efl_path string, opts EntryOptions) (err er
 	}
 
 	// 初期化(出力ファイルのオープン、壁体温度・機器の初期設定)
+	Simc.cancel.check()
 	r.initModel(efl_path)
 
 	// 日・時刻ループ
@@ -799,6 +849,9 @@ func (r *simRun) dayLoop() {
 			//if (day == 16 && Daytm.ttmm == 800)
 			//  fmt.Printf("xxxxxx\n")
 
+			// ctx による中断の確認(時間ステップごと。Go 独自)
+			Simc.cancel.check()
+
 			r.timeStep(nday, day, mt, mta)
 
 			mm += r.dminute
@@ -1164,6 +1217,11 @@ func (r *simRun) vavLoop(nday, day, mt int) {
 	/*---- Satoh Debug VAV  2000/12/6 ----*/
 	// ここから: VAV 計算繰り返しループ
 	for j := 0; j < r.VAV_Count_MAX; j++ {
+		// ctx による中断の確認(VAV の繰り返しごと。Go 独自。反復1回は系の方程式を
+		// 解くほど重いので毎回確認しても計算時間に影響しない)
+		if j > 0 {
+			Simc.cancel.check()
+		}
 		if Simc.Debug {
 			fmt.Fprintf(Simc.stdout(), "\n\n====== VAV LOOP Count=%d ======\n\n\n", j)
 		}
@@ -1266,6 +1324,10 @@ func (r *simRun) vavLoop(nday, day, mt int) {
 		// 回り切った場合は i == LOOP_MAX となる。
 		var i int
 		for i = 0; i < r.LOOP_MAX; i++ {
+			// ctx による中断の確認(収束計算の反復ごと。Go 独自)
+			if i > 0 {
+				Simc.cancel.check()
+			}
 			if i == 0 {
 				hcldwetmdreset(Eqsys)
 			}

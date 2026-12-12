@@ -107,6 +107,10 @@ type msgOut struct {
 	Stdout io.Writer // 標準出力相当(SIMCONTL.Stdout)。nil なら出さない
 	Stderr io.Writer // 標準エラー相当(SIMCONTL.Stderr)。nil なら出さない
 	Ferr   io.Writer // ログファイル(SIMCONTL.Ferr、C版 ferr)。nil なら出さない
+
+	// cancel は ctx による中断の確認(SIMCONTL.cancel。cancel.go)。日影計算など
+	// SIMCONTL を持たない重い計算関数が内側のループで確認する。nil なら中断しない。
+	cancel *cancelPoll
 }
 
 // msg は Simc の現在の出力先から msgOut を作る。
@@ -116,7 +120,7 @@ func (Simc *SIMCONTL) msg() msgOut {
 	if Simc == nil {
 		return msgOut{}
 	}
-	return msgOut{Stdout: Simc.Stdout, Stderr: Simc.Stderr, Ferr: Simc.Ferr}
+	return msgOut{Stdout: Simc.Stdout, Stderr: Simc.Stderr, Ferr: Simc.Ferr, cancel: Simc.cancel}
 }
 
 // stdout は Simc の標準出力相当の出力先を返す。Simc が nil、または Stdout が nil

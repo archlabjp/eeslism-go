@@ -697,7 +697,10 @@ func FNPCMState(Ctype int, Ss, Sl, Ql, Ts, Tl, Tp, T float64, PCMp *PCMPARAM) fl
 
 // PCMの状態値計算（家具用）
 
-func FNPCMStatefun(Ctype int, Ss, Sl, Ql, Ts, Tl, Tp, oldT, T float64, DivTemp int, PCMp *PCMPARAM) float64 {
+//
+// cancel は ctx による中断の確認(cancel.go。Go 独自の引数)。DivTemp が巨大な入力では
+// 1回の呼び出しが長いので、温度分割のループの一定回数ごとに確認する。nil なら確認しない。
+func FNPCMStatefun(Ctype int, Ss, Sl, Ql, Ts, Tl, Tp, oldT, T float64, DivTemp int, PCMp *PCMPARAM, cancel *cancelPoll) float64 {
 	var dblTemp, dTemp, TPCM, Qld, Qllst float64
 	dTemp = (T - oldT) / float64(DivTemp)
 
@@ -708,6 +711,9 @@ func FNPCMStatefun(Ctype int, Ss, Sl, Ql, Ts, Tl, Tp, oldT, T float64, DivTemp i
 	} else {
 		// 見かけの比熱の時間積分
 		for i := 0; i < DivTemp+1; i++ {
+			if cancel != nil && i&cancelTickMask == 0 {
+				cancel.check()
+			}
 			TPCM = oldT + dTemp*float64(i)
 			Qld = FNPCMState(Ctype, Ss, Sl, Ql, Ts, Tl, Tp, TPCM, PCMp)
 			dblTemp += Qld
@@ -721,7 +727,8 @@ func FNPCMStatefun(Ctype int, Ss, Sl, Ql, Ts, Tl, Tp, oldT, T float64, DivTemp i
 
 // PCMの温度から見かけの比熱を求める（テーブル形式）
 // Told:前時刻のPCM温度、T:暫定現在時刻PCM温度
-func FNPCMstate_table(ct *CHARTABLE, Told, T float64, Ndiv int) float64 {
+// cancel は ctx による中断の確認(FNPCMStatefun と同じ。Go 独自の引数)。
+func FNPCMstate_table(ct *CHARTABLE, Told, T float64, Ndiv int, cancel *cancelPoll) float64 {
 	var oldEn, En, Chara float64
 
 	// 前時刻と暫定現在時刻のPCM温度が同温の場合
@@ -750,6 +757,9 @@ func FNPCMstate_table(ct *CHARTABLE, Told, T float64, Ndiv int) float64 {
 			dTemp = (T - Told) / float64(Ndiv)
 			// ToldからTまでを積分する
 			for i := 0; i < Ndiv; i++ {
+				if cancel != nil && i&cancelTickMask == 0 {
+					cancel.check()
+				}
 				Tpcm = Told + dTemp*float64(i)
 				dblTemp += FNPCMenthalpy_table_lib(ct, Tpcm)
 			}

@@ -236,9 +236,9 @@ func FunCoeff(Simc *SIMCONTL, Room *ROOM) {
 		if Room.PCM != nil {
 			if Room.PCM.Spctype == 'm' {
 				Room.PCMQl = FNPCMStatefun(Room.PCM.Ctype, Room.PCM.Cros, Room.PCM.Crol, Room.PCM.Ql,
-					Room.PCM.Ts, Room.PCM.Tl, Room.PCM.Tp, Room.oldTM, Room.TM, Room.PCM.DivTemp, &Room.PCM.PCMp)
+					Room.PCM.Ts, Room.PCM.Tl, Room.PCM.Tp, Room.oldTM, Room.TM, Room.PCM.DivTemp, &Room.PCM.PCMp, Simc.cancel)
 			} else {
-				Room.PCMQl = FNPCMstate_table(&Room.PCM.Chartable[0], Room.oldTM, Room.TM, Room.PCM.DivTemp)
+				Room.PCMQl = FNPCMstate_table(&Room.PCM.Chartable[0], Room.oldTM, Room.TM, Room.PCM.DivTemp, Simc.cancel)
 			}
 			Room.FunHcap += Room.mPCM * Room.PCMQl
 		}

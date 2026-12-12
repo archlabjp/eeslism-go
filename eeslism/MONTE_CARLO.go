@@ -173,6 +173,7 @@ func MONTE_CARLO(
 
 		/*-------------点を射出する-------------------*/
 		for n = 0; n < NUM; n++ {
+			Simc.cancel.tick() // ctx による中断の確認(光線ごと。Go 独自。cancel.go)
 			var ls, ms, ns, s float64
 
 			/*----------乱数の発生--------------*/
@@ -288,6 +289,7 @@ func GR_MONTE_CARLO(Simc *SIMCONTL, mp []*P_MENN, lp []*P_MENN, monten int, day 
 
 	for i = 0; i < mpn; i++ {
 		for n = 0; n < monten; n++ {
+			Simc.cancel.tick() // ctx による中断の確認(光線ごと。Go 独自。cancel.go)
 			// ランダムな太陽位置
 			// a: 太陽方位角
 			// va: 太陽高度
@@ -434,6 +436,7 @@ func FFACTOR_LP(Simc *SIMCONTL, NUM int, LP []*P_MENN, MP []*P_MENN) {
 		// NUM回試行
 		sum := 0
 		for n := 0; n < NUM; n++ {
+			Simc.cancel.tick() // ctx による中断の確認(光線ごと。Go 独自。cancel.go)
 
 			/*----------乱数の発生--------------*/
 			RAND(Simc, &a, &va)

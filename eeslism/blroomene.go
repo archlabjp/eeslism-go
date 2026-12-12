@@ -260,9 +260,9 @@ func PCMwlchk(Simc *SIMCONTL, counter int, Rmvls *RMVLS, Exsfs *EXSFS, Wd *WDAT,
 							}
 							if PCM.Spctype == 'm' {
 								pcmstate.CapmR = FNPCMStatefun(PCM.Ctype, PCM.Cros, PCM.Crol,
-									PCM.Ql, PCM.Ts, PCM.Tl, PCM.Tp, Toldn, T, PCM.DivTemp, &PCM.PCMp)
+									PCM.Ql, PCM.Ts, PCM.Tl, PCM.Tp, Toldn, T, PCM.DivTemp, &PCM.PCMp, Simc.cancel)
 							} else {
-								pcmstate.CapmR = FNPCMstate_table(&PCM.Chartable[0], Toldn, T, PCM.DivTemp)
+								pcmstate.CapmR = FNPCMstate_table(&PCM.Chartable[0], Toldn, T, PCM.DivTemp, Simc.cancel)
 							}
 							if mathAbs(pcmstate.CapmR-pcmstate.OldCapmR) > pcmstate.OldCapmR*PCM.IterateJudge ||
 								(PCM.IterateTemp && mathAbs(Twd[m]-Toldd[m]) > 1e-2) {
@@ -297,9 +297,9 @@ func PCMwlchk(Simc *SIMCONTL, counter int, Rmvls *RMVLS, Exsfs *EXSFS, Wd *WDAT,
 							}
 							if PCM1.Spctype == 'm' {
 								pcmstate_p1.CapmL = FNPCMStatefun(PCM1.Ctype, PCM1.Cros, PCM1.Crol,
-									PCM1.Ql, PCM1.Ts, PCM1.Tl, PCM1.Tp, Toldn, T, PCM1.DivTemp, &PCM1.PCMp)
+									PCM1.Ql, PCM1.Ts, PCM1.Tl, PCM1.Tp, Toldn, T, PCM1.DivTemp, &PCM1.PCMp, Simc.cancel)
 							} else {
-								pcmstate_p1.CapmL = FNPCMstate_table(&PCM1.Chartable[0], Toldn, T, PCM1.DivTemp)
+								pcmstate_p1.CapmL = FNPCMstate_table(&PCM1.Chartable[0], Toldn, T, PCM1.DivTemp, Simc.cancel)
 							}
 							if mathAbs(pcmstate_p1.CapmL-pcmstate_p1.OldCapmL) > pcmstate_p1.OldCapmL*PCM1.IterateJudge ||
 								(PCM1.IterateTemp && mathAbs(Twd[m]-Toldd[m]) > 1e-2) {

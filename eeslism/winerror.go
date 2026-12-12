@@ -140,7 +140,8 @@ recover せずに判定する(Entry の defer から呼ぶ。Go 独自の補助�
 
 defer 関数は panic を起こしたゴルーチンのスタックの上で実行されるため、
 コールスタックを辿ると runtime.gopanic の直下に panic を起こした関数が見える。
-それが eeslismExit のときだけ true を返す。
+それが eeslismExit(eeslismExitMsg)か、context による中断の eeslismInterrupt(cancel.go)の
+ときだけ true を返す(値は *ExitError か *InterruptedError)。
 
 型(*ExitError)で判別せずスタックで判別するのは、eeslismExit 以外の panic
 (Go 版のバグ・未対処の入力による実行時エラー等)を recover しないためである。
@@ -158,7 +159,8 @@ func panicFromEeslismExit() bool {
 	for {
 		f, more := frames.Next()
 		if afterGopanic {
-			return f.Function == eeslismExitFuncName || f.Function == eeslismExitMsgFuncName
+			return f.Function == eeslismExitFuncName || f.Function == eeslismExitMsgFuncName ||
+				f.Function == eeslismInterruptFuncName
 		}
 		if f.Function == "runtime.gopanic" {
 			afterGopanic = true

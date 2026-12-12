@@ -1459,14 +1459,14 @@ func Balloc(Sd []*RMSRF, Wall []*WALL, Mwall *[]*MWALL) {
 
 			M := mwl.M
 
-			// ssd.typ == 'H' の場合、後でMがインクリメントされるため
-			// 配列サイズは M+3 で確保する（M+2 + 1）
+			// C 版と同じく M+2 要素で確保する。ssd.typ == 'H' では後で M がインクリメントされ
+			// 添字 0..M（新しい M）を使う。Wallfdc は cap[M+1] を読まない
 			if mwl.res == nil {
-				mwl.res = make([]float64, M+3)
+				mwl.res = make([]float64, M+2)
 			}
 
 			if mwl.cap == nil {
-				mwl.cap = make([]float64, M+3)
+				mwl.cap = make([]float64, M+2)
 			}
 
 			wres := W.res

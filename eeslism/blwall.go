@@ -257,7 +257,11 @@ func Wallfdc(Simc *SIMCONTL, M int, mp int, res []float64, cap []float64,
 	for m := 0; m <= M; m++ {
 		// PCM内蔵床暖房の計算に活用するためcapをコピーして保持
 		captempL[m] = cap[m]
-		captempR[m] = cap[m+1]
+		// m == M のとき cap[M+1] は確保範囲外になり得る（typ 'H' の壁では Mw.cap が M+1 要素）。
+		// captempR[M] はどこからも参照されないため、範囲外を読まずに 0 とする（C 版パッチと同じ扱い）
+		if m < M {
+			captempR[m] = cap[m+1]
+		}
 	}
 
 	for m := 0; m < M; m++ {

@@ -113,7 +113,7 @@ func TestWallfdc(t *testing.T) {
 
 		// Thermal resistance for each layer (m2K/W) - need M+1 elements
 		res := []float64{0.05, 0.1, 0.05, 0.02}
-		// Heat capacity for each layer (J/m2K) - need M+2 elements for cap[m+1] access
+		// Heat capacity for each layer (J/m2K) - cap[0..M] are used (M+1 elements suffice)
 		cap := []float64{50000.0, 100000.0, 100000.0, 50000.0, 30000.0}
 
 		// Output matrix
@@ -273,14 +273,14 @@ func TestWallfdc(t *testing.T) {
 		M := 5 // 5 internal nodes
 		mp := 2
 
-		// Need M+1 elements for res, M+2 elements for cap
+		// Need M+1 elements for res and cap (cap[M+1] is never read)
 		res := make([]float64, M+1)
 		cap := make([]float64, M+2)
 		for i := 0; i <= M; i++ {
 			res[i] = 0.05 + float64(i)*0.01
 			cap[i] = 50000.0 + float64(i)*10000.0
 		}
-		cap[M+1] = 30000.0 // Extra element for cap[m+1] access
+		cap[M+1] = 30000.0 // Unused extra element
 
 		UX := make([]float64, M*M)
 		var uo, um, Pc float64
@@ -319,6 +319,57 @@ func TestWallfdc(t *testing.T) {
 		}
 
 		t.Logf("5-layer wall: uo=%f, um=%f", uo, um)
+	})
+
+	// typ 'H' の壁では Balloc 後に M がインクリメントされ、Mw.cap は M+1 要素しかない。
+	// C 版 Wallfdc は captempR[M] = cap[M+1] でこれを読み越していた（ASan heap-buffer-overflow）。
+	// cap が M+1 要素でもパニックせず、cap[M+1] の値が結果に影響しないことを確認する。
+	t.Run("cap with exactly M+1 elements (typ H wall)", func(t *testing.T) {
+		M := 4
+		mp := 1
+		res := []float64{0.11, 0.05, 0.08, 0.05, 0.04}
+		capShort := []float64{0.0, 40000.0, 60000.0, 40000.0, 0.0} // M+1 要素
+		capLong := append(append([]float64{}, capShort...), 1.0e9) // 末尾に任意値
+
+		run := func(cap []float64, WallType WALLType, Wp float64) ([]float64, float64, float64, float64) {
+			UX := make([]float64, M*M)
+			var uo, um, Pc float64
+			wall := &WALL{
+				WallType:   WallType,
+				M:          M,
+				L:          make([]float64, M+1),
+				PCMLyr:     make([]*PCM, M+1),
+				PCMrateLyr: make([]float64, M+1),
+			}
+			pcmstate := make([]*PCMSTATE, M+1)
+			for i := range pcmstate {
+				pcmstate[i] = &PCMSTATE{}
+			}
+			Told := make([]float64, M+1)
+			Twd := make([]float64, M+1)
+			Wallfdc(Simc, M, mp, res, cap, Wp, UX, &uo, &um, &Pc, wall.WallType, nil, nil, nil, wall, Told, Twd, pcmstate)
+			return UX, uo, um, Pc
+		}
+
+		for _, tc := range []struct {
+			name     string
+			wallType WALLType
+			Wp       float64
+		}{
+			{"normal", WallType_N, 0.0},
+			{"panel", WallType_P, 100.0},
+		} {
+			UXs, uos, ums, Pcs := run(capShort, tc.wallType, tc.Wp)
+			UXl, uol, uml, Pcl := run(capLong, tc.wallType, tc.Wp)
+			if uos != uol || ums != uml || Pcs != Pcl {
+				t.Errorf("%s: cap[M+1] affected result: uo %v/%v um %v/%v Pc %v/%v", tc.name, uos, uol, ums, uml, Pcs, Pcl)
+			}
+			for i := range UXs {
+				if UXs[i] != UXl[i] {
+					t.Errorf("%s: UX[%d] differs: %v vs %v", tc.name, i, UXs[i], UXl[i])
+				}
+			}
+		}
 	})
 }
 

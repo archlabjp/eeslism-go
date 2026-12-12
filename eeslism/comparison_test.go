@@ -1100,9 +1100,8 @@ func TestComparison_L2_VAVCooling(t *testing.T) {
 }
 
 func TestComparison_L2_BoilerHeating(t *testing.T) {
-	refDir := "../tests/comparison/testdata/L2_equipment/boiler_heating/c_output"
-	testDir := "../tests/comparison/testdata/L2_equipment/boiler_heating/go_output"
-	runComparisonTest(t, "boiler_heating", refDir, testDir)
+	baseDir := "../tests/comparison/testdata/L2_equipment/boiler_heating"
+	runComparisonTestWithVariants(t, "boiler_heating", baseDir)
 }
 
 func TestComparison_L2_Desiccant(t *testing.T) {

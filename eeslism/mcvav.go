@@ -242,7 +242,7 @@ func VAVene(Simc *SIMCONTL, vav []*VAV, VAVrest *int) {
 				dTset = v.Cat.dTset
 
 				if v.Mon == 'h' && dTset <= 0.0 {
-					fmt.Printf("<VAVene> VWV SetDifferencialTemp=%.1f\n", v.Cat.dTset)
+					fmt.Printf("<VAVene> VWV SetDifferencialTemp.=%.1f\n", v.Cat.dTset)
 				}
 
 				if v.Chmode == COOLING_SW {

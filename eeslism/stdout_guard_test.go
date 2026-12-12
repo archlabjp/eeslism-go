@@ -93,7 +93,7 @@ var allowedStdoutPatterns = []*regexp.Regexp{
 	regexp.MustCompile(`^Error$`),
 	// VWVユニットの通知 (mcvav.go:105, 213)
 	regexp.MustCompile(`^xxxxxxxxx .* xxxxxxxxxxx$`),
-	regexp.MustCompile(`^<VAVene> VWV SetDifferencialTemp=-?[0-9.]+$`),
+	regexp.MustCompile(`^<VAVene> VWV SetDifferencialTemp\.=-?[0-9.]+$`),
 }
 
 // captureStdout は f() 実行中に os.Stdout へ書かれた内容を捕捉して返す。

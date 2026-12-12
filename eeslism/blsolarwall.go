@@ -315,7 +315,7 @@ func FNSolarWallao(Wd *WDAT, Sd *RMSRF, Exsfs *EXSFS) float64 {
 	dblWa = float64(Exs.Wa) - dblWdre
 
 	// 風上の場合
-	if mathCos(dblWa*math.Pi/180.0) > 0.0 {
+	if mathCos(dblWa*PI/180.0) > 0.0 {
 		if Wd.Wv <= 2.0 {
 			dblu = 2.0
 		} else {

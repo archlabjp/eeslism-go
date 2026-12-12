@@ -682,7 +682,7 @@ func FNPCMState(Ctype int, Ss, Sl, Ql, Ts, Tl, Tp, T float64, PCMp *PCMPARAM) fl
 		Qla = PCMp.a * mathExp(-((T-Tp)/Temp)*((T-Tp)/Temp))
 	case 6: // 誤差関数歪度
 		//Temp := mathExp(-(T - Tp) * (T - Tp) / ((2.0 * PCMp.omega) * PCMp.omega))
-		Qla = Ql / mathSqrt(2.0*math.Pi) * mathExp(-(T-Tp)*(T-Tp)/((2.0*PCMp.omega)*PCMp.omega)) * (1.0 + math.Erf(PCMp.skew*(T-Tp)/(mathSqrt(2.0)*PCMp.omega)))
+		Qla = Ql / mathSqrt(2.0*PI) * mathExp(-(T-Tp)*(T-Tp)/((2.0*PCMp.omega)*PCMp.omega)) * (1.0 + math.Erf(PCMp.skew*(T-Tp)/(mathSqrt(2.0)*PCMp.omega)))
 	case 7: // 有理関数
 		if T < 0 {
 			Qla = 0.0

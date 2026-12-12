@@ -669,9 +669,9 @@ func TestFNPCMState(t *testing.T) {
 
 		// Calculate expected: sensible heat + skewed error function latent heat
 		sensible := Ss + (Sl-Ss)/(Tl-Ts)*(T-Ts) // 2250
-		// Error function: Ql/sqrt(2*pi) * exp(-(T-Tp)^2/(2*omega^2)) * (1 + erf(skew*(T-Tp)/(sqrt(2)*omega)))
+		// Error function: Ql/sqrt(2*pi) * exp(-(T-Tp)^2/(2*omega^2)) * (1 + erf(skew*(T-Tp)/(sqrt(2)*omega))) (pi は C版と同じ PI=3.141592654)
 		// With T=28, Tp=28, omega=1.0, skew=0.5: testQl/sqrt(2*pi) * exp(0) * (1 + erf(0)) = testQl/sqrt(2*pi) = 39894.23
-		latent := testQl / math.Sqrt(2.0*math.Pi) * math.Exp(-(T-Tp)*(T-Tp)/((2.0*pcmp.omega)*pcmp.omega)) * (1.0 + math.Erf(pcmp.skew*(T-Tp)/(math.Sqrt(2.0)*pcmp.omega)))
+		latent := testQl / math.Sqrt(2.0*PI) * math.Exp(-(T-Tp)*(T-Tp)/((2.0*pcmp.omega)*pcmp.omega)) * (1.0 + math.Erf(pcmp.skew*(T-Tp)/(math.Sqrt(2.0)*pcmp.omega)))
 		expected := sensible + latent
 
 		if result != expected {

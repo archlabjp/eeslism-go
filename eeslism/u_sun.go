@@ -9,10 +9,6 @@
 
 package eeslism
 
-import (
-	"math"
-)
-
 /*
 Sunint (Sun Initialization)
 
@@ -42,7 +38,7 @@ Sunint (Sun Initialization)
 そして再生可能エネルギーシステムの導入検討を行うための基礎的な役割を果たします。
 */
 func Sunint(Simc *SIMCONTL) {
-	var Rd float64 = math.Pi / 180.0
+	var Rd float64 = PI / 180.0
 	Simc.Runtime.LocState.Slat = mathSin(Simc.Runtime.LocState.Lat * Rd)
 	Simc.Runtime.LocState.Clat = mathCos(Simc.Runtime.LocState.Lat * Rd)
 	Simc.Runtime.LocState.Tlat = mathTan(Simc.Runtime.LocState.Lat * Rd)
@@ -73,7 +69,7 @@ FNDecl (Function for Declination Angle)
     逆に、太陽高度角が低い冬期には、南面窓からの日射取得が暖房負荷軽減に寄与します。
   - **日影計算の基礎**: 建物の日影の形状や範囲は、太陽の赤緯によって大きく変化します。
     特に、隣棟間隔の検討や、日影規制の遵守において、正確な赤緯の計算は不可欠です。
-  - **数式モデル**: `0.397949 * mathSin(2.0*math.Pi*(float64(N)-81.0)/365.0)` の式は、
+  - **数式モデル**: `0.397949 * mathSin(2.0*PI*(float64(N)-81.0)/365.0)` の式は、
     赤緯の年間変化を近似する一般的な数式モデルです。
     `N`は通日（1月1日を1とする）を表し、地球の公転周期（365日）と地軸の傾きを考慮しています。
 
@@ -82,7 +78,7 @@ FNDecl (Function for Declination Angle)
 そして日影計算を行うための基礎的な役割を果たします。
 */
 func FNDecl(N int) float64 {
-	return mathAsin(0.397949 * mathSin(2.0*math.Pi*(float64(N)-81.0)/365.0))
+	return mathAsin(0.397949 * mathSin(2.0*PI*(float64(N)-81.0)/365.0))
 }
 
 /*
@@ -115,7 +111,7 @@ FNE (Function for Equation of Time)
 そして日影計算を行うための基礎的な役割を果たします。
 */
 func FNE(N int) float64 {
-	var B float64 = 2.0 * math.Pi * (float64(N) - 81.0) / 365.0
+	var B float64 = 2.0 * PI * (float64(N) - 81.0) / 365.0
 	return 0.1645*mathSin(2.0*B) - 0.1255*mathCos(B) - 0.025*mathSin(B)
 }
 
@@ -136,7 +132,7 @@ FNSro (Function for Extraterrestrial Solar Radiation)
     この大気圏外日射量から、大気による吸収・散乱・反射の影響を差し引くことで計算されます。
     したがって、大気圏外日射量を正確に把握することは、
     建物の日射熱取得量や太陽光発電システムの発電量予測の出発点となります。
-  - **数式モデル**: `Isc * (1.0 + 0.033*mathCos(2.0*math.Pi*float64(N)/365.0))` の式は、
+  - **数式モデル**: `Isc * (1.0 + 0.033*mathCos(2.0*PI*float64(N)/365.0))` の式は、
     地球と太陽の距離変化による大気圏外日射量の年間変化を近似する一般的な数式モデルです。
     `Isc`は太陽定数、`N`は通日を表し、地球の公転周期を考慮しています。
 
@@ -145,7 +141,7 @@ FNSro (Function for Extraterrestrial Solar Radiation)
 そして太陽光発電システムの発電量予測を行うための基礎的な役割を果たします。
 */
 func FNSro(Simc *SIMCONTL, N int) float64 {
-	return Simc.Runtime.LocState.Isc * (1.0 + 0.033*mathCos(2.0*math.Pi*float64(N)/365.0))
+	return Simc.Runtime.LocState.Isc * (1.0 + 0.033*mathCos(2.0*PI*float64(N)/365.0))
 }
 
 /*
@@ -285,7 +281,6 @@ Solpos (Solar Position Calculation)
 昼光利用、そして太陽光発電システムの発電量予測を行うための基礎的な役割を果たします。
 */
 func Solpos(Simc *SIMCONTL, Ttas float64, Decl float64) (Sh float64, Sw float64, Ss float64, solh float64, solA float64) {
-	const PI float64 = math.Pi
 	var Ch, Ca, Sa, W float64
 
 	if Ttas < Simc.Runtime.SolposState.Ttprev {

@@ -272,7 +272,7 @@ func buildExsrf(in *ExsrfInput, Exsf *EXSFS, Schdl *SCHDL, Simc *SIMCONTL) {
 
 		// 一般外表面 の場合は、日射に関するパラメータを計算する
 		if ex.Typ == EXSFType_S {
-			const rad = PI / 180.
+			rad := PI / 180.
 			wa = ex.Wa * rad          // 方位角	[rad]
 			wb = ex.Wb * rad          // 傾斜角	[rad]
 			cwa = mathCos(wa)         // 方位角の余弦

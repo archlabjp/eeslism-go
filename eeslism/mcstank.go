@@ -23,7 +23,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"math"
 	"os"
 	"strconv"
 	"strings"
@@ -536,9 +535,9 @@ func Stankcfv(Stank []*STANK, ferr *os.File) {
 					// 内蔵熱交換器の表面温度は内外流体の平均温度で代用
 					ho := FNhoutpipe(stank.Dbld0, dblT, stank.DblTw)
 					// 流速の計算
-					dblv := elin.Lpath.G / Row / (math.Pi * mathPow(stank.Dbld0/2.0, 2.0))
+					dblv := elin.Lpath.G / Row / (PI * mathPow(stank.Dbld0/2.0, 2.0))
 					hi := FNhinpipe(stank.Dbld0, stank.DblL, dblv, dblT)
-					stank.KA[j] = 1.0 / (1.0/ho + 1.0/hi) * math.Pi * stank.Dbld0 * stank.DblL
+					stank.KA[j] = 1.0 / (1.0/ho + 1.0/hi) * PI * stank.Dbld0 * stank.DblL
 				}
 				if stank.KAinput[j] == KAinput_Y || stank.KAinput[j] == KAinput_C {
 					NTU := stank.KA[j] / *cGwin

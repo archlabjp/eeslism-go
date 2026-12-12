@@ -142,6 +142,8 @@ type SIMCONTL struct {
 
 	// docHook は EntryOptions.docHook(テスト専用)。Eeinput がパース結果を置き換える。
 	docHook func(*InputDocument) *InputDocument
+	// directDoc は EntryOptions.directDoc(テスト専用)。Eeinput が Building を経由しない。
+	directDoc bool
 
 	// cancel は EntryContext の ctx による中断の確認(cancel.go)。nil は中断しない
 	// (取り消しのできない ctx、NewSIMCONTL の既定)。

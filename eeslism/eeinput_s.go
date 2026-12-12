@@ -617,6 +617,12 @@ func Eeinput(Ipath string, efl_path string, bdata, week, schtba, schnma string, 
 		doc = Simc.docHook(doc) // テスト専用(EntryOptions.docHook)
 	}
 
+	// 公開モデル Building を経由する(lift → Validate → lower。入力エラーのある文書は
+	// そのまま。building_run.go)。
+	if !Simc.directDoc {
+		doc = viaBuilding(doc)
+	}
+
 	return eeinputDocument(doc, Ipath, efl_path, Simc, true)
 }
 

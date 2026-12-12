@@ -135,6 +135,12 @@ type EntryOptions struct {
 	// Output が nil(OS に書く実行。CLI)では、互換のため常に書く。
 	WriteWorkFiles bool
 
+	// Name は Run / ParseBuilding の入力名(Building にはファイル名が無いため)。テキスト経路の
+	// 入力ファイル名に当たり、出力ファイル名(拡張子を除いた名前 + "_rm.es" 等。GDAT の out= が
+	// あればそちら)・.es の見出し・PCM 物性値テーブルを探すディレクトリ(InputFS 上)の元になる。
+	// 空なら "building"。EntryContext / EntryWithOptions / Entry は使わない(InFile を使う)。
+	Name string
+
 	// testHook はパッケージ内テスト専用の差し込み口(非公開)。nil でなければ
 	// 入力読み込みの直後("input")と日ループの先頭("day")で呼ぶ。壊れた入力の
 	// panic はファジングでほぼ入力エラーに直したので、*PanicError の回収・FD の後始末・
@@ -145,6 +151,11 @@ type EntryOptions struct {
 	// parseInputDocument の結果を置き換えてから buildModel に渡す
 	// (Building 経路 lift→lower の検証用。building_roundtrip_test.go)。
 	docHook func(*InputDocument) *InputDocument
+
+	// directDoc はパッケージ内テスト専用(非公開)。true なら Eeinput で Building を経由せず
+	// (viaBuilding を呼ばず)、パースした InputDocument をそのまま build する
+	// (CLI の Building 経由が結果を変えないことの比較用)。
+	directDoc bool
 }
 
 /*
@@ -232,6 +243,24 @@ func EntryContext(ctx context.Context, InFile string, efl_path string, opts Entr
 		return &InterruptedError{Err: cerr, Func: "EntryContext"}
 	}
 
+	// 入出力先(fileio.go)
+	files, err := newRunFiles(efl_path, opts)
+	if err != nil {
+		return err
+	}
+
+	return runEntry(ctx, efl_path, opts, files, func(Simc *SIMCONTL) (*Model, []*FLOUT, string) {
+		// 入力読み込み・モデル構築
+		return eeReadInput(Simc, InFile, efl_path)
+	})
+}
+
+// runEntry は EntryContext と Run が共有する計算の本体(Go 独自の関数)。
+// read が入力を読んでモデルを作り(テキスト: eeReadInput、Building: Run)、
+// その後の日影計算の準備・初期化・日時ループ・出力を行う。致命的エラー・中断・panic を
+// error に変え、開いたファイルをすべて閉じてから返す。
+func runEntry(ctx context.Context, efl_path string, opts EntryOptions, files *runFiles,
+	read func(Simc *SIMCONTL) (M *Model, Flout []*FLOUT, s string)) (err error) {
 	// 致命的エラー(eeslismExit による panic)を *ExitError として、ctx による中断
 	// (eeslismInterrupt による panic)を *InterruptedError として、それ以外の
 	// panic を *PanicError として返す。
@@ -270,12 +299,8 @@ func EntryContext(ctx context.Context, InFile string, efl_path string, opts Entr
 	// 回帰テスト: TestEntry_TwiceProducesIdenticalOutput
 	ResetGlobalState()
 
-	// 入出力先(fileio.go)。出力ファイルは正常終了・致命的エラー・panic のいずれでも
+	// 出力ファイルは正常終了・致命的エラー・panic のいずれでも
 	// closeAll が閉じ残しを閉じる(recover の defer より後に登録するので先に走る)。
-	files, err := newRunFiles(efl_path, opts)
-	if err != nil {
-		return err
-	}
 	defer files.closeAll()
 
 	Simc := NewSIMCONTL()
@@ -285,6 +310,7 @@ func EntryContext(ctx context.Context, InFile string, efl_path string, opts Entr
 	// 標準出力・標準エラー相当の出力先(nil は出力しない)。
 	Simc.Stdout, Simc.Stderr = opts.Stdout, opts.Stderr
 	Simc.docHook = opts.docHook
+	Simc.directDoc = opts.directDoc
 	if Simc.Stdout == nil {
 		Simc.Stdout = io.Discard
 	}
@@ -301,7 +327,7 @@ func EntryContext(ctx context.Context, InFile string, efl_path string, opts Entr
 	defer Simc.closeLogFile()
 
 	// 入力読み込み・モデル構築
-	M, Flout, s := eeReadInput(Simc, InFile, efl_path)
+	M, Flout, s := read(Simc)
 	if opts.testHook != nil {
 		opts.testHook("input")
 	}
@@ -397,14 +423,19 @@ func eeReadInput(Simc *SIMCONTL, InFile string, efl_path string) (M *Model, Flou
 	M, Flout = Eeinput(EWKFile, efl_path, bdata, week, schtba, schnma, Simc, key)
 
 	// 動的カーテンの展開
+	expandDynamicCurtains(Simc, M)
+
+	return M, Flout, s
+}
+
+// expandDynamicCurtains は動的カーテンの制御式を展開する(C版 e79.c main() の Eeinput 直後)。
+func expandDynamicCurtains(Simc *SIMCONTL, M *Model) {
 	for i := range M.Rmvls.Sd {
 		Sd := M.Rmvls.Sd[i]
 		if Sd.DynamicCode != "" {
 			ctifdecode(Sd.DynamicCode, Sd.Ctlif, Simc, M.Compnt, M.Mpath, &M.Wd, &M.Exsf, M.Schdl)
 		}
 	}
-
-	return M, Flout, s
 }
 
 // shadowCalc は外部障害物による日影・形態係数計算(higuchi 追加分)の作業領域。

@@ -10,8 +10,11 @@
 # EESLISM_FUZZ_FINDINGS を付けて回すので、*PanicError・os.Stdout への直接出力は
 # テスト失敗にせず FINDINGS_DIR に重複除去して記録し、探索を続ける
 # (panic-*.txt に「関数|ファイル:行|値の型」・Error()・スタック、*.input に最小の再現入力)。
-# ハング(EESLISM_FUZZ_TIMEOUT, 既定 8s。go test -fuzz のワーカーは1入力10秒で落ちるのでそれ未満)は hang-*.txt に記録し、走り続けるゴルーチンが
-# 溜まるとワーカーを落とすので、ここで go test を再起動する。その際 go test が
+# 各試行は EESLISM_FUZZ_TIMEOUT(既定 7s)の期限付き ctx で EntryContext を呼ぶ。期限で中断された
+# 遅い入力は slow-*.txt(中断した関数ごとに最小の入力)に記録する(ゴルーチンは残らない)。
+# 期限 + 2s を過ぎても返らない試行(中断の確認が無いループ)は hang-*.txt に全ゴルーチンのスタック付きで
+# 記録し、走り続けるゴルーチンが溜まるとワーカーを落とすので、ここで go test を再起動する
+# (go test -fuzz のワーカーは1入力10秒で落ちるので、期限 + 2s はそれ未満にしてある)。その際 go test が
 # eeslism/testdata/fuzz/TARGET/ に書いた新しい入力は FINDINGS_DIR/crashers/ へ移す。
 set -u
 cd "$(dirname "$0")/../.."
@@ -45,4 +48,4 @@ while :; do
 done
 find "$FINDINGS" -maxdepth 1 -name 'stdout-*.log' -size 0 -delete
 echo "findings: $FINDINGS"
-ls "$FINDINGS" | grep -E '^(panic|hang|stdout)-[0-9a-f]+\.txt$' | sed 's/^/  /'
+ls "$FINDINGS" | grep -E '^(panic|slow|hang|stdout|file)-[0-9a-f]+\.txt$' | sed 's/^/  /'

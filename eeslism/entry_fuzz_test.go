@@ -1,6 +1,7 @@
 package eeslism
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -23,14 +24,15 @@ import (
 
 // 壊れた入力のファジング(doc/library_api_design.md「ファジング」)。
 //
-// 不変条件: どんな入力でも EntryWithOptions が返る(プロセスが落ちない・タイムアウトしない)、
+// 不変条件: どんな入力でも EntryContext が返る(プロセスが落ちない・期限内に終わる)、
 // かつ *PanicError を返さない(nil か *ExitError = C版どおりの入力エラー)。
 //
 //	go test ./eeslism -run FuzzEntry            # シードコーパスと testdata/fuzz の再現入力だけ(数秒)
 //	go test ./eeslism -run '^$' -fuzz '^FuzzEntry$' -fuzztime 10m
 //	go test ./eeslism -run '^$' -fuzz '^FuzzEntryRaw$' -fuzztime 10m
 //
-// 探索時は EESLISM_FUZZ_FINDINGS=<dir> を付けると、*PanicError・ハング・os.Stdout への
+// 探索時は EESLISM_FUZZ_FINDINGS=<dir> を付けると、*PanicError・遅い入力(期限で中断)・
+// 中断できないハング・os.Stdout への
 // 直接出力をテスト失敗にせず <dir> に重複除去して記録し、探索を続ける(見つかるたびに
 // fuzz が止まらないように)。tests/fuzz/run_fuzz.sh を参照。
 
@@ -42,18 +44,24 @@ const (
 	fuzzMaxInput = 64 << 10
 )
 
-// fuzzTimeout は1試行のタイムアウト。シードは計算期間1日なので通常 0.3 秒未満で返る。
-// go test -fuzz のワーカーは1入力に 10 秒を超えると "deadlocked!" で自ら panic して落ち
-// (終了コード 2、メッセージは出ない。internal/fuzz の RunFuzzWorker)、どの入力で止まって
-// いたかしか分からなくなるので、既定はそれより短い 8 秒にしてハングとして記録する。
+// fuzzTimeout は1試行のタイムアウト(EntryContext に渡す ctx の期限)。シードは計算期間1日なので
+// 通常 0.3 秒未満で返る。期限が来ると EntryContext は数 ms 以内に *InterruptedError で返るので、
+// 試行のゴルーチンは残らない。go test -fuzz のワーカーは1入力に 10 秒を超えると "deadlocked!" で
+// 自ら panic して落ち(終了コード 2、メッセージは出ない。internal/fuzz の RunFuzzWorker)、
+// どの入力で止まっていたかしか分からなくなるので、期限 + fuzzStuckGrace がそれより短くなるよう
+// 既定は 7 秒にしてある。
 func fuzzTimeout() time.Duration {
 	if s := os.Getenv("EESLISM_FUZZ_TIMEOUT"); s != "" {
 		if d, err := time.ParseDuration(s); err == nil {
 			return d
 		}
 	}
-	return 8 * time.Second
+	return 7 * time.Second
 }
+
+// fuzzStuckGrace は期限を過ぎても EntryContext が返らないとき「中断できないループ」と
+// みなすまでの猶予(中断の確認が抜けている箇所の検出用)。
+const fuzzStuckGrace = 2 * time.Second
 
 // loadFuzzSeeds は testdata/fuzzseeds の短期間化した入力を名前順に読む
 // (tests/comparison/testdata から多様な機器・制御・日影を含むものを選び、
@@ -277,27 +285,35 @@ func fuzzEditNth(s, sep string, pos int, del bool) string {
 // fuzzOutcome は1試行の結果
 type fuzzOutcome struct {
 	err     error
-	hung    bool
+	slow    bool // 期限で中断された(*InterruptedError。遅い入力)
+	hung    bool // 期限 + fuzzStuckGrace を過ぎても返らない(中断の確認が無いループ。ゴルーチンが残る)
 	elapsed time.Duration
-	stack   string // ハング時の全ゴルーチンのスタック
+	stack   string // hung のときの全ゴルーチンのスタック
 }
 
-// runFuzzEntry は input をメモリ上の入力ファイル(fuzzEntryMem)として EntryWithOptions を実行する。
-// 入力・カタログ・出力ともメモリなので、試行ごとの一時ディレクトリは要らない
-// (以前は t.TempDir に入力を書き、.es・.ewk 等もそこに書かれていた)。
-// Entry 自体は中断できないので、タイムアウトしたらゴルーチンを残したまま「ハング」を返す。
-func runFuzzEntry(t *testing.T, input string, catalog fs.FS) fuzzOutcome {
+// runFuzzEntry は input をメモリ上の入力ファイル(fuzzEntryMem)として、期限 timeout 付きの
+// ctx で EntryContext を実行する。入力・カタログ・出力ともメモリなので、試行ごとの一時ディレクトリは
+// 要らない。期限が来れば EntryContext が *InterruptedError で返る(slow)のでゴルーチンは残らない。
+// 万一それでも返らなければ(中断の確認が抜けたループ)、ゴルーチンを残したまま hung を返す。
+func runFuzzEntry(t *testing.T, input string, catalog fs.FS, timeout time.Duration) fuzzOutcome {
 	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
 	done := make(chan error, 1)
 	start := time.Now()
 	go func() {
-		_, err := fuzzEntryMem(input, catalog, EntryOptions{Stdout: io.Discard, Stderr: io.Discard})
+		_, err := fuzzEntryMemContext(ctx, input, catalog, EntryOptions{Stdout: io.Discard, Stderr: io.Discard})
 		done <- err
 	}()
 	select {
 	case err := <-done:
-		return fuzzOutcome{err: err, elapsed: time.Since(start)}
-	case <-time.After(fuzzTimeout()):
+		out := fuzzOutcome{err: err, elapsed: time.Since(start)}
+		var ie *InterruptedError
+		if errors.As(err, &ie) {
+			out.slow = true
+		}
+		return out
+	case <-time.After(timeout + fuzzStuckGrace):
 		// 走り続けているゴルーチンのスタックも採る(どこで止まっているかの手がかり)
 		buf := make([]byte, 1<<20)
 		buf = buf[:runtime.Stack(buf, true)]
@@ -317,14 +333,23 @@ func checkFuzzOutcome(t *testing.T, input string, out fuzzOutcome, stdoutLeak bo
 	switch {
 	case out.hung:
 		if findings != "" {
-			recordFuzzFinding(t, findings, "hang", fmt.Sprintf("timeout %v", fuzzTimeout()), input, out.stack)
+			recordFuzzFinding(t, findings, "hang", fmt.Sprintf("not interrupted within %v + %v", fuzzTimeout(), fuzzStuckGrace), input, out.stack)
 			// 走り続けるゴルーチンが CPU を食い潰すので、溜まったらワーカーを落として再起動させる
 			if fuzzLeakedHangs.Add(1) >= 3 {
 				os.Exit(3)
 			}
 			return
 		}
-		t.Fatalf("EntryWithOptions did not return within %v (hang)\n--- input ---\n%s", fuzzTimeout(), input)
+		t.Fatalf("EntryContext did not return within %v after the deadline (uninterruptible loop)\n--- input ---\n%s\n--- goroutines ---\n%s", fuzzStuckGrace, input, out.stack)
+	case out.slow:
+		if findings != "" {
+			// 遅い入力(期限で中断した)。中断した関数ごとに最小の入力を1件残す
+			var ie *InterruptedError
+			errors.As(out.err, &ie)
+			recordFuzzFinding(t, findings, "slow", "interrupted in "+ie.Func+"\n"+out.err.Error(), input, "")
+			return
+		}
+		t.Fatalf("EntryContext did not finish within %v: %v\n--- input ---\n%s", fuzzTimeout(), out.err, input)
 	case errors.As(out.err, &pe):
 		if findings != "" {
 			key := fmt.Sprintf("%s|%s:%d|%T", shortFuncName(pe.Func), filepath.Base(pe.File), pe.Line, pe.Value)
@@ -392,11 +417,16 @@ func fuzzStdoutSize() int64 {
 // fuzzEntryMem は input を入力ファイル "fuzz.txt" として、カタログ catalog・出力 MemOutput の
 // メモリ上の入出力で EntryWithOptions を実行する(ディスクに何も書かない)。
 func fuzzEntryMem(input string, catalog fs.FS, opts EntryOptions) (*MemOutput, error) {
+	return fuzzEntryMemContext(context.Background(), input, catalog, opts)
+}
+
+// fuzzEntryMemContext は fuzzEntryMem の ctx 付き(EntryContext)。
+func fuzzEntryMemContext(ctx context.Context, input string, catalog fs.FS, opts EntryOptions) (*MemOutput, error) {
 	out := NewMemOutput()
 	opts.InputFS = fstest.MapFS{"fuzz.txt": {Data: []byte(input)}}
 	opts.CatalogFS = catalog
 	opts.Output = out
-	return out, EntryWithOptions("fuzz.txt", ".", opts)
+	return out, EntryContext(ctx, "fuzz.txt", ".", opts)
 }
 
 var (
@@ -447,7 +477,7 @@ func fuzzEflPath(tb testing.TB) string {
 func fuzzOne(t *testing.T, input string, catalog fs.FS) {
 	before := fuzzStdoutSize()
 	cwdBefore := fuzzCwdNames()
-	out := runFuzzEntry(t, input, catalog)
+	out := runFuzzEntry(t, input, catalog, fuzzTimeout())
 	leak := before >= 0 && fuzzStdoutSize() > before
 	checkFuzzOutcome(t, input, out, leak)
 	// 入出力はすべてメモリなので、作業ディレクトリにファイルが増えたら
@@ -593,7 +623,7 @@ func TestFuzzRunInput(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out := runFuzzEntry(t, string(b), fuzzCatalog(t))
+	out := runFuzzEntry(t, string(b), fuzzCatalog(t), fuzzTimeout())
 	if out.hung {
 		t.Fatalf("hang (%v)\n%s", out.elapsed, out.stack)
 	}

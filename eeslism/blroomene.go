@@ -79,7 +79,7 @@ func Roomene(Rmvls *RMVLS, Room []*ROOM, Rdpnl []*RDPNL, Exsfs *EXSFS, Wd *WDAT)
 				elin := rm.elinasup[j]
 				elix := rm.elinasupx[j]
 
-				if elin.Lpath.Control != 0 {
+				if elin.Lpath.Control != OFF_SW {
 					A.G = elin.Lpath.G
 					A.Tin = elin.Sysvin
 					A.Xin = elix.Sysvin
@@ -89,14 +89,14 @@ func Roomene(Rmvls *RMVLS, Room []*ROOM, Rdpnl []*RDPNL, Exsfs *EXSFS, Wd *WDAT)
 					A.Xin = 0.0
 				}
 
-				if elin.Lpath.Control != 0 {
+				if elin.Lpath.Control != OFF_SW {
 					A.Qs = Ca * elin.Lpath.G * (elin.Sysvin - rm.Tr)
 				} else {
 					A.Qs = 0.0
 				}
 
 				A.Ql = 0.0
-				if elix.Lpath != nil && elix.Lpath.Control != 0 {
+				if elix.Lpath != nil && elix.Lpath.Control != OFF_SW {
 					A.Ql = Ro * elix.Lpath.G * (elix.Sysvin - rm.xr)
 				}
 

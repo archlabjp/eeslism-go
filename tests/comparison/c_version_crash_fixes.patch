@@ -80,7 +80,7 @@ index aa92aad..52dca1b 100644
  	char	hptest[SCHAR];
  	sprintf(hptest, "Main3");
 diff --git a/Source/bl/blroomene.c b/Source/bl/blroomene.c
-index befd114..0ca195b 100644
+index befd114..fe2e566 100644
 --- a/Source/bl/blroomene.c
 +++ b/Source/bl/blroomene.c
 @@ -268,12 +268,16 @@ void	PCMwlchk(int counter, RMVLS *Rmvls, EXSFS *Exsfs, WDAT *Wd, int *LDreset)
@@ -104,6 +104,22 @@ index befd114..0ca195b 100644
  							// PCM温度
  							if (PCM1->AveTemp == 'y')
  							{
+@@ -566,9 +570,13 @@ void rmqaprint(FILE *fo, int id, int Nroom, ROOM *Room)
+ 						fprintf(fo, "%s:%1d_G m f %s:%1d_Tin t f %s:%1d_Xin x f %s:%1d_Qas q f %s:%1d_Qat q f ",
+ 						Room->name, j, Room->name, j, Room->name, j, Room->name, j, Room->name, j);
+ 					else
++					{
++						/* 経路要素名（"室名:名前" 指定）が無いと lpath->name は NULL。NULL を %s に渡すのは未定義動作なので空文字にする */
++						const char *pname = Ei->lpath->name != NULL ? Ei->lpath->name : "";
+ 						fprintf(fo, "%s:%s_G m f %s:%s_Tin t f %s:%s_Xin x f %s:%s_Qas q f %s:%s_Qat q f ",
+-						Room->name, Ei->lpath->name, Room->name, Ei->lpath->name, Room->name, Ei->lpath->name, Room->name, Ei->lpath->name,
+-						Room->name, Ei->lpath->name);
++						Room->name, pname, Room->name, pname, Room->name, pname, Room->name, pname,
++						Room->name, pname);
++					}
+ 				}
+ 			}
+ 
 diff --git a/Source/bl/blwall.c b/Source/bl/blwall.c
 index 4800a6f..5866e1a 100644
 --- a/Source/bl/blwall.c

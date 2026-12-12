@@ -20,8 +20,9 @@ import (
 //     組み込みの _OA と同名の FLI を定義している)
 //
 // Pflow での Cbcmp[i] == nil (simple_cooling_test) は、流量が決まらない入力として
-// C 版(パッチ後)と同じく Pflow で os.Exit(EXIT_PFLOW) するため、
-// プロセス内のテストにはできない。
+// C 版(パッチ後)と同じく Pflow で EXIT_PFLOW の致命的エラーになる。正常終了しない
+// ためここには含めず、*log 付きで *ExitError(EXIT_PFLOW) が返ることを
+// TestEntry_ExitErrorCodes/simple_cooling_pflow_with_log で検証している。
 func TestEntry_LogOptionDoesNotPanic(t *testing.T) {
 	cases := []struct {
 		input string

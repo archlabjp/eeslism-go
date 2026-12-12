@@ -1,6 +1,7 @@
 package eeslism
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime/debug"
@@ -9,6 +10,7 @@ import (
 
 // runSingleTest runs a single test file with panic recovery
 func runSingleTest(t *testing.T, testFile, eflPath string) {
+	var entryErr error
 	stdout := captureStdout(t, func() {
 		// panic の recover は captureStdout の内側で行い、捕捉した stdout の
 		// 検証まで到達できるようにする
@@ -18,10 +20,17 @@ func runSingleTest(t *testing.T, testFile, eflPath string) {
 			}
 		}()
 		ResetGlobalState()
-		if err := Entry(testFile, eflPath); err != nil {
-			t.Logf("Entry returned error: %v", err)
+		entryErr = Entry(testFile, eflPath)
+		if entryErr != nil {
+			t.Logf("Entry returned error: %v", entryErr)
 		}
 	})
+	// C版が exit していた致命的エラー(*ExitError)で終わった場合、標準出力には
+	// C版と同じ診断出力(Matinv の係数行列ダンプ等)が出るため allowlist 検証はしない
+	var ee *ExitError
+	if errors.As(entryErr, &ee) {
+		return
+	}
 	// stdout がデバッグ print 等で汚染されていないことを検証(stdout_guard_test.go)
 	assertStdoutClean(t, stdout)
 }
@@ -117,9 +126,9 @@ func TestCoverage_AllComparisonCases(t *testing.T) {
 		"L2_equipment/vav/vwv_simple_test.txt",
 		"L2_equipment/vav/vwv_test.txt",
 		"L2_equipment/vav_cooling/vav_cooling_test.txt",
-		// "L2_equipment/vav_cooling/simple_cooling_test.txt", // マトリックス特異性エラー（テストファイル自体の問題）
+		"L2_equipment/vav_cooling/simple_cooling_test.txt", // 流量未設定で Pflow が EXIT_PFLOW(9) を返す入力(Entry は *ExitError を返す)
 		"L2_equipment/vwv/vwv_test.txt",
-		// "L2_equipment/vwv/vwv_hcldw_test.txt", // C版・Go版とも Syseqv の特異行列で os.Exit(EXIT_MATINV) する入力(プロセス内で実行不可)
+		"L2_equipment/vwv/vwv_hcldw_test.txt", // C版・Go版とも Syseqv の特異行列で EXIT_MATINV(15) になる入力(Entry は *ExitError を返す)
 		// L3_system
 		"L3_system/pcm_wall/pcm_wall_test.txt",
 		"L3_system/pcm_wall/pcm_wall_phase_change_test.txt",

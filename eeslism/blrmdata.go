@@ -424,7 +424,7 @@ func parseRoom(tokens *EeTokens, debug bool, ferr *os.File) *RoomInput {
 							err := fmt.Sprintf("Room=%s ble=%c s=%s\n", rd.Name, ble, s)
 							Eprint(ferr, "<Roomdata>", err)
 							Preexit()
-							os.Exit(1)
+							eeslismExit(1)
 						}
 					}
 				}
@@ -478,13 +478,11 @@ buildRoom は ROOM の DTO から内部モデル(`Rmvls.Room` / `Rmvls.Sd` お�
   - 派生量の計算: GRM/MRM、形態係数の面積割近似、共用内壁の対応づけ、
     放射パネル(RDPNL)と室間相互放射(TRNX)の割り当て
 
-# ライブラリ化時に要対処: os.Exit
+# 致命的エラー
 
-名前解決に失敗したときや面積が未入力のとき、C版と同じく os.Exit(1) で
-プロセスを終了する。ライブラリとしては致命的なので、`os.Exit`→`panic` 置換 +
-入口で recover という横断的な対応が別途必要
-(doc/library_api_design.md「既知の障害と対処方針」)。ここで部分的に変えると
-一貫性を失うため、本関数では挙動を変えていない。
+名前解決に失敗したときや面積が未入力のとき、C版と同じくメッセージを出して
+終了コード 1 で計算を打ち切る(C版の exit(1))。Go 版では eeslismExit(1) が
+プロセスを終了させずに panic し、Entry が *ExitError として返す(winerror.go)。
 */
 func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHDL, Simc *SIMCONTL) {
 	errkey := "Roomdata"
@@ -594,7 +592,7 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 				Er = fmt.Sprintf("Roomname=%s %sが見つかりません", Rm.Name, Rm.PCMfurnname)
 				Eprint(Simc.Ferr, Er, "<Roomdata>")
 				Preexit()
-				os.Exit(1)
+				eeslismExit(1)
 			}
 		}
 		if rd.FormFactorN != nil {
@@ -677,7 +675,7 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 					err := fmt.Sprintf("Room=%s <window> %s", Rm.Name, "if")
 					Eprint(Simc.Ferr, "<Roomdata>", err)
 					Preexit()
-					os.Exit(1)
+					eeslismExit(1)
 				}
 			}
 
@@ -712,7 +710,7 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 					err := fmt.Sprintf("Room=%s <window> %s", Rm.Name, wr.Name)
 					Eprint(Simc.Ferr, "<Roomdata>", err)
 					Preexit()
-					os.Exit(1)
+					eeslismExit(1)
 				}
 			}
 
@@ -755,7 +753,7 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 					err := fmt.Sprintf("Room=%s <wall> ble=%c %s Undefined in <WALL>", Rm.Name, Sd.ble, sd.WallName)
 					Eprint(Simc.Ferr, "<Roomdata>", err)
 					Preexit()
-					os.Exit(1)
+					eeslismExit(1)
 				}
 			}
 
@@ -773,7 +771,7 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 					err := fmt.Sprintf("Room=%s <exsrf> e=%s\n", Rm.Name, sd.ExsName)
 					Eprint(Simc.Ferr, "<Roomdata>", err)
 					Preexit()
-					os.Exit(1)
+					eeslismExit(1)
 				}
 			}
 
@@ -791,7 +789,7 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 					err := fmt.Sprintf("Room=%s <Snbrk> sb=%s\n", Rm.Name, sd.SunbrkName)
 					Eprint(Simc.Ferr, "<Roomdata>", err)
 					Preexit()
-					os.Exit(1)
+					eeslismExit(1)
 				}
 			}
 
@@ -878,7 +876,7 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 						err := fmt.Sprintf("Room=%s  (%s)\n --- %s", Rm.Name, dexsname, roomSurfaceLabel(sd, nr))
 						Eprint(Simc.Ferr, "<Roomdata>", err)
 						Preexit()
-						os.Exit(1)
+						eeslismExit(1)
 					}
 				}
 			case 'i', 'c', 'f':
@@ -1120,7 +1118,7 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 			err := fmt.Sprintf("%s    room=%s  xxx  (%s):  -%c\n", Er, Rmvls.Room[rsd.rm].Name, Rmvls.Room[rsd.nxrm].Name, rsd.ble)
 			Eprint(Simc.Ferr, "<Roomdata>", err)
 			Preexit()
-			os.Exit(1)
+			eeslismExit(1)
 		}
 	}
 
@@ -1129,7 +1127,7 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 		if rsd.A <= 0.0 {
 			fmt.Printf("Room=%s  ble=%c  A=%f\n", rsd.room.Name, rsd.ble, rsd.A)
 			Preexit()
-			os.Exit(1)
+			eeslismExit(1)
 		}
 	}
 
@@ -1456,7 +1454,7 @@ func Balloc(Sd []*RMSRF, Wall []*WALL, Mwall *[]*MWALL) {
 						ssd.room.Name, ssd.Name, ssd.PVwall.PVcap)
 					ssd.PVwall.PVcap = FNAN
 					Preexit()
-					os.Exit(1)
+					eeslismExit(1)
 				}
 			}
 

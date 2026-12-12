@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"fmt"
 	"io/ioutil"
-	"os"
 	"path/filepath"
 	"strings"
 )
@@ -795,7 +794,7 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 	if fi_dayweek, err = ioutil.ReadFile(filepath.Join(efl_path, "dayweek.efl")); err != nil {
 		Eprint(Simc.Ferr, "<Eeinput>", "dayweek.efl")
 		Preexit()
-		os.Exit(EXIT_DAYWEK)
+		eeslismExit(EXIT_DAYWEK)
 	}
 	Dayweek(string(fi_dayweek), week, Simc.Daywk, key, Simc.Ferr)
 
@@ -898,7 +897,7 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 			if fbmContent, err = ioutil.ReadFile(fullpath); err != nil {
 				Eprint(Simc.Ferr, "<Eeinput>", "wbmlist.efl")
 				Preexit()
-				os.Exit(EXIT_WBMLST)
+				eeslismExit(EXIT_WBMLST)
 			}
 
 			section := tokens.GetSection()

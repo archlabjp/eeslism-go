@@ -626,7 +626,7 @@ func runSimulationAndCompare(t *testing.T, name, baseDir, eflPath string) {
 
 	// C版ベースライン(.es)が無い場合は Entry() 実行前に打ち切る。
 	// C版がクラッシュ等で出力を生成できなかった無効ケースは、Go版でも
-	// os.Exit する入力であり、比較対象にできない（テスト全体の巻き添えを防ぐ）。
+	// 致命的エラー(*ExitError)で終わる入力であり、比較対象にできない。
 	// 既知の欠落なら理由付き SKIP、未知なら FAIL(comparison_baseline_guard_test.go)。
 	// Go版はここで実行して生成するため go_output は要求しない。
 	requireComparisonBaseline(t, absBaseDir, false)
@@ -844,8 +844,8 @@ func runSimulationTestWithVariants(t *testing.T, name, baseDir, eflPath string) 
 		t.Run(variantName, func(t *testing.T) {
 			// C版ベースライン(.es)が無い variant は Entry() 実行前に打ち切る。
 			// C版がクラッシュ等で出力を生成できなかった無効ケースは、Go版でも
-			// os.Exit する入力のため比較対象にできない（テストバイナリ全体の
-			// 巻き添えを防ぐ）。既知の欠落なら理由付き SKIP、未知なら FAIL。
+			// 致命的エラー(*ExitError)で終わる入力のため比較対象にできない。
+			// 既知の欠落なら理由付き SKIP、未知なら FAIL。
 			requireComparisonBaseline(t, variantCaseDir, false)
 
 			// テストファイルの存在確認（絶対パスで）

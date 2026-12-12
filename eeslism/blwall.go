@@ -123,7 +123,7 @@ func Walli(W []BMLST, Wl *WALL, pcm []*PCM, ferr *os.File) {
 		if k == Nbm {
 			E := fmt.Sprintf("Material not found: %s", Welm.Code)
 			Eprint(ferr, "<Walli>", E)
-			os.Exit(EXIT_WBMLST)
+			eeslismExit(EXIT_WBMLST)
 		}
 
 		// 熱伝導率、容積比熱のコピー

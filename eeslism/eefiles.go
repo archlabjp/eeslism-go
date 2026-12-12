@@ -53,20 +53,20 @@ func (Simc *SIMCONTL) eeflopen(Flout []*FLOUT, efl_path string) {
 		if err != nil {
 			Eprint(Simc.Ferr, "<eeflopen>", Simc.Wfname) // C版はパスを付けない気象データファイル名を出す
 			Preexit()
-			os.Exit(EXIT_WFILE)
+			eeslismExit(EXIT_WFILE)
 		}
 		Simc.Fwdata2, err = os.Open(fullpath)
 		if err != nil {
 			Eprint(Simc.Ferr, "<eeflopen>", Simc.Wfname)
 			Preexit()
-			os.Exit(EXIT_WFILE)
+			eeslismExit(EXIT_WFILE)
 		}
 
 		Simc.Ftsupw, err = ioutil.ReadFile(filepath.Join(efl_path, "supw.efl"))
 		if err != nil {
 			Eprint(Simc.Ferr, "<eeflopen>", "supw.efl")
 			Preexit()
-			os.Exit(EXIT_SUPW)
+			eeslismExit(EXIT_SUPW)
 		}
 	}
 
@@ -74,7 +74,7 @@ func (Simc *SIMCONTL) eeflopen(Flout []*FLOUT, efl_path string) {
 	// ferr, err := os.Create(Fname)
 	// if err != nil {
 	//     fmt.Println(err)
-	//     os.Exit(1)
+	//     eeslismExit(1)
 	// }
 
 	// 出力ファイルを開く
@@ -178,7 +178,7 @@ func Eeflclose(Simc *SIMCONTL, Flout []*FLOUT) {
 		fo, err := os.Create(fl.Fname)
 		if err != nil {
 			Eprint(Simc.Ferr, "<eeflopen>", fl.Fname)
-			os.Exit(EXIT_WFILE)
+			eeslismExit(EXIT_WFILE)
 		}
 		defer fo.Close()
 

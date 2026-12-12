@@ -17,7 +17,6 @@ package eeslism
 
 import (
 	"fmt"
-	"os"
 	"strconv"
 )
 
@@ -155,7 +154,7 @@ func HISASHI(fi *EeTokens, sb *SunbreakDef) {
 			fmt.Printf("ERROR parameter----HISASI: %s\n", NAME)
 
 			Preexit()
-			os.Exit(1)
+			eeslismExit(1)
 		}
 	}
 }
@@ -228,7 +227,7 @@ func BARUKO(fi *EeTokens, sb *SunbreakDef) {
 			fmt.Printf("ERROR parameter----WBARUKONI: %s\n", NAME)
 
 			Preexit()
-			os.Exit(1)
+			eeslismExit(1)
 		}
 	}
 }
@@ -292,7 +291,7 @@ func SODEK(fi *EeTokens, sb *SunbreakDef) {
 			fmt.Printf("ERROR parameter----SODEKABE: %s\n", NAME)
 
 			Preexit()
-			os.Exit(1)
+			eeslismExit(1)
 		}
 	}
 }
@@ -353,7 +352,7 @@ func SCREEN(fi *EeTokens, sb *SunbreakDef) {
 			fmt.Printf("ERROR paramater---MADOHIYOKE: %s\n", NAME)
 
 			Preexit()
-			os.Exit(1)
+			eeslismExit(1)
 		}
 	}
 }
@@ -422,7 +421,7 @@ func rmpdata(fi *EeTokens) *RmpDef {
 		default:
 			fmt.Printf("ERROR parameter----RMP: %s\n", NAME)
 			Preexit()
-			os.Exit(1)
+			eeslismExit(1)
 		}
 	}
 
@@ -494,7 +493,7 @@ func rmpdata(fi *EeTokens) *RmpDef {
 				default:
 					fmt.Printf("ERROR parameter----WD: %s\n", NAME)
 					Preexit()
-					os.Exit(1)
+					eeslismExit(1)
 				}
 			}
 
@@ -609,7 +608,7 @@ func rectdata(fi *EeTokens, obs *ObsDef) {
 		default:
 			fmt.Printf("ERROR parameter----OBS->rect: %s\n", NAME)
 			Preexit()
-			os.Exit(1)
+			eeslismExit(1)
 		}
 	}
 }
@@ -690,7 +689,7 @@ func cubdata(fi *EeTokens, obs *ObsDef) {
 		default:
 			fmt.Printf("ERROR parameter----OBS->cube: %s\n", NAME)
 			Preexit()
-			os.Exit(1)
+			eeslismExit(1)
 		}
 	}
 }
@@ -762,7 +761,7 @@ func tridata(fi *EeTokens, obs *ObsDef) {
 		default:
 			fmt.Printf("ERROR parameter----OBS->triangle: %s\n", NAME)
 			Preexit()
-			os.Exit(1)
+			eeslismExit(1)
 		}
 	}
 }
@@ -840,7 +839,7 @@ func parseDivid(section *EeTokens) *DividInput {
 			fmt.Printf("ERROR parameter----DIVID: %s\n", NAME)
 
 			Preexit()
-			os.Exit(1)
+			eeslismExit(1)
 		}
 	}
 
@@ -986,13 +985,13 @@ func parseTree(section *EeTokens) *TreeInput {
 				default:
 					fmt.Printf("ERROR parameter----TREE: %s %s\n", tred.Name, NAME)
 					Preexit()
-					os.Exit(1)
+					eeslismExit(1)
 				}
 			}
 		} else {
 			fmt.Printf("ERROR parameter----TREE: %s\n", tred.Type)
 			Preexit()
-			os.Exit(1)
+			eeslismExit(1)
 		}
 
 		in.Trees = append(in.Trees, tred)
@@ -1143,7 +1142,7 @@ func parsePolygon(section *EeTokens) *PolygonInput {
 		if polyp.Kind != PolygonKindRmp && polyp.Kind != PolygonKindObs {
 			fmt.Printf("ERROR parameter----POLYGON: %s  <RMP> or <OBS> \n", polyp.Kind)
 			Preexit()
-			os.Exit(1)
+			eeslismExit(1)
 		}
 
 		// 頂点数
@@ -1184,7 +1183,7 @@ func parsePolygon(section *EeTokens) *PolygonInput {
 			default:
 				fmt.Printf("ERROR parameter----POLYGON: %s\n", NAME)
 				Preexit()
-				os.Exit(1)
+				eeslismExit(1)
 			}
 		}
 
@@ -1334,7 +1333,7 @@ func parseCoordnt(section *EeTokens) *CoordntInput {
 
 		if NAME != "BDP" {
 			fmt.Printf("error BDP\n")
-			os.Exit(1)
+			eeslismExit(1)
 		}
 
 		bbdp.Name = section.GetToken()
@@ -1364,7 +1363,7 @@ func parseCoordnt(section *EeTokens) *CoordntInput {
 			default:
 				fmt.Printf("ERROR parameter----BDP %s\n", NAME)
 				Preexit()
-				os.Exit(1)
+				eeslismExit(1)
 			}
 		}
 
@@ -1395,7 +1394,7 @@ func parseCoordnt(section *EeTokens) *CoordntInput {
 				default:
 					fmt.Printf("ERROR----\nhiyoke no syurui <HISASI> or <BARUKONI> or <SODEKABE> or <MADOHIYOKE> : %s \n", sb.Type)
 					Preexit()
-					os.Exit(1)
+					eeslismExit(1)
 				}
 
 				section.SkipToEndOfLine()
@@ -1412,7 +1411,7 @@ func parseCoordnt(section *EeTokens) *CoordntInput {
 			default:
 				fmt.Printf("ERROR----<SBLK> or <RMP> : %s \n", NAME)
 				Preexit()
-				os.Exit(1)
+				eeslismExit(1)
 			}
 		}
 
@@ -1782,7 +1781,7 @@ func parseObs(section *EeTokens) *ObsInput {
 		default:
 			fmt.Printf("ERROR parameter----OBS : %s\n", obsp.Shape)
 			Preexit()
-			os.Exit(1)
+			eeslismExit(1)
 		}
 
 		in.Obstacles = append(in.Obstacles, obsp)

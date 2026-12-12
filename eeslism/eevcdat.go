@@ -137,7 +137,7 @@ func buildVcfile(in *VcfileInput, vcfFS fs.FS, simcon *SIMCONTL) {
 		if f, err := openVcfileData(in.Contents, vcfile.Fname, vcfFS); err != nil {
 			Eprint(simcon.Ferr, "<Vcfdata>", vcfile.Fname)
 			Preexit()
-			os.Exit(EXIT_VCFILE)
+			eeslismExit(EXIT_VCFILE)
 		} else {
 			vcfile.Fi = f
 		}
@@ -270,7 +270,7 @@ func flindat(Flin *FLIN, ferr *os.File) {
 		} else {
 			Eprint(ferr, "<flindat>", string(s))
 			Preexit()
-			os.Exit(EXIT_FLIN)
+			eeslismExit(EXIT_FLIN)
 		}
 	}
 

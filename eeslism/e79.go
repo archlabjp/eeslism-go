@@ -46,8 +46,25 @@ Entry (Main Entry Point for Building Energy Simulation)
 この関数は、建物のエネルギー性能を総合的に評価し、
 省エネルギー設計、快適性評価、
 および最適な設備システム設計を行うための中心的な役割を果たします。
+
+エラー:
+  - C版が exit(code) で終了していた致命的エラー(入力エラー・特異行列・
+    ファイルが開けない等)では、メッセージを標準出力(とログ)に出したのち
+    計算を打ち切り、終了コードを持つ *ExitError を返す(winerror.go)。
+    プロセスは終了しない。errors.As で取り出した Code が C版の終了コードである。
+  - それ以外の panic(Go 版のバグ等)は error に変えず、そのまま呼び出し元へ伝える。
 */
-func Entry(InFile string, efl_path string) error {
+func Entry(InFile string, efl_path string) (err error) {
+	// 致命的エラー(eeslismExit による panic)を *ExitError として返す。
+	// 最初に登録するので最後に実行され、以下の defer(入力ファイル・ログファイル・
+	// 日影計算の出力ファイルのクローズ)はすべてこの前に走る。
+	// eeslismExit 以外の panic は recover しない(panicFromEeslismExit 参照)。
+	defer func() {
+		if panicFromEeslismExit() {
+			err = recover().(*ExitError)
+		}
+	}()
+
 	// C版の static 変数を移植したパッケージ変数を初期化する。
 	// 同一プロセスで Entry() を複数回呼ぶ(ライブラリ利用・サーバ利用)場合、
 	// 前回の呼び出しが残した日集計の除数や気象データの日次キャッシュを
@@ -73,6 +90,14 @@ func Entry(InFile string, efl_path string) error {
 	sh, err := newShadowCalc(Simc, M, s)
 	if err != nil {
 		return err
+	}
+	// 日影計算の出力ファイルは、正常終了・致命的エラー(eeslismExit)のどちらの経路でも
+	// Entry を抜けるときに閉じる。
+	if len(M.BDP) != 0 {
+		defer sh.fp1.Close()
+		defer sh.fp2.Close()
+		defer sh.fp3.Close()
+		defer sh.fp4.Close()
 	}
 
 	r := &simRun{
@@ -104,14 +129,7 @@ func Entry(InFile string, efl_path string) error {
 	Eeflclose(Simc, Flout)
 
 	/*------------------higuchi add---------------------start*/
-	if len(M.BDP) != 0 {
-
-		defer sh.fp1.Close()
-		defer sh.fp2.Close()
-		defer sh.fp3.Close()
-		defer sh.fp4.Close()
-	}
-
+	// 日影計算の出力ファイル(sh.fp1〜fp4)のクローズは newShadowCalc の直後で defer 済み
 	/*---------------------higuchi 1999.7.21-----------end*/
 
 	return nil

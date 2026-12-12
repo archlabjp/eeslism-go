@@ -24,7 +24,6 @@ package eeslism
 
 import (
 	"fmt"
-	"os"
 )
 
 /*
@@ -169,7 +168,7 @@ func DAINYUU_GP(p *XYZ, O XYZ, E XYZ, ls float64, ms float64, ns float64) {
 	} else {
 		fmt.Println("error DAINYUU.c GP")
 		Preexit()
-		os.Exit(1)
+		eeslismExit(1)
 	}
 }
 

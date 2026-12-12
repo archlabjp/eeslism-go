@@ -253,8 +253,30 @@ func TestBuildVcfile_DTOContentTakesPrecedenceOverFS(t *testing.T) {
 	}
 }
 
+// TestBuildVcfile_MissingFileStopsWithExitError は、VCFILE のデータがどこにも
+// 見つからないとき buildVcfile が C版 Vcfdata と同じ文言を出し、EXIT_VCFILE の
+// *ExitError で処理を打ち切ることを検証する(以前は os.Exit していたため
+// プロセス内では検証できなかった)。
+func TestBuildVcfile_MissingFileStopsWithExitError(t *testing.T) {
+	simc := new(SIMCONTL)
+	var ee *ExitError
+	out := captureStdout(t, func() {
+		ee = catchExitError(t, func() {
+			buildVcfile(&VcfileInput{
+				Vcfiles: []VcfileDef{{Name: "wd", File: "no_such_weather.es"}},
+			}, fstest.MapFS{}, simc)
+		})
+	})
+	if ee == nil || ee.Code != EXIT_VCFILE {
+		t.Fatalf("got %v, want ExitError code %d", ee, EXIT_VCFILE)
+	}
+	want := "xxx <Vcfdata> xxx no_such_weather.es\nPress Hit Return Key .......\n"
+	if out != want {
+		t.Errorf("stdout = %q, want %q", out, want)
+	}
+}
+
 // openVcfileData の解決順と、どこにも無いときのエラー。
-// (buildVcfile 側は見つからないと os.Exit するので、ここで単体検証する。)
 func TestOpenVcfileData(t *testing.T) {
 	contents := []VcfileContent{NewVcfileContent("a.es", "AAA")}
 	fsys := fstest.MapFS{"b.es": &fstest.MapFile{Data: []byte("BBB")}}

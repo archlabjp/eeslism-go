@@ -4,9 +4,6 @@ import (
 	"bytes"
 	"errors"
 	"math"
-	"os"
-	"os/exec"
-	"strings"
 	"testing"
 )
 
@@ -421,26 +418,27 @@ func TestMatinv_SingularMessage(t *testing.T) {
 }
 
 // TestMatinvExit_ExitCode は特異行列で matinvExit が C版と同じ文言を標準出力に出し、
-// C版と同じ終了コード(EXIT_MATINV = 15)で終了することを子プロセスで確認する。
+// C版と同じ終了コード(EXIT_MATINV = 15)の *ExitError で処理を打ち切ることを確認する。
+// 以前は os.Exit していたため子プロセスで検証していたが、eeslismExit が panic に
+// なったのでプロセス内で検証できる。
 func TestMatinvExit_ExitCode(t *testing.T) {
-	if os.Getenv("EESLISM_TEST_MATINV_EXIT") == "1" {
-		err := Matinv([]float64{1, 2, 0, 3, 4, 0, 5, 6, 0}, 3, 3, "<Syseqv>")
-		matinvExit(nil, err)
-		return
+	var ee *ExitError
+	out := captureStdout(t, func() {
+		ee = catchExitError(t, func() {
+			err := Matinv([]float64{1, 2, 0, 3, 4, 0, 5, 6, 0}, 3, 3, "<Syseqv>")
+			matinvExit(nil, err)
+		})
+	})
+	if ee == nil {
+		t.Fatal("matinvExit did not stop with *ExitError")
 	}
-	cmd := exec.Command(os.Args[0], "-test.run=^TestMatinvExit_ExitCode$")
-	cmd.Env = append(os.Environ(), "EESLISM_TEST_MATINV_EXIT=1")
-	out, err := cmd.Output()
-	var ee *exec.ExitError
-	if !errors.As(err, &ee) {
-		t.Fatalf("subprocess err = %v, want exit error", err)
-	}
-	if ee.ExitCode() != 15 {
-		t.Errorf("exit code = %d, want 15", ee.ExitCode())
+	if ee.Code != EXIT_MATINV {
+		t.Errorf("exit code = %d, want %d", ee.Code, EXIT_MATINV)
 	}
 	want := "\n1  2  0  \n3  4  0  \n5  6  0  \n" +
-		"xxx <matinv> xxx 対角要素に０があります  matrix=3x3  i=3  [<Syseqv>]\n"
-	if !strings.HasPrefix(string(out), want) {
-		t.Errorf("stdout = %q, want prefix %q", out, want)
+		"xxx <matinv> xxx 対角要素に０があります  matrix=3x3  i=3  [<Syseqv>]\n" +
+		"Press Hit Return Key .......\n"
+	if out != want {
+		t.Errorf("stdout = %q, want %q", out, want)
 	}
 }

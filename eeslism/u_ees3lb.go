@@ -170,8 +170,9 @@ Go版の挙動（意図的な差異）:
 残せない（テスト自動化でも同じ理由で障害になっていた）。
 
 エラー表示と異常終了という本来の役割は変わらない。エラー内容は呼び出し側が
-直前に `Eprint` で表示しており、終了は呼び出し側が直後の `os.Exit(EXIT_xxx)` で
-行うため、C版より詳細な終了コードが保たれる。
+直前に `Eprint` で表示しており、終了は呼び出し側が直後の `eeslismExit(EXIT_xxx)` で
+行うため、C版より詳細な終了コードが保たれる(eeslismExit はプロセスを終了せず、
+Entry が *ExitError を返す。CLI はその終了コードで終了する。winerror.go 参照)。
 
 メッセージ "Press Hit Return Key ......." は C版と同じく表示する(標準出力の文言を
 C版と一致させるため)。CLI 挙動の変更点: C版はここで入力待ちで停止するが、Go版は
@@ -181,7 +182,7 @@ C版と一致させるため)。CLI 挙動の変更点: C版はここで入力�
 func Preexit() {
 	fmt.Printf("Press Hit Return Key .......\n")
 	// キー入力待ちは行わない（上記コメント参照）。
-	// 終了処理は呼び出し側の os.Exit(EXIT_xxx) に委ねる。
+	// 終了処理は呼び出し側の eeslismExit(EXIT_xxx) に委ねる。
 }
 
 func Lineardiv(A, B, dt float64) float64 {

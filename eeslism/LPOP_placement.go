@@ -65,7 +65,7 @@ func HOUSING_PLACE(lp, mp []*P_MENN, RET string) {
 	fp1, err := os.Create(NAMAE1)
 	if err != nil {
 		fmt.Println("File not open _placeLP.gchi")
-		os.Exit(1)
+		eeslismExit(1)
 	}
 	defer fp1.Close()
 
@@ -74,7 +74,7 @@ func HOUSING_PLACE(lp, mp []*P_MENN, RET string) {
 	fp2, err := os.Create(NAMAE2)
 	if err != nil {
 		fmt.Println("File not open _placeOP.gchi")
-		os.Exit(1)
+		eeslismExit(1)
 	}
 	defer fp2.Close()
 
@@ -83,7 +83,7 @@ func HOUSING_PLACE(lp, mp []*P_MENN, RET string) {
 	fp3, err := os.Create(NAMAE3)
 	if err != nil {
 		fmt.Println("File not open _placeALL.gchi")
-		os.Exit(1)
+		eeslismExit(1)
 	}
 	defer fp3.Close()
 

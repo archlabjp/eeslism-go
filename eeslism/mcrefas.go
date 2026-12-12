@@ -330,7 +330,7 @@ func Refacfv(Refa []*REFA, ferr *os.File) {
 							refa.Name, refa.Chmode, refa.Cmp.Elouts[0].Emonitr.Cmp.Name)
 						Eprint(ferr, "<Refacfv>", s)
 						Preexit()
-						os.Exit(EXIT_REFA)
+						eeslismExit(EXIT_REFA)
 					}
 				}
 			}

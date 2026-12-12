@@ -24,7 +24,6 @@ package eeslism
 
 import (
 	"fmt"
-	"os"
 )
 
 /*
@@ -813,7 +812,7 @@ func LP_COORDNT(
 		default:
 			fmt.Printf("error--**COORDNT-lp\n")
 			Preexit()
-			os.Exit(1)
+			eeslismExit(1)
 		}
 
 	}
@@ -1610,7 +1609,7 @@ func LP_COORDNT(
 		} else {
 			fmt.Printf("error--**COORDNT-lp TREE \n")
 			Preexit()
-			os.Exit(1)
+			eeslismExit(1)
 		}
 	}
 

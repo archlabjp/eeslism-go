@@ -21,7 +21,7 @@ func Eesprera(file string) string {
 		// C版 eesprera と同じ文言・終了コード(この時点では SIMCONTL.Ferr は未オープン)
 		Eprint(nil, "<eesprera>", file)
 		Preexit()
-		os.Exit(EXIT_INPUT)
+		eeslismExit(EXIT_INPUT)
 	}
 	defer fi.Close()
 

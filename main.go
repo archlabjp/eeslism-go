@@ -2,6 +2,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -63,6 +64,12 @@ func main() {
 	// }
 
 	if err := eeslism.Entry(*filename, *efl_path); err != nil {
+		// C版が exit(code) していた致命的エラー。メッセージは Entry が出力済みなので
+		// 何も表示せず、C版と同じ終了コードで終了する。
+		var exitErr *eeslism.ExitError
+		if errors.As(err, &exitErr) {
+			os.Exit(exitErr.Code)
+		}
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

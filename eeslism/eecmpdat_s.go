@@ -62,7 +62,7 @@ func Compodata(f *EeTokens, Rmvls *RMVLS, Eqcat *EQCAT, Cmp *[]*COMPNT, Eqsys *E
 	if f == nil {
 		Eprint(ferr, "bdata.ewk", "<Compodata>")
 		Preexit()
-		os.Exit(EXIT_BDATA)
+		eeslismExit(EXIT_BDATA)
 	}
 
 	buildCompo(parseCompo(f, ferr), Rmvls, Eqcat, Cmp, Eqsys, ferr)

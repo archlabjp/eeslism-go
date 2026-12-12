@@ -103,7 +103,7 @@ func matinvExit(ferr *os.File, err error) {
 	}
 	EprintErr(ferr, err)
 	Preexit()
-	os.Exit(EXIT_MATINV)
+	eeslismExit(EXIT_MATINV)
 }
 
 // /* -----------------------------------------------------

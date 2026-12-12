@@ -2,7 +2,6 @@ package eeslism
 
 import (
 	"fmt"
-	"os"
 )
 
 /*
@@ -189,7 +188,7 @@ func Pflow(Simc *SIMCONTL, _Mpath []*MPATH, Wd *WDAT) {
 						Mpath.Name, NG, i)
 					Eprint(Simc.Ferr, "<Pflow>", Err)
 					Preexit()
-					os.Exit(EXIT_PFLOW)
+					eeslismExit(EXIT_PFLOW)
 				}
 
 				if Simc.Debug {
@@ -226,7 +225,7 @@ func Pflow(Simc *SIMCONTL, _Mpath []*MPATH, Wd *WDAT) {
 							Err = fmt.Sprintf("n=%d", n)
 							Eprint(Simc.Ferr, "<Pflow>", Err)
 							Preexit()
-							os.Exit(EXIT_PFLOW)
+							eeslismExit(EXIT_PFLOW)
 						}
 
 						A[i*NG+n] = 1.0
@@ -250,7 +249,7 @@ func Pflow(Simc *SIMCONTL, _Mpath []*MPATH, Wd *WDAT) {
 							Err = fmt.Sprintf(Err, "n=%d", n)
 							Eprint(Simc.Ferr, "<Pflow>", Err)
 							Preexit()
-							os.Exit(EXIT_PFLOW)
+							eeslismExit(EXIT_PFLOW)
 						}
 
 						A[i*NG+n] = -1.0

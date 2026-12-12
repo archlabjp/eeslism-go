@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io"
 	"math"
-	"os"
 	"strconv"
 	"strings"
 )
@@ -134,7 +133,7 @@ func Weatherdt(Simc *SIMCONTL, Daytm *DAYTM, Loc *LOCAT, Wd *WDAT, Exs []*EXSF, 
 				s := fmt.Sprintf("loop Mon/Day=%d/%d - data Mon/Day=%d/%d", Daytm.Mon, Daytm.Day, Mon, Day)
 				Eprint(Simc.Ferr, "<Weatherdt>", s)
 				Preexit()
-				os.Exit(EXIT_MOND)
+				eeslismExit(EXIT_MOND)
 			}
 		}
 
@@ -259,7 +258,7 @@ func gtsupw(Simc *SIMCONTL, loc string, nmx *int, Tgrav, DTgr *float64, Tsupw *[
 			E := fmt.Sprintf("supw.eflに%sが登録されていません。\n", s)
 			Eprint(Simc.Ferr, "<gtsupw>", E)
 			Preexit()
-			os.Exit(EXIT_GTSUPW)
+			eeslismExit(EXIT_GTSUPW)
 		}
 
 		// Read data of 12 months and nmx, Tgrav, DTgr
@@ -283,7 +282,7 @@ func gtsupw(Simc *SIMCONTL, loc string, nmx *int, Tgrav, DTgr *float64, Tsupw *[
 			E := fmt.Sprintf("supw.eflに%sが登録されていません。\n", s)
 			Eprint(Simc.Ferr, "<gtsupw>", E)
 			Preexit()
-			os.Exit(1)
+			eeslismExit(1)
 		}
 	}
 }

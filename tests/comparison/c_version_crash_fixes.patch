@@ -356,6 +356,19 @@ index a698fc1..d2746f6 100644
  			fprintf(ferr, "<< Flinprt >> Flin i=%d  %s %s = %.2g\n",
  				i, F->name, F->namet, *F->vart);
  		}
+diff --git a/Source/ee/epsinput.c b/Source/ee/epsinput.c
+index 467ecb4..49da979 100644
+--- a/Source/ee/epsinput.c
++++ b/Source/ee/epsinput.c
+@@ -258,7 +258,7 @@ void esoint(FILE *fi, char *err, int Ntime,
+ 	Rq = R = NULL ;
+ 	st = V = NULL ;
+ 
+-	if (Estl->catnm == NULL)
++	if (Estl->catnm != NULL)
+ 		cat = Estl->catnm;
+ 	Rq = Estl->Rq;
+ 	
 diff --git a/Source/esy/escntllb_s.c b/Source/esy/escntllb_s.c
 index 2cc09d8..e2e7c71 100644
 --- a/Source/esy/escntllb_s.c

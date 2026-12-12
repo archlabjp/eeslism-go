@@ -15,8 +15,6 @@
 
 package eeslism
 
-import "math"
-
 ///*
 //
 //						   壁面に対する入射日射角度
@@ -25,9 +23,9 @@ import "math"
 //						   */
 
 func CINC(op *P_MENN, ls, ms, ns float64, co *float64) {
-	Wz := mathCos(op.wb * math.Pi / 180)
-	Ww := -mathSin(op.wb*math.Pi/180) * mathSin(op.wa*math.Pi/180)
-	Ws := -mathSin(op.wb*math.Pi/180) * mathCos(op.wa*math.Pi/180)
+	Wz := mathCos(op.wb * M_pai / 180.0)
+	Ww := -mathSin(op.wb*M_pai/180.0) * mathSin(op.wa*M_pai/180.0)
+	Ws := -mathSin(op.wb*M_pai/180.0) * mathCos(op.wa*M_pai/180.0)
 
 	*co = ns*Wz + ls*Ww + ms*Ws
 

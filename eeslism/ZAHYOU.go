@@ -23,8 +23,6 @@
 
 package eeslism
 
-import "math"
-
 /*
 ZAHYOU (Coordinate Transformation for Monte Carlo Method)
 
@@ -53,10 +51,10 @@ ZAHYOU (Coordinate Transformation for Monte Carlo Method)
 昼光利用の最適化、および日影計算を行うための重要な幾何学的計算機能を提供します。
 */
 func ZAHYOU(Op, G XYZ, op *XYZ, wa, wb float64) {
-	Cwa := math.Cos(wa * math.Pi / 180)
-	Swa := math.Sin(wa * math.Pi / 180)
-	Cwb := math.Cos((-wb) * math.Pi / 180)
-	Swb := math.Sin((-wb) * math.Pi / 180)
+	Cwa := mathCos(wa * M_pai / 180.0)
+	Swa := mathSin(wa * M_pai / 180.0)
+	Cwb := mathCos((-wb) * M_pai / 180.0)
+	Swb := mathSin((-wb) * M_pai / 180.0)
 
 	p := XYZ{
 		X: Op.X - G.X,
@@ -98,10 +96,10 @@ R_ZAHYOU (Reverse Coordinate Transformation)
 昼光利用の最適化、および日影計算を行うための重要な幾何学的計算機能を提供します。
 */
 func R_ZAHYOU(Op, G XYZ, op *XYZ, wa, wb float64) {
-	Cwa := math.Cos((-wa) * math.Pi / 180)
-	Swa := math.Sin((-wa) * math.Pi / 180)
-	Cwb := math.Cos(wb * math.Pi / 180)
-	Swb := math.Sin(wb * math.Pi / 180)
+	Cwa := mathCos((-wa) * M_pai / 180.0)
+	Swa := mathSin((-wa) * M_pai / 180.0)
+	Cwb := mathCos(wb * M_pai / 180.0)
+	Swb := mathSin(wb * M_pai / 180.0)
 
 	p := XYZ{
 		X: Op.X,

@@ -32,6 +32,8 @@ func TestGRGPOINT(t *testing.T) {
 			// grpx = 1, wa = 90 (math.Pi/2)
 			// grp.X = -1 * sin(90) = -1
 			// grp.Y = -1 * cos(90) = 0
+			// ただし C版の M_pai (3.14159265) では cos(90°) が約 1.8e-9 残るので、
+			// 期待値も C版と同じ角度変換で求める。
 			mp: []*P_MENN{
 				{
 					P:    []XYZ{{X: 0, Y: 0, Z: 0}, {X: 0, Y: 0, Z: 10}}, // ex=0, ey=0, ez=10
@@ -39,7 +41,7 @@ func TestGRGPOINT(t *testing.T) {
 					grpx: 1.0,
 				},
 			},
-			expected: []XYZ{{X: -1.0, Y: 0.0, Z: 0.0}},
+			expected: []XYZ{{X: -math.Sin(90 * M_pai / 180.0), Y: -math.Cos(90 * M_pai / 180.0), Z: 0.0}},
 		},
 		{
 			name: "Sloped surface (negative ez)",

@@ -23,14 +23,11 @@
 
 package eeslism
 
-import "math"
-
 func EOP(p []*P_MENN) {
-	const M_rad = math.Pi / 180
 	for j := range p {
-		p[j].e.Z = math.Cos(p[j].wb * M_rad)
-		p[j].e.Y = -math.Sin(p[j].wb*M_rad) * math.Cos(p[j].wa*M_rad)
-		p[j].e.X = -math.Sin(p[j].wb*M_rad) * math.Sin(p[j].wa*M_rad)
+		p[j].e.Z = mathCos(p[j].wb*M_pai/180.0)
+		p[j].e.Y = -mathSin(p[j].wb*M_pai/180.0) * mathCos(p[j].wa*M_pai/180.0)
+		p[j].e.X = -mathSin(p[j].wb*M_pai/180.0) * mathSin(p[j].wa*M_pai/180.0)
 		CAT(&p[j].e.Z, &p[j].e.Y, &p[j].e.X)
 	}
 }

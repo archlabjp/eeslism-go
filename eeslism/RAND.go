@@ -23,9 +23,6 @@
 
 package eeslism
 
-import (
-	"math"
-)
 
 // glibcRand implements glibc's TYPE_3 random number generator.
 // This is the default algorithm used by glibc rand() when not explicitly initialized.
@@ -116,7 +113,7 @@ aは方位角、vは仰角です。
   複雑な物理現象を統計的にシミュレーションする手法です。
   この関数は、そのモンテカルロ法における個々の光線の方向を決定するための乱数を生成します。
 - **ランダムな方向の生成**:
-  - `*a = 2.0 * math.Pi * rand.Float64()`: 方位角（`a`）を0から2π（360度）の範囲でランダムに生成します。
+  - `*a = 2.0 * M_pai * rand.Float64()`: 方位角（`a`）を0から2π（360度）の範囲でランダムに生成します。
   - `*v = math.Acos(math.Sqrt(1.0 - rand.Float64()))`: 仰角（`v`）をランダムに生成します。
     この式は、半球状の空間に均一に光線を分布させるためのものです。
 - **日影計算と形態係数計算への応用**: 生成されたランダムな方向を持つ光線は、
@@ -131,7 +128,7 @@ aは方位角、vは仰角です。
 func RAND(Simc *SIMCONTL, a, v *float64) {
 	// a is azimuth, v is elevation
 	// glibc互換乱数生成器を使用（C版と同じ乱数シーケンス）
-	*a = 2.0 * math.Pi * Simc.Runtime.CRand.Float64()
+	*a = 2.0 * M_pai * Simc.Runtime.CRand.Float64()
 	*v = mathAcos(mathSqrt(1.0 - Simc.Runtime.CRand.Float64()))
 
 	//TEST

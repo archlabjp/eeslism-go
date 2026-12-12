@@ -26,7 +26,6 @@ package eeslism
 
 import (
 	"fmt"
-	"math"
 )
 
 /*
@@ -161,14 +160,13 @@ func MONTE_CARLO(
 			}
 		}
 
-		const M_rad = math.Pi / 180.0
 
 		ZAHYOU(O, G, &OO, MP[j].wa, MP[j].wb)
 
 		// EはMP面の太陽傾斜ベクトル??
 		E.X = 0.0
-		E.Y = -mathSin((-MP[j].wb) * M_rad)
-		E.Z = mathCos((-MP[j].wb) * M_rad)
+		E.Y = -mathSin((-MP[j].wb)*M_pai/180.0)
+		E.Z = mathCos((-MP[j].wb)*M_pai/180.0)
 
 		/*-------op面の法線ベクトルを求める----------*/
 		HOUSEN(mlp)

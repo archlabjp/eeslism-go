@@ -456,11 +456,11 @@ FNKc (Function for Overall Heat Transfer Coefficient of Roof-Integrated Air Coll
 func FNKc(Wd *WDAT, Exsfs *EXSFS, Sd *RMSRF) {
 	var dblDet, dblWsuWsd, Ru, Cr, Cc float64
 	//g := 9.81 // Assuming the value of gravity
-	M_rad := math.Pi / 180.0
+	// C版は rad = PI / 180. を計算するが使っておらず、傾斜角は M_rad（= M_pai/180.、
+	// 括弧なしマクロ）で変換している。
 
 	Wall := Sd.mw.wall
 	Exs := Exsfs.Exs[Sd.exs]
-	rad := M_rad
 
 	// 外表面の総合熱伝達率の計算
 	Sd.dblao = FNSolarWallao(Wd, Sd, Exsfs)
@@ -473,7 +473,7 @@ func FNKc(Wd *WDAT, Exsfs *EXSFS, Sd *RMSRF) {
 		Sd.dblacc = FNJurgesac(Sd, Sd.rpnl.cmp.Elouts[0].G/Roa/((Sd.dblWsd+Sd.dblWsu)/2.0*Wall.air_layer_t),
 			(Sd.dblWsd+Sd.dblWsu)/2.0, Wall.air_layer_t)
 	} else {
-		Sd.dblacc = FNVentAirLayerac(Sd.dblTsu, Sd.dblTsd, Wall.air_layer_t, Exs.Wb*rad)
+		Sd.dblacc = FNVentAirLayerac(Sd.dblTsu, Sd.dblTsd, Wall.air_layer_t, Exs.Wb*M_pai/180.0)
 	}
 
 	if mathAbs(Sd.dblacc) > 100.0 || Sd.dblacc < 0.0 {
@@ -495,7 +495,7 @@ func FNKc(Wd *WDAT, Exsfs *EXSFS, Sd *RMSRF) {
 		// 放射成分
 		Cr = VentAirLayerar(Wall.Eg, Wall.Eb, Sd.Tg, Sd.dblTsu)
 		// 対流成分 component
-		Cc = FNVentAirLayerac(Sd.Tg, Sd.dblTsu, Wall.ta, Exs.Wb*rad)
+		Cc = FNVentAirLayerac(Sd.Tg, Sd.dblTsu, Wall.ta, Exs.Wb*M_pai/180.0)
 		Ru = 1.0 / (Cc + Cr)
 		Sd.ras = Ru
 	}

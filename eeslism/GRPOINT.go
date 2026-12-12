@@ -15,8 +15,6 @@
 
 package eeslism
 
-import "math"
-
 ///*
 //
 //                      前面地面の代表点を求める
@@ -58,7 +56,6 @@ GRGPOINT (Ground Representative Point Calculation)
 および省エネルギー対策の検討を行うための重要な役割を果たします。
 */
 func GRGPOINT(mp []*P_MENN) {
-	const M_rad = math.Pi / 180.0
 
 	for i := range mp {
 		// Calculate the center of gravity of the polygon.
@@ -77,8 +74,8 @@ func GRGPOINT(mp []*P_MENN) {
 		} else {
 			// Calculate the representative point of the front ground.
 			t := -mp[i].G.Z / ez
-			mp[i].grp.X = t*ex + mp[i].G.X - mp[i].grpx*mathSin(mp[i].wa*M_rad)
-			mp[i].grp.Y = t*ey + mp[i].G.Y - mp[i].grpx*mathCos(mp[i].wa*M_rad)
+			mp[i].grp.X = t*ex + mp[i].G.X - mp[i].grpx*mathSin(mp[i].wa*M_pai/180.0)
+			mp[i].grp.Y = t*ey + mp[i].G.Y - mp[i].grpx*mathCos(mp[i].wa*M_pai/180.0)
 			mp[i].grp.Z = 0.0
 		}
 	}

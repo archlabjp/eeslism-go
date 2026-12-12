@@ -15,8 +15,6 @@
 
 package eeslism
 
-import "math"
-
 // NOTE: すべてのポリゴンの頂点数が同じであることを前提としているようだ
 //       POLYGON命令で指定した場合は、任意の頂点数になるので正しく動作しないように思う。
 
@@ -97,8 +95,8 @@ URA_M (Under-Surface Relationship Analysis for Main Plane)
 */
 func URA_M(ls, ms, ns float64, wb float64) float64 {
 	ex := 0.0
-	ey := -mathSin((-wb) * math.Pi / 180)
-	ez := mathCos((-wb) * math.Pi / 180)
+	ey := -mathSin((-wb) * M_pai / 180.0)
+	ez := mathCos((-wb) * M_pai / 180.0)
 
 	s := (ex*ls + ey*ms + ez*ns) / (ex*ex + ey*ey + ez*ez)
 	return s

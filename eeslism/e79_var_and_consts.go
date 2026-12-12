@@ -60,6 +60,17 @@ var (
 	// また math.Pi とは値そのものが異なるため、C版と同じく float64 変数とする。
 	PI = 3.141592654
 
+	// M_pai は C版 MODEL.h の `#define M_pai 3.14159265` に対応する（PI と値が異なる）。
+	// 日影・座標系（COORDNT, CINC, ZAHYOU, GRPOINT, EOP, URA, RAND, MONTE_CARLO）と
+	// 集熱壁の FNKc で使われる。
+	//
+	// C版の `#define M_rad M_pai/180.` は括弧なしのマクロなので、`x*M_rad` は
+	// `x*M_pai/180.`、つまり `(x*M_pai)/180.` と左から評価される。
+	// ビット一致のため Go では M_rad を定義せず、使用箇所で `x*M_pai/180.0` と
+	// 展開形で書く（M_pai/180 を先に計算した値を掛けると丸めが変わる）。
+	// 型なし定数にすると定数式が任意精度で畳み込まれるため float64 変数とする。
+	M_pai = 3.14159265
+
 	Sgm = 5.67e-8
 	Ca  = 1005.0
 	Cv  = 1846.0

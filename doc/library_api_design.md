@@ -321,7 +321,7 @@ Go 版は警告を出す。Go 版の方が安全なので追随しない)。
 | ~~`ResetGlobalState` が `Entry` から呼ばれていない~~ | **解決済**(`719a2e5`)。`Entry` 冒頭で呼ぶ。回帰テスト `TestEntry_TwiceProducesIdenticalOutput` |
 | ~~FD の Close 漏れ(`Fwdata`/`Fwdata2`/`VCFILE.Fi`)~~ | **解決済**(`719a2e5`)。`Simc` 生成直後に `defer eeflcloseInput()`。回帰テスト `TestEntry_DoesNotLeakFileDescriptors` |
 | ~~`Preexit()` の `os.Stdin.Read`~~ | **解決済**(`719a2e5`)。キー入力待ちを除去(C版 `-nstop` 常時有効と等価) |
-| ~~`os.Exit` 67件~~・~~`panic` 189件~~ | **解決済**。`os.Exit` は全67箇所を `eeslismExit(code)`(`*ExitError` を値とする panic)に置換し、`Entry` の入口の defer で recover して `*ExitError{Code}` を返す(`winerror.go`)。それ以外の panic(明示的な `panic(` と実行時エラー)は同じ defer で recover して `*PanicError{Value, Stack, Func, File, Line}` を返す(下記「panic のエラー化」)。CLI は `EntryOptions.PropagatePanics` で従来どおり Go ランタイムの panic 表示・終了コード 2(snapshot 差分ゼロ)。個々の panic を入力エラーとして C版どおりの文言で報告する作業は未(ファジングで洗い出す) |
+| ~~`os.Exit` 67件~~・~~`panic` 189件~~ | **解決済**。`os.Exit` は全67箇所を `eeslismExit(code)`(`*ExitError` を値とする panic)に置換し、`Entry` の入口の defer で recover して `*ExitError{Code}` を返す(`winerror.go`)。それ以外の panic(明示的な `panic(` と実行時エラー)は同じ defer で recover して `*PanicError{Value, Stack, Func, File, Line}` を返す(下記「panic のエラー化」)。CLI は `EntryOptions.PropagatePanics` で従来どおり Go ランタイムの panic 表示・終了コード 2(snapshot 差分ゼロ)。壊れた入力の panic はファジングで洗い出して入力エラー(`*ExitError`)に直した(下記「壊れた入力のファジング」) |
 | 気象/カタログ/VCFILE のファイル依存 | 具体型注入点は3箇所のみ(`eefiles.go:51,56`, `eevcdat.go:86`)。`io.ReaderAt` / `fs.FS` 化 |
 | ~~標準出力・標準エラーへの直接出力(`fmt.Print*` 約470件)~~ | **解決済**。実行ごとの出力先 `SIMCONTL.Stdout`/`Stderr` 経由にし、`EntryWithOptions(..., EntryOptions{Stdout, Stderr})` で呼び出し側の `io.Writer` を渡せる(下記「標準出力・標準エラーの出力先」)。例外は `FNPws`/`FNXp` の2件 |
 | `Entry` が結果を返さない | 出力は既に `strings.Builder` に全量あり `Eeflclose` も破棄しない。`Entry` のシグネチャは保ち、結果を返す入口を別に設ける |
@@ -361,6 +361,7 @@ Go 版は警告を出す。Go 版の方が安全なので追随しない)。
 | `os.Exit`/`panic` のエラー化 | 完了(`*ExitError` / `*PanicError`。下記「`os.Exit` のエラー化」「panic のエラー化」) |
 | 結果 DTO / フック | 未 |
 | 標準出力・標準エラーの出力先 | 完了(`EntryOptions`/`EntryWithOptions`。下記「標準出力・標準エラーの出力先」) |
+| 壊れた入力のファジング | 完了(`FuzzEntry`/`FuzzEntryRaw`、見つかった panic を入力エラーに。下記「壊れた入力のファジング」) |
 | ファイル I/O 抽象化 | 未(注入点3箇所 + `Eespre` の `.ewk` 書き出し) |
 
 **全セクションの DTO 化が完了**(2026-08-01)。テキスト経路はすべて DTO を通る。
@@ -490,7 +491,7 @@ C版が `exit(code)` していた致命的エラー(入力エラー・特異行�
   `panic: runtime error: integer divide by zero` で発生箇所のフレームから始まる。
   旧 `TestEntry_NonExitPanicIsNotRecovered` は `TestEntry_PropagatePanics` に置き換えた。
 
-### ファジングへの申し送り
+### ファジングへの申し送り(実施済み。下記「壊れた入力のファジング」)
 
 - 入口は `EntryWithOptions(path, eflPath, EntryOptions{})`(出力は捨てる)。終了は
   nil / `*ExitError`(C版どおりの入力エラー。想定内)/ `*PanicError`(Go 版が落ちた。要調査)の3種。
@@ -504,6 +505,118 @@ C版が `exit(code)` していた致命的エラー(入力エラー・特異行�
   C版の文言・終了コードに揃えて `*ExitError` にするかは個別に C版の挙動を確認して決める。
 - 無限ループ・巨大確保(壊れた期間指定等)は panic にならないので、⑤ context 中断・
   試行ごとのタイムアウトが無いと止められない。
+
+## 壊れた入力のファジング(完了)
+
+ライブラリとして `EntryWithOptions` を呼んだとき、どんな入力でも呼び出し元のプロセスを落とさず、
+Go 版のバグ(`*PanicError`)ではなく C版どおりの入力エラー(`*ExitError`)で返ることを、
+Go ネイティブの fuzz で確かめる。
+
+- **不変条件**: `EntryWithOptions` が返る(試行ごとのタイムアウト内)かつ `*PanicError` を返さない
+  (nil か `*ExitError`)。探索時は `os.Stdout` への直接出力(`EntryOptions.Stdout` を素通りする出力)も記録する。
+- **シード**(`eeslism/testdata/fuzzseeds/*.txt`、20本): `tests/comparison/testdata` から機器・制御・日影・PCM・
+  スケジュール・年間住宅を網羅するよう選び、`RUN`/`PRINT` を1日に縮め、コメント行を落としたもの。各 0.3 秒未満で返る。
+- **`FuzzEntry`(構造化変異、既定)**: 入力は `(seed uint8, ops []byte)`。`ops` の3バイトで1操作
+  (`mutateFuzzInput`、最大8操作)。空白区切りのトークン・行を単位に、数値の差し替え(文字・負数・0・巨大値・NaN 等)、
+  トークンの削除・複製・別トークンの差し込み、名前の差し替え(入力中の別の名前・未定義の名前)、`;`/`*` の削除・重複、
+  行の削除・複製・移動、記号の差し込み、トークン途中・入力途中での打ち切り、数値の小変化(桁・符号)を決定的に施す。
+  バイト変異だと構文がすぐ壊れてパーサの入口で止まるため、こちらを主に回す。
+- **`FuzzEntryRaw`(バイト変異)**: 入力全体を `[]byte` として変異させる(字句解析・前処理の異常系)。64KiB 超は skip。
+- **通常の `go test`**: `go test ./eeslism/...` ではシード(と `testdata/fuzz/` にあれば再現入力)だけが走る
+  (`FuzzEntry` 23件・`FuzzEntryRaw` 20件で計 1 秒程度)。`TestFuzzMutatorDeterministic` が変異の決定性を確かめる。
+- **試行ごとのタイムアウト**: 各試行は goroutine で走らせ、`EESLISM_FUZZ_TIMEOUT`(既定 8s)で打ち切ってハングとする
+  (Entry は中断できないので goroutine は残る。⑤ context 中断で解消予定)。`go test -fuzz` のワーカーは1入力に 10 秒を
+  超えると自ら `panic("deadlocked!")` で落ち(終了コード 2、メッセージは出ない)、どの入力で止まったかしか残らないので、
+  それより短くしてある。
+- **探索モード**(`EESLISM_FUZZ_FINDINGS=<dir>`): 違反をテスト失敗にせず `<dir>` に記録して探索を続ける。
+  `panic-<hash>.txt` は `関数|ファイル:行|値の型` を鍵に重複除去し、最小の入力(`.input`)とスタックを残す。
+  ハングは入力ごとに `hang-<hash>.txt`(全 goroutine のスタック付き)。走り続ける goroutine が3つ溜まるとワーカーを
+  終了(終了コード 3)させる。`os.Stdout` をファイルに差し替えて直接出力を `stdout-*.log` に検出する。
+
+### 回し方
+
+```bash
+# 30 分(既定)。FINDINGS_DIR 既定は $TMPDIR/eeslism-fuzz/<TARGET>、ワーカー数既定 4
+tests/fuzz/run_fuzz.sh FuzzEntry 30m /tmp/fuzz/FuzzEntry 4
+tests/fuzz/run_fuzz.sh FuzzEntryRaw 10m /tmp/fuzz/FuzzEntryRaw 3
+
+# 見つかった入力の確認(fuzz コーパス形式 → 入力テキスト、タイムアウト付きで1回実行)
+EESLISM_FUZZ_DUMP=/tmp/fuzz/FuzzEntry/crashers/<id> EESLISM_FUZZ_DUMP_OUT=/tmp/in.txt \
+  go test ./eeslism -run TestFuzzDumpInput
+EESLISM_FUZZ_RUN=/tmp/in.txt EESLISM_FUZZ_TIMEOUT=60s go test ./eeslism -run TestFuzzRunInput -v
+
+# panic 入力を最も近いシードとの行差分(回帰テストの replace)に縮める
+go build -o /tmp/eeslism-cli . && tests/fuzz/minimize.py /tmp/eeslism-cli eeslism/testdata/fuzzseeds /tmp/min /tmp/fuzz/FuzzEntry/panic-*.input
+```
+
+`run_fuzz.sh` は `go test -fuzz` がワーカーの異常終了(ハング・`deadlocked!`)で止まるたびに残り時間で再起動し、
+`go test` が `eeslism/testdata/fuzz/<TARGET>/` に書いた失敗入力を `FINDINGS_DIR/crashers/` へ移す
+(リポジトリに未追跡ファイルを残さない)。`crashers/` の入力は多くが「遅いだけ」の入力なので、
+C版でも同じ時間がかかるかを確かめて仕分ける。
+
+### 修正の方針と結果
+
+見つかった panic ごとに C版(`open_eeslism/build/eeslism`、`< /dev/null` とタイムアウト付き、
+クラッシュ前の出力を残すため `stdbuf -oL`)に同じ入力を与えて挙動を確かめ、次のように直した。
+
+| C版の挙動 | Go 版 |
+|---|---|
+| エラーを出して exit | 同じ文言・終了コードで `eeslismExit`(順序不問) |
+| 警告を出して続行 | 同じ文言を出して停止(終了コード 1。ユーザー決定「Go は停止でよい」) |
+| クラッシュ(SIGSEGV/abort/SIGFPE)・未定義動作・ハング | 入力エラーとして停止(`Eprint` 体裁の Go 独自の文言、終了コード 1) |
+
+- 補助関数 `inputErrorExit(ferr, key, s, code)`(`u_ees3lb.go`)= C版の `Eprint; preexit(); exit(code)` の並び。
+  パーサの `panic(err)`(atof/atoi で C版が黙って 0 にする所)はほぼこれに置き換えた。
+- 出力先を持たない関数(`FNPws`/`FNXp`/`FNNday`/`Windowschdlr`)は `eeslismExitMsg(code, 文言)`(`winerror.go`)で
+  文言を `*ExitError` に載せて打ち切り、`EntryWithOptions` の recover で `EntryOptions.Stdout` に書く(パッケージ変数は使わない)。
+- 巨大な確保の歯止め(Go 独自の上限): `maxPolygonVertices`・`maxWallNodes`・`maxCompntPorts`・`maxStankNdiv`。
+- セクション終端の `*`・`;` が無いまま入力が終わる経路(C版は EOF を検出せず読み続けハング・クラッシュ)は
+  `EeTokens.getTokenOrExit` 等で入力エラーにした。`%s`/`%sn` の行が `;` で終わらない場合は `<eespre>` で止める
+  (C版 `fscanf(" %[^;];")` は次の `;` までセクション終端ごと読み込む)。
+- 正常入力の結果は不変(比較テスト・snapshot)。CLI で panic していた比較テスト入力 `L3_system/pcm_wall/pcm_spc_table`
+  (PCM の比熱テーブルを入力として渡したもの。C版は SIGSEGV)は、終了コード 2 の panic から
+  `xxx <Eeinput> xxx GDAT`(GDAT が無い)・終了コード 1 に変わった。snapshot check(baseline 03495ac)の差分は
+  この1ケースの `_exit_code`(2→1)・`_stdout`・`_stderr` と、入力段で止まるようになったため `_bdh.es` が作られなくなったことのみ
+  (他の 114 ケースは一致)。
+- `entry_panic_test.go` は壊れた入力で `*PanicError` を起こしていたが、それらは入力エラーに直ったので、
+  `EntryOptions.testHook`(パッケージ内テスト専用の非公開フィールド。入力読み込み直後と日ループ先頭で呼ぶ)で
+  正常入力の途中に panic を差し込んで検証する形に変えた。
+
+**回帰テスト**(`entry_fuzz_regress*_test.go`、計 163 ケース): 各ケースはシードに最小限の置換を施した入力で、
+`*PanicError` ではなく期待の `*ExitError.Code` と標準出力のメッセージを確かめる。`cNote` に C版の挙動を記録している
+(全ケースを C版で再実行して照合済み)。グループ A(室・壁体・窓・日射・内部発熱)、B(GDAT/SCHTB/SCHNM/WEEK/
+COORDNT/POLYGON/TREE/SHDSCHTB と前処理)、C(機器カタログ・SYSCMP・SYSPTH・CONTL・機器の計算)、Core(FNPws と
+以降の探索分)。重複除去後の panic 発生箇所は約 130 か所。
+
+**探索の実績**(2026-12): 前半の探索(グループ A〜C の 160 ケース分)は中断により記録が無い。
+再開後に `FuzzEntry` 計 32 分(4 並列 20 分 + 3 並列 12 分、約 24 万試行)と `FuzzEntryRaw` 12 分(3 並列、約 16 万試行)を回し、
+新しい panic 4 種(`Windowschdlr` 切替スケジュール無し、`RMcf` 集熱面の後ろに層が無い、`Elmalloc` の `-type ROOM`、
+`pflowstrct` 要素の無い末端経路)と、`;` の無い `%s` 行を黙って受け付けていた件を直した(Core グループ)。
+最後の 12 分(修正後)は `FuzzEntry`・`FuzzEntryRaw` とも panic・直接出力ゼロ、ハングは下記「遅い入力」だけだった。
+また RUN 行の未知のキー・`=` の無い `Tinit` は、入力エラーにする代わりに C版と同じく読み飛ばすようにした
+(.es がバイト一致。`TestEntry_FuzzGdatRunIgnored`)。
+
+### 残り(未対応・判断待ち)
+
+重要度順。
+
+1. **遅い入力(ハングに見える)**: 窓(RMP)の幅・高さが負・巨大(Monte Carlo の形態係数計算)、PCM の `DivTemp=1e9`
+   と巨大な面積・風量など。C版も同じく数十秒〜数分かかる(負の高さで C 108 秒・Go 58 秒)か終わらないので、
+   Go 版の不具合ではない。ライブラリ利用では止められないので、⑤ context 中断で扱う(入力値の上限を設けると
+   C版との一致が崩れるので入れていない)。
+2. **C版が終了コード 0 で計算を終える入力を Go 版は入力エラーにしている**(約 19 件。回帰テストの `cNote` に
+   「終了コード 0」とあるもの): 同じ警告を出して続行するもの(`SCHNM` の未定義名・`Qischdlr`・`FNPws` 等)は
+   ユーザー決定「Go は停止でよい」に該当する。一方、警告なし・別の文言で続行するもの
+   (`parseAppl`・`parseSunbrkWindow`・`Pathprint`・`Sysvar`・`parseCompo`・`rmacdat`・`stofc`・`scwmode`・
+   `SCHNM` の未知の種別・`SHDSCHTB` の期間・`;` を含むトークン・`FNNday` の範囲外の月日)は、C版が範囲外・未初期化の
+   値のまま計算している(結果は無意味)ため停止にしたが、C版と同じく続行させるかは判断待ち。
+3. **C版が別の終了コード・文言で止まる入力**: (a) C版は範囲外参照などの未定義動作の後に特異行列で
+   終了コード 15(`EXIT_MATINV`)になるもの 5 件(`Rmexct`・`Wallfdc`・`Windowschdlr`・`radex`・`Elmalloc`)を、
+   Go 版は未定義動作の時点で終了コード 1 にしている。(b) GDAT に RUN が無い入力は、C版が気象データの読み込みで
+   `xxx <Weatherdt> xxx loop Mon/Day=0/0 - data Mon/Day=12/31`・終了コード 16(`EXIT_MOND`)で止まるのに対し、
+   Go 版は `xxx <Gdata> xxx RUN`・終了コード 1。(c) COORDNT の終端 `*` が無い入力は、C版が
+   `ERROR parameter----RMP: *`(終了コード 1)、Go 版は `xxx <bdpdata> xxx *`(終了コード 1)。
+4. **C パッチ**: C版の修正は行っていない(`tests/comparison/c_version_crash_fixes.patch` は不変)。
 
 ## 標準出力・標準エラーの出力先(完了)
 
@@ -541,9 +654,11 @@ C版が `stdout`/`stderr` に直接出していたもの(日別進捗 `1/1 *`、
 - **error 返却に寄せたもの**: `Matinv` は特異行列のとき C版が `Eprint` の前に行列を `printf` していた。
   `Matinv` は出力先を持たない純粋関数なので、行列の表示を `EprintError.Pre` に入れて返し、
   `EprintErr`(`matinvExit`)が Eprint の直前に出す(出力順は従来と同じ)。
-- **届かない箇所(例外 2件)**: 湿り空気の `FNPws`(`Tabs` ≒ 0 のゼロ割警告)と `FNXp`(`P-Pw` ≒ 0 のゼロ割警告)は
-  呼び出し元が数十か所の物性関数(`FNXtr`/`FNRhtx` 等)に広がり出力先を通せないため、`fmt.Printf`(os.Stdout)の
-  まま残している。絶対零度・沸点飽和という物理的にあり得ない入力でしか出ない。
+- **届かない箇所(例外 2件、ファジングで解消)**: 湿り空気の `FNPws`(`Tabs` ≒ 0 のゼロ割警告)と `FNXp`(`P-Pw` ≒ 0 のゼロ割警告)は
+  呼び出し元が数十か所の物性関数(`FNXtr`/`FNRhtx` 等)に広がり出力先を通せないため、当初 `fmt.Printf`(os.Stdout)の
+  まま残していた。ファジングで入力(吹出し温度の設定値 -273.15 等)から到達すると分かったので、
+  `eeslismExitMsg(1, 文言)` で C版と同じ文言を `*ExitError` に載せて打ち切り、`Entry` の recover で
+  `EntryOptions.Stdout` に書くようにした(C版は警告を出して続行する経路なので「Go は停止」の方針。下記「壊れた入力のファジング」)。
   残る `os.Stdout`/`os.Stderr` の参照は `Entry`(互換の既定)・`NewSIMCONTL`(既定値)・
   `closeLogFile`(差し込まれた標準出力/標準エラーを閉じないための比較)のみ。
 - **CLI 不変**: `Entry` は呼び出し時の `os.Stdout`/`os.Stderr` を渡すだけなので、標準出力・標準エラーの

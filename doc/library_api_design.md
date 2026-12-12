@@ -826,3 +826,162 @@ godoc の Example: `ExampleEntryWithOptions_memOutput`・`ExampleEntryWithOption
 ハング3件はいずれも既知の「遅い入力」(窓の高さ `-WH -273.15`・PCM の `DivTemp=1e9`。「壊れた入力のファジング」の残り 1.)。
 変更前のハーネス(ディスク入出力)で同じ条件の `FuzzEntry` を 60 秒回したときは 5,037 試行(遅い入力に当たる割合で
 上下するので目安)。
+
+## 建物モデル Building(段階1: 外皮)
+
+`InputDocument` はテキストに忠実な DTO(C版との対応を保つための層)で、ラベルの引き継ぎ・
+セクションの繰り返し・暗黙の並び順といったテキストの書き方の約束事をそのまま持っている。
+ライブラリの利用者がプログラムで建物を組み立て・編集するための公開モデルとして `Building` を足した。
+
+### 3層と段階的移行
+
+```
+テキスト ─parseInputDocument→ InputDocument ─lift→ Building(公開 DOM。Validate はここだけ)
+                                    ↑ lower ─────────┘
+InputDocument ─buildModel→ Model(内部) → 計算
+```
+
+- **段階1(今回)**: lift(`liftInputDocument`、InputDocument→Building)と lower
+  (`(*Building).lowerInputDocument`、Building→InputDocument)を書いた。`buildModel` は不変、CLI も
+  切り替えていない(テキスト経路は従来どおり parse → buildModel で、Validate も呼ばない。
+  エラーメッセージも不変)。lift/lower は非公開で、公開しているのは `Building` の型と操作だけ。
+- **段階2(未着手)**: `Run(b *Building, opts EntryOptions)` 等の入口を作り、Building を lower して
+  計算する(GDAT/WEEK/TITLE を Simc に適用する処理を parse から切り離す必要がある。現在は
+  `parseInputDocument` の中で Simc に適用しているため、JSON だけから作った Building はまだ計算できない)。
+  あわせて「テキストを読んで Building を返す」公開関数を足す。
+- **範囲**: GDAT、SCHTB/SCHNM、WEEK、EXSRF、WALL(wbmlist の材料カタログを含む)、WINDOW、SUNBRK、
+  PCM、ROOM(室・部位・窓・隣室・カーテン)、RAICH/VENT、RESI、APPL。機器・系統・制御・VCFILE・
+  日影の幾何(EQPCAT/SYSCMP/SYSPTH/CONTL/VCFILE/COORDNT/OBS/POLYGON/TREE/SHDSCHTB 等)は `Raw` で素通し。
+
+### 型
+
+| 型 | 内容 |
+|---|---|
+| `Building` | 全体。`Title`、`Run *RunOptions`(GDAT)、`WeekStart *WeekInput`、`Exterior *ExteriorDefaults`、各コレクション、`PCMTables`、`Raw` |
+| `Collection[T, ID]` | 要素の列。`Add(v) ID`、`Get`/`Has`/`IndexOf`/`At`/`Len`、`ByName`/`IDByName`、`All() iter.Seq[*T]`、`IDs() iter.Seq2[ID,*T]`、`Remove(id) error`。JSON では配列 |
+| `ExteriorSurface` `Material` `Wall`(`Layer`) `Window` `Sunbreak` `PhaseChangeMaterial` | 外表面・材料・壁体(層は室内側から)・窓・日除け・PCM |
+| `Room`(`Surface`、`WindowUse`、`Curtain`、`Ventilation`、`Occupants`、`Appliances`) | 室。部位は室の中に入れ子(室 → 部位 → 窓)。VENT/RESI/APPL も室の属性 |
+| `InterRoomVent` | 室間相互換気 |
+| `Season` `WeekdaySet` `DaySchedule` `DaySwitch` `Schedule` `SwitchSchedule` | SCHTB/SCHNM |
+| `ValueRef` | 「スケジュール名または内部変数名・数値」の位置。`Schedule` か `Expr` の一方 |
+| `RawSection` | 素通しのセクション(`After` = 直前の表現済みセクション名) |
+| `ValidationError` / `ValidationErrors` | Validate の結果 |
+
+### 参照・ID
+
+- 参照は Add が返す ID(型付き文字列 `ExteriorID`、`WallID`、`RoomID` …)で張る。名前は表示用の属性で、
+  名前を変えても参照は切れない。JSON にも ID を書く。
+- ID はコレクションごとの接頭辞+連番(`exs1`、`mat3`、`wall2`、`win1`、`sb1`、`pcm1`、`room4`、`irv1`、
+  `ssn1`、`wkd1`、`dsch1`、`sch1`、`dscw1`、`scw1`)。JSON から読んだ ID はそのまま使い、以後の Add は
+  使われていない番号を振る。
+- lift で名前が解決できなかった参照は `UnresolvedRef(name)`(`"?name"`)で保持する(Validate が
+  `dangling-ref` にする。lower は名前に戻すので、テキスト経路と同じ入力エラーになる)。
+- 既定壁体: `Surface.Wall` が空なら、部位の種類が同じで名前の無い最後の壁体、それも無ければ最初の
+  壁体を使う(C版の既定壁体番号の初期値が 0 のため)。`Remove` はこの暗黙の参照も数える。
+- `Remove` は参照されている要素を削除せずエラーを返す(参照元のパスを含める)。
+- `Clone` は深いコピー(ID は同じ)。実装は JSON の往復。
+
+### 単位・既定値・順序
+
+- **単位は SI**: 層の厚さ・通気層厚さは m(テキストは mm)、材料の容積比熱は J/(m3·K)(wbmlist は kJ/(m3·K))。
+  換算は lower(と lift)だけで行う。
+- **浮動小数点の往復**: lift の換算は build と同じ式(`mm/1000.0`、`Cro*1000.`)。lower の逆換算は
+  `unitInverse` が近似値の前後 4 ULP から「build の式で元の SI 値に戻る値」のうち10進表記が最短のものを選ぶ。
+  これで lift → lower → build が元の build とビット単位で同じ値を得る(`TestUnitInverseRoundTrip`)。
+  利用者が SI で書いた 0.05 m は 50 mm に戻る。
+- **未設定は nil**: ポインタ項目の nil は「テキストに書かれていない」(build の既定値が使われる)。
+  `EffectiveDefaults()` は既定値(build が使う値: 放射率 0.9、日射吸収率 0.7、地中の温度拡散率 0.36e-6、
+  時間間隔 3600 等)を埋めた複製を返す。lower して計算した結果は元と一致する。
+- **順序**: 並び順が結果に効くものはすべてコレクションの追加順(安定)で表す。部位の並び = 室内表面番号、
+  室の並び = 室番号、壁体の並び = 壁体番号、`InterRoomVent` の並び = 室間換気の要素順、窓の候補の並び。
+  テキストの約束事(ラベルの引き継ぎ、`*sfe` の後続室への引き継ぎ、SUNBRK のタイプの引き継ぎ、
+  同名室の VENT 行の後勝ち)は lift で解いて各要素に明示する。`Room.PrintSurfaceElements` は C版互換の
+  制約で、一度 true にした後の室は true でなければならない(Validate が `unsupported` にする)。
+- **lower の正規形**: セクション順は TITLE GDAT EXSRF PCM WALL WINDOW SUNBRK ROOM RESI APPL VENT
+  (空のセクションは出さない)、Raw は `After` の表現済みセクションの直後。lift は表現済みセクションの
+  重複(VENT/RESI/APPL は結合)、依存順の違反(ROOM が WALL より前等)、未定義の室への VENT/RESI/APPL を
+  `*LiftError` で拒む(テキスト経路ではこれらは入力エラーになる)。
+
+### Validate
+
+`(*Building).Validate() error` は問題をまとめて `ValidationErrors`(`[]ValidationError`)で返す。
+
+```go
+type ValidationError struct {
+	Path string // 例: "rooms[居間].surfaces[2].windows[0].window"(名前のある要素は名前、無ければ添字)
+	Code string // "required" "range" "dangling-ref" "kind-mismatch" "duplicate" "ambiguous-ref" "order" "unsupported" "invalid"
+	Msg  string
+	Pos  int    // 入力テキストの行番号(提案。InputDocument が位置を持たないので現在は常に 0)
+}
+```
+
+- 検査: 計算条件(GDAT/RUN、気象データか VCFILE、月日、時間間隔)、名前の空・重複、参照切れ
+  (`"?name"` を含む)、参照先の種類(部位と壁体の部位、年間スケジュールの日)、相対方位は前の外表面のみ、
+  反射率・放射率・日射吸収率の範囲、材料 `ali` の有無、壁体の層(材料層が1つ以上、発熱面の目印は材料層に
+  挟まれる、厚さ・分割数、節点数の上限)、日除けのタイプと必要な寸法、PCM の特性曲線ごとの必須項目、
+  室(部位がある、面積か共用内壁の相手、壁体か既定壁体、窓の部位に窓、窓の候補が複数なら切替スケジュール、
+  外部に面する部位の外表面)、`ValueRef` の曖昧さ(内部変数名と同名のスケジュール)。
+- **検出できるファジングの入力エラー**(`TestBuilding_ValidateFuzzRegress`): 回帰ケース163件のうち
+  34件を Building の段階で検出する(Validate 29件、`*LiftError` 5件)。窓の切替スケジュール無し、
+  発熱面の目印が端、部位の無い室、材料層の無い壁体、未定義の壁体・隣室・切替スケジュール、部位の種類、
+  GDAT/RUN/気象データ無し、SCHNM の未定義の季節・曜日・スケジュール、未定義の室への APPL/RESI/VENT、
+  セクションの重複など。
+- **検出できないもの**: パースで止まる入力エラー(71件。字句・書式・WEEK・数値の形式等。Building を
+  作る前に止まる)、内部変数名の解決(`Expr` の存在。例: 001/020/029)、機器・系統・制御・実行時の
+  エラー(58件)、Raw の中身。
+- 比較テストの全入力(114件)で Validate は nil を返す(`TestBuilding_LiftLowerDocumentAllCases`)。
+
+### Raw
+
+- Building で表さないセクションは `RawSection{After, Section}` に InputSection のまま入る。`After` は
+  元の入力でそのセクションより前にあった最後の表現済みセクション名(無ければ "")で、lower はその
+  直後に戻す。これで機器・系統が参照する室・要素名の定義順(ROOM より後の SYSCMP 等)が保たれる。
+- Raw の中の名前(SYSPTH の室名・`i=` の要素名等)は文字列のままで、Building の改名に追従しない
+  (段階2以降で機器・系統をモデル化するときの課題)。
+- JSON では Raw のセクションは表現していないフィールドだけを持つ。表現済みのセクションを Raw に入れると
+  MarshalJSON がエラーにする。
+
+### 使い方
+
+```go
+b := eeslism.NewBuilding()
+b.Run = &eeslism.RunOptions{Files: eeslism.RunFileOptions{Weather: "tokyo_3column_SI.has"},
+	Run: &eeslism.RunSpec{Start: &eeslism.MonthDay{Month: 1, Day: 1}, End: &eeslism.MonthDay{Month: 1, Day: 31}}}
+south := b.ExteriorSurfaces.Add(eeslism.ExteriorSurface{Name: "south", Azimuth: eeslism.ExteriorAzimuth{Kind: eeslism.AzimuthAbsolute}})
+b.Materials.Add(eeslism.Material{Name: "ali", Conductivity: 9.3})
+rc := b.Materials.Add(eeslism.Material{Name: "RC", Conductivity: 1.6, VolumetricHeatCapacity: 1896e3})
+wall := b.Walls.Add(eeslism.Wall{Kind: eeslism.SurfaceExternalWall, Name: "ExtWall",
+	Layers: []eeslism.Layer{{Material: rc, Thickness: f64(0.15)}}})
+living := b.Rooms.Add(eeslism.Room{Name: "Living", Volume: f64(50), Surfaces: []*eeslism.Surface{
+	{Kind: eeslism.SurfaceExternalWall, Exterior: south, Wall: wall, Area: f64(10)},
+}})
+if err := b.Validate(); err != nil {
+	var ves eeslism.ValidationErrors
+	errors.As(err, &ves) // ves[i].Path, ves[i].Code
+}
+c := b.Clone()                          // 編集用の複製
+for r := range c.Rooms.All() { _ = r }  // 走査
+data, _ := json.Marshal(b)              // 参照は ID 文字列
+```
+
+godoc の `ExampleBuilding`(`building_example_test.go`)も参照。
+
+### 検証
+
+- `TestBuilding_LiftLowerDocumentAllCases`: 比較テストの全入力114件で lift が成功し、
+  lower(lift(doc)) が lift→lower の不動点、JSON を経由しても同じ InputDocument、Validate が nil。
+  元の InputDocument と完全に同じになるのは103件。違う11件はすべて build で同じ Model になる書き換え
+  (ROOM: 外表面・隣室のラベルの明示/省略位置の正規化、SCHNM: 設定値と切替の年間スケジュールの並びの
+  再グループ化、RESI/APPL: 室の並び順への整列)。
+- `TestBuilding_RoundTripOutputs`: テキスト → parse → lift → lower → buildModel → 計算 の出力
+  (全 .es・中間ファイル・標準出力・エラー)が今の経路とバイト一致。lift → JSON → lower、
+  `EffectiveDefaults()` を lower した場合も同じ。既定は代表12ケース、`EESLISM_BUILDING_ALL=1` で全114ケース
+  (全件一致を確認済み)。
+- `TestBuilding_EditMatchesTextEdit`: Building で室容積と層の厚さを編集した結果が、同じ編集をテキストに
+  施した結果とバイト一致。
+- `FuzzEntryBuilding`(`building_fuzz_test.go`): FuzzEntry と同じ変異入力を Building 経路でも計算し、
+  正常終了なら .es と標準出力が一致、入力エラーなら両方とも `*ExitError`(メッセージは比べない)、
+  Building 経路で panic しないことを確かめる。回帰ケースは `TestBuilding_FuzzRegressInputs`。
+- テキスト経路への影響: 既存ファイルへの変更は `InputDocument.Week`(parse 時の WEEK を保持。
+  buildModel は使わない)と、テスト専用の `EntryOptions.docHook`(非公開。parse 直後の InputDocument を
+  差し替える)だけ。

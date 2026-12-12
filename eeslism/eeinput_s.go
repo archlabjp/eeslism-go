@@ -613,8 +613,8 @@ func Eeinput(Ipath string, efl_path string, bdata, week, schtba, schnma string, 
 
 	/*--------------higuchi 070918-------------------start-*/
 	if len(M.BDP) != 0 {
-		fmt.Printf("deviding of wall mm: %f\n", M.DE)
-		fmt.Printf("number of point in montekalro: %d\n", M.Monten)
+		fmt.Fprintf(Simc.stdout(), "deviding of wall mm: %f\n", M.DE)
+		fmt.Fprintf(Simc.stdout(), "number of point in montekalro: %d\n", M.Monten)
 	}
 	/*----------------higuchi 7.11,061123------------------end*/
 
@@ -792,14 +792,14 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 	// -------------------------------------------------------
 	var fi_dayweek []byte
 	if fi_dayweek, err = ioutil.ReadFile(filepath.Join(efl_path, "dayweek.efl")); err != nil {
-		Eprint(Simc.Ferr, "<Eeinput>", "dayweek.efl")
-		Preexit()
+		Eprint(Simc.msg(), "<Eeinput>", "dayweek.efl")
+		Preexit(Simc.stdout())
 		eeslismExit(EXIT_DAYWEK)
 	}
-	Dayweek(string(fi_dayweek), week, Simc.Daywk, key, Simc.Ferr)
+	Dayweek(string(fi_dayweek), week, Simc.Daywk, key, Simc.msg())
 
 	if Simc.Debug {
-		dprdayweek(Simc.Daywk)
+		dprdayweek(Simc.stdout(), Simc.Daywk)
 	}
 
 	// -------------------------------------------------------
@@ -834,7 +834,7 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 		// C版 `while (fscanf(fi, "%s", s) != EOF && (printf("=== %s\n", s), s[0] != '*'))`:
 		// 各セクションの終端 `*` はセクションの読み取り側が消費するので、ここで `*` に
 		// 出会うのは全セクションの後(入力末尾の `*`)であり、そこで読み取りを終える。
-		fmt.Printf("=== %s\n", s)
+		fmt.Fprintf(Simc.stdout(), "=== %s\n", s)
 		if s[0] == '*' {
 			endMarkSeen = true
 			break
@@ -849,14 +849,14 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 			// コメント除去済み入力から C版と同じ文字列(cTitleText)を
 			// Simc.Title に設定済み。ここでは `;` までを読み飛ばすだけ。
 			tokens.GetLogicalLine()
-			fmt.Printf("%s\n", Simc.Title)
+			fmt.Fprintf(Simc.stdout(), "%s\n", Simc.Title)
 			sec.Title = Simc.Title
 		case "GDAT":
 			section := tokens.GetSection()
 			Wd.RNtype = 'C'
 			Wd.Intgtsupw = 'N'
 			Simc.Perio = false // 周期定常計算フラグを false に初期化
-			sec.Gdat = parseGdat(section, Simc.Ferr)
+			sec.Gdat = parseGdat(section, Simc.msg())
 			sec.gdatApplied = buildGdat(sec.Gdat, Simc, &Simc.Daytm, Wd)
 
 			// 気象データファイル名からファイル種別を判定
@@ -869,15 +869,15 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 			Simc.Unit = "t_C x_kg/kg r_% q_W e_W"
 			Simc.Unitdy = "Q_kWh E_kWh"
 
-			fmt.Printf("== File  Output=%s\n", Simc.Ofname)
+			fmt.Fprintf(Simc.stdout(), "== File  Output=%s\n", Simc.Ofname)
 		case "EXSRF":
-			sec.Exsrf = parseExsrf(tokens.GetSection(), Simc.Ferr)
+			sec.Exsrf = parseExsrf(tokens.GetSection(), Simc.msg())
 
 		case "SUNBRK":
 			sec.Sunbrk = parseSunbrk(tokens.GetSection())
 
 		case "PCM":
-			sec.PCM = parsePCM(tokens.GetSection(), Simc.Ferr)
+			sec.PCM = parsePCM(tokens.GetSection(), Simc.msg())
 
 		case "WALL":
 			if Simc.Fbmlist == "" {
@@ -895,58 +895,58 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 
 			var fbmContent []byte
 			if fbmContent, err = ioutil.ReadFile(fullpath); err != nil {
-				Eprint(Simc.Ferr, "<Eeinput>", "wbmlist.efl")
-				Preexit()
+				Eprint(Simc.msg(), "<Eeinput>", "wbmlist.efl")
+				Preexit(Simc.stdout())
 				eeslismExit(EXIT_WBMLST)
 			}
 
 			section := tokens.GetSection()
-			sec.Wall = parseWall(section, Simc.Ferr)
-			sec.WallCatalog = parseWbmlist(string(fbmContent), Simc.Ferr)
+			sec.Wall = parseWall(section, Simc.msg())
+			sec.WallCatalog = parseWbmlist(string(fbmContent), Simc.msg())
 
 		case "WINDOW":
-			sec.Window = parseWindow(tokens.GetSection(), Simc.Ferr)
+			sec.Window = parseWindow(tokens.GetSection(), Simc.msg())
 
 		case "ROOM":
 			// ROOM は室が行頭 `*` で閉じる2階層構造なので、セクションを切り出さず
 			// 本体のトークン列から直接読む
-			sec.Room = parseRoom(tokens, Simc.Debug, Simc.Ferr)
+			sec.Room = parseRoom(tokens, Simc.Debug, Simc.msg())
 			// C版 Roomdata は室の並びの終端 `*` まで読む
 			skipSectionTerminator(tokens)
 
 		case "RAICH", "VENT":
-			sec.Vent = parseVent(tokens.GetSection(), Simc.Ferr)
+			sec.Vent = parseVent(tokens.GetSection(), Simc.msg())
 
 		case "RESI":
-			sec.Resi = parseResi(tokens.GetSection(), Simc.Ferr)
+			sec.Resi = parseResi(tokens.GetSection(), Simc.msg())
 
 		case "APPL":
-			sec.Appl = parseAppl(tokens.GetSection(), Simc.Ferr)
+			sec.Appl = parseAppl(tokens.GetSection(), Simc.msg())
 
 		case "VCFILE":
-			sec.Vcfile = parseVcfile(tokens.GetSection(), Simc.Ferr)
+			sec.Vcfile = parseVcfile(tokens.GetSection(), Simc.msg())
 
 		case "EQPCAT":
 			// 圧縮機特性リストを reflist.efl から、
 			// ポンプ・ファンの部分負荷特性の近似式係数を pumpfanlst.efl から読み取る。
-			sec.Eqcat = parseEqcat(tokens.GetSection(), Simc.Ferr)
-			sec.RefCompressors = Refcmpdat(efl_path, Simc.Ferr)
-			sec.PumpFanCurves = PFcmpdata(efl_path, Simc.Ferr)
+			sec.Eqcat = parseEqcat(tokens.GetSection(), Simc.msg())
+			sec.RefCompressors = Refcmpdat(efl_path, Simc.msg())
+			sec.PumpFanCurves = PFcmpdata(efl_path, Simc.msg())
 
 		case "SYSCMP":
-			sec.Compnt = parseCompo(tokens.GetSection(), Simc.Ferr)
+			sec.Compnt = parseCompo(tokens.GetSection(), Simc.msg())
 
 		case "SYSPTH":
-			sec.Path = parsePath(tokens.GetSection(), Simc.Ferr)
+			sec.Path = parsePath(tokens.GetSection(), Simc.msg())
 
 		case "CONTL":
-			sec.Contl = parseContl(tokens.GetSection(), Simc.Ferr)
+			sec.Contl = parseContl(tokens.GetSection(), Simc.msg())
 
 		/*--------------higuchi add-------------------start*/
 
 		// 20170503 higuchi add
 		case "DIVID":
-			sec.Divid = parseDivid(tokens.GetSection())
+			sec.Divid = parseDivid(tokens.GetSection(), Simc.msg())
 
 		/*--対象建物データ読み込み--*/
 		case "COORDNT":
@@ -955,25 +955,25 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 				if section.PeekToken() == "*" {
 					break
 				}
-				sec.Coordnt = append(sec.Coordnt, parseCoordnt(section))
+				sec.Coordnt = append(sec.Coordnt, parseCoordnt(section, Simc.msg()))
 				tokens.SkipToEndOfLine()
 			}
 
 		/*--障害物データ読み込み--*/
 		case "OBS":
-			sec.Obs = parseObs(tokens.GetSection())
+			sec.Obs = parseObs(tokens.GetSection(), Simc.msg())
 
 		/*--樹木データ読み込み--*/
 		case "TREE":
 			section := tokens.GetSection()
-			fmt.Printf("<treedata> Ntree=%d\n", InputCount(section, ";")) // C版 treedata
-			sec.Tree = parseTree(section)
+			fmt.Fprintf(Simc.stdout(), "<treedata> Ntree=%d\n", InputCount(section, ";")) // C版 treedata
+			sec.Tree = parseTree(section, Simc.msg())
 
 		/*--多角形障害物直接入力分の読み込み--*/
 		case "POLYGON":
 			section := tokens.GetSection()
-			fmt.Printf("<polydata> Npoly=%d\n", InputCount(section, ";")) // C版 polydata
-			sec.Polygon = parsePolygon(section)
+			fmt.Fprintf(Simc.stdout(), "<polydata> Npoly=%d\n", InputCount(section, ";")) // C版 polydata
+			sec.Polygon = parsePolygon(section, Simc.msg())
 
 		/*--落葉スケジュール読み込み--*/
 		case "SHDSCHTB":
@@ -990,13 +990,13 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 			section := tokens.GetSection()
 			if !isEmptySection(section) {
 				Err = Err + "  " + s
-				Eprint(Simc.Ferr, "<Eeinput>", Err)
+				Eprint(Simc.msg(), "<Eeinput>", Err)
 			}
 			continue
 
 		default:
 			Err = Err + "  " + s
-			Eprint(Simc.Ferr, "<Eeinput>", Err)
+			Eprint(Simc.msg(), "<Eeinput>", Err)
 			continue
 		}
 
@@ -1005,7 +1005,7 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 
 	// 最後の語が書き換えられた場合、C版ではその後に eespre が補った `*` を読んで終わる
 	if tailRewritten && !endMarkSeen {
-		fmt.Printf("=== *\n")
+		fmt.Fprintf(Simc.stdout(), "=== *\n")
 	}
 
 	return doc
@@ -1146,20 +1146,20 @@ func buildModel(doc *InputDocument, Ipath string, Simc *SIMCONTL, M *Model) buil
 			buildExsrf(sec.Exsrf, Exsf, Schdl, Simc)
 
 		case "SUNBRK":
-			buildSunbrk(sec.Sunbrk, &Rmvls.Snbk, Simc.Ferr)
+			buildSunbrk(sec.Sunbrk, &Rmvls.Snbk, Simc.msg())
 
 		case "PCM":
-			buildPCM(sec.PCM, pcmTableDir(filepath.Dir(Ipath)), &Rmvls.PCM, &Rmvls.Pcmiterate)
+			buildPCM(sec.PCM, pcmTableDir(filepath.Dir(Ipath)), &Rmvls.PCM, &Rmvls.Pcmiterate, Simc.msg())
 
 		case "WALL":
-			buildWall(sec.Wall, sec.WallCatalog, &Rmvls.Wall, &dfwl, Rmvls.PCM, Simc.Ferr)
+			buildWall(sec.Wall, sec.WallCatalog, &Rmvls.Wall, &dfwl, Rmvls.PCM, Simc.msg())
 
 		case "WINDOW":
-			buildWindow(sec.Window, &Rmvls.Window, Simc.Ferr)
+			buildWindow(sec.Window, &Rmvls.Window, Simc.msg())
 
 		case "ROOM":
 			buildRoom(sec.Room, Exsf.Exs, &dfwl, Rmvls, Schdl, Simc)
-			Balloc(Rmvls.Sd, Rmvls.Wall, &Rmvls.Mw)
+			Balloc(Rmvls.Sd, Rmvls.Wall, &Rmvls.Mw, Simc.msg())
 
 		case "RAICH", "VENT":
 			buildVent(sec.Vent, Schdl, Rmvls.Room, Simc)
@@ -1174,11 +1174,11 @@ func buildModel(doc *InputDocument, Ipath string, Simc *SIMCONTL, M *Model) buil
 			buildVcfile(sec.Vcfile, vcfileCwd{}, Simc)
 
 		case "EQPCAT":
-			buildEqcat(sec.Eqcat, sec.RefCompressors, sec.PumpFanCurves, Eqcat)
+			buildEqcat(sec.Eqcat, sec.RefCompressors, sec.PumpFanCurves, Eqcat, Simc.msg())
 
 		case "SYSCMP": // 接続用のノードを設定している
-			buildCompo(sec.Compnt, Rmvls, Eqcat, &M.Compnt, Eqsys, Simc.Ferr)
-			Elmalloc(M.Compnt, Eqcat, Eqsys, &M.Elout, &M.Elin, Simc.Ferr)
+			buildCompo(sec.Compnt, Rmvls, Eqcat, &M.Compnt, Eqsys, Simc.msg())
+			Elmalloc(M.Compnt, Eqcat, Eqsys, &M.Elout, &M.Elin, Simc.msg())
 
 		case "SYSPTH": // 接続パスの設定をしている
 			buildPath(sec.Path, Simc, Wd, M.Compnt, Schdl, &M.Mpath, &M.Plist, &M.Pelm, Eqsys, &M.Elout, &M.Elin)
@@ -1205,7 +1205,7 @@ func buildModel(doc *InputDocument, Ipath string, Simc *SIMCONTL, M *Model) buil
 		case "COORDNT":
 			M.BDP = make([]*BBDP, 0)
 			for _, in := range sec.Coordnt {
-				buildCoordnt(in, &M.BDP, Exsf)
+				buildCoordnt(in, &M.BDP, Exsf, Simc.msg())
 			}
 
 		/*--障害物データ--*/

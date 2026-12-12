@@ -21,7 +21,6 @@ package eeslism
 
 import (
 	"io"
-	"os"
 )
 
 // 出入り口温湿度の割り当て
@@ -104,7 +103,7 @@ func Qmeaselm(Qmeas []*QMEAS) {
 	}
 }
 
-func Qmeasene(Qmeas []*QMEAS, ferr *os.File) {
+func Qmeasene(Qmeas []*QMEAS, ferr msgOut) {
 	for _, qmeas := range Qmeas {
 		PG := qmeas.PlistG
 		Ph := qmeas.PlistTh

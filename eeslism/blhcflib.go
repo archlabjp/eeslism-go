@@ -47,14 +47,14 @@ func Htrcf(Simc *SIMCONTL, alc, alo *float64, alotype AloType, Exs []*EXSF, Tr f
 	//var dT float64
 
 	if Simc.Debug {
-		fmt.Printf("Htrcf Start\n")
+		fmt.Fprintf(Simc.stdout(), "Htrcf Start\n")
 	}
 
 	for n = 0; n < N; n++ {
 		Sd := _Sd[n]
 
 		if Simc.Debug {
-			fmt.Printf("n=%d name=%s\n", n, get_string_or_null(Sd.Name))
+			fmt.Fprintf(Simc.stdout(), "n=%d name=%s\n", n, get_string_or_null(Sd.Name))
 		}
 
 		// 室内側対流熱伝達率の計算
@@ -67,18 +67,18 @@ func Htrcf(Simc *SIMCONTL, alc, alo *float64, alotype AloType, Exs []*EXSF, Tr f
 		}
 
 		if Simc.Debug {
-			fmt.Printf("alic=%f\n", alic)
+			fmt.Fprintf(Simc.stdout(), "alic=%f\n", alic)
 		}
 
 		hc = nil
 
 		if Simc.Debug {
-			fmt.Printf("Sd->alicsch\n")
+			fmt.Fprintf(Simc.stdout(), "Sd->alicsch\n")
 		}
 
 		if Sd.alicsch != nil {
 			if Simc.Debug {
-				fmt.Printf("test\n")
+				fmt.Fprintf(Simc.stdout(), "test\n")
 			}
 			hc = Sd.alicsch
 			if *hc >= 0.00 {
@@ -87,7 +87,7 @@ func Htrcf(Simc *SIMCONTL, alc, alo *float64, alotype AloType, Exs []*EXSF, Tr f
 		}
 
 		if Simc.Debug {
-			fmt.Printf("hc set end\n")
+			fmt.Fprintf(Simc.stdout(), "hc set end\n")
 		}
 		if alic < 0.0 {
 			dT := Sd.Ts - Tr
@@ -112,7 +112,7 @@ func Htrcf(Simc *SIMCONTL, alc, alo *float64, alotype AloType, Exs []*EXSF, Tr f
 		}
 
 		if Simc.Debug {
-			fmt.Printf("----- Htrcf n=%d mrk=%c alic=%f  Sd->alic=%f\n",
+			fmt.Fprintf(Simc.stdout(), "----- Htrcf n=%d mrk=%c alic=%f  Sd->alic=%f\n",
 				n, mrkChar(Sd.mrk), alic, Sd.alic)
 		}
 
@@ -143,13 +143,13 @@ func Htrcf(Simc *SIMCONTL, alc, alo *float64, alotype AloType, Exs []*EXSF, Tr f
 			// パネル表面のデバッグ出力
 			if DEBUG_PANEL && Sd.mw != nil && Sd.mw.wall != nil && Sd.mw.wall.WallType == WallType_P {
 				dT := Sd.Ts - Tr
-				fmt.Printf("DEBUG Go Htrcf: name=%s Ts=%.17g Tr=%.17g dT=%.17g\n", Sd.Name, Sd.Ts, Tr, dT)
-				fmt.Printf("DEBUG Go Htrcf: alic=%.17g alir=%.17g ali=%.17g\n", alic, Sd.alir, Sd.ali)
+				fmt.Fprintf(Simc.stdout(), "DEBUG Go Htrcf: name=%s Ts=%.17g Tr=%.17g dT=%.17g\n", Sd.Name, Sd.Ts, Tr, dT)
+				fmt.Fprintf(Simc.stdout(), "DEBUG Go Htrcf: alic=%.17g alir=%.17g ali=%.17g\n", alic, Sd.alir, Sd.ali)
 			}
 		}
 
 		if Simc.Debug {
-			fmt.Printf("----- Htrcf n=%2d ble=%c Ts=%.1f Tr=%.1f alic=%.3f alir=%.3f rmname=%s\n",
+			fmt.Fprintf(Simc.stdout(), "----- Htrcf n=%2d ble=%c Ts=%.1f Tr=%.1f alic=%.3f alir=%.3f rmname=%s\n",
 				n, Sd.ble, Sd.Ts, Tr, Sd.alic, Sd.alir, Sd.room.Name)
 		}
 
@@ -213,7 +213,7 @@ func Radcf0(Simc *SIMCONTL, Tsav float64, alrbold *float64, Sd []*RMSRF, W, alr 
 
 	/*****/
 	if Simc.Debug {
-		fmt.Printf("----- Radcf0   alir=%f  alrbold=%f ALITOLE\n", alir, *alrbold)
+		fmt.Fprintf(Simc.stdout(), "----- Radcf0   alir=%f  alrbold=%f ALITOLE\n", alir, *alrbold)
 	}
 	/*****/
 
@@ -250,7 +250,7 @@ func radex(Simc *SIMCONTL, Sd []*RMSRF, F, W []float64) {
 			wk[l] = -F[l] * (1.0 - Sd[j].Ei) / Sd[j].Ei
 
 			if Simc.Debug {
-				fmt.Printf("j=%d F=%f Sd=%f wk=%f\n", j, F[l], Sd[j].Ei, wk[l])
+				fmt.Fprintf(Simc.stdout(), "j=%d F=%f Sd=%f wk=%f\n", j, F[l], Sd[j].Ei, wk[l])
 			}
 
 			Ff[l] = -F[l]
@@ -260,22 +260,22 @@ func radex(Simc *SIMCONTL, Sd []*RMSRF, F, W []float64) {
 		wk[nn] += 1.0 / Sd[n].Ei
 
 		if Simc.Debug {
-			fmt.Printf("nn=%d Sd=%f wk=%f\n", nn, Sd[0].Ei, wk[nn])
+			fmt.Fprintf(Simc.stdout(), "nn=%d Sd=%f wk=%f\n", nn, Sd[0].Ei, wk[nn])
 		}
 
 		Ff[nn] += 1.0
 	}
 
 	if Simc.Debug {
-		fmt.Printf("<radex>  wk\n")
-		Matprint(" %6.4f", N, wk)
+		fmt.Fprintf(Simc.stdout(), "<radex>  wk\n")
+		Matprint(Simc.stdout(), " %6.4f", N, wk)
 	}
 
-	matinvExit(Simc.Ferr, Matinv(wk, N, N, "<radex>"))
+	matinvExit(Simc.msg(), Matinv(wk, N, N, "<radex>"))
 
 	if Simc.Debug {
-		fmt.Print("<radex>  wkinv\n")
-		Matprint(" %6.4f", N, wk)
+		fmt.Fprint(Simc.stdout(), "<radex>  wkinv\n")
+		Matprint(Simc.stdout(), " %6.4f", N, wk)
 	}
 
 	for i := 0; i < N; i++ {
@@ -289,8 +289,8 @@ func radex(Simc *SIMCONTL, Sd []*RMSRF, F, W []float64) {
 	}
 
 	if Simc.Debug {
-		fmt.Printf("<radex>  W[i,j]\n")
-		Matprint(" %6.4f", N, W)
+		fmt.Fprintf(Simc.stdout(), "<radex>  W[i,j]\n")
+		Matprint(Simc.stdout(), " %6.4f", N, W)
 	}
 }
 
@@ -315,7 +315,7 @@ func formfaprx(Aroom float64, Sd []*RMSRF, F []float64) {
 
 /*  短波長放射吸収係数 */
 
-func Radshfc(FArea, Aroom float64, Sd0 []*RMSRF, tfsol, eqcv float64, Rmname string, fsolm *float64) {
+func Radshfc(FArea, Aroom float64, Sd0 []*RMSRF, tfsol, eqcv float64, Rmname string, fsolm *float64, ferr msgOut) {
 	N := len(Sd0)
 	var Sumsrg2, dblTemp, Srgchk float64
 	Room := Sd0[0].room
@@ -371,11 +371,11 @@ func Radshfc(FArea, Aroom float64, Sd0 []*RMSRF, tfsol, eqcv float64, Rmname str
 	}
 
 	if mathAbs(Srgchk-1.0) > 1.0e-3 {
-		fmt.Printf("xxxxx (%s)  室内部位への日射吸収比率の合計が不適 %.3f (本来、1となるべき)\n", Rmname, Srgchk)
+		fmt.Fprintf(ferr.stdout(), "xxxxx (%s)  室内部位への日射吸収比率の合計が不適 %.3f (本来、1となるべき)\n", Rmname, Srgchk)
 	}
 
 	if tfsol > 1.0 {
-		fmt.Printf("xxxxx (%s)  室内部位への日射吸収比率を指定したものだけで合計が不適 %.3f (本来、1未満となるべき)\n", Rmname, tfsol)
+		fmt.Fprintf(ferr.stdout(), "xxxxx (%s)  室内部位への日射吸収比率を指定したものだけで合計が不適 %.3f (本来、1未満となるべき)\n", Rmname, tfsol)
 	}
 
 	// 最終日射吸収比率の計算（Sumsrg2で基準化）

@@ -121,7 +121,7 @@ func TestPanelce(t *testing.T) {
 		rdpnl := createTestRDPNL()
 		rdpnl.Wp = 0.0
 
-		result := Panelce(rdpnl)
+		result := Panelce(rdpnl, msgOut{})
 
 		// Wp=0の場合、戻り値は0.0になるはず
 		if result != 0.0 {
@@ -134,7 +134,7 @@ func TestPanelce(t *testing.T) {
 		rdpnl.Wp = 0.5
 		rdpnl.sd[0].mw.wall.WallType = WallType_P
 
-		result := Panelce(rdpnl)
+		result := Panelce(rdpnl, msgOut{})
 
 		// Wp>0かつWallType_Pの場合、正の値が返されるはず
 		if result <= 0.0 {
@@ -152,7 +152,7 @@ func TestPanelce(t *testing.T) {
 		rdpnl.Wp = 0.5
 		rdpnl.sd[0].mw.wall.WallType = WallType_C // 屋根一体型空気集熱器
 
-		result := Panelce(rdpnl)
+		result := Panelce(rdpnl, msgOut{})
 
 		// WallType_Cの場合も正の値が返されるはず
 		if result <= 0.0 {
@@ -173,7 +173,7 @@ func TestPanelce(t *testing.T) {
 		rdpnl.sd[0].kd = 0.6                 // 表面固有の値
 		rdpnl.sd[0].ku = 0.4
 
-		result := Panelce(rdpnl)
+		result := Panelce(rdpnl, msgOut{})
 
 		// chrRinputがtrueの場合、sd.kd, sd.kuが使用される
 		if math.IsNaN(result) || math.IsInf(result, 0) {
@@ -187,7 +187,7 @@ func TestPanelce(t *testing.T) {
 		rdpnl.Wp = 0.5
 		rdpnl.sd[0].mw.wall.WallType = WallType_P
 
-		result := Panelce(rdpnl)
+		result := Panelce(rdpnl, msgOut{})
 
 		// MC=1の場合、FOp[m] * Sd.Teが加算される
 		if result <= 0.0 {
@@ -202,7 +202,7 @@ func TestPanelce(t *testing.T) {
 		rdpnl.sd[0].mw.wall.WallType = WallType_C
 		rdpnl.sd[0].Tcoleu = 35.0 // 建材一体型空気集熱器の相当外気温度
 
-		result := Panelce(rdpnl)
+		result := Panelce(rdpnl, msgOut{})
 
 		// WallType_CでMC=1の場合、(ku + kd*FOp[m]) * Sd.Tcoleが加算される
 		if result <= 0.0 {
@@ -275,7 +275,7 @@ func TestPanelce(t *testing.T) {
 
 		rdpnl.Wp = 0.5
 
-		result := Panelce(rdpnl)
+		result := Panelce(rdpnl, msgOut{})
 
 		// 共用壁の場合、両側の計算が行われる
 		if result <= 0.0 {
@@ -292,7 +292,7 @@ func TestPanelce(t *testing.T) {
 			rdpnl.sd[0].mw.Told[i] = 30.0 + float64(i)*5.0 // より高い温度
 		}
 
-		result := Panelce(rdpnl)
+		result := Panelce(rdpnl, msgOut{})
 
 		// 温度が高い場合、より大きな値が返されるはず
 		if result <= 0.0 {
@@ -305,7 +305,7 @@ func TestPanelce(t *testing.T) {
 		rdpnl.Wp = 0.5
 		rdpnl.sd[0].RS = 200.0 // より大きなRS値
 
-		result := Panelce(rdpnl)
+		result := Panelce(rdpnl, msgOut{})
 
 		// RSが大きい場合、より大きな値が返されるはず
 		if result <= 0.0 {
@@ -322,7 +322,7 @@ func TestPanelce(t *testing.T) {
 			rdpnl.rm[0].rsrf[i].WSC = 100.0 + float64(i)*20.0
 		}
 
-		result := Panelce(rdpnl)
+		result := Panelce(rdpnl, msgOut{})
 
 		// WSCが大きい場合、より大きな値が返されるはず
 		if result <= 0.0 {
@@ -336,7 +336,7 @@ func TestPanelce(t *testing.T) {
 		rdpnl.cG = 1e-6  // 非常に小さい値
 		rdpnl.Ec = 1e-8  // 非常に小さい値
 
-		result := Panelce(rdpnl)
+		result := Panelce(rdpnl, msgOut{})
 
 		// 極端な値でも計算が正常に完了することを確認
 		if math.IsNaN(result) || math.IsInf(result, 0) {
@@ -354,8 +354,8 @@ func TestPanelce(t *testing.T) {
 		rdpnl.Wp = 0.5
 
 		// 同じ条件で2回計算
-		result1 := Panelce(rdpnl)
-		result2 := Panelce(rdpnl)
+		result1 := Panelce(rdpnl, msgOut{})
+		result2 := Panelce(rdpnl, msgOut{})
 
 		// 同じ条件なら同じ結果になるはず
 		if math.Abs(result1-result2) > 1e-10 {
@@ -368,11 +368,11 @@ func TestPanelce(t *testing.T) {
 		rdpnl.Wp = 0.5
 
 		// ベースライン結果（WallType_P）
-		baseResult := Panelce(rdpnl)
+		baseResult := Panelce(rdpnl, msgOut{})
 
 		// Wpを変更（WallType_Pの場合）
 		rdpnl.Wp = 1.0
-		wpResult := Panelce(rdpnl)
+		wpResult := Panelce(rdpnl, msgOut{})
 
 		// Wpが大きくなると結果も大きくなるはず
 		if wpResult <= baseResult {
@@ -383,11 +383,11 @@ func TestPanelce(t *testing.T) {
 		rdpnl.Wp = 0.5
 		rdpnl.sd[0].mw.wall.WallType = WallType_C
 		rdpnl.cG = 200.0 // 元の値
-		baseResultC := Panelce(rdpnl)
+		baseResultC := Panelce(rdpnl, msgOut{})
 
 		// cGを変更
 		rdpnl.cG = 400.0
-		cgResult := Panelce(rdpnl)
+		cgResult := Panelce(rdpnl, msgOut{})
 
 		// cGが大きくなると結果も大きくなるはず（WallType_Cの場合）
 		if cgResult <= baseResultC {
@@ -406,7 +406,7 @@ func TestPanelce(t *testing.T) {
 		rdpnl.sd[0].Te = -5.0
 		rdpnl.sd[0].Tcoleu = -3.0
 
-		result := Panelce(rdpnl)
+		result := Panelce(rdpnl, msgOut{})
 
 		// 負の温度でも計算が正常に完了することを確認
 		if math.IsNaN(result) || math.IsInf(result, 0) {
@@ -420,7 +420,7 @@ func TestPanelce(t *testing.T) {
 		rdpnl.cG = 0.0
 		rdpnl.Ec = 0.0
 
-		result := Panelce(rdpnl)
+		result := Panelce(rdpnl, msgOut{})
 
 		// パラメータが0でも計算が正常に完了することを確認
 		if math.IsNaN(result) || math.IsInf(result, 0) {

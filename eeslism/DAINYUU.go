@@ -154,7 +154,7 @@ DAINYUU_GP (Assignment for Geometric Point)
 日射熱取得の抑制、冷房負荷の軽減、
 昼光利用の最適化、および日影計算を行うための重要な幾何学的計算機能を提供します。
 */
-func DAINYUU_GP(p *XYZ, O XYZ, E XYZ, ls float64, ms float64, ns float64) {
+func DAINYUU_GP(p *XYZ, O XYZ, E XYZ, ls float64, ms float64, ns float64, ferr msgOut) {
 	var t, u float64
 
 	// u : 法線ベクトルと光線ベクトルの内積
@@ -166,8 +166,8 @@ func DAINYUU_GP(p *XYZ, O XYZ, E XYZ, ls float64, ms float64, ns float64) {
 		p.Y = ms * t
 		p.Z = ns * t
 	} else {
-		fmt.Println("error DAINYUU.c GP")
-		Preexit()
+		fmt.Fprintln(ferr.stdout(), "error DAINYUU.c GP")
+		Preexit(ferr.stdout())
 		eeslismExit(1)
 	}
 }

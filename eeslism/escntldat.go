@@ -20,7 +20,6 @@ package eeslism
 import (
 	"errors"
 	"fmt"
-	"os"
 	"strings"
 )
 
@@ -72,7 +71,7 @@ func Contrldata(fi *EeTokens, Ct *[]*CONTL, Ci *[]*CTLIF,
 	Cs *[]*CTLST,
 	Simc *SIMCONTL, Compnt []*COMPNT,
 	Mpath []*MPATH, Wd *WDAT, Exsf *EXSFS, Schdl *SCHDL) {
-	buildContl(parseContl(fi, Simc.Ferr), Ct, Ci, Cs, Simc, Compnt, Mpath, Wd, Exsf, Schdl)
+	buildContl(parseContl(fi, Simc.msg()), Ct, Ci, Cs, Simc, Compnt, Mpath, Wd, Exsf, Schdl)
 }
 
 // parseContl は CONTL セクションのトークン列を解釈して DTO を返す。
@@ -83,7 +82,7 @@ func Contrldata(fi *EeTokens, Ct *[]*CONTL, Ci *[]*CTLIF,
 // `LOAD` と `-e` は「次の設定式(`=`)をどう解釈するか」を決める字句状態なので
 // parse の責務とし、設定式ごとに `ContlSet.Load` / `.LoadComp` として貼り付ける
 // (doc/library_api_design.md の carry-open 3分類のうち「カーソル」に相当)。
-func parseContl(fi *EeTokens, ferr *os.File) *ContlInput {
+func parseContl(fi *EeTokens, ferr msgOut) *ContlInput {
 	in := new(ContlInput)
 
 	for fi.IsEnd() == false {
@@ -236,11 +235,11 @@ func buildContl(in *ContlInput, Ct *[]*CONTL, Ci *[]*CTLIF,
 			// 書かれていなければ通常のシステム変数への代入。
 			var load *ControlSWType
 			if set.Load != nil {
-				load = resolveContlLoad(set.Load, Schdl, &HCload, Simc.Ferr)
+				load = resolveContlLoad(set.Load, Schdl, &HCload, Simc.msg())
 			}
 
 			if load != nil {
-				vptr, err = loadptr(contlLoadComp(set.LoadComp, Compnt), load, set.Lft, Compnt, Simc.Ferr)
+				vptr, err = loadptr(contlLoadComp(set.LoadComp, Compnt), load, set.Lft, Compnt, Simc.msg())
 			} else {
 				vptr, vpath, err = ctlvptr(set.Lft, Simc, Compnt, Mpath, Wd, Exsf, Schdl)
 			}
@@ -257,7 +256,7 @@ func buildContl(in *ContlInput, Ct *[]*CONTL, Ci *[]*CTLIF,
 			// 扱いは名前が解決できないときと同じ(`<Contrldata>` を出して
 			// Contl.Cst=nil、計算は続行)。条件式・右辺(読む側)は従来どおり何でも可。
 			if err == nil && !vptr.Assignable {
-				Eprint(Simc.Ferr, "<Contrldata>", fmt.Sprintf(" %s は制御で代入できない変数です"+
+				Eprint(Simc.msg(), "<Contrldata>", fmt.Sprintf(" %s は制御で代入できない変数です"+
 					"(代入できるのは 経路の切替 <経路名>[_control]、機器の運転切替 <機器名>[_control]、"+
 					"冷暖切替 <機器名>_chmode、弁開度 <弁名>[_value]、"+
 					"LOAD 指定時の負荷計算設定値 <機器名>_Tout 等 だけ)", set.Lft))
@@ -280,7 +279,7 @@ func buildContl(in *ContlInput, Ct *[]*CONTL, Ci *[]*CTLIF,
 			if err != nil {
 				// C版 escntldat.c: `sprintf(Er, " %s = %s", s, st)` と
 				// **先頭に空白**が入る(実測: `xxx <Contrldata> xxx  Foo = 5`)。
-				Eprint(Simc.Ferr, "<Contrldata>", fmt.Sprintf(" %s = %s", set.Lft, set.Rgt))
+				Eprint(Simc.msg(), "<Contrldata>", fmt.Sprintf(" %s = %s", set.Lft, set.Rgt))
 				// エラーがあった場合、Cstをnilにする
 				// これにより、Contlschdlrでif Contl.Cst != nilチェックを通過しない
 				Contl.Cst = nil
@@ -299,7 +298,7 @@ func buildContl(in *ContlInput, Ct *[]*CONTL, Ci *[]*CTLIF,
 // resolveContlLoad は `LOAD` 系トークンの DTO から負荷モードのポインタを作る。
 // 名前解決に失敗したときは C版と同じく入力エラーを出して nil を返す
 // (その設定式は通常のシステム変数への代入として扱われる)。
-func resolveContlLoad(ld *ContlLoad, Schdl *SCHDL, hcload *ControlSWType, ferr *os.File) *ControlSWType {
+func resolveContlLoad(ld *ContlLoad, Schdl *SCHDL, hcload *ControlSWType, ferr msgOut) *ControlSWType {
 	if ld.Switch == nil {
 		// `LOAD` 単独 → 冷暖房負荷
 		return hcload
@@ -477,7 +476,7 @@ func buildContlCond(c *ContlCond, ctlif *CTLIF, Simc *SIMCONTL, Compnt []*COMPNT
 			if len(name) > 0 {
 				name = name[1:]
 			}
-			Eprint(Simc.Ferr, "<ctifdecode>", name)
+			Eprint(Simc.msg(), "<ctifdecode>", name)
 		}
 	}
 
@@ -500,7 +499,7 @@ func buildContlCond(c *ContlCond, ctlif *CTLIF, Simc *SIMCONTL, Compnt []*COMPNT
 		err = 1
 	}
 
-	Errprint(Simc.Ferr, err, "<ctifdecode>", contlCondString(c))
+	Errprint(Simc.msg(), err, "<ctifdecode>", contlCondString(c))
 
 	ctlrgtptr(c.Rgt, &ctlif.Rgt, Simc, Compnt, Mpath, Wd, Exsf, Schdl, ctlif.Type)
 }
@@ -566,7 +565,7 @@ func ctlrgtptr(s string, rgt *CTLTYP, Simc *SIMCONTL, Compnt []*COMPNT, Mpath []
 	// C版 escntllb_s.c の末尾は `Errprint(err, "<ctlrgtptr>", s)`。
 	// ctlvptr と同じく移植時にコメントアウトされていたので C版に合わせる。
 	if err != nil {
-		Errprint(Simc.Ferr, 1, "<ctlrgtptr>", s)
+		Errprint(Simc.msg(), 1, "<ctlrgtptr>", s)
 	}
 
 	return err

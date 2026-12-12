@@ -15,7 +15,6 @@ package eeslism
 import (
 	"encoding/json"
 	"math"
-	"os"
 	"strings"
 	"testing"
 
@@ -71,7 +70,7 @@ func exsrfSampleInput() *ExsrfInput {
 // --------------------------------------------------------------------
 
 func TestParseExsrf(t *testing.T) {
-	got := parseExsrf(exsrfSection(t, exsrfSampleText), os.Stderr)
+	got := parseExsrf(exsrfSection(t, exsrfSampleText), stderrMsg())
 
 	if diff := cmp.Diff(exsrfSampleInput(), got); diff != "" {
 		t.Errorf("parseExsrf() の DTO が期待と異なる (-want +got):\n%s", diff)
@@ -91,7 +90,7 @@ func TestParseExsrf_AloDefault(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			in := parseExsrf(exsrfSection(t, "EXSRF\n\t"+c.head+"\n\tsouth a=0 ;\n*\n"), os.Stderr)
+			in := parseExsrf(exsrfSection(t, "EXSRF\n\t"+c.head+"\n\tsouth a=0 ;\n*\n"), stderrMsg())
 			if diff := cmp.Diff(c.want, in.AloDefault); diff != "" {
 				t.Errorf("AloDefault (-want +got):\n%s", diff)
 			}
@@ -116,7 +115,7 @@ func TestParseExsrf_Azimuth(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.token, func(t *testing.T) {
-			in := parseExsrf(exsrfSection(t, "EXSRF\n\tr=0 ;\n\tx "+c.token+" ;\n*\n"), os.Stderr)
+			in := parseExsrf(exsrfSection(t, "EXSRF\n\tr=0 ;\n\tx "+c.token+" ;\n*\n"), stderrMsg())
 			if diff := cmp.Diff(c.want, in.Surfaces[0].Azimuth); diff != "" {
 				t.Errorf("Azimuth (-want +got):\n%s", diff)
 			}
@@ -128,8 +127,8 @@ func TestParseExsrf_Azimuth(t *testing.T) {
 // C版と同様に警告を出して読み飛ばす。DTO には残らない。
 func TestParseExsrf_UnknownKeyIsSkipped(t *testing.T) {
 	var in *ExsrfInput
-	out := captureStdout(t, func() {
-		in = parseExsrf(exsrfSection(t, "EXSRF\n\tr=0.2 ;\n\tCollSurf a=0.0 w=30.0 ;\n*\n"), os.Stderr)
+	out := captureMsg(func(o msgOut) {
+		in = parseExsrf(exsrfSection(t, "EXSRF\n\tr=0.2 ;\n\tCollSurf a=0.0 w=30.0 ;\n*\n"), o)
 	})
 
 	if !strings.Contains(out, "<Exsfdata>") || !strings.Contains(out, "w=30.0") {
@@ -306,7 +305,7 @@ func TestExsrf_TextAndProgrammaticPathsAgree(t *testing.T) {
 
 // DTO は JSON にそのままシリアライズでき、往復しても構築結果が変わらない。
 func TestExsrfInput_JSONRoundTrip(t *testing.T) {
-	orig := parseExsrf(exsrfSection(t, exsrfSampleText), os.Stderr)
+	orig := parseExsrf(exsrfSection(t, exsrfSampleText), stderrMsg())
 
 	b, err := json.Marshal(orig)
 	if err != nil {

@@ -3,7 +3,6 @@ package eeslism
 import (
 	"errors"
 	"fmt"
-	"os"
 	"strings"
 )
 
@@ -12,7 +11,7 @@ import (
 /* ----------------------------------------------- */
 
 // システム要素出力端割当
-func pelmco(pflow FliudType, Pelm *PELM, errkey string, ferr *os.File) {
+func pelmco(pflow FliudType, Pelm *PELM, errkey string, ferr msgOut) {
 	var Nout int
 	err := 0
 	var cmp *COMPNT
@@ -118,7 +117,7 @@ func pelmco(pflow FliudType, Pelm *PELM, errkey string, ferr *os.File) {
 /* ----------------------------------------------- */
 
 // システム要素入力端割当
-func pelmci(pflow FliudType, Pelm *PELM, errkey string, ferr *os.File) {
+func pelmci(pflow FliudType, Pelm *PELM, errkey string, ferr msgOut) {
 	err := 0
 	cmp := Pelm.Cmp
 	Nin := cmp.Nin
@@ -420,7 +419,7 @@ func plistcpy(mpath_t *MPATH, _Pelm *[]*PELM, _Plist *[]*PLIST, Compnt []*COMPNT
 
 /* ----------------------------------------------- */
 
-func pflowstrct(_Mpath []*MPATH) {
+func pflowstrct(_Mpath []*MPATH, ferr msgOut) {
 	var j, n, M, MM, k int
 	var etype EqpType
 	var Elout *ELOUT
@@ -521,7 +520,7 @@ func pflowstrct(_Mpath []*MPATH) {
 
 		// 既知末端流量数のチェック
 		if n > 0 && (n-1 != Mpath.NGv) {
-			fmt.Printf("<%s> 末端流量の与えすぎ、もしくは少なすぎです n=%d NGv=%d\n", Mpath.Name, n, Mpath.NGv)
+			fmt.Fprintf(ferr.stdout(), "<%s> 末端流量の与えすぎ、もしくは少なすぎです n=%d NGv=%d\n", Mpath.Name, n, Mpath.NGv)
 		}
 	}
 }

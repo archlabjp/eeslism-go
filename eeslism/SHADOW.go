@@ -59,7 +59,7 @@ func SHADOW(
 	LP []*P_MENN,
 	wap *float64,
 	wip []float64,
-	nday int,
+	nday int, ferr msgOut,
 ) {
 	opn, lpn := len(OP), len(LP)
 	var Am, Bm, Amx, Amy, Amz, Bmx, Bmy, Bmz, A, B float64
@@ -138,7 +138,7 @@ func SHADOW(
 				rp2 = len(op.P) - 2
 
 				for j = 0; j < rp2; j++ {
-					INOROUT(Qx, Qy, Qz, op.P[0], op.P[j+1], op.P[j+2], &S, &T)
+					INOROUT(Qx, Qy, Qz, op.P[0], op.P[j+1], op.P[j+2], &S, &T, ferr)
 
 					if (S >= 0.0 && T >= 0.0) && ((S + T) <= 1.0) {
 						(*wap) = (*wap) + 1.0
@@ -147,7 +147,7 @@ func SHADOW(
 						/*---Qが窓面にあるか----*/
 						for k = 0; k < op.wd; k++ {
 							for h = 0; h < 2; h++ {
-								INOROUT(Qx, Qy, Qz, op.opw[k].P[0], op.opw[k].P[h+1], op.opw[k].P[h+2], &S, &T)
+								INOROUT(Qx, Qy, Qz, op.opw[k].P[0], op.opw[k].P[h+1], op.opw[k].P[h+2], &S, &T, ferr)
 								if (S >= 0.0 && T >= 0.0) && (S+T) <= 1.0 {
 									wip[k] = wip[k] + 1.0
 									naibuw = k
@@ -180,7 +180,7 @@ func SHADOW(
 						rp2 = len(OP[j].P) - 2
 						for k = 0; k < rp2; k++ { /*--多角形ループ---*/
 
-							INOROUT(Px, Py, Pz, OP[j].P[0], OP[j].P[k+1], OP[j].P[k+2], &S, &T)
+							INOROUT(Px, Py, Pz, OP[j].P[0], OP[j].P[k+1], OP[j].P[k+2], &S, &T, ferr)
 							if ((S > 0.0 && T > 0.0) && ((S + T) < 1.0)) && (SHITA > 0) {
 
 								if naibu == 1 {
@@ -214,7 +214,7 @@ func SHADOW(
 						rp2 = len(LP[h].P) - 2
 						for k = 0; k < rp2; k++ {
 
-							INOROUT(Px, Py, Pz, LP[h].P[0], LP[h].P[k+1], LP[h].P[k+2], &S, &T)
+							INOROUT(Px, Py, Pz, LP[h].P[0], LP[h].P[k+1], LP[h].P[k+2], &S, &T, ferr)
 							if ((S > 0.0 && T > 0.0) && ((S + T) < 1.0)) && (SHITA > 0) {
 
 								if flg == 0 {
@@ -305,7 +305,7 @@ func SHADOWlp(
 	t *bekt,
 	lp *P_MENN,
 	LP []*P_MENN,
-	MP []*P_MENN,
+	MP []*P_MENN, ferr msgOut,
 ) {
 	lpn, mpn := len(LP), len(MP)
 	var Am, Bm, Amx, Amy, Amz, Bmx, Bmy, Bmz, A, B, wap float64
@@ -405,7 +405,7 @@ func SHADOWlp(
 						YOGEN(Qx, Qy, Qz, Px, Py, Pz, &SHITA, lp.e)
 						rp2 = len(LP[j].P) - 2
 						for k = 0; k < rp2; k++ {
-							INOROUT(Px, Py, Pz, LP[j].P[0], LP[j].P[k+1], LP[j].P[k+2], &S, &T)
+							INOROUT(Px, Py, Pz, LP[j].P[0], LP[j].P[k+1], LP[j].P[k+2], &S, &T, ferr)
 							if ((S >= 0.0 && T >= 0.0) && ((S + T) <= 1.0)) && (SHITA > 0) {
 								lp.sum = lp.sum + 1.0
 								goto koko
@@ -428,7 +428,7 @@ func SHADOWlp(
 						YOGEN(Qx, Qy, Qz, Px, Py, Pz, &SHITA, lp.e)
 						rp2 = len(LP[h].P) - 2
 						for k = 0; k < rp2; k++ {
-							INOROUT(Px, Py, Pz, LP[h].P[0], LP[h].P[k+1], LP[h].P[k+2], &S, &T)
+							INOROUT(Px, Py, Pz, LP[h].P[0], LP[h].P[k+1], LP[h].P[k+2], &S, &T, ferr)
 							if ((S >= 0.0 && T >= 0.0) && ((S + T) <= 1.0)) && (SHITA > 0) {
 								lp.sum = lp.sum + 1.0
 								goto koko

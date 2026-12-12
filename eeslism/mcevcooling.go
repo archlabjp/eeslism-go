@@ -22,7 +22,6 @@ package eeslism
 /*  仕様入力  */
 
 import (
-	"os"
 	"fmt"
 	"io"
 	"strconv"
@@ -128,7 +127,7 @@ func buildEvacCat(d *EvacCatDef) *EVACCA {
 
 /* ------------------------------------------------------ */
 // 初期設定（入力漏れのチェック、変数用メモリの確保）
-func Evacint(Evac []*EVAC, ferr *os.File) {
+func Evacint(Evac []*EVAC, ferr msgOut) {
 	for _, evac := range Evac {
 		cat := evac.Cat
 
@@ -311,7 +310,7 @@ func EvacNu(AR, Re float64) float64 {
 }
 
 // 要素方程式の係数計算
-func Evaccfv(Evac []*EVAC, ferr *os.File) {
+func Evaccfv(Evac []*EVAC, ferr msgOut) {
 	for _, evac := range Evac {
 		EvpFlg := make([]float64, evac.Cat.N)
 		if evac.Cmp.Control != OFF_SW {

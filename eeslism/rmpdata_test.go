@@ -11,7 +11,7 @@ func TestRmpdata_FullParams(t *testing.T) {
 			"WD win1 -xyr 1.0 1.1 -WH 1.5 1.2 -ref 0.05 -grpx 1.5 -rgb 0.1 0.2 0.3 ;\n" +
 			";\n")
 
-	d := rmpdata(fi)
+	d := rmpdata(fi, msgOut{})
 	rp := buildRmp(d)
 
 	if rp.rmpname != "rmp1" {
@@ -68,7 +68,7 @@ func TestRmpdata_MultipleWindows(t *testing.T) {
 			"WD w2 -xyr 2.0 0.5 -WH 1.2 1.1 ;\n" +
 			";\n")
 
-	rp := buildRmp(rmpdata(fi))
+	rp := buildRmp(rmpdata(fi, msgOut{}))
 
 	if len(rp.WD) != 2 {
 		t.Fatalf("len(WD): want 2, got %d", len(rp.WD))
@@ -101,7 +101,7 @@ func TestRmpdata_TerminatedByRMP(t *testing.T) {
 		"rmp3 wallC -WH 2.0 2.0 ;\n" +
 			"RMP rmp4 wallD -WH 1.0 1.0 ;\n")
 
-	d := rmpdata(fi)
+	d := rmpdata(fi, msgOut{})
 	rp := buildRmp(d)
 
 	if rp.rmpname != "rmp3" || d.WallName != "wallC" {
@@ -122,7 +122,7 @@ func TestRmpdata_MinimalDefaults(t *testing.T) {
 		"rmp5 wallE ;\n" +
 			";\n")
 
-	d := rmpdata(fi)
+	d := rmpdata(fi, msgOut{})
 	rp := buildRmp(d)
 
 	if rp.rmpname != "rmp5" || d.WallName != "wallE" {

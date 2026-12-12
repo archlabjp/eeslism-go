@@ -3,7 +3,6 @@ package eeslism
 import (
 	"bytes"
 	"math"
-	"os"
 	"strings"
 	"testing"
 )
@@ -208,7 +207,7 @@ func TestCollcfv(t *testing.T) {
 		origD1 := coll.D1
 		origEc := coll.ec
 
-		Collcfv(colls, os.Stderr)
+		Collcfv(colls, stderrMsg())
 
 		// Check that coefficients were calculated
 		if coll.Do == origDo && coll.D1 == origD1 && coll.ec == origEc {

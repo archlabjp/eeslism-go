@@ -29,7 +29,6 @@ package eeslism
 
 import (
 	"encoding/json"
-	"os"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -185,7 +184,7 @@ func buildContlFrom(in *ContlInput, f *contlFixture) ([]*CONTL, []*CTLIF, []*CTL
 // --------------------------------------------------------------------
 
 func TestParseContl(t *testing.T) {
-	got := parseContl(contlSection(t, contlSampleText), os.Stderr)
+	got := parseContl(contlSection(t, contlSampleText), stderrMsg())
 
 	if diff := cmp.Diff(contlSampleInput(), got); diff != "" {
 		t.Errorf("parseContl の結果が期待と異なる (-want +got):\n%s", diff)
@@ -202,7 +201,7 @@ func TestParseContl_LoadForms(t *testing.T) {
 	LOAD:C d=1 ;
 	LOAD:MySched e=1 ;
 *
-`), os.Stderr)
+`), stderrMsg())
 
 	want := []*string{nil, strptr(""), strptr("H"), strptr("C"), strptr("MySched")}
 	if len(in.Controls) != len(want) {
@@ -221,7 +220,7 @@ func TestParseContl_LoadForms(t *testing.T) {
 
 // `LOAD` は設定式1つで消費される(C版が `load = NULL` するのと同じ)。
 func TestParseContl_LoadIsConsumedByFirstSet(t *testing.T) {
-	in := parseContl(contlSection(t, "CONTL\n\tLOAD -e Boiler a=1 b=2 ;\n*\n"), os.Stderr)
+	in := parseContl(contlSection(t, "CONTL\n\tLOAD -e Boiler a=1 b=2 ;\n*\n"), stderrMsg())
 
 	sets := in.Controls[0].Sets
 	if len(sets) != 2 {
@@ -238,7 +237,7 @@ func TestParseContl_LoadIsConsumedByFirstSet(t *testing.T) {
 // `LOAD` は `-e` を解除する(C版 `loadcmp = NULL`)。
 // したがって `-e` を `LOAD` より前に書いても効かない。
 func TestParseContl_LoadResetsLoadComp(t *testing.T) {
-	in := parseContl(contlSection(t, "CONTL\n\t-e Boiler LOAD a=1 ;\n*\n"), os.Stderr)
+	in := parseContl(contlSection(t, "CONTL\n\t-e Boiler LOAD a=1 ;\n*\n"), stderrMsg())
 
 	if got := in.Controls[0].Sets[0].LoadComp; got != "" {
 		t.Errorf("LOAD より前の -e が残っている: %q", got)
@@ -248,7 +247,7 @@ func TestParseContl_LoadResetsLoadComp(t *testing.T) {
 // 3つ目以降の AND も DTO には並ぶ(内部モデルでは AndAndCif が上書きされる)。
 func TestParseContl_MultipleAnd(t *testing.T) {
 	in := parseContl(contlSection(t,
-		"CONTL\n\tif (Ta > 1) AND (Ta > 2) AND (Ta > 3) a=1 ;\n*\n"), os.Stderr)
+		"CONTL\n\tif (Ta > 1) AND (Ta > 2) AND (Ta > 3) a=1 ;\n*\n"), stderrMsg())
 
 	if got := len(in.Controls[0].And); got != 2 {
 		t.Fatalf("AND の数 = %d, want 2", got)
@@ -264,7 +263,7 @@ func TestParseContl_Tvalv(t *testing.T) {
 	TVALV HotValv -init 0.5 -Tout Tdhw ;
 	Path=ON ;
 *
-`), os.Stderr)
+`), stderrMsg())
 
 	if len(in.Controls) != 2 {
 		t.Fatalf("エントリ数 = %d, want 2 (TVALV が `;` を食い過ぎている可能性)", len(in.Controls))
@@ -361,7 +360,7 @@ func TestParseContl_SpacesInsideParenthesesAreIgnored(t *testing.T) {
 	if (Ta > 10 ) HeatPath=OFF ;
 	if ( Ta > 10) HeatPath=OFF ;
 *
-`), os.Stderr)
+`), stderrMsg())
 
 	if len(in.Controls) != 5 {
 		t.Fatalf("エントリ数 = %d, want 5", len(in.Controls))
@@ -382,7 +381,7 @@ func TestParseContl_SpacesInsideParentheses_AndOrTwoVariable(t *testing.T) {
 	in := parseContl(contlSection(t, `CONTL
 	if ( Coil_Taout-Ta > 5 ) AND ( xa < 0.02 ) OR ( Ta >= 30 ) HeatPath=OFF ;
 *
-`), os.Stderr)
+`), stderrMsg())
 
 	d := in.Controls[0]
 	if diff := cmp.Diff(&ContlCond{Lft1: "Coil_Taout", Lft2: strptr("Ta"), Op: ">", Rgt: "5"}, d.If); diff != "" {
@@ -793,7 +792,7 @@ func TestContl_TextAndProgrammaticPathsAgree(t *testing.T) {
 
 // DTO は JSON にそのままシリアライズでき、往復しても構築結果が変わらない。
 func TestContlInput_JSONRoundTrip(t *testing.T) {
-	orig := parseContl(contlSection(t, contlSampleText), os.Stderr)
+	orig := parseContl(contlSection(t, contlSampleText), stderrMsg())
 
 	b, err := json.Marshal(orig)
 	if err != nil {

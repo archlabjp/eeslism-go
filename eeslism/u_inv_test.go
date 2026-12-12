@@ -3,7 +3,9 @@ package eeslism
 import (
 	"bytes"
 	"errors"
+	"io"
 	"math"
+	"strings"
 	"testing"
 )
 
@@ -326,24 +328,24 @@ func TestMatfiprint(t *testing.T) {
 func TestMatprint(t *testing.T) {
 	// stdoutへの出力のみのため、パニックしないことを確認する
 	t.Run("2x2 matrix", func(t *testing.T) {
-		Matprint("%.2g  ", 2, []float64{1, 2, 3, 4})
+		Matprint(io.Discard, "%.2g  ", 2, []float64{1, 2, 3, 4})
 	})
 	t.Run("3x3 matrix", func(t *testing.T) {
-		Matprint("%g ", 3, []float64{1, 2, 3, 4, 5, 6, 7, 8, 9})
+		Matprint(io.Discard, "%g ", 3, []float64{1, 2, 3, 4, 5, 6, 7, 8, 9})
 	})
 }
 
 func TestMatfprint(t *testing.T) {
 	// stdoutへの出力のみのため、パニックしないことを確認する
 	t.Run("2x2 matrix", func(t *testing.T) {
-		Matfprint("%g ", 2, []float64{1, 2, 3, 4})
+		Matfprint(io.Discard, "%g ", 2, []float64{1, 2, 3, 4})
 	})
 }
 
 func TestSeqprint(t *testing.T) {
 	// stdoutへの出力のみのため、パニックしないことを確認する
 	t.Run("2x2 system", func(t *testing.T) {
-		Seqprint("%g ", 2, []float64{2, 1, 1, 3}, "%g", []float64{5, 10})
+		Seqprint(io.Discard, "%g ", 2, []float64{2, 1, 1, 3}, "%g", []float64{5, 10})
 	})
 }
 
@@ -396,16 +398,21 @@ func TestMatinv_SingularMessage(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			// Matinv 自身は何も出力せず、C版が標準出力に出していた行列表示を
+			// EprintError.Pre に入れて返す(EprintErr が Eprint の直前に出す)。
 			var err error
 			out := captureStdout(t, func() {
 				err = Matinv(tt.a, tt.n, tt.m, tt.s)
 			})
-			if out != tt.wantOut {
-				t.Errorf("Matinv() stdout = %q, want %q", out, tt.wantOut)
+			if out != "" {
+				t.Errorf("Matinv() stdout = %q, want empty", out)
 			}
 			var e *EprintError
 			if !errors.As(err, &e) {
 				t.Fatalf("Matinv() error = %v, want *EprintError", err)
+			}
+			if e.Pre != tt.wantOut {
+				t.Errorf("Matinv() Pre = %q, want %q", e.Pre, tt.wantOut)
 			}
 			if e.Key != "<matinv>" {
 				t.Errorf("Key = %q, want %q", e.Key, "<matinv>")
@@ -423,12 +430,12 @@ func TestMatinv_SingularMessage(t *testing.T) {
 // なったのでプロセス内で検証できる。
 func TestMatinvExit_ExitCode(t *testing.T) {
 	var ee *ExitError
-	out := captureStdout(t, func() {
-		ee = catchExitError(t, func() {
-			err := Matinv([]float64{1, 2, 0, 3, 4, 0, 5, 6, 0}, 3, 3, "<Syseqv>")
-			matinvExit(nil, err)
-		})
+	var stdout strings.Builder
+	ee = catchExitError(t, func() {
+		err := Matinv([]float64{1, 2, 0, 3, 4, 0, 5, 6, 0}, 3, 3, "<Syseqv>")
+		matinvExit(msgOut{Stdout: &stdout}, err)
 	})
+	out := stdout.String()
 	if ee == nil {
 		t.Fatal("matinvExit did not stop with *ExitError")
 	}

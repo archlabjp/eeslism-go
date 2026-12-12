@@ -266,7 +266,7 @@ func shdschtbSampleInput() *ShdschtbInput {
 // ---------------------------------------------------------------------------
 
 func TestParseDivid_AllKeys(t *testing.T) {
-	in := parseDivid(newShadowSection("DE 120 MONT 500 ;\n*\n"))
+	in := parseDivid(newShadowSection("DE 120 MONT 500 ;\n*\n"), msgOut{})
 
 	want := &DividInput{WallDivision: Float64Ptr(120), MonteCarloRays: IntPtr(500)}
 	if diff := cmp.Diff(want, in); diff != "" {
@@ -276,7 +276,7 @@ func TestParseDivid_AllKeys(t *testing.T) {
 
 // キーを書かなければ nil のまま = Entry() の初期値を触らない。
 func TestParseDivid_OmittedKeysAreNil(t *testing.T) {
-	in := parseDivid(newShadowSection("MONT 0 ;\n*\n"))
+	in := parseDivid(newShadowSection("MONT 0 ;\n*\n"), msgOut{})
 
 	if in.WallDivision != nil {
 		t.Errorf("WallDivision: want nil, got %v", *in.WallDivision)
@@ -308,7 +308,7 @@ func TestBuildDivid_KeepsCallerDefaults(t *testing.T) {
 }
 
 func TestDivid_TextAndHandBuiltAgree(t *testing.T) {
-	fromText := parseDivid(newShadowSection("DE 120 MONT 500 ;\n*\n"))
+	fromText := parseDivid(newShadowSection("DE 120 MONT 500 ;\n*\n"), msgOut{})
 	byHand := &DividInput{WallDivision: Float64Ptr(120), MonteCarloRays: IntPtr(500)}
 
 	if diff := cmp.Diff(byHand, fromText); diff != "" {
@@ -329,7 +329,7 @@ func TestDivid_TextAndHandBuiltAgree(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestParseCoordnt_AllKeys(t *testing.T) {
-	in := parseCoordnt(newShadowSection(coordntSampleText))
+	in := parseCoordnt(newShadowSection(coordntSampleText), msgOut{})
 
 	if diff := cmp.Diff(coordntSampleInput(), in); diff != "" {
 		t.Errorf("parseCoordnt mismatch (-want +got):\n%s", diff)
@@ -347,10 +347,10 @@ func TestBuildCoordnt_TextAndHandBuiltAgree(t *testing.T) {
 	Exsf := &EXSFS{}
 
 	var fromText []*BBDP
-	buildCoordnt(parseCoordnt(newShadowSection(coordntSampleText)), &fromText, Exsf)
+	buildCoordnt(parseCoordnt(newShadowSection(coordntSampleText), msgOut{}), &fromText, Exsf, msgOut{})
 
 	var byHand []*BBDP
-	buildCoordnt(coordntSampleInput(), &byHand, Exsf)
+	buildCoordnt(coordntSampleInput(), &byHand, Exsf, msgOut{})
 
 	if diff := cmp.Diff(byHand, fromText, bdpCmpOptions()); diff != "" {
 		t.Errorf("BBDP mismatch (-hand +text):\n%s", diff)
@@ -360,7 +360,7 @@ func TestBuildCoordnt_TextAndHandBuiltAgree(t *testing.T) {
 // 幾何データ(座標・寸法)が内部モデルに正しく入ることの確認。
 func TestBuildCoordnt_Geometry(t *testing.T) {
 	var bp []*BBDP
-	buildCoordnt(coordntSampleInput(), &bp, &EXSFS{})
+	buildCoordnt(coordntSampleInput(), &bp, &EXSFS{}, msgOut{})
 
 	if len(bp) != 1 {
 		t.Fatalf("len(bp): want 1, got %d", len(bp))
@@ -444,7 +444,7 @@ func TestBuildCoordnt_Defaults(t *testing.T) {
 	}}}
 
 	var bp []*BBDP
-	buildCoordnt(in, &bp, &EXSFS{})
+	buildCoordnt(in, &bp, &EXSFS{}, msgOut{})
 	b := bp[0]
 
 	// BDP: すべて 0
@@ -485,7 +485,7 @@ func TestBuildCoordnt_ExsfNameResolution(t *testing.T) {
 		{Name: "Roof", Wa: 0.0, Wb: 30.0},
 	}}
 
-	in := parseCoordnt(newShadowSection("BDP b1 -xyz 0 0 0 -exs Roof ;\n*\n"))
+	in := parseCoordnt(newShadowSection("BDP b1 -xyz 0 0 0 -exs Roof ;\n*\n"), msgOut{})
 	if in.Bdps[0].ExsfName != "Roof" {
 		t.Fatalf("ExsfName: want Roof, got %q", in.Bdps[0].ExsfName)
 	}
@@ -494,7 +494,7 @@ func TestBuildCoordnt_ExsfNameResolution(t *testing.T) {
 	}
 
 	var bp []*BBDP
-	buildCoordnt(in, &bp, Exsf)
+	buildCoordnt(in, &bp, Exsf, msgOut{})
 	if bp[0].Wa != 0.0 || bp[0].Wb != 30.0 {
 		t.Errorf("resolved Wa,Wb: want 0,30 got %f,%f", bp[0].Wa, bp[0].Wb)
 	}
@@ -513,7 +513,7 @@ func TestBuildCoordnt_ExplicitAngleOverridesExsf(t *testing.T) {
 		Name:     "b1",
 		ExsfName: "Roof",
 		Azimuth:  Float64Ptr(45.0),
-	}}}, &bp, Exsf)
+	}}}, &bp, Exsf, msgOut{})
 
 	if bp[0].Wa != 45.0 {
 		t.Errorf("Wa: want 45 (explicit -WA wins), got %f", bp[0].Wa)
@@ -526,8 +526,8 @@ func TestBuildCoordnt_ExplicitAngleOverridesExsf(t *testing.T) {
 // buildCoordnt は *bp へ追記する(テキスト経路が BDP ブロック単位で呼ぶため)。
 func TestBuildCoordnt_AppendsToExistingSlice(t *testing.T) {
 	bp := []*BBDP{}
-	buildCoordnt(&CoordntInput{Bdps: []BdpDef{{Name: "a"}}}, &bp, &EXSFS{})
-	buildCoordnt(&CoordntInput{Bdps: []BdpDef{{Name: "b"}}}, &bp, &EXSFS{})
+	buildCoordnt(&CoordntInput{Bdps: []BdpDef{{Name: "a"}}}, &bp, &EXSFS{}, msgOut{})
+	buildCoordnt(&CoordntInput{Bdps: []BdpDef{{Name: "b"}}}, &bp, &EXSFS{}, msgOut{})
 
 	if len(bp) != 2 || bp[0].bdpname != "a" || bp[1].bdpname != "b" {
 		t.Errorf("append semantics broken: %d entries", len(bp))
@@ -537,11 +537,11 @@ func TestBuildCoordnt_AppendsToExistingSlice(t *testing.T) {
 // 次の RMP 行で終端した場合に読み込み位置が戻ることの確認(WD 無しの場合)。
 func TestParseCoordnt_MultipleRmpWithoutWindows(t *testing.T) {
 	in := parseCoordnt(newShadowSection(
-		"BDP b1 ;\n" +
-			"RMP r1 w1 -WH 1.0 1.0 ;\n" +
-			"RMP r2 w2 -WH 2.0 2.0 ;\n" +
-			"RMP r3 w3 -WH 3.0 3.0 ;\n" +
-			"*\n"))
+		"BDP b1 ;\n"+
+			"RMP r1 w1 -WH 1.0 1.0 ;\n"+
+			"RMP r2 w2 -WH 2.0 2.0 ;\n"+
+			"RMP r3 w3 -WH 3.0 3.0 ;\n"+
+			"*\n"), msgOut{})
 
 	rmps := in.Bdps[0].Rmps
 	if len(rmps) != 3 {
@@ -575,7 +575,7 @@ func TestCoordnt_JSONRoundTrip(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestParseObs_AllShapesAllKeys(t *testing.T) {
-	in := parseObs(newShadowSection(obsSampleText))
+	in := parseObs(newShadowSection(obsSampleText), msgOut{})
 
 	if diff := cmp.Diff(obsSampleInput(), in); diff != "" {
 		t.Errorf("parseObs mismatch (-want +got):\n%s", diff)
@@ -584,7 +584,7 @@ func TestParseObs_AllShapesAllKeys(t *testing.T) {
 
 func TestBuildObs_TextAndHandBuiltAgree(t *testing.T) {
 	var fromText []*OBS
-	buildObs(parseObs(newShadowSection(obsSampleText)), &fromText)
+	buildObs(parseObs(newShadowSection(obsSampleText), msgOut{}), &fromText)
 
 	var byHand []*OBS
 	buildObs(obsSampleInput(), &byHand)
@@ -676,7 +676,7 @@ func TestObs_JSONRoundTrip(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestParseTree_AllKeys(t *testing.T) {
-	in := parseTree(newShadowSection(treeSampleText))
+	in := parseTree(newShadowSection(treeSampleText), msgOut{})
 
 	if diff := cmp.Diff(treeSampleInput(), in); diff != "" {
 		t.Errorf("parseTree mismatch (-want +got):\n%s", diff)
@@ -685,7 +685,7 @@ func TestParseTree_AllKeys(t *testing.T) {
 
 func TestBuildTree_TextAndHandBuiltAgree(t *testing.T) {
 	var fromText []*TREE
-	buildTree(parseTree(newShadowSection(treeSampleText)), &fromText)
+	buildTree(parseTree(newShadowSection(treeSampleText), msgOut{}), &fromText)
 
 	var byHand []*TREE
 	buildTree(treeSampleInput(), &byHand)
@@ -753,7 +753,7 @@ func TestTree_JSONRoundTrip(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestParsePolygon_AllKeys(t *testing.T) {
-	in := parsePolygon(newShadowSection(polygonSampleText))
+	in := parsePolygon(newShadowSection(polygonSampleText), msgOut{})
 
 	if diff := cmp.Diff(polygonSampleInput(), in); diff != "" {
 		t.Errorf("parsePolygon mismatch (-want +got):\n%s", diff)
@@ -763,7 +763,7 @@ func TestParsePolygon_AllKeys(t *testing.T) {
 // `-xyz` を省いても、宣言した頂点数だけゼロ座標が並ぶ
 // (C版が polyd 個の領域を確保するのに対応)。
 func TestParsePolygon_VertexCountWithoutXyz(t *testing.T) {
-	in := parsePolygon(newShadowSection("OBS 5 p1 w1 -ref 0.2 ;\n*\n"))
+	in := parsePolygon(newShadowSection("OBS 5 p1 w1 -ref 0.2 ;\n*\n"), msgOut{})
 
 	if got := len(in.Polygons[0].Vertices); got != 5 {
 		t.Fatalf("len(Vertices): want 5, got %d", got)
@@ -783,7 +783,7 @@ func TestParsePolygon_VertexCountWithoutXyz(t *testing.T) {
 
 func TestBuildPolygon_TextAndHandBuiltAgree(t *testing.T) {
 	var fromText []*POLYGN
-	buildPolygon(parsePolygon(newShadowSection(polygonSampleText)), &fromText)
+	buildPolygon(parsePolygon(newShadowSection(polygonSampleText), msgOut{}), &fromText)
 
 	var byHand []*POLYGN
 	buildPolygon(polygonSampleInput(), &byHand)
@@ -984,7 +984,7 @@ func TestShadowGroup_ComparisonCaseShape(t *testing.T) {
 	buildCoordnt(parseCoordnt(newShadowSection(
 		"BDP SouthWall -xyz 0.0 10.0 0.0 -WA 180.0 -WB 90.0 -WH 4.0 3.0 ;\n"+
 			"RMP SouthWin1 TestRoom -xyb 0.2 0.6 -WH 3.0 1.8 -ref 0.3 ;\n"+
-			"*\n")), &bp, &EXSFS{})
+			"*\n"), msgOut{}), &bp, &EXSFS{}, msgOut{})
 	if len(bp) != 1 || len(bp[0].RMP) != 1 {
 		t.Fatalf("COORDNT: got %d BDP", len(bp))
 	}
@@ -992,7 +992,7 @@ func TestShadowGroup_ComparisonCaseShape(t *testing.T) {
 	// TREE
 	var tree []*TREE
 	buildTree(parseTree(newShadowSection(
-		"treeA  SouthTree  -xyz 2.0 15.0 0.0  -WH1 0.3 2.0  -WH2 3.0 1.5  -WH3 4.0 2.0  -W4 2.0 ;\n*\n")), &tree)
+		"treeA  SouthTree  -xyz 2.0 15.0 0.0  -WH1 0.3 2.0  -WH2 3.0 1.5  -WH3 4.0 2.0  -W4 2.0 ;\n*\n"), msgOut{}), &tree)
 	if len(tree) != 1 || tree[0].treename != "SouthTree" {
 		t.Fatalf("TREE: %d entries", len(tree))
 	}

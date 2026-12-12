@@ -15,8 +15,8 @@
 
 package eeslism
 
-func CalcControlStatus(Eqsys *EQSYS, Rmvls *RMVLS, Wd *WDAT, Exsfs *EXSFS) {
+func CalcControlStatus(Eqsys *EQSYS, Rmvls *RMVLS, Wd *WDAT, Exsfs *EXSFS, ferr msgOut) {
 	// 集熱器の相当外気温度を計算する
 	CalcCollTe(Eqsys.Coll)
-	CalcSolarWallTe(Rmvls, Wd, Exsfs)
+	CalcSolarWallTe(Rmvls, Wd, Exsfs, ferr)
 }

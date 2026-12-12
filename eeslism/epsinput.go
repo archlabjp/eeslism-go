@@ -2,7 +2,6 @@ package eeslism
 
 import (
 	"bufio"
-	"os"
 
 	"fmt"
 	"io"
@@ -42,7 +41,7 @@ esondat (Energy Simulation Output Data Input)
 省エネルギー設計、快適性評価、
 および運用改善のための意思決定を支援するための重要な役割を果たします。
 */
-func esondat(fi io.Reader, Estl *ESTL, ferr *os.File) {
+func esondat(fi io.Reader, Estl *ESTL, ferr msgOut) {
 	var i, j, Nparm, Ndat int
 	var catnm, C *CATNM
 
@@ -162,17 +161,17 @@ func esondat(fi io.Reader, Estl *ESTL, ferr *os.File) {
 	}
 
 	if Estl.Title != "" {
-		fmt.Printf("esondat  title=%s\n", Estl.Title)
+		fmt.Fprintf(ferr.stdout(), "esondat  title=%s\n", Estl.Title)
 	}
 
 	if Estl.Title != "" {
-		fmt.Printf("esondat  w=%s\n", Estl.Wdatfile)
+		fmt.Fprintf(ferr.stdout(), "esondat  w=%s\n", Estl.Wdatfile)
 	}
 
-	fmt.Printf("esondat  tid=%c\n", Estl.Tid)
-	fmt.Printf("esondat  Ntime=%d\n", Estl.Ntime)
-	fmt.Printf("esondat  tmdt=%s\n", Estl.Timeid)
-	fmt.Printf("esondat  flid=%s\n", Estl.Flid)
+	fmt.Fprintf(ferr.stdout(), "esondat  tid=%c\n", Estl.Tid)
+	fmt.Fprintf(ferr.stdout(), "esondat  Ntime=%d\n", Estl.Ntime)
+	fmt.Fprintf(ferr.stdout(), "esondat  tmdt=%s\n", Estl.Timeid)
+	fmt.Fprintf(ferr.stdout(), "esondat  flid=%s\n", Estl.Flid)
 }
 
 /* ----------------------------------------------------------- */
@@ -205,7 +204,7 @@ esoint (Energy Simulation Output Data Initialization)
 省エネルギー設計、快適性評価、
 および運用改善のための意思決定を支援するための重要な役割を果たします。
 */
-func esoint(fi io.Reader, err string, Ntime int, Estl *ESTL, _Tlist []TLIST, ferr *os.File) {
+func esoint(fi io.Reader, err string, Ntime int, Estl *ESTL, _Tlist []TLIST, ferr msgOut) {
 	var nm, id string
 	var V *rune
 	var st int

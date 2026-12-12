@@ -100,7 +100,7 @@ func CollTout(Tcin, G float64, Sd *RMSRF) float64 {
 	return Sd.Tcole - (Sd.Tcole-Tcin)*mathExp(-Kc*Sd.A/(Ca*G))
 }
 
-func OMflowcalc(OMvav *OMVAV, Wd *WDAT) float64 {
+func OMflowcalc(OMvav *OMVAV, Wd *WDAT, ferr msgOut) float64 {
 	if OMvav == nil {
 		panic("OMvav is nil")
 	}
@@ -175,7 +175,7 @@ func OMflowcalc(OMvav *OMVAV, Wd *WDAT) float64 {
 			}
 
 			if loop == LoopMax {
-				fmt.Printf("%s  風量が収束しませんでした。 G=%f\n", OMvav.Name, G)
+				fmt.Fprintf(ferr.stdout(), "%s  風量が収束しませんでした。 G=%f\n", OMvav.Name, G)
 			}
 		}
 		G = dmin(dmax(OMvav.Cat.Gmin, G), OMvav.Cat.Gmax)

@@ -649,9 +649,7 @@ func runSimulationAndCompare(t *testing.T, name, baseDir, eflPath string) {
 	ResetGlobalState()
 	t.Logf("Running simulation: %s", testFile)
 	var entryErr error
-	stdout := captureStdout(t, func() {
-		entryErr = Entry(testFile, absEflPath)
-	})
+	stdout, entryErr := entryStdout(testFile, absEflPath)
 	if entryErr != nil {
 		t.Fatalf("Entry failed: %v", entryErr)
 	}
@@ -874,9 +872,7 @@ func runSimulationTestWithVariants(t *testing.T, name, baseDir, eflPath string) 
 			ResetGlobalState()
 			t.Logf("Running variant simulation: %s", testFile)
 			var entryErr error
-			stdout := captureStdout(t, func() {
-				entryErr = Entry(testFile, absEflPath)
-			})
+			stdout, entryErr := entryStdout(testFile, absEflPath)
 			if entryErr != nil {
 				t.Fatalf("Entry failed: %v", entryErr)
 			}

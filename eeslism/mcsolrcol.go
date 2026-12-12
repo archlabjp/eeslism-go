@@ -21,7 +21,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 
 	"strconv"
 	"strings"
@@ -119,7 +118,7 @@ func buildCollCat(d *CollCatDef) *COLLCA {
 
 /*  初期設定 */
 
-func Collint(Coll []*COLL, Exs []*EXSF, Wd *WDAT, ferr *os.File) {
+func Collint(Coll []*COLL, Exs []*EXSF, Wd *WDAT, ferr msgOut) {
 	for _, coll := range Coll {
 		coll.Ta = &Wd.T
 		coll.sol = nil
@@ -172,7 +171,7 @@ func CalcCollTe(Coll []*COLL) {
 // +------+ ---> [OUT 1]
 // | COLL |
 // +------+ ---> [OUT 2] ACOLLECTOR_PDTのみ
-func Collcfv(Coll []*COLL, ferr *os.File) {
+func Collcfv(Coll []*COLL, ferr msgOut) {
 	for _, coll := range Coll {
 		// 制御用の相当外気温度（現在時刻）は計算済みなのでここでは計算しない
 		if coll.Cmp.Control != OFF_SW {

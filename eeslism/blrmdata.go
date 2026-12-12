@@ -18,7 +18,6 @@ package eeslism
 
 import (
 	"fmt"
-	"os"
 	"regexp"
 	"strconv"
 	"strings"
@@ -52,7 +51,7 @@ DTO から直接モデルを組み立てたい場合は buildRoom を単独で�
 室数回呼ぶ2パス走査を行う。
 */
 func Roomdata(tokens *EeTokens, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHDL, Simc *SIMCONTL) {
-	buildRoom(parseRoom(tokens, Simc.Debug, Simc.Ferr), Exs, dfwl, Rmvls, Schdl, Simc)
+	buildRoom(parseRoom(tokens, Simc.Debug, Simc.msg()), Exs, dfwl, Rmvls, Schdl, Simc)
 }
 
 /*
@@ -75,7 +74,7 @@ parseRoom は ROOM セクションのトークン列を解釈して DTO を返�
 「部位ラベル `<name>:` が現れたか」(compnameStart)で室への設定と
 部位への設定を振り分ける。この振り分けは字句解釈なので parse の担当である。
 */
-func parseRoom(tokens *EeTokens, debug bool, ferr *os.File) *RoomInput {
+func parseRoom(tokens *EeTokens, debug bool, ferr msgOut) *RoomInput {
 	in := new(RoomInput)
 
 	// 部屋数(C版 Roomcount と同じ2パス走査)
@@ -91,7 +90,7 @@ func parseRoom(tokens *EeTokens, debug bool, ferr *os.File) *RoomInput {
 		}
 
 		if debug {
-			fmt.Printf("%s\n", s)
+			fmt.Fprintf(ferr.stdout(), "%s\n", s)
 		}
 
 		rd := RoomDef{Name: s}
@@ -123,14 +122,14 @@ func parseRoom(tokens *EeTokens, debug bool, ferr *os.File) *RoomInput {
 			for i := 0; i < len(line)-1; i++ {
 				s := line[i]
 				if debug {
-					fmt.Printf("Roomdata1  s=%s\n", s)
+					fmt.Fprintf(ferr.stdout(), "Roomdata1  s=%s\n", s)
 				}
 
 				var st int
 				st = strings.IndexRune(s, '=')
 				if st == -1 {
 					if debug {
-						fmt.Printf("Roomdata2  s=%s\n", s)
+						fmt.Fprintf(ferr.stdout(), "Roomdata2  s=%s\n", s)
 					}
 					/*******************/
 
@@ -261,7 +260,7 @@ func parseRoom(tokens *EeTokens, debug bool, ferr *os.File) *RoomInput {
 						sd.Ble = string(c)
 					} else if compnameStart {
 						if debug {
-							fmt.Printf("Roomdata3  s=%s  c=%c\n", s, ble)
+							fmt.Fprintf(ferr.stdout(), "Roomdata3  s=%s  c=%c\n", s, ble)
 						}
 
 						// 読み取り中の部位が窓の場合
@@ -423,7 +422,7 @@ func parseRoom(tokens *EeTokens, debug bool, ferr *os.File) *RoomInput {
 						} else {
 							err := fmt.Sprintf("Room=%s ble=%c s=%s\n", rd.Name, ble, s)
 							Eprint(ferr, "<Roomdata>", err)
-							Preexit()
+							Preexit(ferr.stdout())
 							eeslismExit(1)
 						}
 					}
@@ -445,7 +444,7 @@ func parseRoom(tokens *EeTokens, debug bool, ferr *os.File) *RoomInput {
 // 設定値スケジュール名なら `&Schdl.Val[k]`、そうでなければ内部変数名として
 // envptr で解決する。DTO が持つのは名前だけなので、アドレス共有はここに閉じる。
 func roomValPtr(name string, Schdl *SCHDL, Simc *SIMCONTL) *float64 {
-	if p := schdlValPtr(Schdl, name, Simc.Ferr); p != nil {
+	if p := schdlValPtr(Schdl, name, Simc.msg()); p != nil {
 		return p
 	}
 	return envptr(name, Simc, nil, nil, nil)
@@ -536,7 +535,7 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 			Rmchk := Rmvls.Room[l]
 			if Rm.Name == Rmchk.Name {
 				RmnameEr := fmt.Sprintf("Room=%s is already defined name", Rm.Name)
-				Eprint(Simc.Ferr, "<Roomdata>", RmnameEr)
+				Eprint(Simc.msg(), "<Roomdata>", RmnameEr)
 			}
 		}
 
@@ -590,8 +589,8 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 			}
 			if Rm.PCM == nil {
 				Er = fmt.Sprintf("Roomname=%s %sが見つかりません", Rm.Name, Rm.PCMfurnname)
-				Eprint(Simc.Ferr, Er, "<Roomdata>")
-				Preexit()
+				Eprint(Simc.msg(), Er, "<Roomdata>")
+				Preexit(Simc.stdout())
 				eeslismExit(1)
 			}
 		}
@@ -673,8 +672,8 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 				if found == false {
 					// 分割前と同じく、トークン `if` をそのままメッセージに出す
 					err := fmt.Sprintf("Room=%s <window> %s", Rm.Name, "if")
-					Eprint(Simc.Ferr, "<Roomdata>", err)
-					Preexit()
+					Eprint(Simc.msg(), "<Roomdata>", err)
+					Preexit(Simc.stdout())
 					eeslismExit(1)
 				}
 			}
@@ -708,8 +707,8 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 				// (ライブラリ化時に要対処)。
 				if len(Rmvls.Window) == 0 {
 					err := fmt.Sprintf("Room=%s <window> %s", Rm.Name, wr.Name)
-					Eprint(Simc.Ferr, "<Roomdata>", err)
-					Preexit()
+					Eprint(Simc.msg(), "<Roomdata>", err)
+					Preexit(Simc.stdout())
 					eeslismExit(1)
 				}
 			}
@@ -727,7 +726,7 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 					w := Rmvls.Wall[j]
 
 					if Simc.Debug {
-						fmt.Printf("!!!!Wall.name=%s  s=%s!!!!\n", get_string_or_null(w.name), sd.WallName)
+						fmt.Fprintf(Simc.stdout(), "!!!!Wall.name=%s  s=%s!!!!\n", get_string_or_null(w.name), sd.WallName)
 					}
 
 					// 床と天井は物理的に同じ構造なので相互に参照可能
@@ -737,7 +736,7 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 
 					if w.name == sd.WallName && bleMatch {
 						if Simc.Debug {
-							fmt.Printf("---- j=%d Wallname=%s n=%d\n", j, get_string_or_null(w.name), n)
+							fmt.Fprintf(Simc.stdout(), "---- j=%d Wallname=%s n=%d\n", j, get_string_or_null(w.name), n)
 						}
 
 						Sd.wd = j
@@ -751,8 +750,8 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 
 				if !found {
 					err := fmt.Sprintf("Room=%s <wall> ble=%c %s Undefined in <WALL>", Rm.Name, Sd.ble, sd.WallName)
-					Eprint(Simc.Ferr, "<Roomdata>", err)
-					Preexit()
+					Eprint(Simc.msg(), "<Roomdata>", err)
+					Preexit(Simc.stdout())
 					eeslismExit(1)
 				}
 			}
@@ -769,8 +768,8 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 				// 定義されていないときにしか成立しない)
 				if len(Exs) == 0 {
 					err := fmt.Sprintf("Room=%s <exsrf> e=%s\n", Rm.Name, sd.ExsName)
-					Eprint(Simc.Ferr, "<Roomdata>", err)
-					Preexit()
+					Eprint(Simc.msg(), "<Roomdata>", err)
+					Preexit(Simc.stdout())
 					eeslismExit(1)
 				}
 			}
@@ -787,8 +786,8 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 				// 見つからない場合(同上)
 				if len(Rmvls.Snbk) == 0 {
 					err := fmt.Sprintf("Room=%s <Snbrk> sb=%s\n", Rm.Name, sd.SunbrkName)
-					Eprint(Simc.Ferr, "<Roomdata>", err)
-					Preexit()
+					Eprint(Simc.msg(), "<Roomdata>", err)
+					Preexit(Simc.stdout())
 					eeslismExit(1)
 				}
 			}
@@ -804,7 +803,7 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 			// 窓変更設定番号
 			if sd.WindowSwitchName != "" {
 				var err error
-				Sd.fnsw, err = idscw(sd.WindowSwitchName, Schdl.Scw, "", Simc.Ferr)
+				Sd.fnsw, err = idscw(sd.WindowSwitchName, Schdl.Scw, "", Simc.msg())
 				if err != nil {
 					panic(err)
 				}
@@ -874,8 +873,8 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 					// 外壁の名前が見つからない場合
 					if Sd.exs == -1 {
 						err := fmt.Sprintf("Room=%s  (%s)\n --- %s", Rm.Name, dexsname, roomSurfaceLabel(sd, nr))
-						Eprint(Simc.Ferr, "<Roomdata>", err)
-						Preexit()
+						Eprint(Simc.msg(), "<Roomdata>", err)
+						Preexit(Simc.stdout())
 						eeslismExit(1)
 					}
 				}
@@ -978,7 +977,7 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 		if Sd.nxrmname != "" {
 			err := fmt.Sprintf("%s%s", Er, Sd.nxrmname)
 			var err2 error
-			Sd.nxrm, err2 = idroom(Sd.nxrmname, Rmvls.Room, err, Simc.Ferr)
+			Sd.nxrm, err2 = idroom(Sd.nxrmname, Rmvls.Room, err, Simc.msg())
 			if err2 != nil {
 				panic(err2)
 			}
@@ -1094,12 +1093,12 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 				}
 
 				var err error
-				rsd.nxrm, err = idroom(rsd.nextroom.Name, Rmvls.Room, "", Simc.Ferr)
+				rsd.nxrm, err = idroom(rsd.nextroom.Name, Rmvls.Room, "", Simc.msg())
 				if err != nil {
 					panic(err)
 				}
 				rsd.nxn = i
-				nxsd.nxrm, err = idroom(nxsd.nextroom.Name, Rmvls.Room, "", Simc.Ferr)
+				nxsd.nxrm, err = idroom(nxsd.nextroom.Name, Rmvls.Room, "", Simc.msg())
 				if err != nil {
 					panic(err)
 				}
@@ -1111,13 +1110,13 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 		}
 
 		if !flag {
-			fmt.Printf("name=%s 共用内壁が片側しか定義されていません。\n", rsd.Name)
+			fmt.Fprintf(Simc.stdout(), "name=%s 共用内壁が片側しか定義されていません。\n", rsd.Name)
 		}
 
 		if rsd.nxn < 0 && rsd.mwtype == RMSRFMwType_C {
 			err := fmt.Sprintf("%s    room=%s  xxx  (%s):  -%c\n", Er, Rmvls.Room[rsd.rm].Name, Rmvls.Room[rsd.nxrm].Name, rsd.ble)
-			Eprint(Simc.Ferr, "<Roomdata>", err)
-			Preexit()
+			Eprint(Simc.msg(), "<Roomdata>", err)
+			Preexit(Simc.stdout())
 			eeslismExit(1)
 		}
 	}
@@ -1125,8 +1124,8 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 	// 面積入力のチェック
 	for _, rsd := range Rmvls.Sd {
 		if rsd.A <= 0.0 {
-			fmt.Printf("Room=%s  ble=%c  A=%f\n", rsd.room.Name, rsd.ble, rsd.A)
-			Preexit()
+			fmt.Fprintf(Simc.stdout(), "Room=%s  ble=%c  A=%f\n", rsd.room.Name, rsd.ble, rsd.A)
+			Preexit(Simc.stdout())
 			eeslismExit(1)
 		}
 	}
@@ -1397,7 +1396,7 @@ func readRoomVol(value string) (float64, error) {
 
 /*  重量壁体の計算準備      */
 
-func Balloc(Sd []*RMSRF, Wall []*WALL, Mwall *[]*MWALL) {
+func Balloc(Sd []*RMSRF, Wall []*WALL, Mwall *[]*MWALL, ferr msgOut) {
 	var mw int
 	for _, ssd := range Sd {
 		if id := ssd.wd; id >= 0 && ssd.mwside == 'i' {
@@ -1450,10 +1449,10 @@ func Balloc(Sd []*RMSRF, Wall []*WALL, Mwall *[]*MWALL) {
 
 				// 太陽電池の容量が入力されているときにはエラーを表示する
 				if ssd.PVwall.PVcap > 0.0 {
-					fmt.Printf("<%s> name=%s PVcap=%g ですが、WALLで太陽電池付が指定されていません\n",
+					fmt.Fprintf(ferr.stdout(), "<%s> name=%s PVcap=%g ですが、WALLで太陽電池付が指定されていません\n",
 						ssd.room.Name, ssd.Name, ssd.PVwall.PVcap)
 					ssd.PVwall.PVcap = FNAN
-					Preexit()
+					Preexit(ferr.stdout())
 					eeslismExit(1)
 				}
 			}

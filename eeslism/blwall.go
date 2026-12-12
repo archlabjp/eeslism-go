@@ -55,7 +55,7 @@ Walli (Wall Initialization)
 熱負荷計算、エネルギー消費量予測、
 省エネルギー対策の検討、および快適性評価を行うための重要な初期設定機能を提供します。
 */
-func Walli(W []BMLST, Wl *WALL, pcm []*PCM, ferr *os.File) {
+func Walli(W []BMLST, Wl *WALL, pcm []*PCM, ferr msgOut) {
 	Nbm := len(W)
 	// int     i, j, k, m, N, M;
 	// double  Rwall, *C, *Rw, CAPwall;
@@ -308,9 +308,9 @@ func Wallfdc(Simc *SIMCONTL, M int, mp int, res []float64, cap []float64,
 
 				// デバッグ出力
 				if debugThisWall {
-					fmt.Printf("[PCM-L] Wall=%s m=%d: Twd[m-1]=%.6f Twd[m]=%.6f TempPCMave=%.6f\n",
+					fmt.Fprintf(Simc.stdout(), "[PCM-L] Wall=%s m=%d: Twd[m-1]=%.6f Twd[m]=%.6f TempPCMave=%.6f\n",
 						wallName, m, Twd[m-1], Twd[m], pcmstate.TempPCMave)
-					fmt.Printf("[PCM-L] Wall=%s m=%d: ToldPCMave=%.6f (from prev iter) T=%.6f Toldn=%.6f AveTemp=%v\n",
+					fmt.Fprintf(Simc.stdout(), "[PCM-L] Wall=%s m=%d: ToldPCMave=%.6f (from prev iter) T=%.6f Toldn=%.6f AveTemp=%v\n",
 						wallName, m, ToldPCMave, T, Toldn, PCM.AveTemp)
 				}
 
@@ -322,11 +322,11 @@ func Wallfdc(Simc *SIMCONTL, M int, mp int, res []float64, cap []float64,
 					Croa = FNPCMstate_table(&PCM.Chartable[0], Toldn, T, PCM.DivTemp)
 				}
 				if Croa < 0.0 {
-					fmt.Printf("Croa=%f\n", Croa)
+					fmt.Fprintf(Simc.stdout(), "Croa=%f\n", Croa)
 				}
 
 				if debugThisWall {
-					fmt.Printf("[PCM-L] Wall=%s m=%d: Croa=%.6f capm=%.6f\n",
+					fmt.Fprintf(Simc.stdout(), "[PCM-L] Wall=%s m=%d: Croa=%.6f capm=%.6f\n",
 						wallName, m, Croa, Croa*Wall.L[m])
 				}
 
@@ -344,7 +344,7 @@ func Wallfdc(Simc *SIMCONTL, M int, mp int, res []float64, cap []float64,
 				resm = Wall.L[m] / lamda
 
 				if debugThisWall {
-					fmt.Printf("[PCM-L] Wall=%s m=%d: lamda=%.6f resm=%.6f\n",
+					fmt.Fprintf(Simc.stdout(), "[PCM-L] Wall=%s m=%d: lamda=%.6f resm=%.6f\n",
 						wallName, m, lamda, resm)
 				}
 			}
@@ -379,11 +379,11 @@ func Wallfdc(Simc *SIMCONTL, M int, mp int, res []float64, cap []float64,
 
 				// デバッグ出力
 				if debugThisWall {
-					fmt.Printf("[PCM-R] Wall=%s m=%d: Twd[m]=%.6f TwdR=%.6f TempPCMave=%.6f\n",
+					fmt.Fprintf(Simc.stdout(), "[PCM-R] Wall=%s m=%d: Twd[m]=%.6f TwdR=%.6f TempPCMave=%.6f\n",
 						wallName, m, Twd[m], TwdR, pcmstate1.TempPCMave)
-					fmt.Printf("[PCM-R] Wall=%s m=%d: Told[m-1]=%.6f Told[m]=%.6f ToldPCMave=%.6f\n",
+					fmt.Fprintf(Simc.stdout(), "[PCM-R] Wall=%s m=%d: Told[m-1]=%.6f Told[m]=%.6f ToldPCMave=%.6f\n",
 						wallName, m, func() float64 { if m > 0 { return Told[m-1] } else { return -1 } }(), Told[m], ToldPCMave)
-					fmt.Printf("[PCM-R] Wall=%s m=%d: T=%.6f Toldn=%.6f AveTemp=%v\n",
+					fmt.Fprintf(Simc.stdout(), "[PCM-R] Wall=%s m=%d: T=%.6f Toldn=%.6f AveTemp=%v\n",
 						wallName, m, T, Toldn, PCM1.AveTemp)
 				}
 
@@ -395,11 +395,11 @@ func Wallfdc(Simc *SIMCONTL, M int, mp int, res []float64, cap []float64,
 					Croa = FNPCMstate_table(&PCM1.Chartable[0], Toldn, T, PCM1.DivTemp)
 				}
 				if Croa < 0. {
-					fmt.Printf("Croa=%f\n", Croa)
+					fmt.Fprintf(Simc.stdout(), "Croa=%f\n", Croa)
 				}
 
 				if debugThisWall {
-					fmt.Printf("[PCM-R] Wall=%s m=%d: Croa=%.6f capm1=%.6f lamda will be calculated\n",
+					fmt.Fprintf(Simc.stdout(), "[PCM-R] Wall=%s m=%d: Croa=%.6f capm1=%.6f lamda will be calculated\n",
 						wallName, m, Croa, Croa*Wall.L[m+1])
 				}
 
@@ -417,7 +417,7 @@ func Wallfdc(Simc *SIMCONTL, M int, mp int, res []float64, cap []float64,
 				resm1 = Wall.L[m+1] / lamda
 
 				if debugThisWall {
-					fmt.Printf("[PCM-R] Wall=%s m=%d: lamda=%.6f resm1=%.6f\n",
+					fmt.Fprintf(Simc.stdout(), "[PCM-R] Wall=%s m=%d: lamda=%.6f resm1=%.6f\n",
 						wallName, m, lamda, resm1)
 				}
 			}
@@ -489,49 +489,49 @@ func Wallfdc(Simc *SIMCONTL, M int, mp int, res []float64, cap []float64,
 	*um = Ur[M-1]
 
 	if DEBUG_PANEL && WallType == WallType_P && Wp > 0.0 {
-		fmt.Printf("DEBUG Go Wallfdc: M=%d mp=%d DTM=%.17g\n", M, mp, DTM)
-		fmt.Printf("DEBUG Go Wallfdc cap: ")
+		fmt.Fprintf(Simc.stdout(), "DEBUG Go Wallfdc: M=%d mp=%d DTM=%.17g\n", M, mp, DTM)
+		fmt.Fprintf(Simc.stdout(), "DEBUG Go Wallfdc cap: ")
 		for m := 0; m <= M; m++ {
-			fmt.Printf("%.17g ", cap[m])
+			fmt.Fprintf(Simc.stdout(), "%.17g ", cap[m])
 		}
-		fmt.Printf("\n")
-		fmt.Printf("DEBUG Go Wallfdc res: ")
+		fmt.Fprintf(Simc.stdout(), "\n")
+		fmt.Fprintf(Simc.stdout(), "DEBUG Go Wallfdc res: ")
 		for m := 0; m <= M; m++ {
-			fmt.Printf("%.17g ", res[m])
+			fmt.Fprintf(Simc.stdout(), "%.17g ", res[m])
 		}
-		fmt.Printf("\n")
+		fmt.Fprintf(Simc.stdout(), "\n")
 		// 計算過程の詳細
 		C0 := 0.5 * (cap[0] + cap[1])
-		fmt.Printf("DEBUG Go Wallfdc calc: cap[0]+cap[1]=%.17g C0=%.17g res[0]=%.17g\n", cap[0]+cap[1], C0, res[0])
-		fmt.Printf("DEBUG Go Wallfdc calc: C0*res[0]=%.17g DTM/(C0*res[0])=%.17g\n", C0*res[0], DTM/(C0*res[0]))
-		fmt.Printf("DEBUG Go Wallfdc Ul: ")
+		fmt.Fprintf(Simc.stdout(), "DEBUG Go Wallfdc calc: cap[0]+cap[1]=%.17g C0=%.17g res[0]=%.17g\n", cap[0]+cap[1], C0, res[0])
+		fmt.Fprintf(Simc.stdout(), "DEBUG Go Wallfdc calc: C0*res[0]=%.17g DTM/(C0*res[0])=%.17g\n", C0*res[0], DTM/(C0*res[0]))
+		fmt.Fprintf(Simc.stdout(), "DEBUG Go Wallfdc Ul: ")
 		for m := 0; m < M; m++ {
-			fmt.Printf("%.17g ", Ul[m])
+			fmt.Fprintf(Simc.stdout(), "%.17g ", Ul[m])
 		}
-		fmt.Printf("\n")
-		fmt.Printf("DEBUG Go Wallfdc Ur: ")
+		fmt.Fprintf(Simc.stdout(), "\n")
+		fmt.Fprintf(Simc.stdout(), "DEBUG Go Wallfdc Ur: ")
 		for m := 0; m < M; m++ {
-			fmt.Printf("%.17g ", Ur[m])
+			fmt.Fprintf(Simc.stdout(), "%.17g ", Ur[m])
 		}
-		fmt.Printf("\n")
-		fmt.Printf("DEBUG Go Wallfdc: uo=%.17g um=%.17g\n", *uo, *um)
+		fmt.Fprintf(Simc.stdout(), "\n")
+		fmt.Fprintf(Simc.stdout(), "DEBUG Go Wallfdc: uo=%.17g um=%.17g\n", *uo, *um)
 	}
 
 	if PCMf == 5 {
 		/*************/
-		fmt.Printf(" Wallfdc -- U --\n")
-		Matprint(" %12.8f", M, UX)
-		fmt.Printf("\nuo=%f   um=%f\n", *uo, *um)
-		fmt.Printf("mp=%d  Pc=%f\n", mp, *Pc)
+		fmt.Fprintf(Simc.stdout(), " Wallfdc -- U --\n")
+		Matprint(Simc.stdout(), " %12.8f", M, UX)
+		fmt.Fprintf(Simc.stdout(), "\nuo=%f   um=%f\n", *uo, *um)
+		fmt.Fprintf(Simc.stdout(), "mp=%d  Pc=%f\n", mp, *Pc)
 		/***********/
 	}
 
-	matinvExit(Simc.Ferr, Matinv(UX, M, M, "<Wallfdc>"))
+	matinvExit(Simc.msg(), Matinv(UX, M, M, "<Wallfdc>"))
 
 	/*********************/
 	if PCMf == 5 {
-		fmt.Printf("\n Wallfdc-- inv(U) --\n")
-		Matprint("%12.8f", M, UX)
+		fmt.Fprintf(Simc.stdout(), "\n Wallfdc-- inv(U) --\n")
+		Matprint(Simc.stdout(), "%12.8f", M, UX)
 	}
 	/*********************/
 }
@@ -569,7 +569,7 @@ Twall (Wall Temperature Calculation)
 熱負荷計算、エネルギー消費量予測、
 省エネルギー対策の検討、および快適性評価を行うための重要な役割を果たします。
 */
-func Twall(M, mp int, UX []float64, uo, um, Pc, Ti, To, WpT float64, Told, Tw []float64, Sd *RMSRF, pcm []*PCM) {
+func Twall(M, mp int, UX []float64, uo, um, Pc, Ti, To, WpT float64, Told, Tw []float64, Sd *RMSRF, pcm []*PCM, ferr msgOut) {
 	// 前時刻の壁体内部温度のコピー
 	Ttemp := make([]float64, M)
 	Toldcalc := make([]float64, M)
@@ -613,7 +613,7 @@ func Twall(M, mp int, UX []float64, uo, um, Pc, Ti, To, WpT float64, Told, Tw []
 
 			// 壁体温度が潜熱領域をまたいだかチェック
 			if PCMLyr.Iterate == false && ((PCMLyr.Ts > Tpcmold && PCMLyr.Tl < Tpcm) || (PCMLyr.Tl < Tpcmold && PCMLyr.Ts > Tpcm)) {
-				fmt.Printf("xxxx 壁体温度が潜熱領域をまたぎました Tpcm=%.1f Tpcmold=%.1f\n", Tpcm, Tpcmold)
+				fmt.Fprintf(ferr.stdout(), "xxxx 壁体温度が潜熱領域をまたぎました Tpcm=%.1f Tpcmold=%.1f\n", Tpcm, Tpcmold)
 			}
 		}
 	}

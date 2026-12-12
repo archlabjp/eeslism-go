@@ -8,10 +8,11 @@
 //
 // 使い方:
 //
-//	var entryErr error
-//	stdout := captureStdout(t, func() { entryErr = Entry(file, eflPath) })
+//	stdout, entryErr := entryStdout(file, eflPath) // EntryWithOptions で Writer に受ける
 //	if entryErr != nil { t.Fatalf(...) }
 //	assertStdoutClean(t, stdout)
+//
+// (CLI と同じ os.Stdout 経路を確かめたいときは captureStdout で Entry を囲む)
 //
 // 新しい正規出力(C版に対応する print)を追加した場合は、allowedStdoutPatterns に
 // 出典コメント付きでパターンを追加すること。
@@ -101,14 +102,19 @@ var allowedStdoutPatterns = []*regexp.Regexp{
 
 // captureStdout は f() 実行中に os.Stdout へ書かれた内容を捕捉して返す。
 //
-// eeslism パッケージの出力は全て fmt.Print* 経由であり(os.Stdout を保持する
-// コードは無い)、fmt.Print* は呼び出し時に os.Stdout を参照するため、
-// グローバル変数 os.Stdout の差し替えで確実に捕捉できる。
+// eeslism パッケージの標準出力相当の出力は、実行ごとの出力先
+// (SIMCONTL.Stdout = EntryOptions.Stdout)に書かれる。Entry は呼び出し時の
+// os.Stdout をそれに渡すので、Entry を囲めば os.Stdout の差し替えで捕捉できる。
+// ただし NewSIMCONTL は作成時の os.Stdout を保持するので、f() の外で作った
+// SIMCONTL の出力は捕捉できない。新しいテストでは os.Stdout を差し替えず、
+// entryStdout / captureMsg / SIMCONTL.Stdout に Writer を渡すこと
+// (captureStdout は「os.Stdout に何も出ないこと」の確認に使う)。
 // パイプのカーネルバッファ(約64KB)を超える出力(年間計算ケース等)で書き込みが
 // ブロックしないよう、別 goroutine で読み続ける。
 //
-// 注意: os.Stdout はプロセス全体で共有のため、並行テスト(t.Parallel)とは併用
-// できない。本パッケージのテストは全て逐次実行である(t.Parallel 不使用)。
+// 注意: os.Stdout はプロセス全体で共有のため、並行テスト(t.Parallel)や
+// goroutine で並行に走る Entry とは併用できない。本パッケージのテストは全て
+// 逐次実行である(t.Parallel 不使用)。並行実行の出力は EntryWithOptions で受ける。
 func captureStdout(t *testing.T, f func()) string {
 	t.Helper()
 
@@ -140,7 +146,21 @@ func captureStdout(t *testing.T, f func()) string {
 	return out
 }
 
-// assertStdoutClean は captureStdout で得た出力が正規パターンのみで構成される
+// entryStdout は EntryWithOptions を呼び、標準出力相当の出力を文字列で返す。
+// os.Stdout を差し替えないので並行実行でも使える。標準エラー相当は os.Stderr に出す
+// (captureStdout と同じく、go test の出力に残す)。
+func entryStdout(inFile, eflPath string) (string, error) {
+	var sb strings.Builder
+	err := EntryWithOptions(inFile, eflPath, EntryOptions{Stdout: &sb, Stderr: os.Stderr})
+	return sb.String(), err
+}
+
+// entryQuiet は EntryWithOptions を標準出力相当を捨てて呼ぶ(標準エラー相当は os.Stderr)。
+func entryQuiet(inFile, eflPath string) error {
+	return EntryWithOptions(inFile, eflPath, EntryOptions{Stdout: io.Discard, Stderr: os.Stderr})
+}
+
+// assertStdoutClean は captureStdout / entryStdout で得た出力が正規パターンのみで構成される
 // ことを検証する。想定外の行(デバッグ print の混入など)があればテストを FAIL
 // させる。
 //

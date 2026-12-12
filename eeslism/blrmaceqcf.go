@@ -55,7 +55,7 @@ func Rmhtrcf(Simc *SIMCONTL, exs *EXSFS, emrk []bool, rooms []*ROOM, sds []*RMSR
 
 /* ----------------------------------------------------------------- */
 
-func Rmrdshfc(_Room []*ROOM, Sd []*RMSRF) {
+func Rmrdshfc(_Room []*ROOM, Sd []*RMSRF, ferr msgOut) {
 	if len(_Room) == 0 {
 		return
 	}
@@ -65,7 +65,7 @@ func Rmrdshfc(_Room []*ROOM, Sd []*RMSRF) {
 		brs := Room.Brs
 		sd := Sd[brs : brs+Room.N]
 
-		Radshfc(Room.FArea, Room.Area, sd, Room.tfsol, Room.eqcv, Room.Name, Room.fsolm)
+		Radshfc(Room.FArea, Room.Area, sd, Room.tfsol, Room.eqcv, Room.Name, Room.fsolm, ferr)
 	}
 }
 
@@ -116,7 +116,7 @@ func Rmexct(Simc *SIMCONTL, Room []*ROOM, Sd []*RMSRF, Wd *WDAT, Exs []*EXSF, Sn
 	}
 
 	// 室内部位の日射吸収比率の計算（毎計算ステップへ変更）2017/12/25
-	Rmrdshfc(Room, Sd)
+	Rmrdshfc(Room, Sd, Simc.msg())
 	for i, rm := range Room {
 		Q := Qrm[i]
 
@@ -208,7 +208,7 @@ func Rmexct(Simc *SIMCONTL, Room []*ROOM, Sd []*RMSRF, Wd *WDAT, Exs []*EXSF, Sn
 				// 通常窓の場合
 				/*--higuchi add--*/
 				Qgtn, Qga = Glasstga(Sdn.A, Sdn.tgtn, Sdn.Bn,
-					e.Cinc, Fsdw, Idre, Idf, Sdn.window.Cidtype, e.Prof, e.Gamma)
+					e.Cinc, Fsdw, Idre, Idf, Sdn.window.Cidtype, e.Prof, e.Gamma, Simc.msg())
 				Rab := Sdn.Eo * RN / Sdn.alo // 夜間放射熱取得 [W]
 
 				Sab := Qga / Sdn.A // [W/m2]
@@ -349,7 +349,7 @@ func Rmexct(Simc *SIMCONTL, Room []*ROOM, Sd []*RMSRF, Wd *WDAT, Exs []*EXSF, Sn
 func Roomcf(Simc *SIMCONTL, mw []*MWALL, rooms []*ROOM, rdpnl []*RDPNL, wd *WDAT, exsf *EXSFS) {
 	DTM := float64(Simc.DTm)
 	for _, rdpnl := range rdpnl {
-		panelwp(rdpnl, Simc.Ferr)
+		panelwp(rdpnl, Simc.msg())
 	}
 
 	// 壁体係数行列の作成（壁体数RMSRF分だけループ）
@@ -372,8 +372,8 @@ func Roomcf(Simc *SIMCONTL, mw []*MWALL, rooms []*ROOM, rdpnl []*RDPNL, wd *WDAT
 	}
 
 	for _, rdpnl := range rdpnl {
-		Panelcf(rdpnl)
-		rdpnl.EPC = Panelce(rdpnl)
+		Panelcf(rdpnl, Simc.msg())
+		rdpnl.EPC = Panelce(rdpnl, Simc.msg())
 	}
 }
 

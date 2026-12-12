@@ -143,9 +143,7 @@ func TestEntry_ExitErrorCodes(t *testing.T) {
 			p := prepareExitCaseInput(t, tc, t.TempDir())
 
 			var entryErr error
-			out := captureStdout(t, func() {
-				entryErr = Entry(p, absEflPath)
-			})
+			out, entryErr := entryStdout(p, absEflPath)
 
 			var ee *ExitError
 			if !errors.As(entryErr, &ee) {
@@ -188,9 +186,7 @@ func TestEntry_ExitErrorDoesNotLeakFileDescriptors(t *testing.T) {
 		t.Helper()
 		p := prepareExitCaseInput(t, tc, t.TempDir())
 		var entryErr error
-		captureStdout(t, func() {
-			entryErr = Entry(p, absEflPath)
-		})
+		entryErr = entryQuiet(p, absEflPath)
 		var ee *ExitError
 		if !errors.As(entryErr, &ee) || ee.Code != tc.wantCode {
 			t.Fatalf("Entry error = %v, want ExitError code %d", entryErr, tc.wantCode)
@@ -219,40 +215,38 @@ func TestEntry_ExitErrorConcurrentWithNormalRuns(t *testing.T) {
 
 	// 基準: 正常ケースの単独実行
 	single := prepareExitCaseInput(t, normalCase, t.TempDir())
-	var singleErr error
-	captureStdout(t, func() {
-		singleErr = Entry(single, absEflPath)
-	})
+	singleOut, singleErr := entryStdout(single, absEflPath)
 	if singleErr != nil {
 		t.Fatalf("single run: Entry failed: %v", singleErr)
 	}
 	want := snapshotOutputFilesIn(t, filepath.Dir(single))
 
 	type job struct {
-		path     string
-		wantCode int // 0 なら正常終了を期待
+		path      string
+		wantCode  int      // 0 なら正常終了を期待
+		wantInOut []string // 致命的エラーのとき標準出力に含まれるべき行
 	}
 	var jobs []job
 	for _, i := range []int{0, 2, 4} { // Pflow / 特異行列 / 入力ファイルなし
 		tc := entryExitCases[i]
-		jobs = append(jobs, job{prepareExitCaseInput(t, tc, t.TempDir()), tc.wantCode})
+		jobs = append(jobs, job{prepareExitCaseInput(t, tc, t.TempDir()), tc.wantCode, tc.wantInOut})
 	}
 	for i := 0; i < 2; i++ {
-		jobs = append(jobs, job{prepareExitCaseInput(t, normalCase, t.TempDir()), 0})
+		jobs = append(jobs, job{prepareExitCaseInput(t, normalCase, t.TempDir()), 0, nil})
 	}
 
+	// 標準出力相当は実行ごとの Writer に受ける(os.Stdout は差し替えない)
 	errs := make([]error, len(jobs))
-	captureStdout(t, func() {
-		var wg sync.WaitGroup
-		for i := range jobs {
-			wg.Add(1)
-			go func(i int) {
-				defer wg.Done()
-				errs[i] = Entry(jobs[i].path, absEflPath)
-			}(i)
-		}
-		wg.Wait()
-	})
+	outs := make([]string, len(jobs))
+	var wg sync.WaitGroup
+	for i := range jobs {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			outs[i], errs[i] = entryStdout(jobs[i].path, absEflPath)
+		}(i)
+	}
+	wg.Wait()
 
 	for i, j := range jobs {
 		if j.wantCode == 0 {
@@ -261,11 +255,20 @@ func TestEntry_ExitErrorConcurrentWithNormalRuns(t *testing.T) {
 				continue
 			}
 			assertSnapshotsEqual(t, want, snapshotOutputFilesIn(t, filepath.Dir(j.path)))
+			if got, w := normDir(outs[i], j.path), normDir(singleOut, single); got != w {
+				t.Errorf("job %d (%s): 標準出力が単独実行と一致しない\n got tail %q\nwant tail %q", i, filepath.Base(j.path), tail(got, 300), tail(w, 300))
+			}
 			continue
 		}
 		var ee *ExitError
 		if !errors.As(errs[i], &ee) || ee.Code != j.wantCode {
 			t.Errorf("job %d (%s): Entry error = %v, want ExitError code %d", i, filepath.Base(j.path), errs[i], j.wantCode)
+		}
+		// 致命的エラーのメッセージも、その実行の Writer に入る
+		for _, w := range j.wantInOut {
+			if !strings.Contains(outs[i], w+"\n") {
+				t.Errorf("job %d (%s): stdout does not contain %q\ntail: %q", i, filepath.Base(j.path), w, tail(outs[i], 300))
+			}
 		}
 	}
 }
@@ -281,10 +284,10 @@ func TestEntry_NonExitPanicIsNotRecovered(t *testing.T) {
 
 	var recovered any
 	var entryErr error
-	captureStdout(t, func() {
+	func() {
 		defer func() { recovered = recover() }()
-		entryErr = Entry(p, absEflPath)
-	})
+		entryErr = entryQuiet(p, absEflPath)
+	}()
 	if recovered == nil {
 		t.Fatalf("Entry did not panic (err = %v)", entryErr)
 	}

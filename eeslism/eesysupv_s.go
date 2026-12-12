@@ -16,14 +16,14 @@ func Sysupv(Simc *SIMCONTL, Mpath []*MPATH, Rmvls *RMVLS) {
 		/* 停止要素のシステム方程式からの除外 */
 
 		if Simc.Debug {
-			fmt.Printf("\n\n<< Sysupv >> m=%d  MAX=%d\n", m, len(Mpath))
+			fmt.Fprintf(Simc.stdout(), "\n\n<< Sysupv >> m=%d  MAX=%d\n", m, len(Mpath))
 		}
 
 		for i, plist := range mpath.Plist {
 
 			if Simc.Debug {
-				fmt.Printf("\n<<Sysupv>  i=%d  iMAX=%d\n", i, len(mpath.Plist))
-				fmt.Printf("OFF_SW=%c  Plist->control=%c\n", OFF_SW, plist.Control)
+				fmt.Fprintf(Simc.stdout(), "\n<<Sysupv>  i=%d  iMAX=%d\n", i, len(mpath.Plist))
+				fmt.Fprintf(Simc.stdout(), "OFF_SW=%c  Plist->control=%c\n", OFF_SW, plist.Control)
 			}
 			if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
 				cfprintf(Simc.Ferr, "\n<<Sysupv>  i=%d  iMAX=%d\n", i, len(mpath.Plist))
@@ -53,9 +53,9 @@ func Sysupv(Simc *SIMCONTL, Mpath []*MPATH, Rmvls *RMVLS) {
 				for j := pelmStartIdx; j < len(plist.Pelm); j++ {
 					pelm = plist.Pelm[j]
 					if Simc.Debug {
-						fmt.Printf("\n<< sysupv >> pelm=%d %s  MAX=%d\n", j, pelm.Cmp.Name, len(plist.Pelm))
+						fmt.Fprintf(Simc.stdout(), "\n<< sysupv >> pelm=%d %s  MAX=%d\n", j, pelm.Cmp.Name, len(plist.Pelm))
 						if pelm.Out != nil {
-							fmt.Printf("<< Sysupv >> Pelm->out->control=%c\n", pelm.Out.Control)
+							fmt.Fprintf(Simc.stdout(), "<< Sysupv >> Pelm->out->control=%c\n", pelm.Out.Control)
 						}
 					}
 					if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
@@ -75,7 +75,7 @@ func Sysupv(Simc *SIMCONTL, Mpath []*MPATH, Rmvls *RMVLS) {
 						}
 					} else if pelm.Out.Control != OFF_SW {
 						if Simc.Debug {
-							fmt.Printf("<<<<<< Pelm->out->control=%c FLWIN_SW=%c\n", pelm.Out.Control, FLWIN_SW)
+							fmt.Fprintf(Simc.stdout(), "<<<<<< Pelm->out->control=%c FLWIN_SW=%c\n", pelm.Out.Control, FLWIN_SW)
 						}
 						if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
 							cfprintf(Simc.Ferr, "<<<<<< Pelm->out->control=%c FLWIN_SW=%c\n", pelm.Out.Control, FLWIN_SW)
@@ -89,7 +89,7 @@ func Sysupv(Simc *SIMCONTL, Mpath []*MPATH, Rmvls *RMVLS) {
 							// *log 指定時のみ到達）ため、C 版の正しい出力は無い。Go 版では up が
 							// nil のときこの行を出力しない。
 							if Simc.Debug && up != nil {
-								fmt.Printf("up->cmp->name=%s\n", up.Cmp.Name)
+								fmt.Fprintf(Simc.stdout(), "up->cmp->name=%s\n", up.Cmp.Name)
 							}
 
 							if Simc.Runtime.DayprnNow && Simc.Ferr != nil && up != nil {
@@ -102,7 +102,7 @@ func Sysupv(Simc *SIMCONTL, Mpath []*MPATH, Rmvls *RMVLS) {
 							}
 
 							if Simc.Debug && pelm.In != nil && pelm.In.Upv != nil {
-								fmt.Printf("<< Sysupv >> pelm=%s up=%s\n", pelm.Cmp.Name, pelm.In.Upv.Cmp.Name)
+								fmt.Fprintf(Simc.stdout(), "<< Sysupv >> pelm=%s up=%s\n", pelm.Cmp.Name, pelm.In.Upv.Cmp.Name)
 							}
 
 							up = pelm.Out
@@ -114,13 +114,13 @@ func Sysupv(Simc *SIMCONTL, Mpath []*MPATH, Rmvls *RMVLS) {
 						up = pelm.Out
 					} else {
 						if Simc.Debug {
-							fmt.Printf("<Sysupv> 1\n")
+							fmt.Fprintf(Simc.stdout(), "<Sysupv> 1\n")
 						}
 						if pelm.In != nil {
 							pelm.In.Upv = nil
 						}
 						if Simc.Debug {
-							fmt.Printf("<Sysupv> 2\n")
+							fmt.Fprintf(Simc.stdout(), "<Sysupv> 2\n")
 						}
 					}
 				}
@@ -152,7 +152,7 @@ func Sysupv(Simc *SIMCONTL, Mpath []*MPATH, Rmvls *RMVLS) {
 
 		for i, Plist := range mpath.Plist {
 			if Simc.Debug {
-				fmt.Printf("  Sysupv  BRC  i=%d\n", i)
+				fmt.Fprintf(Simc.stdout(), "  Sysupv  BRC  i=%d\n", i)
 			}
 			if Plist.Type == DIVERG_LPTP {
 				Pelm := Plist.Pelm[0]
@@ -192,7 +192,7 @@ func Sysupv(Simc *SIMCONTL, Mpath []*MPATH, Rmvls *RMVLS) {
 
 			// DEBUG: elinpnlの値を出力
 			if DEBUG_RDPNL_COEFF {
-				fmt.Printf("DEBUG Go Sysupv RDPNL[%d] %s: MC=%d elinpnl=[%d,%d] Nrp=[%d,%d] Ntrm=[%d,%d]\n",
+				fmt.Fprintf(Simc.stdout(), "DEBUG Go Sysupv RDPNL[%d] %s: MC=%d elinpnl=[%d,%d] Nrp=[%d,%d] Ntrm=[%d,%d]\n",
 					i, Rdpnl.Name, Rdpnl.MC, Rdpnl.elinpnl[0], Rdpnl.elinpnl[1],
 					Rdpnl.Nrp[0], Rdpnl.Nrp[1], Rdpnl.Ntrm[0], Rdpnl.Ntrm[1])
 			}
@@ -212,7 +212,7 @@ func Sysupv(Simc *SIMCONTL, Mpath []*MPATH, Rmvls *RMVLS) {
 						if rmpnl.pnl.cmp.Elins[0].Upv != nil {
 							upvName = rmpnl.pnl.cmp.Elins[0].Upv.Cmp.Name
 						}
-						fmt.Printf("DEBUG Go Sysupv j=%d jj=%d elinIdx=%d: setting Upv to %s\n", j, jj, elinIdx, upvName)
+						fmt.Fprintf(Simc.stdout(), "DEBUG Go Sysupv j=%d jj=%d elinIdx=%d: setting Upv to %s\n", j, jj, elinIdx, upvName)
 					}
 					elin.Upv = rmpnl.pnl.cmp.Elins[0].Upv
 					rmpnlIdx++
@@ -222,7 +222,7 @@ func Sysupv(Simc *SIMCONTL, Mpath []*MPATH, Rmvls *RMVLS) {
 		}
 
 		if Simc.Debug {
-			fmt.Printf("  Sysupv end  ========\n")
+			fmt.Fprintf(Simc.stdout(), "  Sysupv end  ========\n")
 		}
 	}
 }

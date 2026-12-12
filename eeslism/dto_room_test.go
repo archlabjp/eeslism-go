@@ -19,7 +19,6 @@ package eeslism
 
 import (
 	"encoding/json"
-	"os"
 	"strings"
 	"testing"
 
@@ -90,21 +89,21 @@ func newRoomFixture(t *testing.T) *roomFixture {
 	-c:Ceil		GPB-12	PWD-12 ;
 	-f:Floor	C-120 ;
 *
-`), os.Stderr), catalog, &f.Wall, f.dfwl, f.PCM, os.Stderr)
+`), stderrMsg()), catalog, &f.Wall, f.dfwl, f.PCM, stderrMsg())
 
 	// WINDOW
 	Windowdata(dtoSection(t, "WINDOW", `WINDOW
 	Window	t=0.79	B=0.04	R=0.215 ;
 	Window2	t=0.55	B=0.05	R=0.429 ;
 *
-`), &f.Win, os.Stderr)
+`), &f.Win, stderrMsg())
 
 	// SUNBRK
 	Snbkdata(dtoSection(t, "SUNBRK", `SUNBRK
 	NorthShade	type=H	window=H1.0xW1.0	D=0.5 T=0.1 L=0.1 R=0.1 ;
 	SouthShade	type=H	window=H1.8xW2.0	D=0.8 T=0.2 L=0.1 R=0.1 ;
 *
-`), "SUNBRK", &f.Snbk, os.Stderr)
+`), "SUNBRK", &f.Snbk, stderrMsg())
 
 	return f
 }
@@ -273,7 +272,7 @@ func roomSampleInput() *RoomInput {
 // --------------------------------------------------------------------
 
 func TestParseRoom(t *testing.T) {
-	got := parseRoom(roomTokens(t, roomSampleText), false, os.Stderr)
+	got := parseRoom(roomTokens(t, roomSampleText), false, stderrMsg())
 
 	if diff := cmp.Diff(roomSampleInput(), got); diff != "" {
 		t.Errorf("parseRoom() の DTO が期待と異なる (-want +got):\n%s", diff)
@@ -283,7 +282,7 @@ func TestParseRoom(t *testing.T) {
 // 部位ラベル(`<name>:` / `(<name>):`)は書かれた行にだけ現れ、
 // DTO の段階では引き継がれない(引き継ぎは buildRoom の担当)。
 func TestParseRoom_LabelIsNotCarriedOverInDTO(t *testing.T) {
-	in := parseRoom(roomTokens(t, roomSampleText), false, os.Stderr)
+	in := parseRoom(roomTokens(t, roomSampleText), false, stderrMsg())
 
 	liv := in.Rooms[0].Surfaces
 	if liv[0].ExsLabel != "SouthSf" {
@@ -311,7 +310,7 @@ func TestParseRoom_AreaForms(t *testing.T) {
 				-E	Exwall	A=7.5 ;
 	*
 *
-`), false, os.Stderr)
+`), false, stderrMsg())
 
 	want := []float64{15.0, 15.0, 7.5}
 	for i, w := range want {
@@ -325,7 +324,7 @@ func TestParseRoom_AreaForms(t *testing.T) {
 // 論理行と部位は 1 対 1。室への設定が独立行に書かれていても、
 // 直後の部位行と同じ論理行として扱われる(部位が増えない)。
 func TestParseRoom_OneLogicalLinePerSurface(t *testing.T) {
-	in := parseRoom(roomTokens(t, roomSampleText), false, os.Stderr)
+	in := parseRoom(roomTokens(t, roomSampleText), false, stderrMsg())
 
 	if got := len(in.Rooms); got != 2 {
 		t.Fatalf("室数 = %d, want 2", got)
@@ -347,9 +346,10 @@ func TestBuildRoom_ResolvesCrossSectionReferences(t *testing.T) {
 	f := newRoomFixture(t)
 	Rmvls := f.newRmvls()
 
-	out := captureStdout(t, func() {
-		buildRoom(roomSampleInput(), f.Exs, f.dfwl, Rmvls, f.Schdl, f.Simc)
-	})
+	var stdout strings.Builder
+	f.Simc.Stdout = &stdout
+	buildRoom(roomSampleInput(), f.Exs, f.dfwl, Rmvls, f.Schdl, f.Simc)
+	out := stdout.String()
 	if strings.Contains(out, "<Roomdata>") {
 		t.Fatalf("警告が出ている: %q", out)
 	}
@@ -660,7 +660,7 @@ func TestRoom_TextAndProgrammaticPathsAgree(t *testing.T) {
 
 // DTO は JSON にそのままシリアライズでき、往復しても構築結果が変わらない。
 func TestRoomInput_JSONRoundTrip(t *testing.T) {
-	orig := parseRoom(roomTokens(t, roomSampleText), false, os.Stderr)
+	orig := parseRoom(roomTokens(t, roomSampleText), false, stderrMsg())
 
 	b, err := json.Marshal(orig)
 	if err != nil {
@@ -781,7 +781,7 @@ func TestRoom_DynamicCurtain(t *testing.T) {
 *
 `
 	// (1) parse: 条件式と窓名に分解される
-	in := parseRoom(roomTokens(t, text), false, os.Stderr)
+	in := parseRoom(roomTokens(t, text), false, stderrMsg())
 	sd := in.Rooms[0].Surfaces[0]
 	if sd.Curtain == nil {
 		t.Fatalf("Curtain が nil")
@@ -836,7 +836,7 @@ func TestRoom_DynamicCurtainAfterWindows(t *testing.T) {
 	*
 *
 `
-	in := parseRoom(roomTokens(t, text), false, os.Stderr)
+	in := parseRoom(roomTokens(t, text), false, stderrMsg())
 	sd := in.Rooms[0].Surfaces[0]
 	if sd.Curtain == nil || sd.Curtain.WindowsBefore != 2 {
 		t.Fatalf("Curtain = %+v, want WindowsBefore=2", sd.Curtain)

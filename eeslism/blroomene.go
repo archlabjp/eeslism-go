@@ -60,7 +60,7 @@ Roomene (Room Energy Calculation)
 この関数は、室の熱的挙動とエネルギー消費量を詳細に分析し、
 快適性向上や省エネルギー対策の効果評価を行うための重要な役割を果たします。
 */
-func Roomene(Rmvls *RMVLS, Room []*ROOM, Rdpnl []*RDPNL, Exsfs *EXSFS, Wd *WDAT) {
+func Roomene(Rmvls *RMVLS, Room []*ROOM, Rdpnl []*RDPNL, Exsfs *EXSFS, Wd *WDAT, ferr msgOut) {
 	var j int
 	var E *ELOUT
 
@@ -119,13 +119,13 @@ func Roomene(Rmvls *RMVLS, Room []*ROOM, Rdpnl []*RDPNL, Exsfs *EXSFS, Wd *WDAT)
 
 			// DEBUG: Panel Tpi and Tpo
 			if DEBUG_RDPNL {
-				fmt.Printf("DEBUG Go Rdpnlene %s: Tpi=%.15f Tpo=%.15f cG=%.15f Q=%.15f\n",
+				fmt.Fprintf(ferr.stdout(), "DEBUG Go Rdpnlene %s: Tpi=%.15f Tpo=%.15f cG=%.15f Q=%.15f\n",
 					Rdpnl[i].Name, Rdpnl[i].Tpi, Rdpnl[i].Tpo, cG, Rdpnl[i].Q)
 			}
 
 			if Wall.WallType == WallType_C {
 				// 通気層の表面温度の計算 (C版 blroomene.c:107相当)
-				FNTsuTsd(Sd, Wd, Exsfs)
+				FNTsuTsd(Sd, Wd, Exsfs, ferr)
 
 				var Kc float64
 				if Wall.chrRinput {
@@ -157,7 +157,7 @@ func Roomene(Rmvls *RMVLS, Room []*ROOM, Rdpnl []*RDPNL, Exsfs *EXSFS, Wd *WDAT)
 
 			// 通気層の表面温度の計算 (C版 blroomene.c:148-149相当)
 			if Wall.WallType == WallType_C {
-				FNTsuTsd(Sd, Wd, Exsfs)
+				FNTsuTsd(Sd, Wd, Exsfs, ferr)
 			}
 		}
 	}

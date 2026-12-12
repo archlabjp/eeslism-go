@@ -20,7 +20,6 @@ package eeslism
 import (
 	"fmt"
 	"io"
-	"os"
 	"strconv"
 	"strings"
 )
@@ -142,7 +141,7 @@ Hexcfv (Heat Exchanger Characteristic Function Value Calculation)
 熱回収システムや熱源システムの設計、熱負荷計算、
 およびエネルギー消費量予測を行うための重要な役割を果たします。
 */
-func Hexcfv(Hex []*HEX, ferr *os.File) {
+func Hexcfv(Hex []*HEX, ferr msgOut) {
 	for _, hex := range Hex {
 
 		// 計算準備
@@ -153,7 +152,7 @@ func Hexcfv(Hex []*HEX, ferr *os.File) {
 			} else if hex.Cat.KA > 0.0 {
 				hex.Etype = 'k'
 			} else {
-				fmt.Printf("Hex %s  Undefined Character eff or KA\n", hex.Name)
+				fmt.Fprintf(ferr.stdout(), "Hex %s  Undefined Character eff or KA\n", hex.Name)
 				hex.Etype = '-'
 			}
 

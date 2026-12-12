@@ -1,10 +1,8 @@
 package eeslism
 
-import "os"
-
 /* 経路に沿ったシステム要素の熱量計算 */
 
-func Pathheat(Mpath []*MPATH, ferr *os.File) {
+func Pathheat(Mpath []*MPATH, ferr msgOut) {
 	for _, mpath := range Mpath {
 		c := spcheatWarn(ferr, mpath.Fluid)
 		for _, Pli := range mpath.Plist {

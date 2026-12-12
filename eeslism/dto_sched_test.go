@@ -138,7 +138,7 @@ func schnmSampleInput() *SchnmInput {
 //	daywk[1]=6(Sun) daywk[2]=0(Mon) … daywk[6]=4(Fri) daywk[7]=5(Sat) daywk[8]=6(Sun)
 func schedTestDaywk() []int {
 	daywk := make([]int, 366)
-	buildDayweek(&WeekInput{Month: 1, Day: 1, Weekday: "Sun"}, &DayweekTable{}, daywk, os.Stderr)
+	buildDayweek(&WeekInput{Month: 1, Day: 1, Weekday: "Sun"}, &DayweekTable{}, daywk, stderrMsg())
 	return daywk
 }
 
@@ -678,7 +678,7 @@ func TestBuildDayweek_WeekOverridesCatalog(t *testing.T) {
 	tbl := &DayweekTable{Start: &WeekInput{Month: 1, Day: 1, Weekday: "Mon"}}
 
 	daywk := make([]int, 366)
-	buildDayweek(&WeekInput{Month: 1, Day: 1, Weekday: "Sun"}, tbl, daywk, os.Stderr)
+	buildDayweek(&WeekInput{Month: 1, Day: 1, Weekday: "Sun"}, tbl, daywk, stderrMsg())
 
 	if daywk[1] != 6 { // Sun
 		t.Errorf("daywk[1] = %d, want 6 (Sun)", daywk[1])
@@ -693,7 +693,7 @@ func TestBuildDayweek_UsesCatalogWhenWeekAbsent(t *testing.T) {
 	tbl := &DayweekTable{Start: &WeekInput{Month: 1, Day: 1, Weekday: "Mon"}}
 
 	daywk := make([]int, 366)
-	buildDayweek(nil, tbl, daywk, os.Stderr)
+	buildDayweek(nil, tbl, daywk, stderrMsg())
 
 	if daywk[1] != 0 {
 		t.Errorf("daywk[1] = %d, want 0 (Mon)", daywk[1])
@@ -708,7 +708,7 @@ func TestBuildDayweek_HolidaysOverwrite(t *testing.T) {
 	tbl := &DayweekTable{Holidays: []MonthDay{{Month: 1, Day: 3}, {Month: 12, Day: 31}}}
 
 	daywk := make([]int, 366)
-	buildDayweek(&WeekInput{Month: 1, Day: 1, Weekday: "Mon"}, tbl, daywk, os.Stderr)
+	buildDayweek(&WeekInput{Month: 1, Day: 1, Weekday: "Mon"}, tbl, daywk, stderrMsg())
 
 	if daywk[3] != 7 {
 		t.Errorf("daywk[3] = %d, want 7 (Hol)", daywk[3])
@@ -725,7 +725,7 @@ func TestBuildDayweek_HolidaysOverwrite(t *testing.T) {
 // 起算日が年の途中でも 365 日分が埋まる。
 func TestBuildDayweek_StartMidYearWraps(t *testing.T) {
 	daywk := make([]int, 366)
-	buildDayweek(&WeekInput{Month: 7, Day: 1, Weekday: "Mon"}, &DayweekTable{}, daywk, os.Stderr)
+	buildDayweek(&WeekInput{Month: 7, Day: 1, Weekday: "Mon"}, &DayweekTable{}, daywk, stderrMsg())
 
 	if daywk[182] != 0 { // 7/1 = Mon
 		t.Errorf("daywk[182] = %d, want 0", daywk[182])
@@ -746,10 +746,10 @@ func TestDayweek_KeySelectsSource(t *testing.T) {
 	const efl = "1/1=Mon\nholiday 1/3 ;\n"
 
 	withWeek := make([]int, 366)
-	Dayweek(efl, "1/1=Sun ; \n", withWeek, 1, os.Stderr)
+	Dayweek(efl, "1/1=Sun ; \n", withWeek, 1, stderrMsg())
 
 	withoutWeek := make([]int, 366)
-	Dayweek(efl, "1/1=Sun ; \n", withoutWeek, 0, os.Stderr)
+	Dayweek(efl, "1/1=Sun ; \n", withoutWeek, 0, stderrMsg())
 
 	if withWeek[1] != 6 {
 		t.Errorf("key=1: daywk[1] = %d, want 6 (WEEK の Sun)", withWeek[1])
@@ -800,7 +800,7 @@ func TestSchdl_ValPointerStableAcrossEeschdlr(t *testing.T) {
 	// buildExsrf 等がやるのと同じ経路でポインタを取る
 	valPtr := make([]*float64, len(schdl.Sch))
 	for i := range schdl.Sch {
-		p := schdlValPtr(schdl, schdl.Sch[i].name, os.Stderr)
+		p := schdlValPtr(schdl, schdl.Sch[i].name, stderrMsg())
 		if p == nil {
 			t.Fatalf("schdlValPtr(%q) = nil", schdl.Sch[i].name)
 		}
@@ -1020,9 +1020,9 @@ func TestWeekAndDayweek_JSONRoundTrip(t *testing.T) {
 	}
 
 	a := make([]int, 366)
-	buildDayweek(week, tbl, a, os.Stderr)
+	buildDayweek(week, tbl, a, stderrMsg())
 	c := make([]int, 366)
-	buildDayweek(&backWeek, &backTbl, c, os.Stderr)
+	buildDayweek(&backWeek, &backTbl, c, stderrMsg())
 	if diff := cmp.Diff(a, c); diff != "" {
 		t.Errorf("JSON 往復前後で曜日表が一致しない (-before +after):\n%s", diff)
 	}

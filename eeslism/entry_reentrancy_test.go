@@ -56,9 +56,7 @@ func TestEntry_TwiceProducesIdenticalOutput(t *testing.T) {
 
 	run := func(label string) map[string]string {
 		var entryErr error
-		captureStdout(t, func() {
-			entryErr = Entry(inputName, absEflPath)
-		})
+		entryErr = entryQuiet(inputName, absEflPath)
 		if entryErr != nil {
 			t.Fatalf("%s: Entry failed: %v", label, entryErr)
 		}
@@ -95,7 +93,7 @@ func TestEntry_TwiceProducesIdenticalOutput(t *testing.T) {
 // (出力ファイルは入力ファイルと同じディレクトリに作られる)。
 func TestEntry_ConcurrentRunsProduceIdenticalOutput(t *testing.T) {
 	const srcInput = "../tests/comparison/testdata/L1_basic/simple_room_vent/simple_room_vent_test.txt"
-	const runs = 2
+	const runs = 3
 
 	absEflPath, err := filepath.Abs("../Base")
 	if err != nil {
@@ -123,10 +121,7 @@ func TestEntry_ConcurrentRunsProduceIdenticalOutput(t *testing.T) {
 
 	// 基準: 単独実行
 	single := prepare()
-	var singleErr error
-	captureStdout(t, func() {
-		singleErr = Entry(single, absEflPath)
-	})
+	singleOut, singleErr := entryStdout(single, absEflPath)
 	if singleErr != nil {
 		t.Fatalf("single run: Entry failed: %v", singleErr)
 	}
@@ -147,28 +142,31 @@ func TestEntry_ConcurrentRunsProduceIdenticalOutput(t *testing.T) {
 	for i := range inputs {
 		inputs[i] = prepare()
 	}
+	// 標準出力相当は実行ごとの Writer に受ける(os.Stdout は差し替えない)
 	errs := make([]error, runs)
-	captureStdout(t, func() {
-		var wg sync.WaitGroup
-		for i := range inputs {
-			wg.Add(1)
-			go func(i int) {
-				defer wg.Done()
-				defer func() {
-					if r := recover(); r != nil {
-						errs[i] = fmt.Errorf("panic: %v", r)
-					}
-				}()
-				errs[i] = Entry(inputs[i], absEflPath)
-			}(i)
-		}
-		wg.Wait()
-	})
+	outs := make([]string, runs)
+	var wg sync.WaitGroup
+	for i := range inputs {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			defer func() {
+				if r := recover(); r != nil {
+					errs[i] = fmt.Errorf("panic: %v", r)
+				}
+			}()
+			outs[i], errs[i] = entryStdout(inputs[i], absEflPath)
+		}(i)
+	}
+	wg.Wait()
 
 	for i := range inputs {
 		if errs[i] != nil {
 			t.Errorf("concurrent run %d: Entry failed: %v", i, errs[i])
 			continue
+		}
+		if got, want := normDir(outs[i], inputs[i]), normDir(singleOut, single); got != want {
+			t.Errorf("concurrent run %d: 標準出力が単独実行と一致しない\n got tail %q\nwant tail %q", i, tail(got, 300), tail(want, 300))
 		}
 		got := snapshotOutputFilesIn(t, filepath.Dir(inputs[i]))
 		assertSnapshotsEqual(t, want, got)
@@ -217,9 +215,7 @@ func TestEntry_DoesNotLeakFileDescriptors(t *testing.T) {
 
 	runEntry := func() {
 		var entryErr error
-		captureStdout(t, func() {
-			entryErr = Entry(inputName, absEflPath)
-		})
+		entryErr = entryQuiet(inputName, absEflPath)
 		if entryErr != nil {
 			t.Fatalf("Entry failed: %v", entryErr)
 		}

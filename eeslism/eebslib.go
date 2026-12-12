@@ -2,7 +2,6 @@ package eeslism
 
 import (
 	"fmt"
-	"os"
 	"strings"
 )
 
@@ -17,14 +16,14 @@ import (
 // DTO から直接モデルを組み立てたい場合は buildExsrf を単独で呼べばよい。
 // テキスト経路も必ずこの2段を通るため、比較テストが DTO→構築 を毎回検証する。
 func Exsfdata(section *EeTokens, dsn string, Exsf *EXSFS, Schdl *SCHDL, Simc *SIMCONTL) {
-	buildExsrf(parseExsrf(section, Simc.Ferr), Exsf, Schdl, Simc)
+	buildExsrf(parseExsrf(section, Simc.msg()), Exsf, Schdl, Simc)
 }
 
 // parseExsrf は EXSRF セクションのトークン列を解釈して DTO を返す。
 //
 // ここでは字句解釈だけを行い、スケジュール名の解決・既定値の適用・
 // 方位角の相対参照の解決・日射パラメータの事前計算は一切行わない(buildExsrf の担当)。
-func parseExsrf(section *EeTokens, ferr *os.File) *ExsrfInput {
+func parseExsrf(section *EeTokens, ferr msgOut) *ExsrfInput {
 	in := new(ExsrfInput)
 
 	// 最初の行: 全体に対する設定
@@ -37,7 +36,7 @@ func parseExsrf(section *EeTokens, ferr *os.File) *ExsrfInput {
 			// 全面地物の日射反射率[-]
 			dfrg, err := readFloat(s[2:])
 			if err != nil || dfrg < 0.0 || dfrg > 1.0 {
-				cfprintf(os.Stderr, "%s の設置値が不適切です", s)
+				cfprintf(ferr.stderr(), "%s の設置値が不適切です", s)
 				eeslismExit(1)
 			}
 			in.GroundReflectance = dfrg
@@ -171,7 +170,7 @@ func buildExsrf(in *ExsrfInput, Exsf *EXSFS, Schdl *SCHDL, Simc *SIMCONTL) {
 		Exsf.Alosch = CreateConstantValuePointer(in.AloDefault.Value)
 		Exsf.Alotype = Alotype_Schedule
 	case AloSpecName:
-		if p := schdlValPtr(Schdl, in.AloDefault.Name, Simc.Ferr); p != nil {
+		if p := schdlValPtr(Schdl, in.AloDefault.Name, Simc.msg()); p != nil {
 			// スケジュールに基づいて値を変化させる
 			Exsf.Alosch = p
 			Exsf.Alotype = Alotype_Schedule
@@ -226,7 +225,7 @@ func buildExsrf(in *ExsrfInput, Exsf *EXSFS, Schdl *SCHDL, Simc *SIMCONTL) {
 				}
 			}
 			if !found_flag {
-				Eprint(Simc.Ferr, "<Exsfdata>", sf.Azimuth.token())
+				Eprint(Simc.msg(), "<Exsfdata>", sf.Azimuth.token())
 			}
 		}
 
@@ -238,7 +237,7 @@ func buildExsrf(in *ExsrfInput, Exsf *EXSFS, Schdl *SCHDL, Simc *SIMCONTL) {
 			ex.Alo = CreateConstantValuePointer(sf.Alo.Value)
 		case AloSpecName:
 			// スケジュール
-			if p := schdlValPtr(Schdl, sf.Alo.Name, Simc.Ferr); p != nil {
+			if p := schdlValPtr(Schdl, sf.Alo.Name, Simc.msg()); p != nil {
 				ex.Alo = p
 			} else {
 				ex.Alo = envptr(sf.Alo.Name, Simc, nil, nil, nil)
@@ -296,7 +295,7 @@ func buildExsrf(in *ExsrfInput, Exsf *EXSFS, Schdl *SCHDL, Simc *SIMCONTL) {
 //
 // DTO が持つのは名前だけなので、`&Schdl.Val[k]` というアドレス共有は
 // この関数(=構築側)に閉じ込められる。
-func schdlValPtr(Schdl *SCHDL, name string, ferr *os.File) *float64 {
+func schdlValPtr(Schdl *SCHDL, name string, ferr msgOut) *float64 {
 	if Schdl == nil {
 		return nil
 	}
@@ -357,7 +356,7 @@ func (exsf *EXSFS) Exsfsol(Wd *WDAT) {
 //
 //	透過日射熱取得 Qgt [W]
 //	吸収日射熱取得 Qga [W]
-func Glasstga(Ag, tgtn, Bn, cinc, Fsdw, Idr, Idf float64, Cidtype string, Profile, Gamma float64) (Qgt, Qga float64) {
+func Glasstga(Ag, tgtn, Bn, cinc, Fsdw, Idr, Idf float64, Cidtype string, Profile, Gamma float64, ferr msgOut) (Qgt, Qga float64) {
 	var Cid, Cidf, Bid, Bidf float64
 
 	Cid = 0.0
@@ -373,7 +372,7 @@ func Glasstga(Ag, tgtn, Bn, cinc, Fsdw, Idr, Idf float64, Cidtype string, Profil
 		Bid = Cid
 		Bidf = Cidf
 	} else {
-		fmt.Printf("xxxxx <eebslib.c  CidType=%s\n", Cidtype)
+		fmt.Fprintf(ferr.stdout(), "xxxxx <eebslib.c  CidType=%s\n", Cidtype)
 	}
 
 	// 透過日射量の計算

@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"errors"
 	"math"
-	"os"
 	"strings"
 	"testing"
 )
@@ -541,11 +540,11 @@ func TestPumpcfv(t *testing.T) {
 		}
 
 		// Run Pumpcfv
-		Pumpcfv([]*PUMP{pump}, os.Stderr)
+		Pumpcfv([]*PUMP{pump}, stderrMsg())
 
 		// Check results
 		// cG = Spcheat(WATER_FLD) * G = 4186 * 1.0 = 4186
-		expectedCG := spcheatWarn(os.Stderr, WATER_FLD) * 1.0
+		expectedCG := spcheatWarn(stderrMsg(), WATER_FLD) * 1.0
 		if pump.CG != expectedCG {
 			t.Errorf("CG = %v, want %v", pump.CG, expectedCG)
 		}
@@ -596,7 +595,7 @@ func TestPumpcfv(t *testing.T) {
 		}
 
 		// Run Pumpcfv
-		Pumpcfv([]*PUMP{pump}, os.Stderr)
+		Pumpcfv([]*PUMP{pump}, stderrMsg())
 
 		// When OFF, G and E should be set to 0
 		if pump.G != 0.0 {
@@ -650,10 +649,10 @@ func TestPumpcfv(t *testing.T) {
 		}
 
 		// Run Pumpcfv
-		Pumpcfv([]*PUMP{fan}, os.Stderr)
+		Pumpcfv([]*PUMP{fan}, stderrMsg())
 
 		// Check air-specific calculations
-		expectedCG := spcheatWarn(os.Stderr, AIR_FLD) * 0.5
+		expectedCG := spcheatWarn(stderrMsg(), AIR_FLD) * 0.5
 		if fan.CG != expectedCG {
 			t.Errorf("Fan CG = %v, want %v", fan.CG, expectedCG)
 		}
@@ -705,7 +704,7 @@ func TestPumpcfv(t *testing.T) {
 			}
 		}
 
-		Pumpcfv(pumps, os.Stderr)
+		Pumpcfv(pumps, stderrMsg())
 
 		for i, p := range pumps {
 			if p.CG <= 0 {

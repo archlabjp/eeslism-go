@@ -1,5 +1,7 @@
 package eeslism
 
+import "os"
+
 /*
 NewSIMCONTL (New Simulation Control Object)
 
@@ -33,6 +35,11 @@ func NewSIMCONTL() *SIMCONTL {
 	S.Fwdata = nil
 	S.Fwdata2 = nil
 	S.Ferr = nil // C版 e79.c の `ferr = NULL`。Gdata が `<出力名>.log` を開くまではメッセージを標準出力にだけ出す
+	// 標準出力・標準エラー相当の出力先。既定は CLI と同じ os.Stdout / os.Stderr
+	// (NewSIMCONTL を直接使う単体テスト向け)。Entry 経由の実行では
+	// EntryWithOptions が呼び出し側の Writer で上書きする。
+	S.Stdout = os.Stdout
+	S.Stderr = os.Stderr
 	S.Ftsupw = nil
 	S.Timeid = []rune{' ', ' ', ' ', ' ', ' '}
 	S.Helmkey = false

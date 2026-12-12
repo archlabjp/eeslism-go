@@ -16,7 +16,7 @@ func TestCOORDNT_CoordinateTransformations(t *testing.T) {
 		bdp := make([]*BBDP, 0)
 
 		// 関数が呼び出せることを確認
-		result := LP_COORDNT(poly, tree, obs, bdp)
+		result := LP_COORDNT(poly, tree, obs, bdp, msgOut{})
 
 		if result == nil {
 			t.Error("LP_COORDNT should return a valid slice, got nil")
@@ -110,7 +110,7 @@ func TestCOORDNT_CoordinateTransformations(t *testing.T) {
 		bdp := make([]*BBDP, 0)
 
 		// LP_COORDNT関数を呼び出し
-		result := LP_COORDNT(poly, tree, obs, bdp)
+		result := LP_COORDNT(poly, tree, obs, bdp, msgOut{})
 
 		if result == nil {
 			t.Error("LP_COORDNT should return a valid slice")
@@ -298,7 +298,7 @@ func TestLP_COORDNT_WithBDP_SBLK(t *testing.T) {
 		},
 	}
 
-	lp := LP_COORDNT(nil, nil, nil, bdp)
+	lp := LP_COORDNT(nil, nil, nil, bdp, msgOut{})
 
 	if len(lp) != 8 {
 		t.Errorf("Expected 8 P_MENN objects for BDP with SBLK, but got %d", len(lp))
@@ -314,7 +314,7 @@ func TestLP_COORDNT_WithObs(t *testing.T) {
 		{fname: obsShape_I_TRI, obsname: "itri1", x: 1, y: 2, z: 3, H: 4, W: 6, Wa: 30, Wb: 60, ref: [4]float64{0.2, 0.2, 0.2, 0.2}, rgb: [3]float64{0.5, 0.5, 0.5}},
 	}
 
-	lp := LP_COORDNT(nil, nil, obs, nil)
+	lp := LP_COORDNT(nil, nil, obs, nil, msgOut{})
 
 	if len(lp) != 7 {
 		t.Errorf("Expected 7 P_MENN objects for OBS, but got %d", len(lp))
@@ -327,7 +327,7 @@ func TestLP_COORDNT_WithTree(t *testing.T) {
 		{treetype: treeType_A, treename: "tree1", x: 1, y: 2, z: 3, W1: 0.5, W2: 2, W3: 3, W4: 1, H1: 2, H2: 3, H3: 1},
 	}
 
-	lp := LP_COORDNT(nil, tree, nil, nil)
+	lp := LP_COORDNT(nil, tree, nil, nil, msgOut{})
 
 	if len(lp) != 20 {
 		t.Errorf("Expected 20 P_MENN objects for TREE, but got %d", len(lp))
@@ -346,7 +346,7 @@ func TestLP_COORDNT_WithPoly(t *testing.T) {
 		},
 	}
 
-	lp := LP_COORDNT(poly, nil, nil, nil)
+	lp := LP_COORDNT(poly, nil, nil, nil, msgOut{})
 
 	if len(lp) != 1 {
 		t.Errorf("Expected 1 P_MENN object for POLYGN, but got %d", len(lp))

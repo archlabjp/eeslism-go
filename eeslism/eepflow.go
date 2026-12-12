@@ -64,7 +64,7 @@ func Pflow(Simc *SIMCONTL, _Mpath []*MPATH, Wd *WDAT) {
 		for m, Mpath := range _Mpath {
 
 			if Simc.Debug {
-				fmt.Printf("m=%d mMAX=%d name=%s\n", m, len(_Mpath), Mpath.Name)
+				fmt.Fprintf(Simc.stdout(), "m=%d mMAX=%d name=%s\n", m, len(_Mpath), Mpath.Name)
 			}
 
 			// 流量が既知の末端流量の初期化
@@ -78,7 +78,7 @@ func Pflow(Simc *SIMCONTL, _Mpath []*MPATH, Wd *WDAT) {
 				Plist.G = 0.0
 
 				if Simc.Debug {
-					fmt.Printf("i=%d iMAX=%d name=%s\n", i, len(Mpath.Plist), get_string_or_null(Plist.Name))
+					fmt.Fprintf(Simc.stdout(), "i=%d iMAX=%d name=%s\n", i, len(Mpath.Plist), get_string_or_null(Plist.Name))
 				}
 
 				// 流量が既知の末端経路
@@ -95,7 +95,7 @@ func Pflow(Simc *SIMCONTL, _Mpath []*MPATH, Wd *WDAT) {
 						if vc == nil || vc.Org {
 							if vc.X < 0.0 {
 								s = fmt.Sprintf("%s のバルブ開度 %f が不正です。", vc.Name, vc.X)
-								Eprint(Simc.Ferr, "<Pflow>", s)
+								Eprint(Simc.msg(), "<Pflow>", s)
 							}
 							Plist.G = vc.X * *Plist.Go
 						} else {
@@ -123,7 +123,7 @@ func Pflow(Simc *SIMCONTL, _Mpath []*MPATH, Wd *WDAT) {
 					} else if Plist.Valv != nil && Plist.Valv.Count > 0 {
 						Plist.G = Plist.Gcalc
 					} else if Plist.NOMVAV > 0 {
-						Plist.G = OMflowcalc(Plist.OMvav, Wd)
+						Plist.G = OMflowcalc(Plist.OMvav, Wd, Simc.msg())
 					}
 
 					if Plist.G <= 0.0 {
@@ -175,7 +175,7 @@ func Pflow(Simc *SIMCONTL, _Mpath []*MPATH, Wd *WDAT) {
 
 			for i = 0; i < NG; i++ {
 				if Simc.Debug {
-					fmt.Printf("i=%d iMAX=%d\n", i, NG)
+					fmt.Fprintf(Simc.stdout(), "i=%d iMAX=%d\n", i, NG)
 				}
 
 				cmp = Mpath.Cbcmp[i]
@@ -186,13 +186,13 @@ func Pflow(Simc *SIMCONTL, _Mpath []*MPATH, Wd *WDAT) {
 				if cmp == nil {
 					Err = fmt.Sprintf("%s: 流量が未設定の末端経路があります NGv=%d i=%d",
 						Mpath.Name, NG, i)
-					Eprint(Simc.Ferr, "<Pflow>", Err)
-					Preexit()
+					Eprint(Simc.msg(), "<Pflow>", Err)
+					Preexit(Simc.stdout())
 					eeslismExit(EXIT_PFLOW)
 				}
 
 				if Simc.Debug {
-					fmt.Printf("<Pflow> Name=%s\n", cmp.Name)
+					fmt.Fprintf(Simc.stdout(), "<Pflow> Name=%s\n", cmp.Name)
 				}
 
 				// Elinsがnilまたは空の場合はスキップ
@@ -204,7 +204,7 @@ func Pflow(Simc *SIMCONTL, _Mpath []*MPATH, Wd *WDAT) {
 					eli = cmp.Elins[j]
 
 					if Simc.Debug {
-						fmt.Printf("j=%d jMAX=%d\n", j, cmp.Nin)
+						fmt.Fprintf(Simc.stdout(), "j=%d jMAX=%d\n", j, cmp.Nin)
 					}
 
 					// Lpathがnilの場合はスキップ
@@ -223,8 +223,8 @@ func Pflow(Simc *SIMCONTL, _Mpath []*MPATH, Wd *WDAT) {
 
 						if n < 0 || n >= NG {
 							Err = fmt.Sprintf("n=%d", n)
-							Eprint(Simc.Ferr, "<Pflow>", Err)
-							Preexit()
+							Eprint(Simc.msg(), "<Pflow>", Err)
+							Preexit(Simc.stdout())
 							eeslismExit(EXIT_PFLOW)
 						}
 
@@ -247,8 +247,8 @@ func Pflow(Simc *SIMCONTL, _Mpath []*MPATH, Wd *WDAT) {
 
 						if n < 0 || n >= NG {
 							Err = fmt.Sprintf(Err, "n=%d", n)
-							Eprint(Simc.Ferr, "<Pflow>", Err)
-							Preexit()
+							Eprint(Simc.msg(), "<Pflow>", Err)
+							Preexit(Simc.stdout())
 							eeslismExit(EXIT_PFLOW)
 						}
 
@@ -261,13 +261,13 @@ func Pflow(Simc *SIMCONTL, _Mpath []*MPATH, Wd *WDAT) {
 
 				if Simc.Debug {
 					for i = 0; i < NG; i++ {
-						fmt.Printf("%s\t", Mpath.Cbcmp[i].Name)
+						fmt.Fprintf(Simc.stdout(), "%s\t", Mpath.Cbcmp[i].Name)
 
 						for j = 0; j < NG; j++ {
-							fmt.Printf("%6.1f", A[i*NG+j])
+							fmt.Fprintf(Simc.stdout(), "%6.1f", A[i*NG+j])
 						}
 
-						fmt.Printf("\t%.5f\n", Y[i])
+						fmt.Fprintf(Simc.stdout(), "\t%.5f\n", Y[i])
 					}
 				}
 
@@ -284,16 +284,16 @@ func Pflow(Simc *SIMCONTL, _Mpath []*MPATH, Wd *WDAT) {
 				}
 
 				if NG > 1 {
-					matinvExit(Simc.Ferr, Matinv(A, NG, NG, "<Pflow>"))
+					matinvExit(Simc.msg(), Matinv(A, NG, NG, "<Pflow>"))
 					Matmalv(A, Y, NG, NG, X)
 				} else {
 					X[0] = Y[0] / A[0]
 				}
 
 				if Simc.Debug {
-					fmt.Printf("<Pflow>  Flow Rate\n")
+					fmt.Fprintf(Simc.stdout(), "<Pflow>  Flow Rate\n")
 					for i = 0; i < NG; i++ {
-						fmt.Printf("\t%6.2f\n", X[i])
+						fmt.Fprintf(Simc.stdout(), "\t%6.2f\n", X[i])
 					}
 				}
 
@@ -312,7 +312,7 @@ func Pflow(Simc *SIMCONTL, _Mpath []*MPATH, Wd *WDAT) {
 			for i, Plist := range Mpath.Plist {
 
 				if Simc.Debug {
-					fmt.Printf("<< Pflow >> e i=%d iMAX=%d control=%c G=%.5f\n",
+					fmt.Fprintf(Simc.stdout(), "<< Pflow >> e i=%d iMAX=%d control=%c G=%.5f\n",
 						i, len(Mpath.Plist), Plist.Control, Plist.G)
 				}
 
@@ -340,7 +340,7 @@ func Pflow(Simc *SIMCONTL, _Mpath []*MPATH, Wd *WDAT) {
 							G0 = 0.0
 						}
 
-						fmt.Printf("< Pflow > j=%d\tjMAX=%d\tPelm-G=%.5f\tPlist->G=%.5f\n",
+						fmt.Fprintf(Simc.stdout(), "< Pflow > j=%d\tjMAX=%d\tPelm-G=%.5f\tPlist->G=%.5f\n",
 							j, len(Plist.Pelm), G0, Plist.G)
 					}
 				}

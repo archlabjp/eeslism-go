@@ -20,7 +20,6 @@ import (
 	"fmt"
 	"io"
 	"math"
-	"os"
 	"strings"
 )
 
@@ -148,7 +147,7 @@ Hccdwint (Heating/Cooling Coil Dry/Wet Initialization)
 */
 // 【注意】初期化専用ではなく、時間ステップごと(VAV 反復ごと)に Mecscf から呼ばれ、
 // 前回 Hccdwreset が切り替えた Wet をカタログの eh から決まる初期状態に戻す。
-func Hccdwint(_hcc []*HCC) {
+func Hccdwint(_hcc []*HCC, ferr msgOut) {
 	for _, hcc := range _hcc {
 
 		// 乾きコイルと湿りコイルの判定
@@ -164,7 +163,7 @@ func Hccdwint(_hcc []*HCC) {
 		} else if hcc.Cat.KA > 0.0 {
 			hcc.Etype = 'k' // 変動タイプ
 		} else {
-			fmt.Printf("Hcc %s  Undefined Character et or KA\n", hcc.Name)
+			fmt.Fprintf(ferr.stdout(), "Hcc %s  Undefined Character et or KA\n", hcc.Name)
 			hcc.Etype = '-'
 		}
 
@@ -210,7 +209,7 @@ Hcccfv (Heating/Cooling Coil Characteristic Function Value Calculation)
 空調システムの熱負荷計算、室内温湿度環境の予測、
 およびエネルギー消費量予測を行うための重要な役割を果たします。
 */
-func Hcccfv(_hcc []*HCC, ferr *os.File) {
+func Hcccfv(_hcc []*HCC, ferr msgOut) {
 	for _, hcc := range _hcc {
 		hcc.Ga = 0.0
 		hcc.Gw = 0.0
@@ -326,7 +325,7 @@ Hccdwreset (Heating/Cooling Coil Dry/Wet Reset)
 */
 // 【注意】収束計算のループ内で hcc.Wet を書き換え、係数(Hcccfv)を再計算する。
 // 書き換えた Wet は次の Mecscf→Hccdwint で eh から決まる値に戻る。
-func Hccdwreset(Hcc []*HCC, DWreset *int, ferr *os.File) {
+func Hccdwreset(Hcc []*HCC, DWreset *int, ferr msgOut) {
 	for i, hcc := range Hcc {
 		xain := hcc.Cmp.Elins[1].Sysvin // <給気>絶対湿度 [kg/kg]
 		Twin := hcc.Cmp.Elins[2].Sysvin // <給水>温水の温度 [C]

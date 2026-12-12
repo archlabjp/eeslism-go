@@ -95,7 +95,7 @@ func (Room *ROOM) Qischdlr(Simc *SIMCONTL) {
 	Room.AL = 0.0
 
 	if Simc.Debug {
-		fmt.Printf("<Qischdlr> Name=%s\n", Room.Name)
+		fmt.Fprintf(Simc.stdout(), "<Qischdlr> Name=%s\n", Room.Name)
 	}
 
 	if Room.Hmsch != nil && *Room.Hmsch > 0.0 {
@@ -106,11 +106,11 @@ func (Room *ROOM) Qischdlr(Simc *SIMCONTL) {
 
 			if wk < 0 || wk > 8 {
 				s := fmt.Sprintf("Room=%s wk=%d", Room.Name, wk)
-				Eprint(Simc.Ferr, "<Qischdlr>", s)
+				Eprint(Simc.msg(), "<Qischdlr>", s)
 			}
 
 			if Simc.Debug {
-				fmt.Printf("wk=%d\n", wk)
+				fmt.Fprintf(Simc.stdout(), "wk=%d\n", wk)
 			}
 
 			Eo := Room.cmp.Elouts
@@ -126,7 +126,7 @@ func (Room *ROOM) Qischdlr(Simc *SIMCONTL) {
 			Room.HL = Ht[wk]*N - Q
 
 			if Simc.Debug {
-				fmt.Printf("Hc=%f Hr=%f HL=%f\n", Room.Hc, Room.Hr, Room.HL)
+				fmt.Fprintf(Simc.stdout(), "Hc=%f Hr=%f HL=%f\n", Room.Hc, Room.Hr, Room.HL)
 			}
 		}
 	}

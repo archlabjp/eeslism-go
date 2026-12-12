@@ -19,7 +19,6 @@ package eeslism
 import (
 	"bufio"
 	"fmt"
-	"os"
 	"strconv"
 	"strings"
 )
@@ -69,7 +68,7 @@ DTO から直接モデルを組み立てたい場合は buildWall を単独で�
 物性値を置く。テキスト経路も必ずこの経路を通るため、比較テストが
 DTO→構築 を毎回検証する。
 */
-func Walldata(section *EeTokens, fbmlist string, Wall *[]*WALL, dfwl *DFWL, pcm []*PCM, ferr *os.File) {
+func Walldata(section *EeTokens, fbmlist string, Wall *[]*WALL, dfwl *DFWL, pcm []*PCM, ferr msgOut) {
 	buildWall(parseWall(section, ferr), parseWbmlist(fbmlist, ferr), Wall, dfwl, pcm, ferr)
 }
 
@@ -77,7 +76,7 @@ func Walldata(section *EeTokens, fbmlist string, Wall *[]*WALL, dfwl *DFWL, pcm 
 //
 // ここでは字句解釈だけを行い、材料カタログの参照・PCM の名前解決・既定値の適用・
 // 屋根/天井の層順反転・派生量計算(Walli など)は一切行わない(buildWall の担当)。
-func parseWall(section *EeTokens, ferr *os.File) *WallInput {
+func parseWall(section *EeTokens, ferr msgOut) *WallInput {
 	in := new(WallInput)
 
 	for section.IsEnd() == false {
@@ -327,7 +326,7 @@ func splitWallLayerPCM(code string) (string, *WallLayerPCM) {
 //
 // 1行が `<材料コード> <熱伝導率[W/mK]> <容積比熱[kJ/m3K]>` で、
 // `!` 以降のコメントと空行、`*` 以降は wbmlistcount が取り除く。
-func parseWbmlist(fbmlist string, ferr *os.File) []WallMaterial {
+func parseWbmlist(fbmlist string, ferr msgOut) []WallMaterial {
 	var materials []WallMaterial
 
 	for _, line := range wbmlistcount(fbmlist) {
@@ -374,7 +373,7 @@ func parseWbmlist(fbmlist string, ferr *os.File) []WallMaterial {
 //
 // catalog は材料カタログ(テキスト経路では `wbmlist.efl` の内容)。
 // カタログファイルを使わない場合は nil を渡し、`in.Materials` に物性値を置けばよい。
-func buildWall(in *WallInput, catalog []WallMaterial, Wall *[]*WALL, dfwl *DFWL, pcm []*PCM, ferr *os.File) {
+func buildWall(in *WallInput, catalog []WallMaterial, Wall *[]*WALL, dfwl *DFWL, pcm []*PCM, ferr msgOut) {
 	// 材料リスト。DTO 内蔵のカタログを先に置くことで、同名の材料は DTO 側が優先される。
 	W := make([]BMLST, 0, len(in.Materials)+len(catalog))
 	for _, m := range in.Materials {
@@ -667,7 +666,7 @@ Windowdata (Window Data Input)
 DTO から直接モデルを組み立てたい場合は buildWindow を単独で呼べばよい。
 テキスト経路も必ずこの経路を通るため、比較テストが DTO→構築 を毎回検証する。
 */
-func Windowdata(section *EeTokens, Window *[]*WINDOW, ferr *os.File) {
+func Windowdata(section *EeTokens, Window *[]*WINDOW, ferr msgOut) {
 	buildWindow(parseWindow(section, ferr), Window, ferr)
 }
 
@@ -681,7 +680,7 @@ func Windowdata(section *EeTokens, Window *[]*WINDOW, ferr *os.File) {
 // `strncmp(s,"Cidtype",7)`(前方一致)で分岐するが、書式仕様上のキーは
 // すべて下の完全一致 switch と同じ分岐に落ちる(検証済み)。差が出るのは
 // `tXXX=` のような不正キーだけで、C版は黙って tgtn に代入し、Go版は警告を出す。
-func parseWindow(section *EeTokens, ferr *os.File) *WindowInput {
+func parseWindow(section *EeTokens, ferr msgOut) *WindowInput {
 	E := fmt.Sprintf(ERRFMT, "WINDOW")
 
 	in := new(WindowInput)
@@ -765,7 +764,7 @@ func parseWindow(section *EeTokens, ferr *os.File) *WindowInput {
 // ここで行うこと:
 //   - 既定値の適用(NewWINDOW の初期値: Ei=Eo=0.9, Cidtype="N", ほかは 0)
 //   - 窓名称の重複検査
-func buildWindow(in *WindowInput, Window *[]*WINDOW, ferr *os.File) {
+func buildWindow(in *WindowInput, Window *[]*WINDOW, ferr msgOut) {
 	*Window = make([]*WINDOW, 0, len(in.Windows))
 
 	for i := range in.Windows {
@@ -861,7 +860,7 @@ buildSunbrk 側に置いてある。DTO は寸法を `*float64`(nil=未指定)�
 常に "SUNBRK" で、buildSunbrk はそれを直接埋め込む。Exsfdata が DTO 分割後に
 dsn を使わなくなったのと同じ扱い。
 */
-func Snbkdata(section *EeTokens, dsn string, Snbk *[]*SNBK, ferr *os.File) {
+func Snbkdata(section *EeTokens, dsn string, Snbk *[]*SNBK, ferr msgOut) {
 	buildSunbrk(parseSunbrk(section), Snbk, ferr)
 }
 
@@ -999,7 +998,7 @@ func parseSunbrkWindow(v string) (height, width *float64) {
 //   - 日除けタイプ名 → SNBK.Type(数値)の変換と、`type=` 省略時の引き継ぎ
 //   - 与えられた寸法の組み合わせ(C版の `code` 配列)とタイプの整合検査
 //   - 袖壁 (S / SL) の左右・左のみ・右のみの判別
-func buildSunbrk(in *SunbrkInput, Snbk *[]*SNBK, ferr *os.File) {
+func buildSunbrk(in *SunbrkInput, Snbk *[]*SNBK, ferr msgOut) {
 	// 入力チェック用パターン文字列
 	typstr := []string{
 		"HWDTLR.", // 庇

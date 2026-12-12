@@ -16,7 +16,7 @@ func TestPCMdata(t *testing.T) {
 		var pcm []*PCM
 		var pcmiterate bool
 
-		PCMdata(fi, "test", &pcm, &pcmiterate, os.Stderr)
+		PCMdata(fi, "test", &pcm, &pcmiterate, stderrMsg())
 
 		if len(pcm) != 2 {
 			t.Fatalf("expected 2 PCM entries, got %d", len(pcm))
@@ -67,7 +67,7 @@ func TestPCMdata(t *testing.T) {
 		var pcm []*PCM
 		var pcmiterate bool
 
-		PCMdata(fi, "test", &pcm, &pcmiterate, os.Stderr)
+		PCMdata(fi, "test", &pcm, &pcmiterate, stderrMsg())
 
 		if len(pcm) != 1 {
 			t.Fatalf("expected 1 PCM entry, got %d", len(pcm))
@@ -143,7 +143,7 @@ func TestPCMdata(t *testing.T) {
 		var pcm []*PCM
 		var pcmiterate bool
 
-		PCMdata(fi, "test", &pcm, &pcmiterate, os.Stderr)
+		PCMdata(fi, "test", &pcm, &pcmiterate, stderrMsg())
 
 		if len(pcm) != 1 {
 			t.Fatalf("expected 1 PCM entry, got %d", len(pcm))
@@ -194,7 +194,7 @@ func TestTableRead(t *testing.T) {
 			minTempChng: 0.5,
 		}
 
-		TableRead(ct, nil, os.DirFS("."))
+		TableRead(ct, nil, os.DirFS("."), msgOut{})
 
 		// Check basic properties
 		if ct.itablerow != 7 {
@@ -247,7 +247,7 @@ func TestTableRead(t *testing.T) {
 			minTempChng: 0.5,
 		}
 
-		TableRead(ct, nil, os.DirFS("."))
+		TableRead(ct, nil, os.DirFS("."), msgOut{})
 
 		// Check basic properties
 		if ct.itablerow != 7 {
@@ -297,7 +297,7 @@ func TestTableRead(t *testing.T) {
 		}
 
 		// This should not panic and should handle the error gracefully
-		TableRead(ct, nil, os.DirFS("."))
+		TableRead(ct, nil, os.DirFS("."), msgOut{})
 
 		// Check that arrays are not allocated when file doesn't exist
 		if ct.T != nil {
@@ -317,7 +317,7 @@ func TestFNPCMenthalpy_table_lib(t *testing.T) {
 		tabletype:   'e',
 		minTempChng: 0.5,
 	}
-	TableRead(ct, nil, os.DirFS("."))
+	TableRead(ct, nil, os.DirFS("."), msgOut{})
 
 	t.Run("interpolation within range", func(t *testing.T) {
 		// Test interpolation between 22C (52000) and 24C (55000)
@@ -373,7 +373,7 @@ func TestFNPCMenthalpy_table_lib(t *testing.T) {
 			tabletype:   'e',
 			minTempChng: 0.5,
 		}
-		TableRead(ctGap, nil, os.DirFS("."))
+		TableRead(ctGap, nil, os.DirFS("."), msgOut{})
 		// T[0] == 20.0; lower minTemp to expose the gap
 		ctGap.minTemp = 19.5
 		T := 19.8
@@ -394,7 +394,7 @@ func TestFNPCMstate_table(t *testing.T) {
 		tabletype:   'e',
 		minTempChng: 0.5,
 	}
-	TableRead(ctEnthalpy, nil, os.DirFS("."))
+	TableRead(ctEnthalpy, nil, os.DirFS("."), msgOut{})
 
 	// Setup test data for conductivity table
 	ctConductivity := &CHARTABLE{
@@ -403,7 +403,7 @@ func TestFNPCMstate_table(t *testing.T) {
 		tabletype:   'e',
 		minTempChng: 0.5,
 	}
-	TableRead(ctConductivity, nil, os.DirFS("."))
+	TableRead(ctConductivity, nil, os.DirFS("."), msgOut{})
 
 	t.Run("enthalpy apparent specific heat calculation", func(t *testing.T) {
 		Told := 22.0

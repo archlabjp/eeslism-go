@@ -17,7 +17,6 @@
 
 package eeslism
 
-import "os"
 import "fmt"
 
 /*
@@ -156,7 +155,7 @@ Roomvar (Room System Equation Creation)
 熱負荷計算、エネルギー消費量予測、
 および省エネルギー対策の検討を行うための重要な役割を果たします。
 */
-func Roomvar(_Room []*ROOM, _Rdpnl []*RDPNL, ferr *os.File) {
+func Roomvar(_Room []*ROOM, _Rdpnl []*RDPNL, ferr msgOut) {
 	for i := range _Room {
 		Room := _Room[i]
 
@@ -230,19 +229,19 @@ func Roomvar(_Room []*ROOM, _Rdpnl []*RDPNL, ferr *os.File) {
 
 		// DEBUG: パネル係数出力
 		if DEBUG_RDPNL_COEFF {
-			fmt.Printf("DEBUG Go Roomvar RDPNL[%d] %s: G=%.15f cG=%.15f\n", i, Rdpnl.Name, G, cG)
-			fmt.Printf("  EPC=%.15f Epw=%.15f EPt[0]=%.15f\n", Rdpnl.EPC, Rdpnl.Epw, Rdpnl.EPt[0])
-			fmt.Printf("  Coeffo=%.15f Co=%.15f\n", compnt.Elouts[0].Coeffo, compnt.Elouts[0].Co)
+			fmt.Fprintf(ferr.stdout(), "DEBUG Go Roomvar RDPNL[%d] %s: G=%.15f cG=%.15f\n", i, Rdpnl.Name, G, cG)
+			fmt.Fprintf(ferr.stdout(), "  EPC=%.15f Epw=%.15f EPt[0]=%.15f\n", Rdpnl.EPC, Rdpnl.Epw, Rdpnl.EPt[0])
+			fmt.Fprintf(ferr.stdout(), "  Coeffo=%.15f Co=%.15f\n", compnt.Elouts[0].Coeffo, compnt.Elouts[0].Co)
 			// 室温と壁温の出力
 			if Rdpnl.MC > 0 {
 				rm := Rdpnl.rm[0]
-				fmt.Printf("  Room[0]=%s Tr=%.15f\n", rm.Name, rm.Tr)
+				fmt.Fprintf(ferr.stdout(), "  Room[0]=%s Tr=%.15f\n", rm.Name, rm.Tr)
 			}
 			if len(Rdpnl.sd) > 0 {
 				sd := Rdpnl.sd[0]
-				fmt.Printf("  Sd[0] Ts=%.15f Te=%.15f\n", sd.Ts, sd.Te)
+				fmt.Fprintf(ferr.stdout(), "  Sd[0] Ts=%.15f Te=%.15f\n", sd.Ts, sd.Te)
 				if sd.mw != nil && len(sd.mw.Told) > 0 {
-					fmt.Printf("  Mw.Told[0]=%.15f\n", sd.mw.Told[0])
+					fmt.Fprintf(ferr.stdout(), "  Mw.Told[0]=%.15f\n", sd.mw.Told[0])
 				}
 			}
 		}

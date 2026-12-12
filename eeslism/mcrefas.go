@@ -21,7 +21,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"strconv"
 	"strings"
 )
@@ -231,7 +230,7 @@ func buildRefaRating(r *RefaRating) *HPCH {
 
 /*  冷凍機／ヒ－トポンプの圧縮機特性設定   */
 
-func Refaint(Refa []*REFA, Wd *WDAT, Compnt []*COMPNT) {
+func Refaint(Refa []*REFA, Wd *WDAT, Compnt []*COMPNT, ferr msgOut) {
 	var Cmp *RFCMP
 	var Teo, Tco, cGex, Qeo, Qco float64
 	var Qes, Qcs, Ws, ke, kc, kw, E float64
@@ -241,11 +240,11 @@ func Refaint(Refa []*REFA, Wd *WDAT, Compnt []*COMPNT) {
 		refa.Ta = &Wd.T
 
 		if refa.Cat.awtyp != 'a' {
-			fmt.Printf("Refcfi   awtyp=%c\n", refa.Cat.awtyp)
+			fmt.Fprintf(ferr.stdout(), "Refcfi   awtyp=%c\n", refa.Cat.awtyp)
 		}
 		if refa.Cmp.Roomname != "" {
 			refa.Room = roomptr(refa.Cmp.Roomname, Compnt)
-			fmt.Printf("RefaRoom=%s\n", refa.Cmp.Roomname)
+			fmt.Fprintf(ferr.stdout(), "RefaRoom=%s\n", refa.Cmp.Roomname)
 		}
 
 		for m := range refa.Cat.mode {
@@ -306,7 +305,7 @@ func Refaint(Refa []*REFA, Wd *WDAT, Compnt []*COMPNT) {
 // [IN 1] ---> | REFA | --> [OUT 1]
 //
 //	+------+
-func Refacfv(Refa []*REFA, ferr *os.File) {
+func Refacfv(Refa []*REFA, ferr msgOut) {
 	for _, refa := range Refa {
 		if refa.Cmp.Control != OFF_SW {
 			Eo1 := refa.Cmp.Elouts[0]
@@ -329,7 +328,7 @@ func Refacfv(Refa []*REFA, ferr *os.File) {
 						s := fmt.Sprintf("xxxxx refacoeff xxx stop xx  %s chmode=%c  monitor=%s",
 							refa.Name, refa.Chmode, refa.Cmp.Elouts[0].Emonitr.Cmp.Name)
 						Eprint(ferr, "<Refacfv>", s)
-						Preexit()
+						Preexit(ferr.stdout())
 						eeslismExit(EXIT_REFA)
 					}
 				}
@@ -377,7 +376,7 @@ func refacoeff(Refa *REFA, err *int) {
 /* ------------------------------------------------------------- */
 
 // 冷却熱量/加熱量、エネルギーの計算
-func Refaene(Refa []*REFA, LDreset *int, ferr *os.File) {
+func Refaene(Refa []*REFA, LDreset *int, ferr msgOut) {
 	var err, reset int
 	var Emax float64
 	var Eo *ELOUT

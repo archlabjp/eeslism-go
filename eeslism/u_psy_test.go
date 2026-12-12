@@ -338,7 +338,7 @@ func TestFNWbtx(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			result := FNWbtx(tt.temp, tt.x)
+			result := FNWbtx(tt.temp, tt.x, msgOut{})
 			if math.Abs(result-tt.expected) > tt.tolerance {
 				t.Errorf("FNWbtx(%v, %v) = %v, want %v ± %v", tt.temp, tt.x, result, tt.expected, tt.tolerance)
 			}
@@ -437,8 +437,8 @@ func TestFNDbrw(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			twb := FNWbtx(tt.temp, FNXtr(tt.temp, tt.rh))
-			result := FNDbrw(tt.rh, twb)
+			twb := FNWbtx(tt.temp, FNXtr(tt.temp, tt.rh), msgOut{})
+			result := FNDbrw(tt.rh, twb, msgOut{})
 			if math.Abs(result-tt.temp) > tt.tolerance {
 				t.Errorf("FNDbrw(%v, FNWbtx(...)=%v) = %v, want %v ± %v", tt.rh, twb, result, tt.temp, tt.tolerance)
 			}

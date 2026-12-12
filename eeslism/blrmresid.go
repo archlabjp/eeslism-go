@@ -18,7 +18,6 @@ package eeslism
 
 import (
 	"fmt"
-	"os"
 	"regexp"
 	"strings"
 )
@@ -48,7 +47,7 @@ DTO から直接モデルを組み立てたい場合は buildResi を単独で�
 テキスト経路も必ずこの2段を通るため、比較テストが DTO→構築 を毎回検証する。
 */
 func Residata(fi *EeTokens, schdl *SCHDL, rooms []*ROOM, pmvpri *int, simc *SIMCONTL) {
-	buildResi(parseResi(fi, simc.Ferr), schdl, rooms, pmvpri, simc)
+	buildResi(parseResi(fi, simc.msg()), schdl, rooms, pmvpri, simc)
 }
 
 /*
@@ -67,7 +66,7 @@ WALL や PCM で問題になった `strncmp` 前方一致との差は存在し�
 Eespre が `%s` / `%sn` で始まる論理行を bdata から除去済みなので、
 実際にはここへ到達しない。分割前から存在する防御的な分岐なので残している。
 */
-func parseResi(fi *EeTokens, ferr *os.File) *ResiInput {
+func parseResi(fi *EeTokens, ferr msgOut) *ResiInput {
 	errFmt := fmt.Sprintf(ERRFMT, "RESI")
 
 	in := new(ResiInput)
@@ -116,7 +115,7 @@ func parseResi(fi *EeTokens, ferr *os.File) *ResiInput {
 						WorkLevelScheduleName: match[3], // 作業強度設定値名
 					}
 				} else {
-					fmt.Println("No match found.")
+					fmt.Fprintln(ferr.stdout(), "No match found.")
 				}
 			case "comfrt":
 				// 熱環境条件
@@ -129,7 +128,7 @@ func parseResi(fi *EeTokens, ferr *os.File) *ResiInput {
 						WindVelocityScheduleName: match[3], // 室内風速設定値名
 					}
 				} else {
-					fmt.Println("No match found.")
+					fmt.Fprintln(ferr.stdout(), "No match found.")
 				}
 
 			default:
@@ -161,7 +160,7 @@ func buildResi(in *ResiInput, schdl *SCHDL, rooms []*ROOM, pmvpri *int, simc *SI
 	for ri := range in.Rooms {
 		rd := &in.Rooms[ri]
 
-		i, err := idroom(rd.RoomName, rooms, errFmt+rd.RoomName, simc.Ferr)
+		i, err := idroom(rd.RoomName, rooms, errFmt+rd.RoomName, simc.msg())
 		if err != nil {
 			panic(err)
 		}
@@ -201,7 +200,7 @@ DTO から直接モデルを組み立てたい場合は buildAppl を単独で�
 テキスト経路も必ずこの2段を通るため、比較テストが DTO→構築 を毎回検証する。
 */
 func Appldata(fi *EeTokens, schdl *SCHDL, rooms []*ROOM, simc *SIMCONTL) {
-	buildAppl(parseAppl(fi, simc.Ferr), schdl, rooms, simc)
+	buildAppl(parseAppl(fi, simc.msg()), schdl, rooms, simc)
 }
 
 /*
@@ -220,7 +219,7 @@ C版 blrmresid.c は `strcmp` の完全一致(`"L"` / `"As"` / `"Al"` / `"AE"` /
 C版は `sscanf(st+1, "(%lf,%c,%[^)])", ...)` で1文字だけ読む。
 DTO は入力に書かれた文字列をそのまま持ち、先頭1文字を採るのは buildAppl の担当。
 */
-func parseAppl(fi *EeTokens, ferr *os.File) *ApplInput {
+func parseAppl(fi *EeTokens, ferr msgOut) *ApplInput {
 	errFmt := fmt.Sprintf(ERRFMT, "APPL")
 
 	in := new(ApplInput)
@@ -269,7 +268,7 @@ func parseAppl(fi *EeTokens, ferr *os.File) *ApplInput {
 						ScheduleName: match[3], // 照明入力設定値名
 					}
 				} else {
-					fmt.Println("No match found.")
+					fmt.Fprintln(ferr.stdout(), "No match found.")
 				}
 
 			case "As":
@@ -295,23 +294,23 @@ func parseAppl(fi *EeTokens, ferr *os.File) *ApplInput {
 						ScheduleName: match[3], // 設定値名
 					}
 				} else {
-					fmt.Println("No match found.")
+					fmt.Fprintln(ferr.stdout(), "No match found.")
 				}
 
 			case "Al":
 				// 機器潜熱
 				// Al=(基準値[W],設定値名)
-				ad.LatentHeat = parseApplLoad(stVal)
+				ad.LatentHeat = parseApplLoad(stVal, ferr)
 
 			case "AE":
 				// 電力に関する集計を行う
 				// AE=(基準値[W],電力設定値名)
-				ad.Electricity = parseApplLoad(stVal)
+				ad.Electricity = parseApplLoad(stVal, ferr)
 
 			case "AG":
 				// ガスに関する集計を行う
 				// AG=(基準値[W],ガス設定値名)
-				ad.Gas = parseApplLoad(stVal)
+				ad.Gas = parseApplLoad(stVal, ferr)
 
 			default:
 				Eprint(ferr, "<Appldata>", errMsg)
@@ -326,10 +325,10 @@ func parseAppl(fi *EeTokens, ferr *os.File) *ApplInput {
 
 // parseApplLoad は `(<基準値[W]>,<設定値名>)` を読む(Al / AE / AG 共通)。
 // 書式に合わない場合は分割前と同じく "No match found." を表示して nil を返す。
-func parseApplLoad(stVal string) *ApplLoad {
+func parseApplLoad(stVal string, ferr msgOut) *ApplLoad {
 	match := rmresidTuple2Regex.FindStringSubmatch(stVal)
 	if len(match) != 3 {
-		fmt.Println("No match found.")
+		fmt.Fprintln(ferr.stdout(), "No match found.")
 		return nil
 	}
 
@@ -360,7 +359,7 @@ func buildAppl(in *ApplInput, schdl *SCHDL, rooms []*ROOM, simc *SIMCONTL) {
 	for ri := range in.Rooms {
 		ad := &in.Rooms[ri]
 
-		i, err := idroom(ad.RoomName, rooms, errFmt+ad.RoomName, simc.Ferr)
+		i, err := idroom(ad.RoomName, rooms, errFmt+ad.RoomName, simc.msg())
 		if err != nil {
 			panic(err)
 		}

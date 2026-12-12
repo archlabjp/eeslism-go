@@ -1,7 +1,6 @@
 package eeslism
 
 import (
-	"os"
 	"bytes"
 	"strings"
 	"testing"
@@ -20,7 +19,7 @@ func TestRefaint(t *testing.T) {
 			}
 		}()
 
-		Refaint(refas, createBasicWDAT(), createBasicCOMPNT())
+		Refaint(refas, createBasicWDAT(), createBasicCOMPNT(), msgOut{})
 
 		// Verify initialization
 		if refa.Cat != nil {
@@ -41,7 +40,7 @@ func TestRefaint(t *testing.T) {
 			}
 		}()
 
-		Refaint(refas, createBasicWDAT(), createBasicCOMPNT())
+		Refaint(refas, createBasicWDAT(), createBasicCOMPNT(), msgOut{})
 
 		// Verify air-source configuration
 		if refa.Cat != nil && refa.Cat.awtyp == 'a' {
@@ -62,7 +61,7 @@ func TestRefaint(t *testing.T) {
 			}
 		}()
 
-		Refaint(refas, createBasicWDAT(), createBasicCOMPNT())
+		Refaint(refas, createBasicWDAT(), createBasicCOMPNT(), msgOut{})
 
 		// Verify water-source configuration
 		if refa.Cat != nil && refa.Cat.awtyp == 'w' {
@@ -83,7 +82,7 @@ func TestRefaint(t *testing.T) {
 			}
 		}()
 
-		Refaint(refas, createBasicWDAT(), createBasicCOMPNT())
+		Refaint(refas, createBasicWDAT(), createBasicCOMPNT(), msgOut{})
 
 		// Verify chiller configuration
 		if refa.Cat != nil {
@@ -107,7 +106,7 @@ func TestRefaint(t *testing.T) {
 			}
 		}()
 
-		Refaint(refas, createBasicWDAT(), createBasicCOMPNT())
+		Refaint(refas, createBasicWDAT(), createBasicCOMPNT(), msgOut{})
 		t.Log("Multiple REFA initialization completed successfully")
 	})
 
@@ -121,7 +120,7 @@ func TestRefaint(t *testing.T) {
 			}
 		}()
 
-		Refaint(refas, createBasicWDAT(), createBasicCOMPNT())
+		Refaint(refas, createBasicWDAT(), createBasicCOMPNT(), msgOut{})
 		t.Log("Empty REFA list handled successfully")
 	})
 }
@@ -139,7 +138,7 @@ func TestRefacfv(t *testing.T) {
 			}
 		}()
 
-		Refacfv(refas, os.Stderr)
+		Refacfv(refas, stderrMsg())
 
 		// Verify coefficient calculations
 		if refa.Cmp != nil && len(refa.Cmp.Elouts) > 0 {
@@ -160,7 +159,7 @@ func TestRefacfv(t *testing.T) {
 			}
 		}()
 
-		Refacfv(refas, os.Stderr)
+		Refacfv(refas, stderrMsg())
 
 		// Verify cooling mode coefficients
 		if refa.Cat != nil && len(refa.Cat.mode) > 0 {
@@ -183,7 +182,7 @@ func TestRefacfv(t *testing.T) {
 			}
 		}()
 
-		Refacfv(refas, os.Stderr)
+		Refacfv(refas, stderrMsg())
 
 		// Verify heating mode coefficients
 		if refa.Cat != nil && len(refa.Cat.mode) > 0 {
@@ -206,7 +205,7 @@ func TestRefacfv(t *testing.T) {
 			}
 		}()
 
-		Refacfv(refas, os.Stderr)
+		Refacfv(refas, stderrMsg())
 		t.Log("Off control coefficient calculation completed successfully")
 	})
 }
@@ -225,7 +224,7 @@ func TestRefaene(t *testing.T) {
 		}()
 
 		var LDrest int
-		Refaene(refas, &LDrest, os.Stderr)
+		Refaene(refas, &LDrest, stderrMsg())
 
 		// Verify energy calculations
 		t.Logf("Energy calculation results - Q: %.1f W, E: %.1f W", refa.Q, refa.E)
@@ -245,7 +244,7 @@ func TestRefaene(t *testing.T) {
 		}()
 
 		var LDrest int
-		Refaene(refas, &LDrest, os.Stderr)
+		Refaene(refas, &LDrest, stderrMsg())
 
 		// Verify cooling energy calculations
 		if refa.Q < 0 { // Cooling should be negative
@@ -267,7 +266,7 @@ func TestRefaene(t *testing.T) {
 		}()
 
 		var LDrest int
-		Refaene(refas, &LDrest, os.Stderr)
+		Refaene(refas, &LDrest, stderrMsg())
 
 		// Verify heating energy calculations
 		if refa.Q > 0 { // Heating should be positive
@@ -289,7 +288,7 @@ func TestRefaene(t *testing.T) {
 		}()
 
 		var LDrest int
-		Refaene(refas, &LDrest, os.Stderr)
+		Refaene(refas, &LDrest, stderrMsg())
 
 		// Verify COP calculations
 		if refa.Q != 0 && refa.E != 0 {
@@ -317,7 +316,7 @@ func TestRefaene(t *testing.T) {
 		}()
 
 		var LDrest int
-		Refaene(refas, &LDrest, os.Stderr)
+		Refaene(refas, &LDrest, stderrMsg())
 
 		// Verify energy balance (Q = thermal output, E = electrical input)
 		if refa.Q != 0 && refa.E != 0 {
@@ -341,7 +340,7 @@ func TestRefaene(t *testing.T) {
 		}()
 
 		var LDrest int
-		Refaene(refas, &LDrest, os.Stderr)
+		Refaene(refas, &LDrest, stderrMsg())
 
 		// Verify all energy values are zero when OFF
 		if refa.Q == 0.0 && refa.E == 0.0 {
@@ -365,9 +364,9 @@ func TestREFA_PhysicalValidation(t *testing.T) {
 			}
 		}()
 
-		Refacfv(refas, os.Stderr)
+		Refacfv(refas, stderrMsg())
 		var LDrest int
-		Refaene(refas, &LDrest, os.Stderr)
+		Refaene(refas, &LDrest, stderrMsg())
 
 		// Verify COP ranges for different modes
 		if refa.Q != 0 && refa.E != 0 {
@@ -405,9 +404,9 @@ func TestREFA_PhysicalValidation(t *testing.T) {
 			}
 		}()
 
-		Refacfv(refas, os.Stderr)
+		Refacfv(refas, stderrMsg())
 		var LDrest int
-		Refaene(refas, &LDrest, os.Stderr)
+		Refaene(refas, &LDrest, stderrMsg())
 
 		// Verify temperature ranges are physically reasonable
 		if refa.Cat != nil && refa.Cat.awtyp == 'a' {
@@ -432,9 +431,9 @@ func TestREFA_PhysicalValidation(t *testing.T) {
 			}
 		}()
 
-		Refacfv(refas, os.Stderr)
+		Refacfv(refas, stderrMsg())
 		var LDrest int
-		Refaene(refas, &LDrest, os.Stderr)
+		Refaene(refas, &LDrest, stderrMsg())
 
 		// Verify capacity is within design limits
 		if refa.Q != 0 {
@@ -472,9 +471,9 @@ func TestREFA_PerformanceCharacteristics(t *testing.T) {
 				refa.Cmp.Elouts[0].G = factor * 2.0 // Assume 2.0 kg/s full load
 			}
 			
-			Refacfv(refas, os.Stderr)
+			Refacfv(refas, stderrMsg())
 			var LDrest int
-		Refaene(refas, &LDrest, os.Stderr)
+		Refaene(refas, &LDrest, stderrMsg())
 			
 			if refa.Q != 0 && refa.E != 0 {
 				cop := absValue(refa.Q / refa.E)
@@ -509,9 +508,9 @@ func TestREFA_PerformanceCharacteristics(t *testing.T) {
 
 		for _, season := range seasons {
 			// Set seasonal conditions (simplified)
-			Refacfv(refas, os.Stderr)
+			Refacfv(refas, stderrMsg())
 			var LDrest int
-		Refaene(refas, &LDrest, os.Stderr)
+		Refaene(refas, &LDrest, stderrMsg())
 			
 			if refa.Q != 0 && refa.E != 0 {
 				cop := absValue(refa.Q / refa.E)

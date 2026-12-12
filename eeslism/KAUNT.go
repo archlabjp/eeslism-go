@@ -107,7 +107,7 @@ func KAUNT(
 	nday int,
 	gcnt *int,
 	startday int,
-	wlflg int,
+	wlflg int, ferr msgOut,
 ) {
 	mlpn := len(mlp)
 	var rp, h int
@@ -151,13 +151,13 @@ func KAUNT(
 		} else {
 			KOUTEN(x, y, z, ls, ms, ns, &Px, &Py, &Pz, mlp[l].P[0], mlp[l].e)
 			CAT(&ls, &ms, &ns)
-			PRA(&U, ls, ms, ns, Px, Py, Pz)
+			PRA(&U, ls, ms, ns, Px, Py, Pz, ferr)
 
 			rp = len(mlp[l].P) - 2
 
 			/*--多角形ループ　三角形：１回、四角形：２回、、---*/
 			for h = 0; h < rp; h++ {
-				INOROUT(Px, Py, Pz, mlp[l].P[0], mlp[l].P[h+1], mlp[l].P[h+2], &S, &T)
+				INOROUT(Px, Py, Pz, mlp[l].P[0], mlp[l].P[h+1], mlp[l].P[h+2], &S, &T, ferr)
 				if ((S >= 0.0 && T >= 0.0) && ((S + T) <= 1.0)) && (U > 0.0) {
 					span[l] = mathSqrt(Px*Px + Py*Py + Pz*Pz)
 					break // 090131 higuchi debug
@@ -231,7 +231,7 @@ func KAUNT(
 	if (s < 0.0) && (nday == startday) {
 		/*--始めの１回のみ地面のポイントを計算する--*/
 		if *gcnt < gpn {
-			DAINYUU_GP(&p[*gcnt], O, E, ls, ms, ns)
+			DAINYUU_GP(&p[*gcnt], O, E, ls, ms, ns, ferr)
 			R_ZAHYOU(p[*gcnt], G, &p[*gcnt], wa, wb)
 			(*gcnt) = (*gcnt) + 1
 		}

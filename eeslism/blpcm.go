@@ -51,15 +51,15 @@ DTO から直接モデルを組み立てたい場合は buildPCM を単独で呼
 引数 dsn は入力ファイルのパスで、`spcheattable=` / `conducttable=` に
 書かれたテーブル名を解決する起点ディレクトリとしてのみ使う。
 */
-func PCMdata(fi *EeTokens, dsn string, pcm *[]*PCM, pcmiterate *bool, ferr *os.File) {
-	buildPCM(parsePCM(fi, ferr), pcmTableDir(filepath.Dir(dsn)), pcm, pcmiterate)
+func PCMdata(fi *EeTokens, dsn string, pcm *[]*PCM, pcmiterate *bool, ferr msgOut) {
+	buildPCM(parsePCM(fi, ferr), pcmTableDir(filepath.Dir(dsn)), pcm, pcmiterate, ferr)
 }
 
 // parsePCM は PCM セクションのトークン列を解釈して DTO を返す。
 //
 // ここでは字句解釈だけを行い、既定値の適用・未入力を表す番兵値(FNAN)の代入・
 // テーブルファイルの解決・入力チェックの警告出力は一切行わない(buildPCM の担当)。
-func parsePCM(fi *EeTokens, ferr *os.File) *PCMInput {
+func parsePCM(fi *EeTokens, ferr msgOut) *PCMInput {
 	N := PCMcount(fi)
 
 	in := new(PCMInput)
@@ -216,7 +216,7 @@ func (d *PCMDef) params() *PCMParams {
 // tableFS はテーブル名をパスとして解決する読み取り専用ファイルシステム。
 // テキスト経路では入力ファイルのあるディレクトリが渡される。
 // ファイルを使わない場合は nil を渡し、`in.Tables` にテーブルの中身を置けばよい。
-func buildPCM(in *PCMInput, tableFS fs.FS, pcm *[]*PCM, pcmiterate *bool) {
+func buildPCM(in *PCMInput, tableFS fs.FS, pcm *[]*PCM, pcmiterate *bool, ferr msgOut) {
 	if len(in.PCMs) == 0 {
 		return
 	}
@@ -361,12 +361,12 @@ func buildPCM(in *PCMInput, tableFS fs.FS, pcm *[]*PCM, pcmiterate *bool) {
 
 		// テーブルの読み込み（見かけの比熱）
 		if PCMa.Spctype == 't' {
-			TableRead(&PCMa.Chartable[0], in.Tables, tableFS)
+			TableRead(&PCMa.Chartable[0], in.Tables, tableFS, ferr)
 		}
 
 		// テーブルの読み込み（熱伝導率）
 		if PCMa.Condtype == 't' {
-			TableRead(&PCMa.Chartable[1], in.Tables, tableFS)
+			TableRead(&PCMa.Chartable[1], in.Tables, tableFS, ferr)
 		}
 
 		// 入力情報のチェック
@@ -397,7 +397,7 @@ func buildPCM(in *PCMInput, tableFS fs.FS, pcm *[]*PCM, pcmiterate *bool) {
 
 			// 必須入力項目のチェック
 			if Condlin+Condsin+Crolin+Crosin+Tlin+Tsin != 0 {
-				fmt.Printf("<PCMdata> name=%s Condl=%f Conds=%f Crol=%f Cros=%f Tl=%f Ts=%f\n",
+				fmt.Fprintf(ferr.stdout(), "<PCMdata> name=%s Condl=%f Conds=%f Crol=%f Cros=%f Tl=%f Ts=%f\n",
 					PCMa.Name, PCMa.Condl, PCMa.Conds, PCMa.Crol, PCMa.Cros, PCMa.Tl, PCMa.Ts)
 			}
 
@@ -405,32 +405,32 @@ func buildPCM(in *PCMInput, tableFS fs.FS, pcm *[]*PCM, pcmiterate *bool) {
 			switch PCMa.Ctype {
 			case 1, 2:
 				if Qlin+Tsin+Tlin != 0 {
-					fmt.Printf("<PCMdata> name=%s Ql=%f Ts=%f Tl=%f\n",
+					fmt.Fprintf(ferr.stdout(), "<PCMdata> name=%s Ql=%f Ts=%f Tl=%f\n",
 						PCMa.Name, PCMa.Ql, PCMa.Ts, PCMa.Tl)
 				}
 			case 3:
 				if Qlin+Tpin+Tin+Bin != 0 {
-					fmt.Printf("<PCMdata> name=%s Ql=%f Tp=%f T=%f B=%f\n",
+					fmt.Fprintf(ferr.stdout(), "<PCMdata> name=%s Ql=%f Tp=%f T=%f B=%f\n",
 						PCMa.Name, PCMa.Ql, PCMa.Tp, PCMa.PCMp.T, PCMa.PCMp.B)
 				}
 			case 4:
 				if Tpin+ain+bin != 0 {
-					fmt.Printf("<PCMdata> name=%s Tp=%f a=%f b=%f\n",
+					fmt.Fprintf(ferr.stdout(), "<PCMdata> name=%s Tp=%f a=%f b=%f\n",
 						PCMa.Name, PCMa.Tp, PCMa.PCMp.a, PCMa.PCMp.b)
 				}
 			case 5:
 				if Tpin+bsin+blin+ain != 0 {
-					fmt.Printf("<PCMdata> name=%s Tp=%f bs=%f bl=%f a=%f\n",
+					fmt.Fprintf(ferr.stdout(), "<PCMdata> name=%s Tp=%f bs=%f bl=%f a=%f\n",
 						PCMa.Name, PCMa.Tp, PCMa.PCMp.bs, PCMa.PCMp.bl, PCMa.PCMp.a)
 				}
 			case 6:
 				if Qlin+Tpin+skewin+omegain != 0 {
-					fmt.Printf("<PCMdata> name=%s Ql=%f Tp=%f skew=%f omega=%f\n",
+					fmt.Fprintf(ferr.stdout(), "<PCMdata> name=%s Ql=%f Tp=%f skew=%f omega=%f\n",
 						PCMa.Name, PCMa.Ql, PCMa.Tp, PCMa.PCMp.skew, PCMa.PCMp.omega)
 				}
 			case 7:
 				if ain+bin+cin+din+ein+fin != 0 {
-					fmt.Printf("<PCMdata> name=%s a=%f b=%f c=%f d=%f e=%f f=%f\n",
+					fmt.Fprintf(ferr.stdout(), "<PCMdata> name=%s a=%f b=%f c=%f d=%f e=%f f=%f\n",
 						PCMa.Name, PCMa.PCMp.a, PCMa.PCMp.b, PCMa.PCMp.c, PCMa.PCMp.d, PCMa.PCMp.e, PCMa.PCMp.f)
 				}
 			}
@@ -476,7 +476,7 @@ func (d pcmTableDir) Open(name string) (fs.File, error) {
 // 「1回目=行数を数える / 2回目=値を読む」の2パスのために同じファイルを
 // 2回開いていたのに対し、こちらは全文を1回読んで DTO(行のスライス)にしてから
 // 組み立てるため、開くのは1回で済む(行数は len(rows) で分かる)。
-func TableRead(ct *CHARTABLE, tables []PCMTable, tableFS fs.FS) {
+func TableRead(ct *CHARTABLE, tables []PCMTable, tableFS fs.FS, ferr msgOut) {
 	if ct.filename == "" {
 		return
 	}
@@ -484,19 +484,19 @@ func TableRead(ct *CHARTABLE, tables []PCMTable, tableFS fs.FS) {
 	rows, ok := findPCMTable(tables, ct.filename)
 	if !ok {
 		if tableFS == nil {
-			fmt.Printf("<PCMdata> xxxx file not found %s xxxx\n", ct.filename)
+			fmt.Fprintf(ferr.stdout(), "<PCMdata> xxxx file not found %s xxxx\n", ct.filename)
 			return
 		}
 
 		data, err := fs.ReadFile(tableFS, ct.filename)
 		if err != nil {
-			fmt.Printf("<PCMdata> xxxx file not found %s xxxx\n", pcmTableErrPath(err, ct.filename))
+			fmt.Fprintf(ferr.stdout(), "<PCMdata> xxxx file not found %s xxxx\n", pcmTableErrPath(err, ct.filename))
 			return
 		}
 		rows = parsePCMTable(string(data))
 	}
 
-	buildPCMChartable(ct, rows)
+	buildPCMChartable(ct, rows, ferr)
 }
 
 // findPCMTable は DTO 内蔵のテーブルカタログから name のテーブルを探す。
@@ -547,7 +547,7 @@ func parsePCMTable(content string) []PCMTableRow {
 //
 // 見かけの比熱テーブル(tabletype=='h')の場合は温度で累積積分して
 // エンタルピーに変換し、あわせて上下限温度と、その外側で使う線形外挿式を作る。
-func buildPCMChartable(ct *CHARTABLE, rows []PCMTableRow) {
+func buildPCMChartable(ct *CHARTABLE, rows []PCMTableRow, ferr msgOut) {
 	ct.T = make([]float64, len(rows))
 	ct.Chara = make([]float64, len(rows))
 
@@ -568,7 +568,7 @@ func buildPCMChartable(ct *CHARTABLE, rows []PCMTableRow) {
 		}
 		// 昇順に並んでいないときのエラー表示
 		if row.Temp <= prevTemp && tt == 1 {
-			fmt.Printf("i=%d 温度データが昇順に並んでいません T=%f preT=%f\n", i, row.Temp, prevTemp)
+			fmt.Fprintf(ferr.stdout(), "i=%d 温度データが昇順に並んでいません T=%f preT=%f\n", i, row.Temp, prevTemp)
 		}
 
 		ct.Chara[i] = row.Value

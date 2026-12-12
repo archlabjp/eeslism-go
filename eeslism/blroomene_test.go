@@ -73,7 +73,7 @@ func TestRoomene(t *testing.T) {
 	wd := &WDAT{}
 
 	// Execute
-	Roomene(rmvls, []*ROOM{room}, rdpnl, exsfs, wd)
+	Roomene(rmvls, []*ROOM{room}, rdpnl, exsfs, wd, msgOut{})
 
 	// Verify basic calculations
 	if room.Tr != 22.0 {
@@ -145,7 +145,7 @@ func TestRoomene_EnergyBalance(t *testing.T) {
 	wd := &WDAT{}
 
 	// Execute
-	Roomene(rmvls, []*ROOM{room}, rdpnl, exsfs, wd)
+	Roomene(rmvls, []*ROOM{room}, rdpnl, exsfs, wd, msgOut{})
 
 	// Verify temperature values are reasonable
 	if room.Tr < 0.0 || room.Tr > 100.0 {
@@ -217,7 +217,7 @@ func TestRoomene_ZeroHeat(t *testing.T) {
 	wd := &WDAT{}
 
 	// Execute
-	Roomene(rmvls, []*ROOM{room}, rdpnl, exsfs, wd)
+	Roomene(rmvls, []*ROOM{room}, rdpnl, exsfs, wd, msgOut{})
 
 	// With zero heat inputs, verify basic functionality
 	t.Logf("Room temperature: %f", room.Tr)
@@ -300,7 +300,7 @@ func TestRoomene_MultiSurface(t *testing.T) {
 	wd := &WDAT{}
 
 	// Execute
-	Roomene(rmvls, []*ROOM{room}, rdpnl, exsfs, wd)
+	Roomene(rmvls, []*ROOM{room}, rdpnl, exsfs, wd, msgOut{})
 
 	// Verify calculations with multiple surfaces
 	if room.Tr < 0.0 || room.Tr > 100.0 {

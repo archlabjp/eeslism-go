@@ -2,7 +2,6 @@ package eeslism
 
 import (
 	"bytes"
-	"os"
 	"testing"
 )
 
@@ -111,7 +110,7 @@ func TestQmeasene(t *testing.T) {
 			}
 		}()
 
-		Qmeasene(qmeass, os.Stderr)
+		Qmeasene(qmeass, stderrMsg())
 
 		// Verify energy calculations
 		t.Logf("Energy calculation results - Qs: %.1f W, Ql: %.1f W, Qt: %.1f W", 
@@ -131,7 +130,7 @@ func TestQmeasene(t *testing.T) {
 			}
 		}()
 
-		Qmeasene(qmeass, os.Stderr)
+		Qmeasene(qmeass, stderrMsg())
 
 		// Verify flow measurement calculations
 		if qmeas.G != nil && *qmeas.G > 0 {
@@ -152,7 +151,7 @@ func TestQmeasene(t *testing.T) {
 			}
 		}()
 
-		Qmeasene(qmeass, os.Stderr)
+		Qmeasene(qmeass, stderrMsg())
 
 		// Verify temperature measurement calculations
 		if qmeas.Th != nil && *qmeas.Th > 0 {
@@ -173,7 +172,7 @@ func TestQmeasene(t *testing.T) {
 			}
 		}()
 
-		Qmeasene(qmeass, os.Stderr)
+		Qmeasene(qmeass, stderrMsg())
 
 		// Verify heat transfer calculations
 		if qmeas.Qt != 0 {
@@ -194,7 +193,7 @@ func TestQmeasene(t *testing.T) {
 			}
 		}()
 
-		Qmeasene(qmeass, os.Stderr)
+		Qmeasene(qmeass, stderrMsg())
 
 		// Verify energy balance (Qs + Ql = Qt)
 		totalEnergy := qmeas.Qs + qmeas.Ql
@@ -223,7 +222,7 @@ func TestQmeasene(t *testing.T) {
 			}
 		}()
 
-		Qmeasene(qmeass, os.Stderr)
+		Qmeasene(qmeass, stderrMsg())
 
 		// Verify energy values when OFF
 		if qmeas.Qs == 0.0 && qmeas.Ql == 0.0 && qmeas.Qt == 0.0 {
@@ -248,7 +247,7 @@ func TestQMEAS_PhysicalValidation(t *testing.T) {
 		}()
 
 		Qmeaselm(qmeass)
-		Qmeasene(qmeass, os.Stderr)
+		Qmeasene(qmeass, stderrMsg())
 
 		// Verify flow rate ranges are physically reasonable
 		if qmeas.G != nil && *qmeas.G >= 0 {
@@ -272,7 +271,7 @@ func TestQMEAS_PhysicalValidation(t *testing.T) {
 		}()
 
 		Qmeaselm(qmeass)
-		Qmeasene(qmeass, os.Stderr)
+		Qmeasene(qmeass, stderrMsg())
 
 		// Verify temperature ranges are physically reasonable
 		if qmeas.Th != nil && *qmeas.Th > -50.0 && *qmeas.Th < 150.0 {
@@ -296,7 +295,7 @@ func TestQMEAS_PhysicalValidation(t *testing.T) {
 		}()
 
 		Qmeaselm(qmeass)
-		Qmeasene(qmeass, os.Stderr)
+		Qmeasene(qmeass, stderrMsg())
 
 		// Verify measurement consistency
 		t.Log("Measurement consistency verified")
@@ -319,7 +318,7 @@ func TestQMEAS_PerformanceCharacteristics(t *testing.T) {
 		}()
 
 		Qmeaselm(qmeass)
-		Qmeasene(qmeass, os.Stderr)
+		Qmeasene(qmeass, stderrMsg())
 
 		// Verify measurement accuracy
 		t.Log("Measurement accuracy test completed")
@@ -339,7 +338,7 @@ func TestQMEAS_PerformanceCharacteristics(t *testing.T) {
 		}()
 
 		Qmeaselm(qmeass)
-		Qmeasene(qmeass, os.Stderr)
+		Qmeasene(qmeass, stderrMsg())
 
 		// Verify response characteristics
 		t.Log("Response characteristics test completed")

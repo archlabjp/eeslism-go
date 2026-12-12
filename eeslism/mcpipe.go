@@ -21,7 +21,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"strconv"
 	"strings"
 )
@@ -111,12 +110,12 @@ func Pipeint(Pipe []*PIPE, Simc *SIMCONTL, Compnt []*COMPNT, Wd *WDAT) {
 
 		if pipe.Cat.Ko < 0.0 {
 			Err := fmt.Sprintf("Name=%s  Ko=%.4g", pipe.Cmp.Name, pipe.Cat.Ko)
-			Eprint(Simc.Ferr, "Pipeint", Err)
+			Eprint(Simc.msg(), "Pipeint", Err)
 		}
 
 		if pipe.L < 0.0 {
 			Err := fmt.Sprintf("Name=%s  L=%.4g", pipe.Cmp.Name, pipe.L)
-			Eprint(Simc.Ferr, "Pipeint", Err)
+			Eprint(Simc.msg(), "Pipeint", Err)
 		}
 	}
 }
@@ -130,7 +129,7 @@ func Pipeint(Pipe []*PIPE, Simc *SIMCONTL, Compnt []*COMPNT, Wd *WDAT) {
 //	| PIPE |
 //
 // [IN 2] ---> +------+ ---> [OUT 2] 湿度 (DUCT_PDTのみ)
-func Pipecfv(Pipe []*PIPE, ferr *os.File) {
+func Pipecfv(Pipe []*PIPE, ferr msgOut) {
 	for _, pipe := range Pipe {
 		Te := 0.0
 		if pipe.Cmp.Control != OFF_SW {

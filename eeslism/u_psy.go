@@ -265,7 +265,7 @@ FNDbrh (Function for Dry Bulb Temperature from Relative Humidity and Enthalpy)
 空調システムの設計、熱負荷計算、
 および室内快適性評価を行うための基礎的な役割を果たします。
 */
-func FNDbrh(Rh, H float64) float64 {
+func FNDbrh(Rh, H float64, ferr msgOut) float64 {
 	var T0, F, Fd, Dbrh float64
 	T0 = dmin(FNDbxh(0., H), 30.)
 	for I := 1; I <= 10; I++ {
@@ -277,7 +277,7 @@ func FNDbrh(Rh, H float64) float64 {
 		}
 		T0 = Dbrh
 	}
-	fmt.Printf("XXX FNDbrh  (T-T0)=%f\n", Dbrh-T0)
+	fmt.Fprintf(ferr.stdout(), "XXX FNDbrh  (T-T0)=%f\n", Dbrh-T0)
 	return Dbrh
 }
 
@@ -305,7 +305,7 @@ FNDbrw (Function for Dry Bulb Temperature from Relative Humidity and Wet Bulb Te
 空調システムの設計、熱負荷計算、
 および室内快適性評価を行うための基礎的な役割を果たします。
 */
-func FNDbrw(Rh, Twb float64) float64 {
+func FNDbrw(Rh, Twb float64, ferr msgOut) float64 {
 	var T0, F, Fd, Dbrw float64
 	T0 = Twb
 	for I := 1; I <= 10; I++ {
@@ -317,7 +317,7 @@ func FNDbrw(Rh, Twb float64) float64 {
 		}
 		T0 = Dbrw
 	}
-	fmt.Printf("XXX FNDbrw  (T-T0)=%f\n", Dbrw-T0)
+	fmt.Fprintf(ferr.stdout(), "XXX FNDbrw  (T-T0)=%f\n", Dbrw-T0)
 	return Dbrw
 }
 
@@ -637,7 +637,7 @@ FNWbtx (Function for Wet Bulb Temperature from Dry Bulb Temperature and Absolute
 空調システムの設計、熱負荷計算、
 および室内快適性評価を行うための基礎的な役割を果たします。
 */
-func FNWbtx(T float64, X float64) float64 {
+func FNWbtx(T float64, X float64, ferr msgOut) float64 {
 	var Tw0, H, Xs, Xss, F, Fd, Wbtx float64
 	Tw0 = T
 	H = FNH(T, X)
@@ -652,7 +652,7 @@ func FNWbtx(T float64, X float64) float64 {
 		}
 		Tw0 = Wbtx
 	}
-	fmt.Printf("XXX FNWbtx  (Twb-Tw0)=%f\n", Wbtx-Tw0)
+	fmt.Fprintf(ferr.stdout(), "XXX FNWbtx  (Twb-Tw0)=%f\n", Wbtx-Tw0)
 	return Wbtx
 }
 

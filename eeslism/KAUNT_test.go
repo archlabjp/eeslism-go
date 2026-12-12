@@ -61,7 +61,7 @@ func TestKAUNT(t *testing.T) {
 		wlflg := 0
 
 		// Execute
-		KAUNT(ls, ms, ns, &suma, &sumg, sumwall, s, mlp, p, O, E, wa, wb, G, gpn, nday, &gcnt, startday, wlflg)
+		KAUNT(ls, ms, ns, &suma, &sumg, sumwall, s, mlp, p, O, E, wa, wb, G, gpn, nday, &gcnt, startday, wlflg, msgOut{})
 
 		// Verify based on observed behavior (k=0, no hit detected by KOUTEN/INOROUT)
 		// If k remains 0, then suma is incremented by 1 (because s > 0.0)
@@ -110,7 +110,7 @@ func TestKAUNT(t *testing.T) {
 		wlflg := 0
 
 		// Execute
-		KAUNT(ls, ms, ns, &suma, &sumg, sumwall, s, mlp, p, O, E, wa, wb, G, gpn, nday, &gcnt, startday, wlflg)
+		KAUNT(ls, ms, ns, &suma, &sumg, sumwall, s, mlp, p, O, E, wa, wb, G, gpn, nday, &gcnt, startday, wlflg, msgOut{})
 
 		// Verify based on observed behavior (k=0, no hit detected by KOUTEN/INOROUT)
 		// If k remains 0, then suma is incremented by 1 (because s > 0.0)

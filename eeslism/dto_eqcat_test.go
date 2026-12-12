@@ -3,7 +3,6 @@ package eeslism
 import (
 	"encoding/json"
 	"math"
-	"os"
 	"strings"
 	"testing"
 
@@ -186,7 +185,7 @@ func eqcatTestCurves() []PumpFanCurveSpec {
 
 // テキストから読んだ DTO と、手で組んだ DTO が完全に一致する。
 func TestParseEqcat_MatchesHandBuiltDTO(t *testing.T) {
-	got := parseEqcat(eqcatSection(t, eqcatSampleText), os.Stderr)
+	got := parseEqcat(eqcatSection(t, eqcatSampleText), stderrMsg())
 	want := eqcatSampleInput()
 
 	if diff := cmp.Diff(want, got); diff != "" {
@@ -203,7 +202,7 @@ func TestParseEqcat_RefaModeCarriesOverAcrossEntries(t *testing.T) {
 	REFA hp1 m=H Qo=5000 ;
 	REFA hp2 Qo=9999 ;
 *
-`), os.Stderr)
+`), stderrMsg())
 
 	if len(in.Refrigerators) != 2 {
 		t.Fatalf("REFA エントリ数 = %d, want 2", len(in.Refrigerators))
@@ -226,7 +225,7 @@ func TestParseEqcat_NameTokenResetsEntry(t *testing.T) {
 	in := parseEqcat(eqcatSection(t, `EQPCAT
 	BOI boi1 eff=0.9 boi2 Ph=3 ;
 *
-`), os.Stderr)
+`), stderrMsg())
 	if len(in.Boilers) != 1 {
 		t.Fatalf("BOI エントリ数 = %d, want 1", len(in.Boilers))
 	}
@@ -249,7 +248,7 @@ func TestParseEqcat_StankGxrIsClearedByLaterToken(t *testing.T) {
 	STANK t1 gxr=0.3 Vol=0.5 ;
 	STANK t2 Vol=0.5 gxr=0.3 ;
 *
-`), os.Stderr)
+`), stderrMsg())
 	if in.Tanks[0].Gxr != nil {
 		t.Errorf("t1.Gxr = %v, want nil (後続トークンで消える)", *in.Tanks[0].Gxr)
 	}
@@ -274,7 +273,7 @@ func TestStankdata_KeyMatchIsExact(t *testing.T) {
 		{"gxr=0.1", func(d *StankCatDef) *float64 { return d.Gxr }},
 	} {
 		var d StankCatDef
-		if id := Stankdata(NewEeTokens(""), tt.token, &d); id != 0 {
+		if id := Stankdata(NewEeTokens(""), tt.token, &d, msgOut{}); id != 0 {
 			t.Errorf("Stankdata(%q) = %d, want 0", tt.token, id)
 		}
 		if tt.get(&d) == nil {
@@ -285,7 +284,7 @@ func TestStankdata_KeyMatchIsExact(t *testing.T) {
 	// 綴り違い(前方一致してしまう名前)は入力エラーで、値も入らない
 	for _, token := range []string{"Volume=1", "KAsideX=2", "KAtopmost=1", "KAbtmX=1", "gxrate=0.1"} {
 		var d StankCatDef
-		if id := Stankdata(NewEeTokens(""), token, &d); id != 1 {
+		if id := Stankdata(NewEeTokens(""), token, &d, msgOut{}); id != 1 {
 			t.Errorf("Stankdata(%q) = %d, want 1 (未知キー)", token, id)
 		}
 		if d.Vol != nil || d.KAside != nil || d.KAtop != nil || d.KAbtm != nil || d.Gxr != nil {
@@ -323,7 +322,7 @@ func TestBuildThexCat_EhDefaultMakesSensibleOnlyType(t *testing.T) {
 			{Name: "sensible", Et: Float64Ptr(0.7)},                   // eh 省略
 			{Name: "total", Et: Float64Ptr(0.7), Eh: Float64Ptr(0.6)}, // eh 明示
 		},
-	}, nil, nil, &e)
+	}, nil, nil, &e, msgOut{})
 
 	if e.Thexca[0].eh != FNAN {
 		t.Errorf("eh 省略時の Thexca[0].eh = %v, want %v", e.Thexca[0].eh, FNAN)
@@ -333,7 +332,7 @@ func TestBuildThexCat_EhDefaultMakesSensibleOnlyType(t *testing.T) {
 		{thexInput: thexInput{Name: "t1"}, thexLinks: thexLinks{Cat: e.Thexca[0]}},
 		{thexInput: thexInput{Name: "t2"}, thexLinks: thexLinks{Cat: e.Thexca[1]}},
 	}
-	Thexint(thex, os.Stderr)
+	Thexint(thex, stderrMsg())
 
 	if thex[0].Type != 't' {
 		t.Errorf("eh 省略時の Thex.Type = %q, want 't' (顕熱交換型)", thex[0].Type)
@@ -355,7 +354,7 @@ func TestBuildThexCat_EhDefaultMakesSensibleOnlyType(t *testing.T) {
 // 期待どおりに入る。
 func TestBuildEqcat_FromHandBuiltDTO(t *testing.T) {
 	var e EQCAT
-	buildEqcat(eqcatSampleInput(), eqcatTestCompressors(), eqcatTestCurves(), &e)
+	buildEqcat(eqcatSampleInput(), eqcatTestCompressors(), eqcatTestCurves(), &e, msgOut{})
 
 	// --- HCC: 未指定は FNAN、eh の既定は 0 ---
 	if e.Hccca[0].et != 0.5 || e.Hccca[0].eh != 0.3 || e.Hccca[0].KA != FNAN {
@@ -479,7 +478,7 @@ func TestBuildEqcat_DefaultsAreSentinels(t *testing.T) {
 		TotalHeatExchangers: []ThexCatDef{{Name: "th"}},
 		Desiccants:          []DesiCatDef{{Name: "ds"}},
 		EvapCoolers:         []EvacCatDef{{Name: "ev"}},
-	}, nil, nil, &e)
+	}, nil, nil, &e, msgOut{})
 
 	checks := []struct {
 		name string
@@ -563,7 +562,7 @@ func TestBuildEqcat_WithoutCatalogFiles(t *testing.T) {
 
 	var e EQCAT
 	// 第2・第3引数が nil = カタログファイルを一切読まない
-	buildEqcat(in, nil, nil, &e)
+	buildEqcat(in, nil, nil, &e, msgOut{})
 
 	if len(e.Rfcmp) != 1 || e.Rfcmp[0].cname != "MC" || e.Rfcmp[0].Meff != 0.85 {
 		t.Fatalf("Rfcmp = %+v", e.Rfcmp)
@@ -587,7 +586,7 @@ func TestBuildEqcat_EmbeddedCatalogTakesPrecedence(t *testing.T) {
 		Refrigerators: []RefaCatDef{{Name: "hp", Compressor: "R"}},
 	}
 	var e EQCAT
-	buildEqcat(in, eqcatTestCompressors(), nil, &e)
+	buildEqcat(in, eqcatTestCompressors(), nil, &e, msgOut{})
 
 	if e.Refaca[0].rfc == nil || e.Refaca[0].rfc.Meff != 0.5 {
 		t.Errorf("DTO 内蔵カタログが優先されていない: %+v", e.Refaca[0].rfc)
@@ -602,7 +601,7 @@ func TestBuildEqcat_UnknownCompressorIsNotResolved(t *testing.T) {
 	var e EQCAT
 	buildEqcat(&EqcatInput{
 		Refrigerators: []RefaCatDef{{Name: "hp", Compressor: "NoSuch"}},
-	}, eqcatTestCompressors(), nil, &e)
+	}, eqcatTestCompressors(), nil, &e, msgOut{})
 
 	if e.Refaca[0].rfc != nil {
 		t.Errorf("存在しない圧縮機タイプが解決されている: %+v", e.Refaca[0].rfc)
@@ -619,10 +618,10 @@ func TestEqcat_TextAndProgrammaticPathsAgree(t *testing.T) {
 	curves := eqcatTestCurves()
 
 	var eText EQCAT
-	buildEqcat(parseEqcat(eqcatSection(t, eqcatSampleText), os.Stderr), compressors, curves, &eText)
+	buildEqcat(parseEqcat(eqcatSection(t, eqcatSampleText), stderrMsg()), compressors, curves, &eText, msgOut{})
 
 	var eDTO EQCAT
-	buildEqcat(eqcatSampleInput(), compressors, curves, &eDTO)
+	buildEqcat(eqcatSampleInput(), compressors, curves, &eDTO, msgOut{})
 
 	if diff := cmp.Diff(eText, eDTO, eqcatCmpOptions()); diff != "" {
 		t.Errorf("テキスト経路と DTO 経路で EQCAT が一致しない (-text +dto):\n%s", diff)
@@ -641,7 +640,7 @@ func TestEqcadata_IsCompositionOfParseAndBuild(t *testing.T) {
 	Eqcadata(NewSIMCONTL(), eqcatSection(t, eqcatSampleText), &e1, "../Base")
 
 	var e2 EQCAT
-	buildEqcat(eqcatSampleInput(), Refcmpdat("../Base", os.Stderr), PFcmpdata("../Base", os.Stderr), &e2)
+	buildEqcat(eqcatSampleInput(), Refcmpdat("../Base", stderrMsg()), PFcmpdata("../Base", stderrMsg()), &e2, msgOut{})
 
 	if diff := cmp.Diff(e1, e2, eqcatCmpOptions()); diff != "" {
 		t.Errorf("Eqcadata と build(手組み DTO) が一致しない (-Eqcadata +dto):\n%s", diff)
@@ -650,7 +649,7 @@ func TestEqcadata_IsCompositionOfParseAndBuild(t *testing.T) {
 
 // DTO は JSON にそのままシリアライズでき、往復しても構築結果が変わらない。
 func TestEqcatInput_JSONRoundTrip(t *testing.T) {
-	orig := parseEqcat(eqcatSection(t, eqcatSampleText), os.Stderr)
+	orig := parseEqcat(eqcatSection(t, eqcatSampleText), stderrMsg())
 
 	b, err := json.Marshal(orig)
 	if err != nil {
@@ -665,8 +664,8 @@ func TestEqcatInput_JSONRoundTrip(t *testing.T) {
 	}
 
 	var eA, eB EQCAT
-	buildEqcat(orig, eqcatTestCompressors(), eqcatTestCurves(), &eA)
-	buildEqcat(&back, eqcatTestCompressors(), eqcatTestCurves(), &eB)
+	buildEqcat(orig, eqcatTestCompressors(), eqcatTestCurves(), &eA, msgOut{})
+	buildEqcat(&back, eqcatTestCompressors(), eqcatTestCurves(), &eB, msgOut{})
 	if diff := cmp.Diff(eA, eB, eqcatCmpOptions()); diff != "" {
 		t.Errorf("JSON 往復前後で EQCAT が一致しない (-before +after):\n%s", diff)
 	}
@@ -698,7 +697,7 @@ func TestParsePumpfanlst(t *testing.T) {
 FAN  C      1.000000E+00 ;
 PUMP Vr     9.142860E-02    -9.142860E-02    1.000000E+00 ;
 *
-`), os.Stderr)
+`), stderrMsg())
 	want := []PumpFanCurveSpec{
 		{Kind: "FAN", Type: "C", Coeff: [5]float64{1.0}},
 		{Kind: "PUMP", Type: "Vr", Coeff: [5]float64{9.14286e-02, -9.14286e-02, 1.0}},
@@ -717,7 +716,7 @@ func TestParseEqcat_RefaWoIsSingleCharKey(t *testing.T) {
 	in := parseEqcat(eqcatSection(t, `EQPCAT
 	REFA hp m=C Wo=1234 ;
 *
-`), os.Stderr)
+`), stderrMsg())
 	if in.Refrigerators[0].Cool == nil || in.Refrigerators[0].Cool.Wo == nil {
 		t.Fatalf("Wo が読めていない")
 	}
@@ -746,7 +745,7 @@ func TestPumpdata_SolarCoeffRequiresTypeP(t *testing.T) {
 // 数値の解釈は NaN を作らない(番兵値 FNAN は -999 の実数)。
 func TestBuildEqcat_SentinelIsNotNaN(t *testing.T) {
 	var e EQCAT
-	buildEqcat(&EqcatInput{Coils: []HccCatDef{{Name: "c"}}}, nil, nil, &e)
+	buildEqcat(&EqcatInput{Coils: []HccCatDef{{Name: "c"}}}, nil, nil, &e, msgOut{})
 	if math.IsNaN(e.Hccca[0].et) {
 		t.Errorf("et が NaN になっている")
 	}
@@ -799,8 +798,8 @@ func TestParseEqcat_InvalidKeyDiagnostics(t *testing.T) {
 
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			out := captureStdout(t, func() {
-				parseEqcat(eqcatSection(t, "EQPCAT\n\t"+c.text+"\n*\n"), os.Stderr)
+			out := captureMsg(func(o msgOut) {
+				parseEqcat(eqcatSection(t, "EQPCAT\n\t"+c.text+"\n*\n"), o)
 			})
 			if !strings.Contains(out, c.want) {
 				t.Errorf("診断メッセージが期待と異なる\n want に含む: %q\n got:\n%s", c.want, out)
@@ -813,8 +812,8 @@ func TestParseEqcat_InvalidKeyDiagnostics(t *testing.T) {
 // 不明な機器種別として診断を出してはいけない(旧実装は
 // "xxxxx Eqcadata xxxxx :  " + 空行 を出していた)。
 func TestParseEqcat_NewlineIsNotDiagnosed(t *testing.T) {
-	out := captureStdout(t, func() {
-		parseEqcat(eqcatSection(t, "EQPCAT\n\tBOI b1 Qo=5000 ;\n\n\tBOI b2 Qo=3000 ;\n*\n"), os.Stderr)
+	out := captureMsg(func(o msgOut) {
+		parseEqcat(eqcatSection(t, "EQPCAT\n\tBOI b1 Qo=5000 ;\n\n\tBOI b2 Qo=3000 ;\n*\n"), o)
 	})
 	if out != "" {
 		t.Errorf("空行で診断が出ている:\n%q", out)

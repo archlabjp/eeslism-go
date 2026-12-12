@@ -17,7 +17,10 @@
 
 package eeslism
 
-import "fmt"
+import (
+	"fmt"
+	"io"
+)
 
 /*
 xprroom (Export Room Coefficients for Debugging)
@@ -62,24 +65,24 @@ func xprroom(Simc *SIMCONTL, R []*ROOM) {
 		Room = R[0]
 	}
 	if Simc.Debug {
-		fmt.Println("--- xprroom")
+		fmt.Fprintln(Simc.stdout(), "--- xprroom")
 		for i := range R {
 			Room = R[i]
-			fmt.Printf(" Room:  name=%s  MRM=%f  GRM=%f\n", Room.Name, Room.MRM, Room.GRM)
-			fmt.Printf("     RMt=%f", Room.RMt)
+			fmt.Fprintf(Simc.stdout(), " Room:  name=%s  MRM=%f  GRM=%f\n", Room.Name, Room.MRM, Room.GRM)
+			fmt.Fprintf(Simc.stdout(), "     RMt=%f", Room.RMt)
 
 			ARN = Room.ARN
 			for j = 0; j < len(Room.trnx); j++ {
-				fmt.Printf(" ARN=%f", ARN[j])
+				fmt.Fprintf(Simc.stdout(), " ARN=%f", ARN[j])
 			}
 
 			RMP = Room.RMP
 			for j = 0; j < len(Room.rmpnl); j++ {
-				fmt.Printf(" RMP=%f", RMP[j])
+				fmt.Fprintf(Simc.stdout(), " RMP=%f", RMP[j])
 			}
 
-			fmt.Printf(" RMC=%f\n", Room.RMC)
-			fmt.Printf("     RMx=%f          RMXC=%f\n", Room.RMx, Room.RMXC)
+			fmt.Fprintf(Simc.stdout(), " RMC=%f\n", Room.RMC)
+			fmt.Fprintf(Simc.stdout(), "     RMx=%f          RMXC=%f\n", Room.RMx, Room.RMXC)
 		}
 	}
 
@@ -138,15 +141,15 @@ xprschval (Export Schedule Values for Debugging)
 この関数は、建物の熱的挙動を詳細に分析し、
 シミュレーションの信頼性を確保するための重要なデバッグ機能を提供します。
 */
-func xprschval(val []float64, isw []ControlSWType) {
-	fmt.Println("--- xprschval")
+func xprschval(stdout io.Writer, val []float64, isw []ControlSWType) {
+	fmt.Fprintln(stdout, "--- xprschval")
 
 	for j := range val {
-		fmt.Printf("--- val=(%d) %f\n", j, val[j])
+		fmt.Fprintf(stdout, "--- val=(%d) %f\n", j, val[j])
 	}
 
 	for j := range isw {
-		fmt.Printf("--- isw=(%d) %c\n", j, isw[j])
+		fmt.Fprintf(stdout, "--- isw=(%d) %c\n", j, isw[j])
 	}
 }
 
@@ -185,12 +188,12 @@ xprqin (Export Room Internal Heat Gains for Debugging)
 この関数は、建物の熱的挙動を詳細に分析し、
 シミュレーションの信頼性を確保するための重要なデバッグ機能を提供します。
 */
-func xprqin(Room []*ROOM) {
-	fmt.Printf("--- xprqin  Nroom=%d\n", len(Room))
+func xprqin(stdout io.Writer, Room []*ROOM) {
+	fmt.Fprintf(stdout, "--- xprqin  Nroom=%d\n", len(Room))
 
 	for i := range Room {
 		r := Room[i]
-		fmt.Printf("  [%d] Hc=%f Hr=%f HL=%f Lc=%f Lr=%f Ac=%f Ar=%f AL=%f\n",
+		fmt.Fprintf(stdout, "  [%d] Hc=%f Hr=%f HL=%f Lc=%f Lr=%f Ac=%f Ar=%f AL=%f\n",
 			i, r.Hc, r.Hr, r.HL, r.Lc, r.Lr, r.Ac, r.Ar, r.AL)
 	}
 }
@@ -229,17 +232,17 @@ func xprvent(Simc *SIMCONTL, R []*ROOM) {
 	var Room *ROOM
 
 	if Simc.Debug {
-		fmt.Println("--- xprvent")
+		fmt.Fprintln(Simc.stdout(), "--- xprvent")
 
 		for i := range R {
 			Room = R[i]
-			fmt.Printf("  [%d] %-10s  Gvent=%f  -- Gvr:", i, Room.Name, Room.Gvent)
+			fmt.Fprintf(Simc.stdout(), "  [%d] %-10s  Gvent=%f  -- Gvr:", i, Room.Name, Room.Gvent)
 
 			for j = 0; j < len(Room.achr); j++ {
 				A = Room.achr[j]
-				fmt.Printf(" <%d>=%f", A.rm, A.Gvr)
+				fmt.Fprintf(Simc.stdout(), " <%d>=%f", A.rm, A.Gvr)
 			}
-			fmt.Println()
+			fmt.Fprintln(Simc.stdout())
 		}
 	}
 

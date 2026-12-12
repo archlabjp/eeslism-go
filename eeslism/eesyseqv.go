@@ -40,7 +40,7 @@ func Syseqv(Simc *SIMCONTL, _Elout []*ELOUT, Syseq *SYSEQ) {
 	for i, Elout := range _Elout {
 
 		if Simc.Debug {
-			fmt.Printf("xxx syseqv  Eo name=%s control=%c sysld=%c i=%d MAX=%d\n",
+			fmt.Fprintf(Simc.stdout(), "xxx syseqv  Eo name=%s control=%c sysld=%c i=%d MAX=%d\n",
 				Elout.Cmp.Name, Elout.Control, ynChar(Elout.Sysld), i, Nelout)
 		}
 
@@ -58,7 +58,7 @@ func Syseqv(Simc *SIMCONTL, _Elout []*ELOUT, Syseq *SYSEQ) {
 
 		if Elout.Control == ON_SW {
 			if Simc.Debug {
-				fmt.Printf("ON_SW = [i=%d m=%d n=%d] %s  G=%f\n", i, m, n, Elout.Cmp.Name, Elout.G)
+				fmt.Fprintf(Simc.stdout(), "ON_SW = [i=%d m=%d n=%d] %s  G=%f\n", i, m, n, Elout.Cmp.Name, Elout.G)
 			}
 
 			eleq[m] = Elout
@@ -94,7 +94,7 @@ func Syseqv(Simc *SIMCONTL, _Elout []*ELOUT, Syseq *SYSEQ) {
 		b := syscv[i : i+1]
 
 		if Simc.Debug {
-			fmt.Printf("xxx syseqv Elout=%d %s Ni=%d cfo=%f\n",
+			fmt.Fprintf(Simc.stdout(), "xxx syseqv Elout=%d %s Ni=%d cfo=%f\n",
 				i, elout.Cmp.Name, len(elout.Elins), elout.Coeffo)
 		}
 
@@ -130,12 +130,12 @@ func Syseqv(Simc *SIMCONTL, _Elout []*ELOUT, Syseq *SYSEQ) {
 					elovName = elov.Cmp.Name
 					elovCtrl = string(elov.Control)
 				}
-				fmt.Printf("DEBUG Go RDPNL elin[%d]: elov=%s control=%s cfin=%.6f\n", j, elovName, elovCtrl, cfin)
+				fmt.Fprintf(Simc.stdout(), "DEBUG Go RDPNL elin[%d]: elov=%s control=%s cfin=%.6f\n", j, elovName, elovCtrl, cfin)
 			}
 
 			if elov != nil {
 				if Simc.Debug {
-					fmt.Printf("xxx syseqv Elout=%d %s  in=%d elov=%s  control=%c sys=%f\n",
+					fmt.Fprintf(Simc.stdout(), "xxx syseqv Elout=%d %s  in=%d elov=%s  control=%c sys=%f\n",
 						i, elout.Cmp.Name, j,
 						elov.Cmp.Name, elov.Control, elov.Sysv)
 				}
@@ -151,12 +151,12 @@ func Syseqv(Simc *SIMCONTL, _Elout []*ELOUT, Syseq *SYSEQ) {
 					n = elin.Upv.Sv
 					// DEBUG: RDPNLの係数加算を詳細出力
 					if DEBUG_RDPNL_COEFF && elout.Cmp != nil && elout.Cmp.Eqptype == RDPANEL_TYPE {
-						fmt.Printf("DEBUG Go Syseqv RDPNL input j=%d: n=%d cfin=%.10f elov=%s\n", j, n, cfin, elov.Cmp.Name)
+						fmt.Fprintf(Simc.stdout(), "DEBUG Go Syseqv RDPNL input j=%d: n=%d cfin=%.10f elov=%s\n", j, n, cfin, elov.Cmp.Name)
 					}
 					a[n] += cfin
 				case LOAD_SW, FLWIN_SW, BATCH_SW:
 					if Simc.Debug {
-						fmt.Printf("xxx syseqv elov=%s  control=%c sys=%f\n",
+						fmt.Fprintf(Simc.stdout(), "xxx syseqv elov=%s  control=%c sys=%f\n",
 							elov.Cmp.Name, elov.Control, elov.Sysv)
 					}
 
@@ -170,14 +170,14 @@ func Syseqv(Simc *SIMCONTL, _Elout []*ELOUT, Syseq *SYSEQ) {
 			}
 		}
 		if Simc.Debug {
-			fmt.Printf("xx syseqv  i=%d  b=%f\n", i, b[0])
+			fmt.Fprintf(Simc.stdout(), "xx syseqv  i=%d  b=%f\n", i, b[0])
 		}
 	}
 
 	/********* 連立方程式 ***********/
 
 	if Simc.Debug {
-		Seqprint("%.6g\t", Nsv, sysmcf, "%.6g", syscv)
+		Seqprint(Simc.stdout(), "%.6g\t", Nsv, sysmcf, "%.6g", syscv)
 
 		//for ( i = 0; i < Nsv; i++ )
 		//	fmt.Printf ( "%g\n", sysmcf[i+Nsv*7] ) ;
@@ -188,18 +188,18 @@ func Syseqv(Simc *SIMCONTL, _Elout []*ELOUT, Syseq *SYSEQ) {
 		for i := 0; i < m; i++ {
 			if eleq[i] != nil && eleq[i].Cmp != nil {
 				if eleq[i].Cmp.Eqptype == RDPANEL_TYPE {
-					fmt.Printf("DEBUG Go Syseqv RDPNL row %d: ", i)
+					fmt.Fprintf(Simc.stdout(), "DEBUG Go Syseqv RDPNL row %d: ", i)
 					for j := 0; j < Nsv && j < 5; j++ {
-						fmt.Printf("a[%d]=%.10f ", j, sysmcf[Nsv*i+j])
+						fmt.Fprintf(Simc.stdout(), "a[%d]=%.10f ", j, sysmcf[Nsv*i+j])
 					}
-					fmt.Printf("b=%.10f\n", syscv[i])
+					fmt.Fprintf(Simc.stdout(), "b=%.10f\n", syscv[i])
 				}
 			}
 		}
 	}
 
 	if Nsv > 0 {
-		matinvExit(Simc.Ferr, Matinv(sysmcf, Nsv, Nsv, "<Syseqv>"))
+		matinvExit(Simc.msg(), Matinv(sysmcf, Nsv, Nsv, "<Syseqv>"))
 		Matmalv(sysmcf, syscv, Nsv, Nsv, Y)
 	}
 
@@ -211,16 +211,16 @@ func Syseqv(Simc *SIMCONTL, _Elout []*ELOUT, Syseq *SYSEQ) {
 			elosv[i].Load = Y[i]
 		}
 		if Simc.Debug {
-			fmt.Printf("%d: %s = %f\n", i, elosv[i].Cmp.Name, Y[i])
+			fmt.Fprintf(Simc.stdout(), "%d: %s = %f\n", i, elosv[i].Cmp.Name, Y[i])
 		}
 	}
 
 	if Simc.Debug {
 		for i = 0; i < Nsv; i++ {
-			fmt.Printf("Y[%d]=%.5f  mrk=%c  Elo=%s\n",
+			fmt.Fprintf(Simc.stdout(), "Y[%d]=%.5f  mrk=%c  Elo=%s\n",
 				i, Y[i], mrk[i], elosv[i].Cmp.Name)
 		}
-		fmt.Printf("\n")
+		fmt.Fprintf(Simc.stdout(), "\n")
 	}
 
 	if Simc.Runtime.DayprnNow && Simc.Ferr != nil {

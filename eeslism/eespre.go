@@ -14,13 +14,13 @@ import (
 /*        注釈文の除去             */
 
 // Eesprera removes comments from the input file.
-func Eesprera(file string) string {
+func Eesprera(file string, ferr msgOut) string {
 	// 設定ファイルを開く
 	fi, err := os.Open(file)
 	if err != nil {
 		// C版 eesprera と同じ文言・終了コード(この時点では SIMCONTL.Ferr は未オープン)
-		Eprint(nil, "<eesprera>", file)
-		Preexit()
+		Eprint(ferr, "<eesprera>", file)
+		Preexit(ferr.stdout())
 		eeslismExit(EXIT_INPUT)
 	}
 	defer fi.Close()
@@ -81,7 +81,7 @@ func Eesprera(file string) string {
 	//互換性のために出力
 	fbo, err := os.Create(strings.Join([]string{RET, "bdata0.ewk"}, ""))
 	if err != nil {
-		fmt.Println("Error creating file: ", err)
+		fmt.Fprintln(ferr.stdout(), "Error creating file: ", err)
 	} else {
 		fmt.Fprint(fbo, fb)
 	}
@@ -245,7 +245,7 @@ func Eespre(Simc *SIMCONTL, bdata0 string, Ipath string, key *int) (string, stri
 	// ファイルに保存する(互換性のため)
 	fbo, err := os.Create(strings.Join([]string{Ipath, "bdata.ewk"}, ""))
 	if err != nil {
-		fmt.Println("Error creating file: ", err)
+		fmt.Fprintln(Simc.stdout(), "Error creating file: ", err)
 	} else {
 		fmt.Fprint(fbo, fb)
 		defer fbo.Close()
@@ -254,7 +254,7 @@ func Eespre(Simc *SIMCONTL, bdata0 string, Ipath string, key *int) (string, stri
 	// SCHTBデータセット
 	fso, err := os.Create(strings.Join([]string{Ipath, "schtba.ewk"}, ""))
 	if err != nil {
-		fmt.Println("Error creating file: ", err)
+		fmt.Fprintln(Simc.stdout(), "Error creating file: ", err)
 	} else {
 		fmt.Fprint(fso, fs)
 		defer fso.Close()
@@ -263,7 +263,7 @@ func Eespre(Simc *SIMCONTL, bdata0 string, Ipath string, key *int) (string, stri
 	// SCHNMAデータセット
 	fsno, err := os.Create(strings.Join([]string{Ipath, "schnma.ewk"}, ""))
 	if err != nil {
-		fmt.Println("Error creating file: ", err)
+		fmt.Fprintln(Simc.stdout(), "Error creating file: ", err)
 	} else {
 		fmt.Fprint(fsno, fsn)
 		defer fsno.Close()
@@ -272,7 +272,7 @@ func Eespre(Simc *SIMCONTL, bdata0 string, Ipath string, key *int) (string, stri
 	// WEEKデータセット
 	fwo, err := os.Create(strings.Join([]string{Ipath, "week.ewk"}, ""))
 	if err != nil {
-		fmt.Println("Error creating file: ", err)
+		fmt.Fprintln(Simc.stdout(), "Error creating file: ", err)
 	} else {
 		fmt.Fprint(fwo, fw)
 		defer fwo.Close()

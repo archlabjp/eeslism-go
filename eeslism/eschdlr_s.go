@@ -32,7 +32,7 @@ func Eeschdlr(Simc *SIMCONTL, day, ttmm int, Schdl *SCHDL, Rmvls *RMVLS) {
 
 	if SIMUL_BUILDG {
 		if Simc.Debug {
-			xprschval(Schdl.Val, Schdl.Isw)
+			xprschval(Simc.stdout(), Schdl.Val, Schdl.Isw)
 		}
 
 		Windowschdlr(Schdl.Isw, Rmvls.Window, Rmvls.Sd)
@@ -40,7 +40,7 @@ func Eeschdlr(Simc *SIMCONTL, day, ttmm int, Schdl *SCHDL, Rmvls *RMVLS) {
 		Aichschdlr(Schdl.Val, Rmvls.Room)
 
 		if Simc.Debug {
-			xprqin(Rmvls.Room)
+			xprqin(Simc.stdout(), Rmvls.Room)
 			xprvent(Simc, Rmvls.Room)
 		}
 	}

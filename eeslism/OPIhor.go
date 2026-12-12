@@ -189,7 +189,7 @@ func OPIhor(
 								&Px, &Py, &Pz, mp[j].P[0], mp[j].e)
 							rp = len(mp[j].P) - 2
 							for h = 0; h < rp; h++ { /*--多角形ループ---*/
-								INOROUT(Px, Py, Pz, mp[j].P[0], mp[j].P[h+1], mp[j].P[h+2], &S, &T)
+								INOROUT(Px, Py, Pz, mp[j].P[0], mp[j].P[h+1], mp[j].P[h+2], &S, &T, Simc.msg())
 								if (S >= 0.0 && T >= 0.0) && ((S + T) <= 1.0) {
 									sumg = sumg + 1.0
 									goto koko1
@@ -203,7 +203,7 @@ func OPIhor(
 								&Px, &Py, &Pz, lp[j].P[0], lp[j].e)
 							rp = len(lp[j].P) - 2
 							for h = 0; h < rp; h++ { /*--多角形ループ---*/
-								INOROUT(Px, Py, Pz, lp[j].P[0], lp[j].P[h+1], lp[j].P[h+2], &S, &T)
+								INOROUT(Px, Py, Pz, lp[j].P[0], lp[j].P[h+1], lp[j].P[h+2], &S, &T, Simc.msg())
 								if (S >= 0.0 && T >= 0.0) && ((S + T) <= 1.0) {
 									sumg = sumg + lp[j].shad[nday]
 									goto koko1

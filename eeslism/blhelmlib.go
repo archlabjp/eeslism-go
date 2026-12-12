@@ -17,7 +17,10 @@
 
 package eeslism
 
-import "fmt"
+import (
+	"fmt"
+	"io"
+)
 
 /*
 helmrmsrt (Building Element Heat Loss/Gain for Room Surface Temperature)
@@ -689,7 +692,7 @@ func helmcpy(a, b *BHELM) {
 
 /* ========================================== */
 
-func helmxxprint(s string, a *BHELM) {
-	fmt.Printf("xxx helmprint xxx %s  trs so sg rn in pnl\n", s)
-	fmt.Printf("%6.2f %6.2f %6.2f %6.2f %6.2f %6.2f\n", a.trs, a.so, a.sg, a.rn, a.in, a.pnl)
+func helmxxprint(stdout io.Writer, s string, a *BHELM) {
+	fmt.Fprintf(stdout, "xxx helmprint xxx %s  trs so sg rn in pnl\n", s)
+	fmt.Fprintf(stdout, "%6.2f %6.2f %6.2f %6.2f %6.2f %6.2f\n", a.trs, a.so, a.sg, a.rn, a.in, a.pnl)
 }

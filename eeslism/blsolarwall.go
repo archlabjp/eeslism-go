@@ -78,12 +78,12 @@ CalcSolarWallTe (Calculate Solar Wall Equivalent Outdoor Temperature)
 この関数は、ソーラーウォールのようなパッシブソーラーシステムの熱的性能を正確に評価し、
 建物のエネルギーシミュレーションにおいて、自然エネルギーの利用効果を定量的に把握するために不可欠です。
 */
-func CalcSolarWallTe(Rmvls *RMVLS, Wd *WDAT, Exsfs *EXSFS) {
+func CalcSolarWallTe(Rmvls *RMVLS, Wd *WDAT, Exsfs *EXSFS, ferr msgOut) {
 	for i := range Rmvls.Rdpnl {
 		rdpnl := Rmvls.Rdpnl[i]
 		Sd := rdpnl.sd[0]
 		if Sd.mw != nil && Sd.mw.wall.WallType == WallType_C {
-			Sd.Tcole = FNTcoleContrl(Sd, Wd, Exsfs)
+			Sd.Tcole = FNTcoleContrl(Sd, Wd, Exsfs, ferr)
 		}
 	}
 }
@@ -117,7 +117,7 @@ FNTcoleContrl (Function for Collector Equivalent Outdoor Temperature Control)
 この関数は、建材一体型空気集熱器の熱的挙動を詳細にモデル化し、
 パッシブソーラーシステムの設計最適化や、エネルギーマネジメント戦略の策定に不可欠な情報を提供します。
 */
-func FNTcoleContrl(Sd *RMSRF, Wd *WDAT, Exsfs *EXSFS) float64 {
+func FNTcoleContrl(Sd *RMSRF, Wd *WDAT, Exsfs *EXSFS, ferr msgOut) float64 {
 	var Cidf float64
 	var Wall *WALL
 	var Exs *EXSF
@@ -138,7 +138,7 @@ func FNTcoleContrl(Sd *RMSRF, Wd *WDAT, Exsfs *EXSFS) float64 {
 
 		//熱貫流率等の計算
 		if Wall.chrRinput {
-			FNKc(Wd, Exsfs, Sd)
+			FNKc(Wd, Exsfs, Sd, ferr)
 			Ksu = Sd.dblKsu
 			alo = Sd.dblao
 			ku = Sd.ku
@@ -452,7 +452,7 @@ FNKc (Function for Overall Heat Transfer Coefficient of Roof-Integrated Air Coll
 パッシブソーラーシステムの設計最適化や、
 建物のエネルギーシミュレーションにおける熱取得量の正確な予測に不可欠な役割を果たします。
 */
-func FNKc(Wd *WDAT, Exsfs *EXSFS, Sd *RMSRF) {
+func FNKc(Wd *WDAT, Exsfs *EXSFS, Sd *RMSRF, ferr msgOut) {
 	var dblDet, dblWsuWsd, Ru, Cr, Cc float64
 	//g := 9.81 // Assuming the value of gravity
 	// C版は rad = PI / 180. を計算するが使っておらず、傾斜角は M_rad（= M_pai/180.、
@@ -466,7 +466,7 @@ func FNKc(Wd *WDAT, Exsfs *EXSFS, Sd *RMSRF) {
 
 	// 通気層の対流熱伝達率の計算
 	if Wall.air_layer_t < 0.0 {
-		fmt.Printf("%s  Ventilation layer thickness is undefined\n", Sd.Name)
+		fmt.Fprintf(ferr.stdout(), "%s  Ventilation layer thickness is undefined\n", Sd.Name)
 	}
 	if Sd.rpnl.cmp.Elouts[0].G > 0.0 {
 		Sd.dblacc = FNJurgesac(Sd, Sd.rpnl.cmp.Elouts[0].G/Roa/((Sd.dblWsd+Sd.dblWsu)/2.0*Wall.air_layer_t),
@@ -476,14 +476,14 @@ func FNKc(Wd *WDAT, Exsfs *EXSFS, Sd *RMSRF) {
 	}
 
 	if mathAbs(Sd.dblacc) > 100.0 || Sd.dblacc < 0.0 {
-		fmt.Printf("xxxxxx <FNKc> name=%s acc=%f\n", Sd.Name, Sd.dblacc)
+		fmt.Fprintf(ferr.stdout(), "xxxxxx <FNKc> name=%s acc=%f\n", Sd.Name, Sd.dblacc)
 	}
 
 	// 通気層の放射熱伝達率の計算
 	Sd.dblacr = VentAirLayerar(Wall.dblEsu, Wall.dblEsd, Sd.dblTsu, Sd.dblTsd)
 
 	if mathAbs(Sd.dblacr) > 100.0 || Sd.dblacr < 0.0 {
-		fmt.Printf("xxxxxx <FNKc> name=%s acr=%f\n", Sd.Name, Sd.dblacr)
+		fmt.Fprintf(ferr.stdout(), "xxxxxx <FNKc> name=%s acr=%f\n", Sd.Name, Sd.dblacr)
 	}
 
 	// 通気層上面、下面から境界までの熱貫流率の計算
@@ -554,7 +554,7 @@ FNTsuTsd (Function for Ventilated Air Layer Upper and Lower Surface Temperatures
 パッシブソーラーシステムの設計最適化や、
 建物のエネルギーシミュレーションにおける熱取得量の正確な予測に不可欠な役割を果たします。
 */
-func FNTsuTsd(Sd *RMSRF, Wd *WDAT, Exsfs *EXSFS) {
+func FNTsuTsd(Sd *RMSRF, Wd *WDAT, Exsfs *EXSFS, ferr msgOut) {
 	//var dblTf float64 // 集熱空気の平均温度
 	Rdpnl := Sd.rpnl
 	Wall := Sd.mw.wall
@@ -571,7 +571,7 @@ func FNTsuTsd(Sd *RMSRF, Wd *WDAT, Exsfs *EXSFS) {
 		Sd.dblTsu = Sd.dblb21*Ksd*(Sd.Tcoled-Sd.dblTf) + Sd.dblb22*Ksu*(Sd.Tcoleu-Sd.dblTf) + Sd.dblTf
 
 		if Sd.dblTsd < -100 {
-			fmt.Println("Error")
+			fmt.Fprintln(ferr.stdout(), "Error")
 		}
 
 		// 空気層の熱抵抗が未定義の場合はガラスの温度を計算する

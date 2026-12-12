@@ -224,7 +224,7 @@ Pumpint (Pump Initialization)
 この関数は、太陽電池ポンプのような再生可能エネルギーを利用した熱搬送システムのモデル化において、
 日射量とポンプ運転の連動を正確に表現するための重要な役割を果たします。
 */
-func Pumpint(Pump []*PUMP, Exs []*EXSF, ferr *os.File) {
+func Pumpint(Pump []*PUMP, Exs []*EXSF, ferr msgOut) {
 	for _, p := range Pump {
 		if p.Cat.Type == "P" {
 			p.Sol = nil
@@ -280,7 +280,7 @@ func (eqsys *EQSYS) Pumpflow(Simc *SIMCONTL) {
 			S := p.Sol.Iw
 
 			if Simc.Debug {
-				fmt.Printf("<Pumpflow> i=%d S=%f Ic=%f a0=%f a1=%e a2=%e\n",
+				fmt.Fprintf(Simc.stdout(), "<Pumpflow> i=%d S=%f Ic=%f a0=%f a1=%e a2=%e\n",
 					i, S, p.Cat.val[3], p.Cat.val[0],
 					p.Cat.val[1], p.Cat.val[2])
 			}
@@ -302,7 +302,7 @@ func (eqsys *EQSYS) Pumpflow(Simc *SIMCONTL) {
 			}
 
 			if Simc.Debug {
-				fmt.Printf("<Pumpflow>  control=%c G=%f E=%f\n",
+				fmt.Fprintf(Simc.stdout(), "<Pumpflow>  control=%c G=%f E=%f\n",
 					p.Cmp.Control, p.G, p.E)
 			}
 		}
@@ -342,7 +342,7 @@ Pumpcfv (Pump/Fan Characteristic Function Value Calculation)
 熱搬送システム全体の熱供給能力、エネルギー消費量、
 および熱負荷への応答をシミュレーションするために不可欠な役割を果たします。
 */
-func Pumpcfv(Pump []*PUMP, ferr *os.File) {
+func Pumpcfv(Pump []*PUMP, ferr msgOut) {
 	for _, p := range Pump {
 		if p.Cmp.Control != OFF_SW {
 			Eo1 := p.Cmp.Elouts[0]
@@ -720,7 +720,7 @@ PFcmpdata (Pump/Fan Characteristic Data)
 // 戻り値は DTO(PumpFanCurveSpec のリスト)で、buildEqcat に値として渡される。
 // ファイルが無い場合は空リストを返すので、`EqcatInput.PumpFanCurves` に
 // 特性式係数を直接書けばファイル無しでも PUMP/FAN を定義できる。
-func PFcmpdata(efl_path string, ferr *os.File) []PumpFanCurveSpec {
+func PFcmpdata(efl_path string, ferr msgOut) []PumpFanCurveSpec {
 	pumpfanlstPath := filepath.Join(efl_path, "pumpfanlst.efl")
 	fl, err := os.Open(pumpfanlstPath)
 	if err != nil {
@@ -736,7 +736,7 @@ func PFcmpdata(efl_path string, ferr *os.File) []PumpFanCurveSpec {
 // ポンプ・ファンの部分負荷特性カタログの DTO を返す。
 //
 // 1件は `<PUMP|FAN> <タイプ> <係数…> ;`。`!` で始まる行はコメント、`*` で終わる。
-func parsePumpfanlst(fl io.Reader, ferr *os.File) []PumpFanCurveSpec {
+func parsePumpfanlst(fl io.Reader, ferr msgOut) []PumpFanCurveSpec {
 	var s string
 	var c rune
 	var i int

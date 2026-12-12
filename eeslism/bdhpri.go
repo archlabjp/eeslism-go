@@ -28,14 +28,14 @@ import (
 	"os"
 )
 
-func bdhpri(ofile string, rmvls *RMVLS, exs *EXSFS, ferr *os.File) {
+func bdhpri(ofile string, rmvls *RMVLS, exs *EXSFS, ferr msgOut) {
 	Nroom := len(rmvls.Room)
 	e := exs.Exs
 
 	file := ofile + "_bdh.es"
 	fp, err := os.Create(file)
 	if err != nil {
-		fmt.Println("Error opening file:", err)
+		fmt.Fprintln(ferr.stdout(), "Error opening file:", err)
 		return
 	}
 	defer fp.Close()

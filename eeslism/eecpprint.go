@@ -3,13 +3,14 @@ package eeslism
 import (
 	"errors"
 	"fmt"
+	"io"
 	"os"
 )
 
-func cmpprint(id, N int, cmp []COMPNT, Elout []*ELOUT, Elin []*ELIN) {
+func cmpprint(stdout io.Writer, id, N int, cmp []COMPNT, Elout []*ELOUT, Elin []*ELIN) {
 	name, eqptype, envname := "name", "eqptype", "envname"
 	if id == 1 {
-		fmt.Printf("COMPNT\n n %-10s %-10s %-10s -c- nca neq Nout Nin nivr Elou Elin\n", name, eqptype, envname)
+		fmt.Fprintf(stdout, "COMPNT\n n %-10s %-10s %-10s -c- nca neq Nout Nin nivr Elou Elin\n", name, eqptype, envname)
 	}
 	for i := 0; i < N; i++ {
 		c := &cmp[i]
@@ -24,14 +25,14 @@ func cmpprint(id, N int, cmp []COMPNT, Elout []*ELOUT, Elin []*ELIN) {
 				break
 			}
 		}
-		fmt.Printf("%2d %-10s %-10s %-10s   %c %4d %3d %4d %3d %d %4d %4d\n", i, c.Name, c.Eqptype, c.Envname, c.Control,
+		fmt.Fprintf(stdout, "%2d %-10s %-10s %-10s   %c %4d %3d %4d %3d %d %4d %4d\n", i, c.Name, c.Eqptype, c.Envname, c.Control,
 			c.Ncat, c.Neqp, c.Nout, c.Nin, c.Nivar, cEloutsIdx, cElinIdx)
 	}
 }
 
-func eloutprint(id int, E []*ELOUT, cmp []*COMPNT) {
+func eloutprint(stdout io.Writer, id int, E []*ELOUT, cmp []*COMPNT) {
 	if id == 1 {
-		fmt.Printf("ELOUT\n  n name            id fld contl sysld Cmp   G      cfo    cfin\n")
+		fmt.Fprintf(stdout, "ELOUT\n  n name            id fld contl sysld Cmp   G      cfo    cfin\n")
 	}
 	for i := range E {
 		e := E[i]
@@ -41,14 +42,14 @@ func eloutprint(id int, E []*ELOUT, cmp []*COMPNT) {
 				break
 			}
 		}
-		fmt.Printf("%3d (%-10s)     %c   %c   %c    %c  %4d [%5.3f]  %6.3f",
+		fmt.Fprintf(stdout, "%3d (%-10s)     %c   %c   %c    %c  %4d [%5.3f]  %6.3f",
 			i, e.Cmp.Name, e.Id, e.Fluid, e.Control, ynChar(e.Sysld), eCmpIdx, e.G, e.Coeffo)
 
 		for j := 0; j < len(e.Elins); j++ {
-			fmt.Printf(" %6.3f", e.Coeffin[j])
+			fmt.Fprintf(stdout, " %6.3f", e.Coeffin[j])
 		}
 
-		fmt.Printf(" Co=%6.4f\n", e.Co)
+		fmt.Fprintf(stdout, " Co=%6.4f\n", e.Co)
 	}
 }
 
@@ -75,10 +76,10 @@ func eloutfprint(Ferr *os.File, id int, E []*ELOUT, cmp []*COMPNT) {
 	}
 }
 
-func elinprint(id int, C []*COMPNT, eo []*ELOUT, ei []*ELIN) {
+func elinprint(stdout io.Writer, id int, C []*COMPNT, eo []*ELOUT, ei []*ELIN) {
 
 	if id == 1 {
-		fmt.Printf("ELIN\n  n  id   upo  upv\n")
+		fmt.Fprintf(stdout, "ELIN\n  n  id   upo  upv\n")
 	}
 
 	for i := range C {
@@ -120,15 +121,15 @@ func elinprint(id int, C []*COMPNT, eo []*ELOUT, ei []*ELIN) {
 						break
 					}
 				}
-				fmt.Printf("%3d (%-6s) %c   %3d   %3d",
+				fmt.Fprintf(stdout, "%3d (%-6s) %c   %3d   %3d",
 					l, C[i].Name, E.Id, o, v)
 				if E.Upo != nil {
-					fmt.Printf(" upo=(%-6s)", E.Upo.Cmp.Name)
+					fmt.Fprintf(stdout, " upo=(%-6s)", E.Upo.Cmp.Name)
 				}
 				if E.Upv != nil {
-					fmt.Printf(" upv=(%-6s)", E.Upv.Cmp.Name)
+					fmt.Fprintf(stdout, " upv=(%-6s)", E.Upv.Cmp.Name)
 				}
-				fmt.Printf("\n")
+				fmt.Fprintf(stdout, "\n")
 			}
 		}
 	}
@@ -192,11 +193,11 @@ func elinfprint(Ferr *os.File, id int, C []*COMPNT, eo []*ELOUT, ei []*ELIN) {
 	}
 }
 
-func plistprint(Mpath []*MPATH, Pe []*PELM, Eo []*ELOUT, Ei []*ELIN) {
-	fmt.Printf("xxx plistprint\n")
+func plistprint(stdout io.Writer, Mpath []*MPATH, Pe []*PELM, Eo []*ELOUT, Ei []*ELIN) {
+	fmt.Fprintf(stdout, "xxx plistprint\n")
 	idx_0, _ := FindPELM(Pe, Mpath[0].Plist[0].Pelm[0])
 	for i, Mpathi := range Mpath {
-		fmt.Printf("\nMpath=[%d] %s sys=%c type=%c fluid=%c Nlpath= %d  Ncv=%d lvcmx=%d\n",
+		fmt.Fprintf(stdout, "\nMpath=[%d] %s sys=%c type=%c fluid=%c Nlpath= %d  Ncv=%d lvcmx=%d\n",
 			i, Mpathi.Name, Mpathi.Sys, Mpathi.Type, Mpathi.Fluid, len(Mpathi.Plist),
 			Mpathi.Ncv, Mpathi.Lvcmx)
 
@@ -204,16 +205,16 @@ func plistprint(Mpath []*MPATH, Pe []*PELM, Eo []*ELOUT, Ei []*ELIN) {
 			// 要素のグローバルインデックスの取得
 			idx, _ := FindPELM(Pe[idx_0:], pl.Pelm[0])
 
-			fmt.Printf("PLIST\n  n type Nelm Npump Nvav lvc Pelm  G \n")
-			fmt.Printf("%3d  %c  %3d  %3d %3d %3d %6.3f\n",
+			fmt.Fprintf(stdout, "PLIST\n  n type Nelm Npump Nvav lvc Pelm  G \n")
+			fmt.Fprintf(stdout, "%3d  %c  %3d  %3d %3d %3d %6.3f\n",
 				j, pl.Type, len(pl.Pelm), pl.Nvav, pl.Lvc, idx, pl.G)
 
-			fmt.Printf("    PELM  n  co ci elin eout\n")
+			fmt.Fprintf(stdout, "    PELM  n  co ci elin eout\n")
 			for _, p := range pl.Pelm {
 				pIdx, _ := FindPELM(pl.Pelm, p)
 				pInIdx, _ := FindELIN(Ei, p.In)
 				pOutIdx, _ := FindELOUT(Eo, p.Out)
-				fmt.Printf("        %3d   %c  %c %4d %4d  %s\n",
+				fmt.Fprintf(stdout, "        %3d   %c  %c %4d %4d  %s\n",
 					pIdx, p.Co, p.Ci, pInIdx, pOutIdx, p.Cmp.Name)
 			}
 		}

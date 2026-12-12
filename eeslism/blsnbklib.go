@@ -58,7 +58,7 @@ FNFsdw (Function for Shaded Area Ratio of Window)
 func FNFsdw(Simc *SIMCONTL, Ksdw, Ksi int, Xazm, Xprf, D, Wr, Hr, Wi1, Hi1, Wi2, Hi2 float64) float64 {
 
 	if Simc.Debug {
-		fmt.Printf("----- FNFsdw  Ksdw=%d Ksi=%d Xazm=%f Xprf=%f D=%f Wr=%f Hr=%f Wi1=%f Hi1=%f Wi2=%f Hi2=%f\n",
+		fmt.Fprintf(Simc.stdout(), "----- FNFsdw  Ksdw=%d Ksi=%d Xazm=%f Xprf=%f D=%f Wr=%f Hr=%f Wi1=%f Hi1=%f Wi2=%f Hi2=%f\n",
 			Ksdw, Ksi, Xazm, Xprf, D, Wr, Hr, Wi1, Hi1, Wi2, Hi2)
 	}
 

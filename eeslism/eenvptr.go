@@ -56,12 +56,12 @@ func envptr(s string, Simc *SIMCONTL, Compnt []*COMPNT, Wd *WDAT, Exsf *EXSFS) *
 		if err == nil && vptr.Type == VAL_CTYPE {
 			val = vptr.V
 		} else {
-			fmt.Println("<*envptr>", s)
+			fmt.Fprintln(Simc.stdout(), "<*envptr>", s)
 		}
 	}
 
 	if val == nil {
-		fmt.Printf("xxxx  %s\n", s)
+		fmt.Fprintf(Simc.stdout(), "xxxx  %s\n", s)
 	}
 
 	return val

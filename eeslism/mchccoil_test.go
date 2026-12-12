@@ -1,7 +1,6 @@
 package eeslism
 
 import (
-	"os"
 	"bytes"
 	"strings"
 	"testing"
@@ -164,7 +163,7 @@ func TestHccdwint(t *testing.T) {
 	hccs := []*HCC{hcc1, hcc2, hcc3}
 
 	t.Run("initialize coil dry/wet types", func(t *testing.T) {
-		Hccdwint(hccs)
+		Hccdwint(hccs, msgOut{})
 
 		// Check dry coil (fixed temperature efficiency)
 		if hcc1.Wet != 'd' {
@@ -241,7 +240,7 @@ func TestHcccfv(t *testing.T) {
 		origEt := hcc.Et
 		origEx := hcc.Ex
 
-		Hcccfv(hccs, os.Stderr)
+		Hcccfv(hccs, stderrMsg())
 
 		// Check that coefficients were calculated
 		if hcc.Et == origEt && hcc.Ex == origEx {

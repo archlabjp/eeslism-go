@@ -2,7 +2,6 @@ package eeslism
 
 import (
 	"fmt"
-	"os"
 )
 
 var mapCx = map[FliudType]float64{
@@ -27,7 +26,7 @@ func Spcheat(fluid FliudType) (float64, error) {
 // spcheatWarn は Spcheat の値を返す。未知の流体なら C版 spcheat と同じ文言
 // (`xxx <spcheat> xxx xxx fluid='?'`)を標準出力と ferr(SIMCONTL.Ferr)に出し、
 // C版と同じく -9999.0 を返す。
-func spcheatWarn(ferr *os.File, fluid FliudType) float64 {
+func spcheatWarn(ferr msgOut, fluid FliudType) float64 {
 	C, err := Spcheat(fluid)
 	EprintErr(ferr, err)
 	return C

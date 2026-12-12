@@ -249,8 +249,8 @@ func Wdtprint(Simc *SIMCONTL, fo io.Writer, title string, Mon, Day int, time flo
 	Nexs = len(Exsfst.Exs)
 
 	if Simc.Debug {
-		fmt.Printf("N=%d\t%d/%d\t%.2f\n", Nexs, Mon, Day, time)
-		fmt.Printf("%s;\n %d\n", title, Nexs)
+		fmt.Fprintf(Simc.stdout(), "N=%d\t%d/%d\t%.2f\n", Nexs, Mon, Day, time)
+		fmt.Fprintf(Simc.stdout(), "%s;\n %d\n", title, Nexs)
 	}
 
 	// ヘッダー部の出力
@@ -263,7 +263,7 @@ func Wdtprint(Simc *SIMCONTL, fo io.Writer, title string, Mon, Day int, time flo
 		for i = 0; i < Nexs; i++ {
 			e := Exsfst.Exs[i]
 			if Simc.Debug {
-				fmt.Printf("%s[%c]\t", e.Name, e.Typ)
+				fmt.Fprintf(Simc.stdout(), "%s[%c]\t", e.Name, e.Typ)
 			}
 
 			cfprintf(fo, "%s[%c]\t", e.Name, e.Typ)

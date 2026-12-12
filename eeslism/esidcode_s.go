@@ -18,7 +18,6 @@
 package eeslism
 
 import (
-	"os"
 	"errors"
 	"fmt"
 )
@@ -93,7 +92,7 @@ func iddsw(code string, Dscw []DSCW) (int, error) {
 //
 // スケジュールcodeを Sch から検索し、インデックス番号を返す
 // ただし、検索しても見つからない場合は -1 を返す
-func idsch(code string, Sch []SCH, err string, ferr *os.File) (int, error) {
+func idsch(code string, Sch []SCH, err string, ferr msgOut) (int, error) {
 	N := len(Sch)
 
 	if N != len(Sch) {
@@ -117,7 +116,7 @@ func idsch(code string, Sch []SCH, err string, ferr *os.File) (int, error) {
 
 // スケジュールcodeを Scw から検索し、インデックス番号を返す
 // ただし、検索しても見つからない場合は -1 を返す
-func idscw(code string, Scw []SCH, err string, ferr *os.File) (int, error) {
+func idscw(code string, Scw []SCH, err string, ferr msgOut) (int, error) {
 	N := len(Scw)
 
 	if N != len(Scw) {
@@ -141,7 +140,7 @@ func idscw(code string, Scw []SCH, err string, ferr *os.File) (int, error) {
 
 // 室名 `code` に一致する部屋を 部屋の一覧 `Room` から検索し、その番号を返す
 // ただし、検索しても見つからない場合はエラーを返す
-func idroom(code string, rooms []*ROOM, err string, ferr *os.File) (int, error) {
+func idroom(code string, rooms []*ROOM, err string, ferr msgOut) (int, error) {
 	for j := range rooms {
 		_Room := rooms[j]
 		if code == _Room.Name {

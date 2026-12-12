@@ -1,7 +1,6 @@
 package eeslism
 
 import (
-	"os"
 	"testing"
 )
 
@@ -142,7 +141,7 @@ func TestEvacint(t *testing.T) {
 			}
 		}()
 
-		Evacint(evacs, os.Stderr)
+		Evacint(evacs, stderrMsg())
 
 		// Verify initialization
 		if evac.Cat != nil {
@@ -163,7 +162,7 @@ func TestEvacint(t *testing.T) {
 			}
 		}()
 
-		Evacint(evacs, os.Stderr)
+		Evacint(evacs, stderrMsg())
 
 		// Verify direct evaporative configuration
 		t.Log("Direct evaporative cooling system initialized")
@@ -182,7 +181,7 @@ func TestEvacint(t *testing.T) {
 			}
 		}()
 
-		Evacint(evacs, os.Stderr)
+		Evacint(evacs, stderrMsg())
 
 		// Verify indirect evaporative configuration
 		t.Log("Indirect evaporative cooling system initialized")
@@ -204,7 +203,7 @@ func TestEvacint(t *testing.T) {
 			}
 		}()
 
-		Evacint(evacs, os.Stderr)
+		Evacint(evacs, stderrMsg())
 		t.Log("Multiple EVAC initialization completed successfully")
 	})
 
@@ -218,7 +217,7 @@ func TestEvacint(t *testing.T) {
 			}
 		}()
 
-		Evacint(evacs, os.Stderr)
+		Evacint(evacs, stderrMsg())
 		t.Log("Empty EVAC list handled successfully")
 	})
 }
@@ -236,7 +235,7 @@ func TestEvaccfv(t *testing.T) {
 			}
 		}()
 
-		Evaccfv(evacs, os.Stderr)
+		Evaccfv(evacs, stderrMsg())
 
 		// Verify coefficient calculations
 		if evac.Cmp != nil && len(evac.Cmp.Elouts) > 0 {
@@ -257,7 +256,7 @@ func TestEvaccfv(t *testing.T) {
 			}
 		}()
 
-		Evaccfv(evacs, os.Stderr)
+		Evaccfv(evacs, stderrMsg())
 
 		// Verify direct evaporative coefficients
 		t.Log("Direct evaporative coefficient calculation verified")
@@ -276,7 +275,7 @@ func TestEvaccfv(t *testing.T) {
 			}
 		}()
 
-		Evaccfv(evacs, os.Stderr)
+		Evaccfv(evacs, stderrMsg())
 
 		// Verify indirect evaporative coefficients
 		t.Log("Indirect evaporative coefficient calculation verified")
@@ -295,7 +294,7 @@ func TestEvaccfv(t *testing.T) {
 			}
 		}()
 
-		Evaccfv(evacs, os.Stderr)
+		Evaccfv(evacs, stderrMsg())
 		t.Log("Off control coefficient calculation completed successfully")
 	})
 }
@@ -446,7 +445,7 @@ func TestEVAC_PhysicalValidation(t *testing.T) {
 			}
 		}()
 
-		Evaccfv(evacs, os.Stderr)
+		Evaccfv(evacs, stderrMsg())
 		var evacreset int
 		Evacene(evacs, &evacreset)
 
@@ -468,7 +467,7 @@ func TestEVAC_PhysicalValidation(t *testing.T) {
 			}
 		}()
 
-		Evaccfv(evacs, os.Stderr)
+		Evaccfv(evacs, stderrMsg())
 		var evacreset int
 		Evacene(evacs, &evacreset)
 
@@ -490,7 +489,7 @@ func TestEVAC_PhysicalValidation(t *testing.T) {
 			}
 		}()
 
-		Evaccfv(evacs, os.Stderr)
+		Evaccfv(evacs, stderrMsg())
 		var evacreset int
 		Evacene(evacs, &evacreset)
 
@@ -514,7 +513,7 @@ func TestEVAC_PerformanceCharacteristics(t *testing.T) {
 			}
 		}()
 
-		Evaccfv(evacs, os.Stderr)
+		Evaccfv(evacs, stderrMsg())
 		var evacreset int
 		Evacene(evacs, &evacreset)
 
@@ -535,7 +534,7 @@ func TestEVAC_PerformanceCharacteristics(t *testing.T) {
 			}
 		}()
 
-		Evaccfv(evacs, os.Stderr)
+		Evaccfv(evacs, stderrMsg())
 		var evacreset int
 		Evacene(evacs, &evacreset)
 
@@ -613,7 +612,7 @@ func createIndirectEvaporativeEVAC() *EVAC {
 func createCoefficientTestEVAC() *EVAC {
 	evac := createBasicEVAC()
 	// Initialize with Evacint to allocate memory
-	Evacint([]*EVAC{evac}, os.Stderr)
+	Evacint([]*EVAC{evac}, stderrMsg())
 	// Set up for coefficient calculation
 	for i := range evac.Cmp.Elouts {
 		evac.Cmp.Elouts[i].G = 0.5
@@ -624,7 +623,7 @@ func createCoefficientTestEVAC() *EVAC {
 
 func createDirectEvaporativeCoefficientEVAC() *EVAC {
 	evac := createDirectEvaporativeEVAC()
-	Evacint([]*EVAC{evac}, os.Stderr)
+	Evacint([]*EVAC{evac}, stderrMsg())
 	for i := range evac.Cmp.Elouts {
 		evac.Cmp.Elouts[i].G = 0.5
 		evac.Cmp.Elouts[i].Fluid = AIR_FLD
@@ -634,7 +633,7 @@ func createDirectEvaporativeCoefficientEVAC() *EVAC {
 
 func createIndirectEvaporativeCoefficientEVAC() *EVAC {
 	evac := createIndirectEvaporativeEVAC()
-	Evacint([]*EVAC{evac}, os.Stderr)
+	Evacint([]*EVAC{evac}, stderrMsg())
 	for i := range evac.Cmp.Elouts {
 		evac.Cmp.Elouts[i].G = 0.5
 		evac.Cmp.Elouts[i].Fluid = AIR_FLD
@@ -654,7 +653,7 @@ func createOffControlEVAC() *EVAC {
 func createEnergyTestEVAC() *EVAC {
 	evac := createBasicEVAC()
 	// Initialize with Evacint to allocate memory
-	Evacint([]*EVAC{evac}, os.Stderr)
+	Evacint([]*EVAC{evac}, stderrMsg())
 	// Set up for energy calculation with realistic values
 	evac.Tdryi = 35.0   // Hot dry side inlet air temperature
 	evac.Xdryi = 0.008  // Low dry side inlet humidity (dry air)
@@ -700,7 +699,7 @@ func createOffControlEnergyEVAC() *EVAC {
 
 func createTemperatureValidationEVAC() *EVAC {
 	evac := createBasicEVAC()
-	Evacint([]*EVAC{evac}, os.Stderr)
+	Evacint([]*EVAC{evac}, stderrMsg())
 	// Set up realistic temperature conditions for evaporative cooling
 	evac.Tdryi = 40.0   // Hot dry side inlet air
 	evac.Tdryo = 28.0   // Cooled dry side outlet air
@@ -709,7 +708,7 @@ func createTemperatureValidationEVAC() *EVAC {
 
 func createHumidityValidationEVAC() *EVAC {
 	evac := createBasicEVAC()
-	Evacint([]*EVAC{evac}, os.Stderr)
+	Evacint([]*EVAC{evac}, stderrMsg())
 	// Set up realistic humidity conditions
 	evac.Xdryi = 0.005  // Dry side inlet air
 	evac.Xdryo = 0.012  // Dry side outlet air (humidified)
@@ -718,13 +717,13 @@ func createHumidityValidationEVAC() *EVAC {
 
 func createEffectivenessValidationEVAC() *EVAC {
 	evac := createBasicEVAC()
-	Evacint([]*EVAC{evac}, os.Stderr)
+	Evacint([]*EVAC{evac}, stderrMsg())
 	return evac
 }
 
 func createCoolingEffectivenessTestEVAC() *EVAC {
 	evac := createBasicEVAC()
-	Evacint([]*EVAC{evac}, os.Stderr)
+	Evacint([]*EVAC{evac}, stderrMsg())
 	// Set up for cooling effectiveness testing
 	evac.Tdryi = 38.0   // Hot dry side inlet
 	evac.Tdryo = 26.0   // Cooled dry side outlet
@@ -733,7 +732,7 @@ func createCoolingEffectivenessTestEVAC() *EVAC {
 
 func createWaterConsumptionEVAC() *EVAC {
 	evac := createBasicEVAC()
-	Evacint([]*EVAC{evac}, os.Stderr)
+	Evacint([]*EVAC{evac}, stderrMsg())
 	// Set up for water consumption calculation
 	evac.Xdryi = 0.006  // Dry side inlet air
 	evac.Xdryo = 0.014  // Dry side outlet air (humidified)

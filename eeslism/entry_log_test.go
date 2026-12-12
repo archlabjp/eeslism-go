@@ -64,14 +64,14 @@ func TestEntry_LogOptionDoesNotPanic(t *testing.T) {
 					t.Fatalf("%s: failed to write input copy: %v", label, err)
 				}
 				var entryErr error
-				captureStdout(t, func() {
+				func() {
 					defer func() {
 						if r := recover(); r != nil {
 							entryErr = fmt.Errorf("panic: %v", r)
 						}
 					}()
-					entryErr = Entry(p, absEflPath)
-				})
+					entryErr = entryQuiet(p, absEflPath)
+				}()
 				if entryErr != nil {
 					t.Fatalf("%s: Entry failed: %v", label, entryErr)
 				}

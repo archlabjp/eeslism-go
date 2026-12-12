@@ -97,7 +97,7 @@ func wdflinit(Simc *SIMCONTL, Estl *ESTL, Tlist []TLIST) {
 	}
 
 	if id != 0 {
-		fmt.Printf("%s %s\n", Err, ss)
+		fmt.Fprintf(Simc.stdout(), "%s %s\n", Err, ss)
 	}
 
 	Simc.Wdpt = NewWDPT(Estl, Tlist)

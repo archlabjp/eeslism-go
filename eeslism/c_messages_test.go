@@ -66,9 +66,10 @@ func TestParseInputDocument_SectionMarkers(t *testing.T) {
 	var Wd WDAT
 	bdata := "TITLE\nTest ;\nSCHTB\n*\nROOM\nR1 Vol=1.0 ;\n*\n*\nEND\n"
 
-	out := captureStdout(t, func() {
-		parseInputDocument("../Base", bdata, "", "*\n", "*\n", Simc, 0, &Wd)
-	})
+	var stdout strings.Builder
+	Simc.Stdout = &stdout
+	parseInputDocument("../Base", bdata, "", "*\n", "*\n", Simc, 0, &Wd)
+	out := stdout.String()
 
 	want := "=== TITLE\n  Test   \n=== SCHTB\n=== ROOM\n=== E\nxxx <Eeinput> xxx xxxxx (Eeinput) xxxxx :   E\n=== *\n"
 	if out != want {
@@ -82,9 +83,10 @@ func TestParseInputDocument_StopsAtStar(t *testing.T) {
 	var Wd WDAT
 	bdata := "SCHTB\n*\n*\nNOSUCH\n"
 
-	out := captureStdout(t, func() {
-		parseInputDocument("../Base", bdata, "", "*\n", "*\n", Simc, 0, &Wd)
-	})
+	var stdout strings.Builder
+	Simc.Stdout = &stdout
+	parseInputDocument("../Base", bdata, "", "*\n", "*\n", Simc, 0, &Wd)
+	out := stdout.String()
 
 	want := "=== SCHTB\n=== *\n"
 	if out != want {
@@ -94,10 +96,10 @@ func TestParseInputDocument_StopsAtStar(t *testing.T) {
 
 // C版 Gdata の RUN 行は `;` で読み取りを終えるので `xxx <Gdata> xxx ;` は出ない。
 func TestParseGdatRun_NoSemicolonWarning(t *testing.T) {
-	out := captureStdout(t, func() {
-		var r RunSpec
-		parseGdatRun([]string{"RUN", "(1/1)", "1/1-1/7", ";"}, &r, nil)
-	})
+	var stdout strings.Builder
+	var r RunSpec
+	parseGdatRun([]string{"RUN", "(1/1)", "1/1-1/7", ";"}, &r, msgOut{Stdout: &stdout})
+	out := stdout.String()
 	if out != "" {
 		t.Errorf("stdout = %q, want empty", out)
 	}
@@ -113,7 +115,9 @@ func TestNewSIMCONTL_FerrIsNil(t *testing.T) {
 
 // C版 preexit と同じ案内を出す。
 func TestPreexit_Message(t *testing.T) {
-	out := captureStdout(t, Preexit)
+	var stdout strings.Builder
+	Preexit(&stdout)
+	out := stdout.String()
 	if want := "Press Hit Return Key .......\n"; out != want {
 		t.Errorf("stdout = %q, want %q", out, want)
 	}
@@ -123,7 +127,9 @@ func TestPreexit_Message(t *testing.T) {
 // 不正なキーとして報告しない。
 func TestRmacddat_StopsAtStar(t *testing.T) {
 	hcload := createDetailedRMACDataHCLOAD()
-	out := captureStdout(t, func() { rmacddat(hcload, nil) })
+	var stdout strings.Builder
+	rmacddat(hcload, msgOut{Stdout: &stdout})
+	out := stdout.String()
 	if strings.Contains(out, "<rmacddat>") {
 		t.Errorf("終端の * が報告されている:\n%s", out)
 	}

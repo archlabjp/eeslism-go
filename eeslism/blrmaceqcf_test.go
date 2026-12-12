@@ -136,7 +136,7 @@ func TestRmrdshfc(t *testing.T) {
 		room.rsrf = surfaces
 
 		// Execute
-		Rmrdshfc([]*ROOM{room}, surfaces)
+		Rmrdshfc([]*ROOM{room}, surfaces, msgOut{})
 
 		// Verify basic execution
 		if room.Name != "TestRoom" {

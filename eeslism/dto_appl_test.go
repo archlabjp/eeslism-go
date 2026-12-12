@@ -15,7 +15,6 @@ package eeslism
 
 import (
 	"encoding/json"
-	"os"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -95,7 +94,7 @@ func applSampleInput() *ApplInput {
 // --------------------------------------------------------------------
 
 func TestParseAppl(t *testing.T) {
-	got := parseAppl(applTokens(t, applSampleText), os.Stderr)
+	got := parseAppl(applTokens(t, applSampleText), stderrMsg())
 
 	if diff := cmp.Diff(applSampleInput(), got); diff != "" {
 		t.Errorf("parseAppl の結果が期待と異なる (-want +got):\n%s", diff)
@@ -104,7 +103,7 @@ func TestParseAppl(t *testing.T) {
 
 // 書かれなかったキーは nil のまま(既定値の適用は build の責務)。
 func TestParseAppl_AbsentKeyIsNil(t *testing.T) {
-	in := parseAppl(applTokens(t, "APPL\n\tLD\tL=(300,F,LightSch) ;\n*\n"), os.Stderr)
+	in := parseAppl(applTokens(t, "APPL\n\tLD\tL=(300,F,LightSch) ;\n*\n"), stderrMsg())
 
 	if len(in.Rooms) != 1 {
 		t.Fatalf("Rooms=%d, want 1", len(in.Rooms))
@@ -117,7 +116,7 @@ func TestParseAppl_AbsentKeyIsNil(t *testing.T) {
 
 // 同じキーを2回書いたら後勝ち。
 func TestParseAppl_DuplicateKeyIsLastWins(t *testing.T) {
-	in := parseAppl(applTokens(t, "APPL\n\tLD\tAl=(30,LatSch)\tAl=(40,AppSch) ;\n*\n"), os.Stderr)
+	in := parseAppl(applTokens(t, "APPL\n\tLD\tAl=(30,LatSch)\tAl=(40,AppSch) ;\n*\n"), stderrMsg())
 
 	want := &ApplLoad{Value: 40, ScheduleName: "AppSch"}
 	if diff := cmp.Diff(want, in.Rooms[0].LatentHeat); diff != "" {
@@ -127,7 +126,7 @@ func TestParseAppl_DuplicateKeyIsLastWins(t *testing.T) {
 
 // 未知のキーは DTO に現れない(警告だけ出して読み飛ばす)。
 func TestParseAppl_UnknownKeyIsIgnored(t *testing.T) {
-	in := parseAppl(applTokens(t, "APPL\n\tLD\tAx=(30,LatSch) ;\n*\n"), os.Stderr)
+	in := parseAppl(applTokens(t, "APPL\n\tLD\tAx=(30,LatSch) ;\n*\n"), stderrMsg())
 
 	if len(in.Rooms) != 1 {
 		t.Fatalf("Rooms=%d, want 1", len(in.Rooms))
@@ -289,7 +288,7 @@ func TestAppl_TextAndProgrammaticPathsAgree(t *testing.T) {
 
 // DTO は JSON にそのままシリアライズでき、往復しても構築結果が変わらない。
 func TestApplInput_JSONRoundTrip(t *testing.T) {
-	orig := parseAppl(applTokens(t, applSampleText), os.Stderr)
+	orig := parseAppl(applTokens(t, applSampleText), stderrMsg())
 
 	b, err := json.Marshal(orig)
 	if err != nil {

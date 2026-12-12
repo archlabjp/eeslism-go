@@ -220,23 +220,23 @@ func Desiint(Desi []*DESI, Simc *SIMCONTL, Compnt []*COMPNT, Wd *WDAT) {
 
 		if Desica.Uad < 0.0 {
 			Err = fmt.Sprintf("Name=%s  Uad=%.4g", Desica.name, Desica.Uad)
-			Eprint(Simc.Ferr, "Desiint", Err)
+			Eprint(Simc.msg(), "Desiint", Err)
 		}
 		if Desica.A < 0.0 {
 			Err = fmt.Sprintf("Name=%s  A=%.4g", Desica.name, Desica.A)
-			Eprint(Simc.Ferr, "Desiint", Err)
+			Eprint(Simc.msg(), "Desiint", Err)
 		}
 		if Desica.r < 0.0 {
 			Err = fmt.Sprintf("Name=%s  r=%.4g", Desica.name, Desica.r)
-			Eprint(Simc.Ferr, "Desiint", Err)
+			Eprint(Simc.msg(), "Desiint", Err)
 		}
 		if Desica.rows < 0.0 {
 			Err = fmt.Sprintf("Name=%s  rows=%.4g", Desica.name, Desica.rows)
-			Eprint(Simc.Ferr, "Desiint", Err)
+			Eprint(Simc.msg(), "Desiint", Err)
 		}
 		if Desica.ms < 0.0 {
 			Err = fmt.Sprintf("Name=%s  ms=%.4g", Desica.name, Desica.ms)
-			Eprint(Simc.Ferr, "Desiint", Err)
+			Eprint(Simc.msg(), "Desiint", Err)
 		}
 
 		// 初期温度、出入口温度の初期化
@@ -324,7 +324,7 @@ func Desicfv(Simc *SIMCONTL, Desi []*DESI) {
 
 		Eo1 = desi.Cmp.Elouts[0]
 		// 熱容量流量の計算
-		desi.CG = spcheatWarn(Simc.Ferr, Eo1.Fluid) * Eo1.G
+		desi.CG = spcheatWarn(Simc.msg(), Eo1.Fluid) * Eo1.G
 
 		// シリカゲルと槽内空気の対流熱伝達率の計算
 		if Eo1.Cmp.Control == OFF_SW {
@@ -373,7 +373,7 @@ func Desicfv(Simc *SIMCONTL, Desi []*DESI) {
 		U[4*N+4] = i
 
 		// 逆行列の計算
-		matinvExit(Simc.Ferr, Matinv(U, N, N, "<Desicfv U>"))
+		matinvExit(Simc.msg(), Matinv(U, N, N, "<Desicfv U>"))
 
 		// 行列のコピー
 		matinit(desi.UX, N2)

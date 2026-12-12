@@ -1,7 +1,6 @@
 package eeslism
 
 import (
-	"os"
 	"bytes"
 	"strings"
 	"testing"
@@ -20,7 +19,7 @@ func TestThexint(t *testing.T) {
 			}
 		}()
 
-		Thexint(thexs, os.Stderr)
+		Thexint(thexs, stderrMsg())
 
 		// Verify initialization
 		if thex.Type == 't' || thex.Type == 'h' {
@@ -41,7 +40,7 @@ func TestThexint(t *testing.T) {
 			}
 		}()
 
-		Thexint(thexs, os.Stderr)
+		Thexint(thexs, stderrMsg())
 
 		// Verify sensible-only configuration
 		if thex.Type == 't' {
@@ -62,7 +61,7 @@ func TestThexint(t *testing.T) {
 			}
 		}()
 
-		Thexint(thexs, os.Stderr)
+		Thexint(thexs, stderrMsg())
 
 		// Verify total heat exchanger configuration
 		if thex.Type == 'h' {
@@ -86,7 +85,7 @@ func TestThexint(t *testing.T) {
 			}
 		}()
 
-		Thexint(thexs, os.Stderr)
+		Thexint(thexs, stderrMsg())
 		t.Log("Multiple THEX initialization completed successfully")
 	})
 
@@ -100,7 +99,7 @@ func TestThexint(t *testing.T) {
 			}
 		}()
 
-		Thexint(thexs, os.Stderr)
+		Thexint(thexs, stderrMsg())
 		t.Log("Empty THEX list handled successfully")
 	})
 }
@@ -317,7 +316,7 @@ func TestTHEX_PhysicalValidation(t *testing.T) {
 			}
 		}()
 
-		Thexint(thexs, os.Stderr)
+		Thexint(thexs, stderrMsg())
 		Thexcfv(createBasicSIMCONTL(), thexs)
 
 		// Verify efficiency ranges are physically reasonable
@@ -374,7 +373,7 @@ func TestTHEX_PhysicalValidation(t *testing.T) {
 			}
 		}()
 
-		Thexint(thexs, os.Stderr)
+		Thexint(thexs, stderrMsg())
 		Thexcfv(createBasicSIMCONTL(), thexs)
 		Thexene(thexs)
 
@@ -405,7 +404,7 @@ func TestTHEX_PerformanceCharacteristics(t *testing.T) {
 			}
 		}()
 
-		Thexint(thexs, os.Stderr)
+		Thexint(thexs, stderrMsg())
 		Thexcfv(createBasicSIMCONTL(), thexs)
 		Thexene(thexs)
 
@@ -1294,7 +1293,7 @@ func TestThexint_SharedCatalog(t *testing.T) {
 			thexB := newElmallocShapedTHEX("HexB", cat)
 			thexs := []*THEX{thexA, thexB}
 
-			Thexint(thexs, os.Stderr)
+			Thexint(thexs, stderrMsg())
 
 			if cat.eh != tc.eh {
 				t.Errorf("Thexint がカタログの eh を書き換えた: got %v, want %v", cat.eh, tc.eh)

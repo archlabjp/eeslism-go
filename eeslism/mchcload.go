@@ -22,7 +22,6 @@ package eeslism
 import (
 	"errors"
 	"io"
-	"os"
 	"strconv"
 	"strings"
 )
@@ -73,7 +72,7 @@ func Hclelm(Hcload []*HCLOAD) {
 
 /* ルームエアコン（事業主基準モデル）機器仕様の入力処理 */
 
-func rmacdat(Hcld *HCLOAD, ferr *os.File) {
+func rmacdat(Hcld *HCLOAD, ferr msgOut) {
 	const (
 		ERRFMT = "%s (rmacdat)"
 		SCHAR  = 256
@@ -153,7 +152,7 @@ func rmacdat(Hcld *HCLOAD, ferr *os.File) {
 
 /* ルームエアコン（電中研モデル）機器仕様の入力処理 */
 
-func rmacddat(Hcld *HCLOAD, ferr *os.File) {
+func rmacddat(Hcld *HCLOAD, ferr msgOut) {
 	//Err := fmt.Sprintf(ERRFMT, "(rmacddat)")
 
 	Hcld.Qcmax, Hcld.Qc, Hcld.Qcmin = 999.0, 999.0, 999.0
@@ -241,11 +240,11 @@ func rmacddat(Hcld *HCLOAD, ferr *os.File) {
 
 		// 理論効率の計算
 		// 定格条件
-		effthr := FNeffthc(DBco, DBci, xci, Hcld.Qc, Hcld.Ec, (1.0-Hcld.BFo)*Hcld.Go, (1.0-Hcld.BFi)*Hcld.Gi, cai, cao)
+		effthr := FNeffthc(DBco, DBci, xci, Hcld.Qc, Hcld.Ec, (1.0-Hcld.BFo)*Hcld.Go, (1.0-Hcld.BFi)*Hcld.Gi, cai, cao, ferr)
 		// 最小能力
-		effthmin := FNeffthc(DBco, DBci, xci, Hcld.Qcmin, Hcld.Ecmin, (1.0-Hcld.BFo)*Hcld.Go, (1.0-Hcld.BFi)*Hcld.Gi, cai, cao)
+		effthmin := FNeffthc(DBco, DBci, xci, Hcld.Qcmin, Hcld.Ecmin, (1.0-Hcld.BFo)*Hcld.Go, (1.0-Hcld.BFi)*Hcld.Gi, cai, cao, ferr)
 		// 最大能力
-		effthmax := FNeffthc(DBco, DBci, xci, Hcld.Qcmax, Hcld.Ecmax, (1.0-Hcld.BFo)*Hcld.Go, (1.0-Hcld.BFi)*Hcld.Gi, cai, cao)
+		effthmax := FNeffthc(DBco, DBci, xci, Hcld.Qcmax, Hcld.Ecmax, (1.0-Hcld.BFo)*Hcld.Go, (1.0-Hcld.BFi)*Hcld.Gi, cai, cao, ferr)
 
 		// ファン等動力の計算
 		X := Hcld.COPcmin * Hcld.Qcmin / effthmin * effthr / (Hcld.Qc * Hcld.COPc)
@@ -308,11 +307,11 @@ func rmacddat(Hcld *HCLOAD, ferr *os.File) {
 
 		// 理論効率の計算
 		// 定格条件
-		effthr := FNeffthh(DBco, DBci, xco, Hcld.Qh, Hcld.Eh, (1.0-Hcld.BFo)*Hcld.Go, (1.0-Hcld.BFi)*Hcld.Gi, cai, cao)
+		effthr := FNeffthh(DBco, DBci, xco, Hcld.Qh, Hcld.Eh, (1.0-Hcld.BFo)*Hcld.Go, (1.0-Hcld.BFi)*Hcld.Gi, cai, cao, ferr)
 		// 最小能力
-		effthmin := FNeffthh(DBco, DBci, xco, Hcld.Qhmin, Hcld.Ehmin, (1.0-Hcld.BFo)*Hcld.Go, (1.0-Hcld.BFi)*Hcld.Gi, cai, cao)
+		effthmin := FNeffthh(DBco, DBci, xco, Hcld.Qhmin, Hcld.Ehmin, (1.0-Hcld.BFo)*Hcld.Go, (1.0-Hcld.BFi)*Hcld.Gi, cai, cao, ferr)
 		// 最大能力
-		effthmax := FNeffthh(DBco, DBci, xco, Hcld.Qhmax, Hcld.Ehmax, (1.0-Hcld.BFo)*Hcld.Go, (1.0-Hcld.BFi)*Hcld.Gi, cai, cao)
+		effthmax := FNeffthh(DBco, DBci, xco, Hcld.Qhmax, Hcld.Ehmax, (1.0-Hcld.BFo)*Hcld.Go, (1.0-Hcld.BFi)*Hcld.Gi, cai, cao, ferr)
 
 		// ファン等動力の計算
 		X := Hcld.COPhmin * Hcld.Qhmin / effthmin * effthr / (Hcld.Qh * Hcld.COPh)
@@ -354,22 +353,22 @@ func rmacddat(Hcld *HCLOAD, ferr *os.File) {
 }
 
 // 冷房時の理論COPを計算する
-func FNeffthc(Tco, Tci, xci, Qc, Ec, Go, Gi, cai, cao float64) float64 {
+func FNeffthc(Tco, Tci, xci, Qc, Ec, Go, Gi, cai, cao float64, ferr msgOut) float64 {
 	// 凝縮温度の計算
 	Tcnd := FNTcndc(Tco, Qc, Ec, cao, Go)
 	// 蒸発温度の計算
-	Tevp := FNTevpc(Tci, Qc, cai, Gi, xci)
+	Tevp := FNTevpc(Tci, Qc, cai, Gi, xci, ferr)
 
 	// 理論効率の計算
 	return (Tevp + 273.15) / (Tcnd - Tevp)
 }
 
 // 暖房時の理論COPを計算する
-func FNeffthh(Tco, Tci, xco, Qc, Eh, Go, Gi, cai, cao float64) float64 {
+func FNeffthh(Tco, Tci, xco, Qc, Eh, Go, Gi, cai, cao float64, ferr msgOut) float64 {
 	// 凝縮温度の計算
 	Tcnd := FNTcndh(Tci, Qc, cai, Gi)
 	// 蒸発温度の計算
-	Tevp := FNTevph(Tco, Qc, Eh, cao, Go, xco)
+	Tevp := FNTevph(Tco, Qc, Eh, cao, Go, xco, ferr)
 
 	// 理論効率の計算
 	return (Tcnd + 273.15) / (Tcnd - Tevp)
@@ -386,27 +385,27 @@ func FNTcndh(Tci, Qc, cai, Gi float64) float64 {
 }
 
 // 冷房時蒸発温度の計算
-func FNTevpc(Tci, Qc, cai, Gi, xci float64) float64 {
+func FNTevpc(Tci, Qc, cai, Gi, xci float64, ferr msgOut) float64 {
 
 	// 蒸発温度の計算
 	Tevp := Tci - (-Qc)/(cai*Gi)
 	// 室内が結露するかどうかの判定（結露時は等エンタルピー変化による飽和状態とする）
 	RHi := FNRhtx(Tevp, xci)
 	if RHi > 100.0 {
-		Tevp = FNDbrh(100.0, FNH(Tevp, xci))
+		Tevp = FNDbrh(100.0, FNH(Tevp, xci), ferr)
 	}
 
 	return (Tevp)
 }
 
 // 暖房時蒸発温度の計算
-func FNTevph(Tco, Qc, Eh, cao, Go, xco float64) float64 {
+func FNTevph(Tco, Qc, Eh, cao, Go, xco float64, ferr msgOut) float64 {
 	// 蒸発温度の計算
 	Tevp := Tco - (Qc-Eh)/(cao*Go)
 	// 室外が結露するかどうかの判定（結露時は等エンタルピー変化による飽和状態とする）
 	RHo := FNRhtx(Tevp, xco)
 	if RHo > 100.0 {
-		Tevp = FNDbrh(100.0, FNH(Tevp, xco))
+		Tevp = FNDbrh(100.0, FNH(Tevp, xco), ferr)
 	}
 	return Tevp
 }
@@ -416,7 +415,7 @@ func FNTevph(Tco, Qc, Eh, cao, Go, xco float64) float64 {
 // +--------+ ---> [OUT 1]
 // | HCLOAD | ---> [OUT 2]
 // +--------+ ---> [OUT 3] 冷温水コイル想定時のみ
-func Hcldcfv(_Hcload []*HCLOAD, ferr *os.File) {
+func Hcldcfv(_Hcload []*HCLOAD, ferr msgOut) {
 	var f0, f1 float64
 
 	Tout15 := 15.0
@@ -489,7 +488,7 @@ func Hcldcfv(_Hcload []*HCLOAD, ferr *os.File) {
 /* ------------------------------------------ */
 
 // 空調負荷の計算
-func Hcldene(_Hcload []*HCLOAD, LDrest *int, Wd *WDAT) {
+func Hcldene(_Hcload []*HCLOAD, LDrest *int, Wd *WDAT, ferr msgOut) {
 	var rest int
 	var elo *ELOUT
 	ro := Ro // 水の蒸発潜熱 (グローバル定数)
@@ -624,7 +623,7 @@ func Hcldene(_Hcload []*HCLOAD, LDrest *int, Wd *WDAT) {
 
 					cao = ca + cv*Wd.X
 					cai = ca + cv*Hcload.Xain
-					Tevp = FNTevpc(Hcload.Tain, Hcload.Qt, cai, (1.0-Hcload.BFi)*Hcload.Ga, Hcload.Xain)
+					Tevp = FNTevpc(Hcload.Tain, Hcload.Qt, cai, (1.0-Hcload.BFi)*Hcload.Ga, Hcload.Xain, ferr)
 
 					COPd = Hcload.COPc
 
@@ -680,7 +679,7 @@ func Hcldene(_Hcload []*HCLOAD, LDrest *int, Wd *WDAT) {
 
 						E = Hcload.Qt / COPd
 
-						Tevp = FNTevph(Wd.T, Hcload.Qt, E, cao, (1.0-Hcload.BFo)*Hcload.Go, Wd.X)
+						Tevp = FNTevph(Wd.T, Hcload.Qt, E, cao, (1.0-Hcload.BFo)*Hcload.Go, Wd.X, ferr)
 
 						effth = (Tcnd + 273.15) / (Tcnd - Tevp)
 

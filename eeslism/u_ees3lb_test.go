@@ -2,8 +2,8 @@ package eeslism
 
 import (
 	"fmt"
-	"io"
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -140,23 +140,6 @@ func TestCAtof(t *testing.T) {
 	}
 }
 
-// captureEprintStdout は f 実行中の標準出力を取り込んで返す。
-func captureEprintStdout(t *testing.T, f func()) string {
-	t.Helper()
-	oldStdout := os.Stdout
-	r, w, err := os.Pipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	os.Stdout = w
-	f()
-	w.Close()
-	os.Stdout = oldStdout
-
-	out, _ := io.ReadAll(r)
-	return string(out)
-}
-
 // readFerr は ferr として渡した一時ファイルの内容を返す。
 func readFerr(t *testing.T, ferr *os.File) string {
 	t.Helper()
@@ -178,22 +161,20 @@ func newTempFerr(t *testing.T) *os.File {
 }
 
 func TestErrprint(t *testing.T) {
-	// ferr が nil なら標準出力だけに出す
-	stdoutStr := captureEprintStdout(t, func() {
-		Errprint(nil, 1, "TEST_KEY", "test error message")
-	})
+	// ログ(Ferr)が nil なら標準出力(Stdout)だけに出す
+	var stdout strings.Builder
+	Errprint(msgOut{Stdout: &stdout}, 1, "TEST_KEY", "test error message")
 	expectedStdout := "xxx TEST_KEY xxx test error message\n"
-	if stdoutStr != expectedStdout {
-		t.Errorf("Errprint stdout = %q, want %q", stdoutStr, expectedStdout)
+	if stdout.String() != expectedStdout {
+		t.Errorf("Errprint stdout = %q, want %q", stdout.String(), expectedStdout)
 	}
 
-	// ferr を渡せば標準出力と ferr の両方に同じ文言を出す
+	// ログを渡せば標準出力とログの両方に同じ文言を出す
 	ferr := newTempFerr(t)
-	stdoutStr = captureEprintStdout(t, func() {
-		Errprint(ferr, 1, "TEST_KEY", "test error message")
-	})
-	if stdoutStr != expectedStdout {
-		t.Errorf("Errprint stdout = %q, want %q", stdoutStr, expectedStdout)
+	stdout.Reset()
+	Errprint(msgOut{Stdout: &stdout, Ferr: ferr}, 1, "TEST_KEY", "test error message")
+	if stdout.String() != expectedStdout {
+		t.Errorf("Errprint stdout = %q, want %q", stdout.String(), expectedStdout)
 	}
 	if got := readFerr(t, ferr); got != expectedStdout {
 		t.Errorf("Errprint ferr = %q, want %q", got, expectedStdout)
@@ -202,13 +183,12 @@ func TestErrprint(t *testing.T) {
 
 func TestErrprint_NoError(t *testing.T) {
 	ferr := newTempFerr(t)
-	stdoutStr := captureEprintStdout(t, func() {
-		Errprint(ferr, 0, "TEST_KEY", "test error message")
-	})
+	var stdout strings.Builder
+	Errprint(msgOut{Stdout: &stdout, Ferr: ferr}, 0, "TEST_KEY", "test error message")
 
 	// Should be no output when err == 0
-	if stdoutStr != "" {
-		t.Errorf("Errprint with err=0 should produce no output, got %q", stdoutStr)
+	if stdout.String() != "" {
+		t.Errorf("Errprint with err=0 should produce no output, got %q", stdout.String())
 	}
 	if got := readFerr(t, ferr); got != "" {
 		t.Errorf("Errprint with err=0 should not write to ferr, got %q", got)
@@ -218,34 +198,55 @@ func TestErrprint_NoError(t *testing.T) {
 func TestEprint(t *testing.T) {
 	expectedOutput := "xxx TEST_KEY xxx test error message\n"
 
-	stdoutStr := captureEprintStdout(t, func() {
-		Eprint(nil, "TEST_KEY", "test error message")
-	})
-	if stdoutStr != expectedOutput {
-		t.Errorf("Eprint stdout = %q, want %q", stdoutStr, expectedOutput)
+	var stdout strings.Builder
+	Eprint(msgOut{Stdout: &stdout}, "TEST_KEY", "test error message")
+	if stdout.String() != expectedOutput {
+		t.Errorf("Eprint stdout = %q, want %q", stdout.String(), expectedOutput)
 	}
 
 	ferr := newTempFerr(t)
-	stdoutStr = captureEprintStdout(t, func() {
-		Eprint(ferr, "TEST_KEY", "test error message")
-	})
-	if stdoutStr != expectedOutput {
-		t.Errorf("Eprint stdout = %q, want %q", stdoutStr, expectedOutput)
+	stdout.Reset()
+	Eprint(msgOut{Stdout: &stdout, Ferr: ferr}, "TEST_KEY", "test error message")
+	if stdout.String() != expectedOutput {
+		t.Errorf("Eprint stdout = %q, want %q", stdout.String(), expectedOutput)
 	}
 	if got := readFerr(t, ferr); got != expectedOutput {
 		t.Errorf("Eprint ferr = %q, want %q", got, expectedOutput)
 	}
 }
 
+// ゼロ値の msgOut(出力先なし)では何も出さず、panic もしない。
+func TestEprint_ZeroMsgOut(t *testing.T) {
+	Eprint(msgOut{}, "TEST_KEY", "test error message")
+	Preexit(nil)
+}
+
+// Simc.msg() は Simc の Stdout/Stderr/Ferr をそのまま運ぶ。
+func TestSIMCONTL_msg(t *testing.T) {
+	var stdout, stderr strings.Builder
+	Simc := NewSIMCONTL()
+	Simc.Stdout, Simc.Stderr = &stdout, &stderr
+	Eprint(Simc.msg(), "K", "S")
+	if stdout.String() != "xxx K xxx S\n" {
+		t.Errorf("stdout = %q", stdout.String())
+	}
+	if stderr.String() != "" {
+		t.Errorf("stderr = %q, want empty", stderr.String())
+	}
+	var nilSimc *SIMCONTL
+	if got := nilSimc.msg(); got != (msgOut{}) {
+		t.Errorf("nil Simc.msg() = %+v, want zero", got)
+	}
+}
+
 func TestErcalloc(t *testing.T) {
 	ferr := newTempFerr(t)
-	stdoutStr := captureEprintStdout(t, func() {
-		Ercalloc(ferr, 100, "MEMORY_ERROR")
-	})
+	var stdout strings.Builder
+	Ercalloc(msgOut{Stdout: &stdout, Ferr: ferr}, 100, "MEMORY_ERROR")
 
 	expectedOutput := "xxx MEMORY_ERROR xxx  -- calloc   n=100\n"
-	if stdoutStr != expectedOutput {
-		t.Errorf("Ercalloc stdout = %q, want %q", stdoutStr, expectedOutput)
+	if stdout.String() != expectedOutput {
+		t.Errorf("Ercalloc stdout = %q, want %q", stdout.String(), expectedOutput)
 	}
 	if got := readFerr(t, ferr); got != expectedOutput {
 		t.Errorf("Ercalloc ferr = %q, want %q", got, expectedOutput)
@@ -253,17 +254,18 @@ func TestErcalloc(t *testing.T) {
 }
 
 // EprintErr は計算関数が返した *EprintError を Eprint と同じ文言で出す。
+// Pre(C版が Eprint の前に printf していたもの)は標準出力にだけ、Eprint の直前に出す。
 func TestEprintErr(t *testing.T) {
 	ferr := newTempFerr(t)
-	stdoutStr := captureEprintStdout(t, func() {
-		EprintErr(ferr, nil) // nil なら何も出さない
-		EprintErr(ferr, &EprintError{Key: "<matinv>", Msg: "対角要素に０があります  matrix=2x2  i=0"})
-		EprintErr(ferr, fmt.Errorf("wrapped: %w", &EprintError{Key: "<spcheat>", Msg: "xxx fluid='Z'"}))
-	})
+	var stdout strings.Builder
+	o := msgOut{Stdout: &stdout, Ferr: ferr}
+	EprintErr(o, nil) // nil なら何も出さない
+	EprintErr(o, &EprintError{Key: "<matinv>", Msg: "対角要素に０があります  matrix=2x2  i=0", Pre: "\nPRE\n"})
+	EprintErr(o, fmt.Errorf("wrapped: %w", &EprintError{Key: "<spcheat>", Msg: "xxx fluid='Z'"}))
 	want := "xxx <matinv> xxx 対角要素に０があります  matrix=2x2  i=0\n" +
 		"xxx <spcheat> xxx xxx fluid='Z'\n"
-	if stdoutStr != want {
-		t.Errorf("EprintErr stdout = %q, want %q", stdoutStr, want)
+	if got, w := stdout.String(), "\nPRE\n"+want; got != w {
+		t.Errorf("EprintErr stdout = %q, want %q", got, w)
 	}
 	if got := readFerr(t, ferr); got != want {
 		t.Errorf("EprintErr ferr = %q, want %q", got, want)

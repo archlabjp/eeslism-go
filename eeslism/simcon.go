@@ -105,6 +105,8 @@ type SIMCONTL struct {
 	Fwdata     io.ReadSeeker // 気象データファイルのファイルポインタ
 	Fwdata2    io.ReadSeeker // 気象データファイルのファイルポインタ(なぜ2つあるのか?)
 	Ferr       *os.File      // ログ(デバッグ出力)と Eprint/Errprint のエラーメッセージの出力先。旧パッケージ変数 Ferr。nil なら出さない(closeLogFile 参照)
+	Stdout     io.Writer     // 標準出力相当の出力先(C版の stdout)。進捗・Eprint・Preexit・デバッグ出力など。EntryWithOptions が EntryOptions.Stdout で設定する
+	Stderr     io.Writer     // 標準エラー相当の出力先(C版の stderr)。EntryWithOptions が EntryOptions.Stderr で設定する
 	Ftsupw     []byte        // 給水温度データのファイル(バイナリ)
 	Daystartx  int           // 助走計算開始日
 	Daystart   int           // 本計算開始日

@@ -3,7 +3,7 @@ package eeslism
 import (
 	"fmt"
 	"io"
-	"os"
+	"strings"
 )
 
 ///* ------------------------------------------------
@@ -47,8 +47,12 @@ func Matinv(a []float64, n, m int, s string) error {
 			} else {
 				E = fmt.Sprintf("対角要素に０があります  matrix=%dx%d  i=%d", m, m, i)
 			}
-			Matprint("%.2g  ", m, mattemp)
-			return &EprintError{Key: "<matinv>", Msg: E}
+			// C版はここで行列を標準出力に出してから Eprint する。Matinv は出力先を
+			// 持たないので、行列の表示を EprintError.Pre に入れて返し、
+			// 呼び出し側の EprintErr(matinvExit)が Eprint の直前に出す。
+			var pre strings.Builder
+			Matprint(&pre, "%.2g  ", m, mattemp)
+			return &EprintError{Key: "<matinv>", Msg: E, Pre: pre.String()}
 		}
 		row[ipv] = pivot_row
 
@@ -97,12 +101,12 @@ func Matinv(a []float64, n, m int, s string) error {
 // (`xxx <matinv> xxx 対角要素に０があります ...`)で標準出力と ferr に出し、
 // EXIT_MATINV で終了する(C版 matinv の Eprint → preexit → exit に対応)。
 // err が nil なら何もしない。
-func matinvExit(ferr *os.File, err error) {
+func matinvExit(ferr msgOut, err error) {
 	if err == nil {
 		return
 	}
 	EprintErr(ferr, err)
-	Preexit()
+	Preexit(ferr.stdout())
 	eeslismExit(EXIT_MATINV)
 }
 
@@ -110,13 +114,13 @@ func matinvExit(ferr *os.File, err error) {
 //
 // 正方行列の出力
 // */
-func Matprint(format string, N int, a []float64) {
-	fmt.Println()
+func Matprint(stdout io.Writer, format string, N int, a []float64) {
+	fmt.Fprintln(stdout)
 	for i := 0; i < N; i++ {
 		for j := 0; j < N; j++ {
-			fmt.Printf(format, a[i*N+j])
+			fmt.Fprintf(stdout, format, a[i*N+j])
 		}
-		fmt.Println()
+		fmt.Fprintln(stdout)
 	}
 }
 
@@ -137,13 +141,13 @@ func Matfiprint(f io.Writer, fmtStr string, N int, a []float64) {
 //
 // 正方行列の出力 （単精度）
 // */
-func Matfprint(fmtStr string, N int, a []float64) {
-	fmt.Printf("\n")
+func Matfprint(stdout io.Writer, fmtStr string, N int, a []float64) {
+	fmt.Fprintf(stdout, "\n")
 	for i := 0; i < N; i++ {
 		for j := 0; j < N; j++ {
-			fmt.Printf(fmtStr, a[i*N+j])
+			fmt.Fprintf(stdout, fmtStr, a[i*N+j])
 		}
-		fmt.Printf("\n")
+		fmt.Fprintf(stdout, "\n")
 	}
 }
 
@@ -152,15 +156,15 @@ func Matfprint(fmtStr string, N int, a []float64) {
 // 連立一次方程式の係数行列及び右辺の出力
 //
 // */
-func Seqprint(fmt1 string, N int, a []float64, fmt2 string, c []float64) {
-	fmt.Println("--- seqprint")
+func Seqprint(stdout io.Writer, fmt1 string, N int, a []float64, fmt2 string, c []float64) {
+	fmt.Fprintln(stdout, "--- seqprint")
 	for i := 0; i < N; i++ {
 		for j := 0; j < N; j++ {
-			fmt.Printf(fmt1, a[i*N+j])
+			fmt.Fprintf(stdout, fmt1, a[i*N+j])
 		}
-		fmt.Print("  c=")
-		fmt.Printf(fmt2, c[i])
-		fmt.Println()
+		fmt.Fprint(stdout, "  c=")
+		fmt.Fprintf(stdout, fmt2, c[i])
+		fmt.Fprintln(stdout)
 	}
 }
 

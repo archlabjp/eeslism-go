@@ -5,26 +5,27 @@ import (
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"strings"
 	"testing"
 )
 
 // runSingleTest runs a single test file with panic recovery
 func runSingleTest(t *testing.T, testFile, eflPath string) {
 	var entryErr error
-	stdout := captureStdout(t, func() {
-		// panic の recover は captureStdout の内側で行い、捕捉した stdout の
-		// 検証まで到達できるようにする
+	var stdout strings.Builder
+	func() {
+		// panic を回収して、それまでの stdout の検証まで到達できるようにする
 		defer func() {
 			if r := recover(); r != nil {
 				t.Logf("Panic recovered: %v\nStack trace:\n%s", r, debug.Stack())
 			}
 		}()
 		ResetGlobalState()
-		entryErr = Entry(testFile, eflPath)
+		entryErr = EntryWithOptions(testFile, eflPath, EntryOptions{Stdout: &stdout, Stderr: os.Stderr})
 		if entryErr != nil {
 			t.Logf("Entry returned error: %v", entryErr)
 		}
-	})
+	}()
 	// C版が exit していた致命的エラー(*ExitError)で終わった場合、標準出力には
 	// C版と同じ診断出力(Matinv の係数行列ダンプ等)が出るため allowlist 検証はしない
 	var ee *ExitError
@@ -32,7 +33,7 @@ func runSingleTest(t *testing.T, testFile, eflPath string) {
 		return
 	}
 	// stdout がデバッグ print 等で汚染されていないことを検証(stdout_guard_test.go)
-	assertStdoutClean(t, stdout)
+	assertStdoutClean(t, stdout.String())
 }
 
 // TestCoverage_AllComparisonCases runs all comparison test cases to measure coverage

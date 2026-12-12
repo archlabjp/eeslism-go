@@ -17,6 +17,7 @@ package eeslism
 
 import (
 	"fmt"
+	"io"
 )
 
 /*
@@ -47,9 +48,9 @@ xprsolrd (Export Solar Radiation Data for Debugging)
 */
 func xprsolrd(Simc *SIMCONTL, E []*EXSF) {
 	if Simc.Debug {
-		fmt.Println("--- xprsolrd")
+		fmt.Fprintln(Simc.stdout(), "--- xprsolrd")
 		for i, Exs := range E {
-			fmt.Printf("EXSF[%2d]=%s  Id=%5.0f  Idif=%5.0f  Iw=%5.0f RN=%5.0f cinc=%5.3f\n",
+			fmt.Fprintf(Simc.stdout(), "EXSF[%2d]=%s  Id=%5.0f  Idif=%5.0f  Iw=%5.0f RN=%5.0f cinc=%5.3f\n",
 				i, Exs.Name, Exs.Idre, Exs.Idf, Exs.Iw, Exs.Rn, Exs.Cinc)
 		}
 	}
@@ -95,21 +96,21 @@ xpralph (Export Surface Heat Transfer Coefficients for Debugging)
 この関数は、建物の熱的挙動を詳細に分析し、
 シミュレーションの信頼性を確保するための重要なデバッグ機能を提供します。
 */
-func xpralph(_Room []*ROOM, S []*RMSRF) {
-	fmt.Println("--- xpralph")
+func xpralph(stdout io.Writer, _Room []*ROOM, S []*RMSRF) {
+	fmt.Fprintln(stdout, "--- xpralph")
 
 	for i := range _Room {
 		Room := _Room[i]
 		N := Room.N
 		brs := Room.Brs
 
-		fmt.Println(" alr(i,j)")
-		Matfprint("  %5.1f", N, Room.alr)
-		fmt.Println(" alph")
+		fmt.Fprintln(stdout, " alr(i,j)")
+		Matfprint(stdout, "  %5.1f", N, Room.alr)
+		fmt.Fprintln(stdout, " alph")
 
 		for n := brs; n < brs+N; n++ {
 			Sd := S[n]
-			fmt.Printf("  %3d  alo=%5.1f  alir=%5.1f alic=%5.1f  ali=%5.1f\n",
+			fmt.Fprintf(stdout, "  %3d  alo=%5.1f  alir=%5.1f alic=%5.1f  ali=%5.1f\n",
 				n, Sd.alo, Sd.alir, Sd.alic, Sd.ali)
 		}
 	}
@@ -147,30 +148,30 @@ xprxas (Export Room Surface Coefficients for Debugging)
 */
 func xprxas(Simc *SIMCONTL, R []*ROOM, S []*RMSRF) {
 	if Simc.Debug {
-		fmt.Printf("--- xprxas\n")
+		fmt.Fprintf(Simc.stdout(), "--- xprxas\n")
 
 		for _, Room := range R {
 			N := Room.N
 			brs := Room.Brs
 
-			fmt.Printf(" XA(i,j)\n")
-			Matprint("%7.4f", N, Room.XA)
+			fmt.Fprintf(Simc.stdout(), " XA(i,j)\n")
+			Matprint(Simc.stdout(), "%7.4f", N, Room.XA)
 
 			for n := brs; n < brs+N; n++ {
 				Sd := S[n]
-				fmt.Printf("%2d  K=%f  alo=%f  FI=%f FO=%f FP=%f  CF=%f\n",
+				fmt.Fprintf(Simc.stdout(), "%2d  K=%f  alo=%f  FI=%f FO=%f FP=%f  CF=%f\n",
 					n, Sd.K, Sd.alo, Sd.FI, Sd.FO, Sd.FP, Sd.CF)
-				fmt.Printf("            WSR=%f", Sd.WSR)
+				fmt.Fprintf(Simc.stdout(), "            WSR=%f", Sd.WSR)
 
 				for j := 0; j < len(Room.trnx); j++ {
-					fmt.Printf(" WSRN=%f", Sd.WSRN[j])
+					fmt.Fprintf(Simc.stdout(), " WSRN=%f", Sd.WSRN[j])
 				}
 
 				for j := 0; j < len(Room.rmpnl); j++ {
-					fmt.Printf(" WSPL=%f", Sd.WSPL[j])
+					fmt.Fprintf(Simc.stdout(), " WSPL=%f", Sd.WSPL[j])
 				}
 
-				fmt.Printf("   WSC=%f\n", Sd.WSC)
+				fmt.Fprintf(Simc.stdout(), "   WSC=%f\n", Sd.WSC)
 			}
 		}
 	}
@@ -233,11 +234,11 @@ xprtwsrf (Export Wall Surface Temperature for Debugging)
 この関数は、建物の熱的挙動を詳細に分析し、
 シミュレーションの信頼性を確保するための重要なデバッグ機能を提供します。
 */
-func (Rmvls *RMVLS) xprtwsrf() {
-	fmt.Println("--- xprtwsrf")
+func (Rmvls *RMVLS) xprtwsrf(stdout io.Writer) {
+	fmt.Fprintln(stdout, "--- xprtwsrf")
 
 	for n, Sd := range Rmvls.Sd {
-		fmt.Printf("  n=%2d  rm=%d nr=%d  Ts=%6.2f  Tmrt=%6.2f  Te=%6.2f  RS=%7.1f\n",
+		fmt.Fprintf(stdout, "  n=%2d  rm=%d nr=%d  Ts=%6.2f  Tmrt=%6.2f  Te=%6.2f  RS=%7.1f\n",
 			n, Sd.rm, Sd.n, Sd.Ts, Sd.Tmrt, Sd.Te, Sd.RS)
 	}
 }
@@ -264,13 +265,13 @@ xprrmsrf (Export Room Surface Temperatures for Debugging)
 この関数は、建物の熱的挙動を詳細に分析し、
 シミュレーションの信頼性を確保するための重要なデバッグ機能を提供します。
 */
-func (Rmvls *RMVLS) xprrmsrf() {
-	fmt.Println("--- xprrmsf")
+func (Rmvls *RMVLS) xprrmsrf(stdout io.Writer) {
+	fmt.Fprintln(stdout, "--- xprrmsf")
 
 	for n, Sd := range Rmvls.Sd {
-		fmt.Printf("  [%d]=%6.2f", n, Sd.Ts)
+		fmt.Fprintf(stdout, "  [%d]=%6.2f", n, Sd.Ts)
 	}
-	fmt.Println()
+	fmt.Fprintln(stdout)
 }
 
 /* -------------------------------------------------------------------- */
@@ -299,19 +300,19 @@ xprtwall (Export Wall Internal Temperatures for Debugging)
 この関数は、建物の熱的挙動を詳細に分析し、
 シミュレーションの信頼性を確保するための重要なデバッグ機能を提供します。
 */
-func (Rmvls *RMVLS) xprtwall() {
-	fmt.Println("--- xprtwall")
+func (Rmvls *RMVLS) xprtwall(stdout io.Writer) {
+	fmt.Fprintln(stdout, "--- xprtwall")
 
 	for j, Mw := range Rmvls.Mw {
 		if Mw.Pc > 0 {
-			fmt.Printf("Tw j=%2d", j)
+			fmt.Fprintf(stdout, "Tw j=%2d", j)
 
 			for m := 0; m < Mw.M; m++ {
 				Tw := Mw.Tw[m]
-				fmt.Printf("  [%d]=%6.2f", m, Tw)
+				fmt.Fprintf(stdout, "  [%d]=%6.2f", m, Tw)
 			}
 
-			fmt.Println()
+			fmt.Fprintln(stdout)
 		}
 	}
 }

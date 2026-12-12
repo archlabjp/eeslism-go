@@ -23,7 +23,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"strconv"
 	"strings"
 	"unicode"
@@ -70,7 +69,7 @@ Stankdata (Storage Tank Data Input)
 // 字句解釈だけを行い、既定値・番兵値(FNAN)の適用は buildEqcat が行う。
 // `-S` は槽分割・流入出口の指定ブロックで、`*` までのトークンを読み切るため
 // トークンストリーム f を必要とする。
-func Stankdata(f *EeTokens, s string, d *StankCatDef) int {
+func Stankdata(f *EeTokens, s string, d *StankCatDef, ferr msgOut) int {
 	id := 0
 	st := ""
 
@@ -109,7 +108,7 @@ func Stankdata(f *EeTokens, s string, d *StankCatDef) int {
 		}
 
 		if err != nil {
-			fmt.Println(err)
+			fmt.Fprintln(ferr.stdout(), err)
 		}
 
 	} else if s == "-S" {
@@ -463,19 +462,19 @@ func Stankint(Stank []*STANK, Simc *SIMCONTL, Compnt []*COMPNT, Wd *WDAT) {
 
 		if stank.Cat.Vol < 0.0 {
 			Err = fmt.Sprintf("Name=%s  Vol=%.4g", stank.Cmp.Name, stank.Cat.Vol)
-			Eprint(Simc.Ferr, E, Err)
+			Eprint(Simc.msg(), E, Err)
 		}
 		if stank.Cat.KAside < 0.0 {
 			Err = fmt.Sprintf("Name=%s  KAside=%.4g", stank.Cmp.Name, stank.Cat.KAside)
-			Eprint(Simc.Ferr, E, Err)
+			Eprint(Simc.msg(), E, Err)
 		}
 		if stank.Cat.KAtop < 0.0 {
 			Err = fmt.Sprintf("Name=%s  KAtop=%.4g", stank.Cmp.Name, stank.Cat.KAtop)
-			Eprint(Simc.Ferr, E, Err)
+			Eprint(Simc.msg(), E, Err)
 		}
 		if stank.Cat.KAbtm < 0.0 {
 			Err = fmt.Sprintf("Name=%s  KAbtm=%.4g", stank.Cmp.Name, stank.Cat.KAbtm)
-			Eprint(Simc.Ferr, E, Err)
+			Eprint(Simc.msg(), E, Err)
 		}
 	}
 }
@@ -512,7 +511,7 @@ Stankcfv (Storage Tank Characteristic Function Value Calculation)
 熱負荷平準化、エネルギー消費量予測、
 および省エネルギー対策の検討を行うための重要な役割を果たします。
 */
-func Stankcfv(Stank []*STANK, ferr *os.File) {
+func Stankcfv(Stank []*STANK, ferr msgOut) {
 	for _, stank := range Stank {
 		for j := 0; j < stank.Nin; j++ {
 			elin := stank.Cmp.Elins[j]

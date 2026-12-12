@@ -1,7 +1,5 @@
 package eeslism
 
-import "os"
-
 var idmrkc = []FliudType{
 	AIRt_FLD,  //'t' 空気（温度）
 	AIRx_FLD,  //'x' 空気（湿度）
@@ -15,7 +13,7 @@ func Elmalloc(
 	Eqsys *EQSYS,
 	Elo *[]*ELOUT,
 	Eli *[]*ELIN,
-	ferr *os.File,
+	ferr msgOut,
 ) {
 	var cmp []*COMPNT
 	var Hcc *HCC

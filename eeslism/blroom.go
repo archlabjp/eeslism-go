@@ -121,7 +121,7 @@ func RMcf(Simc *SIMCONTL, Room *ROOM) {
 	}
 
 	E := fmt.Sprintf("<RMcf> name=%s", Room.Name)
-	matinvExit(Simc.Ferr, Matinv(XA, N, N, E))
+	matinvExit(Simc.msg(), Matinv(XA, N, N, E))
 
 	for n := 0; n < N; n++ {
 		Sdn := Room.rsrf[n]
@@ -544,7 +544,7 @@ func RMwlt(Simc *SIMCONTL, Mw []*MWALL) {
 		Tie := (Sd.alic*Room.Tr + Sd.alir*Sd.Tmrt + Sd.RS) / Sd.ali
 
 		if Simc.Debug {
-			fmt.Printf("----- RMwlt i=%d room=%s ble=%c %s  Tie=%f Tee=%f\n", i, Sd.room.Name, Sd.ble, get_string_or_null(Sd.Name), Tie, Tee)
+			fmt.Fprintf(Simc.stdout(), "----- RMwlt i=%d room=%s ble=%c %s  Tie=%f Tee=%f\n", i, Sd.room.Name, Sd.ble, get_string_or_null(Sd.Name), Tie, Tee)
 		}
 
 		var WTp float64
@@ -555,7 +555,7 @@ func RMwlt(Simc *SIMCONTL, Mw []*MWALL) {
 		}
 
 		// 壁体表面、壁体内部温度の計算
-		Twall(Mw.M, Mw.mp, Mw.UX, Mw.uo, Mw.um, Mw.Pc, Tie, Tee, WTp, Mw.Told, Mw.Tw, Sd, Mw.wall.PCMLyr)
+		Twall(Mw.M, Mw.mp, Mw.UX, Mw.uo, Mw.um, Mw.Pc, Tie, Tee, WTp, Mw.Told, Mw.Tw, Sd, Mw.wall.PCMLyr, Simc.msg())
 
 		// 壁体表面温度、壁体内部温度の更新
 		for m := 0; m < Mw.M; m++ {
@@ -615,7 +615,7 @@ func RMwltd(Simc *SIMCONTL, Mw []*MWALL) {
 			Tie := (Sd.alic*Room.Tr + Sd.alir*Sd.Tmrt + Sd.RS) / Sd.ali
 
 			if Simc.Debug {
-				fmt.Printf("----- RMwlt i=%d room=%s ble=%c %s  Tie=%f Tee=%f\n",
+				fmt.Fprintf(Simc.stdout(), "----- RMwlt i=%d room=%s ble=%c %s  Tie=%f Tee=%f\n",
 					i, Sd.room.Name, Sd.ble, get_string_or_null(Sd.Name), Tie, Tee)
 			}
 

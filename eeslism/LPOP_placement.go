@@ -56,7 +56,7 @@ CG（コンピュータグラフィックス）ソフトウェアで可視化す
 モデルの検証、日影・日射量分布の分析、
 および設計検討のための重要な可視化機能を提供します。
 */
-func HOUSING_PLACE(lp, mp []*P_MENN, RET string) {
+func HOUSING_PLACE(lp, mp []*P_MENN, RET string, ferr msgOut) {
 	lpn, mpn := len(lp), len(mp)
 	mlpn := lpn + mpn
 
@@ -64,7 +64,7 @@ func HOUSING_PLACE(lp, mp []*P_MENN, RET string) {
 	NAMAE1 := RET + "_placeLP.gchi"
 	fp1, err := os.Create(NAMAE1)
 	if err != nil {
-		fmt.Println("File not open _placeLP.gchi")
+		fmt.Fprintln(ferr.stdout(), "File not open _placeLP.gchi")
 		eeslismExit(1)
 	}
 	defer fp1.Close()
@@ -73,7 +73,7 @@ func HOUSING_PLACE(lp, mp []*P_MENN, RET string) {
 	NAMAE2 := RET + "_placeOP.gchi"
 	fp2, err := os.Create(NAMAE2)
 	if err != nil {
-		fmt.Println("File not open _placeOP.gchi")
+		fmt.Fprintln(ferr.stdout(), "File not open _placeOP.gchi")
 		eeslismExit(1)
 	}
 	defer fp2.Close()
@@ -82,7 +82,7 @@ func HOUSING_PLACE(lp, mp []*P_MENN, RET string) {
 	NAMAE3 := RET + "_placeALL.gchi"
 	fp3, err := os.Create(NAMAE3)
 	if err != nil {
-		fmt.Println("File not open _placeALL.gchi")
+		fmt.Fprintln(ferr.stdout(), "File not open _placeALL.gchi")
 		eeslismExit(1)
 	}
 	defer fp3.Close()

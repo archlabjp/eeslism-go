@@ -2,7 +2,6 @@ package eeslism
 
 import (
 	"fmt"
-	"os"
 	"strconv"
 	"strings"
 )
@@ -57,11 +56,11 @@ Compodata (Component Data Input and Initialization)
 // 注意: 室の COMPNT の入口数は `2*len(ROOM.achr) + len(ROOM.trnx) + len(ROOM.rmpnl)` で決まるため、
 // **SYSCMP を読む時点で VENT(隣室間換気)の結線が終わっている必要がある**。
 // 入力ファイル中のセクション記述順に暗黙に依存している。
-func Compodata(f *EeTokens, Rmvls *RMVLS, Eqcat *EQCAT, Cmp *[]*COMPNT, Eqsys *EQSYS, ferr *os.File) {
+func Compodata(f *EeTokens, Rmvls *RMVLS, Eqcat *EQCAT, Cmp *[]*COMPNT, Eqsys *EQSYS, ferr msgOut) {
 	// if fi, err := os.Open("bdata.ewk"); err != nil {
 	if f == nil {
 		Eprint(ferr, "bdata.ewk", "<Compodata>")
-		Preexit()
+		Preexit(ferr.stdout())
 		eeslismExit(EXIT_BDATA)
 	}
 
@@ -76,7 +75,7 @@ func Compodata(f *EeTokens, Rmvls *RMVLS, Eqcat *EQCAT, Cmp *[]*COMPNT, Eqsys *E
 // 「どのキーの値としてトークンを読むか」を決める字句状態 cio は parse の責務
 // (`-V` / `-S` の途中では `Ac=` のような代入形式のトークンも
 // パラメータブロックの一部として読む、など文法が切り替わるため)。
-func parseCompo(f *EeTokens, ferr *os.File) *CompntInput {
+func parseCompo(f *EeTokens, ferr msgOut) *CompntInput {
 	errkey := "Compodata"
 
 	in := new(CompntInput)
@@ -380,7 +379,7 @@ func parseCompo(f *EeTokens, ferr *os.File) *CompntInput {
 // (実データ・書式仕様のどちらにも併記の例は無い)。
 //
 //	-c → -type → -in/-out → -Nin/-Nout → -L → 名前系 → -V/-S → -Tinit → -wet → Ac=/PVcap=/Area=
-func buildCompo(in *CompntInput, Rmvls *RMVLS, Eqcat *EQCAT, Cmp *[]*COMPNT, Eqsys *EQSYS, ferr *os.File) {
+func buildCompo(in *CompntInput, Rmvls *RMVLS, Eqcat *EQCAT, Cmp *[]*COMPNT, Eqsys *EQSYS, ferr msgOut) {
 	errkey := "Compodata"
 
 	Room := Rmvls.Room

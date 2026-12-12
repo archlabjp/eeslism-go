@@ -60,7 +60,7 @@ func LP_COORDNT(
 	poly []*POLYGN,
 	tree []*TREE,
 	obs []*OBS,
-	BDP []*BBDP,
+	BDP []*BBDP, ferr msgOut,
 ) []*P_MENN {
 	var name string
 	var j, p int
@@ -810,8 +810,8 @@ func LP_COORDNT(
 
 			lp = append(lp, lp_k)
 		default:
-			fmt.Printf("error--**COORDNT-lp\n")
-			Preexit()
+			fmt.Fprintf(ferr.stdout(), "error--**COORDNT-lp\n")
+			Preexit(ferr.stdout())
 			eeslismExit(1)
 		}
 
@@ -1607,8 +1607,8 @@ func LP_COORDNT(
 
 			lp = append(lp, lp_20)
 		} else {
-			fmt.Printf("error--**COORDNT-lp TREE \n")
-			Preexit()
+			fmt.Fprintf(ferr.stdout(), "error--**COORDNT-lp TREE \n")
+			Preexit(ferr.stdout())
 			eeslismExit(1)
 		}
 	}

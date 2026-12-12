@@ -59,7 +59,7 @@ GDAT だけは「モデルの記述」ではなく「どう走らせるか」な
 プログラムから条件だけを差し替えて回したい場合は buildGdat を単独で呼べばよい。
 */
 func Gdata(Simc *SIMCONTL, section *EeTokens, Daytm *DAYTM, Wd *WDAT) GdatResult {
-	return buildGdat(parseGdat(section, Simc.Ferr), Simc, Daytm, Wd)
+	return buildGdat(parseGdat(section, Simc.msg()), Simc, Daytm, Wd)
 }
 
 // GdatResult は GDAT の解釈結果のうち SIMCONTL に格納されないもの。
@@ -86,7 +86,7 @@ type GdatResult struct {
 //
 // ここでは字句解釈だけを行い、既定値の適用・通日への変換(FNNday)・
 // 単位変換(`Stime` の ×100)・ログファイルの作成は一切行わない(buildGdat の担当)。
-func parseGdat(section *EeTokens, ferr *os.File) *RunOptions {
+func parseGdat(section *EeTokens, ferr msgOut) *RunOptions {
 	in := new(RunOptions)
 
 sectionLoop:
@@ -115,7 +115,7 @@ sectionLoop:
 }
 
 // parseGdatFile は GDAT の `FILE` 行を解釈する。
-func parseGdatFile(line []string, f *RunFileOptions, ferr *os.File) {
+func parseGdatFile(line []string, f *RunFileOptions, ferr msgOut) {
 	for _, s := range line[1 : len(line)-1] {
 		if s == "-skyrd" { // 気象データは夜間放射量で定義されている
 			f.NighttimeRadiation = true
@@ -157,7 +157,7 @@ func parseGdatFile(line []string, f *RunFileOptions, ferr *os.File) {
 // 引数 line には行末の `;` トークンも含まれる。C版は `;` をループ条件で
 // 弾く(`while (fscanf(fi, "%s", s), s[0] != ';')`)ので、`;` で始まる
 // トークンに達したら終える(C版に無い `<Gdata> ;` の警告を出さない)。
-func parseGdatRun(line []string, r *RunSpec, ferr *os.File) {
+func parseGdatRun(line []string, r *RunSpec, ferr msgOut) {
 	r.InitialTemp = nil
 
 	for i := 1; i < len(line); i++ {
@@ -378,12 +378,12 @@ func buildGdat(in *RunOptions, Simc *SIMCONTL, Daytm *DAYTM, Wd *WDAT) GdatResul
 		}
 		if r.RepeatDays != nil {
 			if !Simc.Perio {
-				fmt.Println("周期定常計算の指定がされていません")
+				fmt.Fprintln(Simc.stdout(), "周期定常計算の指定がされていません")
 			}
 			out.Daye = out.Days + *r.RepeatDays - 1
 		}
 
-		fmt.Printf("<<Gdata>> dtm=%d\n", Simc.DTm)
+		fmt.Fprintf(Simc.stdout(), "<<Gdata>> dtm=%d\n", Simc.DTm)
 	}
 
 	// ---- PRINT ----

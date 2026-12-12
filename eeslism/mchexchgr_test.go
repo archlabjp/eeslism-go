@@ -1,7 +1,6 @@
 package eeslism
 
 import (
-	"os"
 	"bytes"
 	"math"
 	"strings"
@@ -166,7 +165,7 @@ func TestHexcfv(t *testing.T) {
 		hex.Id = 0 // First run, needs initialization
 
 		hexs := []*HEX{hex}
-		Hexcfv(hexs, os.Stderr)
+		Hexcfv(hexs, stderrMsg())
 
 		// Check Etype is set to 'e' for fixed efficiency
 		if hex.Etype != 'e' {
@@ -184,8 +183,8 @@ func TestHexcfv(t *testing.T) {
 		}
 
 		// Check CGc and CGh are calculated
-		expectedCGc := spcheatWarn(os.Stderr, WATER_FLD) * 0.5
-		expectedCGh := spcheatWarn(os.Stderr, WATER_FLD) * 0.8
+		expectedCGc := spcheatWarn(stderrMsg(), WATER_FLD) * 0.5
+		expectedCGh := spcheatWarn(stderrMsg(), WATER_FLD) * 0.8
 		if math.Abs(hex.CGc-expectedCGc) > 1e-6 {
 			t.Errorf("CGc = %f, want %f", hex.CGc, expectedCGc)
 		}
@@ -211,7 +210,7 @@ func TestHexcfv(t *testing.T) {
 		hex.Id = 0
 
 		hexs := []*HEX{hex}
-		Hexcfv(hexs, os.Stderr)
+		Hexcfv(hexs, stderrMsg())
 
 		// Check Etype is set to 'k' for KA-based efficiency
 		if hex.Etype != 'k' {
@@ -231,7 +230,7 @@ func TestHexcfv(t *testing.T) {
 		hex.Etype = 'e'
 
 		hexs := []*HEX{hex}
-		Hexcfv(hexs, os.Stderr)
+		Hexcfv(hexs, stderrMsg())
 
 		// Id should remain 1
 		if hex.Id != 1 {
@@ -250,7 +249,7 @@ func TestHexcfv(t *testing.T) {
 		initialCGh := hex.CGh
 
 		hexs := []*HEX{hex}
-		Hexcfv(hexs, os.Stderr)
+		Hexcfv(hexs, stderrMsg())
 
 		// When Control is OFF_SW, coefficients should not be calculated
 		if hex.CGc != initialCGc || hex.CGh != initialCGh {
@@ -261,7 +260,7 @@ func TestHexcfv(t *testing.T) {
 	t.Run("EmptyList", func(t *testing.T) {
 		var hexs []*HEX
 		// Should not panic with empty list
-		Hexcfv(hexs, os.Stderr)
+		Hexcfv(hexs, stderrMsg())
 	})
 
 	t.Run("MultipleHEX", func(t *testing.T) {
@@ -274,7 +273,7 @@ func TestHexcfv(t *testing.T) {
 		hex2.Id = 0
 
 		hexs := []*HEX{hex1, hex2}
-		Hexcfv(hexs, os.Stderr)
+		Hexcfv(hexs, stderrMsg())
 
 		// Both should be initialized
 		if hex1.Id != 1 || hex2.Id != 1 {
@@ -293,8 +292,8 @@ func TestHexcfv(t *testing.T) {
 func TestHexene(t *testing.T) {
 	t.Run("BasicEnergyCalculation", func(t *testing.T) {
 		hex := createBasicHEX()
-		hex.CGc = spcheatWarn(os.Stderr, WATER_FLD) * 0.5
-		hex.CGh = spcheatWarn(os.Stderr, WATER_FLD) * 0.8
+		hex.CGc = spcheatWarn(stderrMsg(), WATER_FLD) * 0.5
+		hex.CGh = spcheatWarn(stderrMsg(), WATER_FLD) * 0.8
 		hex.Cmp.Elins[0].Sysvin = 10.0  // Cold inlet
 		hex.Cmp.Elins[1].Sysvin = 50.0  // Hot inlet
 		hex.Cmp.Elouts[0].Sysv = 20.0   // Cold outlet
@@ -368,16 +367,16 @@ func TestHexene(t *testing.T) {
 
 	t.Run("MultipleHEX", func(t *testing.T) {
 		hex1 := createBasicHEX()
-		hex1.CGc = spcheatWarn(os.Stderr, WATER_FLD) * 0.5
-		hex1.CGh = spcheatWarn(os.Stderr, WATER_FLD) * 0.8
+		hex1.CGc = spcheatWarn(stderrMsg(), WATER_FLD) * 0.5
+		hex1.CGh = spcheatWarn(stderrMsg(), WATER_FLD) * 0.8
 		hex1.Cmp.Elins[0].Sysvin = 10.0
 		hex1.Cmp.Elins[1].Sysvin = 50.0
 		hex1.Cmp.Elouts[0].Sysv = 20.0
 		hex1.Cmp.Elouts[1].Sysv = 35.0
 
 		hex2 := createBasicHEX()
-		hex2.CGc = spcheatWarn(os.Stderr, WATER_FLD) * 1.0
-		hex2.CGh = spcheatWarn(os.Stderr, WATER_FLD) * 1.0
+		hex2.CGc = spcheatWarn(stderrMsg(), WATER_FLD) * 1.0
+		hex2.CGh = spcheatWarn(stderrMsg(), WATER_FLD) * 1.0
 		hex2.Cmp.Elins[0].Sysvin = 5.0
 		hex2.Cmp.Elins[1].Sysvin = 60.0
 		hex2.Cmp.Elouts[0].Sysv = 30.0

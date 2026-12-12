@@ -141,7 +141,7 @@ func TestPanelcf(t *testing.T) {
 		rdpnl := createTestRDPNL()
 		rdpnl.Wp = 0.0
 
-		Panelcf(rdpnl)
+		Panelcf(rdpnl, msgOut{})
 
 		// Wp=0の場合、すべての係数が0になるはず
 		if rdpnl.Epw != 0.0 {
@@ -168,7 +168,7 @@ func TestPanelcf(t *testing.T) {
 		rdpnl.sd[0].mw.wall.WallType = WallType_P
 		rdpnl.sd[0].mrk = true // 係数行列再作成フラグ
 
-		Panelcf(rdpnl)
+		Panelcf(rdpnl, msgOut{})
 
 		// Wp>0かつWallType_Pの場合、係数が計算されるはず
 		if rdpnl.FIp[0] == 0.0 {
@@ -194,7 +194,7 @@ func TestPanelcf(t *testing.T) {
 		rdpnl.sd[0].mw.wall.WallType = WallType_C // 屋根一体型空気集熱器
 		rdpnl.sd[0].mrk = true
 
-		Panelcf(rdpnl)
+		Panelcf(rdpnl, msgOut{})
 
 		// WallType_Cの場合、異なる計算式が使用されるはず
 		if rdpnl.FOp[0] == 0.0 {
@@ -214,7 +214,7 @@ func TestPanelcf(t *testing.T) {
 		rdpnl.sd[0].ku = 0.4
 		rdpnl.sd[0].mrk = true
 
-		Panelcf(rdpnl)
+		Panelcf(rdpnl, msgOut{})
 
 		// chrRinputがtrueの場合、sd.kdが使用されるはず
 		// 計算が正常に完了することを確認
@@ -298,7 +298,7 @@ func TestPanelcf(t *testing.T) {
 
 		rdpnl.sd[0].mrk = true
 
-		Panelcf(rdpnl)
+		Panelcf(rdpnl, msgOut{})
 
 		// 共用壁の場合、両側の係数が計算されるはず
 		if rdpnl.FIp[1] == 0.0 {
@@ -322,7 +322,7 @@ func TestPanelcf(t *testing.T) {
 		initialEPt := rdpnl.EPt[0]
 		initialEpw := rdpnl.Epw
 
-		Panelcf(rdpnl)
+		Panelcf(rdpnl, msgOut{})
 
 		// マークが設定されていない場合、係数の再計算は行われないはず
 		if rdpnl.EPt[0] != initialEPt {
@@ -339,7 +339,7 @@ func TestPanelcf(t *testing.T) {
 		rdpnl.sd[0].mrk = false     // マークは設定されていない
 		rdpnl.sd[0].PCMflg = true // PCMフラグが立っている
 
-		Panelcf(rdpnl)
+		Panelcf(rdpnl, msgOut{})
 
 		// PCMフラグが立っている場合、マークに関係なく計算されるはず
 		if rdpnl.EPt[0] == 0.0 {
@@ -352,7 +352,7 @@ func TestPanelcf(t *testing.T) {
 		rdpnl.Wp = 0.5
 		rdpnl.sd[0].mrk = true
 
-		Panelcf(rdpnl)
+		Panelcf(rdpnl, msgOut{})
 
 		// EPR配列の計算確認
 		for j := 0; j < len(rdpnl.rm[0].trnx); j++ {
@@ -367,7 +367,7 @@ func TestPanelcf(t *testing.T) {
 		rdpnl.Wp = 0.5
 		rdpnl.sd[0].mrk = true
 
-		Panelcf(rdpnl)
+		Panelcf(rdpnl, msgOut{})
 
 		// EPW配列の計算確認
 		for j := 0; j < len(rdpnl.rm[0].rmpnl); j++ {
@@ -383,7 +383,7 @@ func TestPanelcf(t *testing.T) {
 		rdpnl.sd[0].mrk = true
 		rdpnl.sd[0].A = 1e-6 // 非常に小さい面積
 
-		Panelcf(rdpnl)
+		Panelcf(rdpnl, msgOut{})
 
 		// 極端な値でも計算が正常に完了することを確認
 		if math.IsNaN(rdpnl.EPt[0]) || math.IsInf(rdpnl.EPt[0], 0) {
@@ -400,12 +400,12 @@ func TestPanelcf(t *testing.T) {
 		rdpnl.sd[0].mrk = true
 
 		// 同じ条件で2回計算
-		Panelcf(rdpnl)
+		Panelcf(rdpnl, msgOut{})
 		firstEPt := rdpnl.EPt[0]
 		firstEpw := rdpnl.Epw
 
 		rdpnl.sd[0].mrk = true // マークを再設定
-		Panelcf(rdpnl)
+		Panelcf(rdpnl, msgOut{})
 
 		// 同じ条件なら同じ結果になるはず
 		if math.Abs(rdpnl.EPt[0]-firstEPt) > 1e-10 {

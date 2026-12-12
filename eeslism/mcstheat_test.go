@@ -3,7 +3,6 @@ package eeslism
 import (
 	"bytes"
 	"math"
-	"os"
 	"strings"
 	"testing"
 )
@@ -441,7 +440,7 @@ func TestStheatcfv(t *testing.T) {
 		Stheatcfv(createBasicSIMCONTL(), stheats)
 
 		// Check CG is calculated
-		expectedCG := spcheatWarn(os.Stderr, AIRa_FLD) * 0.1
+		expectedCG := spcheatWarn(stderrMsg(), AIRa_FLD) * 0.1
 		if math.Abs(stheat.CG-expectedCG) > 1e-6 {
 			t.Errorf("CG = %f, want %f", stheat.CG, expectedCG)
 		}
@@ -557,7 +556,7 @@ func TestStheatene(t *testing.T) {
 			},
 		}
 		stheat.Cmp.Envname = ""
-		stheat.CG = spcheatWarn(os.Stderr, AIRa_FLD) * 0.1 // Pre-calculated
+		stheat.CG = spcheatWarn(stderrMsg(), AIRa_FLD) * 0.1 // Pre-calculated
 		stheat.Hcap = 50000.0
 		stheat.E = 3000.0
 		stheat.Tsold = 30.0
@@ -607,7 +606,7 @@ func TestStheatene(t *testing.T) {
 			},
 		}
 		stheat.Cmp.Envname = ""
-		stheat.CG = spcheatWarn(os.Stderr, AIRa_FLD) * 0.1
+		stheat.CG = spcheatWarn(stderrMsg(), AIRa_FLD) * 0.1
 		stheat.Hcap = 50000.0
 		stheat.E = 3000.0
 		stheat.Tsold = 30.0

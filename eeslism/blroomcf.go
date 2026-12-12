@@ -60,7 +60,7 @@ func eeroomcf(Simc *SIMCONTL, Wd *WDAT, Exs *EXSFS, Rmvls *RMVLS, nday int, mt i
 
 	if Simc.Debug {
 		// 表面熱伝達率の表示
-		xpralph(Rmvls.Room, Rmvls.Sd)
+		xpralph(Simc.stdout(), Rmvls.Room, Rmvls.Sd)
 	}
 
 	// 熱貫流率の計算

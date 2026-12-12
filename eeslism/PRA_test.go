@@ -97,7 +97,7 @@ func TestPRA(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			U := 0.0
-			PRA(&U, tt.ls, tt.ms, tt.ns, tt.x, tt.y, tt.z)
+			PRA(&U, tt.ls, tt.ms, tt.ns, tt.x, tt.y, tt.z, msgOut{})
 
 			// Use a small epsilon for float comparisons
 			const epsilon = 1e-9

@@ -131,8 +131,8 @@ func Weatherdt(Simc *SIMCONTL, Daytm *DAYTM, Loc *LOCAT, Wd *WDAT, Exs []*EXSF, 
 			_, Mon, Day, _ = hspwdread(Simc, Simc.Fwdata, Daytm.DayOfYear, Loc, &Simc.Runtime.WeatherdtState.dt)
 			if Daytm.Mon != Mon || Daytm.Day != Day {
 				s := fmt.Sprintf("loop Mon/Day=%d/%d - data Mon/Day=%d/%d", Daytm.Mon, Daytm.Day, Mon, Day)
-				Eprint(Simc.Ferr, "<Weatherdt>", s)
-				Preexit()
+				Eprint(Simc.msg(), "<Weatherdt>", s)
+				Preexit(Simc.stdout())
 				eeslismExit(EXIT_MOND)
 			}
 		}
@@ -185,11 +185,11 @@ func Weatherdt(Simc *SIMCONTL, Daytm *DAYTM, Loc *LOCAT, Wd *WDAT, Exs []*EXSF, 
 	}
 
 	if Simc.Debug {
-		fmt.Println("\n\n<Weatherdt>  ***** Wdata *****\n\n=================")
-		fmt.Printf("\tT=%.1f\n\tx=%.4f\n\tRH=%.0f\n", Wd.T, Wd.X, Wd.RH)
-		fmt.Printf("\tIdn=%.0f\n\tIsky=%.0f\n\tIhor=%.0f\n", Wd.Idn, Wd.Isky, Wd.Ihor)
-		fmt.Printf("\tRN=%.0f\n\tCC=%.0f\n\tWdre=%.0f\n\tWv=%.1f\n", Wd.RN, Wd.CC, Wd.Wdre, Wd.Wv)
-		fmt.Printf("\th=%.0f\n==================\n", Wd.H)
+		fmt.Fprintln(Simc.stdout(), "\n\n<Weatherdt>  ***** Wdata *****\n\n=================")
+		fmt.Fprintf(Simc.stdout(), "\tT=%.1f\n\tx=%.4f\n\tRH=%.0f\n", Wd.T, Wd.X, Wd.RH)
+		fmt.Fprintf(Simc.stdout(), "\tIdn=%.0f\n\tIsky=%.0f\n\tIhor=%.0f\n", Wd.Idn, Wd.Isky, Wd.Ihor)
+		fmt.Fprintf(Simc.stdout(), "\tRN=%.0f\n\tCC=%.0f\n\tWdre=%.0f\n\tWv=%.1f\n", Wd.RN, Wd.CC, Wd.Wdre, Wd.Wv)
+		fmt.Fprintf(Simc.stdout(), "\th=%.0f\n==================\n", Wd.H)
 	}
 
 	if Simc.Runtime.DayprnNow && Simc.Ferr != nil {
@@ -256,8 +256,8 @@ func gtsupw(Simc *SIMCONTL, loc string, nmx *int, Tgrav, DTgr *float64, Tsupw *[
 		// Check error
 		if scanner.Err() != nil {
 			E := fmt.Sprintf("supw.eflに%sが登録されていません。\n", s)
-			Eprint(Simc.Ferr, "<gtsupw>", E)
-			Preexit()
+			Eprint(Simc.msg(), "<gtsupw>", E)
+			Preexit(Simc.stdout())
 			eeslismExit(EXIT_GTSUPW)
 		}
 
@@ -280,8 +280,8 @@ func gtsupw(Simc *SIMCONTL, loc string, nmx *int, Tgrav, DTgr *float64, Tsupw *[
 
 		if flg == 0 {
 			E := fmt.Sprintf("supw.eflに%sが登録されていません。\n", s)
-			Eprint(Simc.Ferr, "<gtsupw>", E)
-			Preexit()
+			Eprint(Simc.msg(), "<gtsupw>", E)
+			Preexit(Simc.stdout())
 			eeslismExit(1)
 		}
 	}
@@ -410,7 +410,7 @@ func hspwdread(Simc *SIMCONTL, fp io.ReadSeeker, nday int, Loc *LOCAT, dt *[7][2
 
 	if Simc.Debug {
 		for t = 0; t < 25; t++ {
-			fmt.Printf("%2d %5.1f %6.4f %5.0f %5.0f %2.0f %2.0f %5.1f\n", t, dt[0][t], dt[1][t], dt[2][t], dt[3][t], dt[4][t], dt[5][t], dt[6][t])
+			fmt.Fprintf(Simc.stdout(), "%2d %5.1f %6.4f %5.0f %5.0f %2.0f %2.0f %5.1f\n", t, dt[0][t], dt[1][t], dt[2][t], dt[3][t], dt[4][t], dt[5][t], dt[6][t])
 		}
 	}
 
@@ -596,7 +596,7 @@ func EarthSrfTempInit(Simc *SIMCONTL, Loc *LOCAT, Wd *WDAT) {
 	var Soic, Soil float64
 
 	// 地表面温度の計算
-	fmt.Println("地表面温度の計算開始")
+	fmt.Fprintln(Simc.stdout(), "地表面温度の計算開始")
 
 	// 土壌の容積比熱[J/m3K]
 	Soic = 3.34e6
@@ -635,7 +635,7 @@ func EarthSrfTempInit(Simc *SIMCONTL, Loc *LOCAT, Wd *WDAT) {
 
 	//matfprint("%.2lf ", 20,U )
 	// Uの逆行列の計算
-	matinvExit(Simc.Ferr, Matinv(U, 20, 20, "<EarthSrfTempInit>"))
+	matinvExit(Simc.msg(), Matinv(U, 20, 20, "<EarthSrfTempInit>"))
 
 	// １年目は助走期間
 	for year = 0; year < 2; year++ {
@@ -672,5 +672,5 @@ func EarthSrfTempInit(Simc *SIMCONTL, Loc *LOCAT, Wd *WDAT) {
 		}
 	}
 
-	fmt.Println("地表面温度の計算終了")
+	fmt.Fprintln(Simc.stdout(), "地表面温度の計算終了")
 }

@@ -32,7 +32,7 @@ import (
 /*------計算中の面から見える面と見えない面を判別する際に必要となる
   ベクトルの値を出力する-------------------------*/
 
-func errbekt_print(m int, a []bekt, name string) {
+func errbekt_print(stdout io.Writer, m int, a []bekt, name string) {
 	var i, j int
 	var fp *os.File
 
@@ -40,7 +40,7 @@ func errbekt_print(m int, a []bekt, name string) {
 
 	fp, err := os.Create(name)
 	if err != nil {
-		fmt.Println("File not open errbekt_printf")
+		fmt.Fprintln(stdout, "File not open errbekt_printf")
 		eeslismExit(1)
 	}
 	defer fp.Close()
@@ -76,7 +76,7 @@ func ffactor_printf(fp4 io.Writer, mp, lp []*P_MENN, Mon, Day int) {
 }
 
 /*-----------法線ベクトルの出力-----------*/
-func e_printf(p []*P_MENN, name string) {
+func e_printf(stdout io.Writer, p []*P_MENN, name string) {
 	var i int
 	var fp *os.File
 
@@ -84,7 +84,7 @@ func e_printf(p []*P_MENN, name string) {
 
 	fp, err := os.Create(name)
 	if err != nil {
-		fmt.Println("File not open e_printf")
+		fmt.Fprintln(stdout, "File not open e_printf")
 		eeslismExit(1)
 	}
 	defer fp.Close()
@@ -109,7 +109,7 @@ func shadow_printf(fp io.Writer, M, D int, mt float64, mp []*P_MENN) {
 }
 
 /*------MP面の情報出力----------------------*/
-func mp_printf(mp []*P_MENN, name string) {
+func mp_printf(stdout io.Writer, mp []*P_MENN, name string) {
 	var i int
 	var fp *os.File
 
@@ -117,7 +117,7 @@ func mp_printf(mp []*P_MENN, name string) {
 
 	fp, err := os.Create(name)
 	if err != nil {
-		fmt.Println("File not open mp_printf")
+		fmt.Fprintln(stdout, "File not open mp_printf")
 		eeslismExit(1)
 	}
 	defer fp.Close()
@@ -133,7 +133,7 @@ func mp_printf(mp []*P_MENN, name string) {
 }
 
 /*------MP面の前面地面のポイント座標出力---------------------*/
-func gp_printf(gp [][]XYZ, mp []*P_MENN, name string) {
+func gp_printf(stdout io.Writer, gp [][]XYZ, mp []*P_MENN, name string) {
 	var i, k int
 	var fp *os.File
 
@@ -141,7 +141,7 @@ func gp_printf(gp [][]XYZ, mp []*P_MENN, name string) {
 
 	fp, err := os.Create(name)
 	if err != nil {
-		fmt.Println("File not open gp_printf")
+		fmt.Fprintln(stdout, "File not open gp_printf")
 		eeslismExit(1)
 	}
 	defer fp.Close()
@@ -157,7 +157,7 @@ func gp_printf(gp [][]XYZ, mp []*P_MENN, name string) {
 }
 
 /*------LP面の情報出力---------------------------*/
-func lp_printf(lp []*P_MENN, name string) {
+func lp_printf(stdout io.Writer, lp []*P_MENN, name string) {
 	var i int
 	var fp *os.File
 
@@ -165,7 +165,7 @@ func lp_printf(lp []*P_MENN, name string) {
 
 	fp, err := os.Create(name)
 	if err != nil {
-		fmt.Println("File not open")
+		fmt.Fprintln(stdout, "File not open")
 		eeslismExit(1)
 	}
 	defer fp.Close()
@@ -179,7 +179,7 @@ func lp_printf(lp []*P_MENN, name string) {
 }
 
 /*--------------LP面毎の日射遮蔽率出力--------------*/
-func lp_shad_printf(lp []*P_MENN, name string) {
+func lp_shad_printf(stdout io.Writer, lp []*P_MENN, name string) {
 	var fp *os.File
 	var i, j int
 	lpn := len(lp)
@@ -188,7 +188,7 @@ func lp_shad_printf(lp []*P_MENN, name string) {
 
 	fp, err := os.Create(name)
 	if err != nil {
-		fmt.Println("File not open lp_shad_printf")
+		fmt.Fprintln(stdout, "File not open lp_shad_printf")
 		eeslismExit(1)
 	}
 	defer fp.Close()

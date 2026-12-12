@@ -57,7 +57,7 @@ PRA (Vector Direction Determination)
 日射熱取得の抑制、冷房負荷の軽減、
 昼光利用の最適化、および日影計算を行うための重要な幾何学的計算機能を提供します。
 */
-func PRA(U *float64, ls, ms, ns, x, y, z float64) {
+func PRA(U *float64, ls, ms, ns, x, y, z float64, ferr msgOut) {
 	epsilon := 1.0e-6
 
 	if mathAbs(ls) > epsilon {
@@ -67,8 +67,8 @@ func PRA(U *float64, ls, ms, ns, x, y, z float64) {
 	} else if mathAbs(ns) > epsilon {
 		*U = z / ns
 	} else {
-		fmt.Printf("ls=%f ms=%f ns=%f\n", ls, ms, ns)
-		fmt.Println("errorPRA")
+		fmt.Fprintf(ferr.stdout(), "ls=%f ms=%f ns=%f\n", ls, ms, ns)
+		fmt.Fprintln(ferr.stdout(), "errorPRA")
 		eeslismExit(1)
 	}
 }

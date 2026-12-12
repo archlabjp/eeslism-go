@@ -188,7 +188,7 @@ func MONTE_CARLO(
 			s = URA_M(ls, ms, ns, MP[j].wb)
 			KAUNT(ls, ms, ns, &suma, &sumg, sumwall, s,
 				mlp, GP[j], OO, E, MP[j].wa, MP[j].wb, G, gpn,
-				nday, &gcnt, startday, MP[j].wlflg)
+				nday, &gcnt, startday, MP[j].wlflg, Simc.msg())
 		}
 
 		if nday == startday {
@@ -212,7 +212,7 @@ func MONTE_CARLO(
 		MP[j].faia = suma / float64(NUM)
 
 		/*--*/
-		fmt.Printf("%s faia=%f faig=%f faib=%f\n", MP[j].opname, MP[j].faia, MP[j].faig, FF)
+		fmt.Fprintf(Simc.stdout(), "%s faia=%f faig=%f faib=%f\n", MP[j].opname, MP[j].faia, MP[j].faig, FF)
 		/*--*/
 
 		FF = FF + MP[j].faia + MP[j].faig
@@ -314,12 +314,12 @@ func GR_MONTE_CARLO(Simc *SIMCONTL, mp []*P_MENN, lp []*P_MENN, monten int, day 
 				PZ = Pz - mp[i].grp.Z
 
 				// ベクトル(PX,PY,PZ)の
-				PRA(&U, ls, ms, ns, PX, PY, PZ)
+				PRA(&U, ls, ms, ns, PX, PY, PZ, Simc.msg())
 
 				rp = len(mlp[l].P) - 2
 				/*--多角形ループ　三角形：１回、四角形：２回、、、---*/
 				for h = 0; h < rp; h++ {
-					INOROUT(Px, Py, Pz, mlp[l].P[0], mlp[l].P[h+1], mlp[l].P[h+2], &S, &T)
+					INOROUT(Px, Py, Pz, mlp[l].P[0], mlp[l].P[h+1], mlp[l].P[h+2], &S, &T, Simc.msg())
 
 					if ((S >= 0.0 && T >= 0.0) && ((S + T) <= 1.0)) && (U > 0.0) {
 						if mlp[l].shad[day] > 0.0 {
@@ -458,12 +458,12 @@ func FFACTOR_LP(Simc *SIMCONTL, NUM int, LP []*P_MENN, MP []*P_MENN) {
 				KOUTEN(x, y, z, ls, ms, ns, &Px, &Py, &Pz, _mlp.P[0], _mlp.e)
 
 				// ベクトルの向きUを求める
-				PRA(&U, ls, ms, ns, Px, Py, Pz)
+				PRA(&U, ls, ms, ns, Px, Py, Pz, Simc.msg())
 
 				// 多角形のループ
 				rp := len(_mlp.P) - 2
 				for h := 0; h < rp; h++ {
-					INOROUT(Px, Py, Pz, _mlp.P[0], _mlp.P[h+1], _mlp.P[h+2], &S, &T)
+					INOROUT(Px, Py, Pz, _mlp.P[0], _mlp.P[h+1], _mlp.P[h+2], &S, &T, Simc.msg())
 					if ((S >= 0.0 && T >= 0.0) && ((S + T) <= 1.0)) && (U > 0.0) {
 						// 内側に入っている?
 						sum = sum + 1

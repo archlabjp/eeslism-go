@@ -51,21 +51,21 @@ func (Simc *SIMCONTL) eeflopen(Flout []*FLOUT, efl_path string) {
 		var err error
 		Simc.Fwdata, err = os.Open(fullpath)
 		if err != nil {
-			Eprint(Simc.Ferr, "<eeflopen>", Simc.Wfname) // C版はパスを付けない気象データファイル名を出す
-			Preexit()
+			Eprint(Simc.msg(), "<eeflopen>", Simc.Wfname) // C版はパスを付けない気象データファイル名を出す
+			Preexit(Simc.stdout())
 			eeslismExit(EXIT_WFILE)
 		}
 		Simc.Fwdata2, err = os.Open(fullpath)
 		if err != nil {
-			Eprint(Simc.Ferr, "<eeflopen>", Simc.Wfname)
-			Preexit()
+			Eprint(Simc.msg(), "<eeflopen>", Simc.Wfname)
+			Preexit(Simc.stdout())
 			eeslismExit(EXIT_WFILE)
 		}
 
 		Simc.Ftsupw, err = ioutil.ReadFile(filepath.Join(efl_path, "supw.efl"))
 		if err != nil {
-			Eprint(Simc.Ferr, "<eeflopen>", "supw.efl")
-			Preexit()
+			Eprint(Simc.msg(), "<eeflopen>", "supw.efl")
+			Preexit(Simc.stdout())
 			eeslismExit(EXIT_SUPW)
 		}
 	}
@@ -177,7 +177,7 @@ func Eeflclose(Simc *SIMCONTL, Flout []*FLOUT) {
 	for _, fl = range Flout {
 		fo, err := os.Create(fl.Fname)
 		if err != nil {
-			Eprint(Simc.Ferr, "<eeflopen>", fl.Fname)
+			Eprint(Simc.msg(), "<eeflopen>", fl.Fname)
 			eeslismExit(EXIT_WFILE)
 		}
 		defer fo.Close()

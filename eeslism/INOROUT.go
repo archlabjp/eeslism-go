@@ -53,7 +53,7 @@ INOROUT (Inside or Outside Plane Determination)
 日射熱取得の抑制、冷房負荷の軽減、
 昼光利用の最適化、および日影計算を行うための重要な幾何学的計算機能を提供します。
 */
-func INOROUT(Px, Py, Pz float64, P0, P1, P2 XYZ, S, T *float64) {
+func INOROUT(Px, Py, Pz float64, P0, P1, P2 XYZ, S, T *float64, ferr msgOut) {
 	var Sx01, Sy01, Sz01, Tx03, Ty03, Tz03 float64
 	var AA1, BB1, CC1, aa1, bb1, cc1 float64
 
@@ -81,7 +81,7 @@ func INOROUT(Px, Py, Pz float64, P0, P1, P2 XYZ, S, T *float64) {
 	} else if mathAbs(CC1) > 0.0 {
 		*T = (Sz01*Px - Sx01*Pz - P0.X*Sz01 + P0.Z*Sx01) / (Tx03*Sz01 - Tz03*Sx01)
 	} else {
-		fmt.Printf("error inorout\n0X=%f 0Y=%f 0Z=%f\n1X=%f 1Y=%f 1Z=%f\n2X=%f 2Y=%f 2Z=%f\n",
+		fmt.Fprintf(ferr.stdout(), "error inorout\n0X=%f 0Y=%f 0Z=%f\n1X=%f 1Y=%f 1Z=%f\n2X=%f 2Y=%f 2Z=%f\n",
 			P0.X, P0.Y, P0.Z, P1.X, P1.Y, P1.Z, P2.X, P2.Y, P2.Z)
 		eeslismExit(1)
 	}
@@ -99,7 +99,7 @@ func INOROUT(Px, Py, Pz float64, P0, P1, P2 XYZ, S, T *float64) {
 	} else if mathAbs(cc1) > 0.0 {
 		*S = (Pz - (*T)*Tz03 - P0.Z) / Sz01
 	} else {
-		fmt.Println("error inorout2")
+		fmt.Fprintln(ferr.stdout(), "error inorout2")
 		eeslismExit(1)
 	}
 }

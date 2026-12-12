@@ -20,10 +20,10 @@ package eeslism
 // システム使用機器の初期設定
 func (Eqsys *EQSYS) Mecsinit(Simc *SIMCONTL, Compnt []*COMPNT, Exsf []*EXSF, Wd *WDAT, Rmvls *RMVLS) {
 	// ヒートポンプ
-	Refaint(Eqsys.Refa, Wd, Compnt)
+	Refaint(Eqsys.Refa, Wd, Compnt, Simc.msg())
 
 	// 太陽熱集熱器
-	Collint(Eqsys.Coll, Exsf, Wd, Simc.Ferr)
+	Collint(Eqsys.Coll, Exsf, Wd, Simc.msg())
 
 	// 配管・ダクト
 	Pipeint(Eqsys.Pipe, Simc, Compnt, Wd)
@@ -32,7 +32,7 @@ func (Eqsys *EQSYS) Mecsinit(Simc *SIMCONTL, Compnt []*COMPNT, Exsf []*EXSF, Wd 
 	Stankint(Eqsys.Stank, Simc, Compnt, Wd)
 
 	// 定流量ポンプ、変流量ポンプおよび太陽電池駆動ポンプ
-	Pumpint(Eqsys.Pump, Exsf, Simc.Ferr)
+	Pumpint(Eqsys.Pump, Exsf, Simc.msg())
 
 	// 電気蓄熱暖房器
 	Stheatint(Eqsys.Stheat, Simc, Compnt, Wd, Rmvls.PCM)
@@ -41,19 +41,19 @@ func (Eqsys *EQSYS) Mecsinit(Simc *SIMCONTL, Compnt []*COMPNT, Exsf []*EXSF, Wd 
 	Flinint(Eqsys.Flin, Simc, Compnt, Wd)
 
 	// VAVユニット
-	VWVint(Eqsys.Vav, Compnt)
+	VWVint(Eqsys.Vav, Compnt, Simc.msg())
 
 	// 全熱交換器
-	Thexint(Eqsys.Thex, Simc.Ferr)
+	Thexint(Eqsys.Thex, Simc.msg())
 
 	// 太陽電池
-	PVint(Eqsys.PVcmp, Exsf, Wd, Simc.Ferr)
+	PVint(Eqsys.PVcmp, Exsf, Wd, Simc.msg())
 
 	// デシカント槽
 	Desiint(Eqsys.Desi, Simc, Compnt, Wd)
 
 	// 気化冷却器
-	Evacint(Eqsys.Evac, Simc.Ferr)
+	Evacint(Eqsys.Evac, Simc.msg())
 }
 
 // システム使用機器特性式係数の計算
@@ -62,29 +62,29 @@ func (Eqsys *EQSYS) Mecscf(Simc *SIMCONTL) {
 	Cnvrgcfv(Eqsys.Cnvrg)
 
 	// 冷温水コイル
-	Hccdwint(Eqsys.Hcc)
-	Hcccfv(Eqsys.Hcc, Simc.Ferr)
+	Hccdwint(Eqsys.Hcc, Simc.msg())
+	Hcccfv(Eqsys.Hcc, Simc.msg())
 
 	// ボイラー
-	Boicfv(Eqsys.Boi, Simc.Ferr)
+	Boicfv(Eqsys.Boi, Simc.msg())
 
 	// 太陽熱集熱器
-	Collcfv(Eqsys.Coll, Simc.Ferr)
+	Collcfv(Eqsys.Coll, Simc.msg())
 
 	// ヒートポンプ
-	Refacfv(Eqsys.Refa, Simc.Ferr)
+	Refacfv(Eqsys.Refa, Simc.msg())
 
 	// 配管
-	Pipecfv(Eqsys.Pipe, Simc.Ferr)
+	Pipecfv(Eqsys.Pipe, Simc.msg())
 
 	// 熱交換器
-	Hexcfv(Eqsys.Hex, Simc.Ferr)
+	Hexcfv(Eqsys.Hex, Simc.msg())
 
 	// 定流量ポンプ、変流量ポンプおよび太陽電池駆動ポンプ
-	Pumpcfv(Eqsys.Pump, Simc.Ferr)
+	Pumpcfv(Eqsys.Pump, Simc.msg())
 
 	// VAVユニット
-	VAVcfv(Eqsys.Vav, Simc.Ferr)
+	VAVcfv(Eqsys.Vav, Simc.msg())
 
 	// 蓄熱槽
 	Stheatcfv(Simc, Eqsys.Stheat)
@@ -96,7 +96,7 @@ func (Eqsys *EQSYS) Mecscf(Simc *SIMCONTL) {
 	Desicfv(Simc, Eqsys.Desi)
 
 	// 気化冷却器
-	Evaccfv(Eqsys.Evac, Simc.Ferr)
+	Evaccfv(Eqsys.Evac, Simc.msg())
 }
 
 // システム使用機器の供給熱量、エネルギーの計算
@@ -132,7 +132,7 @@ func (Eqsys *EQSYS) Mecsene(Simc *SIMCONTL) {
 	Thexene(Eqsys.Thex)
 
 	// カロリーメータ
-	Qmeasene(Eqsys.Qmeas, Simc.Ferr)
+	Qmeasene(Eqsys.Qmeas, Simc.msg())
 
 	// 太陽電池
 	PVene(Eqsys.PVcmp)

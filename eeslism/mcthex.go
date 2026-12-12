@@ -18,7 +18,6 @@
 package eeslism
 
 import (
-	"os"
 	"fmt"
 	"io"
 	"strconv"
@@ -151,7 +150,7 @@ Thexint (Total Heat Exchanger Initialization)
 // eh=0 を明示した1台でも同じ不整合が起きる。C 版の mcthex.c(Thexint/Thexcfv)
 // にも同じ修正を当てた出力を基準値にしている(比較ケース
 // thex/thex_sensible_shared_cat_test.txt)。
-func Thexint(Thex []*THEX, ferr *os.File) {
+func Thexint(Thex []*THEX, ferr msgOut) {
 	for _, thex := range Thex {
 		if thex.Cat.eh > 0.0 {
 			thex.Type = 'h'
@@ -341,11 +340,11 @@ func Thexcfv(Simc *SIMCONTL, Thex []*THEX) {
 			thex.Go = Eoot.G
 
 			if Simc.Debug {
-				fmt.Printf("<Thexcfv>  %s Ge=%f Go=%f\n", thex.Cmp.Name, thex.Ge, thex.Go)
+				fmt.Fprintf(Simc.stdout(), "<Thexcfv>  %s Ge=%f Go=%f\n", thex.Cmp.Name, thex.Ge, thex.Go)
 			}
 
-			thex.CGe = spcheatWarn(Simc.Ferr, Eoet.Fluid) * thex.Ge
-			thex.CGo = spcheatWarn(Simc.Ferr, Eoot.Fluid) * thex.Go
+			thex.CGe = spcheatWarn(Simc.msg(), Eoet.Fluid) * thex.Ge
+			thex.CGo = spcheatWarn(Simc.msg(), Eoot.Fluid) * thex.Go
 			etCGmin = thex.ET * dmin(thex.CGe, thex.CGo)
 			ehGmin = thex.EH * dmin(thex.Ge, thex.Go)
 

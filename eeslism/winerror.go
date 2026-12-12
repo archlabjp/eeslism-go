@@ -70,7 +70,7 @@ C版(および以前の Go 版)は入力エラー・特異行列・ファイル�
 Entry の入口で recover して error として返す(doc/library_api_design.md
 「os.Exit→panic 置換 + 入口で recover の2段構え」)。
 
-メッセージは従来どおり終了前に標準出力・ログへ出し終えているので、
+メッセージは従来どおり終了前に標準出力(EntryOptions.Stdout)・ログへ出し終えているので、
 ExitError 自体は終了コードだけを運ぶ。CLI(main.go)は errors.As で取り出した
 Code をそのまま os.Exit に渡し、追加の表示はしない(C版と同じ終了コード・
 同じ標準出力/標準エラーを保つため)。

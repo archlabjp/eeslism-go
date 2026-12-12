@@ -16,7 +16,6 @@ package eeslism
 
 import (
 	"encoding/json"
-	"os"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -105,7 +104,7 @@ func resiSampleInput() *ResiInput {
 // --------------------------------------------------------------------
 
 func TestParseResi(t *testing.T) {
-	got := parseResi(resiTokens(t, resiSampleText), os.Stderr)
+	got := parseResi(resiTokens(t, resiSampleText), stderrMsg())
 
 	if diff := cmp.Diff(resiSampleInput(), got); diff != "" {
 		t.Errorf("parseResi の結果が期待と異なる (-want +got):\n%s", diff)
@@ -114,7 +113,7 @@ func TestParseResi(t *testing.T) {
 
 // 書かれなかったキーは nil のまま。`comfrt=` の副作用(pmvpri)は parse では起きない。
 func TestParseResi_AbsentKeyIsNilAndHasNoSideEffect(t *testing.T) {
-	in := parseResi(resiTokens(t, "RESI\n\tLD\tH=(1,HmSch,WkSch) ;\n*\n"), os.Stderr)
+	in := parseResi(resiTokens(t, "RESI\n\tLD\tH=(1,HmSch,WkSch) ;\n*\n"), stderrMsg())
 
 	if len(in.Rooms) != 1 {
 		t.Fatalf("Rooms=%d, want 1", len(in.Rooms))
@@ -126,7 +125,7 @@ func TestParseResi_AbsentKeyIsNilAndHasNoSideEffect(t *testing.T) {
 
 // 同じキーを2回書いたら後勝ち。
 func TestParseResi_DuplicateKeyIsLastWins(t *testing.T) {
-	in := parseResi(resiTokens(t, "RESI\n\tLD\tH=(1,HmSch,WkSch)\tH=(3,WkSch,HmSch) ;\n*\n"), os.Stderr)
+	in := parseResi(resiTokens(t, "RESI\n\tLD\tH=(1,HmSch,WkSch)\tH=(3,WkSch,HmSch) ;\n*\n"), stderrMsg())
 
 	want := &ResiHuman{Count: 3, OccupancyScheduleName: "WkSch", WorkLevelScheduleName: "HmSch"}
 	if diff := cmp.Diff(want, in.Rooms[0].Human); diff != "" {
@@ -137,7 +136,7 @@ func TestParseResi_DuplicateKeyIsLastWins(t *testing.T) {
 // 未知のキーは DTO に現れない(警告だけ出して読み飛ばす)。
 // 実際 samples/radiant_wall_heating.txt が `N=2` という未定義キーを使っている。
 func TestParseResi_UnknownKeyIsIgnored(t *testing.T) {
-	in := parseResi(resiTokens(t, "RESI\n\tLD\tN=2 ;\n*\n"), os.Stderr)
+	in := parseResi(resiTokens(t, "RESI\n\tLD\tN=2 ;\n*\n"), stderrMsg())
 
 	if len(in.Rooms) != 1 {
 		t.Fatalf("Rooms=%d, want 1", len(in.Rooms))
@@ -290,7 +289,7 @@ func TestResi_TextAndProgrammaticPathsAgree(t *testing.T) {
 
 // DTO は JSON にそのままシリアライズでき、往復しても構築結果が変わらない。
 func TestResiInput_JSONRoundTrip(t *testing.T) {
-	orig := parseResi(resiTokens(t, resiSampleText), os.Stderr)
+	orig := parseResi(resiTokens(t, resiSampleText), stderrMsg())
 
 	b, err := json.Marshal(orig)
 	if err != nil {

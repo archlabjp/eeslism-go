@@ -19,7 +19,6 @@ package eeslism
 
 import (
 	"fmt"
-	"os"
 	"regexp"
 	"strconv"
 	"strings"
@@ -50,7 +49,7 @@ var dayweekHolidayRe = regexp.MustCompile(`^(\d+)/(\d+)$`)
 // 引数 fi は曜日設定カタログ `dayweek.efl` の内容、week は WEEK セクションの内容、
 // key は WEEK セクションが入力に存在したかどうか(0 なら存在しない)。
 // key は「WEEK の DTO があるか(`in != nil`)」と1対1に対応する。
-func Dayweek(fi string, week string, daywk []int, key int, ferr *os.File) {
+func Dayweek(fi string, week string, daywk []int, key int, ferr msgOut) {
 	var in *WeekInput
 	if key != 0 {
 		in = parseWeek(week)
@@ -112,7 +111,7 @@ func parseDayweek(fi string) *DayweekTable {
 // in が nil(= WEEK セクションが無い)のときはカタログの既定起算日を使う。
 // 起算日から1日ずつ Mon(0)→…→Sun(6)→Mon(0) と巡回させ、
 // 最後に祝日を 7(Hol)で上書きする。
-func buildDayweek(in *WeekInput, tbl *DayweekTable, daywk []int, ferr *os.File) {
+func buildDayweek(in *WeekInput, tbl *DayweekTable, daywk []int, ferr msgOut) {
 	start := in
 	if start == nil {
 		if tbl == nil || tbl.Start == nil {

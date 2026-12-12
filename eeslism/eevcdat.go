@@ -28,14 +28,14 @@ VCFILE を定義できる。
 その3行のラッパが vcfileCwd。
 */
 func Vcfdata(fi *EeTokens, simcon *SIMCONTL) {
-	buildVcfile(parseVcfile(fi, simcon.Ferr), vcfileCwd{}, simcon)
+	buildVcfile(parseVcfile(fi, simcon.msg()), vcfileCwd{}, simcon)
 }
 
 // parseVcfile は VCFILE セクションのトークン列を解釈して DTO を返す。
 //
 // ここでは字句解釈だけを行い、データファイルのオープン・ヘッダ解析
 // (esondat/esoint)は一切行わない(buildVcfile の担当)。
-func parseVcfile(fi *EeTokens, ferr *os.File) *VcfileInput {
+func parseVcfile(fi *EeTokens, ferr msgOut) *VcfileInput {
 	const errFmt = "(vcfileint)"
 
 	N := VCFcount(fi)
@@ -135,14 +135,14 @@ func buildVcfile(in *VcfileInput, vcfFS fs.FS, simcon *SIMCONTL) {
 		vcfile := &simcon.Vcfile[i]
 
 		if f, err := openVcfileData(in.Contents, vcfile.Fname, vcfFS); err != nil {
-			Eprint(simcon.Ferr, "<Vcfdata>", vcfile.Fname)
-			Preexit()
+			Eprint(simcon.msg(), "<Vcfdata>", vcfile.Fname)
+			Preexit(simcon.stdout())
 			eeslismExit(EXIT_VCFILE)
 		} else {
 			vcfile.Fi = f
 		}
 
-		esondat(vcfile.Fi, &vcfile.Estl, simcon.Ferr)
+		esondat(vcfile.Fi, &vcfile.Estl, simcon.msg())
 		Nd := vcfile.Estl.Ndata
 		if Nd > 0 {
 			vcfile.Tlist = make([]TLIST, Nd)
@@ -160,7 +160,7 @@ func buildVcfile(in *VcfileInput, vcfFS fs.FS, simcon *SIMCONTL) {
 			}
 		}
 
-		esoint(vcfile.Fi, "esoint", 1, &vcfile.Estl, vcfile.Tlist, simcon.Ferr)
+		esoint(vcfile.Fi, "esoint", 1, &vcfile.Estl, vcfile.Tlist, simcon.msg())
 		vcfile.Ad, _ = vcfile.Fi.Seek(0, io.SeekCurrent)
 
 		if simcon.Wdtype == 'E' {
@@ -246,7 +246,7 @@ func VCFcount(fi *EeTokens) int {
 
 /* 境界条件・負荷仮想機器の要素機器データとしての入力処理 */
 
-func flindat(Flin *FLIN, ferr *os.File) {
+func flindat(Flin *FLIN, ferr msgOut) {
 	n := 0
 	//Err := fmt.Sprintf(ERRFMT, "(flindat)")
 
@@ -269,7 +269,7 @@ func flindat(Flin *FLIN, ferr *os.File) {
 			}
 		} else {
 			Eprint(ferr, "<flindat>", string(s))
-			Preexit()
+			Preexit(ferr.stdout())
 			eeslismExit(EXIT_FLIN)
 		}
 	}
@@ -391,13 +391,13 @@ func Vcfinput(Simc *SIMCONTL, Daytm *DAYTM) {
 		}
 		if idend == 0 {
 			E := fmt.Sprintf("Vcfinput file-end: %s\n", vcfile.Fname)
-			Eprint(Simc.Ferr, "<Vcfinput>", E)
+			Eprint(Simc.msg(), "<Vcfinput>", E)
 		}
 
 		if iderr != 0 {
 			E := fmt.Sprintf("Vcfinput xxx file=%s prog_MM/DD/TM=%d/%d/%d file_MM/DD/TM=%d/%d/%d\n",
 				vcfile.Fname, Daytm.Mon, Daytm.Day, Daytm.Ttmm, Tmdt.Mon, Tmdt.Day, Tmdt.Time)
-			Eprint(Simc.Ferr, "<Vcfinput>", E)
+			Eprint(Simc.msg(), "<Vcfinput>", E)
 		}
 	}
 
@@ -418,7 +418,7 @@ func Flinprt(Simc *SIMCONTL, Fl []*FLIN) {
 			if f.Vart == nil {
 				continue
 			}
-			fmt.Printf("<< Flinprt >> Flin i=%d  %s %s = %.2g\n", i, f.Name, f.Namet, *f.Vart)
+			fmt.Fprintf(Simc.stdout(), "<< Flinprt >> Flin i=%d  %s %s = %.2g\n", i, f.Name, f.Namet, *f.Vart)
 		}
 	}
 	for i, f := range Fl {

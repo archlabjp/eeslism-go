@@ -20,7 +20,6 @@ package eeslism
 import (
 	"errors"
 	"fmt"
-	"os"
 )
 
 const WPTOLE = 1.0e-10
@@ -30,7 +29,7 @@ const DEBUG_PANEL = false
 
 /*  輻射パネル有効熱容量流量  */
 
-func panelwp(rdpnl *RDPNL, ferr *os.File) {
+func panelwp(rdpnl *RDPNL, ferr msgOut) {
 	if rdpnl == nil {
 		panic("rdpnl is nil")
 	}
@@ -68,7 +67,7 @@ func panelwp(rdpnl *RDPNL, ferr *os.File) {
 		}
 
 		if DEBUG_PANEL && rdpnl.Wp > 0 {
-			fmt.Printf("DEBUG Go panelwp: name=%s G=%.10f cG=%.10f effpnl=%.10f A=%.10f Wp=%.15f\n",
+			fmt.Fprintf(ferr.stdout(), "DEBUG Go panelwp: name=%s G=%.10f cG=%.10f effpnl=%.10f A=%.10f Wp=%.15f\n",
 				rdpnl.Name, eo.G, rdpnl.cG, rdpnl.effpnl, sd.A, rdpnl.Wp)
 		}
 	} else {
@@ -92,7 +91,7 @@ func panelwp(rdpnl *RDPNL, ferr *os.File) {
 
 /*  輻射パネル計算用係数    */
 
-func Panelcf(rdpnl *RDPNL) {
+func Panelcf(rdpnl *RDPNL, ferr msgOut) {
 	var j, nn, m, mp, M, iup, nrp, n, N int
 	var epr, epw *float64
 	var ew, kd float64
@@ -135,11 +134,11 @@ func Panelcf(rdpnl *RDPNL) {
 					rdpnl.FPp = Mw.UX[iup+mp] * Mw.Pc * rdpnl.Wp
 
 					if DEBUG_PANEL {
-						fmt.Printf("DEBUG Go Panelcf m=0: M=%d mp=%d iup=%d\n", M, mp, iup)
-						fmt.Printf("DEBUG Go Panelcf m=0: uo=%.15f um=%.15f Pc=%.15f\n", Mw.uo, Mw.um, Mw.Pc)
-						fmt.Printf("DEBUG Go Panelcf m=0: UX[iup]=%.15f UX[iup+M-1]=%.15f UX[iup+mp]=%.15f\n",
+						fmt.Fprintf(ferr.stdout(), "DEBUG Go Panelcf m=0: M=%d mp=%d iup=%d\n", M, mp, iup)
+						fmt.Fprintf(ferr.stdout(), "DEBUG Go Panelcf m=0: uo=%.15f um=%.15f Pc=%.15f\n", Mw.uo, Mw.um, Mw.Pc)
+						fmt.Fprintf(ferr.stdout(), "DEBUG Go Panelcf m=0: UX[iup]=%.15f UX[iup+M-1]=%.15f UX[iup+mp]=%.15f\n",
 							Mw.UX[iup], Mw.UX[iup+M-1], Mw.UX[iup+mp])
-						fmt.Printf("DEBUG Go Panelcf m=0: FIp=%.15f FOp=%.15f FPp=%.15f\n",
+						fmt.Fprintf(ferr.stdout(), "DEBUG Go Panelcf m=0: FIp=%.15f FOp=%.15f FPp=%.15f\n",
 							rdpnl.FIp[m], rdpnl.FOp[m], rdpnl.FPp)
 					}
 				} else {
@@ -151,7 +150,7 @@ func Panelcf(rdpnl *RDPNL) {
 				wall = Mw.wall
 				C1 = Sd.alic
 				if DEBUG_PANEL && m == 0 {
-					fmt.Printf("DEBUG Go Panelcf: nrp=%d N=%d nn=%d alic=%.15f ali=%.15f\n",
+					fmt.Fprintf(ferr.stdout(), "DEBUG Go Panelcf: nrp=%d N=%d nn=%d alic=%.15f ali=%.15f\n",
 						nrp, N, nn, Sd.alic, Sd.ali)
 				}
 				for j = 0; j < N; j++ {
@@ -160,7 +159,7 @@ func Panelcf(rdpnl *RDPNL) {
 					if j != nrp {
 						C1 += alr * Sdd.WSR
 						if DEBUG_PANEL && m == 0 {
-							fmt.Printf("DEBUG Go Panelcf j=%d: alr=%.15f WSR=%.15f C1=%.15f\n",
+							fmt.Fprintf(ferr.stdout(), "DEBUG Go Panelcf j=%d: alr=%.15f WSR=%.15f C1=%.15f\n",
 								j, alr, Sdd.WSR, C1)
 						}
 					}
@@ -220,7 +219,7 @@ func Panelcf(rdpnl *RDPNL) {
 				}
 
 				if DEBUG_PANEL && m == 0 {
-					fmt.Printf("DEBUG Go Panelcf: EPt[0]=%.15f Epw=%.15f C1=%.15f\n",
+					fmt.Fprintf(ferr.stdout(), "DEBUG Go Panelcf: EPt[0]=%.15f Epw=%.15f C1=%.15f\n",
 						rdpnl.EPt[0], rdpnl.Epw, C1)
 				}
 				//}
@@ -277,7 +276,7 @@ func Panelcf(rdpnl *RDPNL) {
 
 /*  輻射パネルの外乱に関する項の計算     */
 
-func Panelce(rdpnl *RDPNL) float64 {
+func Panelce(rdpnl *RDPNL, ferr msgOut) float64 {
 	var N int
 	var rm *ROOM
 	var Sd *RMSRF
@@ -371,7 +370,7 @@ func Panelce(rdpnl *RDPNL) float64 {
 		if Mw.wall.WallType == WallType_P {
 			result := CC * rdpnl.Wp * Sd.A
 			if DEBUG_PANEL {
-				fmt.Printf("DEBUG Go Panelce: CC=%.15f Wp=%.15f A=%.15f result=%.15f\n",
+				fmt.Fprintf(ferr.stdout(), "DEBUG Go Panelce: CC=%.15f Wp=%.15f A=%.15f result=%.15f\n",
 					CC, rdpnl.Wp, Sd.A, result)
 			}
 			return result

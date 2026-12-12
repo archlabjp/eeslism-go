@@ -14,7 +14,6 @@ package eeslism
 
 import (
 	"encoding/json"
-	"os"
 	"strings"
 	"testing"
 
@@ -85,7 +84,7 @@ func windowSampleInput() *WindowInput {
 // --------------------------------------------------------------------
 
 func TestParseWindow(t *testing.T) {
-	got := parseWindow(windowSection(t, windowSampleText), os.Stderr)
+	got := parseWindow(windowSection(t, windowSampleText), stderrMsg())
 
 	if diff := cmp.Diff(windowSampleInput(), got); diff != "" {
 		t.Errorf("parseWindow() の DTO が期待と異なる (-want +got):\n%s", diff)
@@ -107,9 +106,9 @@ func TestParseWindow(t *testing.T) {
 // Go 版の完全一致 switch と同じ分岐に落ちることを固定する。
 func TestParseWindow_KeyDispatchMatchesCVersion(t *testing.T) {
 	var in *WindowInput
-	out := captureStdout(t, func() {
+	out := captureMsg(func(o msgOut) {
 		in = parseWindow(windowSection(t,
-			"WINDOW\n\tW t=0.1 B=0.2 R=0.3 Ei=0.4 Eo=0.5 Cidtype=N -RStrans ;\n*\n"), os.Stderr)
+			"WINDOW\n\tW t=0.1 B=0.2 R=0.3 Ei=0.4 Eo=0.5 Cidtype=N -RStrans ;\n*\n"), o)
 	})
 	if strings.Contains(out, "<Windowdata>") {
 		t.Errorf("正当なキーが未知キー扱いされている: %q", out)
@@ -140,9 +139,9 @@ func TestParseWindow_UnknownKeyIsSkipped(t *testing.T) {
 	for _, key := range cases {
 		t.Run(key, func(t *testing.T) {
 			var in *WindowInput
-			out := captureStdout(t, func() {
+			out := captureMsg(func(o msgOut) {
 				in = parseWindow(windowSection(t,
-					"WINDOW\n\tW t=0.65 "+key+" ;\n*\n"), os.Stderr)
+					"WINDOW\n\tW t=0.65 "+key+" ;\n*\n"), o)
 			})
 			if !strings.Contains(out, "<Windowdata>") || !strings.Contains(out, key) {
 				t.Errorf("未知キーの警告が出ていない: %q", out)
@@ -157,7 +156,7 @@ func TestParseWindow_UnknownKeyIsSkipped(t *testing.T) {
 
 // 入射角特性は引用符で囲んでもよい。
 func TestParseWindow_CidtypeQuotes(t *testing.T) {
-	in := parseWindow(windowSection(t, "WINDOW\n\tA Cidtype='N' ;\n\tB Cidtype=N ;\n*\n"), os.Stderr)
+	in := parseWindow(windowSection(t, "WINDOW\n\tA Cidtype='N' ;\n\tB Cidtype=N ;\n*\n"), stderrMsg())
 
 	for i, w := range in.Windows {
 		if w.Cidtype != "N" {
@@ -169,7 +168,7 @@ func TestParseWindow_CidtypeQuotes(t *testing.T) {
 // 同一行に同じキーが複数回書かれた場合、C版は逐次代入なので後勝ち。
 // DTO もキーごとに1フィールドなので後勝ちで一致する。
 func TestParseWindow_DuplicateKeyIsLastWins(t *testing.T) {
-	in := parseWindow(windowSection(t, "WINDOW\n\tW t=0.1 t=0.9 Ei=0.2 Ei=0.8 ;\n*\n"), os.Stderr)
+	in := parseWindow(windowSection(t, "WINDOW\n\tW t=0.1 t=0.9 Ei=0.2 Ei=0.8 ;\n*\n"), stderrMsg())
 
 	wd := in.Windows[0]
 	if wd.SolarTransmittance == nil || *wd.SolarTransmittance != 0.9 {
@@ -186,7 +185,7 @@ func TestParseWindow_DuplicateKeyIsLastWins(t *testing.T) {
 
 func TestBuildWindow_FromHandWrittenDTO(t *testing.T) {
 	var windows []*WINDOW
-	buildWindow(windowSampleInput(), &windows, os.Stderr)
+	buildWindow(windowSampleInput(), &windows, stderrMsg())
 
 	if len(windows) != 4 {
 		t.Fatalf("窓の数 = %d, want 4", len(windows))
@@ -229,7 +228,7 @@ func TestBuildWindow_DuplicateNameIsReported(t *testing.T) {
 	}}
 
 	var windows []*WINDOW
-	out := captureStdout(t, func() { buildWindow(in, &windows, os.Stderr) })
+	out := captureMsg(func(o msgOut) { buildWindow(in, &windows, o) })
 
 	if !strings.Contains(out, "WindowName Already Defined") || !strings.Contains(out, "(W1)") {
 		t.Errorf("重複名の警告が出ていない: %q", out)
@@ -247,11 +246,11 @@ func TestBuildWindow_DuplicateNameIsReported(t *testing.T) {
 func TestWindow_TextAndProgrammaticPathsAgree(t *testing.T) {
 	// (a) テキスト経路: Windowdata(= parseWindow → buildWindow)
 	var fromText []*WINDOW
-	Windowdata(windowSection(t, windowSampleText), &fromText, os.Stderr)
+	Windowdata(windowSection(t, windowSampleText), &fromText, stderrMsg())
 
 	// (b) プログラマティック経路: 手で組んだ DTO → buildWindow
 	var fromDTO []*WINDOW
-	buildWindow(windowSampleInput(), &fromDTO, os.Stderr)
+	buildWindow(windowSampleInput(), &fromDTO, stderrMsg())
 
 	if diff := cmp.Diff(fromText, fromDTO, cmp.AllowUnexported(WINDOW{})); diff != "" {
 		t.Errorf("テキスト経路と DTO 経路で WINDOW が一致しない (-text +dto):\n%s", diff)
@@ -265,7 +264,7 @@ func TestWindow_TextAndProgrammaticPathsAgree(t *testing.T) {
 
 // DTO は JSON にそのままシリアライズでき、往復しても構築結果が変わらない。
 func TestWindowInput_JSONRoundTrip(t *testing.T) {
-	orig := parseWindow(windowSection(t, windowSampleText), os.Stderr)
+	orig := parseWindow(windowSection(t, windowSampleText), stderrMsg())
 
 	b, err := json.Marshal(orig)
 	if err != nil {
@@ -281,8 +280,8 @@ func TestWindowInput_JSONRoundTrip(t *testing.T) {
 
 	// 往復後の DTO からも同じ窓が組める
 	var fromOrig, fromBack []*WINDOW
-	buildWindow(orig, &fromOrig, os.Stderr)
-	buildWindow(&back, &fromBack, os.Stderr)
+	buildWindow(orig, &fromOrig, stderrMsg())
+	buildWindow(&back, &fromBack, stderrMsg())
 	if diff := cmp.Diff(fromOrig, fromBack, cmp.AllowUnexported(WINDOW{})); diff != "" {
 		t.Errorf("JSON 往復前後で WINDOW が一致しない (-before +after):\n%s", diff)
 	}

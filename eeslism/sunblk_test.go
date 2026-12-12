@@ -9,7 +9,7 @@ func TestHISASHI_FullParams(t *testing.T) {
 	fi := NewEeTokens("hs1 -xy 0.5 1.2 -DW 0.9 2.0 -a 15.0 -rgb 0.3 0.4 0.5 ;\n")
 	def := &SunbreakDef{Type: SunbreakHisasi}
 
-	HISASHI(fi, def)
+	HISASHI(fi, def, msgOut{})
 	sb := buildSunbreak(def)
 
 	if sb.snbname != "hs1" {
@@ -34,7 +34,7 @@ func TestHISASHI_MinimalDefaults(t *testing.T) {
 	fi := NewEeTokens("hs2 ;\n")
 	def := &SunbreakDef{Type: SunbreakHisasi}
 
-	HISASHI(fi, def)
+	HISASHI(fi, def, msgOut{})
 	sb := buildSunbreak(def)
 
 	if sb.snbname != "hs2" {
@@ -53,7 +53,7 @@ func TestBARUKO_FullParams(t *testing.T) {
 	fi := NewEeTokens("bl1 -xy 0.1 0.2 -DHWh 1.0 1.1 2.2 0.15 -ref 0.35 -rgb 0.6 0.7 0.8 ;\n")
 	def := &SunbreakDef{Type: SunbreakBarukoni}
 
-	BARUKO(fi, def)
+	BARUKO(fi, def, msgOut{})
 	sb := buildSunbreak(def)
 
 	if sb.snbname != "bl1" {
@@ -78,7 +78,7 @@ func TestBARUKO_MinimalDefaults(t *testing.T) {
 	fi := NewEeTokens("bl2 ;\n")
 	def := &SunbreakDef{Type: SunbreakBarukoni}
 
-	BARUKO(fi, def)
+	BARUKO(fi, def, msgOut{})
 	sb := buildSunbreak(def)
 
 	if sb.snbname != "bl2" {
@@ -97,7 +97,7 @@ func TestSODEK_FullParams(t *testing.T) {
 	fi := NewEeTokens("sd1 -xy 0.3 0.4 -DH 0.7 2.5 -a 90.0 -rgb 0.1 0.2 0.9 ;\n")
 	def := &SunbreakDef{Type: SunbreakSodekabe}
 
-	SODEK(fi, def)
+	SODEK(fi, def, msgOut{})
 	sb := buildSunbreak(def)
 
 	if sb.snbname != "sd1" {
@@ -122,7 +122,7 @@ func TestSODEK_MinimalDefaults(t *testing.T) {
 	fi := NewEeTokens("sd2 ;\n")
 	def := &SunbreakDef{Type: SunbreakSodekabe}
 
-	SODEK(fi, def)
+	SODEK(fi, def, msgOut{})
 	sb := buildSunbreak(def)
 
 	if sb.snbname != "sd2" {
@@ -141,7 +141,7 @@ func TestSCREEN_FullParams(t *testing.T) {
 	fi := NewEeTokens("sc1 -xy 0.05 0.06 -DHW 0.4 1.8 1.6 -rgb 0.9 0.8 0.7 ;\n")
 	def := &SunbreakDef{Type: SunbreakMadohiyoke}
 
-	SCREEN(fi, def)
+	SCREEN(fi, def, msgOut{})
 	sb := buildSunbreak(def)
 
 	if sb.snbname != "sc1" {
@@ -163,7 +163,7 @@ func TestSCREEN_MinimalDefaults(t *testing.T) {
 	fi := NewEeTokens("sc2 ;\n")
 	def := &SunbreakDef{Type: SunbreakMadohiyoke}
 
-	SCREEN(fi, def)
+	SCREEN(fi, def, msgOut{})
 	sb := buildSunbreak(def)
 
 	if sb.snbname != "sc2" {

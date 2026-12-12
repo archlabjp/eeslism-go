@@ -19,7 +19,6 @@ package eeslism
 
 import (
 	"fmt"
-	"os"
 	"strings"
 )
 
@@ -74,7 +73,7 @@ Eqcadata (Equipment Catalog Data Input)
 func Eqcadata(Simc *SIMCONTL, f *EeTokens, Eqcat *EQCAT, efl_path string) {
 	// 圧縮機特性リストを reflist.efl から、
 	// ポンプ・ファンの部分負荷特性の近似式係数を pumpfanlst.efl から読み取る。
-	buildEqcat(parseEqcat(f, Simc.Ferr), Refcmpdat(efl_path, Simc.Ferr), PFcmpdata(efl_path, Simc.Ferr), Eqcat)
+	buildEqcat(parseEqcat(f, Simc.msg()), Refcmpdat(efl_path, Simc.msg()), PFcmpdata(efl_path, Simc.msg()), Eqcat, Simc.msg())
 }
 
 // parseEqcat は EQPCAT セクションのトークン列を解釈して DTO を返す。
@@ -83,7 +82,7 @@ func Eqcadata(Simc *SIMCONTL, f *EeTokens, Eqcat *EQCAT, efl_path string) {
 // 参照カタログの名前解決・派生量の計算は一切行わない(buildEqcat の担当)。
 //
 // 行頭の機器種別キーワードで分岐し、`;` までを1エントリとして読む。
-func parseEqcat(f *EeTokens, ferr *os.File) *EqcatInput {
+func parseEqcat(f *EeTokens, ferr msgOut) *EqcatInput {
 	var (
 		s  string
 		ce int
@@ -119,9 +118,9 @@ func parseEqcat(f *EeTokens, ferr *os.File) *EqcatInput {
 	// 出力するのは `key` だけになる(`Qmax=100.0` に対して C 版は `Qmax` と出す)。
 	// Refadata だけは切り詰めない。Go 版の reader はトークンを書き換えないので、
 	// 出力時に cDataKey で同じ切り詰めを再現する。
-	reportToken := func(tok string) { fmt.Printf("%s %s\n", E, cDataKey(tok)) }
-	reportRefaToken := func(tok string) { fmt.Printf("%s %s\n", E, tok) }
-	reportKeyword := func(string) { fmt.Printf("%s %s\n", E, s) }
+	reportToken := func(tok string) { fmt.Fprintf(ferr.stdout(), "%s %s\n", E, cDataKey(tok)) }
+	reportRefaToken := func(tok string) { fmt.Fprintf(ferr.stdout(), "%s %s\n", E, tok) }
+	reportKeyword := func(string) { fmt.Fprintf(ferr.stdout(), "%s %s\n", E, s) }
 	eqcatEprint := func(kind string) func(string) {
 		return func(tok string) { Eprint(ferr, "<Eqcadata> "+kind, cDataKey(tok)) }
 	}
@@ -150,7 +149,7 @@ func parseEqcat(f *EeTokens, ferr *os.File) *EqcatInput {
 					s = s[:ce]
 				}
 				if Hccdata(s, &d) != 0 {
-					fmt.Printf("%s %s\n", E, cDataKey(s))
+					fmt.Fprintf(ferr.stdout(), "%s %s\n", E, cDataKey(s))
 				}
 				if ce != -1 {
 					break
@@ -169,7 +168,7 @@ func parseEqcat(f *EeTokens, ferr *os.File) *EqcatInput {
 					s = s[:ce]
 				}
 				if Boidata(s, &d) != 0 {
-					fmt.Printf("%s %s\n", E, cDataKey(s))
+					fmt.Fprintf(ferr.stdout(), "%s %s\n", E, cDataKey(s))
 				}
 				if ce != -1 {
 					break
@@ -196,7 +195,7 @@ func parseEqcat(f *EeTokens, ferr *os.File) *EqcatInput {
 			in.Pipes = append(in.Pipes, d)
 		case STANK_TYPE:
 			var d StankCatDef
-			ReadCatalogData(f, func(ss string) int { return Stankdata(f, ss, &d) }, reportToken)
+			ReadCatalogData(f, func(ss string) int { return Stankdata(f, ss, &d, ferr) }, reportToken)
 			in.Tanks = append(in.Tanks, d)
 		case HEXCHANGR_TYPE:
 			var d HexCatDef
@@ -233,7 +232,7 @@ func parseEqcat(f *EeTokens, ferr *os.File) *EqcatInput {
 			ReadCatalogData(f, func(ss string) int { return Evacdata(ss, &d) }, eqcatEprint("EVAC"))
 			in.EvapCoolers = append(in.EvapCoolers, d)
 		default:
-			fmt.Printf("%s %s\n", E, s)
+			fmt.Fprintf(ferr.stdout(), "%s %s\n", E, s)
 		}
 	}
 
@@ -252,7 +251,7 @@ func parseEqcat(f *EeTokens, ferr *os.File) *EqcatInput {
 // compressors / curves は外部カタログファイル(reflist.efl / pumpfanlst.efl)の
 // 内容。使わない場合は nil を渡し、`in.Compressors` / `in.PumpFanCurves` に
 // 中身を置けばよい。
-func buildEqcat(in *EqcatInput, compressors []RefCompressorSpec, curves []PumpFanCurveSpec, Eqcat *EQCAT) {
+func buildEqcat(in *EqcatInput, compressors []RefCompressorSpec, curves []PumpFanCurveSpec, Eqcat *EQCAT, ferr msgOut) {
 	if Eqcat == nil {
 		panic("Eqcat is nil")
 	}
@@ -298,7 +297,7 @@ func buildEqcat(in *EqcatInput, compressors []RefCompressorSpec, curves []PumpFa
 			// C 版は Refadata が 1 を返し、mceqcadat.c の REFA 分岐が
 			// **問題のトークン**(`c=<圧縮機名>`)を添えて入力エラーを出す。
 			// DTO には生トークンが無いので `c=` + 圧縮機名で再構成する。
-			fmt.Printf("%s %s\n", E, "c="+in.Refrigerators[i].Compressor)
+			fmt.Fprintf(ferr.stdout(), "%s %s\n", E, "c="+in.Refrigerators[i].Compressor)
 		}
 		Eqcat.Refaca = append(Eqcat.Refaca, refaca)
 	}

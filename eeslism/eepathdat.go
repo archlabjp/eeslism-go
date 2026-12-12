@@ -2,7 +2,6 @@ package eeslism
 
 import (
 	"fmt"
-	"os"
 	"strconv"
 	"strings"
 )
@@ -67,7 +66,7 @@ func Pathdata(
 	Elout *[]*ELOUT,
 	Elin *[]*ELIN,
 ) {
-	buildPath(parsePath(f, Simc.Ferr), Simc, Wd, Compnt, Schdl, M, Plst, Plm, Eqsys, Elout, Elin)
+	buildPath(parsePath(f, Simc.msg()), Simc, Wd, Compnt, Schdl, M, Plst, Plm, Eqsys, Elout, Elin)
 }
 
 // pathErrkey は SYSPTH の入力エラー出力に使うキー(C版 Pathdata の errkey 引数)。
@@ -88,7 +87,7 @@ const pathErrkey = "Pathdata"
 //   - 末端経路の開始・終了 `>`
 //   - 末端経路の属性 `(<流量>)` `[<流量比率>]` `name=<末端経路名>`
 //   - 経路要素の分解 `/` → `:` → `[` の順
-func parsePath(f *EeTokens, ferr *os.File) *PathInput {
+func parsePath(f *EeTokens, ferr msgOut) *PathInput {
 	in := new(PathInput)
 
 	// 最外ループ: MPATHの読み込み 開始
@@ -300,10 +299,10 @@ func buildPath(
 
 	errkey := pathErrkey
 	if Simc.Debug {
-		fmt.Printf("\n")
+		fmt.Fprintf(Simc.stdout(), "\n")
 		for i := range Compnt {
 			C = Compnt[i]
-			fmt.Printf("name=%s Nin=%d  Nout=%d\n", C.Name, C.Nin, C.Nout)
+			fmt.Fprintf(Simc.stdout(), "name=%s Nin=%d  Nout=%d\n", C.Name, C.Nin, C.Nout)
 		}
 	}
 
@@ -354,7 +353,7 @@ func buildPath(
 			if plDef.Flow != nil {
 				Plist.Go = resolvePathFlow(plDef.Flow, Simc, Compnt, Wd, Schdl)
 				if Simc.Debug && Plist.Go != nil {
-					fmt.Printf("Go=%f\n", *Plist.Go)
+					fmt.Fprintf(Simc.stdout(), "Go=%f\n", *Plist.Go)
 				}
 			}
 
@@ -364,7 +363,7 @@ func buildPath(
 				Mpath.Rate = true
 				Plist.Rate = resolvePathFlow(plDef.Rate, Simc, Compnt, Wd, Schdl)
 				if Simc.Debug && Plist.Rate != nil {
-					fmt.Printf("rate=%f\n", *Plist.Rate)
+					fmt.Fprintf(Simc.stdout(), "rate=%f\n", *Plist.Rate)
 				}
 			}
 
@@ -443,7 +442,7 @@ func buildPath(
 						stank := cmp.Eqp.(*STANK)
 						for i := 0; i < stank.Nin; i++ {
 							if stank.Pthcon[i] == co {
-								if iswc, err := idscw(*el.BatchSchedule, Schdl.Scw, "", Simc.Ferr); err == nil {
+								if iswc, err := idscw(*el.BatchSchedule, Schdl.Scw, "", Simc.msg()); err == nil {
 									stank.Batchcon[i] = Schdl.Isw[iswc]
 								}
 							}
@@ -473,10 +472,10 @@ func buildPath(
 					id++
 				}
 
-				Errprint(Simc.Ferr, err, errkey, el.Name)
+				Errprint(Simc.msg(), err, errkey, el.Name)
 
 				if Simc.Debug {
-					fmt.Printf("<<Pathdata>> Mp=%s  elm=%s Npelm=%d\n", Mpath.Name, el.Name, len(*Plm))
+					fmt.Fprintf(Simc.stdout(), "<<Pathdata>> Mp=%s  elm=%s Npelm=%d\n", Mpath.Name, el.Name, len(*Plm))
 				}
 			}
 
@@ -489,13 +488,13 @@ func buildPath(
 
 		if Simc.Debug {
 			// 読み取ったMPATHの順番と流体種別を表示
-			fmt.Printf("<<Pathdata>>  Mpath=%d fliud=%c\n", len(*M), Mpath.Fluid)
+			fmt.Fprintf(Simc.stdout(), "<<Pathdata>>  Mpath=%d fliud=%c\n", len(*M), Mpath.Fluid)
 		}
 
 		// 流体種別が空気の場合: 空気系統用の絶対湿度経路へのコピーを行う必要がある
 		if Mpath.Fluid == AIR_FLD {
 			if Simc.Debug {
-				fmt.Printf("<<Pathdata  a>> Mp=%s  Npelm=%d\n", Mpath.Name, len(*Plm))
+				fmt.Fprintf(Simc.stdout(), "<<Pathdata  a>> Mp=%s  Npelm=%d\n", Mpath.Name, len(*Plm))
 			}
 
 			// 空気温度用の経路を追加
@@ -511,11 +510,11 @@ func buildPath(
 
 	if Simc.Debug {
 		if len(*M) > 0 {
-			plistprint(*M, *Plm, *Elout, *Elin)
+			plistprint(Simc.stdout(), *M, *Plm, *Elout, *Elin)
 		}
 
-		fmt.Printf("SYSPTH  Data Read end\n")
-		fmt.Printf("Nmpath=%d\n", len(*M))
+		fmt.Fprintf(Simc.stdout(), "SYSPTH  Data Read end\n")
+		fmt.Fprintf(Simc.stdout(), "Nmpath=%d\n", len(*M))
 	}
 
 	/* ============================================================================ */
@@ -523,7 +522,7 @@ func buildPath(
 	// すべてのMPATHについてのループ
 	for i, Mpath := range *M {
 		if Simc.Debug {
-			fmt.Printf("1----- MAX=%d  i=%d\n", len(*M), i)
+			fmt.Fprintf(Simc.stdout(), "1----- MAX=%d  i=%d\n", len(*M), i)
 		}
 
 		ncv = 0
@@ -534,15 +533,15 @@ func buildPath(
 		for j, Plist := range Mpath.Plist {
 
 			if Simc.Debug {
-				fmt.Printf("eepath.c  Mpath->Nlpath=%d\n", len(Mpath.Plist))
-				fmt.Printf("<<Pathdata>>  i=%d Mpath=%d  j=%d Plist=%d\n", i, i, j, j)
+				fmt.Fprintf(Simc.stdout(), "eepath.c  Mpath->Nlpath=%d\n", len(Mpath.Plist))
+				fmt.Fprintf(Simc.stdout(), "<<Pathdata>>  i=%d Mpath=%d  j=%d Plist=%d\n", i, i, j, j)
 			}
 
 			for m, Pelm := range Plist.Pelm {
 
 				if Simc.Debug {
-					fmt.Printf("<<Pathdata>>  m=%d  pelm=%d  %s\n", m, m, Pelm.Cmp.Name)
-					fmt.Printf("MAX=%d  m=%d\n", len(Plist.Pelm), m)
+					fmt.Fprintf(Simc.stdout(), "<<Pathdata>>  m=%d  pelm=%d  %s\n", m, m, Pelm.Cmp.Name)
+					fmt.Fprintf(Simc.stdout(), "MAX=%d  m=%d\n", len(Plist.Pelm), m)
 				}
 
 				//
@@ -576,7 +575,7 @@ func buildPath(
 
 				if idci {
 					// システム要素入力端割当
-					pelmci(Mpath.Fluid, Pelm, errkey, Simc.Ferr)
+					pelmci(Mpath.Fluid, Pelm, errkey, Simc.msg())
 					if Pelm.In != nil {
 						Pelm.In.Lpath = Plist
 					}
@@ -584,7 +583,7 @@ func buildPath(
 
 				if idco {
 					// システム要素出力端割当
-					pelmco(Mpath.Fluid, Pelm, errkey, Simc.Ferr)
+					pelmco(Mpath.Fluid, Pelm, errkey, Simc.msg())
 
 					if Pelm.Out != nil {
 						Pelm.Out.Lpath = Plist
@@ -595,8 +594,8 @@ func buildPath(
 		}
 
 		if Simc.Debug {
-			plistprint((*M)[i:i+1], *Plm, *Elout, *Elin)
-			fmt.Printf("i=%d\n", i)
+			plistprint(Simc.stdout(), (*M)[i:i+1], *Plm, *Elout, *Elin)
+			fmt.Fprintf(Simc.stdout(), "i=%d\n", i)
 		}
 
 		//
@@ -610,14 +609,14 @@ func buildPath(
 			Plist := Mpath.Plist[0]
 
 			if Simc.Debug {
-				fmt.Printf("<<Pathdata>>   Plist->type=%c\n", Plist.Type)
+				fmt.Fprintf(Simc.stdout(), "<<Pathdata>>   Plist->type=%c\n", Plist.Type)
 			}
 
 			if Plist.Type == IN_LPTP {
 				Mpath.Type = THR_PTYP
 
 				if Simc.Debug {
-					fmt.Printf("<<Pathdata>>   Mpath->type=%c\n", Mpath.Type)
+					fmt.Fprintf(Simc.stdout(), "<<Pathdata>>   Mpath->type=%c\n", Mpath.Type)
 				}
 			} else {
 				Mpath.Type = CIR_PTYP
@@ -628,7 +627,7 @@ func buildPath(
 			}
 
 			if Simc.Debug {
-				fmt.Printf("<<Pathdata>> test end\n")
+				fmt.Fprintf(Simc.stdout(), "<<Pathdata>> test end\n")
 			}
 
 			// 2番目以降の要素について
@@ -649,7 +648,7 @@ func buildPath(
 			Mpath.Type = BRC_PTYP
 
 			if Simc.Debug {
-				fmt.Printf("<<Pathdata>> Mpath i=%d  type=%c\n", i, Mpath.Type)
+				fmt.Fprintf(Simc.stdout(), "<<Pathdata>> Mpath i=%d  type=%c\n", i, Mpath.Type)
 			}
 
 			for j, Plist := range Mpath.Plist {
@@ -659,7 +658,7 @@ func buildPath(
 				etyp_0 := Pelm_0.Cmp.Eqptype
 
 				if Simc.Debug {
-					fmt.Printf("<<Pathdata>> Plist j=%d name=%s eqptype=%s\n", j, Pelm_0.Cmp.Name, etyp_0)
+					fmt.Fprintf(Simc.stdout(), "<<Pathdata>> Plist j=%d name=%s eqptype=%s\n", j, Pelm_0.Cmp.Name, etyp_0)
 				}
 
 				if etyp_0 == DIVERG_TYPE || etyp_0 == DIVGAIR_TYPE {
@@ -692,21 +691,21 @@ func buildPath(
 				}
 
 				if Simc.Debug {
-					fmt.Printf("<<Pathdata>> Plist MAX=%d  j=%d  type=%c\n", len(Mpath.Plist), j, Plist.Type)
+					fmt.Fprintf(Simc.stdout(), "<<Pathdata>> Plist MAX=%d  j=%d  type=%c\n", len(Mpath.Plist), j, Plist.Type)
 				}
 			}
 		}
 		Mpath.Ncv = ncv
 
 		if Simc.Debug {
-			fmt.Printf("2----- MAX=%d  i=%d\n", len(*M), i)
+			fmt.Fprintf(Simc.stdout(), "2----- MAX=%d  i=%d\n", len(*M), i)
 		}
 	}
 
 	if Simc.Debug {
 		if len(*M) > 0 {
 			mpi := *M
-			plistprint(mpi, *Plm, *Elout, *Elin)
+			plistprint(Simc.stdout(), mpi, *Plm, *Elout, *Elin)
 		}
 	}
 
@@ -714,19 +713,19 @@ func buildPath(
 	Valvinit(Eqsys.Valv, *M)
 
 	// 未知流量等の構造解析
-	pflowstrct(*M)
+	pflowstrct(*M, Simc.msg())
 
 	if Simc.Debug {
 		if len(*M) > 0 {
-			plistprint(*M, *Plm, *Elout, *Elin)
+			plistprint(Simc.stdout(), *M, *Plm, *Elout, *Elin)
 		}
 	}
 
 	if Simc.Debug {
-		fmt.Printf("\n")
+		fmt.Fprintf(Simc.stdout(), "\n")
 		for i = range Compnt {
 			C := Compnt[i]
-			fmt.Printf("name=%s Nin=%d  Nout=%d\n", C.Name, C.Nin, C.Nout)
+			fmt.Fprintf(Simc.stdout(), "name=%s Nin=%d  Nout=%d\n", C.Name, C.Nin, C.Nout)
 		}
 	}
 }
@@ -745,7 +744,7 @@ func resolvePathFlow(spec *PathFlowSpec, Simc *SIMCONTL, Compnt []*COMPNT, Wd *W
 	}
 
 	// 設定値スケジュールの検索
-	if j, err := idsch(spec.Name, Schdl.Sch, "", Simc.Ferr); err == nil {
+	if j, err := idsch(spec.Name, Schdl.Sch, "", Simc.msg()); err == nil {
 		// 設定値スケジュールが見つかったので、スケジュール設定値へのポインタを指定
 		return &Schdl.Val[j]
 	}

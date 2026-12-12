@@ -17,6 +17,7 @@ package eeslism
 
 import (
 	"fmt"
+	"io"
 )
 
 /*
@@ -44,24 +45,24 @@ dprdayweek (Display Day of Week for Debugging)
 この関数は、建物の熱的挙動を詳細に分析し、
 シミュレーションの信頼性を確保するための重要なデバッグ機能を提供します。
 */
-func dprdayweek(daywk []int) {
+func dprdayweek(stdout io.Writer, daywk []int) {
 	const dmax = 366
 
-	fmt.Print("---  Day of week -----\n   ")
+	fmt.Fprint(stdout, "---  Day of week -----\n   ")
 	for d := 0; d < 8; d++ {
-		fmt.Printf("  %s=%d  ", DAYweek[d], d)
+		fmt.Fprintf(stdout, "  %s=%d  ", DAYweek[d], d)
 	}
-	fmt.Println()
+	fmt.Fprintln(stdout)
 
 	k := 1
 	for d := 1; d < dmax; d++ {
 		if FNNday(k, 1) == d {
-			fmt.Printf("\n%2d - ", k)
+			fmt.Fprintf(stdout, "\n%2d - ", k)
 			k++
 		}
-		fmt.Printf("%2d", daywk[d])
+		fmt.Fprintf(stdout, "%2d", daywk[d])
 	}
-	fmt.Println()
+	fmt.Fprintln(stdout)
 }
 
 /* ----------------------------------------------------------------- */
@@ -102,54 +103,54 @@ func (Schdl *SCHDL) dprschtable(Simc *SIMCONTL) {
 	Nsw := len(Dw)
 
 	if Simc.Debug {
-		fmt.Printf("\n*** dprschtable  ***\n")
-		fmt.Printf("\n=== Schtable end  is=%d  iw=%d  sc=%d  sw=%d\n", Ns, Nw, Nsc, Nsw)
+		fmt.Fprintf(Simc.stdout(), "\n*** dprschtable  ***\n")
+		fmt.Fprintf(Simc.stdout(), "\n=== Schtable end  is=%d  iw=%d  sc=%d  sw=%d\n", Ns, Nw, Nsc, Nsw)
 
 		// 季節設定の出力
 		for _, Seasn := range Ssn {
-			fmt.Printf("\n- %s", Seasn.name)
+			fmt.Fprintf(Simc.stdout(), "\n- %s", Seasn.name)
 
 			for js := range Seasn.sday {
 				sday := Seasn.sday[js]
 				eday := Seasn.eday[js]
-				fmt.Printf("  %4d-%4d", sday, eday)
+				fmt.Fprintf(Simc.stdout(), "  %4d-%4d", sday, eday)
 			}
 		}
 
 		// 曜日設定の出力
 		for _, Wkdy := range Wkd {
-			fmt.Printf("\n- %s", Wkdy.name)
+			fmt.Fprintf(Simc.stdout(), "\n- %s", Wkdy.name)
 
 			for _, wday := range Wkdy.wday {
 				if wday {
-					fmt.Printf("   1")
+					fmt.Fprintf(Simc.stdout(), "   1")
 				} else {
-					fmt.Printf("   0")
+					fmt.Fprintf(Simc.stdout(), "   0")
 				}
 			}
 		}
 
 		// 1日の設定値スケジュールの出力
 		for sc, Dsch := range Dh {
-			fmt.Printf("\n-VL   %10s (%2d) ", Dsch.name, sc)
+			fmt.Fprintf(Simc.stdout(), "\n-VL   %10s (%2d) ", Dsch.name, sc)
 
 			for jsc := range Dsch.stime {
 				stime := Dsch.stime[jsc]
 				val := Dsch.val[jsc]
 				etime := Dsch.etime[jsc]
-				fmt.Printf("  %4d-(%6.2f)-%4d", stime, val, etime)
+				fmt.Fprintf(Simc.stdout(), "  %4d-(%6.2f)-%4d", stime, val, etime)
 			}
 		}
 
 		// 1日の切替スケジュールの出力
 		for sw, Dscw := range Dw {
-			fmt.Printf("\n-SW   %10s (%2d) ", Dscw.name, sw)
+			fmt.Fprintf(Simc.stdout(), "\n-SW   %10s (%2d) ", Dscw.name, sw)
 
 			for jsw := range Dscw.stime {
 				stime := Dscw.stime[jsw]
 				mode := Dscw.mode[jsw]
 				etime := Dscw.etime[jsw]
-				fmt.Printf("  %4d-( %c)-%4d", stime, mode, etime)
+				fmt.Fprintf(Simc.stdout(), "  %4d-( %c)-%4d", stime, mode, etime)
 			}
 		}
 	}
@@ -249,9 +250,9 @@ func (exsfs *EXSFS) dprexsf(Simc *SIMCONTL) {
 	}
 
 	if Simc.Debug {
-		fmt.Println("\n*** dprexsf ***")
+		fmt.Fprintln(Simc.stdout(), "\n*** dprexsf ***")
 		for i, Exs := range exsfs.Exs {
-			fmt.Printf("%2d  %-11s  typ=%c Wa=%6.2f Wb=%5.2f Rg=%4.2f  z=%5.2f edf=%6.2e\n",
+			fmt.Fprintf(Simc.stdout(), "%2d  %-11s  typ=%c Wa=%6.2f Wb=%5.2f Rg=%4.2f  z=%5.2f edf=%6.2e\n",
 				i, Exs.Name, Exs.Typ, Exs.Wa, Exs.Wb, Exs.Rg, Exs.Z, Exs.Erdff)
 		}
 	}
@@ -298,22 +299,22 @@ dprwwdata (Display Wall and Window Data for Debugging)
 */
 func (Rmvls *RMVLS) dprwwdata(Simc *SIMCONTL) {
 	if Simc.Debug {
-		fmt.Printf("\n*** dprwwdata ***\nWALLdata\n")
+		fmt.Fprintf(Simc.stdout(), "\n*** dprwwdata ***\nWALLdata\n")
 
 		for i, Wall := range Rmvls.Wall {
-			fmt.Printf("\nWall i=%d %s R=%5.3f IP=%d Ei=%4.2f Eo=%4.2f as=%4.2f\n", i, get_string_or_null(Wall.name), Wall.Rwall, Wall.Ip, Wall.Ei, Wall.Eo, Wall.as)
+			fmt.Fprintf(Simc.stdout(), "\nWall i=%d %s R=%5.3f IP=%d Ei=%4.2f Eo=%4.2f as=%4.2f\n", i, get_string_or_null(Wall.name), Wall.Rwall, Wall.Ip, Wall.Ei, Wall.Eo, Wall.as)
 
 			for j := 0; j < Wall.N; j++ {
 				w := &Wall.welm[j]
-				fmt.Printf("   %2d  %-10s %5.3f %2d\n", j, w.Code, w.L, w.ND)
+				fmt.Fprintf(Simc.stdout(), "   %2d  %-10s %5.3f %2d\n", j, w.Code, w.L, w.ND)
 			}
 		}
 
-		fmt.Printf("\nWINDOWdata\n")
+		fmt.Fprintf(Simc.stdout(), "\nWINDOWdata\n")
 
 		for _, Window := range Rmvls.Window {
-			fmt.Printf("windows  %s\n", Window.Name)
-			fmt.Printf(" R=%f t=%f B=%f  Ei=%f Eo=%f\n", Window.Rwall, Window.tgtn, Window.Bn, Window.Ei, Window.Eo)
+			fmt.Fprintf(Simc.stdout(), "windows  %s\n", Window.Name)
+			fmt.Fprintf(Simc.stdout(), " R=%f t=%f B=%f  Ei=%f Eo=%f\n", Window.Rwall, Window.tgtn, Window.Bn, Window.Ei, Window.Eo)
 		}
 	}
 
@@ -373,27 +374,27 @@ dprroomdata (Display Room Data for Debugging)
 */
 func (Rmvls *RMVLS) dprroomdata(Simc *SIMCONTL) {
 	if Simc.Debug {
-		fmt.Printf("\n*** dprroomdata ***\n")
+		fmt.Fprintf(Simc.stdout(), "\n*** dprroomdata ***\n")
 
 		for i, Room := range Rmvls.Room {
-			fmt.Printf("\n==room=(%d)    %s   N=%d  Ntr=%d Nrp=%d  V=%8.1f   MRM=%10.4e\n",
+			fmt.Fprintf(Simc.stdout(), "\n==room=(%d)    %s   N=%d  Ntr=%d Nrp=%d  V=%8.1f   MRM=%10.4e\n",
 				i, Room.Name, Room.N, len(Room.trnx), len(Room.rmpnl), Room.VRM, Room.MRM)
-			fmt.Printf("   Floor area=%6.2f   Total surface area=%6.2f\n", Room.FArea, Room.Area)
+			fmt.Fprintf(Simc.stdout(), "   Floor area=%6.2f   Total surface area=%6.2f\n", Room.FArea, Room.Area)
 
-			fmt.Printf("   Gve=%f    Gvi=%f\n",
+			fmt.Fprintf(Simc.stdout(), "   Gve=%f    Gvi=%f\n",
 				Room.Gve, Room.Gvi)
-			fmt.Printf("   Light=%f  Ltyp=%c  ", Room.Light, Room.Ltyp)
-			fmt.Printf("  Nhm=%f\n",
+			fmt.Fprintf(Simc.stdout(), "   Light=%f  Ltyp=%c  ", Room.Light, Room.Ltyp)
+			fmt.Fprintf(Simc.stdout(), "  Nhm=%f\n",
 				Room.Nhm)
-			fmt.Printf("  Apsc=%f  Apsr=%f   ",
+			fmt.Fprintf(Simc.stdout(), "  Apsc=%f  Apsr=%f   ",
 				Room.Apsc, Room.Apsr)
-			fmt.Printf("  Apl=%f \n", Room.Apl)
+			fmt.Fprintf(Simc.stdout(), "  Apl=%f \n", Room.Apl)
 
 			for j := 0; j < Room.N; j++ {
 				Sdd := Rmvls.Sd[Room.Brs+j]
-				fmt.Printf(" %2d  ble=%c typ=%c name=%8s exs=%2d nxrm=%2d nxn=%2d ",
+				fmt.Fprintf(Simc.stdout(), " %2d  ble=%c typ=%c name=%8s exs=%2d nxrm=%2d nxn=%2d ",
 					Room.Brs+j, Sdd.ble, Sdd.typ, get_string_or_null(Sdd.Name), Sdd.exs, Sdd.nxrm, Sdd.nxn)
-				fmt.Printf("wd=%2d Nfn=%2d A=%5.1f mwside=%c mwtype=%c Ei=%.2f Eo=%.2f\n",
+				fmt.Fprintf(Simc.stdout(), "wd=%2d Nfn=%2d A=%5.1f mwside=%c mwtype=%c Ei=%.2f Eo=%.2f\n",
 					Sdd.wd, len(Sdd.fnmrk), Sdd.A, Sdd.mwside, Sdd.mwtype, Sdd.Ei, Sdd.Eo)
 			}
 		}
@@ -455,11 +456,11 @@ dprballoc (Display Wall Allocation Data for Debugging)
 */
 func (Rmvls *RMVLS) dprballoc(Simc *SIMCONTL) {
 	if Simc.Debug {
-		fmt.Println("\n*** dprballoc ***")
+		fmt.Fprintln(Simc.stdout(), "\n*** dprballoc ***")
 
 		for mw, Mw := range Rmvls.Mw {
 			id := Rmvls.Sd[Mw.ns].wd
-			fmt.Printf(" %2d n=%2d  rm=%2d  nxrm=%2d wd=%2d wall=%s M=%2d A=%.2f\n",
+			fmt.Fprintf(Simc.stdout(), " %2d n=%2d  rm=%2d  nxrm=%2d wd=%2d wall=%s M=%2d A=%.2f\n",
 				mw, Mw.ns, Mw.rm, Mw.nxrm, id, get_string_or_null(Mw.wall.name), Mw.M, Mw.sd.A)
 		}
 	}

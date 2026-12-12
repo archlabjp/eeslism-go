@@ -24,7 +24,6 @@ package eeslism
 import (
 	"fmt"
 	"io"
-	"os"
 	"strconv"
 	"strings"
 )
@@ -154,7 +153,7 @@ func buildPVCat(d *PVCatDef) *PVCA {
 
 /*  初期設定 */
 
-func PVint(PV []*PV, Exs []*EXSF, Wd *WDAT, ferr *os.File) {
+func PVint(PV []*PV, Exs []*EXSF, Wd *WDAT, ferr msgOut) {
 	Err := ""
 
 	for i := range PV {

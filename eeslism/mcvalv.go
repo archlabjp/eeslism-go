@@ -101,8 +101,8 @@ func Valvene(Simc *SIMCONTL, Valv []*VALV, Valvreset *int) {
 					(*Valvreset)++
 
 					if Simc.Debug {
-						fmt.Printf("<Valvene> Valvname=%s G=%f\n", v.Name, v.Plist.G)
-						fmt.Printf("    T1=%.1f T2=%.1f Tset=%.1f\n", T1, T2, *v.Tset)
+						fmt.Fprintf(Simc.stdout(), "<Valvene> Valvname=%s G=%f\n", v.Name, v.Plist.G)
+						fmt.Fprintf(Simc.stdout(), "    T1=%.1f T2=%.1f Tset=%.1f\n", T1, T2, *v.Tset)
 					}
 				} else {
 					v.Plist.Gcalc = v.X * *v.MGo
@@ -174,7 +174,7 @@ func buildValvControl(in *ContlValv, Compnt []*COMPNT, Schdl *SCHDL, Simc *SIMCO
 
 	Vc = Compntptr(in.Name, Compnt)
 	if Vc == nil {
-		Eprint(Simc.Ferr, "<CONTRL>", in.Name)
+		Eprint(Simc.msg(), "<CONTRL>", in.Name)
 	}
 
 	vptr.S = &Vc.Control
@@ -184,7 +184,7 @@ func buildValvControl(in *ContlValv, Compnt []*COMPNT, Schdl *SCHDL, Simc *SIMCO
 	Valv.Org = true
 
 	if in.Init != "" {
-		if k, err = idsch(in.Init, Schdl.Sch, "", Simc.Ferr); err == nil {
+		if k, err = idsch(in.Init, Schdl.Sch, "", Simc.msg()); err == nil {
 			Valv.Xinit = &Schdl.Val[k]
 		} else {
 			Valv.Xinit = envptr(in.Init, Simc, Compnt, Wd, nil)
@@ -192,7 +192,7 @@ func buildValvControl(in *ContlValv, Compnt []*COMPNT, Schdl *SCHDL, Simc *SIMCO
 	}
 
 	if in.Tout != "" {
-		if k, err = idsch(in.Tout, Schdl.Sch, "", Simc.Ferr); err == nil {
+		if k, err = idsch(in.Tout, Schdl.Sch, "", Simc.msg()); err == nil {
 			Valv.Tset = &Schdl.Val[k]
 		} else {
 			Valv.Tset = envptr(in.Tout, Simc, Compnt, Wd, nil)

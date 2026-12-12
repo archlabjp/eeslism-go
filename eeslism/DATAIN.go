@@ -128,7 +128,7 @@ HISASHI (Awning Data Input)
 字句解釈のみを行い、DTO(SunbreakDef)を埋める。色の初期値などの既定値適用は
 buildCoordnt の担当(doc/library_api_design.md 判断1)。
 */
-func HISASHI(fi *EeTokens, sb *SunbreakDef) {
+func HISASHI(fi *EeTokens, sb *SunbreakDef, ferr msgOut) {
 	// 付設障害物名
 	sb.Name = fi.GetToken()
 
@@ -151,9 +151,9 @@ func HISASHI(fi *EeTokens, sb *SunbreakDef) {
 			// 色
 			sb.Color = getColorRGB(fi)
 		default:
-			fmt.Printf("ERROR parameter----HISASI: %s\n", NAME)
+			fmt.Fprintf(ferr.stdout(), "ERROR parameter----HISASI: %s\n", NAME)
 
-			Preexit()
+			Preexit(ferr.stdout())
 			eeslismExit(1)
 		}
 	}
@@ -198,7 +198,7 @@ BARUKO (Balcony Data Input)
 日射熱取得の抑制、冷房負荷の軽減、
 昼光利用の最適化、および日影計算を行うための重要なデータ入力機能を提供します。
 */
-func BARUKO(fi *EeTokens, sb *SunbreakDef) {
+func BARUKO(fi *EeTokens, sb *SunbreakDef, ferr msgOut) {
 	// 付設障害物名
 	sb.Name = fi.GetToken()
 
@@ -224,9 +224,9 @@ func BARUKO(fi *EeTokens, sb *SunbreakDef) {
 			// 色
 			sb.Color = getColorRGB(fi)
 		default:
-			fmt.Printf("ERROR parameter----WBARUKONI: %s\n", NAME)
+			fmt.Fprintf(ferr.stdout(), "ERROR parameter----WBARUKONI: %s\n", NAME)
 
-			Preexit()
+			Preexit(ferr.stdout())
 			eeslismExit(1)
 		}
 	}
@@ -265,7 +265,7 @@ SODEK (Side Wall Data Input)
 日射熱取得の抑制、冷房負荷の軽減、
 昼光利用の最適化、および日影計算を行うための重要なデータ入力機能を提供します。
 */
-func SODEK(fi *EeTokens, sb *SunbreakDef) {
+func SODEK(fi *EeTokens, sb *SunbreakDef, ferr msgOut) {
 	// 付設障害物名
 	sb.Name = fi.GetToken()
 
@@ -288,9 +288,9 @@ func SODEK(fi *EeTokens, sb *SunbreakDef) {
 			// 色
 			sb.Color = getColorRGB(fi)
 		default:
-			fmt.Printf("ERROR parameter----SODEKABE: %s\n", NAME)
+			fmt.Fprintf(ferr.stdout(), "ERROR parameter----SODEKABE: %s\n", NAME)
 
-			Preexit()
+			Preexit(ferr.stdout())
 			eeslismExit(1)
 		}
 	}
@@ -329,7 +329,7 @@ SCREEN (Window Shade Data Input)
 日射熱取得の抑制、冷房負荷の軽減、
 昼光利用の最適化、および日影計算を行うための重要なデータ入力機能を提供します。
 */
-func SCREEN(fi *EeTokens, sb *SunbreakDef) {
+func SCREEN(fi *EeTokens, sb *SunbreakDef, ferr msgOut) {
 	sb.Name = fi.GetToken()
 
 	for !fi.IsEnd() {
@@ -349,9 +349,9 @@ func SCREEN(fi *EeTokens, sb *SunbreakDef) {
 		case "-rgb":
 			sb.Color = getColorRGB(fi)
 		default:
-			fmt.Printf("ERROR paramater---MADOHIYOKE: %s\n", NAME)
+			fmt.Fprintf(ferr.stdout(), "ERROR paramater---MADOHIYOKE: %s\n", NAME)
 
-			Preexit()
+			Preexit(ferr.stdout())
 			eeslismExit(1)
 		}
 	}
@@ -386,7 +386,7 @@ rmpdata (Room Main Plane Data Input)
 熱負荷計算、エネルギー消費量予測、
 昼光利用の最適化、および快適性評価を行うための重要なデータ入力機能を提供します。
 */
-func rmpdata(fi *EeTokens) *RmpDef {
+func rmpdata(fi *EeTokens, ferr msgOut) *RmpDef {
 	rp := new(RmpDef)
 
 	// RMP名
@@ -419,8 +419,8 @@ func rmpdata(fi *EeTokens) *RmpDef {
 			// 色
 			rp.Color = getColorRGB(fi)
 		default:
-			fmt.Printf("ERROR parameter----RMP: %s\n", NAME)
-			Preexit()
+			fmt.Fprintf(ferr.stdout(), "ERROR parameter----RMP: %s\n", NAME)
+			Preexit(ferr.stdout())
 			eeslismExit(1)
 		}
 	}
@@ -491,8 +491,8 @@ func rmpdata(fi *EeTokens) *RmpDef {
 					// 色
 					wp.Color = getColorRGB(line)
 				default:
-					fmt.Printf("ERROR parameter----WD: %s\n", NAME)
-					Preexit()
+					fmt.Fprintf(ferr.stdout(), "ERROR parameter----WD: %s\n", NAME)
+					Preexit(ferr.stdout())
 					eeslismExit(1)
 				}
 			}
@@ -575,7 +575,7 @@ rectdata (Rectangular Obstacle Data Input)
 日射熱取得の抑制、冷房負荷の軽減、
 昼光利用の最適化、および日影計算を行うための重要なデータ入力機能を提供します。
 */
-func rectdata(fi *EeTokens, obs *ObsDef) {
+func rectdata(fi *EeTokens, obs *ObsDef, ferr msgOut) {
 	// 名前
 	obs.Name = fi.GetToken()
 
@@ -606,8 +606,8 @@ func rectdata(fi *EeTokens, obs *ObsDef) {
 			// 色
 			obs.Color = getColorRGB(fi)
 		default:
-			fmt.Printf("ERROR parameter----OBS->rect: %s\n", NAME)
-			Preexit()
+			fmt.Fprintf(ferr.stdout(), "ERROR parameter----OBS->rect: %s\n", NAME)
+			Preexit(ferr.stdout())
 			eeslismExit(1)
 		}
 	}
@@ -648,7 +648,7 @@ cubdata (Cubic Obstacle Data Input)
 日射熱取得の抑制、冷房負荷の軽減、
 昼光利用の最適化、および日影計算を行うための重要なデータ入力機能を提供します。
 */
-func cubdata(fi *EeTokens, obs *ObsDef) {
+func cubdata(fi *EeTokens, obs *ObsDef, ferr msgOut) {
 	// 名前
 	obs.Name = fi.GetToken()
 
@@ -687,8 +687,8 @@ func cubdata(fi *EeTokens, obs *ObsDef) {
 			// 色
 			obs.Color = getColorRGB(fi)
 		default:
-			fmt.Printf("ERROR parameter----OBS->cube: %s\n", NAME)
-			Preexit()
+			fmt.Fprintf(ferr.stdout(), "ERROR parameter----OBS->cube: %s\n", NAME)
+			Preexit(ferr.stdout())
 			eeslismExit(1)
 		}
 	}
@@ -728,7 +728,7 @@ tridata (Triangular Obstacle Data Input)
 日射熱取得の抑制、冷房負荷の軽減、
 昼光利用の最適化、および日影計算を行うための重要なデータ入力機能を提供します。
 */
-func tridata(fi *EeTokens, obs *ObsDef) {
+func tridata(fi *EeTokens, obs *ObsDef, ferr msgOut) {
 	// 名前
 	obs.Name = fi.GetToken()
 
@@ -759,8 +759,8 @@ func tridata(fi *EeTokens, obs *ObsDef) {
 			// 色
 			obs.Color = getColorRGB(fi)
 		default:
-			fmt.Printf("ERROR parameter----OBS->triangle: %s\n", NAME)
-			Preexit()
+			fmt.Fprintf(ferr.stdout(), "ERROR parameter----OBS->triangle: %s\n", NAME)
+			Preexit(ferr.stdout())
 			eeslismExit(1)
 		}
 	}
@@ -798,8 +798,8 @@ dividdata (Division Data Input)
 	parseDivid : DIVID セクションのトークン列 → DividInput
 	buildDivid : DividInput → e79.go の DE / monten
 */
-func dividdata(fi *EeTokens, monten *int, DE *float64) {
-	buildDivid(parseDivid(fi), monten, DE)
+func dividdata(fi *EeTokens, monten *int, DE *float64, ferr msgOut) {
+	buildDivid(parseDivid(fi, ferr), monten, DE)
 }
 
 // parseDivid は DIVID セクションのトークン列を解釈して DTO を返す。
@@ -807,7 +807,7 @@ func dividdata(fi *EeTokens, monten *int, DE *float64) {
 // 数値の解釈に失敗した場合、C 版の `fscanf` は変数を書き換えないが、
 // Go 版は移植時から `strconv` の戻り値(0)をそのまま代入している。
 // この挙動は変えずに DTO へ写す(0 が入った状態で警告を出す)。
-func parseDivid(section *EeTokens) *DividInput {
+func parseDivid(section *EeTokens, ferr msgOut) *DividInput {
 	in := new(DividInput)
 
 	var NAME string
@@ -824,7 +824,7 @@ func parseDivid(section *EeTokens) *DividInput {
 			s := section.GetToken()
 			de, err := strconv.ParseFloat(s, 64)
 			if err != nil {
-				fmt.Printf("ERROR parameter----DIVID: %s\n", NAME)
+				fmt.Fprintf(ferr.stdout(), "ERROR parameter----DIVID: %s\n", NAME)
 			}
 			in.WallDivision = &de
 		case "MONT":
@@ -832,13 +832,13 @@ func parseDivid(section *EeTokens) *DividInput {
 			s := section.GetToken()
 			mont, err := strconv.Atoi(s)
 			if err != nil {
-				fmt.Printf("ERROR parameter----DIVID: %s\n", NAME)
+				fmt.Fprintf(ferr.stdout(), "ERROR parameter----DIVID: %s\n", NAME)
 			}
 			in.MonteCarloRays = &mont
 		default:
-			fmt.Printf("ERROR parameter----DIVID: %s\n", NAME)
+			fmt.Fprintf(ferr.stdout(), "ERROR parameter----DIVID: %s\n", NAME)
 
-			Preexit()
+			Preexit(ferr.stdout())
 			eeslismExit(1)
 		}
 	}
@@ -891,8 +891,8 @@ treedata (Tree Data Input)
 日射熱取得の抑制、冷房負荷の軽減、
 昼光利用の最適化、および日影計算を行うための重要なデータ入力機能を提供します。
 */
-func treedata(fi *EeTokens, tree *[]*TREE) {
-	buildTree(parseTree(fi), tree)
+func treedata(fi *EeTokens, tree *[]*TREE, ferr msgOut) {
+	buildTree(parseTree(fi, ferr), tree)
 }
 
 // InputCount は C版 DATAIN.c の同名関数に対応し、セクションの先頭から `*` までにある
@@ -937,7 +937,7 @@ func InputCount(section *EeTokens, key string) int {
 // なお `-WH4` は C 版(`DATAIN.c`)には無く Go 版だけが受け付ける別名。
 // 書式仕様も実データも `-W4` しか使っていないが、受理する入力を狭めても
 // 得るものが無いため移植時のまま残している。
-func parseTree(section *EeTokens) *TreeInput {
+func parseTree(section *EeTokens, ferr msgOut) *TreeInput {
 	in := new(TreeInput)
 
 	for !section.IsEnd() {
@@ -983,14 +983,14 @@ func parseTree(section *EeTokens) *TreeInput {
 					// 葉部上面巾
 					tred.CanopyTopWidth = Float64Ptr(line.GetFloat())
 				default:
-					fmt.Printf("ERROR parameter----TREE: %s %s\n", tred.Name, NAME)
-					Preexit()
+					fmt.Fprintf(ferr.stdout(), "ERROR parameter----TREE: %s %s\n", tred.Name, NAME)
+					Preexit(ferr.stdout())
 					eeslismExit(1)
 				}
 			}
 		} else {
-			fmt.Printf("ERROR parameter----TREE: %s\n", tred.Type)
-			Preexit()
+			fmt.Fprintf(ferr.stdout(), "ERROR parameter----TREE: %s\n", tred.Type)
+			Preexit(ferr.stdout())
 			eeslismExit(1)
 		}
 
@@ -1107,8 +1107,8 @@ polydata (Polygon Data Input)
 日射熱取得の抑制、冷房負荷の軽減、
 昼光利用の最適化、および日影計算を行うための重要なデータ入力機能を提供します。
 */
-func polydata(fi *EeTokens, poly *[]*POLYGN) {
-	buildPolygon(parsePolygon(fi), poly)
+func polydata(fi *EeTokens, poly *[]*POLYGN, ferr msgOut) {
+	buildPolygon(parsePolygon(fi, ferr), poly)
 }
 
 // parsePolygon は POLYGON セクションのトークン列を解釈して DTO を返す。
@@ -1118,7 +1118,7 @@ func polydata(fi *EeTokens, poly *[]*POLYGN) {
 // `PolygonDef.Vertices` の長さで表すため、`-xyz` が書かれていない場合でも
 // 宣言された数だけゼロ座標を並べておく(C 版が polyd 個の領域を確保し
 // 未初期化のまま使うのと、Go 版が `make([]XYZ, polyd)` するのに対応)。
-func parsePolygon(section *EeTokens) *PolygonInput {
+func parsePolygon(section *EeTokens, ferr msgOut) *PolygonInput {
 	in := new(PolygonInput)
 
 	var i int
@@ -1140,8 +1140,8 @@ func parsePolygon(section *EeTokens) *PolygonInput {
 		polyp.Kind = NAME
 
 		if polyp.Kind != PolygonKindRmp && polyp.Kind != PolygonKindObs {
-			fmt.Printf("ERROR parameter----POLYGON: %s  <RMP> or <OBS> \n", polyp.Kind)
-			Preexit()
+			fmt.Fprintf(ferr.stdout(), "ERROR parameter----POLYGON: %s  <RMP> or <OBS> \n", polyp.Kind)
+			Preexit(ferr.stdout())
 			eeslismExit(1)
 		}
 
@@ -1181,8 +1181,8 @@ func parsePolygon(section *EeTokens) *PolygonInput {
 				// 前面地面の代表点までの距離
 				polyp.GroundDistance = Float64Ptr(line.GetFloat())
 			default:
-				fmt.Printf("ERROR parameter----POLYGON: %s\n", NAME)
-				Preexit()
+				fmt.Fprintf(ferr.stdout(), "ERROR parameter----POLYGON: %s\n", NAME)
+				Preexit(ferr.stdout())
 				eeslismExit(1)
 			}
 		}
@@ -1307,8 +1307,8 @@ bdpdata (Building Data Point Data Input)
 日射熱取得の抑制、冷房負荷の軽減、
 昼光利用の最適化、および日影計算を行うための重要なデータ入力機能を提供します。
 */
-func bdpdata(fi *EeTokens, bp *[]*BBDP, Exsf *EXSFS) {
-	buildCoordnt(parseCoordnt(fi), bp, Exsf)
+func bdpdata(fi *EeTokens, bp *[]*BBDP, Exsf *EXSFS, ferr msgOut) {
+	buildCoordnt(parseCoordnt(fi, ferr), bp, Exsf, ferr)
 }
 
 // parseCoordnt は COORDNT セクション(の BDP ブロック)のトークン列を解釈して
@@ -1318,7 +1318,7 @@ func bdpdata(fi *EeTokens, bp *[]*BBDP, Exsf *EXSFS) {
 // `Eeinput` が BDP ブロック単位で `GetSection()` してこの関数を呼ぶ。
 // したがって戻り値の `Bdps` は通常1件だが、DTO の形としては
 // COORDNT セクション全体(複数 BDP)を表せるようにしてある。
-func parseCoordnt(section *EeTokens) *CoordntInput {
+func parseCoordnt(section *EeTokens, ferr msgOut) *CoordntInput {
 	in := new(CoordntInput)
 
 	// BDPデータの読み込み
@@ -1332,7 +1332,7 @@ func parseCoordnt(section *EeTokens) *CoordntInput {
 		}
 
 		if NAME != "BDP" {
-			fmt.Printf("error BDP\n")
+			fmt.Fprintf(ferr.stdout(), "error BDP\n")
 			eeslismExit(1)
 		}
 
@@ -1361,8 +1361,8 @@ func parseCoordnt(section *EeTokens) *CoordntInput {
 				// 外表面の検索(Wa,Wbの設定)は名前解決なので buildCoordnt の担当。
 				bbdp.ExsfName = section.GetToken()
 			default:
-				fmt.Printf("ERROR parameter----BDP %s\n", NAME)
-				Preexit()
+				fmt.Fprintf(ferr.stdout(), "ERROR parameter----BDP %s\n", NAME)
+				Preexit(ferr.stdout())
 				eeslismExit(1)
 			}
 		}
@@ -1384,16 +1384,16 @@ func parseCoordnt(section *EeTokens) *CoordntInput {
 				// 日よけの種類に応じた読み取り処理
 				switch sb.Type {
 				case SunbreakHisasi:
-					HISASHI(section, &sb)
+					HISASHI(section, &sb, ferr)
 				case SunbreakBarukoni:
-					BARUKO(section, &sb)
+					BARUKO(section, &sb, ferr)
 				case SunbreakSodekabe:
-					SODEK(section, &sb)
+					SODEK(section, &sb, ferr)
 				case SunbreakMadohiyoke:
-					SCREEN(section, &sb)
+					SCREEN(section, &sb, ferr)
 				default:
-					fmt.Printf("ERROR----\nhiyoke no syurui <HISASI> or <BARUKONI> or <SODEKABE> or <MADOHIYOKE> : %s \n", sb.Type)
-					Preexit()
+					fmt.Fprintf(ferr.stdout(), "ERROR----\nhiyoke no syurui <HISASI> or <BARUKONI> or <SODEKABE> or <MADOHIYOKE> : %s \n", sb.Type)
+					Preexit(ferr.stdout())
 					eeslismExit(1)
 				}
 
@@ -1403,14 +1403,14 @@ func parseCoordnt(section *EeTokens) *CoordntInput {
 			case "RMP":
 
 				// RMP 読み取り処理
-				rp := rmpdata(section)
+				rp := rmpdata(section, ferr)
 
 				section.SkipToEndOfLine()
 
 				bbdp.Rmps = append(bbdp.Rmps, *rp)
 			default:
-				fmt.Printf("ERROR----<SBLK> or <RMP> : %s \n", NAME)
-				Preexit()
+				fmt.Fprintf(ferr.stdout(), "ERROR----<SBLK> or <RMP> : %s \n", NAME)
+				Preexit(ferr.stdout())
 				eeslismExit(1)
 			}
 		}
@@ -1435,7 +1435,7 @@ func parseCoordnt(section *EeTokens) *CoordntInput {
 // という意味的に自然な順序で解決する(GDAT の RepeatDays= と同じ扱い)。
 // 実データに `-exs` と `-WA`/`-WB` を併記した BDP は存在しないため、
 // この正規化で C 版と結果が変わる入力は現実には無い。
-func buildCoordnt(in *CoordntInput, bp *[]*BBDP, Exsf *EXSFS) {
+func buildCoordnt(in *CoordntInput, bp *[]*BBDP, Exsf *EXSFS, ferr msgOut) {
 	for i := range in.Bdps {
 		d := &in.Bdps[i]
 
@@ -1463,7 +1463,7 @@ func buildCoordnt(in *CoordntInput, bp *[]*BBDP, Exsf *EXSFS) {
 				}
 			}
 			if id == false {
-				fmt.Printf("BDP<%s> %s is not found in EXSRF\n", bbdp.bdpname, bbdp.exsfname)
+				fmt.Fprintf(ferr.stdout(), "BDP<%s> %s is not found in EXSRF\n", bbdp.bdpname, bbdp.exsfname)
 			}
 		}
 
@@ -1739,8 +1739,8 @@ obsdata (Obstacle Data Input)
 日射熱取得の抑制、冷房負荷の軽減、
 昼光利用の最適化、および日影計算を行うための重要なデータ入力機能を提供します。
 */
-func obsdata(fi *EeTokens, obs *[]*OBS) {
-	buildObs(parseObs(fi), obs)
+func obsdata(fi *EeTokens, obs *[]*OBS, ferr msgOut) {
+	buildObs(parseObs(fi, ferr), obs)
 }
 
 // parseObs は OBS セクションのトークン列を解釈して DTO を返す。
@@ -1749,7 +1749,7 @@ func obsdata(fi *EeTokens, obs *[]*OBS) {
 // 決める字句状態なので、検証は parse の責務。手組みの DTO に未知の形状を
 // 入れた場合は build では弾かれず、日影計算側(`LP_COORDNT`)で
 // `error--**COORDNT-lp` になる。
-func parseObs(section *EeTokens) *ObsInput {
+func parseObs(section *EeTokens, ferr msgOut) *ObsInput {
 	in := new(ObsInput)
 
 	for !section.IsEnd() {
@@ -1771,16 +1771,16 @@ func parseObs(section *EeTokens) *ObsInput {
 		switch obsp.Shape {
 		case ObsShapeRect:
 			// 長方形（平面）
-			rectdata(line, &obsp)
+			rectdata(line, &obsp, ferr)
 		case ObsShapeCube:
 			// 直方体
-			cubdata(line, &obsp)
+			cubdata(line, &obsp, ferr)
 		case ObsShapeRTri, ObsShapeITri:
 			// 三角形
-			tridata(line, &obsp)
+			tridata(line, &obsp, ferr)
 		default:
-			fmt.Printf("ERROR parameter----OBS : %s\n", obsp.Shape)
-			Preexit()
+			fmt.Fprintf(ferr.stdout(), "ERROR parameter----OBS : %s\n", obsp.Shape)
+			Preexit(ferr.stdout())
 			eeslismExit(1)
 		}
 

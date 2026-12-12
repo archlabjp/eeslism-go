@@ -2,7 +2,6 @@ package eeslism
 
 import (
 	"bytes"
-	"os"
 	"strings"
 	"testing"
 )
@@ -20,7 +19,7 @@ func TestVWVint(t *testing.T) {
 			}
 		}()
 
-		VWVint(vavs, createBasicCOMPNT())
+		VWVint(vavs, createBasicCOMPNT(), msgOut{})
 
 		// Verify initialization
 		if vav.Cat != nil {
@@ -41,7 +40,7 @@ func TestVWVint(t *testing.T) {
 			}
 		}()
 
-		VWVint(vavs, createBasicCOMPNT())
+		VWVint(vavs, createBasicCOMPNT(), msgOut{})
 
 		// Verify cooling VAV configuration
 		t.Log("Cooling VAV system initialized")
@@ -60,7 +59,7 @@ func TestVWVint(t *testing.T) {
 			}
 		}()
 
-		VWVint(vavs, createBasicCOMPNT())
+		VWVint(vavs, createBasicCOMPNT(), msgOut{})
 
 		// Verify heating VAV configuration
 		t.Log("Heating VAV system initialized")
@@ -79,7 +78,7 @@ func TestVWVint(t *testing.T) {
 			}
 		}()
 
-		VWVint(vavs, createBasicCOMPNT())
+		VWVint(vavs, createBasicCOMPNT(), msgOut{})
 
 		// Verify reheat VAV configuration
 		t.Log("Reheat VAV system initialized")
@@ -101,7 +100,7 @@ func TestVWVint(t *testing.T) {
 			}
 		}()
 
-		VWVint(vavs, createBasicCOMPNT())
+		VWVint(vavs, createBasicCOMPNT(), msgOut{})
 		t.Log("Multiple VAV initialization completed successfully")
 	})
 
@@ -115,7 +114,7 @@ func TestVWVint(t *testing.T) {
 			}
 		}()
 
-		VWVint(vavs, createBasicCOMPNT())
+		VWVint(vavs, createBasicCOMPNT(), msgOut{})
 		t.Log("Empty VAV list handled successfully")
 	})
 }
@@ -133,7 +132,7 @@ func TestVAVcfv(t *testing.T) {
 			}
 		}()
 
-		VAVcfv(vavs, os.Stderr)
+		VAVcfv(vavs, stderrMsg())
 
 		// Verify coefficient calculations
 		if vav.Cmp != nil && len(vav.Cmp.Elouts) > 0 {
@@ -154,7 +153,7 @@ func TestVAVcfv(t *testing.T) {
 			}
 		}()
 
-		VAVcfv(vavs, os.Stderr)
+		VAVcfv(vavs, stderrMsg())
 
 		// Verify cooling mode coefficients
 		t.Log("Cooling mode coefficient calculation verified")
@@ -173,7 +172,7 @@ func TestVAVcfv(t *testing.T) {
 			}
 		}()
 
-		VAVcfv(vavs, os.Stderr)
+		VAVcfv(vavs, stderrMsg())
 
 		// Verify heating mode coefficients
 		t.Log("Heating mode coefficient calculation verified")
@@ -192,7 +191,7 @@ func TestVAVcfv(t *testing.T) {
 			}
 		}()
 
-		VAVcfv(vavs, os.Stderr)
+		VAVcfv(vavs, stderrMsg())
 
 		// Verify variable flow coefficients
 		t.Log("Variable flow coefficient calculation verified")
@@ -211,7 +210,7 @@ func TestVAVcfv(t *testing.T) {
 			}
 		}()
 
-		VAVcfv(vavs, os.Stderr)
+		VAVcfv(vavs, stderrMsg())
 		t.Log("Off control coefficient calculation completed successfully")
 	})
 
@@ -221,7 +220,7 @@ func TestVAVcfv(t *testing.T) {
 		vav.Count = 1 // Non-zero count
 		vavs := []*VAV{vav}
 
-		VAVcfv(vavs, os.Stderr)
+		VAVcfv(vavs, stderrMsg())
 
 		// When Count != 0, Coeffo should be 1.0
 		if vav.Cmp.Elouts[0].Coeffo != 1.0 {
@@ -239,7 +238,7 @@ func TestVAVcfv(t *testing.T) {
 		vav.Cat.Type = VAV_PDT // Set PDT type
 		vavs := []*VAV{vav}
 
-		VAVcfv(vavs, os.Stderr)
+		VAVcfv(vavs, stderrMsg())
 
 		// Both outputs should be configured
 		if vav.Cmp.Elouts[1].Coeffo != 1.0 {
@@ -516,7 +515,7 @@ func TestVAV_PhysicalValidation(t *testing.T) {
 			}
 		}()
 
-		VAVcfv(vavs, os.Stderr)
+		VAVcfv(vavs, stderrMsg())
 		var VAVrest int
 		VAVene(Simc, vavs, &VAVrest)
 
@@ -537,7 +536,7 @@ func TestVAV_PhysicalValidation(t *testing.T) {
 			}
 		}()
 
-		VAVcfv(vavs, os.Stderr)
+		VAVcfv(vavs, stderrMsg())
 		var VAVrest int
 		VAVene(Simc, vavs, &VAVrest)
 
@@ -558,7 +557,7 @@ func TestVAV_PhysicalValidation(t *testing.T) {
 			}
 		}()
 
-		VAVcfv(vavs, os.Stderr)
+		VAVcfv(vavs, stderrMsg())
 		var VAVrest int
 		VAVene(Simc, vavs, &VAVrest)
 
@@ -592,7 +591,7 @@ func TestVAV_PerformanceCharacteristics(t *testing.T) {
 				vav.Cmp.Elouts[0].G = factor * 2.0 // Assume 2.0 kg/s full load
 			}
 
-			VAVcfv(vavs, os.Stderr)
+			VAVcfv(vavs, stderrMsg())
 			var VAVrest int
 			VAVene(Simc, vavs, &VAVrest)
 
@@ -617,7 +616,7 @@ func TestVAV_PerformanceCharacteristics(t *testing.T) {
 		// Simulate control sequence: cooling → minimum flow → reheat
 		controlSteps := []string{"cooling", "minimum_flow", "reheat"}
 		for _, step := range controlSteps {
-			VAVcfv(vavs, os.Stderr)
+			VAVcfv(vavs, stderrMsg())
 			var VAVrest int
 			VAVene(Simc, vavs, &VAVrest)
 

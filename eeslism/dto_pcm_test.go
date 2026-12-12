@@ -144,7 +144,7 @@ var pcmSampleTableText = map[string]string{
 // --------------------------------------------------------------------
 
 func TestParsePCM(t *testing.T) {
-	got := parsePCM(pcmSection(t, pcmSampleText), os.Stderr)
+	got := parsePCM(pcmSection(t, pcmSampleText), stderrMsg())
 	want := pcmSampleInput()
 
 	if diff := cmp.Diff(want, got); diff != "" {
@@ -154,7 +154,7 @@ func TestParsePCM(t *testing.T) {
 
 // parsePCM は既定値の適用も番兵値(FNAN)の代入もしない(build の担当)。
 func TestParsePCM_LeavesDefaultsToBuild(t *testing.T) {
-	in := parsePCM(pcmSection(t, "PCM\n\tBare Condl=0.1 ;\n*\n"), os.Stderr)
+	in := parsePCM(pcmSection(t, "PCM\n\tBare Condl=0.1 ;\n*\n"), stderrMsg())
 
 	if len(in.PCMs) != 1 {
 		t.Fatalf("PCM 数 = %d, want 1", len(in.PCMs))
@@ -174,14 +174,14 @@ func TestParsePCM_LeavesDefaultsToBuild(t *testing.T) {
 // C版 blpcm.c のキーは strncmp(s,"nWeight",7) であり、正しい綴りは "nWeight"。
 // 旧 Go 版は "nWieght" という綴り誤りで C版の入力を取りこぼしていた。
 func TestParsePCM_NWeightKeyMatchesCVersion(t *testing.T) {
-	in := parsePCM(pcmSection(t, "PCM\n\tW nWeight=0.1 ;\n*\n"), os.Stderr)
+	in := parsePCM(pcmSection(t, "PCM\n\tW nWeight=0.1 ;\n*\n"), stderrMsg())
 
 	if got := in.PCMs[0].NWeight; got == nil || *got != 0.1 {
 		t.Errorf("nWeight=0.1 が解釈されていない: %v (C版 blpcm.c は strncmp(s,\"nWeight\",7))", got)
 	}
 
 	// 綴り誤り側は C版と同様に未知キー扱い(警告のみ)で、値は設定されない。
-	bad := parsePCM(pcmSection(t, "PCM\n\tW nWieght=0.1 ;\n*\n"), os.Stderr)
+	bad := parsePCM(pcmSection(t, "PCM\n\tW nWieght=0.1 ;\n*\n"), stderrMsg())
 	if bad.PCMs[0].NWeight != nil {
 		t.Errorf("nWieght(綴り誤り)を受け付けてはいけない: %v", *bad.PCMs[0].NWeight)
 	}
@@ -189,7 +189,7 @@ func TestParsePCM_NWeightKeyMatchesCVersion(t *testing.T) {
 
 // 同じキーが複数回書かれた場合、C版は逐次代入なので後勝ち。DTO も後勝ちで一致する。
 func TestParsePCM_DuplicateKeyIsLastWins(t *testing.T) {
-	in := parsePCM(pcmSection(t, "PCM\n\tW Ql=1 Ql=2 Ctype=3 Ctype=4 -iterate ;\n*\n"), os.Stderr)
+	in := parsePCM(pcmSection(t, "PCM\n\tW Ql=1 Ql=2 Ctype=3 Ctype=4 -iterate ;\n*\n"), stderrMsg())
 
 	if got := *in.PCMs[0].Ql; got != 2 {
 		t.Errorf("Ql = %v, want 2 (後勝ち)", got)
@@ -202,8 +202,8 @@ func TestParsePCM_DuplicateKeyIsLastWins(t *testing.T) {
 // C版 fscanf(" %s ") は空白・改行を読み飛ばす。1つの PCM 定義が複数行に
 // またがっていても、行の切れ目は解釈に影響しない。
 func TestParsePCM_LineBreaksAreIgnored(t *testing.T) {
-	oneLine := parsePCM(pcmSection(t, "PCM\n\tW Ql=1 Condl=2 Conds=3 -iterate ;\n*\n"), os.Stderr)
-	multiLine := parsePCM(pcmSection(t, "PCM\n\tW\n\t\tQl=1\n\t\tCondl=2\n\n\t\tConds=3\n\t\t-iterate\n\t\t;\n*\n"), os.Stderr)
+	oneLine := parsePCM(pcmSection(t, "PCM\n\tW Ql=1 Condl=2 Conds=3 -iterate ;\n*\n"), stderrMsg())
+	multiLine := parsePCM(pcmSection(t, "PCM\n\tW\n\t\tQl=1\n\t\tCondl=2\n\n\t\tConds=3\n\t\t-iterate\n\t\t;\n*\n"), stderrMsg())
 
 	if diff := cmp.Diff(oneLine, multiLine); diff != "" {
 		t.Errorf("行の切れ目で解釈が変わった (-oneline +multiline):\n%s", diff)
@@ -253,7 +253,7 @@ func TestBuildPCM_FromHandWrittenDTO(t *testing.T) {
 
 	var pcm []*PCM
 	pcmiterate := false
-	buildPCM(in, nil, &pcm, &pcmiterate)
+	buildPCM(in, nil, &pcm, &pcmiterate, msgOut{})
 
 	if len(pcm) != 1 {
 		t.Fatalf("PCM 数 = %d, want 1", len(pcm))
@@ -292,7 +292,7 @@ func TestBuildPCM_LowerAndUpperCaseParamsAreDistinct(t *testing.T) {
 
 	var pcm []*PCM
 	pcmiterate := false
-	buildPCM(in, nil, &pcm, &pcmiterate)
+	buildPCM(in, nil, &pcm, &pcmiterate, msgOut{})
 
 	p := pcm[0]
 	if p.PCMp.b != 1 || p.PCMp.B != 2 || p.PCMp.T != 3 || p.Tp != 23.5 {
@@ -304,7 +304,7 @@ func TestBuildPCM_LowerAndUpperCaseParamsAreDistinct(t *testing.T) {
 func TestBuildPCM_EmptyInputLeavesTargetUntouched(t *testing.T) {
 	pcm := []*PCM{{Name: "keepme"}}
 	pcmiterate := false
-	buildPCM(&PCMInput{}, nil, &pcm, &pcmiterate)
+	buildPCM(&PCMInput{}, nil, &pcm, &pcmiterate, msgOut{})
 
 	if len(pcm) != 1 || pcm[0].Name != "keepme" {
 		t.Errorf("空入力で出力先が書き換えられた: %v", pcm)
@@ -330,7 +330,7 @@ func TestBuildPCM_TableFromDTOWithoutFilesystem(t *testing.T) {
 
 	var pcm []*PCM
 	pcmiterate := false
-	buildPCM(in, nil, &pcm, &pcmiterate) // ← fs.FS を渡さない
+	buildPCM(in, nil, &pcm, &pcmiterate, msgOut{}) // ← fs.FS を渡さない
 
 	p := pcm[0]
 	if p.Spctype != 't' || p.Condtype != 't' {
@@ -390,11 +390,11 @@ func TestBuildPCM_TableFromArbitraryFS(t *testing.T) {
 
 	var fromFS []*PCM
 	it1 := false
-	buildPCM(&PCMInput{PCMs: []PCMDef{def}}, fsys, &fromFS, &it1)
+	buildPCM(&PCMInput{PCMs: []PCMDef{def}}, fsys, &fromFS, &it1, msgOut{})
 
 	var fromDTO []*PCM
 	it2 := false
-	buildPCM(&PCMInput{Tables: pcmSampleTables(), PCMs: []PCMDef{def}}, nil, &fromDTO, &it2)
+	buildPCM(&PCMInput{Tables: pcmSampleTables(), PCMs: []PCMDef{def}}, nil, &fromDTO, &it2, msgOut{})
 
 	if diff := cmp.Diff(fromFS, fromDTO, pcmCmpOpt()); diff != "" {
 		t.Errorf("fs.FS 経由と DTO 内蔵カタログ経由で PCM が一致しない (-fs +dto):\n%s", diff)
@@ -416,7 +416,7 @@ func TestBuildPCM_DTOTableTakesPrecedenceOverFS(t *testing.T) {
 
 	var pcm []*PCM
 	it := false
-	buildPCM(in, fsys, &pcm, &it)
+	buildPCM(in, fsys, &pcm, &it, msgOut{})
 
 	if got := pcm[0].Chartable[0].Chara[1]; got != 9999 {
 		t.Errorf("Chara[1] = %v, want 9999 (DTO 内蔵カタログが優先されるべき)", got)
@@ -441,14 +441,14 @@ func TestPCM_TextAndProgrammaticPathsAgree(t *testing.T) {
 	// (a) テキスト経路: PCMdata(= parsePCM → buildPCM)
 	var fromText []*PCM
 	iterText := false
-	PCMdata(pcmSection(t, pcmSampleText), filepath.Join(dir, "case"), &fromText, &iterText, os.Stderr)
+	PCMdata(pcmSection(t, pcmSampleText), filepath.Join(dir, "case"), &fromText, &iterText, stderrMsg())
 
 	// (b) プログラマティック経路: 手で組んだ DTO(テーブルも値で持つ) → buildPCM
 	in := pcmSampleInput()
 	in.Tables = pcmSampleTables()
 	var fromDTO []*PCM
 	iterDTO := false
-	buildPCM(in, nil, &fromDTO, &iterDTO)
+	buildPCM(in, nil, &fromDTO, &iterDTO, msgOut{})
 
 	if diff := cmp.Diff(fromText, fromDTO, pcmCmpOpt()); diff != "" {
 		t.Errorf("テキスト経路と DTO 経路で PCM が一致しない (-text +dto):\n%s", diff)
@@ -475,7 +475,7 @@ func TestPCM_TextAndProgrammaticPathsAgree(t *testing.T) {
 
 // DTO は JSON にそのままシリアライズでき、往復しても構築結果が変わらない。
 func TestPCMInput_JSONRoundTrip(t *testing.T) {
-	orig := parsePCM(pcmSection(t, pcmSampleText), os.Stderr)
+	orig := parsePCM(pcmSection(t, pcmSampleText), stderrMsg())
 	orig.Tables = pcmSampleTables() // テーブル内蔵の DTO も往復できること
 
 	b, err := json.Marshal(orig)
@@ -502,8 +502,8 @@ func TestPCMInput_JSONRoundTrip(t *testing.T) {
 	// 往復後の DTO からも同じ PCM が組める
 	var fromOrig, fromBack []*PCM
 	i1, i2 := false, false
-	buildPCM(orig, nil, &fromOrig, &i1)
-	buildPCM(&back, nil, &fromBack, &i2)
+	buildPCM(orig, nil, &fromOrig, &i1, msgOut{})
+	buildPCM(&back, nil, &fromBack, &i2, msgOut{})
 	if diff := cmp.Diff(fromOrig, fromBack, pcmCmpOpt()); diff != "" {
 		t.Errorf("JSON 往復前後で PCM が一致しない (-before +after):\n%s", diff)
 	}
@@ -524,7 +524,7 @@ func TestBuildPCM_ResolvedByWallLayerName(t *testing.T) {
 		Condl: Float64Ptr(0.25), Conds: Float64Ptr(0.25),
 		Crol: Float64Ptr(1364000), Cros: Float64Ptr(1364000),
 		Ts: Float64Ptr(22), Tl: Float64Ptr(25),
-	}}}, nil, &pcm, &it)
+	}}}, nil, &pcm, &it, msgOut{})
 
 	wallIn := &WallInput{
 		Materials: []WallMaterial{{Code: "ali", Cond: 9.3}, {Code: "GPB", Cond: 0.221, Cro: 830.0}},
@@ -534,7 +534,7 @@ func TestBuildPCM_ResolvedByWallLayerName(t *testing.T) {
 	}
 	var walls []*WALL
 	dfwl := DFWL{}
-	buildWall(wallIn, nil, &walls, &dfwl, pcm, os.Stderr)
+	buildWall(wallIn, nil, &walls, &dfwl, pcm, stderrMsg())
 
 	if !walls[0].PCMflg {
 		t.Fatalf("WALL が PCM を名前解決できていない")

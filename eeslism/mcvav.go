@@ -23,7 +23,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"strconv"
 	"strings"
 )
@@ -105,7 +104,7 @@ func buildVavCat(d *VavCatDef) *VAVCA {
 	return c
 }
 
-func VWVint(VAVs []*VAV, Compn []*COMPNT) {
+func VWVint(VAVs []*VAV, Compn []*COMPNT, ferr msgOut) {
 	for _, vav := range VAVs {
 		vav.Hcc = nil
 		vav.Hcld = nil
@@ -134,7 +133,7 @@ func VWVint(VAVs []*VAV, Compn []*COMPNT) {
 
 			if vav.Mon == '-' {
 				s := fmt.Sprintf("VWV(%s)=%s", vav.Name, get_string_or_null(vav.Cmp.Hccname))
-				fmt.Printf("xxxxxxxxx %s xxxxxxxxxxx\n", s)
+				fmt.Fprintf(ferr.stdout(), "xxxxxxxxx %s xxxxxxxxxxx\n", s)
 			}
 		}
 	}
@@ -149,7 +148,7 @@ func VWVint(VAVs []*VAV, Compn []*COMPNT) {
 // /  | VAV |
 //
 //	+-----+ ---> [OUT 2] 湿度 (VAV_PDTのみ)
-func VAVcfv(vav []*VAV, ferr *os.File) {
+func VAVcfv(vav []*VAV, ferr msgOut) {
 	for _, v := range vav {
 		Eo1 := v.Cmp.Elouts[0]
 
@@ -210,7 +209,7 @@ func VAVene(Simc *SIMCONTL, vav []*VAV, VAVrest *int) {
 			if v.Cat.Type == VAV_PDT {
 				Tr = v.Cmp.Elouts[0].Emonitr.Sysv
 
-				v.Q = spcheatWarn(Simc.Ferr, elo.Fluid) * Go * (v.Tout - Tr)
+				v.Q = spcheatWarn(Simc.msg(), elo.Fluid) * Go * (v.Tout - Tr)
 
 				if mathAbs(v.Tin-Tr) > 1.0e-3 {
 					v.G = (v.Tout - Tr) / (v.Tin - Tr) * Go
@@ -220,7 +219,7 @@ func VAVene(Simc *SIMCONTL, vav []*VAV, VAVrest *int) {
 			} else {
 				if v.Mon == 'c' && v.Count < Simc.MaxIterate-1 {
 					if v.Hcc == nil {
-						fmt.Printf("VAVene: v.Hcc is nil for VWV %s (Mon=%c, Hccname=%s)\n",
+						fmt.Fprintf(Simc.stdout(), "VAVene: v.Hcc is nil for VWV %s (Mon=%c, Hccname=%s)\n",
 							v.Name, v.Mon, v.Cmp.Hccname)
 						continue
 					}
@@ -242,7 +241,7 @@ func VAVene(Simc *SIMCONTL, vav []*VAV, VAVrest *int) {
 				dTset = v.Cat.dTset
 
 				if v.Mon == 'h' && dTset <= 0.0 {
-					fmt.Printf("<VAVene> VWV SetDifferencialTemp.=%.1f\n", v.Cat.dTset)
+					fmt.Fprintf(Simc.stdout(), "<VAVene> VWV SetDifferencialTemp.=%.1f\n", v.Cat.dTset)
 				}
 
 				if v.Chmode == COOLING_SW {
@@ -251,9 +250,9 @@ func VAVene(Simc *SIMCONTL, vav []*VAV, VAVrest *int) {
 
 				switch v.Mon {
 				case 'h', 'f':
-					v.G = v.Q / (spcheatWarn(Simc.Ferr, elo.Fluid) * dTset)
+					v.G = v.Q / (spcheatWarn(Simc.msg(), elo.Fluid) * dTset)
 				case 'c':
-					v.G = FNVWVG(v)
+					v.G = FNVWVG(v, Simc.msg())
 				}
 			}
 
@@ -351,7 +350,7 @@ func vavprint(fo io.Writer, id int, VAVs []*VAV) {
 }
 
 /* VWVシステムの流量計算 */
-func FNVWVG(VWV *VAV) float64 {
+func FNVWVG(VWV *VAV, ferr msgOut) float64 {
 	var Wa, Wwd, Tain, Twin, Q, KA, et, F, emax, emin, Gwd float64
 	var A, B float64
 	var h *HCC
@@ -359,11 +358,11 @@ func FNVWVG(VWV *VAV) float64 {
 
 	h = VWV.Hcc
 	if h == nil {
-		fmt.Printf("FNVWVG: VWV.Hcc is nil for %s\n", VWV.Name)
+		fmt.Fprintf(ferr.stdout(), "FNVWVG: VWV.Hcc is nil for %s\n", VWV.Name)
 		return VWV.Cat.Gmin
 	}
 	if h.Cat == nil {
-		fmt.Printf("FNVWVG: VWV.Hcc.Cat is nil for %s\n", VWV.Name)
+		fmt.Fprintf(ferr.stdout(), "FNVWVG: VWV.Hcc.Cat is nil for %s\n", VWV.Name)
 		return VWV.Cat.Gmin
 	}
 	Wa = h.cGa
@@ -400,8 +399,8 @@ func FNVWVG(VWV *VAV) float64 {
 		Gwd = (A + B) / 2.0
 	}
 
-	fmt.Println("xxxxxx FNVWVG  収束せず")
-	fmt.Println(Gwd)
+	fmt.Fprintln(ferr.stdout(), "xxxxxx FNVWVG  収束せず")
+	fmt.Fprintln(ferr.stdout(), Gwd)
 
 	return Gwd
 }

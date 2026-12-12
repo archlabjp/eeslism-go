@@ -72,7 +72,7 @@ func TestDAINYUU_GP(t *testing.T) {
 	ls, ms, ns := 0.0, 0.0, 1.0 // Ray pointing up Z axis
 
 	// Execute
-	DAINYUU_GP(p, O, E, ls, ms, ns)
+	DAINYUU_GP(p, O, E, ls, ms, ns, msgOut{})
 
 	// Verify
 	expected := XYZ{0, 0, 1}

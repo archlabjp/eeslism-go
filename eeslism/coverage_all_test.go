@@ -47,6 +47,7 @@ func TestCoverage_AllComparisonCases(t *testing.T) {
 		// L2_equipment
 		"L2_equipment/air_collector/air_collector_test.txt",
 		"L2_equipment/boiler_heating/boiler_test.txt",
+		"L2_equipment/boiler_heating/pathvptr_plist_test.txt",
 		"L2_equipment/cooling_coil/hcc_test.txt",
 		"L2_equipment/cooling_coil/hcc_ka_test.txt",
 		"L2_equipment/cooling_coil/hcc_wet_test.txt",

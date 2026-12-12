@@ -765,6 +765,11 @@ func TestBuildEqcat_SentinelIsNotNaN(t *testing.T) {
 //	                                            STHEAT / THEX / DESICCANT /
 //	                                            EVPCOOLING
 //
+// 「問題のトークン」は、C 版の各 `*data()` が `key=value` を `*st = '\0'` で
+// 切り詰めた後のもの、つまり `key` だけになる(Refadata を除く)。
+// 例: C 版は `FAN f1 Qmax=100.0 ;` に対して `xxxxx Eqcadata xxxxx :  Qmax` を出す
+// (比較テスト L2_equipment/fan で C 版の出力と照合済み)。
+//
 // 旧実装は ReadCatalogData を通る全機器種別で「機器種別キーワード」を出しており、
 // どのキーが不正なのか分からなかった(既存テストデータで FAN が17回発火)。
 func TestParseEqcat_InvalidKeyDiagnostics(t *testing.T) {
@@ -773,21 +778,23 @@ func TestParseEqcat_InvalidKeyDiagnostics(t *testing.T) {
 		text string
 		want string
 	}{
-		// トークンを出すもの
-		{"FAN", "FAN f1 Qmax=100.0 ;", "xxxxx Eqcadata xxxxx :  Qmax=100.0"},
-		{"PUMP", "PUMP p1 nosuch=1 ;", "xxxxx Eqcadata xxxxx :  nosuch=1"},
-		{"PV", "PV pv1 nosuch=1 ;", "xxxxx Eqcadata xxxxx :  nosuch=1"},
-		{"PIPE", "PIPE pi1 nosuch=1 ;", "xxxxx Eqcadata xxxxx :  nosuch=1"},
-		{"HEX", "HEX h1 nosuch=1 ;", "xxxxx Eqcadata xxxxx :  nosuch=1"},
+		// トークン(`=` の手前まで)を出すもの
+		{"FAN", "FAN f1 Qmax=100.0 ;", "xxxxx Eqcadata xxxxx :  Qmax\n"},
+		{"PUMP", "PUMP p1 nosuch=1 ;", "xxxxx Eqcadata xxxxx :  nosuch\n"},
+		{"PV", "PV pv1 nosuch=1 ;", "xxxxx Eqcadata xxxxx :  nosuch\n"},
+		{"PIPE", "PIPE pi1 nosuch=1 ;", "xxxxx Eqcadata xxxxx :  nosuch\n"},
+		{"HEX", "HEX h1 nosuch=1 ;", "xxxxx Eqcadata xxxxx :  nosuch\n"},
+		{"HCC", "HCC c1 Qmax=100.0 ;", "xxxxx Eqcadata xxxxx :  Qmax\n"},
+		{"BOI", "BOI b1 nosuch=1 ;", "xxxxx Eqcadata xxxxx :  nosuch\n"},
 		// 機器種別キーワードを出すもの(C 版が COL だけ `s` を出す)
-		{"COL", "COL c1 nosuch=1 ;", "xxxxx Eqcadata xxxxx :  COL"},
+		{"COL", "COL c1 nosuch=1 ;", "xxxxx Eqcadata xxxxx :  COL\n"},
 		// Eprint 形式(stdout + Ferr)
-		{"VAV", "VAV v1 nosuch=1 ;", "xxx <Eqcadata> VAV xxx nosuch=1"},
-		{"OMVAV", "OMVAV o1 nosuch=1 ;", "xxx <Eqcadata> OMVAV xxx nosuch=1"},
-		{"STHEAT", "STHEAT s1 nosuch=1 ;", "xxx <Eqcadata> STHEAT xxx nosuch=1"},
-		{"THEX", "THEX t1 nosuch=1 ;", "xxx <Eqcadata> THEX xxx nosuch=1"},
-		{"DESICCANT", "DESICCANT d1 nosuch=1 ;", "xxx <Eqcadata> DESICCANT xxx nosuch=1"},
-		{"EVPCOOLING", "EVPCOOLING e1 nosuch=1 ;", "xxx <Eqcadata> EVAC xxx nosuch=1"},
+		{"VAV", "VAV v1 nosuch=1 ;", "xxx <Eqcadata> VAV xxx nosuch\n"},
+		{"OMVAV", "OMVAV o1 nosuch=1 ;", "xxx <Eqcadata> OMVAV xxx nosuch\n"},
+		{"STHEAT", "STHEAT s1 nosuch=1 ;", "xxx <Eqcadata> STHEAT xxx nosuch\n"},
+		{"THEX", "THEX t1 nosuch=1 ;", "xxx <Eqcadata> THEX xxx nosuch\n"},
+		{"DESICCANT", "DESICCANT d1 nosuch=1 ;", "xxx <Eqcadata> DESICCANT xxx nosuch\n"},
+		{"EVPCOOLING", "EVPCOOLING e1 nosuch=1 ;", "xxx <Eqcadata> EVAC xxx nosuch\n"},
 	}
 
 	for _, c := range cases {
@@ -799,5 +806,17 @@ func TestParseEqcat_InvalidKeyDiagnostics(t *testing.T) {
 				t.Errorf("診断メッセージが期待と異なる\n want に含む: %q\n got:\n%s", c.want, out)
 			}
 		})
+	}
+}
+
+// EQPCAT 内の空行(改行トークン)は C 版の fscanf("%s") には現れないので、
+// 不明な機器種別として診断を出してはいけない(旧実装は
+// "xxxxx Eqcadata xxxxx :  " + 空行 を出していた)。
+func TestParseEqcat_NewlineIsNotDiagnosed(t *testing.T) {
+	out := captureStdout(t, func() {
+		parseEqcat(eqcatSection(t, "EQPCAT\n\tBOI b1 Qo=5000 ;\n\n\tBOI b2 Qo=3000 ;\n*\n"), os.Stderr)
+	})
+	if out != "" {
+		t.Errorf("空行で診断が出ている:\n%q", out)
 	}
 }

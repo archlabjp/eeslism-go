@@ -114,21 +114,24 @@ func parseEqcat(f *EeTokens, ferr *os.File) *EqcatInput {
 	// `printf(..., s)` と書いているためで、意図的とは考えにくいが、
 	// 出力を一致させることを優先してそのまま再現する。
 	//
-	// 残る差異: C 版の各 `*data()` は `key=value` 形式のトークンを
-	// `*st = '\0'` で**破壊的に切り詰めて**からキー比較を行うため、
-	// 入力エラー時に呼び出し元が出力するのは `key` だけになる
-	// (`Qmax=100.0` に対して C 版は `Qmax` と出す)。
-	// Refadata だけは切り詰めない。Go 版の reader はトークンを書き換えないので
-	// ここでは `key=value` のまま出す(C 版の出力の上位互換)。
-	// 完全一致させるには reader 側から「消費したキー」を返す必要がある。
-	reportToken := func(tok string) { fmt.Printf("%s %s\n", E, tok) }
+	// C 版の各 `*data()` は `key=value` 形式のトークンを `*st = '\0'` で
+	// **破壊的に切り詰めて**からキー比較を行うため、入力エラー時に呼び出し元が
+	// 出力するのは `key` だけになる(`Qmax=100.0` に対して C 版は `Qmax` と出す)。
+	// Refadata だけは切り詰めない。Go 版の reader はトークンを書き換えないので、
+	// 出力時に cDataKey で同じ切り詰めを再現する。
+	reportToken := func(tok string) { fmt.Printf("%s %s\n", E, cDataKey(tok)) }
+	reportRefaToken := func(tok string) { fmt.Printf("%s %s\n", E, tok) }
 	reportKeyword := func(string) { fmt.Printf("%s %s\n", E, s) }
 	eqcatEprint := func(kind string) func(string) {
-		return func(tok string) { Eprint(ferr, "<Eqcadata> "+kind, tok) }
+		return func(tok string) { Eprint(ferr, "<Eqcadata> "+kind, cDataKey(tok)) }
 	}
 
 	for f.IsEnd() == false {
 		s = f.GetToken()
+		if s == "\n" {
+			// 改行トークンは C 版の fscanf("%s") には現れない
+			continue
+		}
 		if s[0] == '*' {
 			break
 		}
@@ -147,7 +150,7 @@ func parseEqcat(f *EeTokens, ferr *os.File) *EqcatInput {
 					s = s[:ce]
 				}
 				if Hccdata(s, &d) != 0 {
-					fmt.Printf("%s %s\n", E, s)
+					fmt.Printf("%s %s\n", E, cDataKey(s))
 				}
 				if ce != -1 {
 					break
@@ -166,7 +169,7 @@ func parseEqcat(f *EeTokens, ferr *os.File) *EqcatInput {
 					s = s[:ce]
 				}
 				if Boidata(s, &d) != 0 {
-					fmt.Printf("%s %s\n", E, s)
+					fmt.Printf("%s %s\n", E, cDataKey(s))
 				}
 				if ce != -1 {
 					break
@@ -184,7 +187,7 @@ func parseEqcat(f *EeTokens, ferr *os.File) *EqcatInput {
 			in.PVs = append(in.PVs, d)
 		case REFACOMP_TYPE:
 			var d RefaCatDef
-			ReadCatalogData(f, func(ss string) int { return Refadata(ss, &d, &refaCur) }, reportToken)
+			ReadCatalogData(f, func(ss string) int { return Refadata(ss, &d, &refaCur) }, reportRefaToken)
 			in.Refrigerators = append(in.Refrigerators, d)
 		case PIPEDUCT_TYPE, DUCT_TYPE:
 			var d PipeCatDef
@@ -366,6 +369,17 @@ ReadCatalogData (Read Equipment Catalog Data)
 // C版 mceqcadat.c は機器種別ごとに出力形式と出力対象が異なる
 // (問題のトークンを出すものと、機器種別キーワードを出すものがある)ため、
 // 呼び出し側から注入する。
+// cDataKey は C 版の機器カタログ読み取り関数(Hccdata, Boidata, Pumpdata 等)が
+// `key=value` 形式のトークンを `*st = '\0'` で切り詰めた後の文字列、つまり
+// `=` より前の部分を返す。`=` を含まないトークンはそのまま返す。
+// 入力エラー時の診断メッセージを C 版と同じ文言にするために使う。
+func cDataKey(tok string) string {
+	if st := strings.IndexRune(tok, '='); st != -1 {
+		return tok[:st]
+	}
+	return tok
+}
+
 func ReadCatalogData(f *EeTokens, reader func(string) int, report func(string)) {
 	var ce int
 	for f.IsEnd() == false {

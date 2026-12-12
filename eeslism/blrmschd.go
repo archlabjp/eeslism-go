@@ -26,6 +26,17 @@ import (
 
 /*  窓の熱抵抗の変更 */
 
+// Windowschdlr は毎時刻、各窓面(ble=='W')で使う窓を選び、その WINDOW の
+// Eo/Ei/tgtn/Bn/Rwall を RMSRF に書き込み CAPwall を 0 にする。構築時に決まる
+// 入力値の置き場(rmsrfInput)を毎時刻書き換える点に注意。
+// 選択は切替スケジュール(`-W D:窓1 N:窓2 sw=切替名`)の記号で行い、
+// 動的カーテン(`if (条件) 窓名`)の条件が成立すればそちらを優先する。
+//
+// 既知の不完全さ(いずれも C版と同じ挙動):
+//   - 放射熱交換(radex)は Emrk が立たないため初回しか計算されず、Ei の切替は効かない。
+//   - 窓の FI/FO は mrk が立つまで再計算されず、Rwall の切替がすぐには反映されない。
+//   - RMSRF.window(入射角特性 Cidtype)と RStrans は構築時の最後の候補窓のまま。
+//   - 現在の記号が候補窓の記号に無いと、C版は fnd[-1] を読む未定義動作、Go版は panic。
 func Windowschdlr(isw []ControlSWType, windows []*WINDOW, ds []*RMSRF) {
 	for i := range ds {
 		sd := ds[i]

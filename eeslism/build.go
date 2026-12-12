@@ -90,8 +90,11 @@ type RMSRF struct {
 }
 
 // rmsrfInput は RMSRF のうち入力データ、および構築時に決まる値。
-// 窓(ble=='W')の Eo/Ei/tgtn/Bn/Rwall/CAPwall は Windowschdlr が毎時、
-// 選択中の窓の値で上書きするが、壁では構築時の値のまま変わらないためここに置く。
+//
+// 例外: 「窓は毎時刻上書き」と注記した Eo/Ei/tgtn/Bn/Rwall/CAPwall は、
+// 窓(ble=='W')では Windowschdlr が毎時刻、選択中の窓(切替スケジュール
+// `sw=` / 動的カーテン `if`)の WINDOW の値で上書きする(CAPwall は 0)。
+// 壁では構築時の値のまま変わらないためここに置く。
 type rmsrfInput struct {
 	Name  string // 壁体名
 	Sname string //RMP名 higuchi 070918
@@ -119,15 +122,15 @@ type rmsrfInput struct {
 	nxrmname string //隣室名
 
 	A    float64 // 面積 [m2]
-	Eo   float64 // 外表面輻射率 [-]
+	Eo   float64 // 外表面輻射率 [-] (窓は毎時刻上書き)
 	as   float64 // 外表面日射吸収率 [-]
 	c    float64 // 隣室温度係数 [-]
-	tgtn float64 // 日射総合透過率 [-]
-	Bn   float64 // 吸収日射取得率 [-]
+	tgtn float64 // 日射総合透過率 [-] (窓は毎時刻上書き)
+	Bn   float64 // 吸収日射取得率 [-] (窓は毎時刻上書き)
 
-	Rwall   float64 // 熱抵抗 [m2K/W] 表面熱伝達抵抗(1/alo+1/ali)は除く
-	CAPwall float64 // 単位面積当たり熱容量[J/m2K]
-	Ei      float64
+	Rwall   float64 // 熱抵抗 [m2K/W] 表面熱伝達抵抗(1/alo+1/ali)は除く (窓は毎時刻上書き)
+	CAPwall float64 // 単位面積当たり熱容量[J/m2K] (窓は毎時刻 0 で上書き)
+	Ei      float64 // 内表面輻射率 [-] (窓は毎時刻上書き)
 
 	// ---- 集熱器一体型壁体用計算結果 ----
 
@@ -140,7 +143,7 @@ type rmsrfInput struct {
 	Npcm int // PCM設置レイヤー数
 
 	tnxt    float64 // 当該部位への入射日射の隣接空間への日射分配（連続空間の隣室への日射分配）
-	RStrans bool    // 室内透過日射が窓室内側への入射日射を屋外に透過する場合はtrue
+	RStrans bool    // 室内透過日射が窓室内側への入射日射を屋外に透過する場合はtrue。構築時に最後に書いた候補窓の値で、窓を切り替えても変わらない(C版と同じ)
 }
 
 // rmsrfSchd は RMSRF のうちスケジュール値・設定値を指す *float64。
@@ -161,7 +164,7 @@ type rmsrfLinks struct {
 
 	mw     *MWALL  // 重量壁（差分による非定常計算）
 	rpnl   *RDPNL  // 輻射パネル用
-	window *WINDOW // 窓
+	window *WINDOW // 窓。候補窓が複数でも構築時に最後に書いた窓のままで、Windowschdlr でも切り替わらない(入射角特性 Cidtype はこの窓のもの。C版と同じ)
 	ifwin  *WINDOW // Trueの時の窓
 	//falsewin *WINDOW	// Falseの時の窓
 	Ctlif *CTLIF // 動的窓(動的カーテン)の制御

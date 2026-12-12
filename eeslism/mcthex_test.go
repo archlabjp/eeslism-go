@@ -1241,3 +1241,97 @@ func TestThexday(t *testing.T) {
 		}
 	})
 }
+// newElmallocShapedTHEX は Elmalloc(eesyselmalc_s.go)と同じ入力数で Coeffin を
+// 確保した THEX を作る。cat.eh > 0 なら ELOUT 1,3(湿度)の入力数は 5、
+// それ以外は 1(温度 ELOUT 0,2 は常に 2)。
+func newElmallocShapedTHEX(name string, cat *THEXCA) *THEX {
+	nhum := 1
+	if cat.eh > 0.0 {
+		nhum = 5
+	}
+	elouts := make([]*ELOUT, 4)
+	for i := range elouts {
+		ni := nhum
+		if i == 0 || i == 2 {
+			ni = 2
+		}
+		elouts[i] = &ELOUT{
+			Control: ON_SW,
+			G:       0.05,
+			Fluid:   AIR_FLD,
+			Coeffin: make([]float64, ni),
+		}
+	}
+	return &THEX{
+		thexInput: thexInput{Name: name},
+		thexLinks: thexLinks{
+			Cat: cat,
+			Cmp: &COMPNT{Name: name, Control: ON_SW, Elouts: elouts},
+		},
+	}
+}
+
+// TestThexint_SharedCatalog は、THEX のカタログを複数台で共有しても
+// Thexint がカタログを書き換えず、全台が同じ型と判定されることを確認する。
+// (以前は顕熱型カタログの eh を 0 に書き換えていたため、2台目が全熱型と
+// 判定され Thexcfv が Elmalloc の確保した入力数を超えて panic した。
+// 比較ケース thex/thex_sensible_shared_cat_test.txt)
+func TestThexint_SharedCatalog(t *testing.T) {
+	cases := []struct {
+		name     string
+		eh       float64
+		wantType rune
+	}{
+		{"sensible(eh<0)", -1.0, 't'},
+		{"default(FNAN)", FNAN, 't'},
+		{"eh=0", 0.0, 't'}, // Elmalloc と同じく eh>0 でなければ顕熱型
+		{"total(eh>0)", 0.6, 'h'},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			cat := &THEXCA{Name: "sharedcat", et: 0.7, eh: tc.eh}
+			thexA := newElmallocShapedTHEX("HexA", cat)
+			thexB := newElmallocShapedTHEX("HexB", cat)
+			thexs := []*THEX{thexA, thexB}
+
+			Thexint(thexs, os.Stderr)
+
+			if cat.eh != tc.eh {
+				t.Errorf("Thexint がカタログの eh を書き換えた: got %v, want %v", cat.eh, tc.eh)
+			}
+			for _, th := range thexs {
+				if th.Type != tc.wantType {
+					t.Errorf("%s: Type = %c, want %c", th.Name, th.Type, tc.wantType)
+				}
+			}
+
+			// Elmalloc と同じ形の Coeffin で範囲外アクセスしないこと
+			Thexcfv(createBasicSIMCONTL(), thexs)
+
+			wantEH := 0.0
+			if tc.wantType == 'h' {
+				wantEH = tc.eh
+			}
+			for _, th := range thexs {
+				if th.EH != wantEH {
+					t.Errorf("%s: EH = %v, want %v", th.Name, th.EH, wantEH)
+				}
+				if th.ET != 0.7 {
+					t.Errorf("%s: ET = %v, want 0.7", th.Name, th.ET)
+				}
+			}
+			// 同条件の2台は同じ係数になる
+			for i := range thexA.Cmp.Elouts {
+				ea, eb := thexA.Cmp.Elouts[i], thexB.Cmp.Elouts[i]
+				if ea.Coeffo != eb.Coeffo {
+					t.Errorf("Elouts[%d].Coeffo: HexA=%v HexB=%v", i, ea.Coeffo, eb.Coeffo)
+				}
+				for j := range ea.Coeffin {
+					if ea.Coeffin[j] != eb.Coeffin[j] {
+						t.Errorf("Elouts[%d].Coeffin[%d]: HexA=%v HexB=%v", i, j, ea.Coeffin[j], eb.Coeffin[j])
+					}
+				}
+			}
+		})
+	}
+}

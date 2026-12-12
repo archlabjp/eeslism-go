@@ -315,8 +315,7 @@ func TestEvacdata_BareTokenAlwaysResetsEntry(t *testing.T) {
 }
 
 // THEX の `eh=` を省略すると、C 版と同じく番兵値 -999 が残り、
-// Thexint が顕熱交換型('t')と判定する。
-// eh を 0 のままにすると全熱交換型('h')になってしまい機器の種類が変わる。
+// Thexint が顕熱交換型('t')と判定する(Thexint はカタログの eh を書き換えない)。
 func TestBuildThexCat_EhDefaultMakesSensibleOnlyType(t *testing.T) {
 	var e EQCAT
 	buildEqcat(&EqcatInput{
@@ -339,8 +338,9 @@ func TestBuildThexCat_EhDefaultMakesSensibleOnlyType(t *testing.T) {
 	if thex[0].Type != 't' {
 		t.Errorf("eh 省略時の Thex.Type = %q, want 't' (顕熱交換型)", thex[0].Type)
 	}
-	if e.Thexca[0].eh != 0.0 {
-		t.Errorf("Thexint 後の eh = %v, want 0", e.Thexca[0].eh)
+	// カタログは複数の THEX で共有されうるので Thexint は書き換えない
+	if e.Thexca[0].eh != FNAN {
+		t.Errorf("Thexint 後の eh = %v, want %v (カタログを書き換えない)", e.Thexca[0].eh, FNAN)
 	}
 	if thex[1].Type != 'h' {
 		t.Errorf("eh 明示時の Thex.Type = %q, want 'h' (全熱交換型)", thex[1].Type)

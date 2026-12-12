@@ -145,9 +145,9 @@ type desiSum struct {
 type THEXCA struct {
 	Name string  // カタログ名
 	et   float64 // 温度効率
-	// eh はエンタルピ効率。入力で負値(顕熱型)のとき Thexint が 0 に書き換える
-	// (初期化でカタログが変わる。同じカタログを共有する THEX が複数あると
-	// 2台目以降の判定が変わる。Thexint のコメント参照)。
+	// eh はエンタルピ効率。eh > 0 なら全熱交換型、それ以外(負値=顕熱型指定、
+	// 省略時の FNAN、0)は顕熱交換型。カタログは複数の THEX で共有されるので
+	// 初期化で書き換えない(Thexint のコメント参照)。
 	eh float64
 }
 

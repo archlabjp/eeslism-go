@@ -96,9 +96,8 @@ func buildThexCat(d *ThexCatDef) *THEXCA {
 	c := new(THEXCA)
 	// C 版 Eqcadata がカタログ確保直後に入れる既定値
 	// (mceqcadat.c: `Thexca->et = -999.0 ; Thexca->eh = -999.0 ;`)
-	// eh の既定値は Thexint の型判定に効く。eh < 0 なら顕熱交換型('t')、
-	// そうでなければ全熱交換型('h')。0 のままにすると `eh=` 省略時に
-	// C 版と機器の種類が変わってしまう。
+	// eh の既定値は Thexint・Elmalloc の型判定に効く。eh > 0 なら全熱交換型('h')、
+	// そうでなければ顕熱交換型('t')。`eh=` 省略時は顕熱交換型になる。
 	c.Name = ""
 	c.et = FNAN
 	c.eh = FNAN
@@ -126,10 +125,9 @@ Thexint (Total Heat Exchanger Initialization)
 - **全熱交換器のタイプ判定**: 全熱交換器には、
   顕熱交換のみを行うタイプ（温度交換効率のみを持つ）と、
   顕熱と潜熱の両方を行うタイプ（温度交換効率とエンタルピー交換効率を持つ）があります。
-  `thex.Cat.eh < 0.0` の条件は、
-  潜熱交換効率が設定されていない場合に、
-  全熱交換器を顕熱交換のみを行うタイプ（`thex.Type = 't'`）として扱います。
-  それ以外の場合は、顕熱と潜熱の両方を行うタイプ（`thex.Type = 'h'`）として扱います。
+  `thex.Cat.eh > 0.0` の場合は顕熱と潜熱の両方を行うタイプ（`thex.Type = 'h'`）、
+  それ以外（潜熱交換効率が負の番兵値・0）の場合は
+  顕熱交換のみを行うタイプ（`thex.Type = 't'`）として扱います。
   この判定は、全熱交換器の熱湿気交換特性を正確にモデル化するために重要です。
 - **効率の妥当性チェック**: `if thex.Cat.et < 0.0` のように、
   顕熱交換効率が設定されていない場合にエラーメッセージを出力することで、
@@ -141,22 +139,25 @@ Thexint (Total Heat Exchanger Initialization)
 換気システムにおける熱回収の設計、熱負荷計算、
 およびエネルギー消費量予測を行うための基礎的な役割を果たします。
 */
-// 【注意】入力 eh<0(顕熱型)のとき、機器ではなく**カタログ**の eh を 0 に
-// 書き換える(C版 Thexint と同じ)。このため同じ顕熱型カタログを THEX 2台以上で
-// 共有すると、2台目以降は eh=0 (<0 ではない) を見て Type='h'(全熱型)と判定
-// される。一方、Elmalloc は書き換え前の eh<0 で ELOUT の入力数 Ni=2 を確保済み
-// なので、Thexcfv の全熱型の係数設定(Coeffin[0..4])が範囲外になる。
-// C版はこれを範囲外書き込みのまま実行し(同じ条件の2室で結果が食い違う)、
-// Go版は index out of range で panic する。C版のバグなので Go版は判定ロジックを
-// C版どおりのままにしている(比較ケースは全熱型カタログ共有の
-// thex/thex_shared_cat_test.txt のみ。顕熱型の共有は比較不能)。
+// 型の判定は Elmalloc(eesyselmalc_s.go)の入力数確保・Thexelm と同じく
+// cat.eh > 0 なら全熱交換型('h')、それ以外(eh<0 の顕熱型指定、eh=0)は
+// 顕熱交換型('t')とする。カタログ(THEXCA)は複数の THEX で共有されうるので
+// 書き換えない。
+//
+// 原典 C 版はここで顕熱型のとき `Thex->cat->eh = 0.0` とカタログを書き換え、
+// 型判定を `eh < 0` で行っていた。このため顕熱型カタログを THEX 2台以上で共有
+// すると、2台目以降は eh=0 を見て Type='h' と判定され、Elmalloc が確保した
+// 入力数(Ni=1)を超えて Thexcfv が係数を書き込んでいた(C 版はヒープ範囲外書き
+// 込みで後続 ELOUT の係数を壊し、Go 版は index out of range で panic)。
+// eh=0 を明示した1台でも同じ不整合が起きる。C 版の mcthex.c(Thexint/Thexcfv)
+// にも同じ修正を当てた出力を基準値にしている(比較ケース
+// thex/thex_sensible_shared_cat_test.txt)。
 func Thexint(Thex []*THEX, ferr *os.File) {
 	for _, thex := range Thex {
-		if thex.Cat.eh < 0.0 {
-			thex.Type = 't'
-			thex.Cat.eh = 0.0
-		} else {
+		if thex.Cat.eh > 0.0 {
 			thex.Type = 'h'
+		} else {
+			thex.Type = 't'
 		}
 
 		if thex.Cat.et < 0.0 {
@@ -325,7 +326,12 @@ func Thexcfv(Simc *SIMCONTL, Thex []*THEX) {
 	for _, thex := range Thex {
 		if thex.Cmp.Control != OFF_SW {
 			thex.ET = thex.Cat.et
-			thex.EH = thex.Cat.eh
+			// 顕熱型はカタログの eh(負の番兵値のこともある)を使わず 0 とする
+			if thex.Type == 'h' {
+				thex.EH = thex.Cat.eh
+			} else {
+				thex.EH = 0.0
+			}
 
 			Eoet = thex.Cmp.Elouts[0] // 排気系統（温度）
 			Eoex = thex.Cmp.Elouts[1] // 排気系統（エンタルピー）

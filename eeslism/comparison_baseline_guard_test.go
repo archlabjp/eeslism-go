@@ -59,6 +59,8 @@ var knownBaselineAnomalies = map[string]string{
 	//   open_eeslism/build/eeslism vwv_hcldw_test.txt < /dev/null
 	//   → "xxx <matinv> xxx 対角要素に０があります  matrix=9x9  i=9  [<Syseqv>]"
 	//   → exit code 15。生成される .es は _bdh.es 以外すべて 0 バイト。
+	// Go版も同じ係数行列で同じ箇所(Syseqv の matinv, exit 15)で異常終了する
+	// (Go版の i= 表記は pivot 行の添字で、C版とメッセージのみ異なる)。
 	// 入力(VWV の -hcc に HCLDW を指定する構成)自体が degenerate で、
 	// C版の入力を作り直さない限り基準値は得られないため恒久SKIP。
 	"L2_equipment/vwv/variants/vwv_hcldw_test": "C版が特異行列で異常終了(exit 15, <matinv> 対角要素に0, matrix=9x9, Syseqv)し基準値を生成できない",
@@ -71,12 +73,13 @@ var knownBaselineAnomalies = map[string]string{
 	// C版に入力として食わせると segfault する(2026-07-31 再確認: exit 139)。
 	"L3_system/pcm_wall/variants/pcm_spc_table": "テスト入力ではなくPCM比熱テーブルのデータファイル(pcm_wall_table_test.txt が参照)。C版に入力すると segfault(exit 139)",
 
-	// C版・Go版とも同じ特異行列で異常終了する病的な入力。
-	// C版: matinv 対角要素に0 → c_output の .es 19件中18件が 0 バイト。
-	// Go版: 同様に exit 15 ("<matinv> 対角要素に０があります  matrix=4x4", 行列にNaN)
-	//       → go_output も _bdh.es のみ。
-	// 実質 _bdh.es しか比較できないが、その1件は一致するため比較自体は続行する。
-	"L2_equipment/vav_cooling/variants/simple_cooling_test": "C版・Go版とも特異行列(matinv 対角要素に0)で異常終了する病的な入力。基準値は _bdh.es 以外すべて0バイト",
+	// 流量が決まらない病的な入力(RMACD -> 室 の経路に流量 (Go) を与えていない)。
+	// 分岐・合流が無いので流量連立方程式が立たず、Mpath->cbcmp[0] が NULL のまま
+	// Pflow が参照する。C版は NULL 参照で segfault(exit 139)していた。
+	// C版パッチ(cbcmp NULL を入力エラーとする)後は C版・Go版とも
+	//   "xxx <Pflow> xxx ACPath: 流量が未設定の末端経路があります NGv=1 i=0" → exit 9 (EXIT_PFLOW)。
+	// c_output の .es は 19件中18件が 0 バイト(実質 _bdh.es しか比較できないが一致する)。
+	"L2_equipment/vav_cooling/variants/simple_cooling_test": "経路の流量が未設定で決まらない病的な入力。C版・Go版とも Pflow でエラー終了(exit 9)。基準値は _bdh.es 以外すべて0バイト",
 
 	// C版が途中で異常終了した基準値の残骸(c_output の .es 19件中18件が 0 バイト)。
 	// デバッグ用に作られた variant で、同内容の比較は radiant_floor_norunup /

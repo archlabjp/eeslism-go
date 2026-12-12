@@ -518,11 +518,11 @@ func Elmalloc(
 				Elout.Id = ELIOType(idmrkc[i])
 
 				ni := 1
-				// 湿度出力の経路（i == 1）の場合、常に2つの係数が必要
-				// （入口絶対湿度と出口温度）
-				// 注: C版では非wetモードでもcoeffin[1]にアクセスするため、
-				// Ni=2を常に設定する必要がある
-				if i == 1 {
+				// 湿りコイル（吹出相対湿度一定）で出口絶対湿度の経路の場合
+				// 要素方程式の未知数は2つ（入口絶対湿度と出口温度）
+				// 非wet時は Ni=1（C版 Hcldcfv が乾きコイル時に coeffin[1] へ
+				// 範囲外書き込みしていた件は C 側パッチで Ni>1 のときだけ書くよう修正）
+				if i == 1 && Hcload[hcloadIdx].Wet {
 					ni = 2
 				} else if i == 2 && Hcload[hcloadIdx].Type == 'W' {
 					// 冷温水コイルで水側系統の場合

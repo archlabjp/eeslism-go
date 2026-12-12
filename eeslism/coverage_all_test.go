@@ -119,7 +119,7 @@ func TestCoverage_AllComparisonCases(t *testing.T) {
 		"L2_equipment/vav_cooling/vav_cooling_test.txt",
 		// "L2_equipment/vav_cooling/simple_cooling_test.txt", // マトリックス特異性エラー（テストファイル自体の問題）
 		"L2_equipment/vwv/vwv_test.txt",
-		"L2_equipment/vwv/vwv_hcldw_test.txt",
+		// "L2_equipment/vwv/vwv_hcldw_test.txt", // C版・Go版とも Syseqv の特異行列で os.Exit(EXIT_MATINV) する入力(プロセス内で実行不可)
 		// L3_system
 		"L3_system/pcm_wall/pcm_wall_test.txt",
 		"L3_system/pcm_wall/pcm_wall_phase_change_test.txt",

@@ -80,7 +80,8 @@ func Contlschdlr(Simc *SIMCONTL, _Contl []*CONTL, Mpath []*MPATH, _Compnt []*COM
 		if Contl.Lgv != 0 {
 			if Contl.Cst != nil {
 				if Contl.Cst.Type == VAL_CTYPE {
-					// nilチェックを追加（制御データパースエラー時の防御）
+					// 左辺・右辺の解決に失敗した設定式(Contrldata でエラー表示済み。例: 経路名=1)は
+					// 適用しない。C 版は未初期化ポインタを参照して落ちていたのをパッチで同じ扱いに修正。
 					if Contl.Cst.Lft.V != nil && Contl.Cst.Rgt.V != nil {
 						// 左辺は制御用の設定値(弁開度 VALV.X、LOAD 指定時の Toset /
 						// Xoset / rmld.Tset 等)だけ。スケジュール現在値・気象値・計算状態は
@@ -89,7 +90,7 @@ func Contlschdlr(Simc *SIMCONTL, _Contl []*CONTL, Mpath []*MPATH, _Compnt []*COM
 						*Contl.Cst.Lft.V = *Contl.Cst.Rgt.V
 					}
 				} else {
-					// nilチェックを追加
+					// 同上(解決に失敗した設定式は経路の切替も行わない)
 					if Contl.Cst.Lft.S != nil && Contl.Cst.Rgt.S != nil {
 						// 左辺は制御用の切替状態(MPATH.Control、ELOUT[0].Control、
 						// Chmode 等)だけ。切替スケジュールの現在値は構築時に弾く。

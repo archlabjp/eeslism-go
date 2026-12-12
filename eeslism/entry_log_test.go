@@ -19,8 +19,8 @@ import (
 //   - Flinprt で割り当てのない FLIN の Vart が nil (pcm_wall_test。SYSCMP で
 //     組み込みの _OA と同名の FLI を定義している)
 //
-// Pflow のログ出力での Cbcmp[i] == nil (simple_cooling_test) も同じ修正で
-// 直っているが、そのケースは行列の特異で os.Exit(EXIT_MATINV) するため
+// Pflow での Cbcmp[i] == nil (simple_cooling_test) は、流量が決まらない入力として
+// C 版(パッチ後)と同じく Pflow で os.Exit(EXIT_PFLOW) するため、
 // プロセス内のテストにはできない。
 func TestEntry_LogOptionDoesNotPanic(t *testing.T) {
 	cases := []struct {

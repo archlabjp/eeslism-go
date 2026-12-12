@@ -449,7 +449,10 @@ func Hcldcfv(_Hcload []*HCLOAD, ferr *os.File) {
 				Eo2.Coeffo = Hcload.Ga
 				Eo2.Co = 0.0
 				Eo2.Coeffin[0] = -Hcload.Ga
-				Eo2.Coeffin[1] = 0.0
+				// 出口温度の係数は湿りコイル指定(Wet, Ni=2)の場合のみ存在する
+				if len(Eo2.Coeffin) > 1 {
+					Eo2.Coeffin[1] = 0.0
+				}
 			}
 		}
 

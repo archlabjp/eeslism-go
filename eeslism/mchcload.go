@@ -162,8 +162,8 @@ func rmacddat(Hcld *HCLOAD, ferr *os.File) {
 	Hcld.Gi, Hcld.Go = FNAN, FNAN
 
 	// `-V <キー>=<値> … *` のトークンを順に読む。
-	// rmacdat と異なり "*" で終了せず、終端の "*" 自体も `=` を含まないトークンとして
-	// エラー出力される(C 版 rmacddat は "*" で終了する。Go 版の既存挙動を保持している)。
+	// C 版 rmacddat と同じく `*` を含むトークンで終了する
+	// (`while(sscanf(ss, "%s", s), strchr(s,'*') == NULL)`)。
 	// 改行トークン("\n")は読み飛ばすが、先頭が改行トークンの場合は何も読まない
 	// (旧実装は空白連結した文字列を fmt.Sscanf で読んでおり、先頭の改行でのみ失敗していた)。
 	for i, s := range Hcld.Cmp.tparmTokens() {
@@ -172,6 +172,9 @@ func rmacddat(Hcld *HCLOAD, ferr *os.File) {
 				break
 			}
 			continue
+		}
+		if strings.Contains(s, "*") {
+			break
 		}
 
 		if st := strings.IndexByte(s, '='); st != -1 {

@@ -505,6 +505,14 @@ func buildCompo(in *CompntInput, Rmvls *RMVLS, Eqcat *EQCAT, Cmp *[]*COMPNT, Eqs
 		var Crm *COMPNT = comp
 		pairValveProcessed := false // ペアバルブ（三方弁）処理済みフラグ
 
+		// 同じ名前のシステム要素の重複定義
+		// C版 Compodata は検査せず、名前で要素を探す箇所(SYSPTH の経路、CONTL の
+		// LOAD -e など)ごとに先頭・末尾のどちらを指すかが食い違ったまま計算を続け、
+		// Boiene などで NULL を参照して落ちる(ボイラ・VAV・蓄熱槽・全熱交換器・
+		// 弁・カロリーメータ・冷凍機など)。Go 版はここで停止する(終了コード 1)。
+		// 室名と同じ名前の要素は組込みの室要素への追記なので対象外。
+		compoDupCheck(d, *Cmp, Ncrm, errkey, ferr)
+
 		if d.PairName != "" {
 			// 三方弁（二方弁で連動する弁）
 			Crm = nil
@@ -798,6 +806,31 @@ FindCOMPNTByName (Find Component by Name)
 コンポーネント間の接続関係を確立し、
 システム全体の熱・空気・水の流れをモデル化するための重要な役割を果たします。
 */
+// compoDupCheck は SYSCMP の要素 d の名前(三方弁は対の名前も)が、既に定義した
+// システム要素と重複していれば入力エラーで停止する(Go 版独自。C版は検査しない)。
+// Cmp[:Ncrm] の組込み要素(_CW・_OA・室)と同名の単独要素は、C版どおり組込み要素への
+// 追記として扱うので重複としない。
+func compoDupCheck(d *CompntDef, Cmp []*COMPNT, Ncrm int, errkey string, ferr msgOut) {
+	dupExit := func(nm string) {
+		inputErrorExit(ferr, "<"+errkey+">", fmt.Sprintf("Name=%s 同じ名前のシステム要素が既に定義されています", nm), 1)
+	}
+	if d.PairName == "" {
+		if FindCOMPNTByName(d.Name, Cmp[:Ncrm]) == nil && FindCOMPNTByName(d.Name, Cmp) != nil {
+			dupExit(d.Name)
+		}
+		return
+	}
+	// 三方弁 (A B) は2つの要素を必ず新設する
+	for _, nm := range []string{d.Name, d.PairName} {
+		if FindCOMPNTByName(nm, Cmp) != nil {
+			dupExit(nm)
+		}
+	}
+	if d.Name == d.PairName {
+		dupExit(d.PairName)
+	}
+}
+
 func FindCOMPNTByName(s string, Compnt []*COMPNT) *COMPNT {
 	cp := (*COMPNT)(nil)
 	for i := range Compnt {

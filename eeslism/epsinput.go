@@ -43,45 +43,50 @@ esondat (Energy Simulation Output Data Input)
 および運用改善のための意思決定を支援するための重要な役割を果たします。
 */
 func esondat(fi io.Reader, Estl *ESTL, ferr *os.File) {
-	var s string
 	var i, j, Nparm, Ndat int
 	var catnm, C *CATNM
 
+	rs := esRuneScanner(fi)
 	Estl.Catnm = nil
 
 	for {
-		_, err := fmt.Fscanf(fi, "%s", &s)
-		if err != nil {
+		s, ok := esScanToken(rs)
+		if !ok {
 			break
 		}
 
 		// C版 (`ee/epsinput.c`) のループ条件は
 		// `while (fscanf(fi, "%s", s), *s != '#')` で、**先頭が `#`** の
 		// トークン(ヘッダ部の終端を示す単独の `#`)で読み取りを終える。
-		// 移植時にこの終了条件が落ちていたため、esondat がヘッダを越えて
-		// 項目リストとデータ行まで読み進み、`<esondat>` の警告を大量に
-		// 出したうえで後続の esoint が何も読めなくなっていた。
 		// なお `_Wdata#` のような**末尾**が `#` のトークンはファイル種別
 		// 記号(flid)で、ここでは終端にならない(下の default 参照)。
+		// C版は EOF でも `#` が来るまで回り続ける(無限ループ)が、Go 版は抜ける。
 		if s[0] == '#' {
 			break
 		}
 
 		switch s {
 		case "-t":
-			fmt.Fscanf(fi, " %[^;];", &s)
-			Estl.Title = s
+			// fscanf(fi, " %[^;];", s)
+			esSkipSpace(rs)
+			if t, ok := esScanSet(rs, ';'); ok {
+				esScanLiteral(rs, ';')
+				Estl.Title = t
+			}
 		case "-w":
-			fmt.Fscanf(fi, "%s", &s)
+			s, _ = esScanToken(rs)
 			Estl.Wdatfile = s
 		case "-tid":
-			// 時刻別データであることの指定
-			fmt.Fscanf(fi, " %c", &Estl.Tid)
+			// 時刻別データであることの指定。fscanf(fi, " %c", &Estl->tid)
+			esSkipSpace(rs)
+			if c, ok := esScanChar(rs); ok {
+				Estl.Tid = c
+			}
 		case "-u":
 			i := 0
 			for {
-				_, err := fmt.Fscanf(fi, "%s", &s)
-				if err != nil || s == ";" {
+				s, ok := esScanToken(rs)
+				if !ok || s == ";" {
 					break
 				}
 				Estl.Unit[i] = s
@@ -90,13 +95,13 @@ func esondat(fi io.Reader, Estl *ESTL, ferr *os.File) {
 			}
 		case "-Ntime":
 			// 項目ごとの全データ数
-			fmt.Fscanf(fi, " %d", &Estl.Ntime)
+			Estl.Ntime, _ = esScanInt(rs)
 		case "-dtm":
 			// 時間間隔 [s]
-			fmt.Fscanf(fi, " %d", &Estl.dtm)
+			Estl.dtm, _ = esScanInt(rs)
 		case "-tmid":
-			// 時刻別データであることの指定
-			fmt.Fscanf(fi, "%s", &s)
+			// 時刻データの表示法(MDT 等)
+			s, _ = esScanToken(rs)
 			Estl.Timeid = s
 		case "-cat":
 			N := CATNMMAX
@@ -118,17 +123,20 @@ func esondat(fi io.Reader, Estl *ESTL, ferr *os.File) {
 			for {
 				catnm = &Estl.Catnm[catidx]
 
-				_, err := fmt.Fscanf(fi, "%s", &s)
-				if err != nil || s == "*" {
+				s, ok := esScanToken(rs)
+				if !ok || s == "*" {
 					break
 				}
 				catnm.Name = s
 				catnm.Ncdata = 0
-				fmt.Fscanf(fi, "%d", &catnm.N)
+				catnm.N, _ = esScanInt(rs)
 				for i = 0; i < catnm.N; i++ {
-					fmt.Fscanf(fi, "%s %d %d", &s, &Nparm, &Ndat)
+					// fscanf(fi, "%s %d %d", s, &Nparm, &Ndat)
+					esScanToken(rs)
+					Nparm, _ = esScanInt(rs)
+					Ndat, _ = esScanInt(rs)
 					for j = 0; j < Nparm-1; j++ {
-						fmt.Fscanf(fi, "%s", &s)
+						esScanToken(rs)
 					}
 					Estl.Ndata += Ndat
 					catnm.Ncdata += Ndat
@@ -136,13 +144,14 @@ func esondat(fi io.Reader, Estl *ESTL, ferr *os.File) {
 				catidx++
 			}
 		case "-wdloc":
-			// 地名
-			fmt.Fscanf(fi, "%[^;];", &s)
-			s += " ;"
-			Estl.Wdloc = s
+			// 地名。fscanf(fi, "%[^;];", s) は先頭の空白を読み飛ばさない。
+			if t, ok := esScanSet(rs, ';'); ok {
+				esScanLiteral(rs, ';')
+				Estl.Wdloc = t + " ;"
+			}
 		case "-Ndata":
 			// 各時刻ごとのデータ個数
-			fmt.Fscanf(fi, " %d", &Estl.Ndata)
+			Estl.Ndata, _ = esScanInt(rs)
 		default:
 			if s[len(s)-1] == '#' {
 				Estl.Flid = s
@@ -204,20 +213,47 @@ func esoint(fi io.Reader, err string, Ntime int, Estl *ESTL, _Tlist []TLIST, fer
 	var R *RQLIST
 	var n int
 	var catIdx = 0
-	var rqIdx = 0
 
 	cat = nil
 	R = nil
 	V = nil
 
+	// C版は `if (Estl->catnm == NULL) cat = Estl->catnm;` と条件が逆で、
+	// ヘッダに `-cat` があると cat が NULL のまま `cat->Ncdata` を参照して
+	// SIGSEGV になる(`-cat` 付きの VCFILE データは C版では読めない)。
+	// さらに C版の `if (n++ >= cat->Ncdata) { cat++; n = 0; }` は2番目以降の
+	// カテゴリに1項目ずつ多く割り当てる。Go 版は意図どおり先頭カテゴリから
+	// Ncdata 個ずつ割り当てる(cname は VCFILE の値の参照には使われない)。
 	if Estl.Catnm != nil {
 		cat = &Estl.Catnm[0]
 	}
-	// Rq = &Estl.Rq[0]
+
+	rs := esRuneScanner(fi)
 
 	for i := 0; i < Estl.Ndata; i++ {
 		Tlist := &_Tlist[i]
-		fmt.Fscanf(fi, " %[^_]_%s %c %c", &nm, &id, &Tlist.Vtype, &Tlist.Ptype)
+		// fscanf(fi, " %[^_]_%s %c %c", nm, id, &Tlist->vtype, &Tlist->ptype)
+		//
+		// Go の fmt はスキャンセット `%[^_]` を持たないので1指示ずつ再現する。
+		// C の fscanf は照合に失敗した時点で止まり、残りの変数は前回の値のまま
+		// になる(nm/id は前の項目の値、vtype/ptype は未設定)。
+		esSkipSpace(rs)
+		if v, ok := esScanSet(rs, '_'); ok {
+			nm = v
+			if esScanLiteral(rs, '_') {
+				if v, ok := esScanToken(rs); ok {
+					id = v
+					esSkipSpace(rs)
+					if c, ok := esScanChar(rs); ok {
+						Tlist.Vtype = c
+						esSkipSpace(rs)
+						if c, ok := esScanChar(rs); ok {
+							Tlist.Ptype = c
+						}
+					}
+				}
+			}
+		}
 
 		switch Tlist.Vtype {
 		case 'H', 'Q', 'E', 'q', 'e', 'm':
@@ -227,13 +263,18 @@ func esoint(fi io.Reader, err string, Ntime int, Estl *ESTL, _Tlist []TLIST, fer
 		case 'c':
 			Tlist.Stype = 'c'
 		default:
-			switch id[len(id)-1] {
+			// C版は id の末尾文字で判定する(id が空なら直前の文字を読む未定義動作)。
+			last := byte(0)
+			if len(id) > 0 {
+				last = id[len(id)-1]
+			}
+			switch last {
 			case 'n', 'c':
 				Tlist.Stype = 'n'
 			case 'm', 'h', 'e', 'p':
 				Tlist.Stype = 'm'
 			default:
-				s := fmt.Sprintf("xxxx %s xxx  %s %s %c %c %c\n", err, nm, id, id[len(id)-1], Tlist.Vtype, Tlist.Ptype)
+				s := fmt.Sprintf("xxxx %s xxx  %s %s %c %c %c\n", err, nm, id, last, Tlist.Vtype, Tlist.Ptype)
 				Eprint(ferr, "<esoint>", s)
 			}
 		}
@@ -257,8 +298,9 @@ func esoint(fi io.Reader, err string, Ntime int, Estl *ESTL, _Tlist []TLIST, fer
 		if len(Estl.Rq) == 0 && len(Estl.Vreq) == 0 {
 			Tlist.Req = true
 		} else {
-			R = &Estl.Rq[rqIdx]
 			for j := 0; j < len(Estl.Rq); j++ {
+				// C版は `R++` で要求リストを順に見る。
+				R = &Estl.Rq[j]
 				if (Tlist.Name == R.Name || R.Name == "*") &&
 					(Tlist.Id == R.Id || R.Id == "*") {
 					Tlist.Req = true
@@ -383,25 +425,33 @@ tmdata (Time Data Input for Simulation Results)
   - **データ読み込みの制御**: `Vcfile.Ic`や`Vcfile.Ad`は、
     ファイル内の読み込み位置を管理し、
     データの欠落や重複を防ぎます。
-  - **エラーハンドリング**: 時間データの解析に失敗した場合、
-    エラーメッセージを出力し、プログラムを終了します。
-    これは、シミュレーション結果の信頼性を確保するために重要です。
+  - **数値変換**: C版と同じく atoi / atof の意味論(数値として読める
+    先頭部分だけを変換し、読めなければ 0)で時刻データを解釈します。
 
 この関数は、建物のエネルギーシミュレーション結果を分析し、
 省エネルギー設計、快適性評価、
 および運用改善のための意思決定を支援するための重要な役割を果たします。
 */
 func tmdata(Vcfile *VCFILE, Tmdt *TMDT, Daytm *DAYTM, perio bool) int {
-	var err error
 	fi := Vcfile.Fi
 	Estl := &Vcfile.Estl
 	r := 1
 
-	scanner := bufio.NewScanner(fi)
-	for scanner.Scan() {
-		s := scanner.Text()
+	// C版は FILE* に対する fscanf("%s") で空白(改行を含む)区切りのトークンを
+	// 読み、読み位置は FILE* が保持する。呼び出しごとに bufio.Scanner を
+	// 作り直すと、先読みした分が次の呼び出し(esdatgt / 次時刻の tmdata)から
+	// 失われるので、Vcfile.Fi(io.RuneScanner)から1トークンずつ直接読む。
+	rs := esRuneScanner(fi)
 
-		if s == "INAN" || s == "end" {
+	for {
+		s, ok := esScanToken(rs)
+		if !ok {
+			break
+		}
+
+		// データの終了は "-999"(C版は文字列比較)または "end"。
+		if s == "-999" || s == "end" {
+			// 周期定常計算の場合は何回でも読み込む
 			if Vcfile.Ic != 2 || perio {
 				_, err := fi.Seek(Vcfile.Ad, io.SeekStart)
 				if err != nil {
@@ -418,20 +468,16 @@ func tmdata(Vcfile *VCFILE, Tmdt *TMDT, Daytm *DAYTM, perio bool) int {
 			}
 			for i := 0; i < len(Estl.Timeid); i++ {
 				if i > 0 {
-					if scanner.Scan() {
-						s = scanner.Text()
-					} else {
-						return r
+					// C版は EOF でも s を前の値のまま使い続ける
+					if v, ok := esScanToken(rs); ok {
+						s = v
 					}
 				}
 
 				switch Estl.Timeid[i] {
 				case 'Y': //年
 					Tmdt.CYear = s
-					Tmdt.Year, err = strconv.Atoi(s)
-					if err != nil {
-						panic(err)
-					}
+					Tmdt.Year = esAtoi(s)
 					Tmdt.Dat[i] = &Tmdt.CYear
 
 					if Tmdt.Year == Daytm.Year {
@@ -439,10 +485,7 @@ func tmdata(Vcfile *VCFILE, Tmdt *TMDT, Daytm *DAYTM, perio bool) int {
 					}
 				case 'M': //月
 					Tmdt.CMon = s
-					Tmdt.Mon, err = strconv.Atoi(s)
-					if err != nil {
-						panic(err)
-					}
+					Tmdt.Mon = esAtoi(s)
 					Tmdt.Dat[i] = &Tmdt.CMon
 
 					if Tmdt.Mon == Daytm.Mon {
@@ -450,10 +493,7 @@ func tmdata(Vcfile *VCFILE, Tmdt *TMDT, Daytm *DAYTM, perio bool) int {
 					}
 				case 'D': //日
 					Tmdt.CDay = s
-					Tmdt.Day, err = strconv.Atoi(s)
-					if err != nil {
-						panic(err)
-					}
+					Tmdt.Day = esAtoi(s)
 					Tmdt.Dat[i] = &Tmdt.CDay
 
 					if Tmdt.Day == Daytm.Day {
@@ -467,14 +507,10 @@ func tmdata(Vcfile *VCFILE, Tmdt *TMDT, Daytm *DAYTM, perio bool) int {
 					if st := strings.IndexByte(s, ':'); st != -1 {
 						s = s[:st] + "." + s[st+1:]
 					}
-					fval, err := strconv.ParseFloat(s, 64)
-					if err != nil {
-						panic(err)
-					}
-					Tmdt.Time = int(fval*100 + 0.5)
+					Tmdt.Time = int(cAtof(s)*100.0 + 0.5)
 					Tmdt.Dat[i] = &Tmdt.CTime
 
-					if Tmdt.Time-int(100*Daytm.Time+0.5) == 0 {
+					if Tmdt.Time-int(100.0*Daytm.Time+0.5) == 0 {
 						D++
 					}
 				}
@@ -483,12 +519,9 @@ func tmdata(Vcfile *VCFILE, Tmdt *TMDT, Daytm *DAYTM, perio bool) int {
 			if D == len(Estl.Timeid) {
 				return 1
 			} else {
+				// fscanf(fi, "%*s") を Ndata 回
 				for i := 0; i < Estl.Ndata; i++ {
-					if scanner.Scan() {
-						scanner.Text()
-					} else {
-						return r
-					}
+					esScanToken(rs)
 				}
 			}
 		}
@@ -518,41 +551,181 @@ esdatgt (Energy Simulation Data Get)
   - **データ履歴の構築**: `Tlist[j].Fval[i]` のように、
     各項目のデータが時系列で格納されることで、
     シミュレーション期間中の値の変化を追跡できます。
-  - **エラーハンドリング**: 数値の解析に失敗した場合、
-    エラーメッセージを出力します。
-    これは、シミュレーション結果の信頼性を確保するために重要です。
+  - **数値変換**: C版と同じく atof / atoi の意味論(数値として読める
+    先頭部分だけを変換し、読めなければ 0)でデータを解釈します。
 
 この関数は、建物のエネルギーシミュレーション結果を分析し、
 省エネルギー設計、快適性評価、
 および運用改善のための意思決定を支援するための重要な役割を果たします。
 */
 func esdatgt(fi io.Reader, i int, Ndata int, Tlist []TLIST) {
-	scanner := bufio.NewScanner(fi)
+	// tmdata と同じく、読み位置は fi 自身が保持する(1トークンずつ読む)。
+	rs := esRuneScanner(fi)
 	for j := 0; j < Ndata; j++ {
-		if scanner.Scan() {
-			s := scanner.Text()
-			if Tlist[j].Req || Tlist[j].Vtype == 'h' || Tlist[j].Vtype == 'H' {
-				switch Tlist[j].Ptype {
-				case 'f':
-					fval, err := strconv.ParseFloat(s, 64)
-					if err != nil {
-						fmt.Println(err)
-					} else {
-						Tlist[j].Fval[i] = fval
-						// fmt.Printf("<<esdatgt>> j=%d (data=%s)  %s %s [%d]=%f\n",
-						// j, s, Tlist[j].name, Tlist[j].id, i, Tlist[j].fval[i])
-					}
-				case 'd':
-					ival, err := strconv.Atoi(s)
-					if err != nil {
-						fmt.Println(err)
-					} else {
-						Tlist[j].Ival[i] = ival
-					}
-				case 'c':
-					Tlist[j].Cval[i] = rune(s[0])
-				}
+		// C版 fscanf(fi, "%s", s) は EOF のとき s を前の値のまま残す。
+		// 前の値は持ち越さず、読めなければ何もしない。
+		s, ok := esScanToken(rs)
+		if !ok {
+			continue
+		}
+		if Tlist[j].Req || Tlist[j].Vtype == 'h' || Tlist[j].Vtype == 'H' {
+			switch Tlist[j].Ptype {
+			case 'f':
+				Tlist[j].Fval[i] = cAtof(s)
+			case 'd':
+				Tlist[j].Ival[i] = esAtoi(s)
+			case 'c':
+				Tlist[j].Cval[i] = rune(s[0])
 			}
 		}
 	}
+}
+
+// ----------------------------------------------------------------------------
+// C の fscanf 相当の字句読み取り(esondat / esoint / tmdata / esdatgt 用)
+//
+// Go の fmt.Fscanf は C の fscanf と次の点で異なるため使わない。
+//
+//   - 改行を空白として扱わない(入力中の改行は書式中の改行としか一致せず、
+//     "%s" の前に改行があると "unexpected newline" で失敗する)。
+//     複数行にわたる `.es` のヘッダが1行目で止まっていた。
+//   - スキャンセット `%[^;]` / `%[^_]` を実装していない。
+//
+// どれも io.RuneScanner 上で1文字ずつ読み、照合に使わなかった1文字は
+// UnreadRune で戻すので、C の FILE* と同じく読み位置が呼び出しをまたいで
+// 正確に保たれる(Vcfile.Ad の記録や Seek による巻き戻しもそのまま効く)。
+// ----------------------------------------------------------------------------
+
+// esRuneScanner は fi を io.RuneScanner として返す。
+// VCFILE のデータは buildVcfile が bytes.Reader / strings.Reader で渡すので
+// 通常はそのまま使える。そうでない Reader は bufio.Reader で包むが、その場合の
+// 先読み分は fi 側からは失われるので、一度きりの読み取りにしか使えない。
+func esRuneScanner(fi io.Reader) io.RuneScanner {
+	if rs, ok := fi.(io.RuneScanner); ok {
+		return rs
+	}
+	return bufio.NewReader(fi)
+}
+
+// esIsSpace は C の isspace と同じ空白文字の判定。
+func esIsSpace(c rune) bool {
+	return c == ' ' || c == '\t' || c == '\n' || c == '\v' || c == '\f' || c == '\r'
+}
+
+// esSkipSpace は書式中の空白指示(" ")と同じく、空白(改行を含む)を読み飛ばす。
+func esSkipSpace(rs io.RuneScanner) {
+	for {
+		c, _, err := rs.ReadRune()
+		if err != nil {
+			return
+		}
+		if !esIsSpace(c) {
+			rs.UnreadRune()
+			return
+		}
+	}
+}
+
+// esScanToken は fscanf("%s") 相当。空白を読み飛ばし、次の空白の手前までを返す。
+// 1文字も読めなければ(EOF) ok=false。
+func esScanToken(rs io.RuneScanner) (string, bool) {
+	esSkipSpace(rs)
+	var b strings.Builder
+	for {
+		c, _, err := rs.ReadRune()
+		if err != nil {
+			break
+		}
+		if esIsSpace(c) {
+			rs.UnreadRune()
+			break
+		}
+		b.WriteRune(c)
+	}
+	return b.String(), b.Len() > 0
+}
+
+// esScanSet は fscanf("%[^stop]") 相当。stop の手前まで(空白・改行も含む)を
+// 読み、stop 自体は読まずに残す。1文字も読めなければ ok=false(照合失敗)。
+func esScanSet(rs io.RuneScanner, stop rune) (string, bool) {
+	var b strings.Builder
+	for {
+		c, _, err := rs.ReadRune()
+		if err != nil {
+			break
+		}
+		if c == stop {
+			rs.UnreadRune()
+			break
+		}
+		b.WriteRune(c)
+	}
+	return b.String(), b.Len() > 0
+}
+
+// esScanLiteral は書式中の通常文字 c の照合。一致すれば読み進めて true、
+// しなければ読んだ1文字を戻して false。
+func esScanLiteral(rs io.RuneScanner, c rune) bool {
+	r, _, err := rs.ReadRune()
+	if err != nil {
+		return false
+	}
+	if r != c {
+		rs.UnreadRune()
+		return false
+	}
+	return true
+}
+
+// esScanChar は fscanf("%c") 相当(空白を読み飛ばさずに1文字読む)。
+func esScanChar(rs io.RuneScanner) (rune, bool) {
+	c, _, err := rs.ReadRune()
+	if err != nil {
+		return 0, false
+	}
+	return c, true
+}
+
+// esScanInt は fscanf("%d") 相当。空白を読み飛ばし、符号と数字の並びを読む。
+// 数字が1つも無ければ ok=false(読んだ符号は戻せないが、C も同様に消費する)。
+func esScanInt(rs io.RuneScanner) (int, bool) {
+	esSkipSpace(rs)
+	var b strings.Builder
+	c, _, err := rs.ReadRune()
+	if err != nil {
+		return 0, false
+	}
+	if c == '+' || c == '-' {
+		b.WriteRune(c)
+	} else {
+		rs.UnreadRune()
+	}
+	digits := 0
+	for {
+		c, _, err := rs.ReadRune()
+		if err != nil {
+			break
+		}
+		if c < '0' || c > '9' {
+			rs.UnreadRune()
+			break
+		}
+		b.WriteRune(c)
+		digits++
+	}
+	if digits == 0 {
+		return 0, false
+	}
+	v, err := strconv.Atoi(b.String())
+	if err != nil {
+		return 0, false
+	}
+	return v, true
+}
+
+// esAtoi は C の atoi 相当(先頭の空白・符号・数字の並びだけを変換し、
+// 変換できなければ 0)。
+func esAtoi(s string) int {
+	v, _ := esScanInt(strings.NewReader(s))
+	return v
 }

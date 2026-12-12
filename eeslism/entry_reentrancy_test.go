@@ -258,8 +258,9 @@ func countOpenFDs(t *testing.T) int {
 // Test_eeflcloseInput は eeflcloseInput() が気象データファイルと VCFILE の
 // ディスクリプタを実際に閉じ、フィールドを nil にすることを直接検証する。
 //
-// VCFILE を使う比較テストケースは存在しないため、vcfile.Fi の後始末は
-// この単体テストでのみ担保される。
+// テキスト経路の vcfile.Fi はメモリ上のリーダ(openVcfileData)で閉じる
+// ものが無いため、*os.File を差し込んだ場合の後始末はこの単体テストでのみ
+// 担保される。
 func Test_eeflcloseInput(t *testing.T) {
 	dir := t.TempDir()
 	newTempFile := func(name string) *os.File {

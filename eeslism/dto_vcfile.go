@@ -34,10 +34,10 @@ VCFILE セクション(境界条件・負荷仮想機器のデータファイル
 シミュレーション中の巻き戻し(`tmdata` の `Seek`)もそのまま動き、
 ファイルディスクリプタを保持しません。
 
-ファイル経由でも `*os.File` を直接持たないのは、Go の `fmt` が
-`io.RuneScanner` を実装しない Reader に対して呼び出しごとに1バイトを
-取りこぼし、C 版の `fscanf` と字句解析結果が変わってしまうためです
-(詳細は openVcfileData の doc コメント)。
+ファイル経由でも `*os.File` を直接持たないのは、`.es` の読み取りが
+C 版の `fscanf` を `io.RuneScanner` 上で再現しており、読み位置を
+呼び出しをまたいで正確に保つには `io.RuneScanner` と `io.Seeker` を
+両方実装する Reader が必要なためです(詳細は openVcfileData の doc コメント)。
 
 # パス解決の起点はカレントディレクトリ(既知の差異)
 

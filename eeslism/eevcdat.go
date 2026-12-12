@@ -191,17 +191,17 @@ func (vcfileCwd) Open(name string) (fs.File, error) { return os.Open(name) }
 //
 // # なぜファイルを直接持たず全量をメモリに読むのか
 //
-// `.es` の解析(esondat / esoint)は `fmt.Fscanf` で行うが、Go の fmt は
-// `io.RuneScanner` を実装しない Reader に対しては呼び出しごとに使い捨ての
-// 1バイトバッファを作るため、**トークン直後の1バイトが呼び出しをまたいで
-// 失われる**。`*os.File` を直接渡すとこれに当たり、`-dtm 3600 -Ntime 24` が
-// `3` / `600` / `2` / `4` のように割れて C 版の `fscanf`(ungetc が効く)と
-// 字句解析結果が変わってしまう。
+// `.es` の解析(esondat / esoint)と時刻別データの読み取り(tmdata / esdatgt)は
+// C版の `fscanf` を io.RuneScanner 上で再現しており(epsinput.go の esScanToken
+// など)、照合に使わなかった1文字を UnreadRune で戻すことで、C の FILE* と同じく
+// 読み位置が呼び出しをまたいで正確に保たれる。`*os.File` は io.RuneScanner を
+// 実装せず、bufio で包むと先読み分が Fi の読み位置から失われる(Ad の記録や
+// 次時刻の読み取りがずれる)。
 //
-// `strings.Reader` / `bytes.Reader` は `io.RuneScanner` を実装するので
-// C 版と同じ切り出しになる。したがってテキスト経路でも一度メモリに
-// 読み込んでから渡す。副次的に、シミュレーション中ファイルディスクリプタを
-// 保持しなくなる(`tmdata` の巻き戻しも Seek で足りる)。
+// `strings.Reader` / `bytes.Reader` は io.RuneScanner と io.Seeker を両方
+// 実装するので、テキスト経路でも一度メモリに読み込んでから渡す。副次的に、
+// シミュレーション中ファイルディスクリプタを保持しなくなる(`tmdata` の
+// 巻き戻しも Seek で足りる)。
 func openVcfileData(contents []VcfileContent, name string, vcfFS fs.FS) (io.ReadSeeker, error) {
 	for i := range contents {
 		if contents[i].Name == name {

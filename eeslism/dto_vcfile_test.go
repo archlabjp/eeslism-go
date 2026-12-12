@@ -9,9 +9,9 @@
 //  4. 往復の同値性(テキスト経路 = 手組み DTO)と JSON 往復
 //  5. C版 eevcdat.c とのキー解析の一致
 //
-// VCFILE は**比較テストで一度も実行されない**(tests/comparison/testdata と
-// samples/ の全入力に VCFILE セクションが存在しない)。したがってこの
-// セクションの安全網はこのファイルだけである。
+// VCFILE を通しで動かす比較ケースは
+// tests/comparison/testdata/L2_equipment/boiler_heating/vcfile_qo_test.txt
+// (ボイラ Qo と CONTL 条件式を VCFILE の時刻別値で与える)。
 package eeslism
 
 import (
@@ -37,21 +37,8 @@ func vcfileSection(t *testing.T, text string) *EeTokens {
 	return tokens.GetSection()
 }
 
-// vcfEsText は `.es` 形式のデータ(3.3節)のヘッダ部と1行分のデータ。
-//
-// 現状の esondat が読める範囲に合わせて**ヘッダを1行に収めてある**。
-// 移植上の既知の欠落が2つあり、実在の `.es` はまだ読めない。
-//
-//   - Go の `fmt.Fscanf` は改行を空白として扱わない(「newlines in the input
-//     must match newlines in the format」)。C版の `fscanf` は改行も空白なので、
-//     複数行にわたるヘッダは現状の esondat では1行目で止まる。
-//   - Go の `fmt` はスキャンセット `%[^;]` / `%[^_]` を実装していない。
-//     このため `-t`(標題)・`-wdloc`(地名)と esoint の項目リスト
-//     (`<name>_<id> <vtype> <ptype>`)が読めない。
-//
-// どちらも epsinform 側(`epsinput.go`)の課題で、VCFILE の DTO 化とは独立。
-// ここではその手前まで、すなわち「データの出どころがファイルでなくても
-// 同じように解析される」ことを確かめる。
+// vcfEsText は `.es` 形式のデータ(3.3節)のヘッダ部と1行分のデータを
+// 1行に収めたもの。複数行の形は vcfEsMultiLine を参照。
 const vcfEsText = `_Wdata# -tid h -tmid MDT -u t_C x_kg/kg ; -dtm 3600 -Ntime 24 # 1 1 1.00 5.10 0.0037
 `
 
@@ -493,5 +480,110 @@ func TestEsondat_UnitList(t *testing.T) {
 	want := []string{"t_C", "x_kg/kg", "q_W"}
 	if diff := cmp.Diff(want, estl.Unit[:estl.Nunit]); diff != "" {
 		t.Errorf("Unit mismatch:\n%s", diff)
+	}
+}
+
+// ------------------------------------------------------------------
+// esondat / esoint / tmdata / esdatgt: C の fscanf 相当の字句読み取り
+// ------------------------------------------------------------------
+
+// vcfEsMultiLine は実在の `.es` と同じく複数行にわたるヘッダ・項目リスト・
+// 時刻別データを持つ VCFILE データ(doc/2_9.md の書式)。
+// 時刻とデータは行を分けても同じ行に書いてもよい(C版は空白区切りで読む)。
+const vcfEsMultiLine = `-qo#
+-t  Test   data ;
+-tid h
+-tmid MDT
+-u q_W ;
+-dtm 3600
+-Ndata 2
+#
+QoSrc_Qo q f  QoSrc_lim q f
+1 1  1.00
+1100.0 2100.0
+1 1  2.00
+1200.0 2200.0
+1 1  3.00 1300.0 2300.0
+-999
+`
+
+// 複数行のヘッダを最後まで読み、`-t` の `%[^;]`・項目リストの
+// `%[^_]_%s` を C版 fscanf と同じに解釈すること。
+// (旧実装は fmt.Fscanf を使っており、改行で "unexpected newline" になって
+// ヘッダの1行目で止まり、スキャンセットも未実装で項目名が読めなかった。
+// その結果 vcfptr が項目を見つけられず、引用したボイラ Qo が nil になった。)
+func TestEsondatEsoint_MultiLine(t *testing.T) {
+	simc := new(SIMCONTL)
+	buildVcfile(&VcfileInput{
+		Contents: []VcfileContent{NewVcfileContent("qo.dat", vcfEsMultiLine)},
+		Vcfiles:  []VcfileDef{{Name: "vf", File: "qo.dat"}},
+	}, nil, simc)
+	v := &simc.Vcfile[0]
+
+	if v.Estl.Flid != "-qo#" || v.Estl.Tid != 'h' || v.Estl.Timeid != "MDT" ||
+		v.Estl.dtm != 3600 || v.Estl.Ndata != 2 || v.Estl.Nunit != 1 {
+		t.Fatalf("header: %+v", v.Estl)
+	}
+	// C: fscanf(fi, " %[^;];", s) は先頭の空白を飛ばし、`;` の手前(末尾の空白を含む)まで
+	if v.Estl.Title != "Test   data " {
+		t.Errorf("Title=%q", v.Estl.Title)
+	}
+
+	want := [][3]string{{"QoSrc", "Qo", "qf"}, {"QoSrc", "lim", "qf"}}
+	for i, w := range want {
+		tl := &v.Tlist[i]
+		if tl.Name != w[0] || tl.Id != w[1] || string([]rune{tl.Vtype, tl.Ptype}) != w[2] {
+			t.Errorf("Tlist[%d]: name=%q id=%q vtype=%c ptype=%c", i, tl.Name, tl.Id, tl.Vtype, tl.Ptype)
+		}
+	}
+
+	if vp, err := vcfptr([]string{"vf", "QoSrc", "lim"}, simc); err != nil || vp.V != &v.Tlist[1].Fval[0] {
+		t.Errorf("vcfptr: %+v %v", vp, err)
+	}
+}
+
+// tmdata と esdatgt は C版の FILE* と同じく読み位置を呼び出しをまたいで
+// 保つこと。旧実装は呼び出しのたびに bufio.Scanner を作り直していたため、
+// Scanner が先読みした分(既定で最大 4096 バイト)が次の呼び出しから失われ、
+// しかも行単位で読むので `1 1  1.00` の行を月の数値として解釈できなかった。
+// データの終わり `-999` で Ad まで巻き戻すことも確かめる
+// (旧実装は "-999" ではなく文字列 "INAN" と比較していた)。
+func TestTmdataEsdatgt_ConsecutiveRecords(t *testing.T) {
+	simc := new(SIMCONTL)
+	buildVcfile(&VcfileInput{
+		Contents: []VcfileContent{NewVcfileContent("qo.dat", vcfEsMultiLine)},
+		Vcfiles:  []VcfileDef{{Name: "vf", File: "qo.dat"}},
+	}, nil, simc)
+	v := &simc.Vcfile[0]
+
+	read := func(hour int) (int, [2]float64) {
+		var tm TMDT
+		TMDTinit(&tm)
+		d := &DAYTM{Mon: 1, Day: 1, Time: float64(hour), Ttmm: hour * 100}
+		r := tmdata(v, &tm, d, false)
+		if r != 0 {
+			esdatgt(v.Fi, 0, v.Estl.Ndata, v.Tlist)
+		}
+		return r, [2]float64{v.Tlist[0].Fval[0], v.Tlist[1].Fval[0]}
+	}
+
+	cases := []struct {
+		hour int
+		want [2]float64
+	}{
+		{1, [2]float64{1100, 2100}},
+		{2, [2]float64{1200, 2200}},
+		{3, [2]float64{1300, 2300}},
+		// 1時はもう読み過ぎているので -999 で先頭(Ad)に戻って見つける
+		{1, [2]float64{1100, 2100}},
+	}
+	for _, c := range cases {
+		r, got := read(c.hour)
+		if r != 1 || got != c.want {
+			t.Errorf("hour=%d: r=%d got=%v want=%v", c.hour, r, got, c.want)
+		}
+	}
+	if v.Ic != 1 {
+		t.Errorf("Ic=%d, want 1 (巻き戻し1回)", v.Ic)
 	}
 }

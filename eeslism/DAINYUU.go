@@ -61,16 +61,20 @@ func DAINYUU_MP(op []*P_MENN) []*P_MENN {
 	for _, _op := range op {
 		// op -> mp
 		_mp := new(P_MENN)
-		_mp.P = make([]XYZ, len(_op.P))
 		*_mp = *_op
 		// 構造体の代入ではスライスの中身は共有されるため、旧来の固定長配列と
 		// 同じく値として複製する(mp の shad は GR_MONTE_CARLO が書き換える)
 		_mp.shad = append([]float64(nil), _op.shad...)
 		_mp.faiwall = append([]float64(nil), _op.faiwall...)
 		_mp.wd = 0
+
+		// 頂点は構造体コピーの後で新たに確保してディープコピーする(C版 DAINYUU_MP と同じ)
+		_mp.P = make([]XYZ, len(_op.P))
+		copy(_mp.P, _op.P)
+
 		_mp.sbflg = 0
 		_mp.wlflg = 0
-		_mp.opname = _op.opname
+		// opname は構造体コピーで op と同じ文字列を持つ(C版の自己 strcpy は削除済み)
 		mp = append(mp, _mp)
 
 		for j := 0; j < _op.wd; j++ {

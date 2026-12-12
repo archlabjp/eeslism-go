@@ -48,6 +48,20 @@ func TestDAINYUU_MP(t *testing.T) {
 	if mp[1].ref != 0.5 {
 		t.Errorf("Window ref is incorrect")
 	}
+
+	// 頂点は op と値が等しく、領域は独立していること(C版のディープコピーと同じ)
+	if len(mp[0].P) != len(op[0].P) {
+		t.Fatalf("Main plane P length = %d, want %d", len(mp[0].P), len(op[0].P))
+	}
+	for i := range op[0].P {
+		if mp[0].P[i] != op[0].P[i] {
+			t.Errorf("Main plane P[%d] = %v, want %v", i, mp[0].P[i], op[0].P[i])
+		}
+	}
+	mp[0].P[0].X = -99
+	if op[0].P[0].X == -99 {
+		t.Errorf("Main plane P shares backing array with op")
+	}
 }
 
 func TestDAINYUU_GP(t *testing.T) {

@@ -269,6 +269,59 @@ func TestWallfdc(t *testing.T) {
 		t.Logf("PCM wall: uo=%f, um=%f", uo, um)
 	})
 
+	// 地中壁（typ 'E'/'e'）では最外層の外側に表面熱伝達層が無く、Wall.PCMLyr[M] が PCM になり得る。
+	// このとき m = M-1 の右側節点は壁体外の境界で、Twd/Told（M 要素）の範囲外になるため、
+	// 境界温度 Sd.Te を使う（C 版 Wallfdc の範囲外読み修正パッチと同じ扱い）。
+	t.Run("PCM in last layer uses boundary Te", func(t *testing.T) {
+		M := 3
+		mp := 0
+
+		res := []float64{0.05, 0.1, 0.05, 0.02, 0.0}
+		cap := []float64{0.0, 100000.0, 100000.0, 50000.0, 0.0}
+		UX := make([]float64, M*M)
+		var uo, um, Pc float64
+
+		pcm := &PCM{
+			Name: "TestPCM", Spctype: 'm', Ctype: 1,
+			Cros: 1500000.0, Crol: 2000000.0, Ql: 200000.0,
+			Ts: 20.0, Tl: 25.0, Tp: 23.0, DivTemp: 10,
+			Conds: 0.5, Condl: 0.3, Condtype: 'm', AveTemp: true,
+		}
+		wall := &WALL{
+			WallType:   WallType_N,
+			M:          M,
+			L:          []float64{0.0, 0.1, 0.05, 0.012, 0.0},
+			PCMLyr:     []*PCM{nil, nil, nil, pcm, nil},
+			PCMrateLyr: []float64{0.0, 0.0, 0.0, 0.5, 0.0},
+		}
+		pcmstate := make([]*PCMSTATE, M+1)
+		for i := range pcmstate {
+			pcmstate[i] = &PCMSTATE{}
+		}
+		Sd := &RMSRF{}
+		Sd.Te = 16.0
+
+		// C 版と同じく M 要素しか持たない
+		Told := []float64{22.0, 21.0, 20.0}
+		Twd := []float64{22.5, 21.5, 20.5}
+
+		Wallfdc(Simc, M, mp, res, cap, 0.0, UX, &uo, &um, &Pc, wall.WallType, Sd, nil, nil, wall, Told, Twd, pcmstate)
+
+		ps := pcmstate[M]
+		if ps.TempPCMNodeL != Twd[M-1] {
+			t.Errorf("TempPCMNodeL = %f, want %f", ps.TempPCMNodeL, Twd[M-1])
+		}
+		if ps.TempPCMNodeR != Sd.Te {
+			t.Errorf("TempPCMNodeR = %f, want boundary Te %f", ps.TempPCMNodeR, Sd.Te)
+		}
+		if want := (Twd[M-1] + Sd.Te) * 0.5; mathAbs(ps.TempPCMave-want) > 1e-12 {
+			t.Errorf("TempPCMave = %f, want %f", ps.TempPCMave, want)
+		}
+		if uo <= 0 || um <= 0 {
+			t.Errorf("uo, um should be positive, got uo=%f um=%f", uo, um)
+		}
+	})
+
 	t.Run("Multiple layer wall", func(t *testing.T) {
 		M := 5 // 5 internal nodes
 		mp := 2

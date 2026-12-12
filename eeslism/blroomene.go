@@ -271,10 +271,18 @@ func PCMwlchk(Simc *SIMCONTL, counter int, Rmvls *RMVLS, Exsfs *EXSFS, Wd *WDAT,
 
 						if PCM1 != nil && PCM1.Iterate {
 							pcmstate_p1 := Sd.pcmstate[m+1]
-							pcmstate_p1.TempPCMave = (Twd[m] + Twd[m+1]) * 0.5
+							// m+1 == M（地中壁 typ 'E'/'e' で最外層が PCM）のとき右側の節点は壁体外の境界で、
+							// Twd/Told は M 要素しかないため範囲外になる。境界温度（相当外気温度 Sd.Te）を使う（C 版パッチと同じ扱い）
+							var TwdR, ToldR float64
+							if m+1 < mw.M {
+								TwdR, ToldR = Twd[m+1], Told[m+1]
+							} else {
+								TwdR, ToldR = Sd.Te, Sd.Te
+							}
+							pcmstate_p1.TempPCMave = (Twd[m] + TwdR) * 0.5
 							pcmstate_p1.TempPCMNodeL = Twd[m]
-							pcmstate_p1.TempPCMNodeR = Twd[m+1]
-							ToldPCMave := (Told[m] + Told[m+1]) * 0.5
+							pcmstate_p1.TempPCMNodeR = TwdR
+							ToldPCMave := (Told[m] + ToldR) * 0.5
 							ToldPCMNodeL := Told[m]
 							//ToldPCMNodeR := Told[m+1]
 							if PCM1.AveTemp {

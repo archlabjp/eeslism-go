@@ -352,12 +352,20 @@ func Wallfdc(Simc *SIMCONTL, M int, mp int, res []float64, cap []float64,
 			// m点の右にPCMがある場合
 			if PCM1 != nil {
 				pcmstate1 := _pcmstate[m+1]
-				pcmstate1.TempPCMave = (Twd[m] + Twd[m+1]) * 0.5
+				// m+1 == M（地中壁 typ 'E'/'e' で最外層が PCM）のとき右側の節点は壁体外の境界で、
+				// Twd/Told は M 要素しかないため範囲外になる。境界温度（相当外気温度 Sd.Te）を使う（C 版パッチと同じ扱い）
+				var TwdR, ToldR float64
+				if m+1 < M {
+					TwdR, ToldR = Twd[m+1], Told[m+1]
+				} else {
+					TwdR, ToldR = Sd.Te, Sd.Te
+				}
+				pcmstate1.TempPCMave = (Twd[m] + TwdR) * 0.5
 				pcmstate1.TempPCMNodeL = Twd[m]
-				pcmstate1.TempPCMNodeR = Twd[m+1]
-				ToldPCMave = (Told[m] + Told[m+1]) * 0.5
+				pcmstate1.TempPCMNodeR = TwdR
+				ToldPCMave = (Told[m] + ToldR) * 0.5
 				ToldPCMNodeL = Told[m]
-				ToldPCMNodeR = Told[m+1]
+				ToldPCMNodeR = ToldR
 
 				// PCM温度
 				var T, Toldn float64
@@ -371,8 +379,8 @@ func Wallfdc(Simc *SIMCONTL, M int, mp int, res []float64, cap []float64,
 
 				// デバッグ出力
 				if debugThisWall {
-					fmt.Printf("[PCM-R] Wall=%s m=%d: Twd[m]=%.6f Twd[m+1]=%.6f TempPCMave=%.6f\n",
-						wallName, m, Twd[m], Twd[m+1], pcmstate1.TempPCMave)
+					fmt.Printf("[PCM-R] Wall=%s m=%d: Twd[m]=%.6f TwdR=%.6f TempPCMave=%.6f\n",
+						wallName, m, Twd[m], TwdR, pcmstate1.TempPCMave)
 					fmt.Printf("[PCM-R] Wall=%s m=%d: Told[m-1]=%.6f Told[m]=%.6f ToldPCMave=%.6f\n",
 						wallName, m, func() float64 { if m > 0 { return Told[m-1] } else { return -1 } }(), Told[m], ToldPCMave)
 					fmt.Printf("[PCM-R] Wall=%s m=%d: T=%.6f Toldn=%.6f AveTemp=%v\n",

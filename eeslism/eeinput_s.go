@@ -599,8 +599,8 @@ Eeinput (Energy Simulation Input Data Processing)
     入力データの不備を早期に発見し、シミュレーションの信頼性を確保します。
 
 Go 版は C 版と異なり、全セクションのパース(parseInputDocument: テキスト → InputDocument)を
-先に済ませてから、DTO からのモデル構築(buildModel: InputDocument → Model)を行う2段構成。
-実行条件(TITLE/GDAT/曜日設定)はパース段で Simc に適用する(InputDocument のコメント参照)。
+先に済ませてから、実行条件(TITLE/GDAT/曜日設定)の適用(applyInputDocument)と
+DTO からのモデル構築(buildModel: InputDocument → Model)を行う(InputDocument のコメント参照)。
 
 この関数は、建物のエネルギーシミュレーションのデータ準備とモデル構築の全体を統括し、
 シミュレーションの正確性、効率性、および再現性を確保するための重要な役割を果たします。
@@ -611,6 +611,25 @@ func Eeinput(Ipath string, efl_path string, bdata, week, schtba, schnma string, 
 		panic("Simc is nil")
 	}
 
+	// 全セクションのパース(テキスト → InputDocument。Simc の実行条件には触らない)
+	doc := parseInputDocument(efl_path, bdata, week, schtba, schnma, Simc, key)
+	if Simc.docHook != nil {
+		doc = Simc.docHook(doc) // テスト専用(EntryOptions.docHook)
+	}
+
+	return eeinputDocument(doc, Ipath, efl_path, Simc, true)
+}
+
+/*
+eeinputDocument は Eeinput の後半で、InputDocument から実行条件の適用・モデル構築・
+計算期間と出力ファイルの設定を行う(Go 独自の関数。テキスト経路の Eeinput と
+Building 経路の Run が共有する)。
+
+parsed はテキストをパースした InputDocument か(parseInputDocument が GDAT を読んだ
+時点でログファイルを作り、カタログを読み込み済み)。false(Building 経路)なら
+applyInputDocument がログファイルを作り、足りないカタログを efl_path から読む。
+*/
+func eeinputDocument(doc *InputDocument, Ipath string, efl_path string, Simc *SIMCONTL, parsed bool) (*Model, []*FLOUT) {
 	M := newModel()
 	Rmvls := M.Rmvls
 
@@ -624,11 +643,8 @@ func Eeinput(Ipath string, efl_path string, bdata, week, schtba, schnma string, 
 	Npcmpri := 0 // PCMの状態値出力フラグ(壁体の数)
 	Nshdpri := 0 // 日よけの影面積出力 (壁体の数)
 
-	// 全セクションのパース(実行条件 TITLE/GDAT/WEEK はここで Simc に適用する)
-	doc := parseInputDocument(efl_path, bdata, week, schtba, schnma, Simc, key, &M.Wd)
-	if Simc.docHook != nil {
-		doc = Simc.docHook(doc) // テスト専用(EntryOptions.docHook)
-	}
+	// 実行条件(曜日表・題目・GDAT)の Simc / Wd への適用
+	applyInputDocument(doc, efl_path, Simc, &M.Wd, parsed)
 
 	// DTO からのモデル構築
 	b := buildModel(doc, Ipath, Simc, M)
@@ -810,45 +826,40 @@ func Eeinput(Ipath string, efl_path string, bdata, week, schtba, schnma string, 
 parseInputDocument は Eeinput の前段で、入力ファイルの全セクションを DTO にする
 (Go 独自の関数。C 版 eeinput_s.c は Eeinput の1つのループでパースと構築を交互に行う)。
 
-モデルには触らない。ただし実行条件(TITLE, GDAT, 曜日設定)は読んだ時点で Simc に
-適用する。GDAT は気象データの種別フラグ(Wd.RNtype/Intgtsupw)も設定するので Wd を受け取る。
-GDAT を読んだ時点で適用するのは、GDAT が開くログファイル(Simc.Ferr)と Simc.Debug が
-後続セクションのパース時の診断出力に効くため(InputDocument のコメント参照)。
+モデルにも実行条件(Simc の TITLE/GDAT/曜日表、Wd)にも触らない。適用は
+applyInputDocument が InputDocument から行う。パースが Simc に対して行うのは診断出力の
+準備だけで、GDAT を読んだ時点でログファイル(Simc.Ferr)を作る(後続セクションのパース時の
+診断メッセージがログに入るため。C版と同じ)。`*debug` もパース中の診断出力(parseRoom)に
+読んだ時点から効かせる(Simc.Debug には applyInputDocument が適用する)。
+カタログ(dayweek.efl・wbmlist.efl・reflist.efl・pumpfanlst.efl)はパース段で読み込んで
+InputDocument に入れる(読めないときの入力エラーを従来と同じ時点で出すため)。
 
 標準出力の通常メッセージ(`=== <セクション名>`、題目、`<<Gdata>>`、`== File  Output=`)は
 すべてこの段で出すので、C 版(旧 Go 版)と出力順は変わらない。構築段の警告メッセージは
 全セクションの `=== ...` の後にまとめて出る(エラー・警告メッセージの順序は C 版に
 合わせない方針)。
 */
-func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Simc *SIMCONTL, key int, Wd *WDAT) *InputDocument {
+func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Simc *SIMCONTL, key int) *InputDocument {
 	doc := new(InputDocument)
-
-	var File string
-	var err error
 
 	Err := fmt.Sprintf(ERRFMT, "(Eeinput)")
 
+	// パース中の診断出力(parseRoom)の `*debug`。GDAT を読んだ時点から効く。
+	debug := Simc.Debug
+
 	// -------------------------------------------------------
-	// 曜日設定ファイルの読み取り(曜日は実行条件なので Simc.Daywk に直ちに適用する)
+	// 曜日設定ファイルの読み取り(曜日表 Simc.Daywk への適用は applyInputDocument)
 	// -------------------------------------------------------
 	// カタログ(efl_path。EntryOptions.CatalogFS)。OS の efl_path では従来どおり
 	// 絶対パスはそのまま、相対パスは efl_path 起点(osDirFS)。
 	efl := Simc.files.catalogFS(efl_path)
-
-	var fi_dayweek []byte
-	if fi_dayweek, err = fs.ReadFile(efl, "dayweek.efl"); err != nil {
-		Eprint(Simc.msg(), "<Eeinput>", "dayweek.efl")
-		Preexit(Simc.stdout())
-		eeslismExit(EXIT_DAYWEK)
-	}
-	Dayweek(string(fi_dayweek), week, Simc.Daywk, key, Simc.msg())
+	doc.dayweek = readDayweekCatalog(efl, Simc)
 	if key != 0 {
-		doc.Week = parseWeek(week, Simc.msg()) // Building が保持するため(適用は上の Dayweek で済み)
+		doc.Week = parseWeek(week, Simc.msg())
 	}
-
-	if Simc.Debug {
-		dprdayweek(Simc.stdout(), Simc.Daywk)
-	}
+	// 曜日表の入力エラー(WEEK の月日の範囲等)は C版と同じくここで出す
+	// (作った表は捨てる。Simc.Daywk への適用は applyInputDocument)。
+	buildDayweek(doc.Week, doc.dayweek, make([]int, len(Simc.Daywk)), Simc.msg())
 
 	// -------------------------------------------------------
 	// スケジュ－ル表、季節・曜日によるスケジュ－ル表の組み合わせの読み取り
@@ -898,26 +909,21 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 			// Simc.Title に設定済み。ここでは `;` までを読み飛ばすだけ。
 			tokens.GetLogicalLine()
 			fmt.Fprintf(Simc.stdout(), "%s\n", Simc.Title)
-			sec.Title = Simc.Title
+			sec.Title = Simc.Title // 適用(Simc.Title)は applyInputDocument
 		case "GDAT":
 			section := tokens.GetSection()
-			Wd.RNtype = 'C'
-			Wd.Intgtsupw = 'N'
-			Simc.Perio = false // 周期定常計算フラグを false に初期化
 			sec.Gdat = parseGdat(section, Simc.msg())
-			sec.gdatApplied = buildGdat(sec.Gdat, Simc, &Simc.Daytm, Wd)
-
-			// 気象データファイル名からファイル種別を判定
-			if Simc.Wfname == "" {
-				Simc.Wdtype = 'E'
-			} else {
-				Simc.Wdtype = 'H'
+			// C版 Gdata が読んだ時点で行う入力エラーの検査・通常メッセージ・ログファイルの作成。
+			// Simc / Wd への適用(applyGdat)は applyInputDocument。
+			checkGdat(sec.Gdat, Simc.msg())
+			printGdat(Simc.stdout(), sec.Gdat)
+			ofname := gdatOfname(Simc.File, sec.Gdat)
+			openGdatLog(Simc, ofname, sec.Gdat.Print.Log)
+			if sec.Gdat.Print.Debug {
+				debug = true
 			}
 
-			Simc.Unit = "t_C x_kg/kg r_% q_W e_W"
-			Simc.Unitdy = "Q_kWh E_kWh"
-
-			fmt.Fprintf(Simc.stdout(), "== File  Output=%s\n", Simc.Ofname)
+			fmt.Fprintf(Simc.stdout(), "== File  Output=%s\n", ofname)
 		case "EXSRF":
 			sec.Exsrf = parseExsrf(tokens.GetSection(), Simc.msg())
 
@@ -928,22 +934,12 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 			sec.PCM = parsePCM(tokens.GetSection(), Simc.msg())
 
 		case "WALL":
-			if Simc.Fbmlist == "" {
-				File = "wbmlist.efl"
-			} else {
-				File = Simc.Fbmlist
-			}
-
-			var fbmContent []byte
-			if fbmContent, err = fs.ReadFile(efl, File); err != nil {
-				Eprint(Simc.msg(), "<Eeinput>", "wbmlist.efl")
-				Preexit(Simc.stdout())
-				eeslismExit(EXIT_WBMLST)
-			}
+			// 材料カタログはセクションより先に読む(読めないときは C版と同じくここで打ち切る)
+			fbm := readWallCatalogText(efl, Simc)
 
 			section := tokens.GetSection()
 			sec.Wall = parseWall(section, Simc.msg())
-			sec.WallCatalog = parseWbmlist(string(fbmContent), Simc.msg())
+			sec.WallCatalog = parseWbmlist(fbm, Simc.msg())
 
 		case "WINDOW":
 			sec.Window = parseWindow(tokens.GetSection(), Simc.msg())
@@ -951,7 +947,7 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 		case "ROOM":
 			// ROOM は室が行頭 `*` で閉じる2階層構造なので、セクションを切り出さず
 			// 本体のトークン列から直接読む
-			sec.Room = parseRoom(tokens, Simc.Debug, Simc.msg())
+			sec.Room = parseRoom(tokens, debug, Simc.msg())
 			// C版 Roomdata は室の並びの終端 `*` まで読む
 			skipSectionTerminator(tokens)
 
@@ -1055,6 +1051,113 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 	}
 
 	return doc
+}
+
+/*
+applyInputDocument は InputDocument の実行条件を Simc と Wd に適用する(Go 独自の関数)。
+テキスト経路(Eeinput)と Building 経路(Run)が共有し、InputDocument だけから
+計算に必要な実行条件の状態を作る。
+
+  - 曜日表 Simc.Daywk: WEEK(doc.Week)と曜日設定カタログ dayweek.efl
+  - 題目 Simc.Title: TITLE
+  - GDAT: 計算期間・時間間隔・気象データ名・出力名・出力指定(applyGdat)、気象データの種別
+    (Wd.RNtype/Intgtsupw、Simc.Wdtype)、単位。結果(室の初期温度・出力指定)は各 GDAT
+    セクションの gdatApplied に入れ、buildModel が C版と同じ位置で反映する。
+
+parsed はテキストをパースした InputDocument か。パース段は GDAT を読んだ時点でログファイルを
+作り(診断出力の行き先)、カタログを読み込んでいるので、ここでは作り直さない。false
+(Building 経路)ならログファイルをここで作り、InputDocument に無いカタログ
+(dayweek.efl、材料の無い WALL の wbmlist.efl、EQPCAT の reflist.efl・pumpfanlst.efl)を
+efl_path から読む。標準出力にはパース段の通常メッセージ(`<<Gdata>>` 等)を出さない。
+*/
+func applyInputDocument(doc *InputDocument, efl_path string, Simc *SIMCONTL, Wd *WDAT, parsed bool) {
+	efl := Simc.files.catalogFS(efl_path)
+
+	// 曜日表(C版 Eeinput の先頭。GDAT より前なので Simc.Debug はまだ立たない)
+	tbl := doc.dayweek
+	if tbl == nil {
+		tbl = readDayweekCatalog(efl, Simc)
+	}
+	buildDayweek(doc.Week, tbl, Simc.Daywk, Simc.msg())
+	if Simc.Debug {
+		dprdayweek(Simc.stdout(), Simc.Daywk)
+	}
+
+	for i := range doc.Sections {
+		sec := &doc.Sections[i]
+		switch sec.Name {
+		case "TITLE":
+			Simc.Title = sec.Title
+
+		case "GDAT":
+			if sec.Gdat == nil {
+				sec.Gdat = new(RunOptions)
+			}
+			Wd.RNtype = 'C'
+			Wd.Intgtsupw = 'N'
+			Simc.Perio = false // 周期定常計算フラグを false に初期化
+			sec.gdatApplied = applyGdat(sec.Gdat, Simc, &Simc.Daytm, Wd)
+			if !parsed {
+				openGdatLog(Simc, Simc.Ofname, sec.Gdat.Print.Log)
+			}
+
+			// 気象データファイル名からファイル種別を判定
+			if Simc.Wfname == "" {
+				Simc.Wdtype = 'E'
+			} else {
+				Simc.Wdtype = 'H'
+			}
+
+			Simc.Unit = "t_C x_kg/kg r_% q_W e_W"
+			Simc.Unitdy = "Q_kWh E_kWh"
+
+		case "WALL":
+			if !parsed && sec.WallCatalog == nil {
+				sec.WallCatalog = readWallCatalog(efl, Simc)
+			}
+
+		case "EQPCAT":
+			if !parsed && sec.RefCompressors == nil {
+				sec.RefCompressors = Refcmpdat(efl, Simc.msg())
+			}
+			if !parsed && sec.PumpFanCurves == nil {
+				sec.PumpFanCurves = PFcmpdata(efl, Simc.msg())
+			}
+		}
+	}
+}
+
+// readDayweekCatalog は曜日設定カタログ dayweek.efl を読む。読めなければ C版と同じく
+// 終了コード EXIT_DAYWEK で打ち切る。
+func readDayweekCatalog(efl fs.FS, Simc *SIMCONTL) *DayweekTable {
+	fi_dayweek, err := fs.ReadFile(efl, "dayweek.efl")
+	if err != nil {
+		Eprint(Simc.msg(), "<Eeinput>", "dayweek.efl")
+		Preexit(Simc.stdout())
+		eeslismExit(EXIT_DAYWEK)
+	}
+	return parseDayweek(string(fi_dayweek))
+}
+
+// readWallCatalog は壁体の材料カタログ(wbmlist.efl または入力の `wbmlist=`)を読んで解釈する。
+func readWallCatalog(efl fs.FS, Simc *SIMCONTL) []WallMaterial {
+	return parseWbmlist(readWallCatalogText(efl, Simc), Simc.msg())
+}
+
+// readWallCatalogText は壁体の材料カタログ(wbmlist.efl または入力の `wbmlist=`)の中身を返す。
+// 読めなければ C版と同じく終了コード EXIT_WBMLST で打ち切る。
+func readWallCatalogText(efl fs.FS, Simc *SIMCONTL) string {
+	File := "wbmlist.efl"
+	if Simc.Fbmlist != "" {
+		File = Simc.Fbmlist
+	}
+	fbmContent, err := fs.ReadFile(efl, File)
+	if err != nil {
+		Eprint(Simc.msg(), "<Eeinput>", "wbmlist.efl")
+		Preexit(Simc.stdout())
+		eeslismExit(EXIT_WBMLST)
+	}
+	return string(fbmContent)
 }
 
 // isLastToken は、直前に読んだトークンが入力の最後のトークン(後ろに改行しか無い)か

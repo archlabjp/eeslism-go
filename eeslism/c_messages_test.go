@@ -63,12 +63,11 @@ func TestCEespreTail(t *testing.T) {
 func TestParseInputDocument_SectionMarkers(t *testing.T) {
 	Simc := NewSIMCONTL()
 	Simc.Title = "  Test   " // Eespre が設定する値
-	var Wd WDAT
 	bdata := "TITLE\nTest ;\nSCHTB\n*\nROOM\nR1 Vol=1.0 ;\n*\n*\nEND\n"
 
 	var stdout strings.Builder
 	Simc.Stdout = &stdout
-	parseInputDocument("../Base", bdata, "", "*\n", "*\n", Simc, 0, &Wd)
+	parseInputDocument("../Base", bdata, "", "*\n", "*\n", Simc, 0)
 	out := stdout.String()
 
 	want := "=== TITLE\n  Test   \n=== SCHTB\n=== ROOM\n=== E\nxxx <Eeinput> xxx xxxxx (Eeinput) xxxxx :   E\n=== *\n"
@@ -80,12 +79,11 @@ func TestParseInputDocument_SectionMarkers(t *testing.T) {
 // 入力が余分な `*` で終わるとき(多くの入力)、C版はそこで読み取りを終える。
 func TestParseInputDocument_StopsAtStar(t *testing.T) {
 	Simc := NewSIMCONTL()
-	var Wd WDAT
 	bdata := "SCHTB\n*\n*\nNOSUCH\n"
 
 	var stdout strings.Builder
 	Simc.Stdout = &stdout
-	parseInputDocument("../Base", bdata, "", "*\n", "*\n", Simc, 0, &Wd)
+	parseInputDocument("../Base", bdata, "", "*\n", "*\n", Simc, 0)
 	out := stdout.String()
 
 	want := "=== SCHTB\n=== *\n"

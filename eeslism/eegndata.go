@@ -2,6 +2,7 @@ package eeslism
 
 import (
 	"fmt"
+	"io"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -312,21 +313,127 @@ func parseGdatPrint(line []string, p *RunPrintOptions, ferr msgOut) {
 // また `-periodic` / `RepeatDays=` を使う入力は存在しないため、
 // この正規化で C 版と結果が変わる入力は現実には無い。
 func buildGdat(in *RunOptions, Simc *SIMCONTL, Daytm *DAYTM, Wd *WDAT) GdatResult {
+	checkGdat(in, Simc.msg())
+	printGdat(Simc.stdout(), in)
+	out := applyGdat(in, Simc, Daytm, Wd)
+	openGdatLog(Simc, Simc.Ofname, in.Print.Log)
+	return out
+}
+
+/*
+buildGdat の分割(Go 独自。doc/library_api_design.md「建物モデル Building」段階2)
+
+テキスト経路はパース段(parseInputDocument)で GDAT を読んだ時点に、
+入力エラーの検査(checkGdat)・標準出力の通常メッセージ(printGdat)・ログファイルの
+作成(openGdatLog。後続セクションのパース時の診断出力の行き先)だけを行い、
+実行条件の Simc / Wd への適用(applyGdat)は applyInputDocument が InputDocument から行う。
+Building 経路(Run)はパースを通らないので、applyInputDocument がログファイルも作る。
+buildGdat はこの4つを C版 Gdata と同じ順に行う(単体テスト・Gdata 用)。
+*/
+
+// gdatOfname は GDAT の指定から出力ファイル名(拡張子なし。Simc.Ofname)を求める。
+// File は入力ファイル名(Simc.File)。
+func gdatOfname(File string, in *RunOptions) string {
+	Ofname := File
+	if st := strings.LastIndex(Ofname, "."); st != -1 {
+		Ofname = Ofname[:st]
+	}
+	if in.Files.Output != "" {
+		//NOTE: 何をやりたいのか不明(UDA)
+		const FLDELIM = "/"
+		ss := in.Files.Output
+		if strings.LastIndex(ss, FLDELIM) == -1 {
+			Ofname = File
+			// C版はここで入力ファイル名のディレクトリ部を残し basename を
+			// ss で置き換えるが、旧 Go 版は置き換え結果を捨てていた。
+			// 出力を変えないためこちらもそのまま(拡張子付きの File になる)。
+		} else {
+			Ofname = ss
+		}
+	}
+	return Ofname
+}
+
+// checkGdat は GDAT の入力エラー(計算を続けられない値)を、applyGdat が出すのと同じ
+// 順序・文言で検査する(計算時間間隔、月日の範囲 FNNday)。
+func checkGdat(in *RunOptions, ferr msgOut) {
+	if r := in.Run; r != nil {
+		if r.TimeStep != nil && *r.TimeStep < 60 {
+			// 計算時間間隔が1分未満(0・負数を含む)だと分単位の時間間隔が 0 になり、
+			// C版は整数のゼロ除算(SIGFPE)・範囲外アクセスで落ちる。Go 版は入力エラー。
+			inputErrorExit(ferr, "<Gdata>", fmt.Sprintf("dTime=%d", *r.TimeStep), 1)
+		}
+		days := []*MonthDay{r.WarmupStart}
+		if r.Start != nil && r.End != nil {
+			days = append(days, r.Start, r.End)
+		}
+		for _, d := range append(days, r.Periodic) {
+			if d != nil {
+				FNNday(d.Month, d.Day)
+			}
+		}
+	}
+	for _, d := range in.Print.Days {
+		FNNday(d.Start.Month, d.Start.Day)
+		if d.End != nil {
+			FNNday(d.End.Month, d.End.Day)
+		}
+	}
+}
+
+// printGdat は C版 Gdata が標準出力に出す通常メッセージ(周期定常計算の指定漏れの警告と
+// `<<Gdata>> dtm=`)を書く。
+func printGdat(w io.Writer, in *RunOptions) {
+	r := in.Run
+	if r == nil {
+		return
+	}
+	if r.RepeatDays != nil && r.Periodic == nil {
+		fmt.Fprintln(w, "周期定常計算の指定がされていません")
+	}
+	dtm := 3600
+	if r.TimeStep != nil {
+		dtm = *r.TimeStep
+	}
+	fmt.Fprintf(w, "<<Gdata>> dtm=%d\n", dtm)
+}
+
+// openGdatLog はログファイル <Ofname>.log を作る(`*log` が無くても C版と同じく空のログ
+// ファイルを作る。出力先は EntryOptions.Output)。`*log` があれば Simc.Ferr にする。
+func openGdatLog(Simc *SIMCONTL, Ofname string, log bool) {
+	s := filepath.Join(Ofname + ".log")
+
+	Simc.Ferr = nil
+	fl, err := Simc.files.Create(s)
+	if err != nil {
+		fl = nil
+	}
+
+	if !log {
+		// Close the file and set ferr to nil if `*log` is not specified
+		if fl != nil {
+			fl.Close()
+		}
+	} else if fl != nil {
+		Simc.Ferr = fl
+	}
+}
+
+// applyGdat は GDAT の DTO を SIMCONTL / WDAT / DAYTM に適用し、Simc に入らない値を返す。
+// 標準出力・ログファイルには何も書かない(入力エラーの検査 checkGdat は行う)。
+func applyGdat(in *RunOptions, Simc *SIMCONTL, Daytm *DAYTM, Wd *WDAT) GdatResult {
+	checkGdat(in, Simc.msg())
+
 	var out GdatResult
-	File := Simc.File
 	pday := Simc.Dayprn
 
 	Simc.DTm = 3600
 	Simc.Sttmm = -1
 	Simc.Wfname = ""
-	Simc.Ofname = File
+	Simc.Ofname = gdatOfname(Simc.File, in)
 
 	for i := 1; i < 366; i++ {
 		pday[i] = 0
-	}
-
-	if st := strings.LastIndex(Simc.Ofname, "."); st != -1 {
-		Simc.Ofname = Simc.Ofname[:st]
 	}
 
 	// ---- FILE ----
@@ -339,19 +446,6 @@ func buildGdat(in *RunOptions, Simc *SIMCONTL, Daytm *DAYTM, Wd *WDAT) GdatResul
 	if in.Files.Weather != "" {
 		Simc.Wfname = in.Files.Weather
 	}
-	if in.Files.Output != "" {
-		//NOTE: 何をやりたいのか不明(UDA)
-		const FLDELIM = "/"
-		ss := in.Files.Output
-		if strings.LastIndex(ss, FLDELIM) == -1 {
-			Simc.Ofname = File
-			// C版はここで入力ファイル名のディレクトリ部を残し basename を
-			// ss で置き換えるが、旧 Go 版は置き換え結果を捨てていた。
-			// 出力を変えないためこちらもそのまま(拡張子付きの File になる)。
-		} else {
-			Simc.Ofname = ss
-		}
-	}
 
 	// ---- RUN ----
 	if r := in.Run; r != nil {
@@ -360,11 +454,6 @@ func buildGdat(in *RunOptions, Simc *SIMCONTL, Daytm *DAYTM, Wd *WDAT) GdatResul
 			out.Tini = *r.InitialTemp
 		}
 		if r.TimeStep != nil {
-			if *r.TimeStep < 60 {
-				// 計算時間間隔が1分未満(0・負数を含む)だと分単位の時間間隔が 0 になり、
-				// C版は整数のゼロ除算(SIGFPE)・範囲外アクセスで落ちる。Go 版は入力エラー。
-				inputErrorExit(Simc.msg(), "<Gdata>", fmt.Sprintf("dTime=%d", *r.TimeStep), 1)
-			}
 			Simc.DTm = *r.TimeStep
 		}
 		if r.StartTime != nil {
@@ -398,13 +487,8 @@ func buildGdat(in *RunOptions, Simc *SIMCONTL, Daytm *DAYTM, Wd *WDAT) GdatResul
 			Daytm.Day = r.Periodic.Day
 		}
 		if r.RepeatDays != nil {
-			if !Simc.Perio {
-				fmt.Fprintln(Simc.stdout(), "周期定常計算の指定がされていません")
-			}
 			out.Daye = out.Days + *r.RepeatDays - 1
 		}
-
-		fmt.Fprintf(Simc.stdout(), "<<Gdata>> dtm=%d\n", Simc.DTm)
 	}
 
 	// ---- PRINT ----
@@ -441,27 +525,6 @@ func buildGdat(in *RunOptions, Simc *SIMCONTL, Daytm *DAYTM, Wd *WDAT) GdatResul
 				pday[n] = 1
 			}
 		}
-	}
-
-	// Concatenate ".log" to the end of Simc.Ofname and copy to s
-	s := filepath.Join(Simc.Ofname + ".log")
-
-	// Open the file for writing
-	// (`*log` が無くても C版と同じく空のログファイルを作る。出力先は EntryOptions.Output)
-	Simc.Ferr = nil
-	fl, err := Simc.files.Create(s)
-	if err != nil {
-		// Handle error
-		fl = nil
-	}
-
-	if !in.Print.Log {
-		// Close the file and set ferr to nil if `*log` is not specified
-		if fl != nil {
-			fl.Close()
-		}
-	} else if fl != nil {
-		Simc.Ferr = fl
 	}
 
 	return out

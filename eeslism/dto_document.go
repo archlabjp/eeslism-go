@@ -3,27 +3,32 @@ package eeslism
 /*
 InputDocument は入力ファイルのうち「モデル」を記述するセクションを全て DTO にしたもの。
 
-Eeinput は次の2段で動く(doc/library_api_design.md「Run(model) 入口」参照)。
+Eeinput は次の3段で動く(doc/library_api_design.md「建物モデル Building」参照)。
 
-	parseInputDocument : テキスト → InputDocument(+ 実行条件 GDAT/TITLE/WEEK の Simc への適用)
+	parseInputDocument : テキスト → InputDocument(カタログの読み込みを含む)
+	applyInputDocument : InputDocument → 実行条件(GDAT/TITLE/WEEK・曜日表)を Simc / Wd に適用
 	buildModel         : InputDocument → Model
 
 C 版 eeinput_s.c は1つのループの中でセクションごとに「読む→構築する」を交互に行うが、
 Go 版はパースを全セクション分先に済ませてから、入力に現れた順に構築する。
 
 実行条件(GDAT = RunOptions、TITLE、曜日設定 WEEK/dayweek.efl)はモデルではなく
-SIMCONTL の設定なので、パース段で読んだ時点で Simc に適用する。とくに GDAT は
-ログファイル(Simc.Ferr)と Simc.Debug を決め、後続セクションのパース時の診断出力に
-効くため、読んだ時点で適用する必要がある(後回しにすると診断の出力先が変わる)。
+SIMCONTL の設定で、applyInputDocument が InputDocument だけから適用する(Building 経路の
+Run はパースを通らずにここから始まる)。パース段が Simc に対して行うのは診断出力の準備だけで、
+GDAT を読んだ時点でログファイル(Simc.Ferr)を作る(後続セクションのパース時の診断メッセージが
+ログに入るため。後回しにすると診断の出力先が変わる)。
 */
 type InputDocument struct {
 	Schtb *SchtbInput // SCHTB(Eespre が切り出したスケジュール表)
 	Schnm *SchnmInput // SCHNM(Eespre が切り出した季節・曜日の組み合わせ)
 
 	// Week は WEEK(曜日の起算日)。nil なら dayweek.efl の既定。
-	// 曜日表 Simc.Daywk へはパース段で適用済みで、buildModel は使わない
-	// (Building が WEEK を保持し lower で戻すために持つ)。
+	// 曜日表 Simc.Daywk へは applyInputDocument が適用する。
 	Week *WeekInput
+
+	// dayweek はパース段が読んだ曜日設定カタログ dayweek.efl。nil なら
+	// applyInputDocument がカタログ(efl_path)から読む(Building 経路)。
+	dayweek *DayweekTable
 
 	// Sections は本体のセクション。構築はこの順に行う。
 	// 室(ROOM)→換気(VENT)のように後のセクションが前のセクションで構築された
@@ -35,8 +40,8 @@ type InputDocument struct {
 type InputSection struct {
 	Name string // セクション名(入力ファイルの表記。RAICH と VENT は同じ Vent を使う)
 
-	Title string      // TITLE(パース段で Simc.Title に適用済み)
-	Gdat  *RunOptions // GDAT(パース段で Simc 等に適用済み)
+	Title string      // TITLE(applyInputDocument が Simc.Title に適用する)
+	Gdat  *RunOptions // GDAT(applyInputDocument が Simc 等に適用する)
 
 	Exsrf  *ExsrfInput
 	Sunbrk *SunbrkInput
@@ -67,7 +72,7 @@ type InputSection struct {
 	Polygon  *PolygonInput
 	Shdschtb *ShdschtbInput
 
-	// gdatApplied はパース段で GDAT を適用した結果。構築段は室の初期温度と
+	// gdatApplied は applyInputDocument が GDAT を適用した結果。構築段は室の初期温度と
 	// 出力指定(wdpri/pmvpri)を、C 版と同じくこのセクションの位置で反映する。
 	gdatApplied GdatResult
 }

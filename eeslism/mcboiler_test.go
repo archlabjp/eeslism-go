@@ -871,3 +871,16 @@ func TestBoiday(t *testing.T) {
 		}
 	})
 }
+// TestBoiprint_TypeLineOnce は機器が2台以上あるとき、-cat ヘッダの種別行
+// （"BOI  2"）が C 版 boiprint と同様に1回だけ出力されることを確認する。
+func TestBoiprint_TypeLineOnce(t *testing.T) {
+	bois := []*BOI{{Name: "B1"}, {Name: "B2"}}
+
+	var buf bytes.Buffer
+	boiprint(&buf, 0, bois)
+
+	want := string(BOILER_TYPE) + "  2\n B1 1 7\n B2 1 7\n"
+	if got := buf.String(); got != want {
+		t.Errorf("boiprint(id=0) =\n%q\nwant\n%q", got, want)
+	}
+}

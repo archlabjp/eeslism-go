@@ -1,6 +1,7 @@
 package eeslism
 
 import (
+	"bytes"
 	"os"
 	"testing"
 )
@@ -475,4 +476,35 @@ func createResponseTestQMEAS() *QMEAS {
 	qmeas := createBasicQMEAS()
 	// Set up for response testing
 	return qmeas
+}
+// TestQmeasprint_TypeLineOnce は機器が2台以上あるとき、-cat ヘッダの種別行
+// （"QMEAS 2"）が C 版 Qmeasprint/Qmeasdyprt/Qmeasmonprt と同様に1回だけ
+// 出力されることを確認する。
+func TestQmeasprint_TypeLineOnce(t *testing.T) {
+	// Q1 は湿度測定あり（9項目/24項目）、Q2 は温度のみ（5項目/8項目）
+	q1 := &QMEAS{Name: "Q1", Plistxh: &PLIST{}, Plistxc: &PLIST{}}
+	q2 := &QMEAS{Name: "Q2"}
+	qmeass := []*QMEAS{q1, q2}
+
+	tests := []struct {
+		name  string
+		print func(*bytes.Buffer)
+		want  string
+	}{
+		{"Qmeasprint", func(b *bytes.Buffer) { Qmeasprint(b, 0, qmeass) },
+			"QMEAS 2\n Q1 1 9\n Q2 1 5\n"},
+		{"Qmeasdyprt", func(b *bytes.Buffer) { Qmeasdyprt(b, 0, qmeass) },
+			"QMEAS 2\n Q1 1 24\n Q2 1 8\n"},
+		{"Qmeasmonprt", func(b *bytes.Buffer) { Qmeasmonprt(b, 0, qmeass) },
+			"QMEAS 2\n Q1 1 24\n Q2 1 8\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var buf bytes.Buffer
+			tt.print(&buf)
+			if got := buf.String(); got != tt.want {
+				t.Errorf("%s(id=0) =\n%q\nwant\n%q", tt.name, got, tt.want)
+			}
+		})
+	}
 }

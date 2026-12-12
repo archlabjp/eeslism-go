@@ -130,18 +130,20 @@ func Qmeasene(Qmeas []*QMEAS, ferr *os.File) {
 }
 
 func Qmeasprint(fo io.Writer, id int, Qmeas []*QMEAS) {
-	for _, qmeas := range Qmeas {
-		switch id {
-		case 0:
-			if len(Qmeas) > 0 {
-				fmt.Fprintf(fo, "%s %d\n", QMEAS_TYPE, len(Qmeas))
-			}
+	switch id {
+	case 0:
+		if len(Qmeas) > 0 {
+			fmt.Fprintf(fo, "%s %d\n", QMEAS_TYPE, len(Qmeas))
+		}
+		for _, qmeas := range Qmeas {
 			if qmeas.Plistxc != nil && qmeas.Plistxh != nil {
 				fmt.Fprintf(fo, " %s 1 9\n", qmeas.Name)
 			} else {
 				fmt.Fprintf(fo, " %s 1 5\n", qmeas.Name)
 			}
-		case 1:
+		}
+	case 1:
+		for _, qmeas := range Qmeas {
 			if qmeas.Plistxc != nil && qmeas.Plistxh != nil {
 				fmt.Fprintf(fo, "%s_ce c c %s_G m f %s_Th t f %s_Tc t f %s_xh t f %s_xc t f\n",
 					qmeas.Name, qmeas.Name, qmeas.Name, qmeas.Name, qmeas.Name, qmeas.Name)
@@ -152,7 +154,9 @@ func Qmeasprint(fo io.Writer, id int, Qmeas []*QMEAS) {
 					qmeas.Name, qmeas.Name, qmeas.Name, qmeas.Name)
 				fmt.Fprintf(fo, "%s_Qt q f\n", qmeas.Name)
 			}
-		default:
+		}
+	default:
+		for _, qmeas := range Qmeas {
 			el := qmeas.el
 			if qmeas.Plistxc != nil && qmeas.Plistxh != nil {
 				fmt.Fprintf(fo, "%c %6.4g %4.1f %4.1f %.3f %.3f ",
@@ -234,18 +238,20 @@ func Qmeasmonprt(fo io.Writer, id int, Qmeas []*QMEAS) {
 
 // Qmeasdmprt は Qmeasdyprt（k=dmDay）と Qmeasmonprt（k=dmMon）の共通本体。
 func Qmeasdmprt(fo io.Writer, id int, Qmeas []*QMEAS, k dmKind) {
-	for _, qmeas := range Qmeas {
-		switch id {
-		case 0:
-			if len(Qmeas) > 0 {
-				fmt.Fprintf(fo, "%s %d\n", QMEAS_TYPE, len(Qmeas))
-			}
+	switch id {
+	case 0:
+		if len(Qmeas) > 0 {
+			fmt.Fprintf(fo, "%s %d\n", QMEAS_TYPE, len(Qmeas))
+		}
+		for _, qmeas := range Qmeas {
 			if qmeas.Plistxc != nil && qmeas.Plistxh != nil {
 				fmt.Fprintf(fo, " %s 1 24\n", qmeas.Name)
 			} else {
 				fmt.Fprintf(fo, " %s 1 8\n", qmeas.Name)
 			}
-		case 1:
+		}
+	case 1:
+		for _, qmeas := range Qmeas {
 			if qmeas.Plistxc != nil && qmeas.Plistxh != nil {
 				fmt.Fprintf(fo, "%s_Hhs H d %s_Qsh Q f %s_Hcs H d %s_Qsc Q f\n",
 					qmeas.Name, qmeas.Name, qmeas.Name, qmeas.Name)
@@ -260,7 +266,9 @@ func Qmeasdmprt(fo io.Writer, id int, Qmeas []*QMEAS, k dmKind) {
 				qmeas.Name, qmeas.Name, qmeas.Name, qmeas.Name)
 			fmt.Fprintf(fo, "%s_tht h d %s_qth q f %s_tct h d %s_qtc q f\n\n",
 				qmeas.Name, qmeas.Name, qmeas.Name, qmeas.Name)
-		default:
+		}
+	default:
+		for _, qmeas := range Qmeas {
 			if qmeas.Plistxc != nil && qmeas.Plistxh != nil {
 				fmt.Fprintf(fo, "%1d %3.1f ", qmeas.Qdys.at(k).Hhr, qmeas.Qdys.at(k).H)
 				fmt.Fprintf(fo, "%1d %3.1f ", qmeas.Qdys.at(k).Chr, qmeas.Qdys.at(k).C)

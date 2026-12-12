@@ -473,17 +473,21 @@ func boildschd(Boi *BOI) {
 /* --------------------------- */
 
 func boiprint(fo io.Writer, id int, Boi []*BOI) {
-	for _, boi := range Boi {
-		switch id {
-		case 0:
-			if len(Boi) > 0 {
-				fmt.Fprintf(fo, "%s  %d\n", BOILER_TYPE, len(Boi))
-			}
+	switch id {
+	case 0:
+		if len(Boi) > 0 {
+			fmt.Fprintf(fo, "%s  %d\n", BOILER_TYPE, len(Boi))
+		}
+		for _, boi := range Boi {
 			fmt.Fprintf(fo, " %s 1 7\n", boi.Name)
-		case 1:
+		}
+	case 1:
+		for _, boi := range Boi {
 			fmt.Fprintf(fo, "%s_c c c %s_G m f %s_Ti t f %s_To t f ", boi.Name, boi.Name, boi.Name, boi.Name)
 			fmt.Fprintf(fo, "%s_Q q f  %s_E e f %s_P e f\n", boi.Name, boi.Name, boi.Name)
-		default:
+		}
+	default:
+		for _, boi := range Boi {
 			fmt.Fprintf(fo, "%c %.4g %4.2f %4.2f %4.0f %4.0f %2.0f\n",
 				boi.Cmp.Elouts[0].Control, boi.Cmp.Elouts[0].G,
 				boi.Tin, boi.Cmp.Elouts[0].Sysv, boi.Q, boi.E, boi.Ph)

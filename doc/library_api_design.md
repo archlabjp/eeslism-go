@@ -363,6 +363,7 @@ Go 版は警告を出す。Go 版の方が安全なので追随しない)。
 | 標準出力・標準エラーの出力先 | 完了(`EntryOptions`/`EntryWithOptions`。下記「標準出力・標準エラーの出力先」) |
 | 壊れた入力のファジング | 完了(`FuzzEntry`/`FuzzEntryRaw`、見つかった panic を入力エラーに。下記「壊れた入力のファジング」) |
 | ファイル I/O 抽象化 | 完了(`EntryOptions.InputFS`/`Input`/`CatalogFS`/`Output`/`WriteWorkFiles`。下記「ファイル I/O 抽象化」) |
+| context による中断 | 完了(`EntryContext(ctx, ...)` / `*InterruptedError`。下記「context による中断」) |
 
 **全セクションの DTO 化が完了**(2026-08-01)。テキスト経路はすべて DTO を通る。
 以降の残作業は「§残作業の見通し」参照。
@@ -503,7 +504,7 @@ C版が `exit(code)` していた致命的エラー(入力エラー・特異行�
   パーサの `panic(err)` は C版では入力エラー(`Eprint` + exit)に当たるものが多いと思われ、
   C版の文言・終了コードに揃えて `*ExitError` にするかは個別に C版の挙動を確認して決める。
 - 無限ループ・巨大確保(壊れた期間指定等)は panic にならないので、⑤ context 中断・
-  試行ごとのタイムアウトが無いと止められない。
+  試行ごとのタイムアウトが無いと止められない(⑤ で `EntryContext` を足した。下記「context による中断」)。
 
 ## 壊れた入力のファジング(完了)
 
@@ -523,13 +524,16 @@ Go ネイティブの fuzz で確かめる。
 - **`FuzzEntryRaw`(バイト変異)**: 入力全体を `[]byte` として変異させる(字句解析・前処理の異常系)。64KiB 超は skip。
 - **通常の `go test`**: `go test ./eeslism/...` ではシード(と `testdata/fuzz/` にあれば再現入力)だけが走る
   (`FuzzEntry` 23件・`FuzzEntryRaw` 20件で計 1 秒程度)。`TestFuzzMutatorDeterministic` が変異の決定性を確かめる。
-- **試行ごとのタイムアウト**: 各試行は goroutine で走らせ、`EESLISM_FUZZ_TIMEOUT`(既定 8s)で打ち切ってハングとする
-  (Entry は中断できないので goroutine は残る。⑤ context 中断で解消予定)。`go test -fuzz` のワーカーは1入力に 10 秒を
+- **試行ごとのタイムアウト**: 各試行は `EESLISM_FUZZ_TIMEOUT`(既定 7s)の期限付き ctx で `EntryContext` を呼ぶ
+  (⑤ context 中断。以前は goroutine とタイマーで見切り、Entry は止まらず goroutine が残っていた)。期限で中断された
+  試行は「遅い入力」(`*InterruptedError`)、期限 + 2 秒を過ぎても返らない試行は「中断できないハング」(中断の確認が
+  抜けたループ。goroutine が残る)とする。`go test -fuzz` のワーカーは1入力に 10 秒を
   超えると自ら `panic("deadlocked!")` で落ち(終了コード 2、メッセージは出ない)、どの入力で止まったかしか残らないので、
-  それより短くしてある。
+  期限 + 2 秒はそれより短くしてある。
 - **探索モード**(`EESLISM_FUZZ_FINDINGS=<dir>`): 違反をテスト失敗にせず `<dir>` に記録して探索を続ける。
   `panic-<hash>.txt` は `関数|ファイル:行|値の型` を鍵に重複除去し、最小の入力(`.input`)とスタックを残す。
-  ハングは入力ごとに `hang-<hash>.txt`(全 goroutine のスタック付き)。走り続ける goroutine が3つ溜まるとワーカーを
+  遅い入力は中断した関数(`InterruptedError.Func`)ごとに最小の入力を `slow-<hash>.txt` に残す。
+  中断できないハングは入力ごとに `hang-<hash>.txt`(全 goroutine のスタック付き)。走り続ける goroutine が3つ溜まるとワーカーを
   終了(終了コード 3)させる。`os.Stdout` をファイルに差し替えて直接出力を `stdout-*.log` に検出する。
 
 ### 回し方
@@ -599,10 +603,10 @@ COORDNT/POLYGON/TREE/SHDSCHTB と前処理)、C(機器カタログ・SYSCMP・SY
 
 重要度順。
 
-1. **遅い入力(ハングに見える)**: 窓(RMP)の幅・高さが負・巨大(Monte Carlo の形態係数計算)、PCM の `DivTemp=1e9`
-   と巨大な面積・風量など。C版も同じく数十秒〜数分かかる(負の高さで C 108 秒・Go 58 秒)か終わらないので、
-   Go 版の不具合ではない。ライブラリ利用では止められないので、⑤ context 中断で扱う(入力値の上限を設けると
-   C版との一致が崩れるので入れていない)。
+1. ~~**遅い入力(ハングに見える)**~~(⑤ context 中断で対処済み。下記「context による中断」): 窓(RMP)の幅・高さが負・巨大
+   (日影計算 `SHADOW` の格子が巨大になる)、PCM の `DivTemp=1e9`(`FNPCMStatefun` の温度分割)、DIVID の `MONT` 巨大
+   (形態係数のモンテカルロ法)など。C版も同じく数十秒〜数分かかる(負の高さで C 108 秒・Go 58 秒)か終わらないので、
+   Go 版の不具合ではない。入力値の上限を設けると C版との一致が崩れるので入れず、`EntryContext` の ctx で止める。
 2. **C版が終了コード 0 で計算を終える入力を Go 版は入力エラーにしている**(約 19 件。回帰テストの `cNote` に
    「終了コード 0」とあるもの): 同じ警告を出して続行するもの(`SCHNM` の未定義名・`Qischdlr`・`FNPws` 等)は
    ユーザー決定「Go は停止でよい」に該当する。一方、警告なし・別の文言で続行するもの
@@ -985,3 +989,155 @@ godoc の `ExampleBuilding`(`building_example_test.go`)も参照。
 - テキスト経路への影響: 既存ファイルへの変更は `InputDocument.Week`(parse 時の WEEK を保持。
   buildModel は使わない)と、テスト専用の `EntryOptions.docHook`(非公開。parse 直後の InputDocument を
   差し替える)だけ。
+
+## context による中断(完了)
+
+ライブラリとして呼んだ計算を、呼び出し側の `context.Context` で途中で止められるようにした(`cancel.go`)。
+既知の「遅い入力」(上記「壊れた入力のファジング」の残り 1.)も、入力値に上限を設けずに(C版との一致を崩さずに)
+呼び出し側の期限で止められる。CLI・`Entry`・`EntryWithOptions` の挙動(出力ファイル・標準出力・終了コード)は不変。
+
+### API
+
+Go の慣習どおり ctx を第1引数で受ける入口 `EntryContext` を足した。`EntryWithOptions` は
+`EntryContext(context.Background(), ...)` を呼ぶだけになった(互換)。ctx を `EntryOptions` のフィールドに
+入れる形は、構造体に ctx を持たせない Go の慣習(`context` パッケージの文書)に反するので採らなかった。
+将来の `Run(model, opts)` 入口も同じく `Run(ctx, model, opts)` と ctx を第1引数で受けるのがよい。
+
+```go
+func EntryContext(ctx context.Context, InFile, efl_path string, opts EntryOptions) error
+
+type InterruptedError struct {
+	Err  error  // ctx.Err()(context.Canceled / context.DeadlineExceeded)
+	Func string // 中断を検出した関数("SHADOW"・"FNPCMStatefun"・"(*simRun).dayLoop" 等)
+}
+func (e *InterruptedError) Unwrap() error // = Err
+```
+
+```go
+ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+defer cancel()
+out := eeslism.NewMemOutput()
+err := eeslism.EntryContext(ctx, "case.txt", ".", eeslism.EntryOptions{
+	InputFS: os.DirFS("cases"), CatalogFS: os.DirFS("Base"), Output: out,
+})
+switch {
+case errors.Is(err, context.DeadlineExceeded): // 期限内に終わらなかった(遅い入力など)
+case errors.Is(err, context.Canceled):         // 呼び出し側が取り消した
+}
+var ie *eeslism.InterruptedError
+if errors.As(err, &ie) {
+	log.Printf("%s で中断", ie.Func) // どの計算で時間が掛かっていたか
+}
+```
+
+- **エラーの種類**: 中断は `*InterruptedError`(`Error()` 例: `eeslism: 計算を中断しました (SHADOW): context deadline exceeded`)。
+  入力・計算の異常を表す `*ExitError`(C版の exit)・`*PanicError`(Go 版の panic)とは別の種類で、
+  `errors.As(err, &exitErr)` / `errors.As(err, &panicErr)` には掛からない。`Unwrap` が `ctx.Err()` を返すので
+  `errors.Is(err, context.Canceled)` / `context.DeadlineExceeded` で判定できる。`context.Cause` が要る場合は呼び出し側の ctx から取る。
+  `PropagatePanics` でも中断は recover して error で返す(バグではないため)。
+- **開始前に取り消し済み**: 出力先を作る前に `&InterruptedError{Func: "EntryContext"}` を返す(何も読み書きしない)。
+- **nil の ctx**: エラー(`eeslism: nil Context`)を返し、計算しない。
+
+### 仕組みと状態の置き場所
+
+- 打ち切りは `eeslismExit` と同じ2段構え: 確認箇所で中断を検出したら `eeslismInterrupt(ctx.Err())` が
+  `*InterruptedError` を値とする panic を起こし、`EntryContext` 冒頭の defer が `panicFromEeslismExit`
+  (`runtime.gopanic` 直下のフレームが `eeslismInterrupt` か)で判別して recover する。深い計算関数から
+  呼び出し元まで error を返す経路を作らずに済み、C の関数名・構成は変わらない。
+- 確認器 `*cancelPoll` は実行ごとの状態 `SIMCONTL.cancel` に持たせる(グローバル状態は増やしていない)。
+  SIMCONTL を持たない計算関数へは、既に受けている `ferr msgOut`(`Simc.msg()` が `cancel` を詰める)で届ける
+  (`SHADOW`/`SHADOWlp`)。`msgOut` も持たない PCM の物性関数(`FNPCMStatefun`/`FNPCMstate_table`)は
+  末尾に引数 `cancel *cancelPoll` を足した(呼び出し元はすべて `Simc` を持つ)。単体テストは nil を渡す。
+- **取り消しのできない ctx(`context.Background()`。CLI・`Entry`・`EntryWithOptions`)では `cancelPoll` は nil** で、
+  確認はすべて nil 判定1回で終わる。
+- `check()` は `ctx.Done()` の非ブロッキング受信1回(チャネルが空かの atomic 読み出しで済み、ロックを取らない)。
+  `tick()` は呼び出し回数を数え 1024 回に1回だけ `check()` する(内側のループ用)。PCM のループはループ変数で
+  1024 回に1回 `check()` する。
+
+### 確認箇所(遅い入力が実際に回っていたループ)
+
+既知の遅い入力をそれぞれ CLI で走らせ、SIGQUIT で数秒おきに goroutine のスタックを採って、どのループに
+居続けるかを調べてから入れた(`InterruptedError.Func` は中断を検出した関数で、回帰テストで固定している)。
+
+| 箇所 | 頻度 | 理由(遅い入力) |
+|---|---|---|
+| `EntryContext` 冒頭 | 1回 | 開始前に取り消し済みならすぐ返す |
+| `eeReadInput` 後・`initModel` 前 | 各1回 | 入力読み込み・前処理の区切り |
+| `(*simRun).dayLoop` の時間ステップの先頭 | 毎ステップ | 年間計算(30分刻み 17,520 ステップ)。1ステップは数 ms 以下 |
+| `(*simRun).vavLoop` の VAV ループ・収束計算(`LOOP_MAX`)ループ | 2回目以降の反復ごと | 収束しない系で `MaxIterate=2000000000`(evpcooling)→ `vavLoop` に居続ける |
+| `SHADOW`・`SHADOWlp` の格子ループ(loopA・loopB) | 1024 格子点に1回 | 窓の高さ `-WH 2.0 -273.15`・DIVID `DE 0.01` → `shadowStep` の `SHADOW`(`INOROUT`/`YOGEN`/`CAT`)に居続ける |
+| `FFACTOR_LP`・`MONTE_CARLO`・`GR_MONTE_CARLO` の光線ループ | 1024 本に1回 | DIVID `MONT 2000000000` → 前処理 `newShadowCalc` の `FFACTOR_LP` に居続ける(日影の事前計算)。日ループ初日の `MONTE_CARLO` 等も同じ |
+| `FNPCMStatefun`・`FNPCMstate_table` の温度分割ループ | 1024 分割に1回 | PCM `DivTemp=1e9` → 収束計算の中の `PCMwlchk` → `FNPCMStatefun`(1回の呼び出しが数秒)に居続ける |
+
+中断を検出してから返るまでは、どのケースも 1〜2 ms(期限 300 ms で 300.1〜301.9 ms で返る)。
+
+### 性能
+
+確認の追加で計算は遅くならない。年間計算 `L4_annual/standard_house/annual_test.txt` で測った
+(同じマシンで前後を交互に実行。他の作業と並行していたので壁時計は揺れるが、差は揺れの範囲内)。
+
+| 計測 | 変更前 | 変更後 |
+|---|---|---|
+| CLI(`context.Background()`、確認は nil 判定のみ)壁時計 4 回 | 17.02 / 14.97 / 13.58 / 12.73 秒 | 12.34 / 10.33 / 10.83 / 12.86 秒 |
+| 同 user CPU の最小 | 10.50 秒 | 10.62 秒 |
+| ライブラリ(`MemOutput`)`context.Background()` 4 回 | — | 13.09 / 15.16 / 12.10 / 13.14 秒(最小 12.10) |
+| ライブラリ 取り消し可能な ctx(`WithTimeout(1h)`。全確認箇所が `check`/`tick` を通る)4 回 | — | 16.37 / 12.17 / 13.66 / 13.59 秒(最小 12.17) |
+
+このケースは PCM(`DivTemp=1000`)を含むので、最も回数の多い `FNPCMStatefun` の温度分割ループの確認も通っている。
+差は計測の揺れ(同条件で ±20% 以上)より十分小さい。確認の1回は、時間ステップ・収束計算の反復では
+チャネルの空判定1回(数 ns)、内側のループでは整数のマスク判定(1024 回に1回だけ `check`)である。
+
+### 中断時の後始末と出力
+
+- **FD**: 致命的エラー・panic と同じ defer(入力ファイル・ログ・日影の `.gchi`・`Output` から作った書き込み先の `closeAll`)が
+  走ってから返るので漏れない。
+- **goroutine**: 計算は呼び出し元の goroutine だけで走り、中断の確認も同じ goroutine で行う(監視用の goroutine を作らない)ので残らない。
+- **途中まで書いた出力**: 中断までに書いたものがそのまま残る(致命的エラーで止まったときと同じ規則)。
+  `.es` は計算の最後(`Eeflclose`)で一括して書くので残らない。残るのは `.ewk`(前処理。`Output` 指定時は `WriteWorkFiles` のときだけ)・
+  `<出力名>.log`(途中まで)・`_bdh.es`(時刻ループ前に書く)・日影の `_shadow`/`_I`/`_lwr`/`_ffactor.gchi` と `_place*.gchi`(途中まで)。
+  `MemOutput` では `Create` 済みのファイルが途中までの中身で残り、`DirOutput`・OS 経路(出力先未指定)ではディスクに同じものが残る。
+  結果として使えるものは無いので、呼び出し側は中断の error を受けたら出力を捨てること(`MemOutput` なら破棄するだけ、
+  `DirOutput` ならディレクトリごと)。
+- **同じプロセスでの再実行**: 中断は実行ごとの状態(`SIMCONTL`/`simRun`/`Model`)の中で起き、パッケージ変数を持たないので、
+  中断のあと正常に実行した結果は単独実行と一致する(`TestEntry_ContextNotCanceledMatches`)。
+
+### CLI
+
+挙動は変えていない(`main.go` は `EntryWithOptions` = `context.Background()`。確認は nil 判定のみ)。
+
+**Ctrl-C(SIGINT)の提案(未実装)**: `main.go` で `ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)` を作り
+`EntryContext(ctx, ...)` を呼べば、Ctrl-C で計算を止め、開いたファイルを閉じて(ログ等はフラッシュ済みの状態で)終了できる。
+ただし現在の CLI は SIGINT でプロセスが即座に終了し(終了コード 130 相当)、ディスクには `.ewk`・途中の `.log`/`.gchi` が残るのに対し、
+この案では defer で閉じてから `*InterruptedError` を返すので、終了コード(1 か 130 にするか)・標準エラーの表示・
+閉じ方が変わる(C版は SIGINT で即終了)。C版との一致を優先して今回は入れていない。入れる場合は、終了コードを 130 にし、
+2回目の Ctrl-C では `stop()` 後の既定動作で即終了させるのがよい。
+
+### テスト(`entry_context_test.go`)
+
+- `TestEntry_ContextCanceledBeforeStart`: 取り消し済み・期限切れの ctx で即座に返り(50 ms 未満)、ファイルも標準出力も作らない。
+  `errors.Is(err, context.Canceled)`、`*ExitError`/`*PanicError` に掛からない、`Error()` の文言。
+- `TestEntry_ContextNil`: nil の ctx はエラー。
+- `TestEntry_ContextAnnualDeadline`: 年間計算(通常十数秒)を 300 ms の期限で `DeadlineExceeded` にし、期限から 100 ms 以内に返る
+  (実測 1〜2 ms)。残った出力に `_bdh.es` 以外の `.es` が無く、`.log`・`.ewk` がある。
+- `TestEntry_ContextSlowInputs`: 遅い入力5種(窓の高さ -273.15、DIVID の DE 0.01、MONT 2e9、PCM DivTemp=1e9、収束しない系で
+  MaxIterate=2e9)が 300 ms の期限で止まり、中断した関数がそれぞれ `SHADOW`・`SHADOW`・`FFACTOR_LP`・`FNPCMStatefun`・
+  `(*simRun).vavLoop` で、期限から 100 ms 以内に返る。
+- `TestEntry_ContextPropagatePanics`: `PropagatePanics` でも中断は error。
+- `TestEntry_ContextNoLeak`: OS 経路(ディスク)とメモリ経路で遅い入力の中断を繰り返しても、open FD(`/proc/self/fd`)と
+  `runtime.NumGoroutine` が増えない。
+- `TestEntry_ContextNotCanceledMatches`: 取り消し可能だが取り消さない ctx(確認の経路を通る)の結果(全出力ファイル・標準出力)が
+  `context.Background()` と完全一致。中断のあと同じプロセスで正常実行しても一致。
+- `TestEntry_ContextConcurrent`: 遅い入力1本を期限で、年間計算1本を途中で cancel しながら、正常4本を並行実行して
+  各結果が単独実行と一致(`-race`)。
+- `TestFuzzSlowInputsInterrupted`: ファジングのハーネス(`runFuzzEntry`)で遅い入力5種が「遅い入力」として返り、goroutine が残らない。
+
+### ファジング
+
+ハーネスの試行ごとのタイムアウトを ctx に切り替えた(上記「壊れた入力のファジング」の「試行ごとのタイムアウト」)。
+遅い入力は goroutine を残さずに止まるので、ワーカーの再起動(走り続ける goroutine が3つ溜まると終了)は
+「中断できないハング」(確認が抜けたループ)のときだけになった。
+
+探索(2026-12、`tests/fuzz/run_fuzz.sh FuzzEntry 5m <dir> 4`): 64,523 試行(306 試行/秒)。遅い入力は2種
+(`slow-*`: `SHADOW`・`FNPCMStatefun` で中断)で、いずれも期限で止まりゴルーチンは残らなかった。中断できないハング(`hang-*`)は
+ゼロ、ワーカーの異常終了による再起動もゼロ。別に `*PanicError` が1種見つかった(`Boiene` (mcboiler.go:338) の nil 参照。
+SYSCMP に同じ名前のボイラを2つ書いた入力。変更前のバイナリでも CLI で同じ panic になるので中断とは無関係。未対応)。

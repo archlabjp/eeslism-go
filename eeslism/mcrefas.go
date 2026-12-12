@@ -452,6 +452,7 @@ func refaldptr(load *ControlSWType, key []string, Refa *REFA) (VPTR, error) {
 	if key[1] == "Tout" {
 		vptr.V = &Refa.Toset
 		vptr.Type = VAL_CTYPE
+		vptr.Assignable = true
 		Refa.Load = load
 	} else {
 		err = errors.New("Tout expected")
@@ -466,8 +467,9 @@ func refaldptr(load *ControlSWType, key []string, Refa *REFA) (VPTR, error) {
 func refaswptr(key []string, Refa *REFA) (VPTR, error) {
 	if key[1] == "chmode" {
 		return VPTR{
-			S:    &Refa.Chmode,
-			Type: SW_CTYPE,
+			S:          &Refa.Chmode,
+			Type:       SW_CTYPE,
+			Assignable: true,
 		}, nil
 	}
 

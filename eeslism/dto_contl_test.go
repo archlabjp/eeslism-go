@@ -824,3 +824,206 @@ func TestContlInput_JSONRoundTrip(t *testing.T) {
 		t.Errorf("JSON 往復前後で CTLST が一致しない (-before +after):\n%s", diff)
 	}
 }
+
+// --------------------------------------------------------------------
+// 5. 左辺(代入先)の制限(C版との意図的な相違、escntldat.go buildContl 参照)
+// --------------------------------------------------------------------
+
+// contlAssignFixture は newContlFixture に、代入先の判定を確かめるための
+// 室・ヒートポンプ・空調負荷・蓄熱槽・配管を足したもの。
+func contlAssignFixture() (*contlFixture, *ROOM, *RMSRF) {
+	f := newContlFixture()
+
+	room := new(ROOM)
+	room.Name = "Room"
+	sd := new(RMSRF)
+	sd.Name = "Panel"
+	room.N = 1
+	room.rsrf = []*RMSRF{sd}
+	roomCmp := &COMPNT{Name: "Room", Eqptype: ROOM_TYPE, Eqp: room, Nout: 2,
+		Elouts: []*ELOUT{{Fluid: AIRa_FLD}, {Fluid: AIRx_FLD}}}
+	for _, eo := range roomCmp.Elouts {
+		eo.Cmp = roomCmp
+	}
+
+	refaCmp := &COMPNT{Name: "HP", Eqptype: REFACOMP_TYPE, Eqp: &REFA{Name: "HP"}, Nout: 1,
+		Elouts: []*ELOUT{{Fluid: WATER_FLD}}}
+	hcldCmp := &COMPNT{Name: "AC", Eqptype: HCLOAD_TYPE, Eqp: &HCLOAD{}, Nout: 1,
+		Elouts: []*ELOUT{{Fluid: AIRa_FLD}}}
+	stank := &STANK{Name: "Tank", Ndiv: 2, Tssold: []float64{50, 40}}
+	stankCmp := &COMPNT{Name: "Tank", Eqptype: STANK_TYPE, Eqp: stank}
+	pipeCmp := &COMPNT{Name: "Pipe", Eqptype: PIPEDUCT_TYPE, Eqp: &PIPE{Name: "Pipe"}, Nout: 1,
+		Elouts: []*ELOUT{{Fluid: WATER_FLD}}}
+	for _, c := range []*COMPNT{refaCmp, hcldCmp, pipeCmp} {
+		c.Elouts[0].Cmp = c
+	}
+
+	f.Compnt = append(f.Compnt, roomCmp, refaCmp, hcldCmp, stankCmp, pipeCmp)
+	return f, room, sd
+}
+
+// 制御用の設定値・切替状態は左辺に書ける。
+func TestBuildContl_AssignableLeftSides(t *testing.T) {
+	f, room, _ := contlAssignFixture()
+	boi := f.Compnt[0].Eqp.(*BOI)
+	valv := f.Compnt[2].Eqp.(*VALV)
+	refa := f.Compnt[4].Eqp.(*REFA)
+	hcld := f.Compnt[5].Eqp.(*HCLOAD)
+	pipe := f.Compnt[7].Eqp.(*PIPE)
+
+	set := func(lft, rgt string) ContlDef { return ContlDef{Sets: []ContlSet{{Lft: lft, Rgt: rgt}}} }
+	load := func(lft, rgt string) ContlDef {
+		return ContlDef{Sets: []ContlSet{{Load: &ContlLoad{}, Lft: lft, Rgt: rgt}}}
+	}
+	in := &ContlInput{Controls: []ContlDef{
+		set("HeatPath", "ON"),         // 0 経路
+		set("HeatPath_control", "ON"), // 1 経路 _control
+		set("Boiler", "OFF"),          // 2 機器
+		set("Boiler_control", "OFF"),  // 3 機器 _control
+		set("HP_chmode", "HEAT"),      // 4 冷暖切替(REFA)
+		set("AC_chmode", "COOL"),      // 5 冷暖切替(HCLOAD)
+		set("HotValv", "0.5"),         // 6 弁
+		set("HotValv_value", "0.3"),   // 7 弁 _value
+		load("Boiler_Tout", "60"),     // 8 LOAD ボイラ
+		load("HP_Tout", "45"),         // 9 LOAD ヒートポンプ
+		load("AC_Tout", "26"),         // 10 LOAD 空調負荷
+		load("AC_xout", "0.01"),       // 11 LOAD 空調負荷 湿度
+		load("Pipe_Tout", "40"),       // 12 LOAD 配管
+		load("Room_Tr", "20"),         // 13 LOAD 室温
+		load("Room_Tot", "20"),        // 14 LOAD 作用温度
+		load("Room_RH", "50"),         // 15 LOAD 相対湿度
+		load("Room_xr", "0.008"),      // 16 LOAD 絶対湿度
+		load("Room_Tdp", "10"),        // 17 LOAD 露点温度
+	}}
+	ct, _, _ := buildContlFrom(in, f)
+
+	if len(ct) != len(in.Controls) {
+		t.Fatalf("CONTL の数 = %d, want %d", len(ct), len(in.Controls))
+	}
+	wantS := map[int]*ControlSWType{
+		0: &f.Mpath[0].Control, 1: &f.Mpath[0].Control,
+		2: &f.Compnt[0].Elouts[0].Control, 3: &f.Compnt[0].Elouts[0].Control,
+		4: &refa.Chmode, 5: &hcld.Chmode,
+	}
+	wantV := map[int]*float64{
+		6: &valv.X, 7: &valv.X,
+		8: &boi.Toset, 9: &refa.Toset, 10: &hcld.Toset, 11: &hcld.Xoset, 12: &pipe.Toset,
+	}
+	for i, c := range ct {
+		lft := in.Controls[i].Sets[0].Lft
+		if c.Cst == nil {
+			t.Errorf("%d `%s`: 代入できるはずの左辺がエラーになった", i, lft)
+			continue
+		}
+		if p, ok := wantS[i]; ok && c.Cst.Lft.S != p {
+			t.Errorf("%d `%s`: 左辺の参照先が違う", i, lft)
+		}
+		if p, ok := wantV[i]; ok && c.Cst.Lft.V != p {
+			t.Errorf("%d `%s`: 左辺の参照先が違う", i, lft)
+		}
+	}
+	if room.rmld == nil {
+		t.Fatalf("LOAD Room_Tr で RMLOAD が確保されていない")
+	}
+	for i := 13; i <= 14; i++ {
+		if ct[i].Cst != nil && ct[i].Cst.Lft.V != &room.rmld.Tset {
+			t.Errorf("%d: 左辺が &rmld.Tset に解決されていない", i)
+		}
+	}
+	for i := 15; i <= 17; i++ {
+		if ct[i].Cst != nil && ct[i].Cst.Lft.V != &room.rmld.Xset {
+			t.Errorf("%d: 左辺が &rmld.Xset に解決されていない", i)
+		}
+	}
+}
+
+// スケジュール現在値・気象値・計算状態は、名前が解決できても左辺に書くと
+// 構築時エラーになり(Cst=nil)、参照先は書き換わらない。
+func TestBuildContl_NonAssignableLeftSidesAreRejected(t *testing.T) {
+	cases := []struct {
+		name string
+		lft  string
+		load bool
+		sw   bool // 切替型の左辺(右辺に ON を使う)
+	}{
+		{"設定値スケジュール", "Tset", false, false},
+		{"切替スケジュール", "ACMode", false, true},
+		{"気象 外気温", "Ta", false, false},
+		{"気象 外気絶対湿度", "xa", false, false},
+		{"外表面 直達日射", "South_Idre", false, false},
+		{"機器の出口温度", "Coil_Taout", false, false},
+		{"室温", "Room_Tr", false, false},
+		{"室の表面温度", "Room_Panel_Ts", false, false},
+		{"蓄熱槽の槽内温度", "Tank_Ts_t", false, false},
+		{"配管の出口温度", "Pipe_Tout", false, false},
+		{"経路名_制御以外", "HeatPath_G", false, false}, // 以前から型が決まらず右辺の解決で失敗していた
+		{"LOAD 室の表面温度", "Room_Panel_Ts", true, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			f, room, _ := contlAssignFixture()
+			valBefore := append([]float64(nil), f.Schdl.Val...)
+			iswBefore := append([]ControlSWType(nil), f.Schdl.Isw...)
+			taBefore, xaBefore := f.Wd.T, f.Wd.X
+
+			rgt := "1"
+			if c.sw {
+				rgt = "ON"
+			}
+			s := ContlSet{Lft: c.lft, Rgt: rgt}
+			if c.load {
+				s.Load = &ContlLoad{}
+			}
+			ct, _, _ := buildContlFrom(&ContlInput{Controls: []ContlDef{{Sets: []ContlSet{s}}}}, f)
+
+			if len(ct) != 1 {
+				t.Fatalf("CONTL の数 = %d, want 1", len(ct))
+			}
+			if ct[0].Cst != nil {
+				t.Fatalf("`%s` が左辺として受理された: %+v", c.lft, ct[0].Cst)
+			}
+
+			// 実行しても何も書き換わらない(Cst=nil は Contlschdlr が読み飛ばす)
+			Contlschdlr(f.Simc, ct, f.Mpath, nil)
+			if !cmp.Equal(valBefore, f.Schdl.Val) || !cmp.Equal(iswBefore, f.Schdl.Isw) {
+				t.Errorf("スケジュール現在値が書き換わった")
+			}
+			if f.Wd.T != taBefore || f.Wd.X != xaBefore {
+				t.Errorf("気象値が書き換わった")
+			}
+
+			if c.load {
+				// 代入できない LOAD 指定は負荷計算の副作用を残さない
+				if room.rmld != nil {
+					t.Errorf("RMLOAD が確保された(室温が設定値 0 に固定されてしまう)")
+				}
+				for _, eo := range f.Compnt[3].Elouts {
+					if eo.Eldobj != nil || eo.Emonitr != nil {
+						t.Errorf("負荷監視の結線が張られた")
+					}
+				}
+			}
+		})
+	}
+}
+
+// 条件式・右辺(読む側)は従来どおり何でも書ける。
+func TestBuildContl_NonAssignableNamesCanStillBeRead(t *testing.T) {
+	f, _, _ := contlAssignFixture()
+	stank := f.Compnt[6].Eqp.(*STANK)
+	ct, _, _ := buildContlFrom(&ContlInput{Controls: []ContlDef{
+		{
+			If:   &ContlCond{Lft1: "Tank_Ts_t", Op: ">", Rgt: "Tset"},
+			Sets: []ContlSet{{Load: &ContlLoad{}, Lft: "Boiler_Tout", Rgt: "Ta"}},
+		},
+	}}, f)
+	if ct[0].Cif.Lft1.V != &stank.Tssold[0] {
+		t.Errorf("条件式で `Tank_Ts_t` が読めない")
+	}
+	if ct[0].Cif.Rgt.V != &f.Schdl.Val[0] {
+		t.Errorf("条件式の右辺で `Tset` が読めない")
+	}
+	if ct[0].Cst == nil || ct[0].Cst.Rgt.V != &f.Wd.T {
+		t.Errorf("設定式の右辺で `Ta` が読めない")
+	}
+}

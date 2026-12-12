@@ -262,8 +262,9 @@ func pathvptr(key []string, Mpath []*MPATH) (VPTR, CTLPATH, error) {
 
 			if len(key) == 1 || string(key[1]) == "control" {
 				vptr = VPTR{
-					Type: SW_CTYPE,
-					S:    &Mp.Control,
+					Type:       SW_CTYPE,
+					S:          &Mp.Control,
+					Assignable: true,
 				}
 			}
 			found = true
@@ -311,8 +312,9 @@ func pathvptr(key []string, Mpath []*MPATH) (VPTR, CTLPATH, error) {
 
 				if len(key) == 1 || key[1] == "control" {
 					vptr = VPTR{
-						Type: SW_CTYPE,
-						S:    &Plist.Control,
+						Type:       SW_CTYPE,
+						S:          &Plist.Control,
+						Assignable: true, // ただし err が残るので左辺では使えない(上記)
 					}
 				} else if key[1] == "G" {
 					vptr = VPTR{
@@ -360,11 +362,13 @@ func compntvptr(key []string, Compnt *COMPNT) (VPTR, error) {
 				vptr.S = &Eo.Control
 			}
 			vptr.Type = SW_CTYPE
+			vptr.Assignable = true
 		} else {
 			v := Compnt.Eqp.(*VALV)
 			vptr = VPTR{
-				V:    &v.X,
-				Type: VAL_CTYPE,
+				V:          &v.X,
+				Type:       VAL_CTYPE,
+				Assignable: true,
 			}
 			v.Org = true
 		}
@@ -433,7 +437,9 @@ func loadptr(loadcmp *COMPNT, load *ControlSWType, s string, _Compnt []*COMPNT, 
 				case ROOM_TYPE:
 					if SIMUL_BUILDG {
 						Room = Compnt.Eqp.(*ROOM)
-						if Room.rmld == nil {
+						// `<室>_<面>_Ts` は代入できない(roomldptr 参照)ので RMLOAD を
+						// 確保しない(確保すると負荷出力が増えるなど計算に影響する)。
+						if Room.rmld == nil && !roomldSurfaceTs(key) {
 							Room.rmld = new(RMLOAD)
 							if Room.rmld == nil {
 								Ercalloc(ferr, 1, "roomldptr")
@@ -455,6 +461,12 @@ func loadptr(loadcmp *COMPNT, load *ControlSWType, s string, _Compnt []*COMPNT, 
 					}
 				}
 
+				if err == nil && !vptr.Assignable {
+					// 代入できない左辺(LOAD 指定の <室>_<面>_Ts、または負荷計算に
+					// 対応しない機器)。buildContl が構築時エラーにするので、
+					// 負荷監視の結線(Eldobj/Emonitr)は張らない。
+					break
+				}
 				if err == nil {
 					if loadcmp == nil {
 						loadcmp = Compnt

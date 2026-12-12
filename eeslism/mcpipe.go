@@ -206,11 +206,13 @@ func pipeldsptr(load *ControlSWType, key []string, Pipe *PIPE, idmrk *byte) (VPT
 	if key[1] == "Tout" {
 		vptr.V = &Pipe.Toset
 		vptr.Type = VAL_CTYPE
+		vptr.Assignable = true
 		Pipe.Loadt = load
 		*idmrk = 't'
 	} else if Pipe.Cat.Type == DUCT_PDT && key[1] == "xout" {
 		vptr.V = &Pipe.Xoset
 		vptr.Type = VAL_CTYPE
+		vptr.Assignable = true
 		Pipe.Loadx = load
 		*idmrk = 'x'
 	} else {

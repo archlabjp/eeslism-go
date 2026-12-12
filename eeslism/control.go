@@ -114,6 +114,12 @@ type VPTR struct {
 	Type VPtrType
 	V    *float64       // VAL_CTYPE の参照先
 	S    *ControlSWType // SW_CTYPE の参照先
+
+	// Assignable は V / S が CONTL の左辺(代入先)として書いてよい
+	// 「制御用の設定値・切替状態」かどうか(CTLST 参照)。C版には無い。
+	// ctlvptr / kynameptr / 各 *vptr / loadptr 系が名前を解決するときに
+	// キーごとに設定する。条件式・右辺(読む側)では見ない。
+	Assignable bool
 }
 
 // CTLPATH は制御の左辺が経路の切替状態だったときの経路自身への参照。

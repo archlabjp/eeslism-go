@@ -443,8 +443,9 @@ func stheatvptr(key []string, Stheat *STHEAT) (VPTR, CTLPATH, error) {
 			Type: 's',
 		}
 		vptr = VPTR{
-			S:    &Stheat.Cmp.Control,
-			Type: SW_CTYPE,
+			S:          &Stheat.Cmp.Control,
+			Type:       SW_CTYPE,
+			Assignable: true,
 		}
 	default:
 		err = errors.New("'Ts' or 'control' is expected")

@@ -233,6 +233,7 @@ func valv_vptr(key []string, Valv *VALV) (VPTR, error) {
 	if strings.Compare(key[1], "value") == 0 {
 		vptr.V = &Valv.X
 		vptr.Type = VAL_CTYPE
+		vptr.Assignable = true
 	} else {
 		err = errors.New("'value' is expected")
 	}

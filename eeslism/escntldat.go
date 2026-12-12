@@ -149,12 +149,17 @@ func parseContl(fi *EeTokens, ferr *os.File) *ContlInput {
 	return in
 }
 
+// errContlNotAssignable は CONTL の左辺が名前としては解決できたが、
+// 代入先として許されない変数(VPTR.Assignable=false)だったことを表す。
+var errContlNotAssignable = errors.New("CONTL: left-hand side is not assignable")
+
 // buildContl は CONTL の DTO から内部モデル(`Ct`/`Ci`/`Cs`)を構築する。
 //
 // テキスト経路(Contrldata)とプログラマティック経路が共有する唯一の構築処理。
 // ここで行うこと:
 //   - 条件式・設定式の左右辺の名前解決(dto_contl.go の表を参照)
 //   - `LOAD` の負荷モード決定と、負荷計算を行う機器への結線(loadptr)
+//   - 左辺が代入できる変数(VPTR.Assignable)かの検査(C版には無い)
 //   - `TVALV` の温調弁設定(buildValvControl)
 //
 // C 版は1エントリを記述順に処理するが、DTO は節の種類ごとにフィールドを持つため
@@ -238,6 +243,25 @@ func buildContl(in *ContlInput, Ct *[]*CONTL, Ci *[]*CTLIF,
 				vptr, err = loadptr(contlLoadComp(set.LoadComp, Compnt), load, set.Lft, Compnt, Simc.Ferr)
 			} else {
 				vptr, vpath, err = ctlvptr(set.Lft, Simc, Compnt, Mpath, Wd, Exsf, Schdl)
+			}
+
+			// 【C版との意図的な相違】左辺(代入先)は制御用の設定値・切替状態
+			// (VPTR.Assignable、一覧は control.go の CTLST)に限る。
+			// C版は名前が解決できれば何にでも代入するが、
+			//   - スケジュール現在値・気象値・室温や出口温度などの計算状態に書くと、
+			//     入力値や物理計算の結果を黙って上書きして計算を壊す
+			//   - スケジュール現在値は同じ時刻に既に読んだモデル(窓・換気等)と
+			//     後で読むモデルとで値が食い違う
+			//   - 蓄熱槽 Tssold・デシカント *old 等の前時刻値に書くと状態そのものが壊れる
+			// ため、名前は解決できても代入先として不適切なものは構築時エラーにする。
+			// 扱いは名前が解決できないときと同じ(`<Contrldata>` を出して
+			// Contl.Cst=nil、計算は続行)。条件式・右辺(読む側)は従来どおり何でも可。
+			if err == nil && !vptr.Assignable {
+				Eprint(Simc.Ferr, "<Contrldata>", fmt.Sprintf(" %s は制御で代入できない変数です"+
+					"(代入できるのは 経路の切替 <経路名>[_control]、機器の運転切替 <機器名>[_control]、"+
+					"冷暖切替 <機器名>_chmode、弁開度 <弁名>[_value]、"+
+					"LOAD 指定時の負荷計算設定値 <機器名>_Tout 等 だけ)", set.Lft))
+				err = errContlNotAssignable
 			}
 
 			if err == nil {

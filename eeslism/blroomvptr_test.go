@@ -108,14 +108,17 @@ func TestRoomldptr(t *testing.T) {
 		{"RH", []string{"", "RH"}, 'x', 0, 'r', false},
 		{"Tdp", []string{"", "Tdp"}, 'x', 0, 'd', false},
 		{"xr", []string{"", "xr"}, 'x', 0, 'x', false},
-		{"Ts", []string{"", "Wall1", "Ts"}, 't', 0, 0, false},
+		// `<室>_<面>_Ts` は代入できない(Assignable=false)ので idmrk / rmld.loadt の
+		// 副作用を起こさない(C版は idmrk='t' を立てる。roomldptr 参照)
+		{"Ts", []string{"", "Wall1", "Ts"}, 0, 0, 0, false},
 		{"Invalid", []string{"", "Invalid"}, 0, 0, 0, true},
 	}
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			var idmrk byte
-			_, err := roomldptr(&load, tc.key, Room, &idmrk)
+			Room.rmld.loadt = nil
+			vptr, err := roomldptr(&load, tc.key, Room, &idmrk)
 
 			if (err != nil) != tc.exp_err {
 				t.Errorf("Expected error: %v, but got: %v", tc.exp_err, err)
@@ -123,6 +126,16 @@ func TestRoomldptr(t *testing.T) {
 			if err == nil {
 				if idmrk != tc.idmrk {
 					t.Errorf("Expected idmrk: %c, but got: %c", tc.idmrk, idmrk)
+				}
+				// 代入できるのは rmld の設定値だけ。表面温度は代入不可で loadt も立てない
+				if wantAssignable := tc.idmrk != 0; vptr.Assignable != wantAssignable {
+					t.Errorf("Assignable = %v, want %v", vptr.Assignable, wantAssignable)
+				}
+				if tc.idmrk == 't' && Room.rmld.loadt == nil {
+					t.Errorf("rmld.loadt が設定されていない")
+				}
+				if tc.idmrk == 0 && Room.rmld.loadt != nil {
+					t.Errorf("代入できない左辺なのに rmld.loadt が設定された")
 				}
 				if tc.tropt != 0 && Room.rmld.tropt != tc.tropt {
 					t.Errorf("Expected tropt: %c, but got: %c", tc.tropt, Room.rmld.tropt)

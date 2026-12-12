@@ -142,45 +142,61 @@ func roomldptr(load *ControlSWType, key []string, Room *ROOM, idmrk *byte) (VPTR
 	case "Tr":
 		vptr.V = &Room.rmld.Tset
 		vptr.Type = VAL_CTYPE
+		vptr.Assignable = true
 		Room.rmld.loadt = load
 		Room.rmld.tropt = 'a'
 		*idmrk = 't'
 	case "Tot":
 		vptr.V = &Room.rmld.Tset
 		vptr.Type = VAL_CTYPE
+		vptr.Assignable = true
 		Room.rmld.loadt = load
 		Room.rmld.tropt = 'o'
 		*idmrk = 't'
 	case "RH":
 		vptr.V = &Room.rmld.Xset
 		vptr.Type = VAL_CTYPE
+		vptr.Assignable = true
 		Room.rmld.loadx = load
 		Room.rmld.hmopt = 'r'
 		*idmrk = 'x'
 	case "Tdp":
 		vptr.V = &Room.rmld.Xset
 		vptr.Type = VAL_CTYPE
+		vptr.Assignable = true
 		Room.rmld.loadx = load
 		Room.rmld.hmopt = 'd'
 		*idmrk = 'x'
 	case "xr":
 		vptr.V = &Room.rmld.Xset
 		vptr.Type = VAL_CTYPE
+		vptr.Assignable = true
 		Room.rmld.loadx = load
 		Room.rmld.hmopt = 'x'
 		*idmrk = 'x'
 	default:
 		// key[2] == "Ts" のように key[1] 以外を参照する条件が混在するため default 内で処理
-		if len(key) > 2 && key[2] == "Ts" {
-
+		if roomldSurfaceTs(key) {
+			// 【C版との意図的な相違】`LOAD <室>_<面>_Ts=<値>` は代入できない(Assignable=false)。
+			//
+			// C版はここで vptr に**実際の表面温度 Sd->Ts** を入れ、rmld->loadt = load を
+			// 立てる。しかし
+			//   - Sd.Ts は毎時刻の壁体・室の熱収支計算で上書きされる計算状態で、
+			//     CONTL で書いても設定値として使われない(前時刻の表面温度を壊すだけ)。
+			//   - rmld.loadt が立つと roomldschd は rmld.Tset を室温設定値として使うが、
+			//     この形式では Tset が設定されない(C版は malloc の未初期化値、Go版は 0)。
+			//     実測(radiant_floor を `LOAD LivingRoom_LRFP_Ts=30` に変えたもの)では
+			//     C版・Go版とも室温が 0.00℃ に固定され、表面温度の指定は効かなかった。
+			// したがって負荷計算の設定値として機能しない誤用とみなし、構築時エラーにする
+			// (buildContl 参照)。エラーにした設定式が計算を壊さないよう、C版にある
+			// rmld.loadt / idmrk の副作用は起こさない(loadptr も RMLOAD を確保せず、
+			// 負荷監視の結線も張らない)。
 			for i = 0; i < Room.N; i++ {
 				Sd = Room.rsrf[i]
 
 				if Sd.Name == key[1] {
 					vptr.V = &Sd.Ts
 					vptr.Type = VAL_CTYPE
-					Room.rmld.loadt = load
-					*idmrk = 't'
 					err = nil
 					break
 				}
@@ -192,6 +208,19 @@ func roomldptr(load *ControlSWType, key []string, Room *ROOM, idmrk *byte) (VPTR
 	}
 
 	return vptr, err
+}
+
+// roomldSurfaceTs は roomldptr の key が `<室>_<面>_Ts`(表面温度)の形式かを返す。
+// この形式は代入できない(roomldptr 参照)ので、loadptr は RMLOAD を確保しない。
+func roomldSurfaceTs(key []string) bool {
+	if len(key) < 2 {
+		return false
+	}
+	switch key[1] {
+	case "Tr", "Tot", "RH", "Tdp", "xr":
+		return false
+	}
+	return len(key) > 2 && key[2] == "Ts"
 }
 
 /* ------------------------------------------- */

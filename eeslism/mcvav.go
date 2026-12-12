@@ -297,13 +297,15 @@ func vavswptr(key []string, VAV *VAV) (VPTR, error) {
 	switch key[1] {
 	case "chmode":
 		return VPTR{
-			S:    &VAV.Chmode,
-			Type: SW_CTYPE,
+			S:          &VAV.Chmode,
+			Type:       SW_CTYPE,
+			Assignable: true,
 		}, nil
 	case "control":
 		return VPTR{
-			S:    &VAV.Cmp.Elouts[0].Control,
-			Type: SW_CTYPE,
+			S:          &VAV.Cmp.Elouts[0].Control,
+			Type:       SW_CTYPE,
+			Assignable: true,
 		}, nil
 	}
 	return VPTR{}, errors.New("vavswptr error")

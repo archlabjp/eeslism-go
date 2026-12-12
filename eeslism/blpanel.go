@@ -394,6 +394,7 @@ func rdpnlldsptr(load *ControlSWType, key []string, Rdpnl *RDPNL, idmrk *byte) (
 	if key[1] == "Tout" {
 		vptr.V = &Rdpnl.Toset
 		vptr.Type = VAL_CTYPE
+		vptr.Assignable = true
 		Rdpnl.Loadt = load
 		*idmrk = 't'
 	} else {

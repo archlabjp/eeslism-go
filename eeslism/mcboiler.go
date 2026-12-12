@@ -414,6 +414,7 @@ func boildptr(load *ControlSWType, key []string, Boi *BOI) (VPTR, error) {
 	if strings.Compare(key[1], "Tout") == 0 {
 		vptr.V = &Boi.Toset
 		vptr.Type = VAL_CTYPE
+		vptr.Assignable = true
 		Boi.Load = load
 	} else {
 		err = errors.New("Tout expected")

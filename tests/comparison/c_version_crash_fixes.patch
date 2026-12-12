@@ -30,10 +30,21 @@ index aa92aad..52dca1b 100644
  	char	hptest[SCHAR];
  	sprintf(hptest, "Main3");
 diff --git a/Source/bl/blwall.c b/Source/bl/blwall.c
-index 4800a6f..f38312e 100644
+index 4800a6f..a0463e4 100644
 --- a/Source/bl/blwall.c
 +++ b/Source/bl/blwall.c
-@@ -316,7 +316,7 @@ void Wallfdc(int M, int mp, double *res, double *cap, double Wp, double *UX,
+@@ -247,7 +247,9 @@ void Wallfdc(int M, int mp, double *res, double *cap, double Wp, double *UX,
+ 	{
+ 		// PCM内蔵床暖房の計算に活用するためcapをコピーして保持
+ 		captempL[m] = cap[m];
+-		captempR[m] = cap[m + 1];
++		// m == M のとき cap[M + 1] は確保範囲外になり得る（typ 'H' の壁では Mw->cap が M + 1 要素）。
++		// captempR[M] はどこからも参照されないため、範囲外を読まずに 0 とする
++		captempR[m] = (m < M) ? cap[m + 1] : 0.0;
+ 	}
+ 
+ 	for (m = 0; m < M; m++, PCMrate++, Welm++, pcmstate++)
+@@ -316,7 +318,7 @@ void Wallfdc(int M, int mp, double *res, double *cap, double Wp, double *UX,
  				(pcmstate + 1)->tempPCMave = (Twd[m] + Twd[m + 1]) * 0.5;
  				(pcmstate + 1)->tempPCMNodeL = Twd[m];
  				(pcmstate + 1)->tempPCMNodeR = Twd[m + 1];
@@ -126,10 +137,10 @@ index a660340..880d3a8 100644
  	//////////////////////////////////////
  	//printf("InputEnd\n");
 diff --git a/Source/ee/eepathdat.c b/Source/ee/eepathdat.c
-index 443e9fc..5136047 100644
+index 443e9fc..0dfc2f6 100644
 --- a/Source/ee/eepathdat.c
 +++ b/Source/ee/eepathdat.c
-@@ -63,6 +63,18 @@ void Pathdata (FILE *f, char *errkey, SIMCONTL *Simc, WDAT *Wd, int  Ncompnt,  C
+@@ -63,15 +63,24 @@ void Pathdata (FILE *f, char *errkey, SIMCONTL *Simc, WDAT *Wd, int  Ncompnt,  C
  	Nm = Mpathcount ( f, &Npl ) ;
  	*Nplist = Npl * 2 ;
  
@@ -148,7 +159,26 @@ index 443e9fc..5136047 100644
  	if ( Nm > 0 )
  	{
  		if (( *M = ( MPATH * ) malloc (( Nm * 2 ) * sizeof ( MPATH ))) == NULL )
-@@ -567,15 +579,20 @@ void Pathdata (FILE *f, char *errkey, SIMCONTL *Simc, WDAT *Wd, int  Ncompnt,  C
+ 			Ercalloc ( Nm * 2, "<Pathdata> Mpath alloc" ) ;
+ 
+ 		Mpathinit ( Nm * 2, *M ) ;
+-
+-		for ( i = 0; i < Nm * 2; i++, mpi++ )
+-			mpi = M[i] ;
+ 	}
+ 
+ 	if ( Npl > 0 )
+@@ -80,9 +89,6 @@ void Pathdata (FILE *f, char *errkey, SIMCONTL *Simc, WDAT *Wd, int  Ncompnt,  C
+ 			Ercalloc ( Npl * 2, "<Pathdata> Plist alloc" ) ;
+ 
+ 		Plistinit ( Npl * 2, *Plst ) ;
+-
+-		for ( i = 0; i < Npl * 2; i++, Pl++ )
+-			Pl = Plst[i] ;
+ 	}
+ 
+ 	Mpath = *M ;
+@@ -567,15 +573,20 @@ void Pathdata (FILE *f, char *errkey, SIMCONTL *Simc, WDAT *Wd, int  Ncompnt,  C
  				if (idci == 1)
  				{
  					pelmci(Mpath->fluid, Pelm, errkey);
@@ -174,7 +204,7 @@ index 443e9fc..5136047 100644
  				}
  			}
  		}
-@@ -612,7 +629,10 @@ void Pathdata (FILE *f, char *errkey, SIMCONTL *Simc, WDAT *Wd, int  Ncompnt,  C
+@@ -612,7 +623,10 @@ void Pathdata (FILE *f, char *errkey, SIMCONTL *Simc, WDAT *Wd, int  Ncompnt,  C
  			else
  			{
  				Mpath->type = Plist->type = CIR_PTYP;
@@ -186,7 +216,7 @@ index 443e9fc..5136047 100644
  			}
  
  			if ( DEBUG )
-@@ -626,7 +646,8 @@ void Pathdata (FILE *f, char *errkey, SIMCONTL *Simc, WDAT *Wd, int  Ncompnt,  C
+@@ -626,7 +640,8 @@ void Pathdata (FILE *f, char *errkey, SIMCONTL *Simc, WDAT *Wd, int  Ncompnt,  C
  				//printf("m=%d \n", m);
  				//if((Pelm-1)->out != NULL)
  					//printf("name=%s\n", (Pelm-1)->out->cmp->name) ;
@@ -196,7 +226,7 @@ index 443e9fc..5136047 100644
  			}
  		}
  		else
-@@ -669,7 +690,10 @@ void Pathdata (FILE *f, char *errkey, SIMCONTL *Simc, WDAT *Wd, int  Ncompnt,  C
+@@ -669,7 +684,10 @@ void Pathdata (FILE *f, char *errkey, SIMCONTL *Simc, WDAT *Wd, int  Ncompnt,  C
  
  				Pelm = (Plist->pelm) + 1;
  				for (m = 1; m < Plist->Nelm; m++, Pelm++)

@@ -385,6 +385,9 @@ type PLIST struct {
 	Nvav        int           // 経路中のVAVユニットの数
 	NOMVAV      int           // OM用変風量制御ユニット数
 	N           int           // 流量計算の時の番号
+	// Go / Rate は SYSPTH の `(流量)` / 流量比率の解決先(resolvePathFlow)。数値なら
+	// 定数だが、名前なら設定値スケジュールの現在値 &Schdl.Val[k] や envptr の
+	// 参照先を指し、毎時刻変わる(CONTL の代入で書き換わることもある)。
 	Go          *float64      // 流量の計算に使用される係数
 	Gcalc       float64       // 温調弁によって計算された流量を記憶する変数
 	G           float64       // 流量
@@ -412,7 +415,7 @@ type MPATH struct {
 	Plist   []*PLIST      // 末端経路
 	Pl      []*PLIST      // 末端経路を格納する配列へのポインタ
 	Rate    bool          // 流量比率(Plist[x].Rate)が入力されている経路ならtrue
-	G0      *float64      // 流量比率設定時の既知流量へのポインタ
+	G0      *float64      // 流量比率設定時の既知流量へのポインタ(他の末端経路の計算値 Plist.G を指す)
 	Cbcmp   []*COMPNT     // 流量連立方程式を解くときに使用する分岐・合流機器
 }
 
@@ -423,6 +426,8 @@ type VALV struct {
 	Name     string
 	Count    int
 	X        float64       // バルブ開度
+	// Xinit / Tset はスケジュール現在値 &Schdl.Val[k] か envptr の参照先を指す
+	// (毎時刻変わる)。Tin / Tout / MGo は経路上の計算値を指す。
 	Xinit    *float64      // バルブ開度の初期値
 	Org      bool          // CONTRLで指定されているとき true
 	Cmp      *COMPNT

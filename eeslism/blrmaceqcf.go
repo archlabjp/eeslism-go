@@ -103,6 +103,7 @@ func Rmexct(Simc *SIMCONTL, Room []*ROOM, Sd []*RMSRF, Wd *WDAT, Exs []*EXSF, Sn
 				if rm.Nfsolfix == 0 {
 					// 床の日射吸収比率は固定
 					rsd.ffix_flg = '*'
+					// 入力で決まる値ではなく、毎時刻 flrsr(スケジュール可)から作り直す
 					rsd.fsol = CreateConstantValuePointer(*rm.flrsr * rsd.A / rm.FArea)
 				}
 			}

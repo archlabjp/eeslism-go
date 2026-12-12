@@ -326,6 +326,8 @@ func Evaccfv(Evac []*EVAC, ferr *os.File) {
 			Gwet := EoTwet.G
 
 			if cat.Nlayer > 0 {
+				// 【注意】機器ごとの状態から求めた値をカタログ(共有されうる)に書き込む
+				// (C版と同じ)。この機器の係数計算で直後に使うだけなので結果には影響しない。
 				Ts := evac.Ts
 				Tsave := 0.0
 				for ii := 0; ii < cat.N; ii++ {

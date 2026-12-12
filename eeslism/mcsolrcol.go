@@ -150,6 +150,9 @@ func Collint(Coll []*COLL, Exs []*EXSF, Wd *WDAT, ferr *os.File) {
 		}
 
 		// 総合熱損失係数[W/(m2･K)]の計算
+		// 【注意】機器ごとのループだがカタログ(共有されうる)に書き込む。入力 b1/Fd
+		// だけから決まる値なので、同じカタログを複数台が使っても結果は変わらない
+		// (C版と同じ。比較ケース solar_collector/collector_shared_cat_test.txt)。
 		coll.Cat.Ko = coll.Cat.b1 / coll.Cat.Fd
 	}
 }

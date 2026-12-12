@@ -147,10 +147,15 @@ type rmsrfInput struct {
 }
 
 // rmsrfSchd は RMSRF のうちスケジュール値・設定値を指す *float64。
+// 指す先は設定値スケジュールの現在値 &Schdl.Val[k](毎時刻 Eeschdlr が更新)か、
+// envptr の参照先か、定数値として確保した値(roomValPtr 参照)。入力値のように
+// 見えても毎時刻変わりうる。
 type rmsrfSchd struct {
 	// ---- 壁体、窓熱抵抗 ----
 
-	fsol *float64 // 部位室内表面の日射吸収比率 [-]
+	// fsol は部位室内表面の日射吸収比率 [-]。fsol 未指定の室の床では、Rmexct が
+	// 毎時刻 flrsr(スケジュール可)から計算した定数ポインタに張り替える。
+	fsol *float64
 
 	alicsch *float64
 	alirsch *float64
@@ -892,6 +897,8 @@ type roomInput struct {
 
 // roomSchd は ROOM のうちスケジュール値・設定値を指す *float64。
 // 指す先はスケジュールの現在値か、定数値として確保した値(roomValPtr 参照)。
+// スケジュールの現在値 &Schdl.Val[k] は毎時刻 Eeschdlr が更新し、CONTL の代入で
+// 書き換わることもあるので、入力値のように見えても毎時刻変わりうる。
 type roomSchd struct {
 	MCAP     *float64
 	CM       *float64

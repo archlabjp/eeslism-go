@@ -98,6 +98,12 @@ func strkey(s string) []string {
 /* ----------------------------------------------------------------- */
 
 // 経路名、システム変数名、内部変数名のポインターを作成する
+//
+// 返すポインタはモデル内の変数のアドレス(気象 Wd.*、外表面 EXSF.Idre 等、
+// 経路 MPATH/PLIST、VCFILE の TLIST.Fval、機器・室の状態変数)。envptr 経由で
+// 機器の周囲温度等として読まれる場合は毎時刻変わる値になり、CONTL の左辺として
+// 使われる場合は書き込み先になる(書き込み先の一覧は control.go の CTLST 参照)。
+// 設定値スケジュール名は扱わない(ctlvptr / 各 *int が idsch で先に引く)。
 func kynameptr(s string, Simc *SIMCONTL, _Compnt []*COMPNT,
 	Mpath []*MPATH, Wd *WDAT, Exsf *EXSFS) (VPTR, CTLPATH, error) {
 	var err error

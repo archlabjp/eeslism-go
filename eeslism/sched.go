@@ -85,7 +85,9 @@ type SCHDL struct {
 	//
 	// 【重要】これらの**要素アドレス** `&Schdl.Val[k]` / `&Schdl.Isw[k]` が
 	// EXSF.Alo・ROOM.MCAP/CM/fsolm・RMSRF.fsol・換気 Vesc/Visc・CONTL の監視対象など
-	// 全モデルに配られ、毎ステップ `Eeschdlr` が書き換えると全参照先に反映される。
+	// 全モデルに配られ、毎ステップ `Eeschdlr` が書き換えると全参照先に反映される
+	// (ほかに BOICA.Qo、PLIST.Go/Rate、VALV.Xinit/Tset)。CONTL の左辺に設定値
+	// スケジュール名を書くと Contlschdlr もここへ書き込み、次の Eeschdlr まで残る。
 	// **スライスが再確保されると共有が切れて即死する**ため、次の不変条件を守ること。
 	//
 	//	Val / Isw は Sch / Scw が確定した後に allocValIsw で確定サイズで確保し、

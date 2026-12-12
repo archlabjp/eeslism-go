@@ -115,16 +115,16 @@ type SIMCONTL struct {
 	Ntimehrprt int           // 時間別計算値出力回数
 	Ntimedyprt int           // 日別計算値出力回数
 	Nhelmsfpri int           // 要素別壁体表面温度出力回数
-	Vcfile     []VCFILE      // 境界条件、負荷入力用ファイル等々???
+	Vcfile     []VCFILE      // 境界条件、負荷入力用ファイル等々。Tlist[].Fval は毎時刻 Vcfinput が読み込む値で変わる
 	Loc        *LOCAT        // 地域データ
 	Wdpt       WDPT          // 気象データ
 	DTm        int           // 計算時間間隔 [s] (GDAT.RUN.dTime)
-	Sttmm      int           // 計算開始時刻 (GDAT.RUN.Stime)
+	Sttmm      int           // 計算開始時刻 (GDAT.RUN.Stime)。未指定(-1)なら dayLoop が時間間隔[min]で上書きする
 	MaxIterate int           // 最大収束回数 (GDAT.RUN.MaxIterate)
 
 	Fbmlist  string  // 部材リスト出力対象(旧グローバル変数Fbmlist)
 	SETprint bool    // SET*出力フラグ(旧グローバル変数SETprint、死コード常にfalse)
-	CffKWh   float64 // J→kWh変換係数(旧グローバル変数CffKWh)
+	CffKWh   float64 // J→kWh変換係数(旧グローバル変数CffKWh)。入力ではなく initModel が DTm から計算する
 	Debug    bool    // デバッグモード(旧グローバル変数Debug)
 
 	// Daytm は計算中の日時。開始日は GDAT の RUN 行(Gdata)で決まり、
@@ -205,7 +205,7 @@ type VCFILE struct {
 	Name  string        // ファイル名
 	Fname string        // ファイル名
 	Estl  ESTL          // 要素データ??
-	Tlist []TLIST       // 時刻データ??
+	Tlist []TLIST       // 時刻データ??。Fval[0] は毎時刻 Vcfinput(esdatgt)が上書きし、vcfptr がそのアドレスを配る
 }
 
 type DAYTM struct {

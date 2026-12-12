@@ -73,11 +73,13 @@ type EXSF struct {
 	CbCa  float64  // 傾斜角Wbのcos ×  方位角Wbのsin
 	Cwa   float64  // 方位角Waのcos
 	Swa   float64  // 方位角Wbのsin
-	Alo   *float64 // 外表面総合熱伝達率 [-] (Alotype が Sの場合のみ)
+	Alo   *float64 // 外表面総合熱伝達率 [-] (Alotype が Sの場合のみ)。スケジュール名なら &Schdl.Val[k]、変数名なら envptr の参照先を指す(毎時刻変わりうる)
 	Z     float64  // 地中深さ
 	Erdff float64  // 土の熱拡散率 [m2/s]
 
 	// --- 時々刻々の計算値 ---
+	// 以下は入力(幾何)ではなく、毎時刻 Exsfsol(Cinc〜Rn)と Exsfter(Tearth)が
+	// 上書きする。CONTL の左辺(<外表面名>_Idre 等)で書き換わることもある。
 
 	Cinc   float64 // 入射角のcos
 	Tazm   float64 // 見掛けの方位角のtan
@@ -98,7 +100,7 @@ type EXSFS struct {
 	// ---- 外表面熱伝達率 ----
 
 	Alotype AloType  // 外表面熱伝達率の設定方法 'V':風速から計算、'F':23.0固定、'S':スケジュール
-	Alosch  *float64 // 外表面熱伝達率 [-]  (Alotype が Sの場合のみ)
+	Alosch  *float64 // 外表面熱伝達率 [-]  (Alotype が Sの場合のみ)。スケジュール名なら &Schdl.Val[k]、変数名なら envptr の参照先を指す(毎時刻変わりうる)
 
 	// 地表面境界
 	EarthSrfFlg bool // 地表面境界がある場合はtrue

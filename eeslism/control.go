@@ -68,6 +68,27 @@ type CTLIF struct {
 	Rgt  CTLTYP // 右辺
 }
 
+// CTLST は CONTL の代入 `<左辺>=<右辺>`。Contlschdlr が毎時刻
+// `*Lft.V = *Rgt.V`(または `*Lft.S = *Rgt.S`)を実行する。
+//
+// 【注意】左辺は入力ファイルの名前次第でモデルの任意の変数を指すため、
+// 入力値・気象値・スケジュール値に見えるフィールドも CONTL で書き換わりうる。
+// 書き込み先になりうるもの(左辺の名前解決は ctlvptr / loadptr):
+//
+//   - 設定値/切替スケジュールの現在値 Schdl.Val[k] / Schdl.Isw[k](ctlvptr)。
+//     次の Eeschdlr まで書き換えた値が残り、同じスケジュールを参照する全モデル
+//     (EXSF.Alo、ROOM の *sch、PLIST.Go、BOICA.Qo 等)に波及する
+//   - 気象 Wd.T / X / RH / H / Twsup / Ihor(Ta, xa, RHa, ha, Twsup, Ihol)
+//   - 外表面 EXSF.Idre / Idf / Iw(<外表面名>_Idre 等)
+//   - 経路 MPATH.Control、PLIST.Control / G(pathvptr)
+//   - VCFILE の読込値 TLIST.Fval[0](vcfptr)
+//   - 機器の制御状態・出口値 COMPNT.Control、ELOUT.Control / Sysv、VALV.X(compntvptr)
+//   - 室 ROOM.Tr / xr / RH / PMV / Tsav / Tot / hr、RMSRF.Ts / Tmrt / Tcole(roomvptr)
+//   - 機器別の内部変数(refaswptr, hcldswptr, vavswptr, collvptr, stankvptr,
+//     stheatvptr, Desivptr, pipevptr, rdpnlvptr, valv_vptr が返すもの。
+//     Chmode・Toset・蓄熱槽温度 Tssold 等)
+//   - LOAD 指定時の負荷計算機器の設定値 Toset / Xoset、ROOM.rmld.Tset / Xset 等
+//     (loadptr → boildptr, refaldptr, hcldptr, pipeldsptr, rdpnlldsptr, roomldptr)
 type CTLST struct {
 	Type VPtrType
 	Path CTLPATH // 切替状態を設定したとき連動させる経路 (C版 pathtype / path)
@@ -85,6 +106,10 @@ type CTLST struct {
 // 場合や、Type が未設定(' ')の場合があり、また CTLIF.Type / CTLST.Type へ
 // そのまま伝播して実行時の V/S の選択に使われるため、ポインタの有無からは
 // 復元できない。利用側は従来どおり Type を見て V か S を読む。
+//
+// V / S はモデル内の変数(気象・スケジュール現在値・機器や室の状態等)の
+// アドレスで、読む側にとっては毎時刻変わる値、CONTL の左辺としては書き込み先
+// になる(書き込み先の一覧は CTLST 参照)。
 type VPTR struct {
 	Type VPtrType
 	V    *float64       // VAL_CTYPE の参照先

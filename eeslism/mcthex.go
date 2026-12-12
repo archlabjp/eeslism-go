@@ -141,6 +141,15 @@ Thexint (Total Heat Exchanger Initialization)
 換気システムにおける熱回収の設計、熱負荷計算、
 およびエネルギー消費量予測を行うための基礎的な役割を果たします。
 */
+// 【注意】入力 eh<0(顕熱型)のとき、機器ではなく**カタログ**の eh を 0 に
+// 書き換える(C版 Thexint と同じ)。このため同じ顕熱型カタログを THEX 2台以上で
+// 共有すると、2台目以降は eh=0 (<0 ではない) を見て Type='h'(全熱型)と判定
+// される。一方、Elmalloc は書き換え前の eh<0 で ELOUT の入力数 Ni=2 を確保済み
+// なので、Thexcfv の全熱型の係数設定(Coeffin[0..4])が範囲外になる。
+// C版はこれを範囲外書き込みのまま実行し(同じ条件の2室で結果が食い違う)、
+// Go版は index out of range で panic する。C版のバグなので Go版は判定ロジックを
+// C版どおりのままにしている(比較ケースは全熱型カタログ共有の
+// thex/thex_shared_cat_test.txt のみ。顕熱型の共有は比較不能)。
 func Thexint(Thex []*THEX, ferr *os.File) {
 	for _, thex := range Thex {
 		if thex.Cat.eh < 0.0 {

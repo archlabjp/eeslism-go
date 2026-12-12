@@ -82,6 +82,9 @@ func Contlschdlr(Simc *SIMCONTL, _Contl []*CONTL, Mpath []*MPATH, _Compnt []*COM
 				if Contl.Cst.Type == VAL_CTYPE {
 					// nilチェックを追加（制御データパースエラー時の防御）
 					if Contl.Cst.Lft.V != nil && Contl.Cst.Rgt.V != nil {
+						// 【注意】左辺は CONTL の入力次第でモデルの任意の変数(スケジュール
+						// 現在値・気象値・室温設定値など)を指す。書き込み先の一覧は
+						// control.go の CTLST を参照。
 						*Contl.Cst.Lft.V = *Contl.Cst.Rgt.V
 					}
 				} else {
@@ -134,6 +137,8 @@ func Contlschdlr(Simc *SIMCONTL, _Contl []*CONTL, Mpath []*MPATH, _Compnt []*COM
 			if Eo.Lpath == nil {
 				Eo.Control = OFF_SW
 				Hcc := Compnt.Eqp.(*HCC)
+				// Wet は計算中の状態(HCC.Wet 参照)。ここで 'd' にしても、読まれる前に
+				// Mecscf→Hccdwint が cat.eh から設定し直す(C版 escntlsch_s.c も同じ)。
 				Hcc.Wet = 'd'
 			}
 		case FLIN_TYPE:

@@ -160,6 +160,13 @@ func buildBoiCat(d *BoiCatDef) *BOICA {
 	return c
 }
 
+// Boicaint はカタログ(BOICA)の定格能力 Qo を Qostr から解決してポインタを張る。
+//
+// 【注意】Qo は入力値のコピーではなく参照先を指すポインタ。スケジュール名なら
+// 設定値スケジュールの現在値 &Schdl.Val[k] を指すので、毎時刻 Eeschdlr の更新に
+// 追従して変わる(CONTL の代入で書き換わることもある)。カタログ単位なので、
+// 同じカタログを使うボイラは全台が同じ Qo を見る(C版と同じ。比較ケース
+// L2_equipment/boiler_heating/boiler_shared_cat_test.txt で確認)。
 func (eqcat *EQCAT) Boicaint(Simc *SIMCONTL, Compnt []*COMPNT, Wd *WDAT, Exsf *EXSFS, Schdl *SCHDL) {
 	for _, Boica := range eqcat.Boica {
 		if idx, err := idsch(Boica.Qostr, Schdl.Sch, "", Simc.Ferr); err == nil {

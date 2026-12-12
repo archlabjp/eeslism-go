@@ -1,5 +1,7 @@
 package eeslism
 
+// QMEAS の Th/Tc/G/Xh/Xc は経路上の計算値(Sysv/Sysvin/Plist.G)を指す
+// ポインタで、入力値ではなく計算中に変わる値を読む。
 type QMEAS struct {
 	Name     string
 	Cmp      *COMPNT
@@ -67,8 +69,11 @@ type EVACCA struct {
 	Name       string  // カタログ名
 	N          int     // 気化冷却器分割数
 	Awet, Adry float64 // Wet側、Dry側の境界壁接触面積[m2]
-	hwet, hdry float64 // Wet側、Dry側の境界壁の対流熱伝達率[W/m2K]
-	Nlayer     int     // 積層数
+	// hwet / hdry は Wet側、Dry側の境界壁の対流熱伝達率[W/m2K]。Nlayer>0 なら
+	// 入力値ではなく、Evaccfv が毎回その機器の Ts・風量から計算してカタログに
+	// 上書きする(同じループ内で直後に使うので、カタログ共有でも他機器には効かない)。
+	hwet, hdry float64
+	Nlayer     int // 積層数
 }
 
 type EVAC struct {
@@ -122,7 +127,7 @@ type DESI struct {
 	CG           float64
 	Qloss        float64  // デシカント槽表面からの熱損失[W]
 	Qs, Ql, Qt   float64  // 顕熱、潜熱、全熱[W]
-	Tenv         *float64 // 周囲温度のポインタ[℃]
+	Tenv         *float64 // 周囲温度のポインタ[℃]。envptr の参照先(室温・外気温等。毎時刻変わる)
 	UX           []float64
 	UXC          []float64
 	Room         *ROOM // デシカント槽設置室構造体
@@ -140,7 +145,10 @@ type desiSum struct {
 type THEXCA struct {
 	Name string  // カタログ名
 	et   float64 // 温度効率
-	eh   float64 // エンタルピ効率
+	// eh はエンタルピ効率。入力で負値(顕熱型)のとき Thexint が 0 に書き換える
+	// (初期化でカタログが変わる。同じカタログを共有する THEX が複数あると
+	// 2台目以降の判定が変わる。Thexint のコメント参照)。
+	eh float64
 }
 
 // THEX は全熱交換器。
@@ -159,7 +167,7 @@ type THEX struct {
 // thexInput は THEX のうち入力データ、および構築時に決まる値。
 type thexInput struct {
 	Name string // 機器名称
-	Type rune   // t:顕熱交換型　h：全熱交換型
+	Type rune   // t:顕熱交換型　h：全熱交換型 (入力ではなく Thexint が cat.eh から決める)
 }
 
 // thexLinks は THEX から他構造体へのポインタ。
@@ -251,7 +259,7 @@ type STHEAT struct {
 	Tsold     float64  /* 前時間砕石温度 [℃] */
 	Tin       float64  /* 入口（吸込）温度 [℃] */
 	Tout      float64  /* 出口（吹出）温度 [℃] */
-	Tenv      *float64 /* 周囲温度 [℃] */
+	Tenv      *float64 /* 周囲温度 [℃] */ // envptr の参照先(室温・外気温等。毎時刻変わる)
 	Q         float64  /* 供給熱量 [W] */
 	E         float64  /* 電気ヒーター消費電力 [W] */
 	Qls       float64  /* 熱損失 [W] */
@@ -317,8 +325,11 @@ type HCCCA struct {
 
 // システム使用冷温水コイル
 type HCC struct {
-	Name   string
-	Wet    rune   // w:湿りコイル, d:乾きコイル
+	Name string
+	// Wet は w:湿りコイル, d:乾きコイル。入力フラグではなく計算中の状態で、
+	// 毎回の Mecscf→Hccdwint で cat.eh から 'w'/'d' に戻され、収束計算中に
+	// Hccdwreset が露点と冷温水温度の比較で切り替える(Contlschdlr も 'd' を書く)。
+	Wet    rune
 	Etype  rune   // 温度効率の入力方法 e:et (定格(温度効率固定タイプ)) k:KA (変動タイプ)
 	Cat    *HCCCA // 冷温水コイル機器仕様
 	Cmp    *COMPNT
@@ -356,8 +367,11 @@ type BOICA struct /*ボイラ－機器仕様*/
 	/*      ON : ON_SW    OFF : OFF_SW   */
 	/* ただし、Qmin > 0 の時のみ有効 */
 	//mode rune		// 温熱源の時は 'H'、冷熱源の時は 'C'
-	Qostr string   // 定格能力条件
-	Qo    *float64 /*定格加熱能力　　　　　　*/
+	Qostr string // 定格能力条件 (数値・設定値スケジュール名・変数名)
+	// Qo は定格加熱能力。Boicaint が Qostr から張るポインタで、スケジュール名なら
+	// &Schdl.Val[k](毎時刻変わる)、変数名なら envptr の参照先を指す。
+	// カタログの値なので、同じカタログを使うボイラは全台が同じ Qo を見る。
+	Qo *float64
 	// Qo<0 の場合は冷水チラー
 	Qmin float64
 	eff  float64 /*ボイラ－効率　　　　　　*/
@@ -449,7 +463,7 @@ type REFA struct {
 	h_w [4]float64 /*暖房運転時軸動力係数　　*/
 
 	Ho, He float64  /*運転時能力特性式係数　　*/
-	Ta     *float64 /*外気温度 */
+	Ta     *float64 /*外気温度 */ // &Wd.T を指す(気象の現在値。毎時刻変わる)
 	Do, D1 float64
 	cG     float64
 	Te     float64 /*運転時蒸発温度　　　　　*/
@@ -480,7 +494,7 @@ type COLLCA struct /*太陽熱集熱器機器仕様*/
 
 	b0, b1 float64
 	Fd     float64 // 集熱器効率係数（=Kc / Ko）
-	Ko     float64 // 総合熱損失係数[W/(m2･K)]
+	Ko     float64 // 総合熱損失係数[W/(m2･K)]。入力ではなく Collint が b1/Fd から書き込む
 	Ac     float64
 	Ag     float64
 }
@@ -492,7 +506,7 @@ type COLL struct {
 	Cat    *COLLCA
 	sol    *EXSF
 	Cmp    *COMPNT
-	Ta     *float64
+	Ta     *float64 // 外気温度。&Wd.T を指す(気象の現在値。毎時刻変わる)
 	Do, D1 float64
 	ec     float64
 	Te     float64 // 相当外気温度
@@ -531,7 +545,7 @@ type PIPE struct {
 	Room   *ROOM
 	L      float64
 	Ko     float64
-	Tenv   *float64
+	Tenv   *float64 // 周囲温度。envptr の参照先(室温・外気温等。毎時刻変わる)
 	Ep     float64
 	Do, D1 float64
 	Tin    float64
@@ -621,7 +635,7 @@ type STANK struct {
 	Qloss float64 /* 槽熱損失　*/
 	Qsto  float64 /*  槽蓄熱量 */
 
-	Tenv     *float64 /* 周囲温度のアドレス */
+	Tenv     *float64 /* 周囲温度のアドレス */ // envptr の参照先(室温・外気温等。毎時刻変わる)
 	stankSum          // 日・月集計
 }
 
@@ -712,11 +726,13 @@ type pumpSum struct {
 // 境界条件設定用仮想機器
 type FLIN struct {
 	Name   string
-	Namet  string   /* 変数名（温度、顕熱） */
-	Namex  string   /* 変数名（湿度、潜熱） */
-	Awtype rune     /* 'W':１変数のとき（nametの変数名のみ使用）、 'A':２変数のとき（namexの変数も使用） */
-	Vart   *float64 /* nametで示された変数の値 */
-	Varx   *float64 /* namexで示された変数の値 */
+	Namet  string /* 変数名（温度、顕熱） */
+	Namex  string /* 変数名（湿度、潜熱） */
+	Awtype rune   /* 'W':１変数のとき（nametの変数名のみ使用）、 'A':２変数のとき（namexの変数も使用） */
+	// Vart / Varx は envptr の参照先(気象・VCFILE・他機器の出力
+	// 変数等)を指し、毎時刻変わる。
+	Vart *float64 /* nametで示された変数の値 */
+	Varx *float64 /* namexで示された変数の値 */
 
 	Cmp *COMPNT
 }
@@ -858,7 +874,7 @@ type PV struct {
 	Iarea    float64  // 太陽電池入射日射量[W]
 	PVcap    float64  // 太陽電池設置容量[W]
 	Area     float64  // アレイ面積[m2]
-	Ta, V, I *float64 // 外気温、風速、日射量[W/m2]
+	Ta, V, I *float64 // 外気温、風速、日射量[W/m2]。&Wd.T / &Wd.Wv / &Sol.Iw を指す(毎時刻変わる)
 	Sol      *EXSF    // 設置方位
 	pvSum             // 日・月集計
 }

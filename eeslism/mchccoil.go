@@ -146,6 +146,8 @@ Hccdwint (Heating/Cooling Coil Dry/Wet Initialization)
 この関数は、冷温水コイルの熱交換特性を初期設定し、
 空調システムの熱負荷計算やエネルギー消費量予測を行うための基礎的な役割を果たします。
 */
+// 【注意】初期化専用ではなく、時間ステップごと(VAV 反復ごと)に Mecscf から呼ばれ、
+// 前回 Hccdwreset が切り替えた Wet をカタログの eh から決まる初期状態に戻す。
 func Hccdwint(_hcc []*HCC) {
 	for _, hcc := range _hcc {
 
@@ -322,6 +324,8 @@ Hccdwreset (Heating/Cooling Coil Dry/Wet Reset)
 空調システムの熱負荷計算、特に潜熱負荷の処理、
 および室内温湿度環境の予測精度を向上させるために不可欠な役割を果たします。
 */
+// 【注意】収束計算のループ内で hcc.Wet を書き換え、係数(Hcccfv)を再計算する。
+// 書き換えた Wet は次の Mecscf→Hccdwint で eh から決まる値に戻る。
 func Hccdwreset(Hcc []*HCC, DWreset *int, ferr *os.File) {
 	for i, hcc := range Hcc {
 		xain := hcc.Cmp.Elins[1].Sysvin // <給気>絶対湿度 [kg/kg]

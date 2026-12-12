@@ -401,8 +401,8 @@ func chqlreset(Hcload *HCLOAD) int {
 	chmode := Hcload.Chmode
 	Elo := Hcload.Cmp.Elouts[1]
 
-	// Q_EPSILON を使用して微小な値を無視（浮動小数点誤差対策）
-	if (wet && Ql > Q_EPSILON) || (wet && Qs >= Q_EPSILON) {
+	// C版: if ( wet == 'y' && Ql > 1.e-6 || wet=='y' && Qs>=0.0)
+	if (wet && Ql > 1.e-6) || (wet && Qs >= 0.0) {
 		Hcload.Wetmode = false
 		Elo.Control = ON_SW
 		Elo.Sysld = false
@@ -414,8 +414,8 @@ func chqlreset(Hcload *HCLOAD) int {
 		return 1
 	}
 
-	// Q_EPSILON を使用して微小な値を無視（浮動小数点誤差対策）
-	if chmode == COOLING_SW && (Ql > Q_EPSILON || Qs >= Q_EPSILON) {
+	// C版: if(chmode == COOLING_SW && (Ql > 0. || Qs >= 0.))
+	if chmode == COOLING_SW && (Ql > 0. || Qs >= 0.) {
 		Elo.Control = ON_SW
 		Hcload.Wetmode = false
 		Elo.Sysld = false

@@ -3,10 +3,9 @@ package eeslism
 const MAXINT_DAY = -999.0
 const MININT_DAY = 999.0
 
-// Q_EPSILON は熱量Qの正負判定に使用する閾値（単位：W）
-// 浮動小数点演算の誤差により、本来0であるべき値が微小な正負値になることがある。
-// 物理的に無意味な精度（1マイクロワット）以下の値は「熱移動なし」として扱う。
-// これにより、暖房/冷房時間のカウントが浮動小数点誤差に影響されなくなる。
+// Q_EPSILON は熱量Qの正負判定に使用する閾値（単位：W）。
+// C版 mcvav.c の chvavswreset() にある同名マクロ（1.0e-6）に対応する。
+// C版で閾値を使っていない箇所（qdaysum 等の集計、chqlreset 等）には使わないこと。
 const Q_EPSILON = 1.0e-6
 
 /*
@@ -169,11 +168,11 @@ qdaysum (Daily Summary Accumulation for Heat/Cooling Quantities)
 */
 func qdaysum(Simc *SIMCONTL, time int64, control ControlSWType, Q float64, Qd *QDAY) {
 	if control != OFF_SW {
-		if Q > Q_EPSILON {
+		if Q > 0.0 {
 			Qd.H += Q
 			maxmark(&Qd.Hmx, &Qd.Hmxtime, Q, time)
 			Qd.Hhr++
-		} else if Q < -Q_EPSILON {
+		} else if Q < 0.0 {
 			Qd.C += Q
 			minmark(&Qd.Cmx, &Qd.Cmxtime, Q, time)
 			Qd.Chr++
@@ -214,11 +213,11 @@ func qmonsum(Simc *SIMCONTL, Mon int, Day int, time int, control ControlSWType, 
 	MoNdTt := int64(1000000*Mon + 10000*Day + time)
 
 	if control != OFF_SW {
-		if Q > Q_EPSILON {
+		if Q > 0.0 {
 			Qd.H += Q
 			maxmark(&Qd.Hmx, &Qd.Hmxtime, Q, MoNdTt)
 			Qd.Hhr++
-		} else if Q < -Q_EPSILON {
+		} else if Q < 0.0 {
 			Qd.C += Q
 			minmark(&Qd.Cmx, &Qd.Cmxtime, Q, MoNdTt)
 			Qd.Chr++
@@ -258,11 +257,11 @@ qdaysumNotOpe (Daily Summary Accumulation for Heat/Cooling Quantities, Including
 運用改善や省エネルギー対策の効果評価を行うための重要な役割を果たします。
 */
 func qdaysumNotOpe(Simc *SIMCONTL, time int64, Q float64, Qd *QDAY) {
-	if Q > Q_EPSILON {
+	if Q > 0.0 {
 		Qd.H += Q
 		maxmark(&Qd.Hmx, &Qd.Hmxtime, Q, time)
 		Qd.Hhr++
-	} else if Q < -Q_EPSILON {
+	} else if Q < 0.0 {
 		Qd.C += Q
 		minmark(&Qd.Cmx, &Qd.Cmxtime, Q, time)
 		Qd.Chr++
@@ -303,11 +302,11 @@ qmonsumNotOpe (Monthly Summary Accumulation for Heat/Cooling Quantities, Includi
 func qmonsumNotOpe(Simc *SIMCONTL, Mon int, Day int, time int, Q float64, Qd *QDAY, Dayend int, SimDayend int) {
 	MoNdTt := int64(1000000*Mon + 10000*Day + time)
 
-	if Q > Q_EPSILON {
+	if Q > 0.0 {
 		Qd.H += Q
 		maxmark(&Qd.Hmx, &Qd.Hmxtime, Q, MoNdTt)
 		Qd.Hhr++
-	} else if Q < -Q_EPSILON {
+	} else if Q < 0.0 {
 		Qd.C += Q
 		minmark(&Qd.Cmx, &Qd.Cmxtime, Q, MoNdTt)
 		Qd.Chr++

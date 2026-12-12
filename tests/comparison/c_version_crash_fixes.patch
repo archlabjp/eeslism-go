@@ -777,6 +777,29 @@ index 2b9eeb8..4776930 100644
  		{
  			S = Pump->sol->Iw;
  			
+diff --git a/Source/mc/mcrefas.c b/Source/mc/mcrefas.c
+index 477fa66..59a3638 100644
+--- a/Source/mc/mcrefas.c
++++ b/Source/mc/mcrefas.c
+@@ -84,12 +84,18 @@ int Refadata (char *s, REFACA *Refaca, int Nrfcmp, RFCMP *Rfcmp)
+ 				if ((Refaca->cool = (HPCH *)malloc(1 * sizeof(HPCH))) == NULL)
+ 					Ercalloc(1, "Refaca->cool");
+ 				hpch = Refaca->cool;  
++				hpch->Qo = hpch->Go = hpch->Two = hpch->eo = 0.0;
++				hpch->Qex = hpch->Gex = hpch->Tex = hpch->eex = 0.0;
++				hpch->Wo = 0.0;
+ 			}
+ 			else if (c == HEATING_SW)
+ 			{
+ 				if ((Refaca->heat = (HPCH *)malloc(1 * sizeof(HPCH))) == NULL)
+ 					Ercalloc(1, "Refaca->heat");
+ 				hpch = Refaca->heat;
++				hpch->Qo = hpch->Go = hpch->Two = hpch->eo = 0.0;
++				hpch->Qex = hpch->Gex = hpch->Tex = hpch->eex = 0.0;
++				hpch->Wo = 0.0;
+ 			}
+ 			Refaca->Nmode++;
+ 		}
 diff --git a/Source/mc/mcthex.c b/Source/mc/mcthex.c
 index 502b8cb..133378f 100644
 --- a/Source/mc/mcthex.c

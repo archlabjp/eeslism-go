@@ -1,343 +1,337 @@
-# CONTL（制御ロジック定義）
+# CONTL（制御データ）
 
 ## 概要
-CONTL（Control Logic）は、建物の設備システムにおける制御ロジックを定義するデータセットです。温度、湿度、流量などの変数に基づく条件分岐、比較演算、制御信号の生成を詳細に設定することで、空調システム、熱源設備、換気システムなどの複雑な運転制御をモデル化できます。省エネルギー運転と快適性維持の両立を図る制御戦略の評価に不可欠です。
+CONTL（Control）は、システム経路・機器の運転と停止、弁の開度、冷暖房モードの切替、負荷計算（設定値を維持するための熱量の計算）を指定するデータセットです。指定は無条件、または室温・水温・気象値などの検出値による条件付きで行えます。
+
+一次資料は C 版マニュアル 2.7 節（[doc/2_7.md](../doc/2_7.md)）です。本書は C 版マニュアルの書式を、Go 版のパーサ（`eeslism/escntldat.go`、`eeslism/escntllb_s.go`）が実際に受け付ける形に合わせて説明します。
+
+**重要**: 経路は CONTL で `ON` が指定されたときだけ運転されます。毎時刻、全ての経路・機器はいったん停止（OFF）に戻されてから CONTL が評価されるため、`ON` の指定が一つもない経路は計算期間を通して停止したままです。
 
 ## データ形式
 ```
 CONTL
-    <制御名>
-        [ -c ]
-        <条件式>
-        [ AND <条件式> ]
-        [ ANDAND <条件式> ]
-        [ OR <条件式> ]
-        <設定式>
-    ;
+    ! 無条件設定
+    swkyname=ON | OFF | 切替スケジュール名 ;            経路・機器の運転/停止
+    valvname=定数 | 設定値スケジュール名 ;              弁の開度
+    elmname_chmode=HEAT | COOL | 切替スケジュール名 ;   運転モードの切替
+
+    ! 条件付き設定
+    if (条件式) [AND (条件式) [AND (条件式)]] [OR (条件式)] 設定式 ;
+
+    ! 負荷計算の指定
+    LOAD[:hctype] [-e elmname] ldsname=定数 | 設定値スケジュール名 ;
+
+    ! 温調弁
+    TVALV vtname [-init 定数|スケジュール名] -Tout 定数|スケジュール名 ;
+
+    ! スケジュール定義（%s, %sn）を CONTL の中に書くこともできる
+    %s -v スケジュール名 ... ;
     ... 繰り返し
 *
 ```
+
+`;` までが 1 つの制御指定（エントリ）です。`*` で CONTL を終了します。
 
 ## パラメータ説明
 
 | パラメータ | 説明 | 設定値 | 参照 |
 |:---|:---|:---|:---|
-| 制御名 | 制御ロジックの識別名 | 任意の文字列 | 必須 |
-| -c | 条件付き制御フラグ | フラグ | 任意 |
-| 条件式 | 制御の判定条件 | 比較式 | 必須 |
-| AND条件式 | 追加のAND条件 | 比較式 | 任意 |
-| ANDAND条件式 | さらなるAND条件 | 比較式 | 任意 |
-| OR条件式 | 代替のOR条件 | 比較式 | 任意 |
-| 設定式 | 制御実行内容 | 代入式 | 必須 |
+| swkyname | 運転/停止を指定する対象 | `経路名`、`経路名_control`、`要素名`、`要素名_control` | [SYSPTH](SYSPTH.md), [SYSCMP](SYSCMP.md) |
+| valvname | 弁（`-type V` / `-type VT` の要素）の名前。値は流量比率 Vr（0〜1.0） | `弁名` または `弁名_value` | [SYSCMP](SYSCMP.md) |
+| elmname_chmode | 冷暖房モードを切り替える機器。ヒートポンプ（REFA）、仮想空調機（HCLOAD）、ルームエアコン（RMAC）、VAV ユニットが対象 | `要素名_chmode` | |
+| 条件式 | `if`・`AND`・`OR` の後の括弧内に書く比較式 | `(x1[-x2] 比較演算子 右辺)` | 本書「条件式の書式」 |
+| LOAD[:hctype] | 直後の設定式 1 つを負荷計算の指定にする | `LOAD`、`LOAD:H`、`LOAD:C`、`LOAD:切替スケジュール名` | 本書「負荷計算の指定」 |
+| -e elmname | 負荷計算を行う機器（制御対象要素）。省略時は ldsname の要素自身 | 要素名 | |
+| ldsname | 制御目標値 | 表「ldsname（LOAD の目標値）」 | |
+| TVALV | 温調弁（2 つの弁を組にした混合弁）の出口温度制御 | 弁名・初期開度・混合後温度 | 本書「温調弁」 |
+
+スケジュール名は [SCHTB](SCHTB.md) / [SCHNM](SCHNM.md)、または CONTL 内の `%s`・`%sn` で定義したものを使います。切替スケジュール（`-s`）は `-` が ON、`x` が OFF、冷暖房モード用は `H`・`C` を値に持ちます。設定値スケジュール（`-v`）は数値です。
+
+## 字句上の規則
+
+パーサは空白区切りのトークン単位で読み込みます。次の規則を守らないと、その指定は解釈されず `xxx <Contrldata> xxx ...` などのエラーが標準出力に表示されます（計算自体は続行されます）。
+
+- **設定式の `=` の前後に空白を入れない**。`HeatingPath=ON` は正しく、`HeatingPath = ON` は解釈できません。パーサは `=` を含むトークンを `=` の位置で左辺と右辺に分けます。
+- **`if` と `(` の間に空白を入れる**。`if (Ta > 5.0)` は正しく、`if(Ta > 5.0)` は解釈できません（`AND`、`OR` も同様）。
+- **条件式の比較演算子の前後に空白を入れる**。`(Ta > 5.0)` は正しく、`(Ta>5.0)` は比較演算子を認識できず、条件は常に不成立になります。括弧の内側の空白（`( Ta > 5.0 )`）は有っても無くても構いません。
+- **1 エントリ（`;` まで）に書ける設定式は 1 つ**。複数書くと最後の設定式だけが有効になります（C 版と同じ）。複数の対象を制御するときは同じ条件のエントリを複数書きます。
+- **`LOAD` は直後の設定式 1 つにだけ効く**。`LOAD` で始まるトークンは前方一致で認識されます。`-e` は `LOAD` の後に書きます（`LOAD` を読んだ時点で `-e` の指定は解除されます）。
+- エントリは複数行にまたがって書けます。`!` 以降はコメントです（`!=` は比較演算子として扱われます）。
 
 ## 条件式の書式
+
+```
+if (x1[-x2] 比較演算子 右辺)
+```
+
+- `x1`、`x2` は検出値の名前（表「検出値（valkyname）」）、またはスケジュール名です。定数は書けません。
+- `x1-x2` は x1 と x2 の差を意味します。左辺のトークンは最初の `-` の位置で分割されるため、名前に `-` を含む要素は使えません。また `x1-x2` は数値（温度・湿度など）どうしでのみ有効です。
+- 右辺は定数、数値の検出値、スケジュール名のいずれかです。左辺が ON/OFF などの切替値の場合は、右辺に `ON`・`OFF`・`HEAT`・`COOL`・切替スケジュール名・`'X'`（引用符で囲んだ 1 文字）を書けます。
+- 室・機器の検出値は 1 時間ステップ前の値、気象値は現在の値です。
 
 ### 比較演算子
 | 演算子 | 意味 | 例 |
 |:---|:---|:---|
-| `>` | より大きい | `Tr > 25.0` |
-| `>=` | 以上 | `Tr >= 24.0` |
-| `<` | より小さい | `Tr < 20.0` |
-| `<=` | 以下 | `Tr <= 26.0` |
-| `==` | 等しい | `Mode == 1` |
-| `!=` | 等しくない | `Status != OFF` |
+| `>` | より大きい | `if (Office_Tr > 26.0)` |
+| `>=` | 以上 | `if (Ta >= 15.0)` |
+| `<` | より小さい | `if (Bedroom_Tr < 20.0)` |
+| `<=` | 以下 | `if (Tank_Ts_t <= 60.0)` |
+| `==` | 等しい | `if (HeatPump_chmode == HEAT)` |
+| `!=` | 等しくない | `if (StorageHeater_control != ON)` |
 
-### 変数の種類
-- **温度変数**: `Tr`（室温）、`To`（外気温）、`Tw`（水温）等
-- **湿度変数**: `RH`（相対湿度）、`X`（絶対湿度）等
-- **流量変数**: `G`（流量）、`V`（風量）等
-- **制御変数**: `Mode`（運転モード）、`Status`（状態）等
+ON/OFF・HEAT/COOL などの切替値の比較は `==` と `!=` だけが有効です。
+
+### 複合条件
+`if` の後に `AND` を 2 つまで、`OR` を 1 つまで続けられます。評価は次のとおりです。
+
+```
+if (A) AND (B) AND (C) OR (D)   →   (A かつ B かつ C) または D
+```
+
+`AND` を 3 つ以上書くと 3 つ目以降が 2 つ目を上書きし、`OR` を 2 つ以上書くと最後の 1 つだけが残ります。
+
+## 設定式の右辺
+
+| 左辺の種類 | 書ける右辺 |
+|:---|:---|
+| 運転/停止（swkyname）、運転モード（_chmode） | `ON`、`OFF`、`HEAT`、`COOL`、切替スケジュール名、`'X'`（1 文字） |
+| 弁の開度（valvname）、LOAD の目標値（ldsname） | 定数、設定値スケジュール名、数値の検出値 |
+
+左辺と右辺の型（数値／切替値）が一致しない場合はエラーになり、その指定は無視されます。
+
+## 左辺（代入先）の制限 — C 版との相違
+
+Go 版では、設定式の左辺（代入先）に書けるのは制御用の設定値・状態だけです。
+
+| 書ける左辺 | 例 |
+|:---|:---|
+| 経路・区間経路の運転/停止 | `HeatingPath=ON`、`HeatingPath_control=OFF` |
+| 機器の運転/停止 | `Boiler=OFF`、`Boiler_control=OFF` |
+| 運転モードの切替 | `RoomAC_chmode=COOL` |
+| 弁の開度 | `Damper=0.8`、`Damper_value=0.8` |
+| 負荷計算の目標値（`LOAD` の直後） | `LOAD -e RoomAC TestRoom_Tr=26.0` |
+
+スケジュール名、気象値（`Ta`、`xa` など）、傾斜面日射（`south_Iw` など）、室温・槽内水温・機器出口状態などの計算状態量を左辺に書くと、モデル構築時にエラーになります。たとえば `Ta=20.0` や `Trset=26.0`（Trset はスケジュール名）、`LOAD` を付けない `TestRoom_Tr=26.0` はエラーです。室温などを設定値にしたいときは `LOAD` を使います。
+
+C 版はこれらの名前も左辺として受け付け、毎時刻その変数を上書きしていました。気象値や計算中の状態量を書き換えると計算結果が意図せず変わるため、Go 版では意図的に禁止しています。条件式と右辺で参照できる名前は C 版と同じです。
+
+## 負荷計算の指定（LOAD）
+
+```
+LOAD[:hctype] [-e elmname] ldsname=定数 | 設定値スケジュール名 ;
+```
+
+ldsname で指定した制御目標値を、定数またはスケジュールの設定値に維持するための熱量を求めます。
+
+- `hctype` は冷房負荷のみ・暖房負荷のみを計算するときに指定します。`H`：暖房のみ（冷房負荷が発生したときは機器停止）、`C`：冷房のみ、`切替スケジュール名`：H または C を値に持つスケジュール。省略すると冷暖房の両方を計算します。
+- `-e elmname` は負荷を処理する機器です。室温をルームエアコンで制御する場合のように、目標値の要素（室）と負荷を処理する機器が異なるときに指定します。省略すると、ldsname の要素自身が負荷計算を行います（例: `LOAD Boiler_Tout=80` はボイラー自身が出口温度 80℃ を維持）。
+- 負荷計算の指定とは別に、その機器を含む経路を `ON` にする指定が必要です。
+
+### ldsname（LOAD の目標値）
+
+| 要素 | 名前 | 内容 |
+|:---|:---|:---|
+| 室 | `室名_Tr` | 室温 [℃] |
+| | `室名_Tot` | 作用温度（室温と平均表面温度の平均）[℃] |
+| | `室名_RH` | 相対湿度 [%] |
+| | `室名_xr` | 絶対湿度 [kg/kg] |
+| | `室名_Tdp` | 露点温度 [℃] |
+| | `室名_部位名_Ts` | 部位の表面温度 [℃] |
+| ボイラー（BOI） | `要素名_Tout` | 出口水温 [℃] |
+| ヒートポンプ（REFA） | `要素名_Tout` | 出口温度 [℃] |
+| 仮想空調機（HCLOAD）、ルームエアコン（RMAC/RMACD） | `要素名_Tout` | 出口空気温度 [℃] |
+| | `要素名_xout` | 出口絶対湿度 [kg/kg] |
+| 配管・ダクト（PIPE/DUCT） | `要素名_Tout` | 出口温度 [℃] |
+| | `要素名_xout` | 出口絶対湿度 [kg/kg]（ダクトのみ） |
+| 放射パネル（RDPANEL） | `要素名_Tout` | 出口温度 [℃] |
+
+C 版マニュアル表 2.7.1 の「一般機器」の `_Twout`・`_Taout`・`_xaout` は LOAD の目標値としては解釈されません。気象値・傾斜面日射も目標値にはできません（検出値専用）。
+
+## 温調弁（TVALV）
+
+```
+TVALV vtname [-init 定数|スケジュール名] -Tout 定数|スケジュール名 ;
+```
+
+SYSCMP で `-type VT` として組にした 2 つの弁のうち一方の名前を `vtname` に書きます。`-init` は初回計算で使う vtname の開度（0〜1.0）、`-Tout` は混合後の目標温度です。混合前の温度と混合後の温度を検出して、混合後の温度が目標値になるように開度を決めます。
 
 ## 使用例
 
-### 例1: オフィスビルの統合制御システム
-**建物概要**: 10階建てオフィスビル、営業時間7:00-19:00
-**制御目標**: 快適性確保、省エネルギー運転、設備保護
+以下の例はいずれも `tests/comparison/testdata/` の入力をもとにしており、CONTL 部分がエラーなく解釈されることを確認しています。
+
+### 例1: 温水ボイラーの運転時間と出口温度
+**構成**: ボイラー 1 台の温水経路（`tests/comparison/testdata/L2_equipment/boiler_heating/boiler_heating.txt`）
 
 ```
+SYSCMP
+    Boiler -c testboi ;
+*
+SYSPTH
+    HeatingPath -sys A -f W
+        > (0.05) Boiler > ;
+*
 CONTL
-    !  基本運転モード制御：営業時間に応じた運転切替
-    BusinessHours_Control
-        -c
-        Time >= 7.0 AND Time <= 19.0 AND Weekday == 1
-        SystemMode = NORMAL          !  通常運転モード
-        SetTemp_Cooling = 26.0       !  冷房設定温度26℃
-        SetTemp_Heating = 22.0       !  暖房設定温度22℃
-        MinOutdoorAir = 30 ;         !  最小外気量30%
-    
-    !  夜間・休日セットバック制御：省エネ運転
-    Setback_Control
-        -c
-        (Time < 7.0 OR Time > 19.0) OR Weekday == 0
-        SystemMode = SETBACK         !  セットバック運転
-        SetTemp_Cooling = 28.0       !  冷房設定温度緩和
-        SetTemp_Heating = 20.0       !  暖房設定温度緩和
-        MinOutdoorAir = 10 ;         !  最小外気量削減
-    
-    !  予冷・予熱制御：始業前の快適環境準備
-    PreCooling_Control
-        -c
-        Time >= 6.0 AND Time < 7.0 AND Weekday == 1 AND To > 25.0
-        SystemMode = PRECOOL         !  予冷運転
-        SetTemp_Cooling = 24.0       !  予冷設定温度
-        ChillerStart = ON ;          !  冷凍機早期起動
-    
-    PreHeating_Control
-        -c
-        Time >= 6.0 AND Time < 7.0 AND Weekday == 1 AND To < 15.0
-        SystemMode = PREHEAT         !  予熱運転
-        SetTemp_Heating = 24.0       !  予熱設定温度
-        BoilerStart = ON ;           !  ボイラー早期起動
+    ! 6:00〜22:00 に経路を運転
+    HeatingPath=HeatingSchedule ;
+
+    ! ボイラー出口温度を 45℃ に維持
+    LOAD -e Boiler Boiler_Tout=45 ;
+
+    ! 外気温が 15℃ 以上なら停止（後に書いた指定が優先）
+    if (Ta >= 15.0) HeatingPath=OFF ;
+
+    %s -s HeatingSchedule 600-(-)-2200 ;
 *
 ```
 
-**制御ロジックの詳細説明**:
-- **営業時間判定**: `Time >= 7.0 AND Time <= 19.0 AND Weekday == 1`で平日営業時間を判定
-- **温度設定**: 営業時間は快適性重視（22-26℃）、夜間は省エネ重視（20-28℃）
-- **外気量制御**: 営業時間は換気基準遵守、夜間は最小限に削減
-- **予冷予熱**: 外気温度条件と時刻で判定し、始業時の快適性を確保
+**説明**:
+- `HeatingSchedule` は切替スケジュールで、`-` の時間帯だけ経路が ON になります。
+- `LOAD -e Boiler Boiler_Tout=45` は `LOAD Boiler_Tout=45` と同じ意味です（目標値の要素と負荷を処理する機器が同じため）。
+- CONTL は記述順に評価され、後のエントリが前のエントリの設定を上書きします。外気温による停止を運転スケジュールより後に書いています。
 
-### 例2: 病院の精密空調制御
-**建物概要**: 総合病院、手術室・ICU・一般病棟
-**制御目標**: 高精度温湿度制御、24時間安定運転、感染対策
+### 例2: ルームエアコンによる室温・湿度制御と冷暖房切替
+**構成**: 標準住宅の年間計算（`tests/comparison/testdata/L4_annual/standard_house/annual_test.txt` の抜粋）
 
 ```
 CONTL
-    !  手術室精密制御：±0.5℃、±2%RH制御
-    OR_PrecisionControl
-        -c
-        RoomType == OR AND Tr_OR < SetTemp_OR - 0.5
-        HeatingValve_OR = 100        !  加熱弁全開
-        CoolingValve_OR = 0          !  冷却弁閉
-        Humidifier_OR = AUTO ;       !  加湿器自動制御
-    
-    OR_CoolingControl
-        -c
-        RoomType == OR AND Tr_OR > SetTemp_OR + 0.5
-        HeatingValve_OR = 0          !  加熱弁閉
-        CoolingValve_OR = 100        !  冷却弁全開
-        Dehumidifier_OR = AUTO ;     !  除湿器自動制御
-    
-    !  ICU陽圧制御：感染防止のための圧力管理
-    ICU_PressureControl
-        -c
-        RoomType == ICU AND Pressure_ICU < 5.0
-        SupplyFan_ICU = 110          !  給気ファン風量増加
-        ExhaustFan_ICU = 90 ;        !  排気ファン風量減少
-    
-    !  一般病棟省エネ制御：患者快適性と省エネの両立
-    Ward_ComfortControl
-        -c
-        RoomType == WARD AND Occupancy_WARD > 0
-        SetTemp_WARD = 24.0          !  在室時快適温度
-        AirChange_WARD = 6 ;         !  換気回数6回/h
-    
-    Ward_EnergyControl
-        -c
-        RoomType == WARD AND Occupancy_WARD == 0
-        SetTemp_WARD = 26.0          !  不在時省エネ温度
-        AirChange_WARD = 2 ;         !  換気回数削減
+    ! 換気経路は常時運転
+    LD2KVent=ON ;
+    WholeVentSys1F=ON ;
+
+    ! 空調経路の運転/停止
+    LDAC=OFF ;
+
+    ! ルームエアコン RMACLD で居間 LD の室温・湿度を制御
+    LOAD -e RMACLD LD_Tr=Trset ;
+    LOAD -e RMACLD LD_RH=RHset ;
+
+    ! 季節で冷暖房モードを切り替え
+    RMACLD_chmode=ACMode ;
+
+    %s -v TrsetI ;                          ! 中間期：設定なし（自然室温）
+    %s -v TrsetH 001-(20)-2400 ;            ! 暖房期：20℃
+    %s -v TrsetC 001-(27)-2400 ;            ! 冷房期：27℃
+    %sn -v Trset TrsetH:Winter TrsetC:Summer TrsetI:Inter ;
+    %s -v RHsetH ;
+    %s -v RHsetC 001-(60)-2400 ;
+    %sn -v RHset RHsetH:Winter RHsetC:Summer RHsetH:Inter ;
+    %s -s ACOFF ;
+    %s -s Cool 001-(C)-2400 ;
+    %s -s Heat 001-(H)-2400 ;
+    %sn -s ACMode Cool:Summer Heat:Winter ACOFF:Inter ;
 *
 ```
 
-**制御ロジックの詳細説明**:
-- **部屋タイプ判定**: `RoomType == OR`で手術室、ICU、一般病棟を区別
-- **精密制御**: 手術室は±0.5℃の高精度制御で医療機器の安定動作を確保
-- **陽圧制御**: ICUは5Pa以上の陽圧維持で感染リスクを低減
-- **在室連動**: 一般病棟は在室センサーと連動した省エネ制御
+**説明**:
+- 室温の目標値は室 `LD`、負荷を処理するのはルームエアコン `RMACLD` なので `-e RMACLD` を指定します。
+- 設定値スケジュールに値の無い時間帯（中間期の `TrsetI`）は負荷計算を行わず、自然室温になります。
+- `RMACLD_chmode` の右辺 `ACMode` は `H`・`C` を値に持つ切替スケジュールです。季節（Winter、Summer、Inter）は SCHTB の `%s -ssn` で定義します。
 
-### 例3: 工場の生産連動制御
-**建物概要**: 自動車部品工場、3交代24時間稼働
-**制御目標**: 生産効率最大化、品質管理、エネルギー最適化
+### 例3: VAV ユニットによる室温制御
+**構成**: 仮想空調機 RoomAC と VAV ユニット（`tests/comparison/testdata/L2_equipment/vav/vav_test.txt`）
 
 ```
 CONTL
-    !  生産ライン連動制御：製造工程に応じた環境制御
-    Production_LineA_Control
-        -c
-        ProductionLine_A == RUNNING AND ProcessTemp_A > 80.0
-        ExhaustFan_A = 100           !  排気ファン全開
-        CoolingCoil_A = 100          !  冷却コイル全開
-        MakeupAir_A = 80 ;           !  補給空気80%
-    
-    Production_LineA_Standby
-        -c
-        ProductionLine_A == STANDBY
-        ExhaustFan_A = 20            !  排気ファン最小
-        CoolingCoil_A = 0            !  冷却停止
-        MakeupAir_A = 20 ;           !  補給空気最小
-    
-    !  品質管理制御：製品品質に影響する環境要因の制御
-    QualityControl_PaintBooth
-        -c
-        ProcessType == PAINT AND RH > 60.0
-        Dehumidifier_Paint = ON      !  除湿機運転
-        ExhaustRate_Paint = 120 ;    !  排気量増加
-    
-    QualityControl_Assembly
-        -c
-        ProcessType == ASSEMBLY AND Dust > 0.1
-        AirFilter_Assembly = HIGH    !  高性能フィルター
-        CleanRoom_Assembly = ON ;    !  クリーンルーム運転
-    
-    !  エネルギー最適化制御：電力デマンド制御
-    DemandControl_Peak
-        -c
-        PowerDemand > 1800.0 AND Time >= 13.0 AND Time <= 16.0
-        NonEssential_Equipment = OFF !  非必須設備停止
-        Lighting_Dimming = 80        !  照明調光80%
-        Compressor_Staging = 2 ;     !  コンプレッサー台数制限
-    
-    !  夜間メンテナンス制御：保守作業時の安全確保
-    Maintenance_Control
-        -c
-        MaintenanceMode == ON AND Time >= 1.0 AND Time <= 5.0
-        EmergencyLighting = ON       !  非常照明点灯
-        VentilationRate = 150        !  換気量増加
-        SafetySystem = ACTIVE ;      !  安全システム作動
+    ACPath=ON ;
+
+    ! 空調機の吹出し温度を 35℃ に設定
+    LOAD -e RoomAC RoomAC_Tout=Toutset ;
+
+    ! VAV ユニットの風量で作用温度を 22℃ に維持（暖房のみ）
+    LOAD:H -e VAVUnit TestRoom_Tot=Trset ;
+
+    VAVUnit_chmode=HEAT ;
+    RoomAC_chmode=HEAT ;
+
+    %s -v Toutset 000-(35.0)-2400 ;
+    %s -v Trset 000-(22.0)-2400 ;
 *
 ```
 
-**制御ロジックの詳細説明**:
-- **生産連動**: `ProductionLine_A == RUNNING`で生産状態を判定し、環境制御を最適化
-- **品質管理**: 塗装工程では湿度60%以下、組立工程では清浄度管理
-- **デマンド制御**: 電力需要1800kW超過時に非必須設備を制限
-- **安全制御**: 夜間メンテナンス時は安全性を最優先した制御
-
-### 例4: データセンターの高効率制御
-**建物概要**: クラウドサービス用データセンター、年間稼働率99.9%
-**制御目標**: IT機器冷却、高効率運転、障害時継続運転
+### 例4: 太陽熱集熱の差温制御と蓄熱槽の過熱防止
+**構成**: 集熱器 Collector と 5 分割の蓄熱槽 Tank（`tests/comparison/testdata/L2_equipment/storage_tank/stankvptr_test.txt` と `solar_collector/collvptr_test.txt` を組み合わせたもの）
 
 ```
+SYSCMP
+    Collector -c SolarCollector -exs CollSurf ;
+    Tank -c testtank -env Ta -Tinit 20 ;
+*
+SYSPTH
+    SolarLoop -sys A -f W
+        > (0.05) Collector Tank[C] > ;
+    DischargePath -sys B -f W
+        > (0.05) Tank[D] > ;
+*
 CONTL
-    !  外気冷房制御：外気条件に応じた高効率運転
-    Economizer_FullMode
-        -c
-        To < 18.0 AND RH_outside < 70.0 AND IT_Load > 50.0
-        OutdoorAir_Damper = 100      !  外気ダンパー全開
-        MechanicalCooling = OFF      !  機械冷房停止
-        FreeCoiling_Mode = FULL ;    !  完全外気冷房
-    
-    Economizer_PartialMode
-        -c
-        To >= 18.0 AND To <= 25.0 AND RH_outside < 80.0
-        OutdoorAir_Damper = 60       !  外気ダンパー60%
-        MechanicalCooling = PARTIAL  !  機械冷房部分運転
-        FreeCoiling_Mode = PARTIAL ; !  部分外気冷房
-    
-    !  IT負荷連動制御：サーバー負荷に応じた冷却制御
-    IT_HighLoad_Control
-        -c
-        CPU_Utilization > 80.0 AND IT_Power > 500.0
-        CoolingCapacity = 120        !  冷却能力120%
-        AirFlow_Rate = 110           !  風量110%
-        Chiller_Staging = 3 ;        !  冷凍機3台運転
-    
-    IT_LowLoad_Control
-        -c
-        CPU_Utilization < 30.0 AND IT_Power < 200.0
-        CoolingCapacity = 80         !  冷却能力80%
-        AirFlow_Rate = 90            !  風量90%
-        Chiller_Staging = 1 ;        !  冷凍機1台運転
-    
-    !  障害時制御：単一故障時の継続運転
-    Chiller_Failure_Control
-        -c
-        Chiller1_Status == FAULT AND IT_Load > 70.0
-        Chiller2_Capacity = 120      !  予備機過負荷運転
-        Emergency_Cooling = ON       !  非常用冷却起動
-        IT_Load_Shedding = 10 ;      !  IT負荷10%削減
-    
-    !  電源障害時制御：UPS・発電機連動
-    Power_Failure_Control
-        -c
-        MainPower_Status == FAULT
-        UPS_Mode = ACTIVE            !  UPS運転開始
-        Generator_Start = ON         !  発電機起動
-        NonCritical_Load = OFF ;     !  非重要負荷遮断
+    ! 差温サーモ：集熱器相当外気温度と槽最下部水温の差が 15℃ を超えたら集熱
+    if (Collector_Te-Tank_Ts_b > 15.0) SolarLoop=ON ;
+
+    ! 槽最上部が 90℃ を超えたら集熱停止
+    if (Tank_Ts_t > 90.0) SolarLoop=OFF ;
+
+    DischargePath=DischargeSchedule ;
+    %s -s DischargeSchedule 700-(-)-2200 ;
 *
 ```
 
-**制御ロジックの詳細説明**:
-- **外気冷房**: 外気温18℃以下で完全外気冷房、25℃以下で部分外気冷房
-- **負荷連動**: CPU使用率80%超過時は冷却能力120%で確実な冷却を実現
-- **障害対応**: 冷凍機故障時は予備機過負荷運転とIT負荷削減で継続運転
-- **電源障害**: UPS・発電機の自動起動で無停電運転を維持
+### 例5: 複合条件による運転判定
+**構成**: 例1 と同じボイラーの温水経路と室 TestRoom
 
-## 制御ロジックの設計指針
-
-### 温度制御
-- **デッドバンド**: 頻繁な切り替えを防ぐため適切な不感帯を設定
-- **オーバーシュート防止**: 制御応答の調整
-- **設定温度**: 快適性と省エネのバランス
-
-### 湿度制御
-- **除湿制御**: 夏季の過湿防止
-- **加湿制御**: 冬季の乾燥防止
-- **結露防止**: 表面温度との関係考慮
-
-### 流量制御
-- **最小流量**: 機器保護のための下限設定
-- **最大流量**: 機器容量の上限設定
-- **変動制御**: 負荷に応じた流量調整
-
-## 省エネルギー制御戦略
-
-### 外気冷房
 ```
 CONTL
-    Freecooling
-        -c
-        To < Tr - 2.0 AND To > 5.0
-        EconomizerMode = ON ;
+    ! 室温 20℃ 未満かつ外気温 10℃ 未満、または室温 15℃ 未満のときに運転
+    if (TestRoom_Tr < 20.0) AND (Ta < 10.0)
+        OR (TestRoom_Tr < 15.0)
+        HeatingPath=ON ;
+    LOAD -e Boiler Boiler_Tout=45 ;
 *
 ```
 
-### ナイトパージ
+### 例6: 弁による流量調整と温調弁
+**構成**: 2 方弁 Damper を含む空気経路（`tests/comparison/testdata/L2_equipment/valv/valv_single_test.txt`）
+
 ```
 CONTL
-    NightPurge
-        -c
-        Time >= 22.0 AND To < 20.0 AND Tr > 25.0
-        NightVentilation = ON ;
+    HeatPath=HeatSched ;
+    LOAD:H Boiler_Tout=60 ;
+
+    ! 弁の流量比率をスケジュールで指定
+    Damper=Damper_X ;
+
+    ! 室温が 24℃ を超えたら流量比率を 0.3 に絞る
+    if (TestRoom_Tr > 24.0) Damper=0.3 ;
+
+    %s -s HeatSched 800-(-)-2000 ;
+    %s -v Damper_X 000-(0.8)-2400 ;
 *
 ```
 
-### デマンド制御
+給湯の温調弁（`tests/comparison/testdata/L2_equipment/valv/valv_test.txt`）:
+
 ```
 CONTL
-    DemandLimit
-        -c
-        PowerDemand > 80.0
-        LoadShedding = ON ;
+    DHWPath=ON ;
+    ! HotValv の初期開度 0.5、混合後の温度を Tdhw（40℃）に制御
+    TVALV HotValv -init 0.5 -Tout Tdhw ;
+    LOAD:H Boiler_Tout=Tbo ;
+    %s -v Tdhw 000-(40.0)-2400 ;
+    %s -v Tbo  000-(60.0)-2400 ;
 *
 ```
 
 ## 制御の優先順位
 
-制御ロジックは記述順に評価されるため、優先度の高い制御を先に記述します：
+CONTL は毎時刻、記述順に評価されます。同じ対象に複数のエントリが設定を書き込むと、**後に書いたエントリが優先**されます。
 
-1. **安全制御**: 機器保護、異常時対応
-2. **快適性制御**: 室内環境維持
-3. **省エネ制御**: エネルギー最適化
-4. **デフォルト制御**: 通常運転
+1. 通常運転（スケジュールによる運転/停止）を先に書く
+2. 条件による上書き（外気条件による停止など）を後に書く
+3. 安全のための停止（過熱防止など）を最後に書く
 
-## 変数の参照方法
+## 検出値（valkyname）
 
-### システム変数
-- 室温、外気温等の環境変数
-- 機器状態、運転モード等の制御変数
-- 時刻、曜日等の時間変数
+条件式の `x1`・`x2`・右辺、および設定式の右辺で参照できる名前です。名前は `_` で区切って解釈されます（`要素名_項目名`）。
 
-### ユーザー定義変数
-- スケジュールで定義された変数
-- 計算により導出された変数
-
-### 機器内部変数の参照
-
-SYSCMPで定義した機器の内部変数を、条件式や設定式で参照できます。変数名は `機器名_変数名` の形式で指定します。
-
-#### 気象データ変数
+#### 気象データ
 
 | 変数名 | 説明 | 単位 |
 |:-------|:-----|:-----|
@@ -348,111 +342,17 @@ SYSCMPで定義した機器の内部変数を、条件式や設定式で参照�
 | `Twsup` | 給水温度 | ℃ |
 | `Ihol` | 水平面全天日射量 | W/m² |
 
-#### 傾斜面変数
+#### 傾斜面日射
 
-EXSRFで定義した傾斜面の日射量を参照できます。
-
-| 変数名 | 説明 | 単位 |
-|:-------|:-----|:-----|
-| `傾斜面名_Idre` | 傾斜面入射直達日射量 | W/m² |
-| `傾斜面名_Idf` | 傾斜面入射天空日射量 | W/m² |
-| `傾斜面名_Iw` | 傾斜面入射全日射量 | W/m² |
-| `傾斜面名_Te` | 傾斜面相当外気温度 | ℃ |
-
-#### 配管・ダクト (PIPE/DUCT)
+EXSRF で定義した外表面の名前（例: `south`）を使います。
 
 | 変数名 | 説明 | 単位 |
 |:-------|:-----|:-----|
-| `機器名_Tout` | 出口温度 | ℃ |
-| `機器名_hout` | 出口エンタルピ | J/kg |
-| `機器名_xout` | 出口絶対湿度 | kg/kg |
-| `機器名_RHout` | 出口相対湿度 | % |
+| `外表面名_Idre` | 傾斜面入射直達日射量 | W/m² |
+| `外表面名_Idf` | 傾斜面入射拡散日射量 | W/m² |
+| `外表面名_Iw` | 傾斜面入射全日射量 | W/m² |
 
-**使用例:**
-```
-CONTL
-    ! 配管出口温度が55℃を超えたら経路停止
-    if (SupplyPipe_Tout > 55) HotWaterPath=OFF ;
-*
-```
-
-#### 蓄熱槽 (STANK)
-
-| 変数名 | 説明 | 単位 |
-|:-------|:-----|:-----|
-| `機器名_Ts_t` | タンク上部（トップ）温度 | ℃ |
-| `機器名_Ts_b` | タンク下部（ボトム）温度 | ℃ |
-| `機器名_Ts_<n>` | タンクn層目温度（0から開始） | ℃ |
-
-**使用例:**
-```
-CONTL
-    ! タンク上部温度が60℃を超えたら蓄熱停止
-    if (Tank_Ts_t > 60) ChargePath=OFF ;
-
-    ! タンク下部温度との差で制御
-    if (Tank_Ts_t-Tank_Ts_b > 20) ChargePath=OFF ;
-*
-```
-
-#### 電気蓄熱暖房器 (STHEAT)
-
-| 変数名 | 説明 | 単位 |
-|:-------|:-----|:-----|
-| `機器名_Ts` | 蓄熱材内部温度 | ℃ |
-
-**使用例:**
-```
-CONTL
-    ! 蓄熱材温度が600℃を超えたら蓄熱停止
-    if (StorageHeater_Ts > 600) HeaterPath=OFF ;
-*
-```
-
-#### バルブ (VALV/TVALV)
-
-| 変数名 | 説明 | 単位 |
-|:-------|:-----|:-----|
-| `機器名_value` | バルブ開度 | 0.0〜1.0 |
-
-**使用例:**
-```
-CONTL
-    ! バルブ開度が90%を超えたら警告
-    if (HotValv_value > 0.9) WarningMode=ON ;
-*
-```
-
-#### デシカント空調機 (DESICCANT)
-
-| 変数名 | 説明 | 単位 |
-|:-------|:-----|:-----|
-| `機器名_Ts` | デシカント材温度 | ℃ |
-| `機器名_xs` | デシカント材絶対湿度 | kg/kg |
-| `機器名_RH` | デシカント材相対湿度 | % |
-
-**使用例:**
-```
-CONTL
-    ! デシカント材湿度が高くなったら再生運転
-    if (Desiccant_RH > 80) RegenerationPath=ON ;
-*
-```
-
-#### 太陽熱集熱器 (COLL)
-
-| 変数名 | 説明 | 単位 |
-|:-------|:-----|:-----|
-| `機器名_Te` | 集熱器相当外気温度 | ℃ |
-| `機器名_Tcb` | 集熱器表面温度 | ℃ |
-
-**使用例:**
-```
-CONTL
-    ! 集熱器温度とタンク下部温度の差で集熱制御
-    if (Collector_Te-Tank_Ts_b > 10) CollectorPath=ON ;
-*
-```
+傾斜面の相当外気温度（`_Te`）は参照できません。集熱器の相当外気温度は `集熱器名_Te`、室の部位の相当外気温度は `室名_部位名_Te` を使います。
 
 #### 室 (ROOM)
 
@@ -461,85 +361,133 @@ CONTL
 | `室名_Tr` | 室温 | ℃ |
 | `室名_xr` | 室内絶対湿度 | kg/kg |
 | `室名_RH` | 室内相対湿度 | % |
-| `室名_Tot` | 室内作用温度 | ℃ |
-| `室名_PMV` | 予測平均温冷感申告 | - |
+| `室名_Tot` | 作用温度 | ℃ |
+| `室名_Tsav` | 平均表面温度 | ℃ |
+| `室名_PMV` | PMV | - |
+| `室名_hr` | 室空気のエンタルピ | J/kg |
+| `室名_部位名_Ts` | 部位の表面温度 | ℃ |
+| `室名_部位名_Tmrt` | 部位の平均放射温度 | ℃ |
+| `室名_部位名_Te` | 部位の相当外気温度 | ℃ |
 
-**使用例:**
-```
-CONTL
-    ! 室温が26℃を超えたら冷房運転
-    if (Office_Tr > 26) CoolingPath=ON ;
-*
-```
+露点温度 `室名_Tdp` は LOAD の目標値専用で、検出値としては参照できません。放射パネルの表面温度は、パネルを設置した部位の `室名_部位名_Ts` で参照します（例: `LivingRoom_FloorPanel_Ts`）。
+
+#### 配管・ダクト (PIPE/DUCT)
+
+| 変数名 | 説明 | 単位 |
+|:-------|:-----|:-----|
+| `要素名_Tout` | 出口温度 | ℃ |
+| `要素名_hout` | 出口エンタルピ | J/kg |
+| `要素名_xout` | 出口絶対湿度 | kg/kg |
+| `要素名_RHout` | 出口相対湿度 | % |
+
+#### 蓄熱槽 (STANK)
+
+| 変数名 | 説明 | 単位 |
+|:-------|:-----|:-----|
+| `要素名_Ts_t` | 最上部の槽内水温 | ℃ |
+| `要素名_Ts_b` | 最下部の槽内水温 | ℃ |
+| `要素名_Ts_n` | 上から n 番目（0 始まり）の槽内水温 | ℃ |
+
+C 版マニュアルは n を 1〜N と記載していますが、実装（C 版・Go 版とも）は 0〜N-1 です。
+
+#### 太陽熱集熱器 (COLL)
+
+| 変数名 | 説明 | 単位 |
+|:-------|:-----|:-----|
+| `要素名_Te` | 集熱器相当外気温度 | ℃ |
+| `要素名_Tcb` | 集熱板温度 | ℃ |
+
+#### 電気蓄熱暖房器 (STHEAT)
+
+| 変数名 | 説明 | 単位 |
+|:-------|:-----|:-----|
+| `要素名_Ts` | 蓄熱材温度 | ℃ |
+| `要素名_control` | 運転状態 | ON/OFF |
+
+#### デシカント空調機 (DESICCANT)
+
+| 変数名 | 説明 | 単位 |
+|:-------|:-----|:-----|
+| `要素名_Ts` | デシカント材温度 | ℃ |
+| `要素名_xs` | デシカント材絶対湿度 | kg/kg |
+| `要素名_RH` | デシカント材相対湿度 | % |
 
 #### 放射パネル (RDPANEL)
 
 | 変数名 | 説明 | 単位 |
 |:-------|:-----|:-----|
-| `機器名_Ts` | パネル表面温度 | ℃ |
-| `機器名_Tf` | パネル配管温度 | ℃ |
+| `要素名_Te` | 集熱型パネルの相当外気温度（集熱型壁体のみ） | ℃ |
 
-**使用例:**
-```
-CONTL
-    ! 床パネル温度が25℃以下なら暖房継続
-    if (FloorPanel_Ts < 25) HeatingPath=ON ;
-*
-```
+#### 弁 (VALV/TVALV)
 
-#### 汎用出口変数
+| 変数名 | 説明 | 単位 |
+|:-------|:-----|:-----|
+| `要素名` または `要素名_value` | 流量比率（開度） | 0.0〜1.0 |
 
-多くの機器で以下の汎用出口変数が使用できます：
+#### 機器の出口状態（汎用）
+
+上記以外の機器でも、出口の流体種別に応じて次の名前を使えます。
 
 | 変数名 | 説明 | 適用流体 |
 |:-------|:-----|:---------|
-| `機器名_Taout` | 空気出口温度 | 空気 |
-| `機器名_xout` | 空気出口湿度 | 空気 |
-| `機器名_Twout` | 水出口温度 | 水 |
+| `要素名_Taout` | 出口空気温度 | 空気 |
+| `要素名_xout` | 出口空気絶対湿度 | 空気 |
+| `要素名_Twout` | 出口水温 | 水 |
 
-#### 制御状態変数
+C 版マニュアル表 2.7.1 の `_xaout` は、実装（C 版・Go 版とも）では `_xout` です。
 
-機器の制御状態を参照・設定できます：
+#### 運転状態・運転モード
 
 | 変数名 | 説明 | 値 |
 |:-------|:-----|:---|
-| `機器名_control` | 機器制御状態 | ON/OFF |
-| `機器名_chmode` | 運転モード | HEAT/COOL |
+| `経路名`、`経路名_control` | 経路の運転状態 | ON/OFF |
+| `要素名`、`要素名_control` | 機器の運転状態 | ON/OFF |
+| `要素名_chmode` | 運転モード（REFA、HCLOAD、RMAC、VAV） | HEAT/COOL |
 
-**使用例:**
+**使用例**（`tests/comparison/testdata/L2_equipment/heat_pump/refaswptr_test.txt`）:
 ```
 CONTL
-    ! 運転モードの設定
-    RoomAC_chmode=HEAT ;
-
-    ! 経路のON/OFF制御
-    if (Office_Tr > 26) ACPath=ON ;
+    HeatingPath=HeatingSchedule ;
+    LOAD -e HeatPump HeatPump_Tout=45 ;
+    %s -s HeatingSchedule 100-(-)-600 ;
+    ! ヒートポンプが暖房モードなら経路を運転
+    if (HeatPump_chmode == HEAT) HeatingPath=ON ;
 *
 ```
 
+#### スケジュール
+スケジュール名（設定値・切替とも）は、その時刻のスケジュール値として参照できます。
+
 ## デバッグとテスト
+
+### 入力エラーの確認
+CONTL の解釈に失敗した指定は無視され、計算は続行されます。実行時の標準出力に次のような行が出ていないか確認してください。
+
+```
+xxx <Contrldata> xxx HeatingPath            ← `HeatingPath = ON`（= の前後に空白）
+xxx <Contrldata> xxx ON
+xxx <kynameptr> xxx SetTemp_Cooling        ← 存在しない名前
+xxx <ctlvptr> xxx SetTemp_Cooling
+xxx <Contrldata> xxx  SetTemp_Cooling = 26.0
+xxx <ctifdecode> xxx Ta>5.0                ← `if (Ta>5.0)`（比較演算子の前後に空白なし）
+```
+
+`<Contrldata>` はトークンを解釈できなかったこと、`<kynameptr>`・`<ctlvptr>` は名前の解決に失敗したこと（要素名・経路名・項目名の誤り）、`<ctifdecode>` は条件式の比較演算子を認識できなかったこと、`<ctlrgtptr>` は右辺を解釈できなかったことを示します。
 
 ### 制御ロジックの検証
 1. **条件の網羅性**: すべての運転状況をカバー
-2. **論理の整合性**: 矛盾する制御の排除
+2. **論理の整合性**: 同じ対象への指定は後に書いたものが優先されることを踏まえ、矛盾する制御を排除
 3. **境界条件**: 設定値近傍での動作確認
-
-### シミュレーション結果の確認
-- 制御信号の時系列変化
-- 制御による省エネ効果
-- 快適性への影響
 
 ## 出力データ
 
-制御に関する以下の項目が出力されます：
-- 制御信号の状態
-- 条件式の評価結果
-- 制御による機器運転状況
-- 省エネ効果
+制御の結果は、各機器・経路の出力（運転状態、負荷、出口温度など）に反映されます。CONTL 自体に専用の出力はありません。
 
 ## 関連データセット
 
 - [SYSPTH](SYSPTH.md): システム経路の定義
 - [SYSCMP](SYSCMP.md): システム機器の定義
 - [SCHNM](SCHNM.md): スケジュール名の定義
+- [SCHTB](SCHTB.md): スケジュール表の定義
 - [ROOM](ROOM.md): 室の定義
+- [EXSRF](EXSRF.md): 外表面の定義

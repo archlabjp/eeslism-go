@@ -793,6 +793,10 @@ func TestRoom_DynamicCurtain(t *testing.T) {
 	if sd.Curtain.WindowName != "Window2" {
 		t.Errorf("WindowName = %q, want \"Window2\"", sd.Curtain.WindowName)
 	}
+	// `if` より前に窓名は無い(構築直後の Rwall は後ろの `Window` のもの)
+	if sd.Curtain.WindowsBefore != 0 {
+		t.Errorf("WindowsBefore = %d, want 0", sd.Curtain.WindowsBefore)
+	}
 	// `if` の後ろは読み飛ばされ、続く `Window` が通常の窓として読まれる
 	if len(sd.Windows) != 1 || sd.Windows[0].Name != "Window" {
 		t.Errorf("Windows = %+v, want [{Name:Window}]", sd.Windows)
@@ -813,6 +817,40 @@ func TestRoom_DynamicCurtain(t *testing.T) {
 	if got.ifwin != f.Win[1] {
 		t.Errorf("ifwin が Window2 を指していない")
 	}
+	if got.window != f.Win[0] {
+		t.Errorf("window が Window を指していない")
+	}
+	// `if` の後ろに窓名があるので、構築直後の Rwall はその窓のもの(C版と同じ)
+	if got.Rwall != f.Win[0].Rwall {
+		t.Errorf("Rwall = %v, want %v(後ろに書いた Window の値)", got.Rwall, f.Win[0].Rwall)
+	}
+}
+
+// `if` を全ての窓名の後ろに書くと、構築直後の Rwall は動的カーテンの窓のものになる。
+// C版は窓名・`if` の窓を記述順に読みながら Rwall を上書きするため
+// (bdh.es の窓の熱抵抗欄に表れる)。
+func TestRoom_DynamicCurtainAfterWindows(t *testing.T) {
+	const text = `ROOM
+	R	Vol=30
+		Hor:	-W	A:Window	B:Window	sw=WinSw	if ( R_Tr > 27 ) Window2	6.0 ;
+	*
+*
+`
+	in := parseRoom(roomTokens(t, text), false, os.Stderr)
+	sd := in.Rooms[0].Surfaces[0]
+	if sd.Curtain == nil || sd.Curtain.WindowsBefore != 2 {
+		t.Fatalf("Curtain = %+v, want WindowsBefore=2", sd.Curtain)
+	}
+
+	f := newRoomFixture(t)
+	Rmvls := f.newRmvls()
+	buildRoom(in, f.Exs, f.dfwl, Rmvls, f.Schdl, f.Simc)
+
+	got := Rmvls.Room[0].rsrf[0]
+	if got.Rwall != f.Win[1].Rwall {
+		t.Errorf("Rwall = %v, want %v(最後に書いた if の Window2 の値)", got.Rwall, f.Win[1].Rwall)
+	}
+	// Sd.window は候補窓の最後のまま(if の窓にはならない)
 	if got.window != f.Win[0] {
 		t.Errorf("window が Window を指していない")
 	}

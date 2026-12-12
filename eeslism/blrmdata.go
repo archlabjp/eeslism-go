@@ -193,6 +193,8 @@ func parseRoom(tokens *EeTokens, debug bool, ferr *os.File) *RoomInput {
 							Condition: strings.Trim(strings.Join(line[i+1:ii+1], " "), "()"),
 							// Read the True case window (窓の解決は buildRoom)
 							WindowName: line[ii+1],
+							// Rwall の上書き順の再現用(buildRoom)
+							WindowsBefore: len(sd.Windows),
 						}
 
 						// 読み進めの記録
@@ -709,6 +711,12 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 					Eprint(Simc.Ferr, "<Roomdata>", err)
 					os.Exit(1)
 				}
+			}
+
+			// C版は記述順に Rwall を上書きする。`if` が全ての窓名の後ろに
+			// 書かれていれば、動的カーテンの窓の Rwall が残る。
+			if sd.Curtain != nil && sd.Curtain.WindowsBefore == len(sd.Windows) {
+				Sd.Rwall = Sd.ifwin.Rwall
 			}
 
 			// 壁体

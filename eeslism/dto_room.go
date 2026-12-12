@@ -449,4 +449,9 @@ type RoomSurfaceCurtain struct {
 	//
 	// 内部フィールド: RMSRF.ifwin
 	WindowName string `json:"windowName"`
+
+	// WindowsBefore は `if` より前に書かれた窓名(Windows)の数。
+	// C版は窓名・`if` の窓を記述順に読み、そのたびに RMSRF.Rwall を上書きする
+	// ので、構築直後の Rwall は「最後に書かれたもの」になる。その順序の再現に使う。
+	WindowsBefore int `json:"windowsBefore,omitempty"`
 }

@@ -123,7 +123,8 @@ func liftInputDocument(doc *InputDocument) (*Building, error) {
 		return nil
 	}
 	if s := find("TITLE"); s != nil {
-		b.Title = s.Title
+		b.Title = titleFromC(s.Title)
+		b.titleC = s.Title
 	}
 	if s := find("GDAT"); s != nil && s.Gdat != nil {
 		b.Run = cloneRunOptions(s.Gdat)

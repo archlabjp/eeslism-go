@@ -72,6 +72,11 @@ type InputSection struct {
 	Polygon  *PolygonInput
 	Shdschtb *ShdschtbInput
 
+	// src はパース段が記録したセクション本体の原文トークン列(セクション名の直後から終端の `*` まで。
+	// "\n" は改行)。Building が表さないセクション(Raw)だけに入れ、Building.Format が書き戻す。
+	// JSON には出さない。nil なら原文なし(JSON・プログラムから作った Raw)。
+	src rawSource
+
 	// gdatApplied は applyInputDocument が GDAT を適用した結果。構築段は室の初期温度と
 	// 出力指定(wdpri/pmvpri)を、C 版と同じくこのセクションの位置で反映する。
 	gdatApplied GdatResult

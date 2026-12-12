@@ -279,8 +279,14 @@ func (c *Collection[T, ID]) UnmarshalJSON(data []byte) error {
 // 段階1で表現するのは TITLE、GDAT、WEEK、SCHTB/SCHNM、EXSRF、WALL(と材料カタログ)、
 // WINDOW、SUNBRK、PCM、ROOM、RAICH/VENT、RESI、APPL。それ以外のセクションは Raw。
 type Building struct {
-	// Title は題目(TITLE)。
+	// Title は題目(TITLE)。題目の語を空白1つで連結した素の文字列("Residential House" 等)。
+	// 計算・出力(.es の -t 行)で使う題目は、テキストの題目と同じ C 版の形
+	// (cTitleText。"  Residential  House   ")に lower が直す。語の区切りは ASCII の空白類だけで、
+	// 全角空白 "　" だけの語も1語として持つ。
 	Title string `json:"title,omitempty"`
+	// titleC は lift が読んだ C 版の形の題目(JSON には出ない)。Title がそこから変わっていなければ
+	// lower はこれをそのまま使う(`foo;` のように titleToC で同じ形に戻らない題目も保つ)。
+	titleC string
 
 	// Run は計算条件(GDAT)。nil は GDAT が無いことを表す(計算できない)。
 	// 単位は RunOptions の各フィールドの doc を参照(時間間隔 [s]、開始時刻 [時]、初期温度 [℃])。
@@ -372,6 +378,15 @@ func (b *Building) Clone() *Building {
 	c := new(Building)
 	if err := json.Unmarshal(data, c); err != nil {
 		panic(fmt.Sprintf("eeslism: Building.Clone: %v", err))
+	}
+	c.titleC = b.titleC
+	// Raw の原文(JSON に出ない。Format が使う)を引き継ぐ
+	if len(c.Raw) == len(b.Raw) {
+		for i := range c.Raw {
+			if c.Raw[i].Section.Name == b.Raw[i].Section.Name {
+				c.Raw[i].Section.src = append(rawSource(nil), b.Raw[i].Section.src...)
+			}
+		}
 	}
 	return c
 }

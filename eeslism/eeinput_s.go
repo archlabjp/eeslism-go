@@ -906,6 +906,7 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 		}
 
 		sec := InputSection{Name: s}
+		srcStart := tokens.GetPos() // Raw セクションの原文(Building.Format 用)の開始位置
 
 		switch s {
 		case "TITLE":
@@ -1048,6 +1049,10 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 			continue
 		}
 
+		if !buildingRepresents(s) {
+			// Building が表さないセクションは原文のトークン列を残す(Raw として Format が書き戻す)
+			sec.src = append(rawSource(nil), tokens.tokens[srcStart:tokens.GetPos()]...)
+		}
 		doc.Sections = append(doc.Sections, sec)
 	}
 

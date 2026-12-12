@@ -198,7 +198,11 @@ func (l *lowerer) section(k string) (InputSection, bool) {
 		if b.Title == "" {
 			return sec, false
 		}
-		sec.Title = b.Title
+		if b.titleC != "" && titleFromC(b.titleC) == b.Title {
+			sec.Title = b.titleC // 読んだ題目から変わっていない
+		} else {
+			sec.Title = titleToC(b.Title)
+		}
 	case "GDAT":
 		if b.Run == nil {
 			return sec, false

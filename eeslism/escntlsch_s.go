@@ -82,14 +82,17 @@ func Contlschdlr(Simc *SIMCONTL, _Contl []*CONTL, Mpath []*MPATH, _Compnt []*COM
 				if Contl.Cst.Type == VAL_CTYPE {
 					// nilチェックを追加（制御データパースエラー時の防御）
 					if Contl.Cst.Lft.V != nil && Contl.Cst.Rgt.V != nil {
-						// 【注意】左辺は CONTL の入力次第でモデルの任意の変数(スケジュール
-						// 現在値・気象値・室温設定値など)を指す。書き込み先の一覧は
-						// control.go の CTLST を参照。
+						// 左辺は制御用の設定値(弁開度 VALV.X、LOAD 指定時の Toset /
+						// Xoset / rmld.Tset 等)だけ。スケジュール現在値・気象値・計算状態は
+						// buildContl が構築時に弾く(C版との意図的な相違。control.go の
+						// CTLST 参照)。
 						*Contl.Cst.Lft.V = *Contl.Cst.Rgt.V
 					}
 				} else {
 					// nilチェックを追加
 					if Contl.Cst.Lft.S != nil && Contl.Cst.Rgt.S != nil {
+						// 左辺は制御用の切替状態(MPATH.Control、ELOUT[0].Control、
+						// Chmode 等)だけ。切替スケジュールの現在値は構築時に弾く。
 						*Contl.Cst.Lft.S = *Contl.Cst.Rgt.S
 					} else {
 						continue

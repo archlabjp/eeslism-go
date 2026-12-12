@@ -35,6 +35,13 @@ Go の値として表現します。
 | `ContlValv.Name`(`TVALV`) | COMPNT | **ポインタ**(`COMPNT.Eqp.(*VALV)`) | フォールバック不可。`Eprint("<CONTRL>")` の後 nil 参照で panic する(C 版は NULL 参照の未定義動作) |
 | `ContlValv.Init` / `.Tout` | SCHDL 設定値 → `envptr`(定数・内部変数名) | `&Schdl.Val[k]` または `envptr` の戻り値 | `envptr` 側の既定動作に従う |
 
+**設定式の左辺(代入先)は制御用の設定値・切替状態に限ります**(C 版との意図的な相違)。
+経路・機器の運転切替(`<名前>` / `_control`)、冷暖切替(`_chmode`)、弁開度
+(`<弁名>` / `_value`)、`LOAD` 指定時の負荷計算設定値(`<機器名>_Tout` 等、
+`<室名>_Tr` / `_Tot` / `_RH` / `_xr` / `_Tdp`)以外は、名前が解決できても
+`buildContl` が `<Contrldata>` を出して設定式を捨てます(一覧と理由は control.go の CTLST)。
+条件式・右辺には上表のどの名前空間の名前も書けます。
+
 **名前解決に失敗したときポインタが nil のまま内部モデルに入る**のが CONTL の特徴です。
 C 版が素のポインタ代入で NULL を入れるのと同じ挙動で、実行時 `contrlif()` は
 比較演算子が `==`/`!=` 以外なら NULL を参照しないため、そのまま動きます。

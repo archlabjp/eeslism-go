@@ -101,8 +101,11 @@ func strkey(s string) []string {
 //
 // 返すポインタはモデル内の変数のアドレス(気象 Wd.*、外表面 EXSF.Idre 等、
 // 経路 MPATH/PLIST、VCFILE の TLIST.Fval、機器・室の状態変数)。envptr 経由で
-// 機器の周囲温度等として読まれる場合は毎時刻変わる値になり、CONTL の左辺として
-// 使われる場合は書き込み先になる(書き込み先の一覧は control.go の CTLST 参照)。
+// 機器の周囲温度等として読まれる場合は毎時刻変わる値になる。CONTL の左辺として
+// 書き込み先にできるのは、キーごとに VPTR.Assignable を真にした制御用の
+// 設定値・切替状態(経路・機器の _control、_chmode、弁開度)だけで、気象・外表面・
+// VCFILE・計算状態は Assignable=false のまま返し、buildContl が構築時エラーにする
+// (一覧は control.go の CTLST 参照)。
 // 設定値スケジュール名は扱わない(ctlvptr / 各 *int が idsch で先に引く)。
 func kynameptr(s string, Simc *SIMCONTL, _Compnt []*COMPNT,
 	Mpath []*MPATH, Wd *WDAT, Exsf *EXSFS) (VPTR, CTLPATH, error) {

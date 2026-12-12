@@ -83,7 +83,8 @@ func Stheatdata(s string, d *StheatCatDef) int {
 		} else {
 			dt, err := strconv.ParseFloat(sval, 64)
 			if err != nil {
-				panic(err)
+				// C版は atof で黙って 0 にする。出力先を持たないので Entry の標準出力へ運んで打ち切る
+				eeslismExitMsg(1, fmt.Sprintf(ERRFMTA, "<Stheatdata>", s))
 			}
 
 			switch skey {
@@ -209,7 +210,8 @@ func Stheatint(_stheat []*STHEAT, Simc *SIMCONTL, Compnt []*COMPNT, Wd *WDAT, _P
 		// `-Tinit <初期温度>`
 		stheat.Tsold, err = parseTparmFloat(stheat.Cmp.tparmTokens())
 		if err != nil {
-			panic(err)
+			// C版は atof で黙って 0 にする
+			inputErrorExit(Simc.msg(), "Stheatinit", fmt.Sprintf("Name=%s  Tinit=%s", stheat.Name, strings.Join(stheat.Cmp.tparmTokens(), " ")), 1)
 		}
 
 		// 内臓PCMの質量
@@ -267,6 +269,10 @@ func Stheatcfv(Simc *SIMCONTL, _stheat []*STHEAT) {
 
 		// 作用温度 ?
 		var Te float64
+		if (stheat.Cmp.Envname != "" && stheat.Tenv == nil) || (stheat.Cmp.Envname == "" && stheat.Room == nil) {
+			// 周囲温度(-env)も設置室(-room)も解決できない(C版は NULL を参照して落ちる)
+			eeslismExitMsg(1, fmt.Sprintf(ERRFMTA, "<Stheatcfv>", fmt.Sprintf("Name=%s -env/-room が不正です", stheat.Cmp.Name)))
+		}
 		if stheat.Cmp.Envname != "" {
 			Te = *(stheat.Tenv)
 		} else {

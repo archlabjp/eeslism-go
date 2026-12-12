@@ -17,6 +17,8 @@
 
 package eeslism
 
+import "fmt"
+
 // --------------------------------------------------------------
 // 合流要素
 //
@@ -43,6 +45,10 @@ func Cnvrgcfv(Cnvrg []*COMPNT) {
 		// 入口係数の処理
 		if C.Elins[0].Lpath != nil {
 			for j := 0; j < C.Nin; j++ {
+				if C.Elins[j].Lpath == nil {
+					// 合流の入口の一部が経路に接続されていない(C版は NULL を参照して落ちる)
+					eeslismExitMsg(1, fmt.Sprintf(ERRFMTA, "<Cnvrgcfv>", fmt.Sprintf("Name=%s 経路に接続されていません", C.Name)))
+				}
 				E.Coeffin[j] = -C.Elins[j].Lpath.G
 			}
 		}

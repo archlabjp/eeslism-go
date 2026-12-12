@@ -849,7 +849,7 @@ func TestPolygon_JSONRoundTrip(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestParseShdschtb_AllEntries(t *testing.T) {
-	in := parseShdschtb(newShadowSection(shdschtbSampleText))
+	in := parseShdschtb(newShadowSection(shdschtbSampleText), stderrMsg())
 
 	if diff := cmp.Diff(shdschtbSampleInput(), in); diff != "" {
 		t.Errorf("parseShdschtb mismatch (-want +got):\n%s", diff)
@@ -947,7 +947,7 @@ func TestBuildShdschtb_DailyShadingRateLookup(t *testing.T) {
 
 func TestBuildShdschtb_TextAndHandBuiltAgree(t *testing.T) {
 	var fromText []*SHADTB
-	buildShdschtb(parseShdschtb(newShadowSection(shdschtbSampleText)), &fromText)
+	buildShdschtb(parseShdschtb(newShadowSection(shdschtbSampleText), stderrMsg()), &fromText)
 
 	var byHand []*SHADTB
 	buildShdschtb(shdschtbSampleInput(), &byHand)
@@ -1000,7 +1000,7 @@ func TestShadowGroup_ComparisonCaseShape(t *testing.T) {
 	// SHDSCHTB
 	var shadtb []*SHADTB
 	buildShdschtb(parseShdschtb(newShadowSection(
-		"SouthTree  1/1-0.9-3/15  3/16-0.5-4/30  5/1-0.0-9/30  10/1-0.3-11/15  11/16-0.8-12/31 ;\n*\n")), &shadtb)
+		"SouthTree  1/1-0.9-3/15  3/16-0.5-4/30  5/1-0.0-9/30  10/1-0.3-11/15  11/16-0.8-12/31 ;\n*\n"), stderrMsg()), &shadtb)
 	if len(shadtb) != 1 || shadtb[0].indatn != 5 {
 		t.Fatalf("SHDSCHTB: %d entries", len(shadtb))
 	}

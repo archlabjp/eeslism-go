@@ -207,6 +207,10 @@ func VAVene(Simc *SIMCONTL, vav []*VAV, VAVrest *int) {
 			v.Tout = elo.Sysv
 
 			if v.Cat.Type == VAV_PDT {
+				if v.Cmp.Elouts[0].Emonitr == nil {
+					// 制御対象(室)が解決できない(C版は NULL を参照して落ちる・ハングする)
+					eeslismExitMsg(1, fmt.Sprintf(ERRFMTA, "<VAVene>", fmt.Sprintf("Name=%s", v.Cmp.Name)))
+				}
 				Tr = v.Cmp.Elouts[0].Emonitr.Sysv
 
 				v.Q = spcheatWarn(Simc.msg(), elo.Fluid) * Go * (v.Tout - Tr)

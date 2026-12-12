@@ -437,6 +437,10 @@ func Thexene(Thex []*THEX) {
 		Eoot := thex.Cmp.Elouts[2] // 給気系統（温度）
 		Eoox := thex.Cmp.Elouts[3] // 給気系統（エンタルピー）
 
+		if Eoet.Elins[0].Upo == nil || Eoex.Elins[0].Upo == nil || Eoot.Elins[0].Upo == nil || Eoox.Elins[0].Upo == nil {
+			// 給気・排気のどちらかの経路(SYSPTH)に接続されていない(C版は NULL を参照して落ちる)
+			eeslismExitMsg(1, fmt.Sprintf(ERRFMTA, "<Thexene>", fmt.Sprintf("Name=%s 経路に接続されていません", thex.Cmp.Name)))
+		}
 		thex.Tein = Eoet.Elins[0].Upo.Sysv
 		thex.Teout = Eoet.Sysv
 		thex.Xein = Eoex.Elins[0].Upo.Sysv

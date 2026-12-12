@@ -75,6 +75,10 @@ func Compodata(f *EeTokens, Rmvls *RMVLS, Eqcat *EQCAT, Cmp *[]*COMPNT, Eqsys *E
 // 「どのキーの値としてトークンを読むか」を決める字句状態 cio は parse の責務
 // (`-V` / `-S` の途中では `Ac=` のような代入形式のトークンも
 // パラメータブロックの一部として読む、など文法が切り替わるため)。
+// maxCompntPorts は -Nin / -Nout に書ける合流・分岐数の上限(Go 独自)。
+// C版に上限は無いが、壊れた入力(巨大値)で巨大な配列を確保しないための歯止め。
+const maxCompntPorts = 10000
+
 func parseCompo(f *EeTokens, ferr msgOut) *CompntInput {
 	errkey := "Compodata"
 
@@ -128,7 +132,7 @@ func parseCompo(f *EeTokens, ferr msgOut) *CompntInput {
 
 		for f.IsEnd() == false {
 			s = f.GetToken()
-			if s[0] == ';' {
+			if s == "" || s[0] == ';' {
 				break
 			}
 			if strings.HasPrefix(s, "-") {
@@ -227,21 +231,24 @@ func parseCompo(f *EeTokens, ferr msgOut) *CompntInput {
 					// 集熱器面積 [m2]
 					v, err = readFloat(st)
 					if err != nil {
-						panic(err)
+						// C版は atof/atoi で黙って 0 にする
+						inputErrorExit(ferr, errkey, s, 1)
 					}
 					d.Ac = &v
 				case strings.HasPrefix(s, "PVcap"):
 					// 設置容量 [W] (PV)
 					v, err = readFloat(st)
 					if err != nil {
-						panic(err)
+						// C版は atof/atoi で黙って 0 にする
+						inputErrorExit(ferr, errkey, s, 1)
 					}
 					d.PVcap = &v
 				case strings.HasPrefix(s, "Area"):
 					// アレイ面積 [m2](PV)
 					v, err = readFloat(st)
 					if err != nil {
-						panic(err)
+						// C版は atof/atoi で黙って 0 にする
+						inputErrorExit(ferr, errkey, s, 1)
 					}
 					d.Area = &v
 				}
@@ -264,21 +271,32 @@ func parseCompo(f *EeTokens, ferr msgOut) *CompntInput {
 					// Satoh DEBUG 1998/5/15
 					n, err := strconv.Atoi(s)
 					if err != nil {
-						panic(err)
+						// C版は atof/atoi で黙って 0 にする
+						inputErrorExit(ferr, errkey, s, 1)
+					}
+					if n < 0 || n > maxCompntPorts {
+						// C版は負数・巨大値でも calloc して落ちる・メモリを食い潰す
+						inputErrorExit(ferr, errkey, s, 1)
 					}
 					d.Nin = &n
 				case 'O':
 					// `-Nout <分岐数>`
 					n, err := strconv.Atoi(s)
 					if err != nil {
-						panic(err)
+						// C版は atof/atoi で黙って 0 にする
+						inputErrorExit(ferr, errkey, s, 1)
+					}
+					if n < 0 || n > maxCompntPorts {
+						// C版は負数・巨大値でも calloc して落ちる・メモリを食い潰す
+						inputErrorExit(ferr, errkey, s, 1)
 					}
 					d.Nout = &n
 				case 'L':
 					// `-L <配管長>`
 					l, err := readFloat(s)
 					if err != nil {
-						panic(err)
+						// C版は atof/atoi で黙って 0 にする
+						inputErrorExit(ferr, errkey, s, 1)
 					}
 					d.Length = &l
 				case 'e':
@@ -296,10 +314,11 @@ func parseCompo(f *EeTokens, ferr msgOut) *CompntInput {
 				case 'R':
 					// `-roomheff <室名> <ボイラ室内置き時の室内供給熱量率>`
 					d.Room = s
-					s = f.GetToken()
+					s = f.getTokenOrExit(ferr, errkey, d.Name)
 					e, err := readFloat(s)
 					if err != nil {
-						panic(err)
+						// C版は atof/atoi で黙って 0 にする
+						inputErrorExit(ferr, errkey, s, 1)
 					}
 					d.RoomHeatEff = &e
 				case 's':
@@ -312,7 +331,7 @@ func parseCompo(f *EeTokens, ferr msgOut) *CompntInput {
 					// `-S <????>` or `-V <????>`
 					toks := []string{s}
 					for {
-						_s := f.GetToken()
+						_s := f.getTokenOrExit(ferr, errkey, d.Name)
 						if _s == "*" {
 							break
 						}
@@ -327,7 +346,7 @@ func parseCompo(f *EeTokens, ferr msgOut) *CompntInput {
 						// ")"を含むトークンが来るまで読み続ける
 						toks := []string{s}
 						for {
-							_s := f.GetToken()
+							_s := f.getTokenOrExit(ferr, errkey, d.Name)
 							toks = append(toks, _s)
 							if strings.Contains(_s, ")") {
 								break
@@ -341,7 +360,8 @@ func parseCompo(f *EeTokens, ferr msgOut) *CompntInput {
 					// `-wet <出口相対湿度>`
 					wet, err := readFloat(s)
 					if err != nil {
-						panic(err)
+						// C版は atof/atoi で黙って 0 にする
+						inputErrorExit(ferr, errkey, s, 1)
 					}
 					d.WetRHout = &wet
 				case 'm':
@@ -351,7 +371,8 @@ func parseCompo(f *EeTokens, ferr msgOut) *CompntInput {
 					// `-PCMweight <電気蓄熱暖房器の潜熱蓄熱材重量（kg）>`
 					v, err := readFloat(s)
 					if err != nil {
-						panic(err)
+						// C版は atof/atoi で黙って 0 にする
+						inputErrorExit(ferr, errkey, s, 1)
 					}
 					d.PCMWeight = &v
 				}
@@ -574,6 +595,13 @@ func buildCompo(in *CompntInput, Rmvls *RMVLS, Eqcat *EQCAT, Cmp *[]*COMPNT, Eqs
 			default:
 				if s != DIVERG_TYPE && s != DIVGAIR_TYPE {
 					Eprint(ferr, errkey, s)
+					if EqpType(s) == ROOM_TYPE {
+						// `-type ROOM` は室(ROOM データセットから自動で組み込まれる要素)の種別で、
+						// SYSCMP では指定できない。C版は同じ Eprint のあと室の実体が無いまま
+						// Elmalloc で室として扱い落ちる。Go 版はここで停止する(終了コード 1)。
+						Preexit(ferr.stdout())
+						eeslismExit(1)
+					}
 				}
 			}
 		}
@@ -607,6 +635,11 @@ func buildCompo(in *CompntInput, Rmvls *RMVLS, Eqcat *EQCAT, Cmp *[]*COMPNT, Eqs
 			if Crm != nil && SIMUL_BUILDG {
 				if Crm.Eqptype == ROOM_TYPE {
 					room := Crm.Eqp.(*ROOM)
+					if room.Nasup > 0 || room.Arsp != nil {
+						// 同じ室の -Nin を2回指定した。C版は Nin を二重に足し、確保していない
+						// 入口を参照したまま計算を続ける。Go 版は入力エラーとして打ち切る
+						inputErrorExit(ferr, errkey, fmt.Sprintf("%s -Nin %d", d.Name, *d.Nin), 1)
+					}
 					room.Nasup = *d.Nin
 
 					N := room.Nasup

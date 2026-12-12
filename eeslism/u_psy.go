@@ -104,7 +104,10 @@ func FNPws(T float64) float64 {
 	// 絶対温度 Tabs
 	Tabs := T + 273.15
 	if mathAbs(Tabs) < 1e-5 {
-		fmt.Printf("xxxx ゼロ割が発生しています Tabs=%f\n", Tabs)
+		// C版は printf で警告して計算を続ける(ゼロ割で NaN/Inf が広がる)。
+		// Go 版は出力先を持たないので、同じ文言を Entry の標準出力へ運んで打ち切る
+		// (C版が警告して続行する経路は Go 版は停止する。終了コード 1)。
+		eeslismExitMsg(1, fmt.Sprintf("xxxx ゼロ割が発生しています Tabs=%f\n", Tabs))
 	}
 
 	// 飽和水蒸気分圧 Pws
@@ -352,7 +355,8 @@ func FNXp(Pw float64) float64 {
 	P := 101.325
 
 	if mathAbs(P-Pw) < 1.0e-4 {
-		fmt.Printf("xxxxx ゼロ割が発生しています P=%f Pw=%f\n", P, Pw)
+		// FNPws と同じく、C版の警告文言を Entry の標準出力へ運んで打ち切る(終了コード 1)。
+		eeslismExitMsg(1, fmt.Sprintf("xxxxx ゼロ割が発生しています P=%f Pw=%f\n", P, Pw))
 	}
 
 	// 絶対湿度 x [kg/kg]

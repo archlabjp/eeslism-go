@@ -46,6 +46,10 @@ func parseExsrf(section *EeTokens, ferr msgOut) *ExsrfInput {
 	for section.IsEnd() == false {
 		// 論理行を取得
 		line = section.GetLogicalLine()
+		if len(line) == 0 {
+			// セクション終端の '*' が無いまま入力が終わった(C版は読み続けて落ちる)
+			inputErrorExit(ferr, "<Exsfdata>", "*", 1)
+		}
 
 		// "*"が出てきたら終了
 		if line[0] == "*" {
@@ -55,15 +59,19 @@ func parseExsrf(section *EeTokens, ferr msgOut) *ExsrfInput {
 		// 外表面名
 		sf := ExsrfSurface{Name: line[0]}
 
-		for _, s := range line[1 : len(line)-1] {
+		for _, s := range line[1:max(len(line)-1, 1)] {
 			st := strings.IndexRune(s, '=')
+			if st == -1 {
+				// C版は strchr(s,'=') の NULL を参照して落ちる
+				inputErrorExit(ferr, "<Exsfdata>", s, 1)
+			}
 
 			key := s[:st]
 			value := s[st+1:]
 
 			if key == "a" {
 				// *** 方位角 a ***
-				sf.Azimuth = parseAzimuth(s, value)
+				sf.Azimuth = parseAzimuth(s, value, ferr)
 			} else if key == "alo" {
 				// *** 外表面熱伝達率 alo ***
 				//
@@ -76,7 +84,8 @@ func parseExsrf(section *EeTokens, ferr msgOut) *ExsrfInput {
 				// *** 傾斜角 t,日射反射率 r,地中深さ Z,土の熱拡散率 d ***
 				dt, err := readFloat(value)
 				if err != nil {
-					panic(s)
+					// C版は atof で黙って 0 にする
+					inputErrorExit(ferr, "<Exsfdata>", s, 1)
 				}
 				switch key {
 				case "t":
@@ -120,7 +129,7 @@ func parseAloSpec(value string) AloSpec {
 
 // parseAzimuth は `a=` の右辺を解釈する。
 // token は "a=..." を含むトークン全体、value はその右辺。
-func parseAzimuth(token string, value string) Azimuth {
+func parseAzimuth(token string, value string, ferr msgOut) Azimuth {
 	if dt, err := readFloat(value); err == nil {
 		// 数値指定
 		return AzimuthDeg(dt)
@@ -131,14 +140,14 @@ func parseAzimuth(token string, value string) Azimuth {
 	if st := strings.IndexRune(token, '+'); st >= 0 {
 		dt, err := readFloat(token[st+1:])
 		if err != nil {
-			panic(err)
+			inputErrorExit(ferr, "<Exsfdata>", token, 1)
 		}
 		return AzimuthFrom(token[2:st], dt)
 	}
 	if st := strings.IndexRune(token, '-'); st >= 0 {
 		dt, err := readFloat(token[st+1:])
 		if err != nil {
-			panic(err)
+			inputErrorExit(ferr, "<Exsfdata>", token, 1)
 		}
 		return AzimuthFrom(token[2:st], -dt)
 	}
@@ -241,6 +250,12 @@ func buildExsrf(in *ExsrfInput, Exsf *EXSFS, Schdl *SCHDL, Simc *SIMCONTL) {
 				ex.Alo = p
 			} else {
 				ex.Alo = envptr(sf.Alo.Name, Simc, nil, nil, nil)
+				if ex.Alo == nil {
+					// envptr が C版と同じ "xxxx  <名前>" を出し済み。C版は NULL のまま
+					// 続行して対流熱伝達率の計算で落ちる。Go 版はここで停止する。
+					Preexit(Simc.stdout())
+					eeslismExit(1)
+				}
 			}
 		}
 

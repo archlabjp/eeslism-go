@@ -92,6 +92,10 @@ func parseGdat(section *EeTokens, ferr msgOut) *RunOptions {
 sectionLoop:
 	for section.IsEnd() == false {
 		line := section.GetLogicalLine()
+		if len(line) == 0 {
+			// セクション終端の '*' が無いまま入力が終わった(C版は読み続けて落ちる)
+			inputErrorExit(ferr, "<Gdata>", "*", 1)
+		}
 
 		switch line[0] {
 		case "FILE":
@@ -99,7 +103,7 @@ sectionLoop:
 		case "RUN":
 			parseGdatRun(line, in.run(), ferr)
 		case "PRINT":
-			parseGdatPrint(line, &in.Print)
+			parseGdatPrint(line, &in.Print, ferr)
 		case "*":
 			break sectionLoop
 		default:
@@ -116,7 +120,7 @@ sectionLoop:
 
 // parseGdatFile は GDAT の `FILE` 行を解釈する。
 func parseGdatFile(line []string, f *RunFileOptions, ferr msgOut) {
-	for _, s := range line[1 : len(line)-1] {
+	for _, s := range line[1:max(len(line)-1, 1)] {
 		if s == "-skyrd" { // 気象データは夜間放射量で定義されている
 			f.NighttimeRadiation = true
 		} else if s == "-intgtsupw" { // 給水温度を補間する
@@ -129,13 +133,14 @@ func parseGdatFile(line []string, f *RunFileOptions, ferr msgOut) {
 				case "w":
 					var dd string
 					if _, err := fmt.Sscanf(s2, "%s", &dd); err != nil {
-						panic(err)
+						// `w=` の値が無い(C版は未初期化の文字列をファイル名にする)
+						inputErrorExit(ferr, "<Gdata>", s, 1)
 					}
 					f.Weather = dd
 				case "out":
 					var ss string
 					if _, err := fmt.Sscanf(s2, "%s", &ss); err != nil {
-						panic(err)
+						inputErrorExit(ferr, "<Gdata>", s, 1)
 					}
 					f.Output = ss
 				default:
@@ -170,9 +175,14 @@ func parseGdatRun(line []string, r *RunSpec, ferr msgOut) {
 			// C版は `s[0] == 'T'` という1文字判定。書式仕様上のキーは
 			// `Tinit=` だけなので Go 版は前方一致で受ける。
 			kv := strings.SplitN(s, "=", 2)
+			if len(kv) < 2 {
+				// `=` が無い: C版は sscanf が失敗して Tinit=15.0(既定値)のまま黙って続行する。
+				// Go 版も同じく既定値のまま読み飛ばす。
+				continue
+			}
 			v, err := strconv.ParseFloat(kv[1], 64)
 			if err != nil {
-				panic(err)
+				inputErrorExit(ferr, "<Gdata>", s, 1)
 			}
 			r.InitialTemp = &v
 		} else if st := strings.IndexRune(s, '='); st != -1 {
@@ -184,53 +194,60 @@ func parseGdatRun(line []string, r *RunSpec, ferr msgOut) {
 				// For `dTime=3600`
 				n, err := strconv.Atoi(value)
 				if err != nil {
-					panic(err)
+					// C版は atoi/sscanf で黙って 0 または未設定のまま続行する
+					inputErrorExit(ferr, "<Gdata>", s, 1)
 				}
 				r.TimeStep = &n
 			case "Stime":
 				// For `Stime=0`。tt*100 への変換は buildGdat。
 				n, err := strconv.Atoi(value)
 				if err != nil {
-					panic(err)
+					// C版は atoi/sscanf で黙って 0 または未設定のまま続行する
+					inputErrorExit(ferr, "<Gdata>", s, 1)
 				}
 				r.StartTime = &n
 			case "MaxIterate":
 				// For `MaxIterate=100`
 				n, err := strconv.Atoi(value)
 				if err != nil {
-					panic(err)
+					// C版は atoi/sscanf で黙って 0 または未設定のまま続行する
+					inputErrorExit(ferr, "<Gdata>", s, 1)
 				}
 				r.MaxIterate = &n
 			case "RepeatDays": // 周期定常計算の繰り返し日数の取得
 				// For `RepeatDays=365`
 				n, err := strconv.Atoi(value)
 				if err != nil {
-					panic(err)
+					// C版は atoi/sscanf で黙って 0 または未設定のまま続行する
+					inputErrorExit(ferr, "<Gdata>", s, 1)
 				}
 				r.RepeatDays = &n
 			default:
-				panic(s)
+				// 未知のキー: C版は黙って無視する。Go 版も同じく読み飛ばす。
 			}
 		} else if s[0] == '(' {
 			// For `(1/1)` 助走計算開始日
 			var Mxs, Dxs int
 			if _, err := fmt.Sscanf(s, "(%d/%d)", &Mxs, &Dxs); err != nil {
-				panic(err)
+				inputErrorExit(ferr, "<Gdata>", s, 1)
 			}
 			r.WarmupStart = &MonthDay{Month: Mxs, Day: Dxs}
 		} else if s == "-periodic" { // 周期定常計算への対応
 			// For `-periodic 1/1`
 			i++ // 計算する日付の読み込み
+			if i >= len(line) {
+				inputErrorExit(ferr, "<Gdata>", s, 1)
+			}
 			var Ms, Ds int
 			if _, err := fmt.Sscanf(line[i], "%d/%d", &Ms, &Ds); err != nil {
-				panic(err)
+				inputErrorExit(ferr, "<Gdata>", s, 1)
 			}
 			r.Periodic = &MonthDay{Month: Ms, Day: Ds}
 		} else if strings.ContainsRune(s, '-') {
 			// For `1/1-12/31`
 			var Ms, Ds, Me, De int
 			if _, err := fmt.Sscanf(s, "%d/%d-%d/%d", &Ms, &Ds, &Me, &De); err != nil {
-				panic(err)
+				inputErrorExit(ferr, "<Gdata>", s, 1)
 			}
 			r.Start = &MonthDay{Month: Ms, Day: Ds}
 			r.End = &MonthDay{Month: Me, Day: De}
@@ -241,8 +258,8 @@ func parseGdatRun(line []string, r *RunSpec, ferr msgOut) {
 }
 
 // parseGdatPrint は GDAT の `PRINT` 行を解釈する。
-func parseGdatPrint(line []string, p *RunPrintOptions) {
-	for _, s := range line[1 : len(line)-1] {
+func parseGdatPrint(line []string, p *RunPrintOptions, ferr msgOut) {
+	for _, s := range line[1:max(len(line)-1, 1)] {
 		switch s {
 		case "*wd":
 			p.Weather = true
@@ -344,6 +361,11 @@ func buildGdat(in *RunOptions, Simc *SIMCONTL, Daytm *DAYTM, Wd *WDAT) GdatResul
 			out.Tini = *r.InitialTemp
 		}
 		if r.TimeStep != nil {
+			if *r.TimeStep < 60 {
+				// 計算時間間隔が1分未満(0・負数を含む)だと分単位の時間間隔が 0 になり、
+				// C版は整数のゼロ除算(SIGFPE)・範囲外アクセスで落ちる。Go 版は入力エラー。
+				inputErrorExit(Simc.msg(), "<Gdata>", fmt.Sprintf("dTime=%d", *r.TimeStep), 1)
+			}
 			Simc.DTm = *r.TimeStep
 		}
 		if r.StartTime != nil {

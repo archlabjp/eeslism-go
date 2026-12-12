@@ -20,6 +20,11 @@ func pelmco(pflow FliudType, Pelm *PELM, errkey string, ferr msgOut) {
 	cmp = Pelm.Cmp
 	Nout = cmp.Nout
 
+	if len(cmp.Elouts) == 0 {
+		// 出口を持たない機器(蓄熱槽の -S に流出口が無い等)を経路に置いた。
+		// C版は未確保の出口を参照して落ちる。Errprint と同じ文言で打ち切る
+		inputErrorExit(ferr, errkey+" <pelmco>", cmp.Name, 1)
+	}
 	elmo_idx := 0
 	elmo = cmp.Elouts[elmo_idx]
 
@@ -154,7 +159,8 @@ func pelmci(pflow FliudType, Pelm *PELM, errkey string, ferr msgOut) {
 			// 流体が空気(湿度)の場合:
 			elins = &room.elinasupx
 		} else {
-			panic(pflow)
+			// 室を空気以外(流体種別未指定を含む)の経路に置いた(C版は未定義の入口を参照する)
+			inputErrorExit(ferr, errkey+" <pelmci>", cmp.Name, 1)
 		}
 
 		for i := 0; i < room.Nasup; i++ {
@@ -461,6 +467,12 @@ func pflowstrct(_Mpath []*MPATH, ferr msgOut) {
 
 		for _, Plist := range Mpath.Plist {
 
+			if len(Plist.Pelm) == 0 {
+				// 末端経路に要素が1つも無い(流体種別の合わない機器の出入口だけを並べた等)。
+				// C版は Pelm[0] の範囲外を読んで落ちる。Go 版は入力エラー(終了コード 1)。
+				inputErrorExit(ferr, "<pflowstrct>", fmt.Sprintf("Path=%s 経路に要素がありません", Mpath.Name), 1)
+			}
+
 			// 末端経路の先頭機器
 			etype = Plist.Pelm[0].Cmp.Eqptype
 
@@ -485,6 +497,10 @@ func pflowstrct(_Mpath []*MPATH, ferr msgOut) {
 					// 末端経路の先頭機器の入口
 					for j = 0; j < Plist.Pelm[0].Cmp.Nin; j++ {
 						Elin = Plist.Pelm[0].Cmp.Elins[j]
+						if Elin.Lpath == nil {
+							// 分岐・合流の入口が経路に接続されていない(C版は NULL を参照して落ちる)
+							inputErrorExit(ferr, "<pflowstrct>", fmt.Sprintf("%s 経路に接続されていません", Plist.Pelm[0].Cmp.Name), 1)
+						}
 
 						// 末端経路の先頭機器の上流の流量が未定義
 						if Elin.Lpath.UnknownFlow == 0 {
@@ -499,6 +515,10 @@ func pflowstrct(_Mpath []*MPATH, ferr msgOut) {
 
 						for j = 0; j < Plist.Pelm[0].Cmp.Nout; j++ {
 							Elout = Plist.Pelm[0].Cmp.Elouts[j]
+							if Elout.Lpath == nil {
+								// 分岐・合流の出口が経路に接続されていない(C版は NULL を参照して落ちる)
+								inputErrorExit(ferr, "<pflowstrct>", fmt.Sprintf("%s 経路に接続されていません", Plist.Pelm[0].Cmp.Name), 1)
+							}
 
 							// 末端経路の先頭機器の出口経路の流量が未知なら
 							if Elout.Lpath.UnknownFlow == 0 {

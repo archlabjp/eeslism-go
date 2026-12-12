@@ -16,6 +16,8 @@
 /*  es_cntlsch_s.c */
 package eeslism
 
+import "fmt"
+
 func Contlschdlr(Simc *SIMCONTL, _Contl []*CONTL, Mpath []*MPATH, _Compnt []*COMPNT) {
 
 	// 全ての経路、機器を停止で初期化
@@ -188,7 +190,16 @@ func contrlif(ctlif *CTLIF) int {
 		return 0
 	}
 
+	// 条件式の変数名が解決できなかった(ctlvptr の診断を出したうえで NULL が入っている)。
+	// C版はここで NULL を参照して落ちる。Go 版は入力エラーとして打ち切る
+	// (出力先を持たないのでメッセージは Entry の標準出力へ運ぶ。終了コード 1)。
+	unresolved := func() {
+		eeslismExitMsg(1, fmt.Sprintf(ERRFMTA, "<contrlif>", "条件式の変数が定義されていません"))
+	}
 	if ctlif.Type == VAL_CTYPE {
+		if ctlif.Lft1.V == nil || ctlif.Rgt.V == nil || (ctlif.Nlft == 2 && ctlif.Lft2.V == nil) {
+			unresolved()
+		}
 		a = *ctlif.Lft1.V
 		if ctlif.Nlft == 2 {
 			a -= *ctlif.Lft2.V
@@ -212,6 +223,9 @@ func contrlif(ctlif *CTLIF) int {
 			id = 0
 		}
 	} else {
+		if (ctlif.Op == 'E' || ctlif.Op == 'N') && (ctlif.Lft1.S == nil || ctlif.Rgt.S == nil) {
+			unresolved()
+		}
 		switch ctlif.Op {
 		case 'E':
 			id = boolToInt(*ctlif.Lft1.S == *ctlif.Rgt.S)
@@ -388,6 +402,15 @@ func chswreset(Qload float64, chmode ControlSWType, Eo *ELOUT) int {
 	if (chmode == HEATING_SW && Qload < 0.0) ||
 		(chmode == COOLING_SW && Qload > 0.0) {
 		Elo = Eo
+		if Elo.Emonitr == nil {
+			// 負荷計算の監視先が無い(CONTL の LOAD 指定が無い)。C版は NULL を参照して落ちる。
+			// Go 版は入力エラーとして打ち切る(出力先を持たないので Entry の標準出力へ運ぶ)。
+			name := ""
+			if Elo.Cmp != nil {
+				name = Elo.Cmp.Name
+			}
+			eeslismExitMsg(1, fmt.Sprintf(ERRFMTA, "<chswreset>", name+" LOAD が指定されていません"))
+		}
 		Elo.Control = ON_SW
 		Elo.Sysld = false
 		Elo.Emonitr.Control = ON_SW

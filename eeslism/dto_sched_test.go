@@ -148,7 +148,7 @@ func schedTextSchdl() (*SCHDL, []int) {
 	schdl := new(SCHDL)
 	Schtable(schtbSampleText, schdl)
 	Schname(schdl)
-	Schdata(schnmSampleText, "schnm", daywk, schdl)
+	Schdata(schnmSampleText, "schnm", daywk, schdl, stderrMsg())
 	return schdl, daywk
 }
 
@@ -158,7 +158,7 @@ func schedDTOSchdl() (*SCHDL, []int) {
 	schdl := new(SCHDL)
 	buildSchtb(schtbSampleInput(), schdl)
 	Schname(schdl)
-	buildSchnm(schnmSampleInput(), daywk, schdl)
+	buildSchnm(schnmSampleInput(), daywk, schdl, stderrMsg())
 	return schdl, daywk
 }
 
@@ -409,7 +409,7 @@ func TestBuildSchtb_UnknownWeekdayNameIsIgnored(t *testing.T) {
 // --------------------------------------------------------------------
 
 func TestParseSchnm(t *testing.T) {
-	got := parseSchnm(NewEeTokens(schnmSampleText))
+	got := parseSchnm(NewEeTokens(schnmSampleText), stderrMsg())
 
 	if diff := cmp.Diff(schnmSampleInput(), got); diff != "" {
 		t.Errorf("parseSchnm (-want +got):\n%s", diff)
@@ -418,7 +418,7 @@ func TestParseSchnm(t *testing.T) {
 
 // エントリ4形式。裸の `<名前>` は**実データには1件も無い**。
 func TestParseSchnm_EntryForms(t *testing.T) {
-	in := parseSchnm(NewEeTokens("-v S TrsetC TrsetH:Winter ACSWLDwd:Summer-Weekday ACSWLDwe:-Weekend ;\n*\n"))
+	in := parseSchnm(NewEeTokens("-v S TrsetC TrsetH:Winter ACSWLDwd:Summer-Weekday ACSWLDwe:-Weekend ;\n*\n"), stderrMsg())
 
 	want := []AnnualScheduleEntry{
 		{Day: "TrsetC"},
@@ -435,7 +435,7 @@ func TestParseSchnm_EntryForms(t *testing.T) {
 func TestParseSchnm_UppercaseAliases(t *testing.T) {
 	upper := strings.NewReplacer("-v ", "VL ", "-s ", "SW ").Replace(schnmSampleText)
 
-	if diff := cmp.Diff(schnmSampleInput(), parseSchnm(NewEeTokens(upper))); diff != "" {
+	if diff := cmp.Diff(schnmSampleInput(), parseSchnm(NewEeTokens(upper), stderrMsg())); diff != "" {
 		t.Errorf("大文字別名で DTO が変わった (-want +got):\n%s", diff)
 	}
 }
@@ -447,7 +447,7 @@ func TestParseSchnm_UnknownKeywordPanics(t *testing.T) {
 			t.Error("未知のキーワードで panic しなかった")
 		}
 	}()
-	parseSchnm(NewEeTokens("-x S TrsetC ;\n*\n"))
+	parseSchnm(NewEeTokens("-x S TrsetC ;\n*\n"), stderrMsg())
 }
 
 // --------------------------------------------------------------------
@@ -557,7 +557,7 @@ func TestBuildSchnm_UnassignedDayStaysMinusOne(t *testing.T) {
 		{Kind: SchnmValue, Name: "OnlySummer", Entries: []AnnualScheduleEntry{
 			{Day: "TrsetC", Season: "Summer"},
 		}},
-	}}, daywk, schdl)
+	}}, daywk, schdl, stderrMsg())
 
 	sch := findSch(t, schdl.Sch, "OnlySummer")
 	if sch.day[150] != 1 {
@@ -609,13 +609,13 @@ func findSch(t *testing.T, list []SCH, name string) *SCH {
 
 func TestParseWeek(t *testing.T) {
 	// Eespre が作る week.ewk 相当の文字列
-	got := parseWeek("1/1=Sun ; \n")
+	got := parseWeek("1/1=Sun ; \n", stderrMsg())
 	if diff := cmp.Diff(&WeekInput{Month: 1, Day: 1, Weekday: "Sun"}, got); diff != "" {
 		t.Errorf("parseWeek (-want +got):\n%s", diff)
 	}
 
 	// 実データには `1/1=Sun` しか無いので他の起算日はここでしか通らない
-	got2 := parseWeek("\t7/15=Wed ; \n")
+	got2 := parseWeek("\t7/15=Wed ; \n", stderrMsg())
 	if diff := cmp.Diff(&WeekInput{Month: 7, Day: 15, Weekday: "Wed"}, got2); diff != "" {
 		t.Errorf("parseWeek(7/15=Wed) (-want +got):\n%s", diff)
 	}
@@ -627,7 +627,7 @@ func TestParseWeek_InvalidPanics(t *testing.T) {
 			t.Error("不正な WEEK で panic しなかった")
 		}
 	}()
-	parseWeek("Sunday ;\n")
+	parseWeek("Sunday ;\n", stderrMsg())
 }
 
 func TestParseDayweek(t *testing.T) {
@@ -863,7 +863,7 @@ func TestSchdl_SchnameAllocationIsSupersededBySchdata(t *testing.T) {
 		t.Fatalf("Schname 直後: len(Val)=%d len(Isw)=%d, want 4 3", len(schdl.Val), len(schdl.Isw))
 	}
 
-	Schdata(schnmSampleText, "schnm", daywk, schdl)
+	Schdata(schnmSampleText, "schnm", daywk, schdl, stderrMsg())
 
 	if len(schdl.Val) != len(schdl.Sch) || len(schdl.Isw) != len(schdl.Scw) {
 		t.Errorf("Schdata 後: len(Val)=%d len(Sch)=%d / len(Isw)=%d len(Scw)=%d",
@@ -961,7 +961,7 @@ func TestSchtbInput_JSONRoundTrip(t *testing.T) {
 }
 
 func TestSchnmInput_JSONRoundTrip(t *testing.T) {
-	orig := parseSchnm(NewEeTokens(schnmSampleText))
+	orig := parseSchnm(NewEeTokens(schnmSampleText), stderrMsg())
 
 	b, err := json.Marshal(orig)
 	if err != nil {
@@ -979,12 +979,12 @@ func TestSchnmInput_JSONRoundTrip(t *testing.T) {
 	a := new(SCHDL)
 	buildSchtb(schtbSampleInput(), a)
 	Schname(a)
-	buildSchnm(orig, daywk, a)
+	buildSchnm(orig, daywk, a, stderrMsg())
 
 	c := new(SCHDL)
 	buildSchtb(schtbSampleInput(), c)
 	Schname(c)
-	buildSchnm(&back, daywk, c)
+	buildSchnm(&back, daywk, c, stderrMsg())
 
 	if diff := cmp.Diff(a, c, schedCmpOptions()); diff != "" {
 		t.Errorf("JSON 往復前後で SCHDL が一致しない (-before +after):\n%s", diff)
@@ -992,7 +992,7 @@ func TestSchnmInput_JSONRoundTrip(t *testing.T) {
 }
 
 func TestWeekAndDayweek_JSONRoundTrip(t *testing.T) {
-	week := parseWeek("1/1=Sun ; \n")
+	week := parseWeek("1/1=Sun ; \n", stderrMsg())
 	tbl := parseDayweek("1/1=Mon\nholiday 1/1 1/15 ;\n")
 
 	bw, err := json.Marshal(week)

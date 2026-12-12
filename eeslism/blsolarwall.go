@@ -19,6 +19,7 @@ package eeslism
 
 import (
 	"fmt"
+	"strings"
 )
 
 /*
@@ -130,8 +131,8 @@ func FNTcoleContrl(Sd *RMSRF, Wd *WDAT, Exsfs *EXSFS, ferr msgOut) float64 {
 		Glsc = 1.0
 		Cidf = 1.0
 		if Sd.mw.wall.ColType != "" &&
-			Sd.mw.wall.ColType[:2] != "A2" &&
-			Sd.mw.wall.ColType[:2] != "W2" {
+			!strings.HasPrefix(Sd.mw.wall.ColType, "A2") &&
+			!strings.HasPrefix(Sd.mw.wall.ColType, "W2") {
 			Glsc = Glscid(Exs.Cinc)
 			Cidf = 0.91
 		}
@@ -161,7 +162,7 @@ func FNTcoleContrl(Sd *RMSRF, Wd *WDAT, Exsfs *EXSFS, ferr msgOut) float64 {
 		RN := Exs.Rn
 
 		Sd.dblSG = (Wall.tra - Sd.PVwall.Eff) * (Glsc*Idre + Cidf*Idf)
-		if Sd.mw.wall.ColType[:2] == "A3" {
+		if strings.HasPrefix(Sd.mw.wall.ColType, "A3") {
 			Sd.Tcoled += Sd.dblSG / Sd.dblKsd
 		}
 

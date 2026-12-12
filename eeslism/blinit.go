@@ -19,6 +19,7 @@ package eeslism
 import (
 	"bufio"
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 )
@@ -81,6 +82,10 @@ func parseWall(section *EeTokens, ferr msgOut) *WallInput {
 
 	for section.IsEnd() == false {
 		line := section.GetLogicalLine()
+		if len(line) == 0 {
+			// セクション終端の '*' が無いまま入力が終わった(C版は読み続けて落ちる)
+			inputErrorExit(ferr, "<Walldata>", "*", 1)
+		}
 		if line[0] == "*" {
 			break
 		}
@@ -91,6 +96,10 @@ func parseWall(section *EeTokens, ferr msgOut) *WallInput {
 		s := line[0]
 		if strings.HasPrefix(s, "-") {
 			// For `-E` or `-R:ROOF` or ...
+
+			if len(s) < 2 {
+				inputErrorExit(ferr, "<Walldata>", s, 1)
+			}
 
 			// 部位コードの指定
 			wd.Ble = string(s[1])
@@ -114,7 +123,7 @@ func parseWall(section *EeTokens, ferr msgOut) *WallInput {
 		// EXSRF の alo= のような「DTO では表せない中間状態」は生じない
 		// (キーの代入に副作用がなく、層は順序付きリストとして保持するため)。
 		var layer []string
-		for _, s := range line[1 : len(line)-1] {
+		for _, s := range line[1:max(len(line)-1, 1)] {
 			st := strings.IndexRune(s, '=')
 			if st == -1 {
 				// 層構成のトークン(解釈は下の (3))
@@ -132,11 +141,17 @@ func parseWall(section *EeTokens, ferr msgOut) *WallInput {
 
 			dt, err := strconv.ParseFloat(s[st+1:], 64)
 			if err != nil {
-				panic(err)
+				// C版は atof で黙って 0 にする
+				inputErrorExit(ferr, "<Walldata>", s, 1)
 			}
 
 			switch key {
 			case "Ei":
+				if !(dt > 0.0) {
+					// 室内表面放射率が 0 以下だと放射熱交換の行列が特異になる
+					// (C版は <matinv> 対角要素に０があります [<radex>] で終了コード 15)
+					inputErrorExit(ferr, "<Walldata>", s, 1)
+				}
 				wd.Ei = &dt // 室内表面放射率
 			case "Eo":
 				wd.Eo = &dt // 外表面放射率
@@ -206,7 +221,7 @@ func parseWall(section *EeTokens, ferr msgOut) *WallInput {
 		// (3) 層の読み取り
 		// `APR-100 APR-100/20 <P>:80.3`
 		for _, tok := range layer {
-			wd.Layers = append(wd.Layers, parseWallLayer(tok))
+			wd.Layers = append(wd.Layers, parseWallLayer(tok, ferr))
 		}
 
 		in.Walls = append(in.Walls, wd)
@@ -222,14 +237,14 @@ func parseWall(section *EeTokens, ferr msgOut) *WallInput {
 // `GPB(PCMtest_0.5)-12`(PCM 内蔵建材)を扱う。
 //
 // 判定の順序(まず '-' の有無、次に `<P`)は C版 blinit.c と揃えてある。
-func parseWallLayer(tok string) WallLayer {
+func parseWallLayer(tok string, ferr msgOut) WallLayer {
 	if st := strings.IndexRune(tok, '-'); st != -1 {
 		// 一般材料のとき または 一般材料で分割層数を指定するとき
 		// For `APR-100` or `APR-100/20`
 		var l WallLayer
 
 		// 1) 材料コード(PCM 内蔵建材なら PCM 参照を分離する)
-		l.Code, l.PCM = splitWallLayerPCM(tok[:st])
+		l.Code, l.PCM = splitWallLayerPCM(tok[:st], ferr)
 
 		// 2) 同一層内の分割総数と部材の厚さ
 		ss := tok[st+1:]
@@ -238,19 +253,21 @@ func parseWallLayer(tok string) WallLayer {
 			sss := strings.SplitN(ss, "/", 2)
 			L, err := strconv.ParseFloat(sss[0], 64)
 			if err != nil {
-				panic(err)
+				inputErrorExit(ferr, "<Walldata>", tok, 1)
 			}
 			ndiv, err := strconv.Atoi(sss[1])
-			if err != nil {
-				panic(err)
+			if err != nil || ndiv < 0 || math.IsNaN(L) || math.IsInf(L, 0) || L < 0 {
+				// 厚さ・分割数が負・非有限(C版は分割数の配列を負・巨大な大きさで確保して落ちる)
+				inputErrorExit(ferr, "<Walldata>", tok, 1)
 			}
 			l.Thickness = &L
 			l.Divisions = &ndiv
 		} else {
 			// "20.0"のように分割数が指定されていない場合(分割数の既定値は buildWall が決める)
 			L, err := strconv.ParseFloat(ss, 64)
-			if err != nil {
-				panic(err)
+			if err != nil || math.IsNaN(L) || math.IsInf(L, 0) || L < 0 {
+				// 厚さが負・非有限(C版は分割数が負・巨大になり配列外を参照して落ちる)
+				inputErrorExit(ferr, "<Walldata>", tok, 1)
 			}
 			l.Thickness = &L
 		}
@@ -277,7 +294,7 @@ func parseWallLayer(tok string) WallLayer {
 			// パネル効率が指定されている場合
 			eff, err := strconv.ParseFloat(tok[4:], 64)
 			if err != nil {
-				panic(err)
+				inputErrorExit(ferr, "<Walldata>", tok, 1)
 			}
 			l.PanelEfficiency = &eff
 		}
@@ -288,7 +305,7 @@ func parseWallLayer(tok string) WallLayer {
 	// 表面熱伝達率、中空層熱コンダクタンスのとき、材料コードのみを指定する
 	// (材料コード "alo"/"ali" は層にならないが、その判断は buildWall が行う)
 	var l WallLayer
-	l.Code, l.PCM = splitWallLayerPCM(tok)
+	l.Code, l.PCM = splitWallLayerPCM(tok, ferr)
 	return l
 }
 
@@ -298,7 +315,7 @@ func parseWallLayer(tok string) WallLayer {
 // この字句解釈は元々 Walli (blwall.go) が WELM.Code の文字列から行っていたが、
 // 「parse は字句解釈のみ、build が名前解決」という DTO 層の規範に合わせて
 // こちらへ移した。Walli は分離済みの WELM.PCMName / WELM.PCMRate を受け取る。
-func splitWallLayerPCM(code string) (string, *WallLayerPCM) {
+func splitWallLayerPCM(code string, ferr msgOut) (string, *WallLayerPCM) {
 	st := strings.IndexRune(code, '(')
 	if st == -1 {
 		return code, nil
@@ -309,13 +326,17 @@ func splitWallLayerPCM(code string) (string, *WallLayerPCM) {
 	pcmcode := code[st+1:]
 	sep := strings.IndexRune(pcmcode, '_')
 	if sep == -1 {
-		panic("PCMの含有率が指定されていません。")
+		// C版 Walli は '_' が無いと NULL を参照して落ちる
+		inputErrorExit(ferr, "<Walli>", "PCMの含有率が指定されていません。 "+code, 1)
 	}
 
 	// PCM含有率（Vol）
+	if sep+1 > len(pcmcode)-1 {
+		inputErrorExit(ferr, "<Walli>", code, 1)
+	}
 	rate, err := strconv.ParseFloat(pcmcode[sep+1:len(pcmcode)-1], 64)
 	if err != nil {
-		panic(err)
+		inputErrorExit(ferr, "<Walli>", code, 1)
 	}
 
 	return base, &WallLayerPCM{Name: pcmcode[:sep], Rate: rate}
@@ -358,6 +379,10 @@ func parseWbmlist(fbmlist string, ferr msgOut) []WallMaterial {
 
 	return materials
 }
+
+// maxWallNodes は1つの壁体の節点数(層の分割数の総和)の上限(Go 独自。壊れた入力で
+// 節点数の2乗の大きさの行列を確保しないため)。
+const maxWallNodes = 1000
 
 // buildWall は WALL の DTO から内部モデル `Wall`(および部位ごとの既定壁体番号
 // `dfwl`)を構築する。
@@ -516,6 +541,7 @@ func buildWall(in *WallInput, catalog []WallMaterial, Wall *[]*WALL, dfwl *DFWL,
 			},
 		}
 
+		nodes := 0 // 壁体内の節点数(分割数の総和)
 		for _, l := range layers {
 			switch {
 			case l.Panel:
@@ -538,6 +564,12 @@ func buildWall(in *WallInput, catalog []WallMaterial, Wall *[]*WALL, dfwl *DFWL,
 				} else {
 					// 50mm未満の場合は分割しない
 					ND = 0
+				}
+				nodes += ND + 1
+				if nodes > maxWallNodes {
+					// 壁体の節点数が過大(厚さ・分割数が桁外れ)。C版は巨大な配列を確保しようとして
+					// ハングする・落ちる。Go 版は入力エラー(終了コード 1)。
+					inputErrorExit(ferr, "<Walldata>", fmt.Sprintf("%s %s-%g", Wa.name, l.Code, L), 1)
 				}
 				Wa.welm = append(Wa.welm, newWELM(l, ND, L/1000.0))
 
@@ -687,6 +719,10 @@ func parseWindow(section *EeTokens, ferr msgOut) *WindowInput {
 
 	for section.IsEnd() == false {
 		line := section.GetLogicalLine()
+		if len(line) == 0 {
+			// セクション終端の '*' が無いまま入力が終わった(C版は読み続けて落ちる)
+			inputErrorExit(ferr, "<Windowdata>", "*", 1)
+		}
 
 		if line[0] == "*" {
 			break
@@ -698,7 +734,7 @@ func parseWindow(section *EeTokens, ferr msgOut) *WindowInput {
 		wd.Name = line[0]
 
 		// プロパティの設定
-		for _, s := range line[1 : len(line)-1] {
+		for _, s := range line[1:max(len(line)-1, 1)] {
 			// 室内透過日射が窓室内側への入射日射を屋外に透過する場合'y'
 			if s == "-RStrans" {
 				wd.RStrans = true
@@ -708,7 +744,8 @@ func parseWindow(section *EeTokens, ferr msgOut) *WindowInput {
 			//キー・バリューの分離
 			st := strings.IndexRune(s, '=')
 			if st == -1 {
-				panic("Windowdata: invalid format")
+				// C版は strchr(s,'=') の NULL+1 を読んで落ちる
+				inputErrorExit(ferr, "<Windowdata>", fmt.Sprintf("%s %s\n", E, s), 1)
 			}
 			key := s[:st]
 			value := s[st+1:]
@@ -731,7 +768,8 @@ func parseWindow(section *EeTokens, ferr msgOut) *WindowInput {
 			// 小数読み取り
 			realValue, err := strconv.ParseFloat(value, 64)
 			if err != nil {
-				panic(err)
+				// C版は atof で黙って 0 にする
+				inputErrorExit(ferr, "<Windowdata>", fmt.Sprintf("%s %s\n", E, s), 1)
 			}
 
 			// 値の設定
@@ -743,6 +781,11 @@ func parseWindow(section *EeTokens, ferr msgOut) *WindowInput {
 			case "R":
 				wd.ThermalResistance = &realValue // 窓部材熱抵抗 [m2K/W]
 			case "Ei":
+				if !(realValue > 0.0) {
+					// 室内表面放射率が 0 以下だと放射熱交換の行列が特異になる
+					// (C版は <matinv> 対角要素に０があります [<radex>] で終了コード 15)
+					inputErrorExit(ferr, "<Windowdata>", fmt.Sprintf("%s %s\n", E, s), 1)
+				}
 				wd.Ei = &realValue // 室内表面放射率(0.9)
 			case "Eo":
 				wd.Eo = &realValue // 外表面放射率(0.9)
@@ -861,7 +904,7 @@ buildSunbrk 側に置いてある。DTO は寸法を `*float64`(nil=未指定)�
 dsn を使わなくなったのと同じ扱い。
 */
 func Snbkdata(section *EeTokens, dsn string, Snbk *[]*SNBK, ferr msgOut) {
-	buildSunbrk(parseSunbrk(section), Snbk, ferr)
+	buildSunbrk(parseSunbrk(section, ferr), Snbk, ferr)
 }
 
 // parseSunbrk は SUNBRK セクションのトークン列を解釈して DTO を返す。
@@ -872,14 +915,23 @@ func Snbkdata(section *EeTokens, dsn string, Snbk *[]*SNBK, ferr msgOut) {
 // キーの解析について: C版 blinit.c は `sscanf(s, "%[^=]=%s", key, v)` で
 // キーを切り出して `strcmp` で完全一致比較するので、下の switch と同じ分岐になる。
 // (WALL/WINDOW と違い前方一致は使われていない。)
-func parseSunbrk(section *EeTokens) *SunbrkInput {
+func parseSunbrk(section *EeTokens, ferr msgOut) *SunbrkInput {
 	in := new(SunbrkInput)
+	Er := fmt.Sprintf(ERRFMT, "SUNBRK")
 
 	for section.IsEnd() == false {
 
 		fields := section.GetLogicalLine()
+		if len(fields) == 0 {
+			// セクション終端の '*' が無いまま入力が終わった(C版は読み続けてハングする)
+			inputErrorExit(ferr, "<Snbkdata>", "*", 1)
+		}
 		if fields[0] == "*" {
 			break
+		}
+		if last := fields[len(fields)-1]; last != ";" && last != "*" {
+			// `;` も `*` も無いまま入力が終わった(C版は読み続けてハングする)
+			inputErrorExit(ferr, "<Snbkdata>", fmt.Sprintf("%s %s *\n", Er, fields[0]), 1)
 		}
 
 		var sd SunbrkDef
@@ -887,11 +939,12 @@ func parseSunbrk(section *EeTokens) *SunbrkInput {
 		// 名前
 		sd.Name = fields[0]
 
-		for _, s := range fields[1 : len(fields)-1] {
+		for _, s := range fields[1:max(len(fields)-1, 1)] {
 			// キー・バリューの分離
 			st := strings.IndexRune(s, '=')
 			if st == -1 {
-				panic("Snbkdata: invalid format")
+				// C版は sscanf("%[^=]=%s") で key に読んだまま未知のキーとして警告して続行する
+				inputErrorExit(ferr, "<Snbkdata>", fmt.Sprintf("%s %s %s\n", Er, sd.Name, s), 1)
 			}
 			key := s[:st]
 			v := s[st+1:]
@@ -910,30 +963,31 @@ func parseSunbrk(section *EeTokens) *SunbrkInput {
 
 			case "window":
 				// For `window=HhhhxWwww`
-				sd.WindowHeight, sd.WindowWidth = parseSunbrkWindow(v)
+				sd.WindowHeight, sd.WindowWidth = parseSunbrkWindow(v, sd.Name, Er, ferr)
 
 			case "D":
 				// 庇の付け根から先端までの長さ
-				sd.Depth = parseSunbrkFloat(v)
+				sd.Depth = parseSunbrkFloat(v, sd.Name, s, Er, ferr)
 
 			case "T":
 				// 開口部の上端から壁の上端までの距離
-				sd.Top = parseSunbrkFloat(v)
+				sd.Top = parseSunbrkFloat(v, sd.Name, s, Er, ferr)
 
 			case "L":
 				// 開口部の左端から壁の左端までの距離
-				sd.Left = parseSunbrkFloat(v)
+				sd.Left = parseSunbrkFloat(v, sd.Name, s, Er, ferr)
 
 			case "R":
 				// 開口部の右端から壁の右端までの距離
-				sd.Right = parseSunbrkFloat(v)
+				sd.Right = parseSunbrkFloat(v, sd.Name, s, Er, ferr)
 
 			case "B":
 				// 地面から開口部の下端までの高さ
-				sd.Bottom = parseSunbrkFloat(v)
+				sd.Bottom = parseSunbrkFloat(v, sd.Name, s, Er, ferr)
 
 			default:
-				panic(fmt.Sprintf("Invaid window format: %s", s))
+				// C版は警告して続行する(Go 版は停止。文言は C版と同じ)
+				inputErrorExit(ferr, "<Snbkdata>", fmt.Sprintf("%s %s %s\n", Er, sd.Name, s), 1)
 			}
 		}
 
@@ -944,10 +998,11 @@ func parseSunbrk(section *EeTokens) *SunbrkInput {
 }
 
 // parseSunbrkFloat は SUNBRK の寸法1つを読む。
-func parseSunbrkFloat(v string) *float64 {
+func parseSunbrkFloat(v, name, s, Er string, ferr msgOut) *float64 {
 	d, err := strconv.ParseFloat(v, 64)
 	if err != nil {
-		panic(err)
+		// C版は atof で黙って 0 にする
+		inputErrorExit(ferr, "<Snbkdata>", fmt.Sprintf("%s %s %s\n", Er, name, s), 1)
 	}
 	return &d
 }
@@ -959,21 +1014,25 @@ func parseSunbrkFloat(v string) *float64 {
 // 読んでから k[0]/k[1] が 'H' か 'W' かで振り分けるので、**H と W はどちらが先でも
 // よく、同じ記号が2回現れれば後勝ち**になる。ここでも同じ規則で読む
 // (旧 Go 版は `H...xW...` の順序を強制していた)。
-func parseSunbrkWindow(v string) (height, width *float64) {
+func parseSunbrkWindow(v, name, Er string, ferr msgOut) (height, width *float64) {
+	bad := func() {
+		// C版は sscanf の読み損ねを検査せず不定値のまま続行する
+		inputErrorExit(ferr, "<Snbkdata>", fmt.Sprintf("%s %s window=%s\n", Er, name, v), 1)
+	}
 	hw := strings.Split(v, "x")
 	if len(hw) < 2 {
-		panic(fmt.Sprintf("Invaid window format: %s", v))
+		bad()
 	}
 
 	// C版の sscanf は2つ目までしか読まないので、3つ目以降は無視する
 	for _, s := range hw[:2] {
 		if len(s) < 2 {
-			panic(fmt.Sprintf("Invaid window format: %s", v))
+			bad()
 		}
 
 		val, err := strconv.ParseFloat(s[1:], 64)
 		if err != nil {
-			panic(err)
+			bad()
 		}
 
 		switch s[0] {
@@ -984,7 +1043,7 @@ func parseSunbrkWindow(v string) (height, width *float64) {
 			// 開口部の幅
 			width = &val
 		default:
-			panic(fmt.Sprintf("Invaid window format: %s", v))
+			bad()
 		}
 	}
 

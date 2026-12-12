@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -21,16 +22,19 @@ import (
 // panic 表示・終了コード 2 になる(TestCLI_PanicKeepsGoRuntimeOutput)。
 
 const (
-	pcmSpcTableInput = "../tests/comparison/testdata/L3_system/pcm_wall/pcm_spc_table.txt"
-	simpleVentInput  = "../tests/comparison/testdata/L1_basic/simple_room_vent/simple_room_vent_test.txt"
+	simpleVentInput = "../tests/comparison/testdata/L1_basic/simple_room_vent/simple_room_vent_test.txt"
 )
 
-// panicCase は panic で終わる入力と、期待する panic の値・発生箇所
+// panicCase は Entry の途中で起こす panic と、期待する panic の値・発生箇所。
+//
+// 壊れた入力による panic はファジングでほぼすべて入力エラー(*ExitError)に直したため
+// (doc/library_api_design.md「ファジング」)、*PanicError の経路は EntryOptions.testHook
+// (パッケージ内テスト専用)で、正常な入力の計算途中に panic を差し込んで検証する。
 type panicCase struct {
-	name    string
-	input   string            // 元にする入力ファイル
-	replace map[string]string // 入力に施す置換(壊し方)。nil ならそのまま
-	addLog  bool              // PRINT 行に *log を付ける
+	name   string
+	stage  string // testHook の段階("input": 入力読み込み直後, "day": 日ループ先頭)
+	panics func() // その段階で panic を起こす
+	addLog bool   // PRINT 行に *log を付ける
 
 	wantFunc  string                    // PanicError.Func に含まれるべき関数名
 	wantValue string                    // panic の値の文字列表現に含まれるべき文字列
@@ -44,22 +48,27 @@ func wantRuntimeError(t *testing.T, v any) {
 	}
 }
 
+var panicTestZero int // ゼロ除算をコンパイル時に検出させないための変数
+
 var entryPanicCases = []panicCase{
 	{
-		// PCM 比熱テーブルを入力ファイルとして渡すと日ループでゼロ除算になる
-		// (snapshot の L3_system/pcm_wall/pcm_spc_table。CLI は終了コード 2)
-		name:      "pcm_spc_table_divide_by_zero",
-		input:     pcmSpcTableInput,
+		// 日ループ中(気象データを開いた後)の実行時エラー: ゼロ除算
+		name:      "day_divide_by_zero",
+		stage:     "day",
+		panics:    func() { _ = 1 / panicTestZero },
 		wantFunc:  "eeslism.",
 		wantValue: "integer divide by zero",
 		checkVal:  wantRuntimeError,
 	},
 	{
-		// 室容積が数値でない: パーサが strconv のエラーを panic する
-		name:      "room_vol_not_number",
-		input:     simpleVentInput,
-		replace:   map[string]string{"Vol=100.0": "Vol=abc"},
-		wantFunc:  "parseRoom",
+		// 入力読み込み直後に strconv のエラーをそのまま panic する(旧パーサの panic(err) 相当)
+		name:  "input_strconv_error",
+		stage: "input",
+		panics: func() {
+			_, err := strconv.ParseFloat("abc", 64)
+			panic(err)
+		},
+		wantFunc:  "eeslism.",
 		wantValue: `parsing "abc": invalid syntax`,
 		checkVal: func(t *testing.T, v any) {
 			t.Helper()
@@ -69,20 +78,23 @@ var entryPanicCases = []panicCase{
 		},
 	},
 	{
-		// 未定義の窓名: 窓が解決されないまま nil 参照になる
-		name:      "unknown_window_nil_deref",
-		input:     simpleVentInput,
-		replace:   map[string]string{"-W SouthWindow 4.5": "-W NoSuchWindow 4.5"},
-		wantFunc:  "Rmexct",
+		// 入力読み込み直後(ログファイルを開いた後)の nil 参照
+		name:  "input_nil_deref",
+		stage: "input",
+		panics: func() {
+			var rm *ROOM
+			_ = rm.Name
+		},
+		wantFunc:  "eeslism.",
 		wantValue: "nil pointer dereference",
 		checkVal:  wantRuntimeError,
 	},
 	{
-		// 壁体の種別記号が不正: パーサが文字列を panic する
-		name:      "room_invalid_ble",
-		input:     simpleVentInput,
-		replace:   map[string]string{"north: -E 20.0": "north: -Q 20.0"},
-		wantFunc:  "parseRoom",
+		// 文字列の panic
+		name:      "input_string",
+		stage:     "input",
+		panics:    func() { panic("Invalid ble 'Q'") },
+		wantFunc:  "eeslism.",
 		wantValue: "Invalid ble 'Q'",
 		checkVal: func(t *testing.T, v any) {
 			t.Helper()
@@ -93,28 +105,27 @@ var entryPanicCases = []panicCase{
 	},
 }
 
-// preparePanicCaseInput は tc の入力を壊して dir に書き、Entry に渡すパスを返す。
+// hook は tc.stage で tc.panics を呼ぶ EntryOptions.testHook を返す。
+func (tc panicCase) hook() func(string) {
+	return func(stage string) {
+		if stage == tc.stage {
+			tc.panics()
+		}
+	}
+}
+
+// preparePanicCaseInput は正常な入力(simple_room_vent)を dir に書き、Entry に渡すパスを返す。
 func preparePanicCaseInput(t *testing.T, tc panicCase, dir string) string {
 	t.Helper()
-	p := prepareExitCaseInput(t, exitCase{input: tc.input, addLog: tc.addLog}, dir)
-	if len(tc.replace) == 0 {
-		return p
+	return prepareExitCaseInput(t, exitCase{input: simpleVentInput, addLog: tc.addLog}, dir)
+}
+
+// entryPanic は tc の panic を差し込んで EntryWithOptions を呼ぶ(標準出力は out、nil なら捨てる)。
+func entryPanic(tc panicCase, p, eflPath string, out io.Writer) error {
+	if out == nil {
+		out = io.Discard
 	}
-	data, err := os.ReadFile(p)
-	if err != nil {
-		t.Fatal(err)
-	}
-	s := string(data)
-	for old, new := range tc.replace {
-		if !strings.Contains(s, old) {
-			t.Fatalf("input does not contain %q", old)
-		}
-		s = strings.Replace(s, old, new, 1)
-	}
-	if err := os.WriteFile(p, []byte(s), 0644); err != nil {
-		t.Fatal(err)
-	}
-	return p
+	return EntryWithOptions(p, eflPath, EntryOptions{Stdout: out, Stderr: os.Stderr, testHook: tc.hook()})
 }
 
 // checkPanicError は err が tc に合う *PanicError であることを検証する。
@@ -183,21 +194,27 @@ func TestEntry_PanicReturnsPanicError(t *testing.T) {
 						t.Fatalf("EntryWithOptions panicked: %v", r)
 					}
 				}()
-				err = entryQuiet(p, absEflPath)
+				err = entryPanic(tc, p, absEflPath, nil)
 			}()
 			checkPanicError(t, tc, err)
 		})
 	}
 }
 
-// TestEntry_PanicReturnsPanicError_Entry は、互換の入口 Entry(os.Stdout / os.Stderr に出す)
-// も同じく *PanicError を返すことを検証する(CLI 以外のライブラリ利用者向けの既定)。
+// TestEntry_PanicReturnsPanicError_Entry は、互換の入口 Entry が使う既定のオプション
+// (entryOptions)が panic を recover する側(PropagatePanics=false)であり、その既定のまま
+// panic を差し込むと *PanicError が返ることを検証する(CLI 以外のライブラリ利用者向けの既定)。
 func TestEntry_PanicReturnsPanicError_Entry(t *testing.T) {
+	opts := entryOptions()
+	if opts.PropagatePanics || opts.Stdout != os.Stdout || opts.Stderr != os.Stderr {
+		t.Fatalf("entryOptions() = %+v, want os.Stdout/os.Stderr without PropagatePanics", opts)
+	}
 	absEflPath := absBasePath(t)
 	tc := entryPanicCases[0]
 	p := preparePanicCaseInput(t, tc, t.TempDir())
+	opts.testHook = tc.hook()
 	var err error
-	captureStdout(t, func() { err = Entry(p, absEflPath) })
+	captureStdout(t, func() { err = EntryWithOptions(p, absEflPath, opts) })
 	checkPanicError(t, tc, err)
 }
 
@@ -212,7 +229,7 @@ func TestEntry_PropagatePanics(t *testing.T) {
 	var entryErr error
 	func() {
 		defer func() { recovered = recover() }()
-		entryErr = EntryWithOptions(p, absEflPath, EntryOptions{Stdout: io.Discard, PropagatePanics: true})
+		entryErr = EntryWithOptions(p, absEflPath, EntryOptions{Stdout: io.Discard, PropagatePanics: true, testHook: entryPanicCases[0].hook()})
 	}()
 	if recovered == nil {
 		t.Fatalf("Entry did not panic (err = %v)", entryErr)
@@ -250,7 +267,7 @@ func TestEntry_PanicThenNormalRunIsUnaffected(t *testing.T) {
 
 	for _, tc := range entryPanicCases {
 		var pe *PanicError
-		if err := entryQuiet(preparePanicCaseInput(t, tc, t.TempDir()), absEflPath); !errors.As(err, &pe) {
+		if err := entryPanic(tc, preparePanicCaseInput(t, tc, t.TempDir()), absEflPath, nil); !errors.As(err, &pe) {
 			t.Fatalf("%s: Entry error = %v, want *PanicError", tc.name, err)
 		}
 	}
@@ -296,6 +313,12 @@ func TestEntry_PanicConcurrentWithNormalRuns(t *testing.T) {
 		wg.Add(1)
 		go func(i int) {
 			defer wg.Done()
+			if jobs[i].panic != nil {
+				var sb strings.Builder
+				errs[i] = entryPanic(*jobs[i].panic, jobs[i].path, absEflPath, &sb)
+				outs[i] = sb.String()
+				return
+			}
 			outs[i], errs[i] = entryStdout(jobs[i].path, absEflPath)
 		}(i)
 	}
@@ -327,7 +350,7 @@ func TestEntry_PanicDoesNotLeakFileDescriptors(t *testing.T) {
 	absEflPath := absBasePath(t)
 
 	// 日ループ中のゼロ除算(気象データを開いた後)と、
-	// ログファイル(*log)を開いた後の入力解析中の nil 参照の2種
+	// ログファイル(*log)を開いた後の入力読み込み直後の nil 参照の2種
 	withLog := entryPanicCases[2]
 	withLog.addLog = true
 	cases := []panicCase{entryPanicCases[0], withLog}
@@ -336,7 +359,7 @@ func TestEntry_PanicDoesNotLeakFileDescriptors(t *testing.T) {
 		for _, tc := range cases {
 			p := preparePanicCaseInput(t, tc, t.TempDir())
 			var pe *PanicError
-			if err := entryQuiet(p, absEflPath); !errors.As(err, &pe) {
+			if err := entryPanic(tc, p, absEflPath, nil); !errors.As(err, &pe) {
 				t.Fatalf("%s: Entry error = %v, want *PanicError", tc.name, err)
 			}
 			if tc.addLog {
@@ -403,29 +426,41 @@ func TestNewPanicError(t *testing.T) {
 	}
 }
 
-// TestCLI_PanicKeepsGoRuntimeOutput は、CLI(main.go)では従来どおり Go の panic が
-// recover されず、Go ランタイムの panic 表示(発生箇所を起点とするスタックトレース)と
-// 終了コード 2 で終わることを、実際にビルドした実行ファイルで検証する
-// (snapshot の L3_system/pcm_wall/pcm_spc_table と同じ)。
+// TestCLI_PanicKeepsGoRuntimeOutput は、CLI(main.go)の経路(PropagatePanics: true)では
+// 従来どおり Go の panic が recover されず、Go ランタイムの panic 表示(発生箇所を起点とする
+// スタックトレース)と終了コード 2 で終わることを検証する。
+//
+// 壊れた入力による panic は入力エラーに直したので、panic は testHook で差し込む。testHook は
+// パッケージ外(main)から設定できないため、main.go と同じ呼び出しをするヘルパーを
+// テストバイナリの子プロセスで実行する(テストのゴルーチンの外で panic させ、testing の
+// recover を通さない)。main.go が PropagatePanics: true で呼んでいることはソースで確認する。
 func TestCLI_PanicKeepsGoRuntimeOutput(t *testing.T) {
-	if testing.Short() {
-		t.Skip("実行ファイルのビルドを伴うため -short では省略")
-	}
-	goTool, err := exec.LookPath("go")
-	if err != nil {
-		t.Skip("go コマンドが無い")
-	}
-	absEflPath := absBasePath(t)
-	dir := t.TempDir()
-	bin := filepath.Join(dir, "eeslism-cli")
-	build := exec.Command(goTool, "build", "-o", bin, ".")
-	build.Dir = ".."
-	if out, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("go build failed: %v\n%s", err, out)
+	if p := os.Getenv("EESLISM_CLI_PANIC_HELPER"); p != "" {
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			tc := entryPanicCases[0]
+			// main.go と同じオプション(+ panic の差し込み)
+			EntryWithOptions(p, os.Getenv("EESLISM_CLI_PANIC_EFL"), EntryOptions{
+				Stdout: os.Stdout, Stderr: os.Stderr, PropagatePanics: true, testHook: tc.hook()})
+		}()
+		<-done
+		t.Fatal("EntryWithOptions returned without panicking")
 	}
 
-	p := prepareExitCaseInput(t, exitCase{input: pcmSpcTableInput}, dir)
-	cmd := exec.Command(bin, filepath.Base(p), "--efl", absEflPath)
+	src, err := os.ReadFile("../main.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(src), "PropagatePanics: true") {
+		t.Fatalf("main.go does not call EntryWithOptions with PropagatePanics: true")
+	}
+
+	absEflPath := absBasePath(t)
+	dir := t.TempDir()
+	p := preparePanicCaseInput(t, entryPanicCases[0], dir)
+	cmd := exec.Command(os.Args[0], "-test.run=^TestCLI_PanicKeepsGoRuntimeOutput$")
+	cmd.Env = append(os.Environ(), "EESLISM_CLI_PANIC_HELPER="+p, "EESLISM_CLI_PANIC_EFL="+absEflPath)
 	cmd.Dir = dir
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
@@ -435,9 +470,8 @@ func TestCLI_PanicKeepsGoRuntimeOutput(t *testing.T) {
 		t.Fatalf("exit = %v, want exit code 2\nstderr:\n%s", err, stderr.String())
 	}
 	se := stderr.String()
-	const head = "panic: runtime error: integer divide by zero\n\ngoroutine 1 [running]:\n"
-	if !strings.HasPrefix(se, head) {
-		t.Errorf("stderr does not start with %q:\n%s", head, se)
+	if !regexp.MustCompile(`^panic: runtime error: integer divide by zero\n\ngoroutine \d+ \[running\]:\n`).MatchString(se) {
+		t.Errorf("stderr does not start with the Go runtime panic header:\n%s", se)
 	}
 	if strings.Contains(se, "recovered") || strings.Contains(se, "PanicError") {
 		t.Errorf("stderr shows a recovered/re-panicked panic:\n%s", se)

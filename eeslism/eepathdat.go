@@ -392,7 +392,9 @@ func buildPath(
 				err := 1
 				_, cmp, er := FindComponent(el.Name, Compnt)
 				if er != nil {
-					panic(er)
+					// C版は Errprint(1, errkey, elm) を出してこの要素を捨てて続行する(後で落ちることがある)。
+					// Go 版は同じ文言を出して入力エラーとして打ち切る。
+					inputErrorExit(Simc.msg(), errkey, el.Name, 1)
 				}
 				err = 0
 
@@ -432,8 +434,8 @@ func buildPath(
 						Qmeas.PlistTc = Plist
 						Qmeas.Nelmc = id
 					default:
-						// NOTE: オリジナルコードではこのelseはない。念のため導入してみた。
-						panic(co)
+						// NOTE: オリジナルコードではこのelseはない(C版は未設定のまま続行して落ちる)。
+						inputErrorExit(Simc.msg(), errkey, el.Name, 1)
 					}
 				} else if cmp.Eqptype == STANK_TYPE {
 					// 蓄熱槽が見つかった
@@ -479,11 +481,19 @@ func buildPath(
 				}
 			}
 
+			if len(Plist.Pelm) == 0 {
+				// 要素を1つも持たない末端経路(C版は未初期化の先頭要素を読む)
+				inputErrorExit(Simc.msg(), errkey, Mpath.Name, 1)
+			}
 			*Plst = append(*Plst, Plist)
 			Mpath.Plist = append(Mpath.Plist, Plist)
 
 			Plist.Mpath = Mpath // 子→親の逆参照
 			id = 0
+		}
+		if len(Mpath.Plist) == 0 {
+			// 末端経路を1つも持たない経路(C版は未初期化の末端経路を読む)
+			inputErrorExit(Simc.msg(), errkey, Mpath.Name, 1)
 		}
 
 		if Simc.Debug {
@@ -652,6 +662,10 @@ func buildPath(
 			}
 
 			for j, Plist := range Mpath.Plist {
+				if len(Plist.Pelm) == 0 {
+					// 要素を1つも持たない末端経路(C版は先頭要素の NULL を参照して落ちる)
+					inputErrorExit(Simc.msg(), errkey, Mpath.Name, 1)
+				}
 				// 1. 先頭要素による判定
 				//
 				Pelm_0 := Plist.Pelm[0]
@@ -687,7 +701,11 @@ func buildPath(
 					PelmPrev := Plist.Pelm[m-1]
 
 					// 要素間の接続: 1つ前の要素の出力への参照を設定
-					Pelm.In.Upo = PelmPrev.Out
+					// (pelmci/pelmco が入出力端を割り当てられなかった要素は、末端経路が
+					// 1本の場合と同じく接続しない。C版は警告して続行する)
+					if Pelm.In != nil && PelmPrev.Out != nil {
+						Pelm.In.Upo = PelmPrev.Out
+					}
 				}
 
 				if Simc.Debug {

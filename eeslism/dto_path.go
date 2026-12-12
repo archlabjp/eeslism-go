@@ -41,7 +41,7 @@ DTO 化にあたって次の位置で切りました。
 
 | DTO のフィールド | 参照先の名前空間 | 解決結果の持ち方 | 見つからないとき |
 |---|---|---|---|
-| `PathElementDef.Name` | SYSCMP の機器(`Compnt`) | **ポインタ**(`PELM.Cmp`) | `FindComponent` が error を返し **panic**(C 版は `Errprint` を出して要素を捨てる。下記「既知の差異」) |
+| `PathElementDef.Name` | SYSCMP の機器(`Compnt`) | **ポインタ**(`PELM.Cmp`) | C 版と同じ `Errprint`(`xxx Pathdata xxx <名前>`)を出して入力エラーで打ち切る(C 版は要素を捨てて続行する。下記「既知の差異」) |
 | `PathListDef.Flow` / `.Rate` の `Name` | SCHDL 設定値(`Schdl.Sch`) → `envptr` | **ポインタ**(`&Schdl.Val[j]` または `envptr` の戻り値) | `envptr` 側の既定動作(`<envptr>` の入力エラー + nil) |
 | `PathElementDef.BatchSchedule` | SCHDL 切替(`Schdl.Scw`) | **値**(`Schdl.Isw[i]` を `STANK.Batchcon[i]` にコピー) | 何もしない(`Plist.Batch` だけ立つ) |
 | `PathElementDef.Ident` | 機器の入出口識別記号 | **バイト値**(`PELM.Ci` / `PELM.Co`) | 該当端子が無ければ `pelmci`/`pelmco` が入力エラーを出す |
@@ -67,7 +67,7 @@ buildPath は `Compnt`(SYSCMP)と `Schdl`(SCHNM/SCHTB)を名前解決に使う�
 # 既知の差異(C 版と DTO 経路)
 
   - **未定義の機器名**: C 版は `Errprint` を出してその要素を経路から落とすだけだが、
-    Go 版は `FindComponent` が error を返し panic する(DTO 化前からの挙動を維持)。
+    Go 版は同じ文言を出して入力エラー(終了コード 1)で打ち切る(以前は panic していた)。
     C 版はその後 `Plist->pelm[0]` が空の末端経路を読むので、どのみち破綻する。
   - **`stv`(`/` の後ろの切替スケジュール名)の寿命**: C 版の `stv` は関数スコープの
     未初期化ポインタで、`/` を含むトークンが一度でも現れると以降のトークンでも

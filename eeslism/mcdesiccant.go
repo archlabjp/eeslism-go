@@ -316,6 +316,10 @@ func Desicfv(Simc *SIMCONTL, Desi []*DESI) {
 		// 定数行列のメモリ確保
 		C = make([]float64, N)
 
+		if (desi.Cmp.Envname != "" && desi.Tenv == nil) || (desi.Cmp.Envname == "" && desi.Room == nil) {
+			// 周囲温度(-env)も設置室(-room)も解決できない(C版は NULL を参照して落ちる)
+			eeslismExitMsg(1, fmt.Sprintf(ERRFMTA, "<Desicfv>", fmt.Sprintf("Name=%s -env/-room が不正です", desi.Cmp.Name)))
+		}
 		if desi.Cmp.Envname != "" {
 			Te = *desi.Tenv
 		} else {

@@ -35,7 +35,7 @@ import (
 //   - 放射熱交換(radex)は Emrk が立たないため初回しか計算されず、Ei の切替は効かない。
 //   - 窓の FI/FO は mrk が立つまで再計算されず、Rwall の切替がすぐには反映されない。
 //   - RMSRF.window(入射角特性 Cidtype)と RStrans は構築時の最後の候補窓のまま。
-//   - 現在の記号が候補窓の記号に無いと、C版は fnd[-1] を読む未定義動作、Go版は panic。
+//   - 現在の記号が候補窓の記号に無いと、C版は fnd[-1] を読む未定義動作、Go版は入力エラーで終了する。
 func Windowschdlr(isw []ControlSWType, windows []*WINDOW, ds []*RMSRF) {
 	for i := range ds {
 		sd := ds[i]
@@ -50,10 +50,28 @@ func Windowschdlr(isw []ControlSWType, windows []*WINDOW, ds []*RMSRF) {
 			// 窓の選択は条件による切り替えが優先される
 			// スケジュールによる窓の変更
 			if nsw > 1 {
+				if sd.fnsw < 0 || sd.fnsw >= len(isw) {
+					// 候補窓が複数あるのに窓切替スケジュールが無い(sw= を省略し、
+					// SCHTB の %s -s も無い)。C版は isw(NULL)を参照して落ちる。
+					// Go 版は入力エラー(終了コード 1)。
+					room := ""
+					if sd.room != nil {
+						room = sd.room.Name
+					}
+					eeslismExitMsg(1, fmt.Sprintf(ERRFMTA, "<Windowschdlr>",
+						fmt.Sprintf("Room=%s %s sw=", room, sd.Name)))
+				}
 				var err error
 				j, err = iswmode(rune(isw[sd.fnsw]), sd.fnmrk)
 				if err != nil {
-					panic(fmt.Sprintf("スケジュールによる窓選択先のIDが不正: rm=%d, n=%d, name=%s", sd.rm, sd.n, sd.Name))
+					// 窓切替スケジュールの現在の記号が候補窓の記号(sw= の指定)に無い。
+					// C版は fnd[-1] を読む未定義動作。Go 版は入力エラー(終了コード 1)。
+					room := ""
+					if sd.room != nil {
+						room = sd.room.Name
+					}
+					eeslismExitMsg(1, fmt.Sprintf(ERRFMTA, "<Windowschdlr>",
+						fmt.Sprintf("Room=%s %s sw=%c", room, sd.Name, rune(isw[sd.fnsw]))))
 				}
 			}
 
@@ -107,12 +125,20 @@ func (Room *ROOM) Qischdlr(Simc *SIMCONTL) {
 			if wk < 0 || wk > 8 {
 				s := fmt.Sprintf("Room=%s wk=%d", Room.Name, wk)
 				Eprint(Simc.msg(), "<Qischdlr>", s)
+				// C版は警告のあと配列の範囲外(Hs24[wk] 等)を読んで続行する(未定義動作)。
+				// Go 版は同じ警告で停止する。
+				Preexit(Simc.stdout())
+				eeslismExit(1)
 			}
 
 			if Simc.Debug {
 				fmt.Fprintf(Simc.stdout(), "wk=%d\n", wk)
 			}
 
+			if Room.cmp == nil || len(Room.cmp.Elouts) == 0 {
+				// 室の要素(SYSCMP)が作られていない壊れた入力(C版は NULL を参照して落ちる)
+				inputErrorExit(Simc.msg(), "<Qischdlr>", fmt.Sprintf("Room=%s 室の要素がありません", Room.Name), 1)
+			}
 			Eo := Room.cmp.Elouts
 			Tr := Room.Tr // 自然室温計算時は前時刻の室温で顕熱・潜熱分離する
 			// 室温が高温となるときに、顕熱が負になるのを回避

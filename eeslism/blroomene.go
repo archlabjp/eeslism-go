@@ -65,6 +65,10 @@ func Roomene(Rmvls *RMVLS, Room []*ROOM, Rdpnl []*RDPNL, Exsfs *EXSFS, Wd *WDAT,
 	var E *ELOUT
 
 	for _, rm := range Room {
+		if rm.cmp == nil || len(rm.cmp.Elouts) < 2 {
+			// 室の要素(SYSCMP)が作られていない壊れた入力(C版は NULL を参照して落ちる)
+			inputErrorExit(ferr, "<Roomene>", fmt.Sprintf("Room=%s 室の要素がありません", rm.Name), 1)
+		}
 		E = rm.cmp.Elouts[0]
 		rm.Tr = E.Sysv
 		E = rm.cmp.Elouts[1]

@@ -52,7 +52,7 @@ var dayweekHolidayRe = regexp.MustCompile(`^(\d+)/(\d+)$`)
 func Dayweek(fi string, week string, daywk []int, key int, ferr msgOut) {
 	var in *WeekInput
 	if key != 0 {
-		in = parseWeek(week)
+		in = parseWeek(week, ferr)
 	}
 	buildDayweek(in, parseDayweek(fi), daywk, ferr)
 }
@@ -60,10 +60,11 @@ func Dayweek(fi string, week string, daywk []int, key int, ferr msgOut) {
 // parseWeek は WEEK セクションのテキストを解釈して DTO を返す。
 //
 // C版 eschdata.c の `fscanf(fw, "%d/%d=%s", &M, &D, s)` に相当する。
-func parseWeek(week string) *WeekInput {
+func parseWeek(week string, ferr msgOut) *WeekInput {
 	matches := weekStartRe.FindStringSubmatch(week)
 	if len(matches) != 4 {
-		panic("WEEKの書式が想定外です")
+		// C版は fscanf("%d/%d=%s") の読み損ねを検査せず未初期化の月日で落ちる
+		inputErrorExit(ferr, "<Dayweek>", strings.TrimSpace(week), 1)
 	}
 
 	M, _ := strconv.Atoi(matches[1])
@@ -442,15 +443,15 @@ var schnmEntryRe = regexp.MustCompile(`^(\w+)(?::(\w*))?(?:-(\w+))?`)
 // buildSchnm は SCHTB(`Schdl.Seasn` / `Wkdy` / `Dsch` / `Dscw`)と
 // 曜日表(`daywk`)を名前解決・展開に使うため、**Schtable / Dayweek の後**でしか呼べない。
 // 引数 dsn はセクション名リテラルなので build には渡さない(規範)。
-func Schdata(schnma string, dsn string, daywk []int, Schdl *SCHDL) {
-	buildSchnm(parseSchnm(NewEeTokens(schnma)), daywk, Schdl)
+func Schdata(schnma string, dsn string, daywk []int, Schdl *SCHDL, ferr msgOut) {
+	buildSchnm(parseSchnm(NewEeTokens(schnma), ferr), daywk, Schdl, ferr)
 }
 
 // parseSchnm は SCHNM のトークン列を解釈して DTO を返す。
 //
 // 季節名・曜日設定名・1日スケジュール名はすべて**名前のまま**保持し、
 // 添字への解決は buildSchnm が行う(規範「セクション間参照は名前で持つ」)。
-func parseSchnm(section *EeTokens) *SchnmInput {
+func parseSchnm(section *EeTokens, ferr msgOut) *SchnmInput {
 	in := new(SchnmInput)
 
 	for section.IsEnd() == false {
@@ -473,8 +474,8 @@ func parseSchnm(section *EeTokens) *SchnmInput {
 			kind = SchnmSwitch
 		default:
 			// C版 eschdata.c は `-v`/`VL` 以外を全て切替として扱うが、
-			// 旧 Go 実装と同じく打ち切る(誤記を黙って通さない)。
-			panic(s)
+			// 旧 Go 実装と同じく打ち切る(誤記を黙って通さない)。入力エラー(終了コード 1)。
+			inputErrorExit(ferr, "<Schdata>", s, 1)
 		}
 
 		fields := schtbEntryTokens(section)
@@ -510,8 +511,17 @@ func parseSchnm(section *EeTokens) *SchnmInput {
 //     1日スケジュール名 → Schdl.Dsch / Dscw の添字 の名前解決
 //   - 季節の期間(年末跨ぎを含む)と曜日設定による365日分の展開
 //   - **Val / Isw の確定サイズでの確保**(dto_sched.go の不変条件を参照)
-func buildSchnm(in *SchnmInput, daywk []int, Schdl *SCHDL) {
+func buildSchnm(in *SchnmInput, daywk []int, Schdl *SCHDL, ferr msgOut) {
 	const dmax = 366
+
+	// 名前が見つからないとき C版(idssn/idwkd/iddsc/iddsw)は
+	// printf("%s\n", err)(err = "xxxxx schnm xxxxx : <名前>")で警告して範囲外の添字を返し、
+	// 続行して落ちる・ハングする。Go 版は同じ文言を出して打ち切る(終了コード 1)。
+	notFound := func(name string) {
+		fmt.Fprintf(ferr.stdout(), "%s%s\n", fmt.Sprintf(ERRFMT, "schnm"), name)
+		Preexit(ferr.stdout())
+		eeslismExit(1)
+	}
 
 	Seasn := Schdl.Seasn
 	Wkdy := Schdl.Wkdy
@@ -532,7 +542,7 @@ func buildSchnm(in *SchnmInput, daywk []int, Schdl *SCHDL) {
 				// 季節設定の検索
 				i, err := idssn(entry.Season, Seasn)
 				if err != nil {
-					panic(err)
+					notFound(entry.Season)
 				}
 				is = i
 			}
@@ -540,7 +550,7 @@ func buildSchnm(in *SchnmInput, daywk []int, Schdl *SCHDL) {
 				// 曜日設定の検索
 				iw, err := idwkd(entry.Weekday, Wkdy)
 				if err != nil {
-					panic(err)
+					notFound(entry.Weekday)
 				}
 				wkday = &Wkdy[iw]
 			}
@@ -550,14 +560,14 @@ func buildSchnm(in *SchnmInput, daywk []int, Schdl *SCHDL) {
 					// 一日の設定値スケジュ－ルの検索
 					i, err := iddsc(entry.Day, Dsch)
 					if err != nil {
-						panic(err)
+						notFound(entry.Day)
 					}
 					sc = i
 				case SchnmSwitch:
 					// 一日の切り替えスケジュ－ルの検索
 					i, err := iddsw(entry.Day, Dscw)
 					if err != nil {
-						panic(err)
+						notFound(entry.Day)
 					}
 					sw = i
 				default:

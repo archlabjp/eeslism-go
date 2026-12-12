@@ -265,6 +265,10 @@ func Refaint(Refa []*REFA, Wd *WDAT, Compnt []*COMPNT, ferr msgOut) {
 			}
 
 			Cmp = refa.Cat.rfc
+			if Cmp == nil {
+				// 圧縮機特性(reflist.efl)が解決できない(C版は NULL を参照して落ちる)
+				inputErrorExit(ferr, "<Refaint>", fmt.Sprintf("Name=%s", refa.Cmp.Name), 1)
+			}
 			Qes = Cmp.e[0] + Cmp.e[1]*Teo + Cmp.e[2]*Tco + Cmp.e[3]*Teo*Tco
 			Qcs = Cmp.d[0] + Cmp.d[1]*Teo + Cmp.d[2]*Tco + Cmp.d[3]*Teo*Tco
 			Ws = Cmp.w[0] + Cmp.w[1]*Teo + Cmp.w[2]*Tco + Cmp.w[3]*Teo*Tco

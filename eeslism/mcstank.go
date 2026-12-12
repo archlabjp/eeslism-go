@@ -115,7 +115,8 @@ func Stankdata(f *EeTokens, s string, d *StankCatDef, ferr msgOut) int {
 		// '*'が出現するまでトークンを読み取る
 		var tokens []string
 		for {
-			token := f.GetToken()
+			// 終端の `*` が無いまま入力が終わったら入力エラー(C版は読み続けて落ちる)
+			token := f.getTokenOrExit(ferr, "<Stankdata>", d.Name+" -S")
 			if token == "*" {
 				break
 			}
@@ -202,7 +203,10 @@ Stankmemloc (Storage Tank Memory Allocation)
 熱負荷平準化、エネルギー消費量予測、
 および省エネルギー対策の検討を行うための重要な初期設定機能を提供します。
 */
-func Stankmemloc(errkey string, Stank *STANK) {
+// maxStankNdiv は蓄熱槽の槽分割数 N= の上限(Go 独自。壊れた入力で巨大な配列を確保しないため)。
+const maxStankNdiv = 10000
+
+func Stankmemloc(errkey string, Stank *STANK, ferr msgOut) {
 	var np, Ndiv, Nin int
 	var st, ss string
 	var parm []string = make([]string, 0)
@@ -211,18 +215,28 @@ func Stankmemloc(errkey string, Stank *STANK) {
 
 	// 読み飛ばし処理
 	np = 0
+	// C版 sscanf("%s") 相当をバイト単位で行う(fmt.Sscanf はルーン単位で読むため、
+	// 不正な UTF-8 を含むと読み取り長と len(ss) がずれる)
+	isSpace := func(c byte) bool { return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\v' || c == '\f' }
 	for {
-		_, err := fmt.Sscanf(st, "%s", &ss)
-		if err != nil || ss == "*" {
+		for len(st) > 0 && isSpace(st[0]) {
+			st = st[1:]
+		}
+		n := 0
+		for n < len(st) && !isSpace(st[n]) {
+			n++
+		}
+		if n == 0 {
+			break
+		}
+		ss = st[:n]
+		if ss == "*" {
 			break
 		}
 
 		parm = append(parm, st)
 		np++
-		st = st[len(ss):]
-		for st[0] == ' ' || st[0] == '\t' {
-			st = st[1:]
-		}
+		st = st[n:]
 	}
 
 	Stank.Pthcon = make([]ELIOType, np)
@@ -239,13 +253,13 @@ func Stankmemloc(errkey string, Stank *STANK) {
 	for j := 0; j < np; j++ {
 		_, err := fmt.Sscanf(parm[j], "%s", &ss)
 		if err != nil {
-			panic(err)
+			inputErrorExit(ferr, "<"+errkey+">", fmt.Sprintf("Name=%s %s", Stank.Name, ss), 1)
 		}
 
 		if strings.HasPrefix(ss, "N=") {
 			Stank.Ndiv, err = strconv.Atoi(ss[2:])
 			if err != nil {
-				panic(err)
+				inputErrorExit(ferr, "<"+errkey+">", fmt.Sprintf("Name=%s %s", Stank.Name, ss), 1)
 			}
 		} else if stIdx := strings.IndexRune(ss, ':'); stIdx != -1 {
 			Stank.Pthcon[i] = ELIOType(ss[0])
@@ -258,7 +272,7 @@ func Stankmemloc(errkey string, Stank *STANK) {
 
 				tmp, err := strconv.Atoi(jinStr)
 				if err != nil {
-					panic(err)
+					inputErrorExit(ferr, "<"+errkey+">", fmt.Sprintf("Name=%s %s", Stank.Name, ss), 1)
 				}
 				Stank.Jin[i] = tmp - 1
 
@@ -267,7 +281,7 @@ func Stankmemloc(errkey string, Stank *STANK) {
 
 				tmp, err = strconv.Atoi(joutStr)
 				if err != nil {
-					panic(err)
+					inputErrorExit(ferr, "<"+errkey+">", fmt.Sprintf("Name=%s %s", Stank.Name, ss), 1)
 				}
 				Stank.Jout[i] = tmp - 1
 
@@ -277,7 +291,7 @@ func Stankmemloc(errkey string, Stank *STANK) {
 				jinStr := afterColon[:sttIdx]
 				tmp, err := strconv.Atoi(jinStr)
 				if err != nil {
-					panic(err)
+					inputErrorExit(ferr, "<"+errkey+">", fmt.Sprintf("Name=%s %s", Stank.Name, ss), 1)
 				}
 				Stank.Jin[i] = tmp - 1
 
@@ -288,7 +302,7 @@ func Stankmemloc(errkey string, Stank *STANK) {
 					if eqIdx := strings.IndexRune(afterUnderscore, '='); eqIdx != -1 {
 						Stank.Ihxeff[i], err = strconv.ParseFloat(afterUnderscore[eqIdx+1:], 64)
 						if err != nil {
-							panic(err)
+							inputErrorExit(ferr, "<"+errkey+">", fmt.Sprintf("Name=%s %s", Stank.Name, ss), 1)
 						}
 					}
 				} else if len(afterUnderscore) > 0 && afterUnderscore[0] == 'K' { // 内蔵熱交のKAが入力されている場合
@@ -296,7 +310,7 @@ func Stankmemloc(errkey string, Stank *STANK) {
 					if eqIdx := strings.IndexRune(afterUnderscore, '='); eqIdx != -1 {
 						Stank.KA[i], err = strconv.ParseFloat(afterUnderscore[eqIdx+1:], 64)
 						if err != nil {
-							panic(err)
+							inputErrorExit(ferr, "<"+errkey+">", fmt.Sprintf("Name=%s %s", Stank.Name, ss), 1)
 						}
 					}
 				} else if len(afterUnderscore) > 0 && afterUnderscore[0] == 'd' {
@@ -306,11 +320,11 @@ func Stankmemloc(errkey string, Stank *STANK) {
 						if sepIdx := strings.IndexRune(params, '_'); sepIdx != -1 {
 							Stank.Dbld0, err = strconv.ParseFloat(params[:sepIdx], 64)
 							if err != nil {
-								panic(err)
+								inputErrorExit(ferr, "<"+errkey+">", fmt.Sprintf("Name=%s %s", Stank.Name, ss), 1)
 							}
 							Stank.DblL, err = strconv.ParseFloat(params[sepIdx+1:], 64)
 							if err != nil {
-								panic(err)
+								inputErrorExit(ferr, "<"+errkey+">", fmt.Sprintf("Name=%s %s", Stank.Name, ss), 1)
 							}
 							Stank.Ncalcihex++
 						}
@@ -320,12 +334,31 @@ func Stankmemloc(errkey string, Stank *STANK) {
 				Stank.Jout[i] = Stank.Jin[i]
 
 				i++
+			} else {
+				// `C:5-1` でも `C:5_eff=...` でもない流入出口指定。C版は読み飛ばして
+				// 流入出口の無い槽になり、日集計等で範囲外を参照して落ちる。
+				inputErrorExit(ferr, "<"+errkey+">", fmt.Sprintf("Name=%s %s", Stank.Name, ss), 1)
 			}
 		}
 	}
 
 	Stank.Nin = i
 	Nin = i
+
+	// 槽分割数と流入出層の範囲の検査(Go 独自)。C版は検査せず、範囲外の層番号や
+	// 0・負の分割数のまま配列を確保・参照して落ちる・ハングする。
+	if i == 0 {
+		// 流入出口の指定が1つも無い(C版は 0 個の配列を参照して落ちる)
+		inputErrorExit(ferr, "<"+errkey+">", fmt.Sprintf("Name=%s -S", Stank.Name), 1)
+	}
+	if Stank.Ndiv <= 0 || Stank.Ndiv > maxStankNdiv {
+		inputErrorExit(ferr, "<"+errkey+">", fmt.Sprintf("Name=%s N=%d", Stank.Name, Stank.Ndiv), 1)
+	}
+	for k := 0; k < Nin; k++ {
+		if Stank.Jin[k] < 0 || Stank.Jin[k] >= Stank.Ndiv || Stank.Jout[k] < 0 || Stank.Jout[k] >= Stank.Ndiv {
+			inputErrorExit(ferr, "<"+errkey+">", fmt.Sprintf("Name=%s %c:%d-%d N=%d", Stank.Name, Stank.Pthcon[k], Stank.Jin[k]+1, Stank.Jout[k]+1, Stank.Ndiv), 1)
+		}
+	}
 
 	Ndiv = Stank.Ndiv
 	Stank.DtankF = make([]rune, Ndiv)
@@ -408,10 +441,11 @@ func Stankint(Stank []*STANK, Simc *SIMCONTL, Compnt []*COMPNT, Wd *WDAT) {
 				}
 				for j := 0; j < stank.Ndiv; j++ {
 					if k >= len(pieces) {
-						panic(io.EOF)
+						// 層数より初期温度が少ない(C版は sscanf が失敗したまま未初期化の値で続行する)
+						inputErrorExit(Simc.msg(), "<"+E+">", fmt.Sprintf("Name=%s Tinit=%s", stank.Cmp.Name, strings.Join(toks, " ")), 1)
 					}
 					if pieces[k] == "\n" {
-						panic(errUnexpectedNewline)
+						inputErrorExit(Simc.msg(), "<"+E+">", fmt.Sprintf("Name=%s Tinit=%s", stank.Cmp.Name, strings.Join(toks, " ")), 1)
 					}
 
 					// ")"を除去（最後の値に付いている場合）
@@ -425,7 +459,8 @@ func Stankint(Stank []*STANK, Simc *SIMCONTL, Compnt []*COMPNT, Wd *WDAT) {
 						stank.DtankF[j] = TANK_FULL
 						stank.Tssold[j], err = strconv.ParseFloat(ss, 64)
 						if err != nil {
-							panic(err)
+							// C版は atof で黙って 0 にする
+							inputErrorExit(Simc.msg(), "<"+E+">", fmt.Sprintf("Name=%s Tinit=%s", stank.Cmp.Name, strings.Join(toks, " ")), 1)
 						}
 					}
 
@@ -446,7 +481,8 @@ func Stankint(Stank []*STANK, Simc *SIMCONTL, Compnt []*COMPNT, Wd *WDAT) {
 					mrk = TANK_FULL
 					Tso, err = parseTparmFloat(toks)
 					if err != nil {
-						panic(err)
+						// C版は atof で黙って 0 にする
+						inputErrorExit(Simc.msg(), "<"+E+">", fmt.Sprintf("Name=%s Tinit=%s", stank.Cmp.Name, strings.Join(toks, " ")), 1)
 					}
 				}
 				for j := 0; j < stank.Ndiv; j++ {
@@ -457,6 +493,12 @@ func Stankint(Stank []*STANK, Simc *SIMCONTL, Compnt []*COMPNT, Wd *WDAT) {
 		}
 
 		stank.Tenv = envptr(stank.Cmp.Envname, Simc, Compnt, Wd, nil)
+		if stank.Tenv == nil {
+			// 周囲温度(-env)が解決できない。envptr が C版と同じ "xxxx  <名前>" を出し済み。
+			// C版は NULL の Tenv を stofc で参照して落ちる。Go 版は入力エラー(終了コード 1)。
+			Preexit(Simc.stdout())
+			eeslismExit(1)
+		}
 		stoint(Simc, stank.Ndiv, stank.Cat.Vol, stank.Cat.KAside, stank.Cat.KAtop, stank.Cat.KAbtm,
 			stank.Dvol, stank.Mdt, stank.KS, stank.Tss, stank.Tssold, &stank.Jva, &stank.Jvb)
 
@@ -520,6 +562,10 @@ func Stankcfv(Stank []*STANK, ferr msgOut) {
 			ihxeff := &stank.Ihxeff[j]
 			ihex := &stank.Ihex[j]
 
+			if elin.Lpath == nil {
+				// 流入口が経路(SYSPTH)に接続されていない(C版は NULL を参照して落ちる)
+				inputErrorExit(ferr, "<Stankcfv>", fmt.Sprintf("Name=%s", stank.Cmp.Name), 1)
+			}
 			if elin.Lpath.Batch {
 				*cGwin = 0.0
 			} else {

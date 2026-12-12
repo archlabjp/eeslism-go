@@ -52,6 +52,11 @@ Roomelm (Room Element Assignment)
 各室の熱負荷、室内空気質、およびエネルギー消費量を評価するための重要な役割を果たします。
 */
 func Roomelm(Room []*ROOM, _Rdpnl []*RDPNL) {
+	// 壊れた入力(SYSCMP/SYSPTH の欠落・経路に載らない室や放射パネル)では、
+	// 室・パネルの要素(cmp)や入口の経路(Lpath)が無いまま計算に進み、
+	// C版は NULL を参照して落ちる。Go 版は結線の時点で入力エラーとして停止する
+	// (出力先を持たないので eeslismExitMsg でメッセージを Entry の標準出力へ運ぶ)。
+	roomelmCheck(Room, _Rdpnl)
 
 	for n := range Room {
 
@@ -114,6 +119,47 @@ func Roomelm(Room []*ROOM, _Rdpnl []*RDPNL) {
 
 				elin_idx++
 			}
+		}
+	}
+}
+
+// roomelmCheck は Roomelm の結線に必要な要素と経路がそろっているかを確かめる(Go 独自)。
+func roomelmCheck(Room []*ROOM, _Rdpnl []*RDPNL) {
+	bad := func(s string) {
+		eeslismExitMsg(1, fmt.Sprintf(ERRFMTA, "<Roomelm>", s))
+	}
+	for _, room := range Room {
+		if room.cmp == nil || len(room.cmp.Elouts) == 0 {
+			bad(fmt.Sprintf("Room=%s 室の要素がありません", room.Name))
+		}
+	}
+	for _, room := range Room {
+		for _, achr := range room.achr {
+			if achr.room == nil || achr.room.cmp == nil || len(achr.room.cmp.Elouts) < 2 {
+				bad(fmt.Sprintf("Room=%s 室間相互換気の相手の室がありません", room.Name))
+			}
+		}
+		for _, trnx := range room.trnx {
+			if trnx.nextroom == nil || trnx.nextroom.cmp == nil || len(trnx.nextroom.cmp.Elouts) == 0 {
+				bad(fmt.Sprintf("Room=%s 隣室がありません", room.Name))
+			}
+		}
+		for _, rmpnl := range room.rmpnl {
+			if rmpnl.pnl == nil || rmpnl.pnl.cmp == nil || len(rmpnl.pnl.cmp.Elins) == 0 {
+				bad(fmt.Sprintf("Room=%s 放射パネルの要素がありません", room.Name))
+			}
+		}
+		// 室への給気(-Nin)の入口が経路に接続されているか
+		n := len(room.achr) + len(room.trnx) + len(room.rmpnl)
+		for j := 0; j < room.Nasup; j++ {
+			if n+j >= len(room.cmp.Elins) || room.cmp.Elins[n+j].Lpath == nil {
+				bad(fmt.Sprintf("Room=%s 給気の入口 %d が経路(SYSPTH)に接続されていません", room.Name, j+1))
+			}
+		}
+	}
+	for _, Rdpnl := range _Rdpnl {
+		if Rdpnl.cmp == nil || len(Rdpnl.cmp.Elouts) == 0 || Rdpnl.cmp.Elouts[0].Lpath == nil {
+			bad(fmt.Sprintf("%s 放射パネルが経路(SYSPTH)に接続されていません", Rdpnl.Name))
 		}
 	}
 }
@@ -188,6 +234,10 @@ func Roomvar(_Room []*ROOM, _Rdpnl []*RDPNL, ferr msgOut) {
 
 		// 流量
 		for j := 0; j < Room.Nasup; j++ {
+			if lp := compnt.Elins[j+len(Room.achr)+len(Room.trnx)+len(Room.rmpnl)].Lpath; lp == nil {
+				// 給気の入口(-Nin)が経路に載っていない(SYSPTH の欠落等。C版は NULL を参照して落ちる)
+				inputErrorExit(ferr, "<Roomvar>", fmt.Sprintf("Room=%s 給気の入口 %d が経路(SYSPTH)に接続されていません", Room.Name, j+1), 1)
+			}
 			G := Ca * compnt.Elins[j+len(Room.achr)+len(Room.trnx)+len(Room.rmpnl)].Lpath.G
 			elout.Coeffin[j+len(Room.achr)+len(Room.trnx)+len(Room.rmpnl)] = -G
 			elout.Coeffo += G
@@ -222,6 +272,10 @@ func Roomvar(_Room []*ROOM, _Rdpnl []*RDPNL, ferr msgOut) {
 		Rdpnl := _Rdpnl[i]
 
 		compnt := Rdpnl.cmp
+		if compnt == nil || len(compnt.Elouts) == 0 || compnt.Elouts[0].Lpath == nil {
+			// 放射パネル・部位一体型集熱器が経路に載っていない(C版は NULL を参照して落ちる)
+			inputErrorExit(ferr, "<Roomvar>", fmt.Sprintf("%s 放射パネルが経路(SYSPTH)に接続されていません", Rdpnl.Name), 1)
+		}
 		G := compnt.Elouts[0].Lpath.G
 		cG := spcheatWarn(ferr, compnt.Elouts[0].Fluid) * G
 		compnt.Elouts[0].Coeffo = cG

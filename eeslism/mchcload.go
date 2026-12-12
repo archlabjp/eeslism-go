@@ -113,27 +113,33 @@ func rmacdat(Hcld *HCLOAD, ferr msgOut) {
 		switch key {
 		case "Qc":
 			if Hcld.Qc, err = parseFloat(value); err != nil {
-				panic(err)
+				// C版は atof で黙って 0 にする
+				inputErrorExit(ferr, "<rmacdat>", string(s), 1)
 			}
 		case "Qcmax":
 			if Hcld.Qcmax, err = parseFloat(value); err != nil {
-				panic(err)
+				// C版は atof で黙って 0 にする
+				inputErrorExit(ferr, "<rmacdat>", string(s), 1)
 			}
 		case "Qh":
 			if Hcld.Qh, err = parseFloat(value); err != nil {
-				panic(err)
+				// C版は atof で黙って 0 にする
+				inputErrorExit(ferr, "<rmacdat>", string(s), 1)
 			}
 		case "Qhmax":
 			if Hcld.Qhmax, err = parseFloat(value); err != nil {
-				panic(err)
+				// C版は atof で黙って 0 にする
+				inputErrorExit(ferr, "<rmacdat>", string(s), 1)
 			}
 		case "COPc":
 			if Hcld.COPc, err = parseFloat(value); err != nil {
-				panic(err)
+				// C版は atof で黙って 0 にする
+				inputErrorExit(ferr, "<rmacdat>", string(s), 1)
 			}
 		case "COPh":
 			if Hcld.COPh, err = parseFloat(value); err != nil {
-				panic(err)
+				// C版は atof で黙って 0 にする
+				inputErrorExit(ferr, "<rmacdat>", string(s), 1)
 			}
 		default:
 			Eprint(ferr, "<rmacdat>", key)

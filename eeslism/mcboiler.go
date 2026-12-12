@@ -173,6 +173,12 @@ func (eqcat *EQCAT) Boicaint(Simc *SIMCONTL, Compnt []*COMPNT, Wd *WDAT, Exsf *E
 		} else {
 			Boica.Qo = envptr(Boica.Qostr, Simc, nil, nil, nil)
 		}
+		if Boica.Qo == nil {
+			// 定格能力 Qo が数値・スケジュール名・内部変数名のいずれにも解決できない
+			// (envptr が "xxxx <名前>" を出したうえで NULL を返す)。C版は Boicfv で
+			// NULL を参照して落ちる。
+			inputErrorExit(Simc.msg(), "<Boicaint>", fmt.Sprintf("BOI %s Qo=%s", Boica.name, Boica.Qostr), 1)
+		}
 	}
 }
 

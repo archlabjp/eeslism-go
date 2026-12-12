@@ -178,6 +178,11 @@ func Sysupv(Simc *SIMCONTL, Mpath []*MPATH, Rmvls *RMVLS) {
 			room := Rmvls.Room[i]
 			for j := 0; j < len(room.rmpnl); j++ {
 				rmpnl := room.rmpnl[j]
+				if rmpnl.pnl == nil || rmpnl.pnl.cmp == nil || len(rmpnl.pnl.cmp.Elins) == 0 {
+					// 室の放射パネルが機器として組み立てられていない(壁体定義の不備で
+					// パネルが作られない等。C版は NULL を参照して落ちる)
+					inputErrorExit(Simc.msg(), "<Sysupv>", fmt.Sprintf("Room=%s 放射パネル(%d)が未定義です", room.Name, j), 1)
+				}
 				elin := room.cmp.Elins[len(room.achr)+len(room.trnx)+j]
 				elp := rmpnl.pnl.cmp.Elins[0]
 				elin.Upv = elp.Upv

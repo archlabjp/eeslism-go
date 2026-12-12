@@ -119,6 +119,15 @@ func OMflowcalc(OMvav *OMVAV, Wd *WDAT, ferr msgOut) float64 {
 
 	if OMvav.Plist.Control != OFF_SW {
 		omwall := OMvav.Omwall
+		if omwall == nil || omwall.rpnl == nil {
+			// 制御対象の集熱屋根(建材一体型集熱器)が解決できない(C版は NULL を参照して落ちる)
+			inputErrorExit(ferr, "<OMflowcalc>", fmt.Sprintf("Name=%s", OMvav.Cmp.Name), 1)
+		}
+		for i := range OMvav.Rdpnl {
+			if OMvav.Rdpnl[i] == nil || len(OMvav.Rdpnl[i].sd) == 0 {
+				inputErrorExit(ferr, "<OMflowcalc>", fmt.Sprintf("Name=%s", OMvav.Cmp.Name), 1)
+			}
+		}
 		//Wall := omwall.mw.wall
 		Tcin := Wd.T
 		Tcoutset := omwall.rpnl.Toset

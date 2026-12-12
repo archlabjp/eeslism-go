@@ -85,6 +85,10 @@ Code をそのまま os.Exit に渡し、追加の表示はしない(C版と同�
 */
 type ExitError struct {
 	Code int // 終了コード。C版と同じ EXIT_* (winerror.h) または 1
+
+	// pending は打ち切りの時点ではまだ出力していない標準出力向けメッセージ
+	// (eeslismExitMsg)。Entry が recover したとき EntryOptions.Stdout に書く。
+	pending string
 }
 
 func (e *ExitError) Error() string {
@@ -109,8 +113,26 @@ func eeslismExit(code int) {
 	panic(&ExitError{Code: code})
 }
 
-// eeslismExitFuncName は eeslismExit の完全修飾関数名(panicFromEeslismExit が使う)。
-var eeslismExitFuncName = runtime.FuncForPC(reflect.ValueOf(eeslismExit).Pointer()).Name()
+/*
+eeslismExitMsg は、出力先を持たない関数(湿り空気の物性関数 FNPws/FNXp 等)から
+メッセージ付きで計算を打ち切る(Go 独自の補助関数)。
+
+msg は Entry が recover したときに EntryOptions.Stdout へ書かれる(C版が printf で
+標準出力に出していた文言をそのまま渡す)。打ち切り方と終了コードは eeslismExit と同じ。
+呼び出し元が数十か所に広がる純粋関数へ出力先を通す代わりに、出力を Entry の入口まで
+運ぶ(パッケージ変数は使わない)。
+*/
+//go:noinline
+func eeslismExitMsg(code int, msg string) {
+	panic(&ExitError{Code: code, pending: msg})
+}
+
+// eeslismExitFuncName / eeslismExitMsgFuncName は eeslismExit / eeslismExitMsg の
+// 完全修飾関数名(panicFromEeslismExit が使う)。
+var (
+	eeslismExitFuncName    = runtime.FuncForPC(reflect.ValueOf(eeslismExit).Pointer()).Name()
+	eeslismExitMsgFuncName = runtime.FuncForPC(reflect.ValueOf(eeslismExitMsg).Pointer()).Name()
+)
 
 /*
 panicFromEeslismExit は、現在進行中の panic が eeslismExit から起きたものかを
@@ -136,7 +158,7 @@ func panicFromEeslismExit() bool {
 	for {
 		f, more := frames.Next()
 		if afterGopanic {
-			return f.Function == eeslismExitFuncName
+			return f.Function == eeslismExitFuncName || f.Function == eeslismExitMsgFuncName
 		}
 		if f.Function == "runtime.gopanic" {
 			afterGopanic = true

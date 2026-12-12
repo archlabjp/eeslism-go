@@ -114,6 +114,16 @@ func kynameptr(s string, Simc *SIMCONTL, _Compnt []*COMPNT,
 
 	key := strkey(s)
 
+	if len(key) > 0 && Wd == nil {
+		switch key[0] {
+		case "Ta", "xa", "RHa", "ha", "Twsup", "Ihol":
+			// 気象データを持たない文脈(室の alc= 等の構築時)で気象変数名を引いた。
+			// C版は NULL の Wd からアドレスを作り、envptr が "xxxx  Ta" と出す(値は NULL)。
+			// Go 版は見つからなかったものとして返す(envptr の呼び出し側が入力エラーにする)。
+			return vptr, vpath, errors.New("weather data is not available: " + s)
+		}
+	}
+
 	if len(key) > 0 {
 		switch key[0] {
 		case "Ta":
@@ -150,7 +160,9 @@ func kynameptr(s string, Simc *SIMCONTL, _Compnt []*COMPNT,
 			// // 傾斜面名称の検索
 			if Exsf != nil {
 				for _, Exs := range Exsf.Exs {
-					if key[0] == Exs.Name {
+					// 外表面名だけ(`_Idre` 等が無い)のとき C版は未初期化の key[1] を
+					// strcmp する(未定義動作)。Go 版は一致しなかったものとして扱う。
+					if key[0] == Exs.Name && len(key) > 1 {
 						switch key[1] {
 						case "Idre":
 							// 傾斜面への入射直達日射量

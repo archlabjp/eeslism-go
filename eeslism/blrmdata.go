@@ -168,7 +168,8 @@ func parseRoom(tokens *EeTokens, debug bool, ferr msgOut) *RoomInput {
 						var A float64
 						_, err := fmt.Sscanf(s, "%f", &A)
 						if err != nil {
-							panic(err)
+							// C版は atof/atoi で黙って 0 にする
+							inputErrorExit(ferr, "<Roomdata>", fmt.Sprintf("Room=%s s=%s", rd.Name, s), 1)
 						}
 						sd.Area = &A
 					} else if s == "if" {
@@ -179,6 +180,11 @@ func parseRoom(tokens *EeTokens, debug bool, ferr msgOut) *RoomInput {
 						// line[i]を読み進めて `)` まで読み進める
 						ii := i + 1
 						for {
+							if ii+1 >= len(line) {
+								// `)` で閉じない、または窓名が無いまま論理行が終わった
+								// (C版は fscanf で読み続けて落ちる)
+								inputErrorExit(ferr, "<Roomdata>", fmt.Sprintf("Room=%s s=%s", rd.Name, s), 1)
+							}
 							ss := line[ii]
 							//ssが`)`が終わるか
 							if ss[len(ss)-1] == ')' {
@@ -227,7 +233,8 @@ func parseRoom(tokens *EeTokens, debug bool, ferr msgOut) *RoomInput {
 						// 分割前と同じ挙動を維持している。
 						N2, err := strconv.Atoi(section.GetToken())
 						if err != nil {
-							panic(err)
+							// C版は atof/atoi で黙って 0 にする
+							inputErrorExit(ferr, "<Roomdata>", fmt.Sprintf("Room=%s s=%s", rd.Name, s), 1)
 						}
 						rd.FormFactorN = &N2
 
@@ -239,7 +246,8 @@ func parseRoom(tokens *EeTokens, debug bool, ferr msgOut) *RoomInput {
 							}
 							f, err := readFloat(ss)
 							if err != nil {
-								panic(err)
+								// C版は atof/atoi で黙って 0 にする
+								inputErrorExit(ferr, "<Roomdata>", fmt.Sprintf("Room=%s s=%s", rd.Name, s), 1)
 							}
 							F = append(F, f)
 						}
@@ -248,11 +256,15 @@ func parseRoom(tokens *EeTokens, debug bool, ferr msgOut) *RoomInput {
 						rd.Rsrnx = true
 					} else if s[0] == '-' {
 						// `-E` の様に記述することで、部位の種類を指定する
+						if len(s) < 2 {
+							inputErrorExit(ferr, "<Roomdata>", fmt.Sprintf("Room=%s s=%s", rd.Name, s), 1)
+						}
 						c := s[1]
 
 						// 不正なBLEの場合はエラーを出力
+						// (C版は部位種別を検査せず、不正な種別のまま続行して落ちる・誤った計算になる)
 						if c != 'E' && c != 'R' && c != 'F' && c != 'i' && c != 'c' && c != 'f' && c != 'W' {
-							panic(fmt.Sprintf("Invalid ble '%s' at \"%s\"", string(c), strings.Join(line, " ")))
+							inputErrorExit(ferr, "<Roomdata>", fmt.Sprintf("Room=%s ble=%c s=%s", rd.Name, c, s), 1)
 						}
 
 						// 部位の種類を設定
@@ -290,7 +302,8 @@ func parseRoom(tokens *EeTokens, debug bool, ferr msgOut) *RoomInput {
 							// 室容積
 							VRM, err := readRoomVol(value)
 							if err != nil {
-								panic(err)
+								// C版は atof/atoi で黙って 0 にする
+								inputErrorExit(ferr, "<Roomdata>", fmt.Sprintf("Room=%s s=%s", rd.Name, s), 1)
 							}
 							rd.Volume = &VRM
 						case "flrsr":
@@ -303,14 +316,16 @@ func parseRoom(tokens *EeTokens, debug bool, ferr msgOut) *RoomInput {
 							// 室内空気に付加する熱容量 [J/K]
 							Hcap, err := readFloat(value)
 							if err != nil {
-								panic(err)
+								// C版は atof/atoi で黙って 0 にする
+								inputErrorExit(ferr, "<Roomdata>", fmt.Sprintf("Room=%s s=%s", rd.Name, s), 1)
 							}
 							rd.HeatCapacity = &Hcap
 						case "Mxcap":
 							// 室内空気に付加する湿気容量 [kg/(kg/Kg)]
 							Mxcap, err := readFloat(value)
 							if err != nil {
-								panic(err)
+								// C版は atof/atoi で黙って 0 にする
+								inputErrorExit(ferr, "<Roomdata>", fmt.Sprintf("Room=%s s=%s", rd.Name, s), 1)
 							}
 							rd.MoistCapacity = &Mxcap
 						case "MCAP":
@@ -324,13 +339,21 @@ func parseRoom(tokens *EeTokens, debug bool, ferr msgOut) *RoomInput {
 						case "PCMFurn":
 							// PCM内臓家具の場合　(PCMname,mPCM)
 							// s = `PCMFurn=(<pcmname>,<mass>)`
+							if len(s) < st+2 {
+								inputErrorExit(ferr, "<Roomdata>", fmt.Sprintf("Room=%s s=%s", rd.Name, s), 1)
+							}
 							stbuf := s[st+2:] // 先頭の '(' を読み飛ばす
 
 							st1 := strings.IndexRune(stbuf, ')')
 							st2 := strings.IndexRune(stbuf, ',')
+							if st2 == -1 || st1 < st2 {
+								// C版は sscanf で名前と重量を読み損ねたまま続行する
+								inputErrorExit(ferr, "<Roomdata>", fmt.Sprintf("Room=%s s=%s", rd.Name, s), 1)
+							}
 							mPCM, err := readFloat(stbuf[st2+1 : st1])
 							if err != nil {
-								panic(err)
+								// C版は atof/atoi で黙って 0 にする
+								inputErrorExit(ferr, "<Roomdata>", fmt.Sprintf("Room=%s s=%s", rd.Name, s), 1)
 							}
 							rd.PCMFurn = &RoomPCMFurn{
 								Name: stbuf[:st2],
@@ -349,7 +372,8 @@ func parseRoom(tokens *EeTokens, debug bool, ferr msgOut) *RoomInput {
 						if strings.HasPrefix(s, "A=") {
 							A, err := readFloat(s[2:])
 							if err != nil {
-								panic(err)
+								// C版は atof/atoi で黙って 0 にする
+								inputErrorExit(ferr, "<Roomdata>", fmt.Sprintf("Room=%s s=%s", rd.Name, s), 1)
 							}
 							sd.Area = &A
 						} else if strings.HasPrefix(s, "e=") {
@@ -365,7 +389,8 @@ func parseRoom(tokens *EeTokens, debug bool, ferr msgOut) *RoomInput {
 							// 隣室温度係数
 							c, err := strconv.ParseFloat(value, 64)
 							if err != nil {
-								panic(err)
+								// C版は atof/atoi で黙って 0 にする
+								inputErrorExit(ferr, "<Roomdata>", fmt.Sprintf("Room=%s s=%s", rd.Name, s), 1)
 							}
 							sd.NextRoomCoef = &c
 						} else if strings.HasPrefix(s, "sw=") {
@@ -388,35 +413,40 @@ func parseRoom(tokens *EeTokens, debug bool, ferr msgOut) *RoomInput {
 							// 空気式集熱器で太陽電池(PV)付のときのアレイの定格発電量[W]
 							PVcap, err := readFloat(value)
 							if err != nil {
-								panic(err)
+								// C版は atof/atoi で黙って 0 にする
+								inputErrorExit(ferr, "<Roomdata>", fmt.Sprintf("Room=%s s=%s", rd.Name, s), 1)
 							}
 							sd.PVCap = &PVcap
 						} else if strings.HasPrefix(s, "Wsu=") {
 							// 集熱屋根の通気層上側の幅 [m]
 							Wsu, err := readFloat(value)
 							if err != nil {
-								panic(err)
+								// C版は atof/atoi で黙って 0 にする
+								inputErrorExit(ferr, "<Roomdata>", fmt.Sprintf("Room=%s s=%s", rd.Name, s), 1)
 							}
 							sd.Wsu = &Wsu
 						} else if strings.HasPrefix(s, "Wsd=") {
 							// 集熱屋根の通気層下側の幅 [m]
 							Wsd, err := readFloat(value)
 							if err != nil {
-								panic(err)
+								// C版は atof/atoi で黙って 0 にする
+								inputErrorExit(ferr, "<Roomdata>", fmt.Sprintf("Room=%s s=%s", rd.Name, s), 1)
 							}
 							sd.Wsd = &Wsd
 						} else if strings.HasPrefix(s, "Ndiv=") {
 							// 空気式集熱器のときの流れ方向（入口から出口）の分割数
 							Ndiv, err := strconv.Atoi(value)
 							if err != nil {
-								panic(err)
+								// C版は atof/atoi で黙って 0 にする
+								inputErrorExit(ferr, "<Roomdata>", fmt.Sprintf("Room=%s s=%s", rd.Name, s), 1)
 							}
 							sd.Ndiv = &Ndiv
 						} else if strings.HasPrefix(s, "tnxt=") {
 							// 当該部位への入射日射の隣接空間への日射分配（連続空間の隣室への日射分配）
 							tnxt, err := readFloat(value)
 							if err != nil {
-								panic(err)
+								// C版は atof/atoi で黙って 0 にする
+								inputErrorExit(ferr, "<Roomdata>", fmt.Sprintf("Room=%s s=%s", rd.Name, s), 1)
 							}
 							sd.Tnxt = &tnxt
 						} else {
@@ -447,7 +477,14 @@ func roomValPtr(name string, Schdl *SCHDL, Simc *SIMCONTL) *float64 {
 	if p := schdlValPtr(Schdl, name, Simc.msg()); p != nil {
 		return p
 	}
-	return envptr(name, Simc, nil, nil, nil)
+	p := envptr(name, Simc, nil, nil, nil)
+	if p == nil {
+		// 設定値スケジュールでも内部変数でもない名前。envptr が C版と同じ
+		// "xxxx  <名前>" を出し済み。C版は NULL のまま続行して計算中に落ちる。
+		Preexit(Simc.stdout())
+		eeslismExit(1)
+	}
+	return p
 }
 
 // roomSurfaceLabel は診断メッセージ用に部位を一言で表す。
@@ -619,6 +656,11 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 
 		// -- 部位 --
 
+		if len(rd.Surfaces) == 0 {
+			// 部位が1つも無い室(C版は部位 0 個のまま日射吸収係数等の計算で配列外を参照して落ちる)
+			inputErrorExit(Simc.msg(), "<Roomdata>", fmt.Sprintf("Room=%s 部位がありません", Rm.Name), 1)
+		}
+
 		nr := -1
 		for si := range rd.Surfaces {
 			sd := &rd.Surfaces[si]
@@ -688,9 +730,11 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 					Sd.fnmrk[nf] = rune(wr.Mark[0])
 				}
 
+				wfound := false
 				for j := range Rmvls.Window {
 					W := Rmvls.Window[j]
 					if W.Name == wr.Name {
+						wfound = true
 						Sd.window = W
 						Sd.fnd[nf] = j
 						Sd.Rwall = W.Rwall
@@ -700,17 +744,24 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 					}
 				}
 
-				// 「見つからなかった」の判定。C版は検索ループ終了後の添字で
-				// 判定するが、現行 Go 版は for-range が別の変数を作るため
-				// 外側の j(常に 0)を見ており、窓が1つも定義されていない
-				// ときにしか成立しない。挙動を変えないためその条件を維持する
-				// (ライブラリ化時に要対処)。
-				if len(Rmvls.Window) == 0 {
+				// 「見つからなかった」の判定(C版は検索ループ終了後の添字 j == Nwindow)。
+				// C版は Eprint と preexit(キー入力待ち)のあと続行し、未定義の窓を
+				// NULL のまま参照して落ちる・誤った計算になる。Go 版は同じ文言で停止する。
+				// (以前の Go 版は窓が1つも定義されていないときしか検出していなかった。)
+				if !wfound {
 					err := fmt.Sprintf("Room=%s <window> %s", Rm.Name, wr.Name)
 					Eprint(Simc.msg(), "<Roomdata>", err)
 					Preexit(Simc.stdout())
 					eeslismExit(1)
 				}
+			}
+
+			if Sd.ble == BLE_Window && len(sd.Windows) == 0 {
+				// 部位種別 -W に窓名が無い(C版は窓を NULL のまま参照して落ちる)
+				err := fmt.Sprintf("Room=%s <window> %s", Rm.Name, "")
+				Eprint(Simc.msg(), "<Roomdata>", err)
+				Preexit(Simc.stdout())
+				eeslismExit(1)
 			}
 
 			// C版は記述順に Rwall を上書きする。`if` が全ての窓名の後ろに
@@ -803,9 +854,11 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 			// 窓変更設定番号
 			if sd.WindowSwitchName != "" {
 				var err error
-				Sd.fnsw, err = idscw(sd.WindowSwitchName, Schdl.Scw, "", Simc.msg())
+				Sd.fnsw, err = idscw(sd.WindowSwitchName, Schdl.Scw, Er+"sw="+sd.WindowSwitchName, Simc.msg())
 				if err != nil {
-					panic(err)
+					// C版は同じ "<idscw>" の警告を出して -1 のまま続行し、窓変更で範囲外を参照する
+					Preexit(Simc.stdout())
+					eeslismExit(1)
 				}
 			}
 			// 放射暖冷房パネル、部位一体型集熱器のときにSYSPTHでの要素名で使用する
@@ -907,6 +960,14 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 					Sd.wd = dfwl.f // 床(内部)(壁体定義番号既定値)
 				}
 			}
+			if Sd.ble != BLE_Window && Sd.A > 0.0 && (Sd.wd < 0 || Sd.wd >= len(Rmvls.Wall)) {
+				// 壁体名も部位の既定壁体も無い(部位種別の書き忘れ・WALL の不足)。
+				// C版は壁体定義の範囲外を参照して落ちる・ハングする。
+				err := fmt.Sprintf("Room=%s <wall> ble=%c %s Undefined in <WALL>", Rm.Name, Sd.ble, sd.WallName)
+				Eprint(Simc.msg(), "<Roomdata>", err)
+				Preexit(Simc.stdout())
+				eeslismExit(1)
+			}
 
 			if Sd.ble == BLE_Window {
 				// 窓の場合
@@ -979,7 +1040,9 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 			var err2 error
 			Sd.nxrm, err2 = idroom(Sd.nxrmname, Rmvls.Room, err, Simc.msg())
 			if err2 != nil {
-				panic(err2)
+				// idroom が C版と同じ "<idroom>" のメッセージを出し済み(C版は -1 のまま Room-1 を参照する)
+				Preexit(Simc.stdout())
+				eeslismExit(1)
 			}
 			Sd.nextroom = Rmvls.Room[Sd.nxrm]
 		}
@@ -1065,6 +1128,12 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 				nxsd.nxsd = rsd
 				nxsd.A = rsd.A
 
+				if !(rsd.Eo > 0.0) {
+					// 共用内壁の裏面(相手室側)の室内表面放射率は壁体の Eo になる。
+					// 0 以下だと放射熱交換の行列が特異になる(C版は <matinv> 対角要素に０が
+					// あります [<radex>] で終了コード 15)。Go 版は入力エラー(終了コード 1)。
+					inputErrorExit(Simc.msg(), "<Roomdata>", fmt.Sprintf("Room=%s %s Eo=%g", nxsd.room.Name, rsd.Name, rsd.Eo), 1)
+				}
 				nxsd.Ei = rsd.Eo
 				nxsd.Eo = rsd.Ei
 				nxsd.as = rsd.as
@@ -1370,6 +1439,10 @@ func readRoomVol(value string) (float64, error) {
 		return readFloat(ast[0])
 	} else {
 		// EESLISM内部で室容積を計算する。
+		if len(ast) < 3 {
+			// `W*D` のように3つ揃っていない(C版は sscanf の読み損ねを検査せず続行する)
+			return 0.0, fmt.Errorf("Vol=%s", value)
+		}
 		// Read Wi
 		Wi, err := readFloat(ast[0])
 		if err != nil {
@@ -1444,7 +1517,7 @@ func Balloc(Sd []*RMSRF, Wall []*WALL, Mwall *[]*MWALL, ferr msgOut) {
 			if ssd.mw.wall.ColType != "" {
 				sn = len(ssd.mw.wall.ColType)
 			}
-			if sn == 2 || sn == 3 && ssd.mw.wall.ColType[2] != 'P' {
+			if sn == 2 || sn == 3 && (len(ssd.mw.wall.ColType) <= 2 || ssd.mw.wall.ColType[2] != 'P') { // C版は短い文字列で終端の NUL を読む
 				ssd.PVwallFlg = false
 
 				// 太陽電池の容量が入力されているときにはエラーを表示する

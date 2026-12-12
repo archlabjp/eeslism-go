@@ -286,6 +286,14 @@ func flindat(Flin *FLIN, ferr msgOut) {
 		Flin.Cmp.Airpathcpy = true
 	}
 
+	if Flin.Namet == "" {
+		// `t=` が無い(C版は温度の参照名が NULL のまま Contlschdlr で NULL 参照して落ちる)。
+		// 書式エラーと同じ <flindat>・EXIT_FLIN で打ち切る。
+		Eprint(ferr, "<flindat>", Flin.Cmp.Name+" t=")
+		Preexit(ferr.stdout())
+		eeslismExit(EXIT_FLIN)
+	}
+
 	Flin.Cmp.Nin = n
 	Flin.Cmp.Nout = n
 }
@@ -307,6 +315,12 @@ func Flinint(Flin []*FLIN, Simc *SIMCONTL, Compnt []*COMPNT, Wd *WDAT) {
 		flin.Vart = envptr(flin.Namet, Simc, Compnt, Wd, nil)
 		if flin.Awtype == 'A' {
 			flin.Varx = envptr(flin.Namex, Simc, Compnt, Wd, nil)
+		}
+		if flin.Vart == nil || (flin.Awtype == 'A' && flin.Varx == nil) {
+			// 参照名が解決できない。C版 envptr は "<*envptr>" と "xxxx  名前" を出して
+			// NULL を返し、Contlschdlr 等で NULL 参照して落ちる。Go 版は同じ表示のあと打ち切る。
+			Preexit(Simc.stdout())
+			eeslismExit(1)
 		}
 	}
 }

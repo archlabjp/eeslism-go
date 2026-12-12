@@ -248,6 +248,13 @@ func Wallfdc(Simc *SIMCONTL, M int, mp int, res []float64, cap []float64,
 	debugThisWall := debugPCM && Wall != nil && len(Wall.PCMLyr) > 0
 	_ = wallName // コンパイラ警告回避
 
+	// 層の無い壁体・層の端にある放射パネル/集熱面(`<P>`/`<C>` の後ろに層が無い)は
+	// 差分式の行列の範囲外を参照する(C版は落ちる・特異行列で止まる)。入力エラーとして停止する。
+	if M <= 0 || len(res) < M || len(cap) < M || len(UX) < M*M ||
+		((Wp > 0.0 || WallType == 'C' || (Sd != nil && Sd.rpnl != nil)) && (mp < 0 || mp >= M)) {
+		inputErrorExit(Simc.msg(), "<Wallfdc>", fmt.Sprintf("Wall=%s 層構成が不正です M=%d mp=%d", wallName, M, mp), 1)
+	}
+
 	Ul := make([]float64, M)
 	Ur := make([]float64, M)
 	captempL := make([]float64, M+1)

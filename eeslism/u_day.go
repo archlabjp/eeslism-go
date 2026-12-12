@@ -9,6 +9,8 @@
 
 package eeslism
 
+import "fmt"
+
 /*
 FNNday (Function for Day Number Calculation)
 
@@ -37,7 +39,10 @@ FNNday (Function for Day Number Calculation)
 */
 func FNNday(Mo int, Nd int) int {
 	if Mo < 1 || Nd < 1 || Mo > 13 || Nd > 31 {
-		panic("適切な月日を指定してください。")
+		// C版 FNNday は検査せず範囲外の通日を返し、呼び出し側の配列外参照で落ちる・
+		// 無限ループになる。Go 版は入力エラーとして打ち切る(出力先を持たないので
+		// メッセージは Entry の標準出力へ運ぶ。終了コード 1)。
+		eeslismExitMsg(1, fmt.Sprintf(ERRFMTA, "<FNNday>", fmt.Sprintf("適切な月日を指定してください。 %d/%d", Mo, Nd)))
 	}
 	var Mo2, Mo3 int
 	if Mo < 3 {

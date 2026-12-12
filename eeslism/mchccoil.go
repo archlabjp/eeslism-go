@@ -223,7 +223,7 @@ func Hcccfv(_hcc []*HCC, ferr msgOut) {
 
 		// 機器出力は3つ、機器入力も3つ
 		if len(hcc.Cmp.Elouts) != 3 || len(hcc.Cmp.Elins) != 3 {
-			panic("HCCの機器出力数は3、機器入力は3です。")
+			inputErrorExit(ferr, "<Hcccfv>", fmt.Sprintf("Name=%s HCCの機器出力数は3、機器入力は3です。", hcc.Name), 1)
 		}
 
 		eo_ta := hcc.Cmp.Elouts[0] // 排気温度
@@ -258,7 +258,8 @@ func Hcccfv(_hcc []*HCC, ferr msgOut) {
 			// 温度効率を計算
 			hcc.et = FNhccet(hcc.cGa, hcc.cGw, hcc.Cat.KA)
 		} else {
-			panic(hcc.Etype)
+			// 温度効率の指定方法(et= / KA=)が決まらない(C版は未定義の効率のまま計算する)
+			inputErrorExit(ferr, "<Hcccfv>", fmt.Sprintf("Name=%s et/KA が不正です", hcc.Name), 1)
 		}
 
 		// エンタルピ効率 [-]

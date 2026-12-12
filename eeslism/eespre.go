@@ -144,6 +144,11 @@ func Eespre(Simc *SIMCONTL, bdata0 string, Ipath string, key *int) (string, stri
 	// %s, %sn を先に分離しておく。
 	// 理由: 微妙な位置にある場合にうまく分離できない。
 	tokens := NewEeTokens(bdata0)
+	if tokens.badSemicolon != "" {
+		// `;` がトークンの途中にある(`a;b`)。C版は文字単位に読むので区切りが崩れたまま
+		// 続行するが、Go 版のトークン分割では扱えないので入力エラーとする。
+		inputErrorExit(Simc.msg(), "<eespre>", tokens.badSemicolon, 1)
+	}
 	sb := new(strings.Builder)
 	for !tokens.IsEnd() {
 
@@ -163,6 +168,12 @@ func Eespre(Simc *SIMCONTL, bdata0 string, Ipath string, key *int) (string, stri
 			}
 		}
 
+		if (line[0] == "%s" || line[0] == "%sn") && line[len(line)-1] != ";" {
+			// `%s` / `%sn` の行が `;` で終わらない(行頭 `*` や入力の終端で切れた)。
+			// C版は `fscanf(" %[^;];")` で次の `;` までセクション終端の `*` ごと読み込み、
+			// 後段がハング・セグメンテーション違反になる。Go 版は入力エラー(終了コード 1)。
+			inputErrorExit(Simc.msg(), "<eespre>", strings.Join(line, " "), 1)
+		}
 		if line[0] == "%s" {
 			for _, item := range line[1:] {
 				cfprintf(fs, "%s ", item)

@@ -50,11 +50,13 @@ func Colldata(typeStr EqpType, s string, d *CollCatDef) int {
 		*d = CollCatDef{Name: s, Kind: kind}
 	} else {
 		st = s[idx+1:]
+		tok := s
 		s = s[:idx]
 
 		dt, err := strconv.ParseFloat(st, 64)
 		if err != nil {
-			panic(err)
+			// C版は atof で黙って 0 にする。出力先を持たないので Entry の標準出力へ運んで打ち切る
+			eeslismExitMsg(1, fmt.Sprintf(ERRFMTA, "<Colldata>", tok))
 		}
 
 		switch s {
@@ -159,6 +161,10 @@ func Collint(Coll []*COLL, Exs []*EXSF, Wd *WDAT, ferr msgOut) {
 // 集熱器の相当外気温度を計算する（制御用）
 func CalcCollTe(Coll []*COLL) {
 	for _, coll := range Coll {
+		if coll.sol == nil || coll.Ta == nil {
+			// 設置面(-exs)・外気温度が解決できない(C版は NULL を参照して落ちる・ハングする)
+			eeslismExitMsg(1, fmt.Sprintf(ERRFMTA, "<CalcCollTe>", fmt.Sprintf("Name=%s -exs が不正です", coll.Cmp.Name)))
+		}
 		tgaKo := coll.Cat.b0 / coll.Cat.b1
 		coll.Te = scolte(tgaKo, coll.sol.Cinc, coll.sol.Idre, coll.sol.Idf, *coll.Ta)
 	}

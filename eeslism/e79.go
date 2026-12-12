@@ -66,7 +66,12 @@ Entry (Main Entry Point for Building Energy Simulation)
     出力先を指定するには EntryWithOptions を使う。
 */
 func Entry(InFile string, efl_path string) error {
-	return EntryWithOptions(InFile, efl_path, EntryOptions{Stdout: os.Stdout, Stderr: os.Stderr})
+	return EntryWithOptions(InFile, efl_path, entryOptions())
+}
+
+// entryOptions は Entry が使う既定のオプション(呼び出し時の os.Stdout / os.Stderr、panic は回収する)。
+func entryOptions() EntryOptions {
+	return EntryOptions{Stdout: os.Stdout, Stderr: os.Stderr}
 }
 
 /*
@@ -94,6 +99,12 @@ type EntryOptions struct {
 	// 既定(false)ではすべての panic を *PanicError として返し、呼び出し元の
 	// プロセスを落とさない。致命的エラーは true でも *ExitError として返す。
 	PropagatePanics bool
+
+	// testHook はパッケージ内テスト専用の差し込み口(非公開)。nil でなければ
+	// 入力読み込みの直後("input")と日ループの先頭("day")で呼ぶ。壊れた入力の
+	// panic はファジングでほぼ入力エラーに直したので、*PanicError の回収・FD の後始末・
+	// PropagatePanics の検証(entry_panic_test.go)はここで panic を起こして行う。
+	testHook func(stage string)
 }
 
 /*
@@ -124,7 +135,11 @@ func EntryWithOptions(InFile string, efl_path string, opts EntryOptions) (err er
 	// (recover → 再 panic だと表示とスタックトレースが変わるため。panicFromEeslismExit 参照)。
 	defer func() {
 		if panicFromEeslismExit() {
-			err = recover().(*ExitError)
+			ee := recover().(*ExitError)
+			if ee.pending != "" && opts.Stdout != nil {
+				io.WriteString(opts.Stdout, ee.pending)
+			}
+			err = ee
 			return
 		}
 		if opts.PropagatePanics {
@@ -165,6 +180,9 @@ func EntryWithOptions(InFile string, efl_path string, opts EntryOptions) (err er
 
 	// 入力読み込み・モデル構築
 	M, Flout, s := eeReadInput(Simc, InFile, efl_path)
+	if opts.testHook != nil {
+		opts.testHook("input")
+	}
 
 	// 外部障害物による日影・形態係数計算の準備(higuchi 追加分)
 	sh, err := newShadowCalc(Simc, M, s)
@@ -191,6 +209,8 @@ func EntryWithOptions(InFile string, efl_path string, opts EntryOptions) (err er
 		VAV_Count_MAX: Simc.MaxIterate,
 
 		Datintvl: 10,
+
+		testHook: opts.testHook,
 	}
 
 	// 初期化(出力ファイルのオープン、壁体温度・機器の初期設定)
@@ -451,6 +471,11 @@ func newShadowCalc(Simc *SIMCONTL, M *Model, s string) (*shadowCalc, error) {
 
 	// 前面地面の反射率を取得
 	for i := range mp {
+		if mp[i].exs < 0 || mp[i].exs >= len(Exsf.Exs) {
+			// 受照面の外表面が無い(EXSRF が空で、受照面名が室の壁体に一致しない等)。
+			// C版は範囲外の外表面を読んで落ちる。Go 版は入力エラー(終了コード 1)。
+			inputErrorExit(Simc.msg(), "<newShadowCalc>", mp[i].opname, 1)
+		}
 		mp[i].refg = Exsf.Exs[mp[i].exs].Rg
 		//fmt.Printf("mp[%d].refg=%f\n", i, mp[i].refg)
 	}
@@ -487,6 +512,8 @@ func newShadowCalc(Simc *SIMCONTL, M *Model, s string) (*shadowCalc, error) {
 // simRun は Entry の初期化と日・時刻ループが使う状態を束ねたもの。
 // C版 e79.c の main() のローカル変数に相当する(Go 独自の型)。
 type simRun struct {
+	testHook func(stage string) // EntryOptions.testHook(テスト専用)
+
 	Simc  *SIMCONTL
 	M     *Model
 	Flout []*FLOUT
@@ -606,6 +633,9 @@ func (r *simRun) initModel(efl_path string) {
 // `for (nday = Simc.daystartx; ...)` に相当する(Go 独自の補助関数)。
 // 時刻ステップ1回分の計算は timeStep。
 func (r *simRun) dayLoop() {
+	if r.testHook != nil {
+		r.testHook("day")
+	}
 	Simc, M := r.Simc, r.M
 	Exsf := &M.Exsf
 	Rmvls := M.Rmvls

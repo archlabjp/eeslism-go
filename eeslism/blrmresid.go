@@ -95,6 +95,10 @@ func parseResi(fi *EeTokens, ferr msgOut) *ResiInput {
 
 			errMsg := errFmt + s
 			st := strings.Index(s, "=")
+			if st == -1 {
+				// 入力の終端・'=' の無いトークン(C版は strchr の NULL を参照して落ちる)
+				inputErrorExit(ferr, "<Residata>", errMsg, 1)
+			}
 			stVal := s[st+1:]
 
 			switch s[:st] {
@@ -106,7 +110,8 @@ func parseResi(fi *EeTokens, ferr msgOut) *ResiInput {
 					// 基準人数(人)
 					Nhm, err := readFloat(match[1])
 					if err != nil {
-						panic(err)
+						// C版は sscanf/atof の読み損ねを検査せず続行する
+						inputErrorExit(ferr, "<Residata>", errMsg, 1)
 					}
 
 					rd.Human = &ResiHuman{
@@ -162,7 +167,10 @@ func buildResi(in *ResiInput, schdl *SCHDL, rooms []*ROOM, pmvpri *int, simc *SI
 
 		i, err := idroom(rd.RoomName, rooms, errFmt+rd.RoomName, simc.msg())
 		if err != nil {
-			panic(err)
+			// idroom が C版と同じ "<idroom>" のメッセージを出し済み。
+			// C版は -1 のまま Room-1 を参照して続行する(未定義動作)ので Go 版は停止する。
+			Preexit(simc.stdout())
+			eeslismExit(1)
 		}
 		rm := rooms[i]
 
@@ -248,6 +256,10 @@ func parseAppl(fi *EeTokens, ferr msgOut) *ApplInput {
 
 			errMsg := errFmt + s
 			st := strings.Index(s, "=")
+			if st == -1 {
+				// 入力の終端・'=' の無いトークン(C版は strchr の NULL を参照して落ちる)
+				inputErrorExit(ferr, "<Appldata>", errMsg, 1)
+			}
 			stVal := s[st+1:]
 
 			switch s[:st] {
@@ -259,7 +271,8 @@ func parseAppl(fi *EeTokens, ferr msgOut) *ApplInput {
 					// 基準値[W]
 					Light, err := readFloat(match[1])
 					if err != nil {
-						panic(err)
+						// C版は sscanf/atof の読み損ねを検査せず続行する
+						inputErrorExit(ferr, "<Appldata>", errMsg, 1)
 					}
 
 					ad.Light = &ApplLight{
@@ -279,13 +292,15 @@ func parseAppl(fi *EeTokens, ferr msgOut) *ApplInput {
 					// 対流成分基準値[W]
 					Apsc, err := readFloat(match[1])
 					if err != nil {
-						panic(err)
+						// C版は sscanf/atof の読み損ねを検査せず続行する
+						inputErrorExit(ferr, "<Appldata>", errMsg, 1)
 					}
 
 					// 放射成分基準値[W]
 					Apsr, err := readFloat(match[2])
 					if err != nil {
-						panic(err)
+						// C版は sscanf/atof の読み損ねを検査せず続行する
+						inputErrorExit(ferr, "<Appldata>", errMsg, 1)
 					}
 
 					ad.SensibleHeat = &ApplSensibleHeat{
@@ -335,7 +350,8 @@ func parseApplLoad(stVal string, ferr msgOut) *ApplLoad {
 	// 基準値[W]
 	value, err := readFloat(match[1])
 	if err != nil {
-		panic(err)
+		// C版は sscanf の読み損ねを検査せず続行する
+		inputErrorExit(ferr, "<Appldata>", fmt.Sprintf(ERRFMT, "APPL")+stVal, 1)
 	}
 
 	// 設定値名
@@ -361,7 +377,9 @@ func buildAppl(in *ApplInput, schdl *SCHDL, rooms []*ROOM, simc *SIMCONTL) {
 
 		i, err := idroom(ad.RoomName, rooms, errFmt+ad.RoomName, simc.msg())
 		if err != nil {
-			panic(err)
+			// idroom が C版と同じ "<idroom>" のメッセージを出し済み(C版は -1 のまま続行して未定義動作)
+			Preexit(simc.stdout())
+			eeslismExit(1)
 		}
 		rm := rooms[i]
 

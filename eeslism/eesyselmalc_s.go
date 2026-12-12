@@ -1,5 +1,10 @@
 package eeslism
 
+import (
+	"fmt"
+	"strings"
+)
+
 var idmrkc = []FliudType{
 	AIRt_FLD,  //'t' 空気（温度）
 	AIRx_FLD,  //'x' 空気（湿度）
@@ -177,6 +182,10 @@ func Elmalloc(
 			Compnt.Elins = append(Compnt.Elins, Elin)
 
 			// 出口は複数
+			if len(Compnt.Ido) < Compnt.Nout {
+				// 分岐数(-Nout)が読めていない(C版は未確保の配列を参照して落ちる)
+				inputErrorExit(ferr, "Elmalloc", fmt.Sprintf("%s -Nout", name), 1)
+			}
 			for i := 0; i < Compnt.Nout; i++ {
 				Elout := NewElout()
 				Elout.Cmp = Compnt
@@ -204,6 +213,10 @@ func Elmalloc(
 			Elout.Elins = make([]*ELIN, 0, Compnt.Nin)
 
 			// 入口は複数
+			if len(Compnt.Idi) < Compnt.Nin {
+				// 合流数(-Nin)が読めていない(C版は未確保の配列を参照して落ちる)
+				inputErrorExit(ferr, "Elmalloc", fmt.Sprintf("%s -Nin", name), 1)
+			}
 			for i := 0; i < Compnt.Nin; i++ {
 				Elin := NewElin()
 				Elin.Id = Compnt.Idi[i]
@@ -409,7 +422,7 @@ func Elmalloc(
 			Stank.Cmp = Compnt
 			Stank.Cat = Eqcat.Stankca[ncat]
 
-			Stankmemloc("Stankmemloc", Stank)
+			Stankmemloc("Stankmemloc", Stank, ferr)
 
 			Compnt.Nin = Stank.Nin
 			Compnt.Nout = Stank.Nin
@@ -446,6 +459,10 @@ func Elmalloc(
 
 			elins := NewElinSlice(Compnt.Nout)
 			*Eli = append(*Eli, elins...)
+			if len(Compnt.Ido) < Compnt.Nout {
+				// 流入境界条件のパラメータ数と出口数が合わない(C版は配列外を読んで落ちる)
+				inputErrorExit(ferr, "Elmalloc", fmt.Sprintf("%s -V %s", name, strings.Join(Compnt.Params, " ")), 1)
+			}
 
 			for i = 0; i < Compnt.Nout; i++ {
 				Elout := NewElout()
@@ -789,6 +806,11 @@ func Elmalloc(
 			Errprint(ferr, 1, "Elmalloc ", string(c))
 		}
 
+		if len(Compnt.Elouts) < Compnt.Nout {
+			// 未知の機器種別などで出口が作られていない(C版は Errprint のあと未確保の出口を参照して落ちる)
+			Preexit(ferr.stdout())
+			eeslismExit(1)
+		}
 		for i = 0; i < Compnt.Nout; i++ {
 			elop := Compnt.Elouts[i]
 			elop.Coeffin = make([]float64, len(elop.Elins))

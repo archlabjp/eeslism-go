@@ -136,6 +136,10 @@ func parseVent(fi *EeTokens, ferr msgOut) *VentInput {
 		if len(line) >= 2 {
 			for _, s := range line[1 : len(line)-1] {
 				_ss := strings.SplitN(s, "=", 2)
+				if len(_ss) < 2 {
+					// C版は strchr(s,'=') の NULL を参照して落ちる
+					inputErrorExit(ferr, "<Ventedata>", fmt.Sprintf("Room=%s  %s", name1, s), 1)
+				}
 				key := _ss[0]
 				valstr := _ss[1]
 
@@ -175,7 +179,8 @@ func parseVentAirFlow(valstr string, ferr msgOut) *VentAirFlow {
 	// 基準値[kg/s]
 	rate, err := readFloat(match[1])
 	if err != nil {
-		panic(err)
+		// C版は sscanf の読み損ねを検査せず続行する
+		inputErrorExit(ferr, "<Ventedata>", valstr, 1)
 	}
 
 	// 設定値名
@@ -243,7 +248,9 @@ func buildVent(in *VentInput, Schdl *SCHDL, Room []*ROOM, Simc *SIMCONTL) {
 		// 室検索
 		ri, err := idroom(vd.RoomName, Room, E+vd.RoomName, Simc.msg())
 		if err != nil {
-			panic(err)
+			// idroom が C版と同じ "<idroom>" のメッセージを出し済み(C版は -1 のまま続行して未定義動作)
+			Preexit(Simc.stdout())
+			eeslismExit(1)
 		}
 		Rm := Room[ri] //室の参照
 
@@ -263,11 +270,15 @@ func buildVent(in *VentInput, Schdl *SCHDL, Room []*ROOM, Simc *SIMCONTL) {
 
 		i1, err := idroom(d.RoomName1, Room, E+d.RoomName1, Simc.msg())
 		if err != nil {
-			panic(err)
+			// idroom が "<idroom>" のメッセージを出し済み(C版は -1 のまま続行して未定義動作)
+			Preexit(Simc.stdout())
+			eeslismExit(1)
 		}
 		i2, err := idroom(d.RoomName2, Room, E+d.RoomName2, Simc.msg())
 		if err != nil {
-			panic(err)
+			// idroom が "<idroom>" のメッセージを出し済み(C版は -1 のまま続行して未定義動作)
+			Preexit(Simc.stdout())
+			eeslismExit(1)
 		}
 
 		// 室間相互換気量は毎ステップ Aichschdlr が `val[sch]` を引くため、

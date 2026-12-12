@@ -95,7 +95,7 @@ func sunbrkSampleInput() *SunbrkInput {
 // --------------------------------------------------------------------
 
 func TestParseSunbrk(t *testing.T) {
-	got := parseSunbrk(sunbrkSection(t, sunbrkSampleText))
+	got := parseSunbrk(sunbrkSection(t, sunbrkSampleText), stderrMsg())
 
 	if diff := cmp.Diff(sunbrkSampleInput(), got); diff != "" {
 		t.Errorf("parseSunbrk() の DTO が期待と異なる (-want +got):\n%s", diff)
@@ -107,7 +107,7 @@ func TestParseSunbrk(t *testing.T) {
 func TestParseSunbrk_TypeIsNotCarriedOverInDTO(t *testing.T) {
 	in := parseSunbrk(sunbrkSection(t,
 		"SUNBRK\n\tA type=H window=H1.0xW2.0 D=0.5 T=0.1 L=0.1 R=0.1 ;\n"+
-			"\tB window=H1.0xW2.0 D=0.5 T=0.1 L=0.1 R=0.1 ;\n*\n"))
+			"\tB window=H1.0xW2.0 D=0.5 T=0.1 L=0.1 R=0.1 ;\n*\n"), stderrMsg())
 
 	if in.Sunbreaks[0].Type != SunbrkTypeH {
 		t.Errorf("A.Type = %q, want %q", in.Sunbreaks[0].Type, SunbrkTypeH)
@@ -120,7 +120,7 @@ func TestParseSunbrk_TypeIsNotCarriedOverInDTO(t *testing.T) {
 // 反転指定 `type=-<type>` は Type と Reverse に分解される。
 func TestParseSunbrk_ReverseFlag(t *testing.T) {
 	in := parseSunbrk(sunbrkSection(t,
-		"SUNBRK\n\tA type=-H window=H1.0xW2.0 ;\n\tB type=SL window=H1.0xW2.0 ;\n*\n"))
+		"SUNBRK\n\tA type=-H window=H1.0xW2.0 ;\n\tB type=SL window=H1.0xW2.0 ;\n*\n"), stderrMsg())
 
 	if in.Sunbreaks[0].Type != "H" || !in.Sunbreaks[0].Reverse {
 		t.Errorf("A = {Type:%q Reverse:%v}, want {\"H\" true}",
@@ -153,7 +153,7 @@ func TestParseSunbrkWindow_MatchesCVersion(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.v, func(t *testing.T) {
-			h, w := parseSunbrkWindow(c.v)
+			h, w := parseSunbrkWindow(c.v, "", "", stderrMsg())
 			if diff := cmp.Diff(c.height, h); diff != "" {
 				t.Errorf("height (-want +got):\n%s", diff)
 			}
@@ -381,7 +381,7 @@ func TestSunbrk_TextAndProgrammaticPathsAgree(t *testing.T) {
 
 // DTO は JSON にそのままシリアライズでき、往復しても構築結果が変わらない。
 func TestSunbrkInput_JSONRoundTrip(t *testing.T) {
-	orig := parseSunbrk(sunbrkSection(t, sunbrkSampleText))
+	orig := parseSunbrk(sunbrkSection(t, sunbrkSampleText), stderrMsg())
 
 	b, err := json.Marshal(orig)
 	if err != nil {

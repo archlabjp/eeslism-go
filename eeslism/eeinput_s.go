@@ -36,6 +36,10 @@ EeTokens (Energy Simulation Tokens)
 type EeTokens struct {
 	tokens []string
 	pos    int
+
+	// badSemicolon は `;` がトークンの途中にある最初のトークン(NewEeTokens が検出)。
+	// 空なら問題なし。入力エラーとしての報告は Eespre が行う。
+	badSemicolon string
 }
 
 /*
@@ -142,6 +146,7 @@ func NewEeTokens(s string) *EeTokens {
 	reader := strings.NewReader(s)
 	scanner := bufio.NewScanner(reader)
 	tokens := make([]string, 0)
+	badSemicolon := ""
 	for scanner.Scan() {
 		//行単位の処理
 		line := scanner.Text()
@@ -174,7 +179,12 @@ func NewEeTokens(s string) *EeTokens {
 				}
 				tokens = append(tokens, ";")
 			} else if strings.ContainsRune(s, ';') {
-				panic("Invalid position of `;`")
+				// `a;b` のように `;` がトークンの途中にある。Go 版のトークン分割では
+				// 扱えないので記録しておき、Eespre が入力エラーとして報告する。
+				if badSemicolon == "" {
+					badSemicolon = s
+				}
+				tokens = append(tokens, s)
 			} else {
 				tokens = append(tokens, s)
 			}
@@ -183,7 +193,7 @@ func NewEeTokens(s string) *EeTokens {
 		//改行
 		tokens = append(tokens, "\n")
 	}
-	return &EeTokens{tokens: tokens, pos: 0}
+	return &EeTokens{tokens: tokens, pos: 0, badSemicolon: badSemicolon}
 }
 
 /*
@@ -251,8 +261,11 @@ func (t *EeTokens) GetLogicalLine() []string {
 	var logiline []string
 	var filtered []string
 
-	//
-	if t.tokens[t.pos] == "*" && t.tokens[t.pos-1] == "\n" {
+	if t.pos >= len(t.tokens) {
+		// 入力の終端(壊れた入力で `*` や `;` が足りないとき)。空の論理行を返す。
+		return nil
+	}
+	if t.pos > 0 && t.tokens[t.pos] == "*" && t.tokens[t.pos-1] == "\n" {
 		logiline = t.tokens[t.pos : t.pos+1]
 		t.pos++
 		return logiline
@@ -422,6 +435,16 @@ func (t *EeTokens) GetToken() string {
 		return t.tokens[t.pos-1]
 	}
 	return ""
+}
+
+// getTokenOrExit は GetToken と同じだが、入力の終端に達していたら(区切りの `;` `*` `)` 等を
+// 待つループが終端まで読み進んだとき)入力エラーとして打ち切る(Go 独自の補助関数)。
+// C版は fscanf が EOF を返しても直前のトークンを読み続けて無限ループ・範囲外アクセスになる。
+func (t *EeTokens) getTokenOrExit(ferr msgOut, key, s string) string {
+	if t.IsEnd() {
+		inputErrorExit(ferr, key, s, 1)
+	}
+	return t.GetToken()
 }
 
 /*
@@ -607,6 +630,22 @@ func Eeinput(Ipath string, efl_path string, bdata, week, schtba, schnma string, 
 
 	// DTO からのモデル構築
 	b := buildModel(doc, Ipath, Simc, M)
+	if Simc.DTm == 0 {
+		// GDAT が無い(計算期間・時間間隔・気象データが未指定)。buildGdat が
+		// 既定値 dTime=3600 を入れるので 0 は GDAT 欠落を意味する。C版は気象データ名が
+		// NULL のまま・時間間隔 0 で落ちる。Go 版は入力エラーとする。
+		inputErrorExit(Simc.msg(), "<Eeinput>", "GDAT", 1)
+	}
+	if b.daystart == 0 || b.dayend == 0 {
+		// GDAT に計算期間(RUN の mm/dd-mm/dd)が無い。C版は月 0 のまま
+		// 気象データの配列を範囲外参照して落ちる。Go 版は入力エラーとする。
+		inputErrorExit(Simc.msg(), "<Gdata>", "RUN", 1)
+	}
+	if Simc.Wdtype == 'E' && (len(Simc.Wdpt.Ta) == 0 || len(Simc.Wdpt.Idn) == 0 || len(Simc.Wdpt.Isky) == 0) {
+		// FILE w= が無いのに VCFILE にも気象データ(Wd の T/Idn/Isky)が無い。
+		// C版は空の気象データを参照して落ちる。Go 版は入力エラーとする。
+		inputErrorExit(Simc.msg(), "<Gdata>", "FILE w=", 1)
+	}
 	dtm := b.dtm
 	daystartx, daystart, dayend := b.daystartx, b.daystart, b.dayend
 	wdpri, pmvpri := b.wdpri, b.pmvpri
@@ -806,7 +845,7 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 	// スケジュ－ル表、季節・曜日によるスケジュ－ル表の組み合わせの読み取り
 	// -------------------------------------------------------
 	doc.Schtb = parseSchtb(NewEeTokens(schtba))
-	doc.Schnm = parseSchnm(NewEeTokens(schnma))
+	doc.Schnm = parseSchnm(NewEeTokens(schnma), Simc.msg())
 
 	// 入力を正規化することで後処理を簡単にする
 	tokens := NewEeTokens(bdata)
@@ -874,7 +913,7 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 			sec.Exsrf = parseExsrf(tokens.GetSection(), Simc.msg())
 
 		case "SUNBRK":
-			sec.Sunbrk = parseSunbrk(tokens.GetSection())
+			sec.Sunbrk = parseSunbrk(tokens.GetSection(), Simc.msg())
 
 		case "PCM":
 			sec.PCM = parsePCM(tokens.GetSection(), Simc.msg())
@@ -951,6 +990,11 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 		/*--対象建物データ読み込み--*/
 		case "COORDNT":
 			for {
+				if tokens.IsEnd() {
+					// COORDNT の終端 `*` が無いまま入力が終わった
+					// (C版は fscanf の EOF を検出せず読み続けて落ちる・ハングする)
+					inputErrorExit(Simc.msg(), "<bdpdata>", "*", 1)
+				}
 				section := tokens.GetSection()
 				if section.PeekToken() == "*" {
 					break
@@ -977,7 +1021,7 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 
 		/*--落葉スケジュール読み込み--*/
 		case "SHDSCHTB":
-			sec.Shdschtb = parseShdschtb(tokens.GetSection())
+			sec.Shdschtb = parseShdschtb(tokens.GetSection(), Simc.msg())
 
 		/*----------higuchi add-----------------end-*/
 
@@ -1120,7 +1164,7 @@ func buildModel(doc *InputDocument, Ipath string, Simc *SIMCONTL, M *Model) buil
 	// -------------------------------------------------------
 	//  季節、曜日によるスケジュ－ル表の組み合わせの構築
 	// -------------------------------------------------------
-	buildSchnm(doc.Schnm, Simc.Daywk, Schdl)
+	buildSchnm(doc.Schnm, Simc.Daywk, Schdl, Simc.msg())
 
 	for i := range doc.Sections {
 		sec := &doc.Sections[i]
@@ -1143,6 +1187,11 @@ func buildModel(doc *InputDocument, Ipath string, Simc *SIMCONTL, M *Model) buil
 			r.dtm = Simc.DTm
 
 		case "EXSRF":
+			if len(Rmvls.Sd) > 0 {
+				// ROOM の後に(2つ目の) EXSRF がある。室の壁体は前の外表面の番号を指したまま
+				// 外表面が作り直され、C版は範囲外の外表面を参照して落ちる。Go 版は入力エラー。
+				inputErrorExit(Simc.msg(), "<Eeinput>", "EXSRF", 1)
+			}
 			buildExsrf(sec.Exsrf, Exsf, Schdl, Simc)
 
 		case "SUNBRK":
@@ -1248,7 +1297,7 @@ SHDSCHTB (落葉スケジュール) の読み込み
 日付から通日への変換(`nennkann`)は buildShdschtb の担当。
 DTO は入力ファイルどおり月日のまま持つ(規範「単位はテキストのまま」)。
 */
-func parseShdschtb(section *EeTokens) *ShdschtbInput {
+func parseShdschtb(section *EeTokens, ferr msgOut) *ShdschtbInput {
 	in := new(ShdschtbInput)
 
 	for !section.IsEnd() {
@@ -1257,6 +1306,10 @@ func parseShdschtb(section *EeTokens) *ShdschtbInput {
 		line.pos = 0
 
 		s := line.GetToken()
+		if s == "" {
+			// 終端の `*` が無いまま入力が終わった(C版は EOF を検出せず読み続けて落ちる)
+			inputErrorExit(ferr, "<Eeinput>", "SHDSCHTB *", 1)
+		}
 		if s[0] == '*' {
 			break
 		}
@@ -1273,7 +1326,12 @@ func parseShdschtb(section *EeTokens) *ShdschtbInput {
 			var smonth, sday, emonth, eday int
 			var shad float64
 			if _, err := fmt.Sscanf(s, "%d/%d-%f-%d/%d", &smonth, &sday, &shad, &emonth, &eday); err != nil {
-				panic(err)
+				// C版は sscanf の読み損ねを検査せず未初期化・前回の値のまま続行して落ちる
+				inputErrorExit(ferr, "<Eeinput>", "SHDSCHTB "+shdp.LpName+" "+s, 1)
+			}
+			if len(shdp.Periods) >= len(SHADTB{}.ndays) {
+				// 期間は1つの被受照面につき12個まで(C版は固定長配列を越えて書き込む)
+				inputErrorExit(ferr, "<Eeinput>", "SHDSCHTB "+shdp.LpName+" "+s, 1)
 			}
 
 			shdp.Periods = append(shdp.Periods, ShadPeriod{

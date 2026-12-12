@@ -155,7 +155,7 @@ func TestParseWallLayer(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.token, func(t *testing.T) {
-			if diff := cmp.Diff(c.want, parseWallLayer(c.token)); diff != "" {
+			if diff := cmp.Diff(c.want, parseWallLayer(c.token, stderrMsg())); diff != "" {
 				t.Errorf("parseWallLayer(%q) (-want +got):\n%s", c.token, diff)
 			}
 		})
@@ -188,7 +188,7 @@ func TestParseWallLayer_PanelEfficiencyMatchesCVersion(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.token, func(t *testing.T) {
-			got := parseWallLayer(c.token)
+			got := parseWallLayer(c.token, stderrMsg())
 			if !got.Panel {
 				t.Fatalf("parseWallLayer(%q).Panel = false, want true", c.token)
 			}
@@ -203,10 +203,10 @@ func TestParseWallLayer_PanelEfficiencyMatchesCVersion(t *testing.T) {
 		Materials: []WallMaterial{{Code: "ali", Cond: 9.3}, {Code: "RC", Cond: 1.6, Cro: 1896.0}},
 		Walls: []WallDef{
 			{Ble: "f", Name: "A", Layers: []WallLayer{
-				WallMaterialLayer("RC", 100), parseWallLayer("<P>:0.8"),
+				WallMaterialLayer("RC", 100), parseWallLayer("<P>:0.8", stderrMsg()),
 			}},
 			{Ble: "f", Name: "B", Layers: []WallLayer{
-				WallMaterialLayer("RC", 100), parseWallLayer("<P:0.8>"),
+				WallMaterialLayer("RC", 100), parseWallLayer("<P:0.8>", stderrMsg()),
 			}},
 		},
 	}

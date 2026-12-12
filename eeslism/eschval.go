@@ -19,6 +19,7 @@ package eeslism
 
 import (
 	"errors"
+	"fmt"
 )
 
 /*  １日スケジュ－ルから設定値の選択   */
@@ -50,6 +51,11 @@ func schval(nday, ttmm int, Sch *SCH, Dsch []DSCH) float64 {
 
 func scwmode(nday, ttmm int, Scw *SCH, Dscw []DSCW) ControlSWType {
 	sw := Scw.day[nday]
+	if sw < 0 {
+		// その日の切替スケジュールが未定義(季節の期間指定が無い等)。
+		// C版は Dscw[-1] を読む(未定義動作)。Go 版は入力エラーとして打ち切る。
+		eeslismExitMsg(1, fmt.Sprintf(ERRFMTA, "<scwmode>", fmt.Sprintf("%s nday=%d", Scw.name, nday)))
+	}
 	Ds := &Dscw[sw]
 	N := Ds.N
 

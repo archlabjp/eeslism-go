@@ -379,7 +379,10 @@ func hspwdread(Simc *SIMCONTL, fp io.ReadSeeker, nday int, Loc *LOCAT, dt *[7][2
 			var err error
 			d, err = strconv.ParseFloat(strings.TrimSpace(string(Data[t-1][:])), 64)
 			if err != nil {
-				panic(err)
+				// 気象データファイルの書式が HASP 形式でない(ディレクトリ・短すぎる・壊れている)。
+				// C版は atof で読み続け、読み込みに失敗したまま無限ループになる。
+				// Go 版は入力エラー(終了コード 1)。
+				inputErrorExit(Simc.msg(), "<hspwdread>", Simc.Wfname, 1)
 			}
 			switch k {
 			case 0:

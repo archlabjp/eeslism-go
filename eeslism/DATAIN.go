@@ -949,6 +949,17 @@ func parseTree(section *EeTokens, ferr msgOut) *TreeInput {
 
 		var NAME string
 		NAME = line.GetToken()
+		if NAME == "" {
+			// 終端の `*` が無いまま入力が終わった。C版は EOF 後も直前の樹木の
+			// パラメータとして読み続け、"ERROR parameter----TREE: <名前> *" で終了する。
+			lastName := ""
+			if len(in.Trees) > 0 {
+				lastName = in.Trees[len(in.Trees)-1].Name
+			}
+			fmt.Fprintf(ferr.stdout(), "ERROR parameter----TREE: %s %s\n", lastName, "*")
+			Preexit(ferr.stdout())
+			eeslismExit(1)
+		}
 		if NAME[0] == '*' {
 			break
 		}
@@ -1118,6 +1129,10 @@ func polydata(fi *EeTokens, poly *[]*POLYGN, ferr msgOut) {
 // `PolygonDef.Vertices` の長さで表すため、`-xyz` が書かれていない場合でも
 // 宣言された数だけゼロ座標を並べておく(C 版が polyd 個の領域を確保し
 // 未初期化のまま使うのと、Go 版が `make([]XYZ, polyd)` するのに対応)。
+// maxPolygonVertices は POLYGON の頂点数の上限(Go 独自)。C版に上限は無いが、
+// 壊れた入力(巨大値)で巨大な配列を確保しないための歯止め。
+const maxPolygonVertices = 10000
+
 func parsePolygon(section *EeTokens, ferr msgOut) *PolygonInput {
 	in := new(PolygonInput)
 
@@ -1132,6 +1147,13 @@ func parsePolygon(section *EeTokens, ferr msgOut) *PolygonInput {
 
 		var NAME string
 		NAME = line.GetToken()
+		if NAME == "" {
+			// 終端の `*` が無いまま入力が終わった(C版は次のセクションの `*` を
+			// パラメータとして読み "ERROR parameter----POLYGON: *" で終了する)
+			fmt.Fprintf(ferr.stdout(), "ERROR parameter----POLYGON: %s\n", "*")
+			Preexit(ferr.stdout())
+			eeslismExit(1)
+		}
 		if NAME[0] == '*' {
 			break
 		}
@@ -1147,13 +1169,22 @@ func parsePolygon(section *EeTokens, ferr msgOut) *PolygonInput {
 
 		// 頂点数
 		polyd := line.GetInt()
-		polyp.Vertices = make([]Point3D, polyd)
 
 		// 名前
 		polyp.Name = line.GetToken()
 
 		// 壁名
 		polyp.WallName = line.GetToken()
+
+		if polyd > maxPolygonVertices {
+			// 頂点数が巨大(Go 独自の歯止め maxPolygonVertices。C版は巨大な malloc をする)
+			fmt.Fprintf(ferr.stdout(), "ERROR parameter----POLYGON: %s\n", polyp.WallName)
+			Preexit(ferr.stdout())
+			eeslismExit(1)
+		}
+		// 頂点数が負なら C版は -xyz で座標を1つも読まず、最初の座標値を不正なパラメータとして
+		// "ERROR parameter----POLYGON: <座標値>" で終了する。同じ経路になるよう0個として読み進める。
+		polyp.Vertices = make([]Point3D, max(polyd, 0))
 
 		for !line.IsEnd() {
 			NAME = line.GetToken()
@@ -1185,6 +1216,14 @@ func parsePolygon(section *EeTokens, ferr msgOut) *PolygonInput {
 				Preexit(ferr.stdout())
 				eeslismExit(1)
 			}
+		}
+
+		if polyd < 0 {
+			// -xyz が無く頂点数が負のまま読み終えた(C版は負の個数の malloc のまま続行して落ちる)。
+			// Go 版は入力エラー(終了コード 1)。
+			fmt.Fprintf(ferr.stdout(), "ERROR parameter----POLYGON: %s\n", polyp.WallName)
+			Preexit(ferr.stdout())
+			eeslismExit(1)
 		}
 
 		in.Polygons = append(in.Polygons, polyp)
@@ -1311,6 +1350,17 @@ func bdpdata(fi *EeTokens, bp *[]*BBDP, Exsf *EXSFS, ferr msgOut) {
 	buildCoordnt(parseCoordnt(fi, ferr), bp, Exsf, ferr)
 }
 
+// bdpFloat は C版の fscanf(fi, "%lf", ...) 相当。次のトークンが数値なら読み進めて
+// その値を返し、数値でなければ読み進めずに false を返す。
+func bdpFloat(section *EeTokens) (float64, bool) {
+	var f float64
+	if n, _ := fmt.Sscanf(section.PeekToken(), "%f", &f); n != 1 {
+		return 0, false
+	}
+	section.GetToken()
+	return f, true
+}
+
 // parseCoordnt は COORDNT セクション(の BDP ブロック)のトークン列を解釈して
 // DTO を返す。
 //
@@ -1346,16 +1396,33 @@ func parseCoordnt(section *EeTokens, ferr msgOut) *CoordntInput {
 			}
 
 			switch NAME {
+			// C版の fscanf("%lf") は数値でないトークンを読まずに残し、次の周回で
+			// それを NAME として読んで "ERROR parameter----BDP <トークン>" で終了する
+			// (`;` なら BDP の終わりになる)。bdpFloat で同じ読み方をする。
 			case "-xyz":
-				bbdp.Origin = getPoint3D(section)
+				var p Point3D
+				ok := true
+				for _, v := range []*float64{&p.X, &p.Y, &p.Z} {
+					if ok {
+						*v, ok = bdpFloat(section)
+					}
+				}
+				bbdp.Origin = &p
 			case "-WA":
-				bbdp.Azimuth = Float64Ptr(section.GetFloat())
+				if v, ok := bdpFloat(section); ok {
+					bbdp.Azimuth = Float64Ptr(v)
+				}
 			case "-WB":
-				bbdp.Tilt = Float64Ptr(section.GetFloat())
+				if v, ok := bdpFloat(section); ok {
+					bbdp.Tilt = Float64Ptr(v)
+				}
 			case "-WH":
-				exw := section.GetFloat()
-				exh := section.GetFloat()
-				bbdp.Size = &SizeWH{W: exw, H: exh}
+				var sz SizeWH
+				var ok bool
+				if sz.W, ok = bdpFloat(section); ok {
+					sz.H, _ = bdpFloat(section)
+				}
+				bbdp.Size = &sz
 			case "-exs":
 				// Satoh修正（2018/1/23）
 				// 外表面の検索(Wa,Wbの設定)は名前解決なので buildCoordnt の担当。

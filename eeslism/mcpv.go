@@ -52,7 +52,8 @@ func PVcadata(s string, d *PVCatDef) int {
 		var err error
 		dt, err = strconv.ParseFloat(s2, 64)
 		if err != nil {
-			panic(err)
+			// C版は atof で黙って 0 にする。出力先を持たないので Entry の標準出力へ運んで打ち切る
+			eeslismExitMsg(1, fmt.Sprintf(ERRFMTA, "<PVcadata>", s))
 		}
 
 		switch {
@@ -224,6 +225,10 @@ func PVint(PV []*PV, Exs []*EXSF, Wd *WDAT, ferr msgOut) {
 
 func PVene(PV []*PV) {
 	for i := range PV {
+		if PV[i].Ta == nil || PV[i].V == nil || PV[i].I == nil {
+			// 設置面(-exs)が解決できない(PVint の警告のあと C版は NULL を参照して落ちる)
+			eeslismExitMsg(1, fmt.Sprintf(ERRFMTA, "<PVene>", fmt.Sprintf("Name=%s -exs が不正です", PV[i].Cmp.Name)))
+		}
 		// 太陽電池アレイの計算（JIS C 8907:2005　P21による）
 		PV[i].TPV = *PV[i].Ta + (PV[i].Cat.A/(PV[i].Cat.B*mathPow(*PV[i].V, 0.8)+1.0)+2.0)**PV[i].I/1000.0 - 2.0
 		PV[i].KPT = FNKPT(PV[i].TPV, PV[i].Cat.apmax)

@@ -176,6 +176,21 @@ func Eprint(ferr msgOut, key string, s string) {
 	}
 }
 
+/*
+inputErrorExit は不正な入力で計算を打ち切る(Go 独自の補助関数)。
+C版の `Eprint(key, s); preexit(); exit(code);` の並びを1つにしたもの。
+
+ファジングで見つかった「C版では atof が黙って 0 を返す・範囲外を読む・
+NULL 参照で落ちる」等の壊れた入力に使う(C版がエラーを出して exit する箇所は
+C版の文言・終了コードをそのまま書く)。key は C版の関数名を `<...>` で囲んだもの、
+s は問題のトークンや名前(既存の Eprint の体裁に揃える)。
+*/
+func inputErrorExit(ferr msgOut, key string, s string, code int) {
+	Eprint(ferr, key, s)
+	Preexit(ferr.stdout())
+	eeslismExit(code)
+}
+
 /* データの記憶域確保時のエラー出力 */
 func Ercalloc(ferr msgOut, n int, errkey string) {
 	s := fmt.Sprintf(" -- calloc   n=%d", n)

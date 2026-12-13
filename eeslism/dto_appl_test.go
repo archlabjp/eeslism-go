@@ -145,7 +145,7 @@ func TestParseAppl_UnknownKeyIsIgnored(t *testing.T) {
 func TestBuildAppl_ResolvesRoomAndScheduleNames(t *testing.T) {
 	f := newApplFixture()
 
-	buildAppl(&ApplInput{Rooms: []ApplDef{
+	buildAppl(liftedAppl(&ApplInput{Rooms: []ApplDef{
 		{
 			RoomName:     "K",
 			Light:        &ApplLight{Value: 300, Type: "F", ScheduleName: "LightSch"},
@@ -154,7 +154,7 @@ func TestBuildAppl_ResolvesRoomAndScheduleNames(t *testing.T) {
 			Electricity:  &ApplLoad{Value: 600, ScheduleName: "ElecSch"},
 			Gas:          &ApplLoad{Value: 1200, ScheduleName: "GasSch"},
 		},
-	}}, f.Schdl, f.Room, f.Simc)
+	}}), f.Schdl, f.Room, f.Simc)
 
 	k := f.Room[1]
 	for _, tc := range []struct {
@@ -212,9 +212,9 @@ func TestBuildAppl_NilOptionalLeavesRoomUntouched(t *testing.T) {
 	f.Room[0].AE = 9.99
 	f.Room[0].AEsch = &f.Schdl.Val[0]
 
-	buildAppl(&ApplInput{Rooms: []ApplDef{
+	buildAppl(liftedAppl(&ApplInput{Rooms: []ApplDef{
 		{RoomName: "LD", Gas: &ApplLoad{Value: 100, ScheduleName: "GasSch"}},
-	}}, f.Schdl, f.Room, f.Simc)
+	}}), f.Schdl, f.Room, f.Simc)
 
 	if f.Room[0].AE != 9.99 || f.Room[0].AEsch != &f.Schdl.Val[0] {
 		t.Errorf("AE が書き換えられている: AE=%v", f.Room[0].AE)
@@ -235,9 +235,9 @@ func TestBuildAppl_LightTypeUsesFirstCharacter(t *testing.T) {
 		{"", ' '},   // Roominit の既定値のまま
 	} {
 		f := newApplFixture()
-		buildAppl(&ApplInput{Rooms: []ApplDef{
+		buildAppl(liftedAppl(&ApplInput{Rooms: []ApplDef{
 			{RoomName: "LD", Light: &ApplLight{Value: 1, Type: tc.typ, ScheduleName: "LightSch"}},
-		}}, f.Schdl, f.Room, f.Simc)
+		}}), f.Schdl, f.Room, f.Simc)
 
 		if f.Room[0].Ltyp != tc.want {
 			t.Errorf("Type=%q → Ltyp=%q, want %q", tc.typ, f.Room[0].Ltyp, tc.want)
@@ -249,9 +249,9 @@ func TestBuildAppl_LightTypeUsesFirstCharacter(t *testing.T) {
 func TestBuildAppl_FallsBackToEnvptr(t *testing.T) {
 	f := newApplFixture()
 
-	buildAppl(&ApplInput{Rooms: []ApplDef{
+	buildAppl(liftedAppl(&ApplInput{Rooms: []ApplDef{
 		{RoomName: "LD", Electricity: &ApplLoad{Value: 600, ScheduleName: "0.5"}},
-	}}, f.Schdl, f.Room, f.Simc)
+	}}), f.Schdl, f.Room, f.Simc)
 
 	if f.Room[0].AEsch == nil {
 		t.Fatal("AEsch が nil")
@@ -273,7 +273,7 @@ func TestAppl_TextAndProgrammaticPathsAgree(t *testing.T) {
 
 	// (b) プログラマティック経路: 手で組んだ DTO → buildAppl
 	fDTO := newApplFixture()
-	buildAppl(applSampleInput(), fDTO.Schdl, fDTO.Room, fDTO.Simc)
+	buildAppl(liftedAppl(applSampleInput()), fDTO.Schdl, fDTO.Room, fDTO.Simc)
 
 	if diff := cmp.Diff(fText.Room, fDTO.Room, roomCmpOptions()); diff != "" {
 		t.Errorf("テキスト経路と DTO 経路で ROOM が一致しない (-text +dto):\n%s", diff)
@@ -304,10 +304,10 @@ func TestApplInput_JSONRoundTrip(t *testing.T) {
 
 	// 往復後の DTO からも同じ室が組める
 	fA := newApplFixture()
-	buildAppl(orig, fA.Schdl, fA.Room, fA.Simc)
+	buildAppl(liftedAppl(orig), fA.Schdl, fA.Room, fA.Simc)
 
 	fB := newApplFixture()
-	buildAppl(&back, fB.Schdl, fB.Room, fB.Simc)
+	buildAppl(liftedAppl(&back), fB.Schdl, fB.Room, fB.Simc)
 
 	if diff := cmp.Diff(fA.Room, fB.Room, roomCmpOptions()); diff != "" {
 		t.Errorf("JSON 往復前後で ROOM が一致しない (-before +after):\n%s", diff)

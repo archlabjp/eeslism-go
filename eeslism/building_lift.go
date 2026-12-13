@@ -608,25 +608,35 @@ func (b *Building) roomForLine(section, name string, line int) (*Room, error) {
 }
 
 func liftVent(b *Building, in *VentInput, src posTable) error {
-	for i, vd := range in.Rooms {
+	for i := range in.Rooms {
 		line := src[&in.Rooms[i]]
-		r, err := b.roomForLine("VENT", vd.RoomName, line)
+		r, err := b.roomForLine("VENT", in.Rooms[i].RoomName, line)
 		if err != nil {
 			return err
 		}
-		if r.Ventilation == nil {
-			r.Ventilation = &Ventilation{}
-		}
-		b.setPosIfNone(r.Ventilation, line)
-		if vd.Vent != nil {
-			r.Ventilation.Outdoor = &AirFlow{Rate: vd.Vent.Rate, Schedule: b.valueRef(vd.Vent.ScheduleName)}
-			b.setPos(r.Ventilation.Outdoor, line)
-		}
-		if vd.Inf != nil {
-			r.Ventilation.Infiltration = &AirFlow{Rate: vd.Inf.Rate, Schedule: b.valueRef(vd.Inf.ScheduleName)}
-			b.setPos(r.Ventilation.Infiltration, line)
-		}
+		liftVentRow(b, r, &in.Rooms[i], line)
 	}
+	liftInterRoomVents(b, in, src)
+	return nil
+}
+
+// liftVentRow は VENT の1行を室 r の換気にする(同じ室の行が複数あれば項目ごとに後勝ち)。
+func liftVentRow(b *Building, r *Room, vd *VentDef, line int) {
+	if r.Ventilation == nil {
+		r.Ventilation = &Ventilation{}
+	}
+	b.setPosIfNone(r.Ventilation, line)
+	if vd.Vent != nil {
+		r.Ventilation.Outdoor = &AirFlow{Rate: vd.Vent.Rate, Schedule: b.valueRef(vd.Vent.ScheduleName)}
+		b.setPos(r.Ventilation.Outdoor, line)
+	}
+	if vd.Inf != nil {
+		r.Ventilation.Infiltration = &AirFlow{Rate: vd.Inf.Rate, Schedule: b.valueRef(vd.Inf.ScheduleName)}
+		b.setPos(r.Ventilation.Infiltration, line)
+	}
+}
+
+func liftInterRoomVents(b *Building, in *VentInput, src posTable) {
 	for i, d := range in.InterRooms {
 		v := InterRoomVent{Room1: resolveName(&b.Rooms, d.RoomName1), Room2: resolveName(&b.Rooms, d.RoomName2)}
 		if id, ok := b.scheduleByName(d.ScheduleName); ok {
@@ -636,68 +646,77 @@ func liftVent(b *Building, in *VentInput, src posTable) error {
 		}
 		addAt(b, &b.InterRoomVents, v, src[&in.InterRooms[i]])
 	}
-	return nil
 }
 
 func liftResi(b *Building, in *ResiInput, src posTable) error {
-	for i, rd := range in.Rooms {
+	for i := range in.Rooms {
 		line := src[&in.Rooms[i]]
-		r, err := b.roomForLine("RESI", rd.RoomName, line)
+		r, err := b.roomForLine("RESI", in.Rooms[i].RoomName, line)
 		if err != nil {
 			return err
 		}
-		if r.Occupants == nil {
-			r.Occupants = &Occupants{}
-		}
-		b.setPosIfNone(r.Occupants, line)
-		if h := rd.Human; h != nil {
-			r.Occupants.Human = &Human{Count: h.Count, Occupancy: b.valueRef(h.OccupancyScheduleName),
-				WorkLevel: b.valueRef(h.WorkLevelScheduleName)}
-			b.setPos(r.Occupants.Human, line)
-		}
-		if c := rd.Comfort; c != nil {
-			r.Occupants.Comfort = &Comfort{Met: b.valueRef(c.MetScheduleName), Clo: b.valueRef(c.CloScheduleName),
-				WindVelocity: b.valueRef(c.WindVelocityScheduleName)}
-			b.setPos(r.Occupants.Comfort, line)
-		}
+		liftResiRow(b, r, &in.Rooms[i], line)
 	}
 	return nil
 }
 
+// liftResiRow は RESI の1行を室 r の居住者にする(同じ室の行が複数あれば項目ごとに後勝ち)。
+func liftResiRow(b *Building, r *Room, rd *ResiDef, line int) {
+	if r.Occupants == nil {
+		r.Occupants = &Occupants{}
+	}
+	b.setPosIfNone(r.Occupants, line)
+	if h := rd.Human; h != nil {
+		r.Occupants.Human = &Human{Count: h.Count, Occupancy: b.valueRef(h.OccupancyScheduleName),
+			WorkLevel: b.valueRef(h.WorkLevelScheduleName)}
+		b.setPos(r.Occupants.Human, line)
+	}
+	if c := rd.Comfort; c != nil {
+		r.Occupants.Comfort = &Comfort{Met: b.valueRef(c.MetScheduleName), Clo: b.valueRef(c.CloScheduleName),
+			WindVelocity: b.valueRef(c.WindVelocityScheduleName)}
+		b.setPos(r.Occupants.Comfort, line)
+	}
+}
+
 func liftAppl(b *Building, in *ApplInput, src posTable) error {
-	for i, ad := range in.Rooms {
+	for i := range in.Rooms {
 		line := src[&in.Rooms[i]]
-		r, err := b.roomForLine("APPL", ad.RoomName, line)
+		r, err := b.roomForLine("APPL", in.Rooms[i].RoomName, line)
 		if err != nil {
 			return err
 		}
-		if r.Appliances == nil {
-			r.Appliances = &Appliances{}
-		}
-		a := r.Appliances
-		b.setPosIfNone(a, line)
-		if l := ad.Light; l != nil {
-			a.Light = &Light{Power: l.Value, Type: l.Type, Schedule: b.valueRef(l.ScheduleName)}
-			b.setPos(a.Light, line)
-		}
-		if s := ad.SensibleHeat; s != nil {
-			a.Sensible = &SensibleHeat{Convective: s.Convective, Radiative: s.Radiative, Schedule: b.valueRef(s.ScheduleName)}
-			b.setPos(a.Sensible, line)
-		}
-		if l := ad.LatentHeat; l != nil {
-			a.Latent = &Load{Value: l.Value, Schedule: b.valueRef(l.ScheduleName)}
-			b.setPos(a.Latent, line)
-		}
-		if l := ad.Electricity; l != nil {
-			a.Electricity = &Load{Value: l.Value, Schedule: b.valueRef(l.ScheduleName)}
-			b.setPos(a.Electricity, line)
-		}
-		if l := ad.Gas; l != nil {
-			a.Gas = &Load{Value: l.Value, Schedule: b.valueRef(l.ScheduleName)}
-			b.setPos(a.Gas, line)
-		}
+		liftApplRow(b, r, &in.Rooms[i], line)
 	}
 	return nil
+}
+
+// liftApplRow は APPL の1行を室 r の機器にする(同じ室の行が複数あれば項目ごとに後勝ち)。
+func liftApplRow(b *Building, r *Room, ad *ApplDef, line int) {
+	if r.Appliances == nil {
+		r.Appliances = &Appliances{}
+	}
+	a := r.Appliances
+	b.setPosIfNone(a, line)
+	if l := ad.Light; l != nil {
+		a.Light = &Light{Power: l.Value, Type: l.Type, Schedule: b.valueRef(l.ScheduleName)}
+		b.setPos(a.Light, line)
+	}
+	if s := ad.SensibleHeat; s != nil {
+		a.Sensible = &SensibleHeat{Convective: s.Convective, Radiative: s.Radiative, Schedule: b.valueRef(s.ScheduleName)}
+		b.setPos(a.Sensible, line)
+	}
+	if l := ad.LatentHeat; l != nil {
+		a.Latent = &Load{Value: l.Value, Schedule: b.valueRef(l.ScheduleName)}
+		b.setPos(a.Latent, line)
+	}
+	if l := ad.Electricity; l != nil {
+		a.Electricity = &Load{Value: l.Value, Schedule: b.valueRef(l.ScheduleName)}
+		b.setPos(a.Electricity, line)
+	}
+	if l := ad.Gas; l != nil {
+		a.Gas = &Load{Value: l.Value, Schedule: b.valueRef(l.ScheduleName)}
+		b.setPos(a.Gas, line)
+	}
 }
 
 // ---------------------------------------------------------------------------

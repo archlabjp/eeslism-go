@@ -171,13 +171,13 @@ func TestParseVent_UnknownKeyIsIgnored(t *testing.T) {
 func TestBuildVent_ResolvesRoomAndScheduleNames(t *testing.T) {
 	f := newVentFixture()
 
-	buildVent(&VentInput{Rooms: []VentDef{
+	buildVent(liftedVent(&VentInput{Rooms: []VentDef{
 		{
 			RoomName: "Bed",
 			Vent:     &VentAirFlow{Rate: 0.04, ScheduleName: "VentSch"},
 			Inf:      &VentAirFlow{Rate: 0.017, ScheduleName: "InfSch"},
 		},
-	}}, f.Schdl, f.Room, f.Simc)
+	}}), f.Schdl, f.Room, f.Simc)
 
 	// 室名 "Bed" は3番目の室に解決される
 	bed := f.Room[2]
@@ -212,9 +212,9 @@ func TestBuildVent_ResolvesRoomAndScheduleNames(t *testing.T) {
 func TestBuildVent_FallsBackToEnvptr(t *testing.T) {
 	f := newVentFixture()
 
-	buildVent(&VentInput{Rooms: []VentDef{
+	buildVent(liftedVent(&VentInput{Rooms: []VentDef{
 		{RoomName: "LD", Vent: &VentAirFlow{Rate: 0.04, ScheduleName: "0.5"}},
-	}}, f.Schdl, f.Room, f.Simc)
+	}}), f.Schdl, f.Room, f.Simc)
 
 	if f.Room[0].Vesc == nil {
 		t.Fatal("Vesc が nil")
@@ -236,9 +236,9 @@ func TestBuildVent_NilOptionalLeavesRoomUntouched(t *testing.T) {
 	f.Room[0].Gve = 9.99
 	f.Room[0].Vesc = &f.Schdl.Val[2]
 
-	buildVent(&VentInput{Rooms: []VentDef{
+	buildVent(liftedVent(&VentInput{Rooms: []VentDef{
 		{RoomName: "LD", Inf: &VentAirFlow{Rate: 0.01, ScheduleName: "InfSch"}},
-	}}, f.Schdl, f.Room, f.Simc)
+	}}), f.Schdl, f.Room, f.Simc)
 
 	if f.Room[0].Gve != 9.99 {
 		t.Errorf("Gve=%v, want 9.99 (Vent が nil なので触らない)", f.Room[0].Gve)
@@ -256,10 +256,10 @@ func TestBuildVent_NilOptionalLeavesRoomUntouched(t *testing.T) {
 func TestBuildVent_WiresInterRoomVentilation(t *testing.T) {
 	f := newVentFixture()
 
-	buildVent(&VentInput{InterRooms: []InterRoomVentDef{
+	buildVent(liftedVent(&VentInput{InterRooms: []InterRoomVentDef{
 		{RoomName1: "LD", RoomName2: "Hall", ScheduleName: "AchSch"},
 		{RoomName1: "Hall", RoomName2: "Bed", ScheduleName: "AchSch"},
-	}}, f.Schdl, f.Room, f.Simc)
+	}}), f.Schdl, f.Room, f.Simc)
 
 	LD, Hall, Bed := f.Room[0], f.Room[1], f.Room[2]
 
@@ -322,9 +322,9 @@ func TestVentdata_WiresInterRoomVentilationFromText(t *testing.T) {
 func TestBuildVent_UnknownInterRoomScheduleIsNotWired(t *testing.T) {
 	f := newVentFixture()
 
-	buildVent(&VentInput{InterRooms: []InterRoomVentDef{
+	buildVent(liftedVent(&VentInput{InterRooms: []InterRoomVentDef{
 		{RoomName1: "LD", RoomName2: "Hall", ScheduleName: "NoSuchSchedule"},
-	}}, f.Schdl, f.Room, f.Simc)
+	}}), f.Schdl, f.Room, f.Simc)
 
 	if len(f.Room[0].achr) != 0 || len(f.Room[1].achr) != 0 {
 		t.Errorf("不正なスケジュール名で結線されている: LD=%d Hall=%d",
@@ -349,7 +349,7 @@ func TestVent_TextAndProgrammaticPathsAgree(t *testing.T) {
 
 	// (b) プログラマティック経路: 手で組んだ DTO → buildVent
 	fDTO := newVentFixture()
-	buildVent(ventSampleInput(), fDTO.Schdl, fDTO.Room, fDTO.Simc)
+	buildVent(liftedVent(ventSampleInput()), fDTO.Schdl, fDTO.Room, fDTO.Simc)
 
 	if diff := cmp.Diff(fText.Room, fDTO.Room, ventCmpOptions()); diff != "" {
 		t.Errorf("テキスト経路と DTO 経路で ROOM が一致しない (-text +dto):\n%s", diff)
@@ -380,10 +380,10 @@ func TestVentInput_JSONRoundTrip(t *testing.T) {
 
 	// 往復後の DTO からも同じ室が組める
 	fA := newVentFixture()
-	buildVent(orig, fA.Schdl, fA.Room, fA.Simc)
+	buildVent(liftedVent(orig), fA.Schdl, fA.Room, fA.Simc)
 
 	fB := newVentFixture()
-	buildVent(&back, fB.Schdl, fB.Room, fB.Simc)
+	buildVent(liftedVent(&back), fB.Schdl, fB.Room, fB.Simc)
 
 	if diff := cmp.Diff(fA.Room, fB.Room, ventCmpOptions()); diff != "" {
 		t.Errorf("JSON 往復前後で ROOM が一致しない (-before +after):\n%s", diff)

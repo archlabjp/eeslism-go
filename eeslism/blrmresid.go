@@ -47,7 +47,7 @@ DTO から直接モデルを組み立てたい場合は buildResi を単独で�
 テキスト経路も必ずこの2段を通るため、比較テストが DTO→構築 を毎回検証する。
 */
 func Residata(fi *EeTokens, schdl *SCHDL, rooms []*ROOM, pmvpri *int, simc *SIMCONTL) {
-	buildResi(parseResi(fi, simc.msg()), schdl, rooms, pmvpri, simc)
+	buildResi(liftedResi(parseResi(fi, simc.msg())), schdl, rooms, pmvpri, simc)
 }
 
 /*
@@ -151,9 +151,10 @@ func parseResi(fi *EeTokens, ferr msgOut) *ResiInput {
 }
 
 /*
-buildResi は RESI の DTO を内部モデルに反映する。
+buildResi は RESI を Building の室の Occupants から内部モデルに反映する。
 
-テキスト経路(Residata)とプログラマティック経路が共有する唯一の構築処理。
+テキスト経路(Residata・buildModel。RESI の DTO を lift した Building。行ごとに仮の室を作るので、
+行の順に室を引く)と Building 経路(Run。室の並びの順)が共有する唯一の構築処理(building_build.go)。
 このセクションは独自の内部モデルを持たず、**ROOM セクションで構築済みの
 `rooms` を書き換える**。ここで行うこと:
 
@@ -162,13 +163,17 @@ buildResi は RESI の DTO を内部モデルに反映する。
   - `comfrt=` が1つでもあれば PMV 出力フラグ `*pmvpri` を立て、
     `SIMCONTL.SETprint` が真なら該当室の `setpri` も立てる
 */
-func buildResi(in *ResiInput, schdl *SCHDL, rooms []*ROOM, pmvpri *int, simc *SIMCONTL) {
+func buildResi(b *Building, schdl *SCHDL, rooms []*ROOM, pmvpri *int, simc *SIMCONTL) {
 	errFmt := fmt.Sprintf(ERRFMT, "RESI")
+	refs := b.refs()
 
-	for ri := range in.Rooms {
-		rd := &in.Rooms[ri]
+	for _, r := range b.Rooms.items {
+		rd := r.Occupants
+		if rd == nil {
+			continue
+		}
 
-		i, err := idroom(rd.RoomName, rooms, errFmt+rd.RoomName, simc.msg())
+		i, err := idroom(r.Name, rooms, errFmt+r.Name, simc.msg())
 		if err != nil {
 			// idroom が C版と同じ "<idroom>" のメッセージを出し済み。
 			// C版は -1 のまま Room-1 を参照して続行する(未定義動作)ので Go 版は停止する。
@@ -179,14 +184,14 @@ func buildResi(in *ResiInput, schdl *SCHDL, rooms []*ROOM, pmvpri *int, simc *SI
 
 		if rd.Human != nil {
 			rm.Nhm = rd.Human.Count
-			rm.Hmsch = roomValPtr(rd.Human.OccupancyScheduleName, schdl, simc)
-			rm.Hmwksch = roomValPtr(rd.Human.WorkLevelScheduleName, schdl, simc)
+			rm.Hmsch = roomValPtr(refs.value(rd.Human.Occupancy), schdl, simc)
+			rm.Hmwksch = roomValPtr(refs.value(rd.Human.WorkLevel), schdl, simc)
 		}
 
 		if rd.Comfort != nil {
-			rm.Metsch = roomValPtr(rd.Comfort.MetScheduleName, schdl, simc)
-			rm.Closch = roomValPtr(rd.Comfort.CloScheduleName, schdl, simc)
-			rm.Wvsch = roomValPtr(rd.Comfort.WindVelocityScheduleName, schdl, simc)
+			rm.Metsch = roomValPtr(refs.value(rd.Comfort.Met), schdl, simc)
+			rm.Closch = roomValPtr(refs.value(rd.Comfort.Clo), schdl, simc)
+			rm.Wvsch = roomValPtr(refs.value(rd.Comfort.WindVelocity), schdl, simc)
 
 			*pmvpri = 1
 			if simc.SETprint {
@@ -211,7 +216,7 @@ DTO から直接モデルを組み立てたい場合は buildAppl を単独で�
 テキスト経路も必ずこの2段を通るため、比較テストが DTO→構築 を毎回検証する。
 */
 func Appldata(fi *EeTokens, schdl *SCHDL, rooms []*ROOM, simc *SIMCONTL) {
-	buildAppl(parseAppl(fi, simc.msg()), schdl, rooms, simc)
+	buildAppl(liftedAppl(parseAppl(fi, simc.msg())), schdl, rooms, simc)
 }
 
 /*
@@ -365,9 +370,10 @@ func parseApplLoad(stVal string, ferr msgOut) *ApplLoad {
 }
 
 /*
-buildAppl は APPL の DTO を内部モデルに反映する。
+buildAppl は APPL を Building の室の Appliances から内部モデルに反映する。
 
-テキスト経路(Appldata)とプログラマティック経路が共有する唯一の構築処理。
+テキスト経路(Appldata・buildModel。APPL の DTO を lift した Building。行ごとに仮の室を作るので、
+行の順に室を引く)と Building 経路(Run。室の並びの順)が共有する唯一の構築処理(building_build.go)。
 このセクションは独自の内部モデルを持たず、**ROOM セクションで構築済みの
 `rooms` を書き換える**。ここで行うこと:
 
@@ -375,13 +381,17 @@ buildAppl は APPL の DTO を内部モデルに反映する。
   - 設定値スケジュール名 → `&schdl.Val[k]`(外れたら envptr)の解決
   - 器具タイプ文字列の先頭1文字を ROOM.Ltyp に採る
 */
-func buildAppl(in *ApplInput, schdl *SCHDL, rooms []*ROOM, simc *SIMCONTL) {
+func buildAppl(b *Building, schdl *SCHDL, rooms []*ROOM, simc *SIMCONTL) {
 	errFmt := fmt.Sprintf(ERRFMT, "APPL")
+	refs := b.refs()
 
-	for ri := range in.Rooms {
-		ad := &in.Rooms[ri]
+	for _, r := range b.Rooms.items {
+		ad := r.Appliances
+		if ad == nil {
+			continue
+		}
 
-		i, err := idroom(ad.RoomName, rooms, errFmt+ad.RoomName, simc.msg())
+		i, err := idroom(r.Name, rooms, errFmt+r.Name, simc.msg())
 		if err != nil {
 			// idroom が C版と同じ "<idroom>" のメッセージを出し済み(C版は -1 のまま続行して未定義動作)
 			Preexit(simc.stdout())
@@ -390,34 +400,34 @@ func buildAppl(in *ApplInput, schdl *SCHDL, rooms []*ROOM, simc *SIMCONTL) {
 		rm := rooms[i]
 
 		if ad.Light != nil {
-			rm.Light = ad.Light.Value
+			rm.Light = ad.Light.Power
 			// 器具タイプ。C版は1文字しか読まない。
 			// 空文字列なら Roominit の既定値 ' ' のままにする。
 			if ad.Light.Type != "" {
 				rm.Ltyp = rune(ad.Light.Type[0])
 			}
-			rm.Lightsch = roomValPtr(ad.Light.ScheduleName, schdl, simc)
+			rm.Lightsch = roomValPtr(refs.value(ad.Light.Schedule), schdl, simc)
 		}
 
-		if ad.SensibleHeat != nil {
-			rm.Apsc = ad.SensibleHeat.Convective
-			rm.Apsr = ad.SensibleHeat.Radiative
-			rm.Assch = roomValPtr(ad.SensibleHeat.ScheduleName, schdl, simc)
+		if ad.Sensible != nil {
+			rm.Apsc = ad.Sensible.Convective
+			rm.Apsr = ad.Sensible.Radiative
+			rm.Assch = roomValPtr(refs.value(ad.Sensible.Schedule), schdl, simc)
 		}
 
-		if ad.LatentHeat != nil {
-			rm.Apl = ad.LatentHeat.Value
-			rm.Alsch = roomValPtr(ad.LatentHeat.ScheduleName, schdl, simc)
+		if ad.Latent != nil {
+			rm.Apl = ad.Latent.Value
+			rm.Alsch = roomValPtr(refs.value(ad.Latent.Schedule), schdl, simc)
 		}
 
 		if ad.Electricity != nil {
 			rm.AE = ad.Electricity.Value
-			rm.AEsch = roomValPtr(ad.Electricity.ScheduleName, schdl, simc)
+			rm.AEsch = roomValPtr(refs.value(ad.Electricity.Schedule), schdl, simc)
 		}
 
 		if ad.Gas != nil {
 			rm.AG = ad.Gas.Value
-			rm.AGsch = roomValPtr(ad.Gas.ScheduleName, schdl, simc)
+			rm.AGsch = roomValPtr(refs.value(ad.Gas.Schedule), schdl, simc)
 		}
 	}
 }

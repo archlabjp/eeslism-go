@@ -154,7 +154,7 @@ func TestParseResi_UnknownKeyIsIgnored(t *testing.T) {
 func TestBuildResi_ResolvesRoomAndScheduleNames(t *testing.T) {
 	f := newResiFixture()
 
-	buildResi(&ResiInput{Rooms: []ResiDef{
+	buildResi(liftedResi(&ResiInput{Rooms: []ResiDef{
 		{
 			RoomName: "MBroom",
 			Human: &ResiHuman{
@@ -163,7 +163,7 @@ func TestBuildResi_ResolvesRoomAndScheduleNames(t *testing.T) {
 				WorkLevelScheduleName: "WkSch",
 			},
 		},
-	}}, f.Schdl, f.Room, &f.pmvpri, f.Simc)
+	}}), f.Schdl, f.Room, &f.pmvpri, f.Simc)
 
 	mb := f.Room[1]
 	if mb.Nhm != 2 {
@@ -196,13 +196,13 @@ func TestBuildResi_ResolvesRoomAndScheduleNames(t *testing.T) {
 func TestBuildResi_FallsBackToEnvptr(t *testing.T) {
 	f := newResiFixture()
 
-	buildResi(&ResiInput{Rooms: []ResiDef{
+	buildResi(liftedResi(&ResiInput{Rooms: []ResiDef{
 		{RoomName: "LD", Human: &ResiHuman{
 			Count:                 1,
 			OccupancyScheduleName: "HmSch",
 			WorkLevelScheduleName: "3",
 		}},
-	}}, f.Schdl, f.Room, &f.pmvpri, f.Simc)
+	}}), f.Schdl, f.Room, &f.pmvpri, f.Simc)
 
 	if f.Room[0].Hmwksch == nil {
 		t.Fatal("Hmwksch が nil")
@@ -230,13 +230,13 @@ func TestBuildResi_ComfortSetsPrintFlags(t *testing.T) {
 			f := newResiFixture()
 			f.Simc.SETprint = tc.SETprint
 
-			buildResi(&ResiInput{Rooms: []ResiDef{
+			buildResi(liftedResi(&ResiInput{Rooms: []ResiDef{
 				{RoomName: "LD", Comfort: &ResiComfort{
 					MetScheduleName:          "MetSch",
 					CloScheduleName:          "CloSch",
 					WindVelocityScheduleName: "WvSch",
 				}},
-			}}, f.Schdl, f.Room, &f.pmvpri, f.Simc)
+			}}), f.Schdl, f.Room, &f.pmvpri, f.Simc)
 
 			if f.pmvpri != 1 {
 				t.Errorf("pmvpri=%d, want 1", f.pmvpri)
@@ -271,7 +271,7 @@ func TestResi_TextAndProgrammaticPathsAgree(t *testing.T) {
 	// (b) プログラマティック経路: 手で組んだ DTO → buildResi
 	fDTO := newResiFixture()
 	fDTO.Simc.SETprint = true
-	buildResi(resiSampleInput(), fDTO.Schdl, fDTO.Room, &fDTO.pmvpri, fDTO.Simc)
+	buildResi(liftedResi(resiSampleInput()), fDTO.Schdl, fDTO.Room, &fDTO.pmvpri, fDTO.Simc)
 
 	if diff := cmp.Diff(fText.Room, fDTO.Room, roomCmpOptions()); diff != "" {
 		t.Errorf("テキスト経路と DTO 経路で ROOM が一致しない (-text +dto):\n%s", diff)
@@ -305,10 +305,10 @@ func TestResiInput_JSONRoundTrip(t *testing.T) {
 
 	// 往復後の DTO からも同じ室が組める
 	fA := newResiFixture()
-	buildResi(orig, fA.Schdl, fA.Room, &fA.pmvpri, fA.Simc)
+	buildResi(liftedResi(orig), fA.Schdl, fA.Room, &fA.pmvpri, fA.Simc)
 
 	fB := newResiFixture()
-	buildResi(&back, fB.Schdl, fB.Room, &fB.pmvpri, fB.Simc)
+	buildResi(liftedResi(&back), fB.Schdl, fB.Room, &fB.pmvpri, fB.Simc)
 
 	if diff := cmp.Diff(fA.Room, fB.Room, roomCmpOptions()); diff != "" {
 		t.Errorf("JSON 往復前後で ROOM が一致しない (-before +after):\n%s", diff)

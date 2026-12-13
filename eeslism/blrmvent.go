@@ -68,7 +68,7 @@ DTO から直接モデルを組み立てたい場合は buildVent を単独で�
 テキスト経路も必ずこの2段を通るため、比較テストが DTO→構築 を毎回検証する。
 */
 func Ventdata(fi *EeTokens, Schdl *SCHDL, Room []*ROOM, Simc *SIMCONTL) {
-	buildVent(parseVent(fi, Simc.msg()), Schdl, Room, Simc)
+	buildVent(liftedVent(parseVent(fi, Simc.msg())), Schdl, Room, Simc)
 }
 
 // ventAirFlowRegex は `Vent=` / `Inf=` の値 `(<基準値>,<設定値名>)` を分解する。
@@ -226,9 +226,10 @@ func parseInterRoomVent(line []string, ferr msgOut) (InterRoomVentDef, bool) {
 }
 
 /*
-buildVent は RAICH/VENT の DTO を内部モデルに反映する。
+buildVent は RAICH/VENT を Building の室の Ventilation・InterRoomVents から内部モデルに反映する。
 
-テキスト経路(Ventdata)とプログラマティック経路が共有する唯一の構築処理。
+テキスト経路(Ventdata・buildModel。VENT の DTO を lift した Building。行ごとに仮の室を作るので、
+行の順に室を引く)と Building 経路(Run。室の並びの順)が共有する唯一の構築処理(building_build.go)。
 このセクションは独自の内部モデルを持たず、**ROOM セクションで構築済みの
 `Room` を書き換える**。ここで行うこと:
 
@@ -244,14 +245,18 @@ C版 blrmvent.c の `case '-'` は **室2側 → 室1側の順**に ACHIR を1�
 buildRoom は `Rm.achr` を長さ0・容量 Nroom のスライスで用意するだけなので、
 ここで append する。
 */
-func buildVent(in *VentInput, Schdl *SCHDL, Room []*ROOM, Simc *SIMCONTL) {
+func buildVent(b *Building, Schdl *SCHDL, Room []*ROOM, Simc *SIMCONTL) {
 	E := fmt.Sprintf(ERRFMT, "RAICH or VENT")
+	refs := b.refs()
 
-	for i := range in.Rooms {
-		vd := &in.Rooms[i]
+	for _, r := range b.Rooms.items {
+		vd := r.Ventilation
+		if vd == nil {
+			continue
+		}
 
 		// 室検索
-		ri, err := idroom(vd.RoomName, Room, E+vd.RoomName, Simc.msg())
+		ri, err := idroom(r.Name, Room, E+r.Name, Simc.msg())
 		if err != nil {
 			// idroom が C版と同じ "<idroom>" のメッセージを出し済み(C版は -1 のまま続行して未定義動作)
 			Preexit(Simc.stdout())
@@ -259,27 +264,29 @@ func buildVent(in *VentInput, Schdl *SCHDL, Room []*ROOM, Simc *SIMCONTL) {
 		}
 		Rm := Room[ri] //室の参照
 
-		if vd.Vent != nil {
-			Rm.Gve = vd.Vent.Rate
-			Rm.Vesc = roomValPtr(vd.Vent.ScheduleName, Schdl, Simc)
+		if vd.Outdoor != nil {
+			Rm.Gve = vd.Outdoor.Rate
+			Rm.Vesc = roomValPtr(refs.value(vd.Outdoor.Schedule), Schdl, Simc)
 		}
 
-		if vd.Inf != nil {
-			Rm.Gvi = vd.Inf.Rate
-			Rm.Visc = roomValPtr(vd.Inf.ScheduleName, Schdl, Simc)
+		if vd.Infiltration != nil {
+			Rm.Gvi = vd.Infiltration.Rate
+			Rm.Visc = roomValPtr(refs.value(vd.Infiltration.Schedule), Schdl, Simc)
 		}
 	}
 
-	for i := range in.InterRooms {
-		d := &in.InterRooms[i]
+	for _, irv := range b.InterRoomVents.items {
+		name1 := lowerName(refs, &b.Rooms, irv.Room1, "室")
+		name2 := lowerName(refs, &b.Rooms, irv.Room2, "室")
+		schName := refs.scheduleName(irv.Schedule)
 
-		i1, err := idroom(d.RoomName1, Room, E+d.RoomName1, Simc.msg())
+		i1, err := idroom(name1, Room, E+name1, Simc.msg())
 		if err != nil {
 			// idroom が "<idroom>" のメッセージを出し済み(C版は -1 のまま続行して未定義動作)
 			Preexit(Simc.stdout())
 			eeslismExit(1)
 		}
-		i2, err := idroom(d.RoomName2, Room, E+d.RoomName2, Simc.msg())
+		i2, err := idroom(name2, Room, E+name2, Simc.msg())
 		if err != nil {
 			// idroom が "<idroom>" のメッセージを出し済み(C版は -1 のまま続行して未定義動作)
 			Preexit(Simc.stdout())
@@ -289,7 +296,7 @@ func buildVent(in *VentInput, Schdl *SCHDL, Room []*ROOM, Simc *SIMCONTL) {
 		// 室間相互換気量は毎ステップ Aichschdlr が `val[sch]` を引くため、
 		// ポインタではなくスケジュール表の添字で持つ。
 		// したがって envptr のフォールバックは無い。
-		v, err := idsch(d.ScheduleName, Schdl.Sch, E+d.ScheduleName, Simc.msg())
+		v, err := idsch(schName, Schdl.Sch, E+schName, Simc.msg())
 		if err != nil {
 			// C版は -1 のまま結線して実行時に範囲外参照する。
 			// ここでは結線せず、警告(idsch が出力済み)だけにとどめる。

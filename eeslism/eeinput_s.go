@@ -1510,13 +1510,13 @@ func buildModel(doc *InputDocument, Ipath string, Simc *SIMCONTL, M *Model) buil
 			Balloc(Rmvls.Sd, Rmvls.Wall, &Rmvls.Mw, Simc.msg())
 
 		case "RAICH", "VENT":
-			buildVent(sec.Vent, Schdl, Rmvls.Room, Simc)
+			buildVent(doc.buildingFor(sec), Schdl, Rmvls.Room, Simc)
 
 		case "RESI":
-			buildResi(sec.Resi, Schdl, Rmvls.Room, &r.pmvpri, Simc)
+			buildResi(doc.buildingFor(sec), Schdl, Rmvls.Room, &r.pmvpri, Simc)
 
 		case "APPL":
-			buildAppl(sec.Appl, Schdl, Rmvls.Room, Simc)
+			buildAppl(doc.buildingFor(sec), Schdl, Rmvls.Room, Simc)
 
 		case "VCFILE":
 			buildVcfile(sec.Vcfile, Simc.files.vcfileFS(), Simc)

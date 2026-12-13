@@ -1557,7 +1557,7 @@ OBS の多角形は `CasterID` として数える。
   あるなら外表面(EXSRF)が1つ以上あること。C 版はこれらで落ちる(Go 版は入力エラー)。
 
 C 版が受け付けて計算する入力(見つからない名前、外形面が無いときの頂点の少ない多角形)はエラーにしない。
-比較テストの114件・シード20件は Validate nil のまま。ファジング回帰163件の検出数(lift 30・Validate 42)は段階3から変わらない
+比較テストの114件・シード20件は Validate nil のまま。ファジング回帰163件の検出数は幾何を足す前から変わらない
 (回帰入力に幾何の壊れたものが無いため)。
 
 ### Pos
@@ -1568,7 +1568,7 @@ parse の `markLines`(COORDNT は BDP・SBLK・RMP・WD の行、OBS・TREE・PO
 ### CLI の Building 経由(段階4後)
 
 `viaBuilding` の条件は同じ。幾何を含む比較テスト17件も lower した文書を使う。全297入力の per-input の状態
-(lower した文書を使ったか・どこで外れたか)は段階3と完全に同じ(lower 140)。全297入力で CLI の出力は Building を
+(lower した文書を使ったか・どこで外れたか)は幾何を足す前と完全に同じ(段階3では 140、式の名前の検査を取り込んだ後は 139)。全297入力で CLI の出力は Building を
 通さない経路と一致(`TestEntry_ViaBuildingMatchesDirect`)。
 
 ### 一から組んだ日影(`TestBuildingGeometry_FromScratchMatchesC`)
@@ -1588,9 +1588,9 @@ Format したテキストを C 版で計算した .es を `testdata/building_geo
 | `TestBuilding_LiftLowerDocumentAllCases` | 全114件 lift 成功・Validate nil・lift→lower 不動点・JSON 経由も一致(幾何を含む17件の幾何のセクションも元と一致) |
 | `TestBuildingFormat_FixedPoint` | 全114件 Format → ParseBuilding → Format が不動点 |
 | `TestBuildingGeometry_LiftCases` | 幾何の17件: Raw が空、受照面・遮蔽率スケジュールの対象がすべて解決、要素の Pos が BDP/SBLK/RMP/WD 等の行 |
-| `TestBuildingGeometry_Parts`・`_DOM`・`_ValidateCodes`・`_Pos`・`_Format` | 部分の面の解決と改名の追随、参照のある Remove のエラー、Clone・JSON、各検査、エラーの行番号、種類ごとのキー |
+| `TestBuildingGeometry_Parts`・`_DOM`・`_ValidateCodes`・`_Pos`・`_Format`・`_WithExprRefs` | 部分の面の解決と改名の追随、参照のある Remove のエラー(幾何と制御の式の参照を両方数える)、Clone・JSON、各検査、エラーの行番号、種類ごとのキー、式に幾何の名前を書くと dangling-ref |
 | `TestBuildingGeometry_FromScratchMatchesC` | 全12 .es が C 版とバイト一致(通常ビルド・`-tags cmath`) |
-| `TestEntry_ViaBuildingMatchesDirect`(全297入力) | 全件一致、lower した文書を使ったのは 140(段階3と同じ) |
+| `TestEntry_ViaBuildingMatchesDirect`(全297入力) | 全件一致、lower した文書を使ったのは 139(幾何を足す前の式の名前の検査の版と同じ) |
 | `TestCompar`・`EESLISM_BUILDING_ALL=1` の `TestBuilding`/`TestRun` | PASS |
 | snapshot check | 115 ケース 3259 ファイル完全一致 |
 | `FuzzEntryBuilding` 5分 | 9,353 実行で違反なし(panic・hang・crasher なし) |

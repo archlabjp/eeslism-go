@@ -574,3 +574,55 @@ func TestBuildingGeometry_Format(t *testing.T) {
 		}
 	}
 }
+
+// TestBuildingGeometry_WithExprRefs: 制御・カーテンの式の参照(VarRef)と幾何の参照が同じ Building にあるとき、
+// Remove は両方の参照元を数え、式に幾何の名前(受照面・障害物)を書くと解決できない名前として検出される
+// (C 版の ctlvptr も受照面・障害物の名前は引かない)。
+func TestBuildingGeometry_WithExprRefs(t *testing.T) {
+	b := shadedBuilding()
+	south, _ := b.ExteriorSurfaces.IDByName("south")
+	room := b.Rooms.At(0).ID
+	b.Controls.Add(Control{If: &Condition{Left: VarRef{Exterior: south, Var: "Idre"}, Op: ">", Right: ExprVar("100")},
+		Settings: []Setting{{Left: ElementVar(ElementID(room), "Tr"), Right: ExprVar("20")}}})
+	err := b.ExteriorSurfaces.Remove(south)
+	if err == nil {
+		t.Fatal("Remove of the referenced exterior succeeded")
+	}
+	for _, want := range []string{"facades[SouthFacade].exterior", "controls[0].if.left", "rooms[Living].surfaces[0].exterior"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("Remove error does not list %s: %v", want, err)
+		}
+	}
+	// 室を消そうとすると、制御の参照と(部位を通じた)受照面は別々に数えられる
+	if err := b.Rooms.Remove(room); err == nil || !strings.Contains(err.Error(), "controls[0]") {
+		t.Errorf("Remove room referenced by control: %v", err)
+	}
+	if err := b.Facades.Remove(b.Facades.At(0).ID); err == nil || !strings.Contains(err.Error(), "shadingFace") ||
+		strings.Contains(err.Error(), "controls[") {
+		t.Errorf("Remove facade: %v", err)
+	}
+
+	// 式に受照面・障害物の名前を書いても幾何には解決されない
+	for _, name := range []string{"SouthWallFace", "NeighborHouse"} {
+		c := b.Clone()
+		c.Controls.Add(Control{If: &Condition{Left: ExprVar(name), Op: ">", Right: ExprVar("1")},
+			Settings: []Setting{{Left: ElementVar(ElementID(room), "Tr"), Right: ExprVar("20")}}})
+		err := c.Validate()
+		var ves ValidationErrors
+		if !errors.As(err, &ves) {
+			t.Errorf("%s: Validate = %v", name, err)
+			continue
+		}
+		found := false
+		for _, e := range ves {
+			if strings.HasPrefix(e.Path, "controls[1]") && e.Code == "dangling-ref" && strings.Contains(e.Msg, name) {
+				found = true
+			} else if !strings.HasPrefix(e.Path, "controls[1]") {
+				t.Errorf("%s: unexpected %v", name, e)
+			}
+		}
+		if !found {
+			t.Errorf("%s: no dangling-ref for the expression: %v", name, err)
+		}
+	}
+}

@@ -1007,8 +1007,14 @@ func ParseBuilding(r io.Reader, opts EntryOptions) (*Building, error)
 type ParseError struct{ Msg string; Err error }   // Msg = C版と同じ文言("xxx <key> xxx ..." の行)、Err = *ExitError
 func (b *Building) Format(w io.Writer) error       // = FormatWith(w, FormatOptions{})
 func (b *Building) FormatWith(w io.Writer, opts FormatOptions) error
-func (b *Building) FormatMaterials(w io.Writer) error // Materials を wbmlist 形式で
-type FormatOptions struct{ MaterialCatalog string } // 空でなければ wbmlist=<名前>; を書く
+func (b *Building) FormatMaterials(w io.Writer) error     // Materials を wbmlist 形式で
+func (b *Building) FormatCompressors(w io.Writer) error   // Compressors を reflist.efl 形式で
+func (b *Building) FormatPumpFanCurves(w io.Writer) error // PumpFanCurves を pumpfanlst.efl 形式で
+type FormatOptions struct {
+	MaterialCatalog       string // 空でなければ wbmlist=<名前>; を書く
+	EquipmentCatalogFiles bool   // Compressors・PumpFanCurves はカタログ側に置く(検査しない)
+	CatalogFS             fs.FS  // Compressors・PumpFanCurves と比べるカタログ(nil なら ParseBuilding の記録)
+}
 type EntryOptions struct{ ...; Name string }      // Run / ParseBuilding の入力名(既定 "building")
 ```
 
@@ -1118,6 +1124,7 @@ Validate はそれを内部変数名(Expr)と区別できずに通すが、RESI 
   消える)をそのまま使うので、`TITLE foo =;` のような題目も lift → lower で変わらない)。
   これで一から組んだ Building でも Run と Format → テキストの .es の題目行が一致する。
 - 制限: PCMTables は書かない(テキストではファイル名で参照するので、同じ名前のファイルを入力の隣に置く)。
+- Compressors・PumpFanCurves は段階3の「Format」の「圧縮機・ポンプ/ファンの特性」を参照。
   ROOM の形態係数の直接入力(Fij)は未対応でエラー。`TITLE foo;` のように `;` が語に付いた題目は Format したテキストでは末尾の空白が変わり(lift → lower だけなら変わらない)、
   空の題目 `TITLE ;` は TITLE セクションごと落ちる(Simc.Title が "" になる。比較テストの入力には無い)。
 
@@ -1352,9 +1359,39 @@ lower した文書を使った入力は **段階2の 175 → 段階3の 140**。
 ### Format
 
 EQPCAT・SYSCMP・SYSPTH・CONTL を Building の内容から書く(`formatEqcat`・`formatCompnt`・`formatPath`・`formatContl`)。
-Compressors・PumpFanCurves は書かない(テキストはカタログの reflist.efl・pumpfanlst.efl を読む)。
+Compressors・PumpFanCurves はテキストに書かない(下記)。
 SYSCMP に `-`・`=` を含む名前(parse が `Ac=` 等と読む)等、テキストに書けない名前はエラー。
 全114入力でテキスト → Building → テキストが不動点、代表ケースで計算結果がバイト一致。
+
+#### 圧縮機・ポンプ/ファンの特性(Compressors・PumpFanCurves)
+
+**入力テキストには書けない**。C 版は EQPCAT を読むと `mceqcadat.c` が実行ディレクトリの固定名ファイル
+`reflist.efl`(`Refcmpdat`)・`pumpfanlst.efl`(`PFcmpdata`)を `fopen` するだけで、入力テキストに特性を書く
+セクション・キーワードも、別のファイル名を指定するキーワード(WALL の `wbmlist=` に当たるもの)も無い。
+Go 版も同じ(`EntryOptions.CatalogFS` の同名ファイル)。C 版で読めるテキストを保つため、Format はこれらを
+テキストに書かず、カタログ側のファイルとして書く手段を用意した(`FormatMaterials` と同じ考え方)。
+
+- `FormatCompressors`・`FormatPumpFanCurves` が reflist.efl・pumpfanlst.efl の書式で書く(値は読むと同じ値に戻る
+  最短の10進表記。C 版の `Refcmpdat` は注釈行を読めないので注釈は書かない。ポンプ・ファンの係数は末尾の 0 を省く)。
+  これをカタログ(Go は `CatalogFS`、C 版は実行ディレクトリ)に同じ名前で置く。
+- **黙って落とさない**: lift はカタログから読んだ内容を非公開フィールド `Building.eqcatOrigin` に記録する
+  (JSON には出ない。`Clone` は引き継ぐ。Raw の原文・題目の C 版の形と同じ扱い)。Format(`EquipmentCatalogFiles`
+  が false のとき)は、それぞれのリストが空か記録と同じときだけ書き、違えば(プログラムで編集した、圧縮機を足した、
+  JSON から読んで記録が無い、DTO に内蔵した `EqcatInput.Compressors` 等)エラーを返す。`FormatOptions.CatalogFS` を
+  渡すと記録の代わりにそのカタログの reflist.efl・pumpfanlst.efl と比べる(JSON から読んだ Building 向け)。
+  `EquipmentCatalogFiles: true` なら検査しない(呼び出し側が上記のファイルをカタログに置く)。
+- 空のリストは lower が nil にしてカタログを読ませる(Run とテキストで同じ)ので検査しない。
+- Validate は変えていない(テキストに書けるかは Format の問題で、Run は Building の値をそのまま使う)。
+- 互換性への影響: JSON から読んだ Building(カタログの記録が無い)の `Format` は、Compressors・PumpFanCurves が
+  空でなければエラーになった(以前は黙ってカタログの値で計算されるテキストを書いていた)。`CatalogFS` を渡せば従来どおり書ける。
+
+テスト(`building_format_eqcat_test.go`): 冷却コイル + ヒートポンプ(`L2_equipment/cooling_coil/hcc_test.txt`)の圧縮機の
+モーター効率・軸動力係数と、ポンプ(`L2_equipment/pump_pipe/pump_pipe_test.txt`)の `PUMP C` の係数を編集し、
+既定の Format がエラー、`EquipmentCatalogFiles` で書いたテキスト + 書いたカタログで ParseBuilding が同じ Building
+(JSON 一致)・不動点、計算が Run(編集した Building)とバイト一致、編集前とは出力が違うことを確かめる。
+Base の reflist.efl・pumpfanlst.efl を書き直して読むと同じ内容に戻る。C 版(`open_eeslism/build/eeslism`)でも、
+同じ2ケースの書いたテキスト + 書いた reflist.efl・pumpfanlst.efl を実行し、Go 版 CLI の .es と全19ファイルがバイト一致、
+元のカタログで実行した C 版とは4・5ファイルが違う(編集が C 版でも効く)ことを手で確かめた。
 
 ### 一から組んだ系統(`TestBuildingSystem_FromScratchMatchesC`)
 
@@ -1383,8 +1420,8 @@ SYSCMP に `-`・`=` を含む名前(parse が `Ac=` 等と読む)等、テキ�
 - **未接続のポート・分岐の出口の数**: C 版は許すので検査していない。検出するには pflowstrct の意味論(どの出口が
   どの経路に繋がるか)を Validate に持ち込む必要がある。
 - **最大・最小の発生時刻**: 上記 `_dc.es`・`_mc.es` の差は Go 版の計算本体の問題として別途調べる。
-- **Compressors・PumpFanCurves の Format**: テキストに書く手段が無い(カタログ側)。編集した Building を Format すると
-  Run と一致しない。必要なら reflist/pumpfanlst 形式の書き出し(`FormatMaterials` と同様)を足す。
+- **Compressors・PumpFanCurves の Format**: 対応した(上記「圧縮機・ポンプ/ファンの特性」。テキストには書けないので
+  `FormatCompressors`・`FormatPumpFanCurves` でカタログ側に書き、編集を Format が検出してエラーにする)。
 - **buildModel の Building 直受け**: 段階2の申し送りのまま。
 - **式の中の名前**: 下記「値・式の欄の名前の検査」で対応した。
 

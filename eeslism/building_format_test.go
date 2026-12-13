@@ -237,7 +237,8 @@ func TestBuildingFormat_RawWithoutSource(t *testing.T) {
 	if err := json.Unmarshal(data, j); err != nil {
 		t.Fatal(err)
 	}
-	err := j.Format(&buf)
+	// JSON には Compressors・PumpFanCurves のカタログの記録が無いので、比べるカタログを渡す
+	err := j.FormatWith(&buf, FormatOptions{CatalogFS: fuzzCatalog(t)})
 	if err == nil || !strings.Contains(err.Error(), b.Raw[0].Section.Name) {
 		t.Errorf("Format of JSON Raw: err = %v, want error naming %s", err, b.Raw[0].Section.Name)
 	}

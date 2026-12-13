@@ -14,6 +14,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -27,6 +29,24 @@ type FormatOptions struct {
 	// wbmlist.efl と同じ材料・同じ値のときだけ Run と同じ計算になる。テキストから ParseBuilding した
 	// Building はこの場合に当たる)。
 	MaterialCatalog string
+
+	// EquipmentCatalogFiles は、Compressors・PumpFanCurves をカタログ側に書く(FormatCompressors・
+	// FormatPumpFanCurves の出力を reflist.efl・pumpfanlst.efl としてカタログに置く)ことを表す。
+	//
+	// 圧縮機・ポンプ/ファンの特性は入力テキストに書く書式が無い(C 版も Go 版も EQPCAT を読むときに
+	// カタログの固定名ファイル reflist.efl・pumpfanlst.efl を読むだけで、ファイル名を指定する
+	// キーワードも無い)。そのため Format はこれらをテキストに書かない。
+	//   - true: 検査しない(呼び出し側がカタログに置く)。
+	//   - false: それぞれ、空か、カタログと同じ内容(CatalogFS が nil でなければその reflist.efl・
+	//     pumpfanlst.efl、nil なら ParseBuilding がカタログから読んだ内容)のときだけ書ける。違えば
+	//     (プログラムで編集した、JSON から読んでカタログの記録が無い等)Format はエラーを返す
+	//     (書いたテキストを計算すると Run と違う計算になるため。編集を黙って落とさない)。
+	EquipmentCatalogFiles bool
+
+	// CatalogFS は EquipmentCatalogFiles が false のときに Compressors・PumpFanCurves と比べるカタログ
+	// (EntryOptions.CatalogFS と同じ。テキストを計算するときのカタログを渡す)。nil なら
+	// ParseBuilding が読んだ内容と比べる。
+	CatalogFS fs.FS
 }
 
 // Format は Building を入力テキスト(CLI・C 版が読める書式)で w に書く(Go 独自)。
@@ -41,8 +61,9 @@ type FormatOptions struct {
 // そのまま書く。原文の無い Raw(JSON から読んだ Raw 等。Clone は原文を引き継ぐ)はエラー。
 // Raw の DTO を編集しても原文は変わらないので、Format には反映されない。PCMTables(PCM の物性値
 // テーブル)は書かない(テキストでは spcheattable= 等のファイル名で参照するので、同じ名前のファイルを
-// 入力の隣に置くこと)。Compressors・PumpFanCurves(標準圧縮機・ポンプの特性)も書かない(テキストは
-// カタログの reflist.efl・pumpfanlst.efl を読むので、カタログと同じ内容のときだけ Run と一致する)。
+// 入力の隣に置くこと)。Compressors・PumpFanCurves(標準圧縮機・ポンプの特性)も書かない(テキストに
+// 書く書式が C 版にも無く、計算はカタログの reflist.efl・pumpfanlst.efl を読む)。カタログと違う内容なら
+// エラー。カタログ側に書くには FormatCompressors・FormatPumpFanCurves と FormatOptions.EquipmentCatalogFiles。
 // 未対応の項目(ROOM の Fij)や、テキストに書けない名前(空白・`;` を含む名前、SYSCMP で `-`・`=` を
 // 含む名前等。building_system_format.go)を含むとエラー。
 func (b *Building) Format(w io.Writer) error {
@@ -53,6 +74,9 @@ func (b *Building) Format(w io.Writer) error {
 func (b *Building) FormatWith(w io.Writer, opts FormatOptions) error {
 	if b == nil {
 		return errNilBuilding
+	}
+	if err := b.checkEquipmentCatalog(opts); err != nil {
+		return err
 	}
 	doc, err := b.lowerInputDocument()
 	if err != nil {
@@ -88,6 +112,128 @@ func (b *Building) FormatMaterials(w io.Writer) error {
 	}
 	fmt.Fprintf(bw, "*\n")
 	return bw.Flush()
+}
+
+// eqcatOrigin は lift がカタログファイルから読んだ Compressors・PumpFanCurves(Building.eqcatOrigin)。
+type eqcatOrigin struct {
+	compressors []RefCompressorSpec
+	curves      []PumpFanCurveSpec
+}
+
+func (o *eqcatOrigin) clone() *eqcatOrigin {
+	if o == nil {
+		return nil
+	}
+	return &eqcatOrigin{
+		compressors: append([]RefCompressorSpec(nil), o.compressors...),
+		curves:      append([]PumpFanCurveSpec(nil), o.curves...),
+	}
+}
+
+// checkEquipmentCatalog は Compressors・PumpFanCurves を書かずに済むか(テキストを計算したときに
+// カタログから同じものが読まれるか)を確かめる(FormatOptions.EquipmentCatalogFiles 参照)。
+func (b *Building) checkEquipmentCatalog(opts FormatOptions) error {
+	if opts.EquipmentCatalogFiles {
+		return nil
+	}
+	comps := make([]RefCompressorSpec, 0, b.Compressors.Len())
+	for _, c := range b.Compressors.items {
+		comps = append(comps, c.RefCompressorSpec)
+	}
+	var origin *eqcatOrigin
+	where := "ParseBuilding が読んだカタログ"
+	if opts.CatalogFS != nil {
+		origin, where = readEqcatOrigin(opts.CatalogFS), "FormatOptions.CatalogFS"
+	} else {
+		origin = b.eqcatOrigin
+	}
+	var bad []string
+	if len(comps) > 0 && (origin == nil || !slices.Equal(comps, origin.compressors)) {
+		bad = append(bad, "Compressors(reflist.efl)")
+	}
+	if len(b.PumpFanCurves) > 0 && (origin == nil || !slices.Equal(b.PumpFanCurves, origin.curves)) {
+		bad = append(bad, "PumpFanCurves(pumpfanlst.efl)")
+	}
+	if len(bad) == 0 {
+		return nil
+	}
+	if origin == nil {
+		where = "カタログの記録が無い(JSON から読んだ・一から組んだ Building)ので比べられません。" +
+			"FormatOptions.CatalogFS を渡すか、"
+	} else {
+		where += "と違います。"
+	}
+	return fmt.Errorf("eeslism: Format: %s は入力テキストに書けず、%s"+
+		"FormatCompressors・FormatPumpFanCurves で書いたファイルをカタログに置いて FormatOptions.EquipmentCatalogFiles を true にしてください",
+		strings.Join(bad, "・"), where)
+}
+
+// readEqcatOrigin はカタログの reflist.efl・pumpfanlst.efl を読む(無ければ空。ParseBuilding と同じ)。
+func readEqcatOrigin(catalog fs.FS) *eqcatOrigin {
+	return &eqcatOrigin{compressors: Refcmpdat(catalog, msgOut{}), curves: PFcmpdata(catalog, msgOut{})}
+}
+
+// FormatCompressors は Building.Compressors を標準圧縮機特性のカタログ(reflist.efl の書式:
+// 「名称 タイプ e0..e3 d0..d3 w0..w3 Teo0 Teo1 Tco0 Tco1 Meff」の並びと終端の `*`)で w に書く(Go 独自)。
+// カタログのディレクトリ(EntryOptions.CatalogFS。C 版は実行ディレクトリ)に reflist.efl として置けば、
+// Format のテキストがこの圧縮機で計算される(FormatOptions.EquipmentCatalogFiles)。C 版の読み手は
+// 注釈行を読めないので注釈は書かない。値はパースすると同じ値に戻る最短の10進表記で書く。
+func (b *Building) FormatCompressors(w io.Writer) error {
+	if b == nil {
+		return errNilBuilding
+	}
+	bw := bufio.NewWriter(w)
+	for _, c := range b.Compressors.items {
+		for _, s := range []string{c.Name, c.Type} {
+			if !eflWord(s) {
+				return fmt.Errorf("eeslism: FormatCompressors: 名前 %q はカタログに書けません", s)
+			}
+		}
+		toks := []string{c.Name, c.Type}
+		for _, v := range [][]float64{c.E[:], c.D[:], c.W[:], c.TeoRange[:], c.TcoRange[:], {c.MotorEff}} {
+			for _, x := range v {
+				toks = append(toks, fmtF(x))
+			}
+		}
+		fmt.Fprintf(bw, "%s\n", strings.Join(toks, "\t"))
+	}
+	fmt.Fprintf(bw, "*\n")
+	return bw.Flush()
+}
+
+// FormatPumpFanCurves は Building.PumpFanCurves をポンプ・ファンの部分負荷特性のカタログ(pumpfanlst.efl の
+// 書式:「PUMP|FAN タイプ 係数… ;」の行と終端の `*`)で w に書く(Go 独自)。カタログに pumpfanlst.efl として
+// 置けば、Format のテキストがこの特性で計算される(FormatOptions.EquipmentCatalogFiles)。
+// 係数は末尾の 0 を省いて(読むと 0 になる)書く。
+func (b *Building) FormatPumpFanCurves(w io.Writer) error {
+	if b == nil {
+		return errNilBuilding
+	}
+	bw := bufio.NewWriter(w)
+	for _, c := range b.PumpFanCurves {
+		if c.Kind != string(PUMP_TYPE) && c.Kind != string(FAN_TYPE) {
+			return fmt.Errorf("eeslism: FormatPumpFanCurves: 種類 %q は PUMP・FAN のどちらでもありません", c.Kind)
+		}
+		if !eflWord(c.Type) || c.Type[0] == ';' {
+			return fmt.Errorf("eeslism: FormatPumpFanCurves: タイプ %q はカタログに書けません", c.Type)
+		}
+		n := len(c.Coeff)
+		for n > 1 && c.Coeff[n-1] == 0 {
+			n--
+		}
+		toks := []string{c.Kind, c.Type}
+		for _, x := range c.Coeff[:n] {
+			toks = append(toks, fmtF(x))
+		}
+		fmt.Fprintf(bw, "%s ;\n", strings.Join(toks, "\t"))
+	}
+	fmt.Fprintf(bw, "*\n")
+	return bw.Flush()
+}
+
+// eflWord はカタログファイルの1語として書けるか(空白を含まず、終端 `*`・注釈 `!` で始まらない)。
+func eflWord(s string) bool {
+	return s != "" && !strings.ContainsAny(s, " \t\n\r") && s[0] != '*' && s[0] != '!'
 }
 
 // fmtF は浮動小数点数を、パースすると同じ値に戻る最短の10進表記(指数表記なし)にする。

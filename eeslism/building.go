@@ -341,8 +341,13 @@ type Building struct {
 	EvapCoolers         Collection[EvapCooler, CatalogID]         `json:"evapCoolers"`
 	// Compressors は標準圧縮機特性(reflist.efl)、PumpFanCurves はポンプ・ファンの部分負荷特性
 	// (pumpfanlst.efl)。テキストから読んだ Building ではカタログファイルの内容が入る。
+	// 入力テキストには書けない(C 版も Go 版もカタログの固定名ファイルから読む)。Format は
+	// カタログと同じ内容のときだけ省いて書き、違えばエラー(FormatOptions.EquipmentCatalogFiles 参照)。
 	Compressors   Collection[Compressor, CompressorID] `json:"compressors"`
 	PumpFanCurves []PumpFanCurveSpec                   `json:"pumpFanCurves,omitempty"`
+	// eqcatOrigin は lift がカタログ(reflist.efl・pumpfanlst.efl)から読んだ Compressors・PumpFanCurves の
+	// 内容(JSON には出ない。Clone は引き継ぐ)。Format が編集の有無を見るのに使う(building_format.go)。
+	eqcatOrigin *eqcatOrigin
 
 	// Components はシステム要素(SYSCMP)。並び順が要素の順。
 	Components Collection[Component, ComponentID] `json:"components"`
@@ -440,6 +445,8 @@ func (b *Building) Clone() *Building {
 		panic(fmt.Sprintf("eeslism: Building.Clone: %v", err))
 	}
 	c.titleC = b.titleC
+	// カタログから読んだ Compressors・PumpFanCurves(JSON に出ない。Format が使う)
+	c.eqcatOrigin = b.eqcatOrigin.clone()
 	b.clonePos(c) // 元の入力テキストの位置(JSON に出ない)
 	// Raw の原文(JSON に出ない。Format が使う)を引き継ぐ
 	if len(c.Raw) == len(b.Raw) {

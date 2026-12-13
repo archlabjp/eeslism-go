@@ -64,6 +64,11 @@ func liftEqcat(b *Building, sec *InputSection, src posTable) error {
 		b.Compressors.Add(Compressor{RefCompressorSpec: c})
 	}
 	b.PumpFanCurves = append(append([]PumpFanCurveSpec(nil), in.PumpFanCurves...), sec.PumpFanCurves...)
+	// カタログファイルから読んだ分を記録する(Format はこれと同じ内容のときだけ省いて書ける)
+	b.eqcatOrigin = &eqcatOrigin{
+		compressors: append([]RefCompressorSpec(nil), sec.RefCompressors...),
+		curves:      append([]PumpFanCurveSpec(nil), sec.PumpFanCurves...),
+	}
 
 	for i, d := range in.Coils {
 		addAt(b, &b.Coils, Coil{HccCatDef: HccCatDef{Name: d.Name, Et: cloneF(d.Et), Eh: cloneF(d.Eh), KA: cloneF(d.KA)}}, src[&in.Coils[i]])

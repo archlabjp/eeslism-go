@@ -1474,6 +1474,137 @@ C 版が名前の解決エラーを出しながら終了コード 0 で続行す
 - **C 版と Go 版の差(既存)**: 室・RESI・APPL・VENT 等の未定義の名前で、C 版は未指定扱いで計算を続け、Go 版は入力エラーで
   止まる(`roomValPtr`)。Validate はどちらでも入力エラーとして報告する。
 
+## Building の日影計算の幾何(段階4)
+
+DIVID・COORDNT(BDP/SBLK/RMP/WD)・OBS・TREE・POLYGON・SHDSCHTB を Building の型で表し、`Raw` から外した。
+`Raw` に残るのは VCFILE だけ。コードは `building_geometry.go`(型・ハンドル)・`building_geometry_lift.go`・
+`building_geometry_lower.go`・`building_geometry_validate.go`・`building_geometry_format.go`・`building_geometry_pos.go`。
+
+### 型
+
+| フィールド | 型 | テキスト |
+|---|---|---|
+| `ShadowOptions` | `*ShadowOptions{CellSize *float64 [m], MonteCarloRays *int}` | DIVID(`DE` は mm → m) |
+| `Facades` | `Collection[Facade, FacadeID]` | COORDNT の BDP 1つ(`Sunblocks []*Sunblock`=SBLK、`Faces []*ReceivingFace`=RMP、`ReceivingFace.Windows []*FaceWindow`=WD) |
+| `Obstacles` | `Collection[Obstacle, ObstacleID]` | OBS の1行 |
+| `Trees` | `Collection[Tree, TreeID]` | TREE の1行 |
+| `Polygons` | `Collection[Polygon, PolygonID]` | POLYGON の1行(種類 RMP は受照面、OBS は被受照面) |
+| `ShadingSchedules` | `Collection[ShadingSchedule, ShadingScheduleID]` | SHDSCHTB の1行 |
+
+- **ハンドル**: SBLK・RMP・WD は入れ子なので `Collection` ではないが、ID は Building 全体で一意("sblk1"・"rmp1"・"wd1"…。
+  lift が振る。プログラムで組むときは `FacadeFace(facade, i)`・`FacadeWindow(facade, face, i)`・`FacadeSunblock(facade, i)`
+  が未設定なら振って返す)。
+- **名前の参照 → ハンドル**:
+  - 室の部位の `rmp=` → `Surface.ShadingFace FaceID`(RMP・WD・種類 RMP の多角形 `FaceID(PolygonID)`)。
+    **段階1〜3の `Surface.RmpName string` を置き換えた(JSON のキーも `rmpName` → `shadingFace`)**。
+  - BDP の `-exs` → `Facade.Exterior ExteriorID`。
+  - SHDSCHTB の被受照面名 → `ShadingSchedule{Target CasterID, Part string}`。`CasterID` は日よけ・障害物・樹木・
+    種類 OBS の多角形。C 版は1つの要素から複数の被受照面を作り名前を変えるので(BARUKONI は name と "2"〜"5"+name、
+    cube は "2"〜"4"+name、樹木は幹 name+"-m1"〜"-m4" と葉 name)、どの面かを `Part`("" / "2"… / "m1"…)で持つ。
+  - 解決は C 版の対応と同じ先勝ち(受照面は MP の並び: BDP ごとに RMP → その WD、最後に RMP 多角形。被受照面は LP の並び:
+    SBLK → OBS → TREE → OBS 多角形)。改名すると lower が新しい名前を書く。
+  - 見つからない名前は `"?名前"` のまま持つ。C 版は `rmp=`・SHDSCHTB の名前が無くても何にも結び付けずに計算し、`-exs` は
+    メッセージを出して方位角 0 のまま計算するので、Validate も `"?"` をエラーにしない(lower が同じ名前を書き、計算は同じ)。
+- **単位**: SI(長さ m、角度 deg)。DIVID の `DE`(mm)だけ lift が m に換算し、lower が `unitInverse` で戻す。
+  RMP・POLYGON の壁名(`WallName`)は C 版でも計算に使われない名前なので文字列のまま。
+- **使われない幾何**: 日影計算は BDP が1つ以上あるときだけ行われる(`newShadowCalc`)。Facades が無ければ他の幾何は
+  計算に効かないが、Building は保持して書き戻す。
+
+### 使い方
+
+```go
+facade := b.Facades.Add(eeslism.Facade{Name: "SouthFacade", Origin: &eeslism.Point3D{X: 0, Y: 10, Z: 0}, Exterior: south,
+	Faces: []*eeslism.ReceivingFace{{Name: "SouthWallFace", WallName: "Living", Size: &eeslism.SizeWH{W: 6, H: 3},
+		Windows: []*eeslism.FaceWindow{{RmpWindowDef: eeslism.RmpWindowDef{Name: "SouthWinFace",
+			Origin: &eeslism.Point2D{X: 1.5, Y: 0.8}, Size: &eeslism.SizeWH{W: 3, H: 1.5}}}}}}})
+wallFace := b.FacadeFace(facade, 0)      // RMP のハンドル
+winFace := b.FacadeWindow(facade, 0, 0)  // WD のハンドル
+b.Obstacles.Add(eeslism.Obstacle{ObsDef: eeslism.ObsDef{Shape: eeslism.ObsShapeRect, Name: "NeighborHouse", ...}})
+// 部位: {Kind: SurfaceExternalWall, Exterior: south, ..., ShadingFace: wallFace}
+err := b.Facades.Remove(facade) // 部位が受照面を参照しているのでエラー(参照元のパス)
+```
+
+完全な例は `building_geometry_example_test.go`(`shadedBuilding`)。
+
+### 削除と参照
+
+`forEachRef` に幾何の参照(`forEachGeometryRef`: 外形面の外表面、部位の受照面、遮蔽率スケジュールの対象)を足した。
+外形面の `Remove` はその中の受照面・日よけへの参照も数える(`geometryChildren`)。種類 RMP の多角形は `FaceID`、
+OBS の多角形は `CasterID` として数える。
+
+### lift・lower・Format
+
+- 正規の並びは `TITLE GDAT EXSRF PCM WALL WINDOW SUNBRK COORDNT DIVID OBS TREE POLYGON SHDSCHTB ROOM …`(幾何は ROOM の前)。
+  build は幾何を ROOM の後で使うので、セクションの位置は計算に効かない。lift は EXSRF を先に読んでいないと `-exs` を解決できないので、
+  「COORDNT は EXSRF の後」を `liftDeps` に加えた(EXSRF より前の COORDNT は `*LiftError`、CLI は元の文書)。
+  同じ幾何のセクションを2回書くと `*LiftError`(段階1と同じ扱い)。
+- lower は外形面ごとに COORDNT を1つ書く(C 版の BDP ブロックの並び)。DIVID は `ShadowOptions` があるときだけ。
+- Format は SBLK を種類ごとのキー(`-DW`/`-DHWh`/`-DH`/`-DHW`、`-a` は HISASI・SODEKABE、`-ref` は BARUKONI)、OBS を
+  形状ごとのキー(cube は `-WDH -Wa -ref0..3`、他は `-WH -WaWb -ref`)で書く。窓のある RMP の後に `;` の行を書く
+  (C 版 rmpdata は WD の後に `;` か `*` を要る)。数値は指数を使わない。
+
+### Validate の追加(`v.geometry()`)
+
+- **必須**: 外形面・受照面・窓・日よけ・障害物・樹木・多角形の名前、RMP・多角形の壁名、遮蔽率スケジュールの対象。
+- **範囲**: `CellSize` > 0、大きさ ≥ 0、反射率 [0, 1]、地面との距離 ≥ 0、遮蔽率 [0, 1]、日付、期間は12個まで、
+  多角形の頂点は `maxPolygonVertices` まで(3未満は外形面があるときだけ。下記)。
+- **種類**: 日よけの種類(HISASI/BARUKONI/SODEKABE/MADOHIYOKE)、障害物の形状、樹木は treeA、多角形は RMP/OBS(invalid)。
+  種類・形状で書けない値(HISASI の高さ、cube の単一反射率等)は unsupported(Format が書けない)。
+- **参照**: 入れ子 ID の重複(duplicate)、受照面・対象の dangling-ref、遮蔽率スケジュールの対象が RMP 多角形なら kind-mismatch、
+  `Part` がその要素の面に無ければ kind-mismatch、名前で書くと別の要素・面に解決されてしまう参照は ambiguous-ref
+  (先勝ちの対応で別の受照面・被受照面を指す)。
+- **日影計算の前提**(外形面があるとき): 受照面を最初に参照する部位が外表面を持つこと、どの部位も参照しない受照面が
+  あるなら外表面(EXSRF)が1つ以上あること。C 版はこれらで落ちる(Go 版は入力エラー)。
+
+C 版が受け付けて計算する入力(見つからない名前、外形面が無いときの頂点の少ない多角形)はエラーにしない。
+比較テストの114件・シード20件は Validate nil のまま。ファジング回帰163件の検出数(lift 30・Validate 42)は段階3から変わらない
+(回帰入力に幾何の壊れたものが無いため)。
+
+### Pos
+
+parse の `markLines`(COORDNT は BDP・SBLK・RMP・WD の行、OBS・TREE・POLYGON・SHDSCHTB は各行、DIVID はセクション
+最初の語の行)、lift の `addAt`・`setPos`、`posElements` の `geometryPosElements` で、幾何の要素のエラーも行番号付きになる。
+
+### CLI の Building 経由(段階4後)
+
+`viaBuilding` の条件は同じ。幾何を含む比較テスト17件も lower した文書を使う。全297入力の per-input の状態
+(lower した文書を使ったか・どこで外れたか)は段階3と完全に同じ(lower 140)。全297入力で CLI の出力は Building を
+通さない経路と一致(`TestEntry_ViaBuildingMatchesDirect`)。
+
+### 一から組んだ日影(`TestBuildingGeometry_FromScratchMatchesC`)
+
+1室(6 m × 5 m × 3 m)の南面に外形面(BDP)・外壁の受照面(RMP)・窓の受照面(WD)を置き、南 6 m に高さ 6 m の
+隣家の壁(OBS rect)を立てた Building を Go で組み、Validate → Format(`testdata/building_geometry_example/shaded.txt`)→ Run。
+Format したテキストを C 版で計算した .es を `testdata/building_geometry_example/c_output` に置いた。
+
+- Run・Format → EntryContext・C 版の **全12 .es がバイト一致**(通常ビルド・`-tags cmath` とも)。CLI では日影の
+  中間出力 `.gchi` 7ファイルも C 版とバイト一致。冬の日中は受照面の最大 100% が隣家の影になる(`_shadow.gchi`)。
+- 障害物を外すと室の結果が変わる。Format → ParseBuilding → Format は不動点。
+
+### 検証(段階4)
+
+| テスト | 結果 |
+|---|---|
+| `TestBuilding_LiftLowerDocumentAllCases` | 全114件 lift 成功・Validate nil・lift→lower 不動点・JSON 経由も一致(幾何を含む17件の幾何のセクションも元と一致) |
+| `TestBuildingFormat_FixedPoint` | 全114件 Format → ParseBuilding → Format が不動点 |
+| `TestBuildingGeometry_LiftCases` | 幾何の17件: Raw が空、受照面・遮蔽率スケジュールの対象がすべて解決、要素の Pos が BDP/SBLK/RMP/WD 等の行 |
+| `TestBuildingGeometry_Parts`・`_DOM`・`_ValidateCodes`・`_Pos`・`_Format` | 部分の面の解決と改名の追随、参照のある Remove のエラー、Clone・JSON、各検査、エラーの行番号、種類ごとのキー |
+| `TestBuildingGeometry_FromScratchMatchesC` | 全12 .es が C 版とバイト一致(通常ビルド・`-tags cmath`) |
+| `TestEntry_ViaBuildingMatchesDirect`(全297入力) | 全件一致、lower した文書を使ったのは 140(段階3と同じ) |
+| `TestCompar`・`EESLISM_BUILDING_ALL=1` の `TestBuilding`/`TestRun` | PASS |
+| snapshot check | 115 ケース 3259 ファイル完全一致 |
+| `FuzzEntryBuilding` 5分 | 9,353 実行で違反なし(panic・hang・crasher なし) |
+
+### 申し送り
+
+- **頂点の少ない多角形**: 外形面があるときに頂点が3未満の OBS 多角形を書くと Go 版が `LP_COORDNT` で範囲外参照の panic
+  (C 版は未定義動作)。Validate で止めるので Building 経由では起きないが、CLI の直接経路では残っている。
+- **EffectiveDefaults**: 幾何の既定値(反射率・`DE`・`MONT` 等)は埋めない。必要なら段階1の既定値と同様に足す。
+- **`"?名前"` の許容**: 見つからない受照面・被受照面名は C 版に合わせてエラーにしない。利用者に知らせるなら Validate の
+  警告(エラーでない)の仕組みが要る。
+- **`Surface.RmpName` → `ShadingFace`**: JSON のキーが変わった(段階1〜3の JSON は `rmpName` を読み落とす)。
+- **VCFILE**: `Raw` に残る唯一のセクション。
+
 ## context による中断(完了)
 
 ライブラリとして呼んだ計算を、呼び出し側の `context.Context` で途中で止められるようにした(`cancel.go`)。

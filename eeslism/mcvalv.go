@@ -64,6 +64,12 @@ func Valvinit(Valv []*VALV, Mpath []*MPATH) {
 			}
 		} else {
 			Pelm := v.Plist.Pelm[len(v.Plist.Pelm)-1]
+			if len(Pelm.Cmp.Elouts) == 0 || Pelm.Cmp.Elouts[0].Lpath == nil {
+				// 弁のある末端経路の最後の要素(合流点など)の出口が、どの経路にも続いていない。
+				// C版は NULL の lpath を参照してセグメンテーション違反。Go 版は入力エラーで止める。
+				eeslismExitMsg(1, fmt.Sprintf(ERRFMTA, "<Valvinit>",
+					fmt.Sprintf("Name=%s 経路の最後の要素 %s の下流に経路がありません", v.Name, Pelm.Cmp.Name)))
+			}
 			v.MGo = Pelm.Cmp.Elouts[0].Lpath.Go
 			v.MonPlist = Pelm.Cmp.Elouts[0].Lpath
 

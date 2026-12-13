@@ -1617,6 +1617,13 @@ func LP_COORDNT(
 	for i := range poly {
 
 		if poly[i].polyknd == polyKind_OBS {
+			if len(poly[i].P) < 3 {
+				// 法線(HOUSEN2)に頂点が3つ要る。C版は頂点配列の外を読む未定義動作
+				// (ゴミ値で計算を続けるか、頂点0なら INOROUT で停止)。Go 版は入力エラーで止める。
+				fmt.Fprintf(ferr.stdout(), "error--**COORDNT-lp OBS %s 多角形の頂点が3つ未満です N=%d\n", poly[i].polyname, len(poly[i].P))
+				Preexit(ferr.stdout())
+				eeslismExit(1)
+			}
 			lp_k := NewP_MENN()
 			lp_k.opname = poly[i].polyname
 

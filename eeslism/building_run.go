@@ -46,7 +46,7 @@ var errNilBuilding = errors.New("eeslism: nil Building")
 //	rm, _ := out.File("case_rm.es")
 //
 // 最初に b.Validate() を呼び、問題があれば計算せずにその ValidationErrors を返す。
-// b は変更しない(lower した InputDocument を使う)。
+// b は変更しない(移行したセクションは b から直接、それ以外は lower した InputDocument から構築する。lowerForBuild)。
 //
 // 計算はテキスト経路(EntryContext)と同じ「InputDocument → 実行条件の適用 → モデル構築 →
 // 計算」で、同じ内容のテキストを EntryContext で計算した結果と .es は一致する

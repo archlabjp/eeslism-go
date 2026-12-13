@@ -1686,11 +1686,38 @@ snapshot check(115 ケース / 3259 ファイル)を通す。
 | 6 | ROOM | `Rooms`(部位・窓・カーテン) | 最大(約900行)。ラベルの引き継ぎ・`*sfe` は lift が解いている |
 | 7 | SCHTB・SCHNM | `Seasons` 〜 `SwitchSchedules` | SCHNM は設定値と切替が1つの並びなので、評価順の扱いを決めてから |
 | 8 | EQPCAT・SYSCMP・SYSPTH・CONTL | 段階3の型 | 機器・系統・制御 |
-| 9 | 日影の幾何(COORDNT 等)・VCFILE | 段階4の型・Raw | VCFILE は Raw のまま |
+| 9 | 日影の幾何(DIVID・COORDNT・OBS・TREE・POLYGON・SHDSCHTB)・VCFILE | 段階4の型・Raw | VCFILE は Raw のまま |
 
 TITLE・GDAT・WEEK は applyInputDocument が適用する(Building の `Title`・`Run`(`RunOptions`)・`WeekStart` は InputDocument と
 同じ型)。すべて移行したら buildModel は Building と構築順だけを受け取り、viaBuilding(lower した文書との比較)は
 「文書全体を lift・Validate できたか」の判定だけになる。
+
+### 進捗(2026-12)
+
+1〜7 と 9 の幾何(DIVID・COORDNT・OBS・TREE・POLYGON・SHDSCHTB)を移行した。残りは 8(EQPCAT・SYSCMP・SYSPTH・CONTL)と
+VCFILE(Raw のまま。移行しない予定)。各コミットで上記のゲート(go build・go vet・`go test ./eeslism/...`・`EESLISM_BUILDING_ALL=1`・
+snapshot check 115 ケース / 3259 ファイル一致)を通した。
+
+テキストの書き方のうち入力エラーの文言・build の数値に効くものは、lift した Building に **非公開のフィールド**(JSON に出ない)で
+残し、Building のその値が変わっていないときだけ使う(変わっていれば lower と同じ戻し方)。
+
+| フィールド | 中身 | 使う所 |
+|---|---|---|
+| `Layer.textMM` | WALL の層の厚さ [mm](テキストの値) | 分割数・入力エラーの文言(m → mm の逆換算が元の値に戻らないことがある) |
+| `ShadowOptions.textCellMM` | DIVID の DE [mm] | 日影計算の DE |
+| `Surface.exteriorByE` | 外壁等の外表面を `e=` で書いたか | 外表面が1つも無いときの `e=` の入力エラー(ラベルで引き継いだときは出ない) |
+| `Curtain.text`・`textCode` | カーテンの条件式のテキスト | 条件式を変えていなければテキストのまま使う |
+| `Schedule.seq`・`SwitchSchedule.seq` | SCHNM での並び | 設定値と切替をテキストの順に構築する(名前が見つからない入力エラーの順) |
+
+その他の判断:
+
+- **SUNBRK の lift はテキストのタイプを残す**(不正なタイプも含む)。以前は引き継いだ有効なタイプに置き換えていたので、
+  セクションだけの lift で構築すると入力エラーが変わっていた。
+- **ROOM だけの lift は構築済みの外表面の名前を仮に置く**(`buildingForRoom`)。`e=` の外表面が無ければラベルの外表面を使う
+  という C 版の規則を lift が解くため。
+- **WALL の材料**: Building に材料(`Materials`)があれば Run の文書には空のカタログを置き、apply が wbmlist を読まないようにする。
+  材料の無い Building は従来どおり apply が読んだカタログ(`WallCatalog`)を構築に渡す。
+- **SCHNM**: Run(lift していない Building)は設定値 → 切替の順に構築する(lower が書く順と同じ)。
 
 ## context による中断(完了)
 

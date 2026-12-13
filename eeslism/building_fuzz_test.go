@@ -25,8 +25,17 @@ type buildingFuzzMode int
 const (
 	fuzzDirect buildingFuzzMode = iota // Building を経由しない(parse → build。directDoc)
 	fuzzCLI                            // CLI と同じ(parse → viaBuilding の条件付き lift→lower → build)
-	fuzzForced                         // parse 直後に必ず lift→lower(lift が拒む並びは元のまま)
+	fuzzForced                         // parse 直後に必ず lift→lower(lift が拒む並び・系統の無い文書は元のまま)
 )
+
+// lacksSystemSections は、室があるのに SYSCMP か SYSPTH の無い文書なら true。
+func lacksSystemSections(d *InputDocument) bool {
+	has := map[string]bool{}
+	for _, sec := range d.Sections {
+		has[sec.Name] = true
+	}
+	return has["ROOM"] && !(has["SYSCMP"] && has["SYSPTH"])
+}
 
 // runBuildingFuzz は input を mode の経路で計算する。
 func runBuildingFuzz(t *testing.T, input, eflPath string, mode buildingFuzzMode) buildingFuzzOutcome {
@@ -40,6 +49,12 @@ func runBuildingFuzz(t *testing.T, input, eflPath string, mode buildingFuzzMode)
 	opts := EntryOptions{Stdout: &out, Stderr: &out, directDoc: mode == fuzzDirect}
 	if mode == fuzzForced {
 		opts.docHook = func(d *InputDocument) *InputDocument {
+			// 室があるのに SYSCMP・SYSPTH の無い文書は、テキスト経路では「室の要素がありません」の
+			// 入力エラーになるが、lower は室があれば SYSCMP・SYSPTH を書く(Run の ensureSystemSections と
+			// 同じ補完)ので計算できてしまう。CLI は sameBuildOrder が元の文書を選ぶ。ここでも元のまま。
+			if lacksSystemSections(d) {
+				return d
+			}
 			b, err := liftInputDocument(d)
 			if err != nil {
 				return d

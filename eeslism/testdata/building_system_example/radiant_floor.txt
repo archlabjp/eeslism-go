@@ -1,0 +1,57 @@
+TITLE
+	Radiant floor heating built in Go ;
+GDAT
+	FILE w=tokyo_3column_SI.has ;
+	RUN 1/1-1/2 ;
+	PRINT 1/1-1/2 ;
+*
+EXSRF
+	r=0.2 ;
+	south a=0 ;
+	north a=180 ;
+	east a=90 ;
+	west a=270 ;
+	Hor ;
+	earth Z=1.5 ;
+*
+WALL
+	-E:ExtWall GPB-12 FPS-50 RC-150 ;
+	-R:Roof FPS-100 GPB-12 ;
+	-f:FloorPanel WDB-12 <P> WDB-9 FPS-100 ;
+	-c:CeilingPanel WDB-12 <P> WDB-9 FPS-100 ;
+	-F:Floor GPB-12 FPS-100 RC-150 ;
+*
+ROOM
+LivingRoom
+	Vol=100 alc=4.6 south: -E ExtWall 20 ;
+	north: -E ExtWall 20 ;
+	east: -E ExtWall 12.5 ;
+	west: -E ExtWall 12.5 ;
+	Hor: -R Roof 40 ;
+	(Foundation): -f FloorPanel 40 i=FloorPanel alc=6.6 ;
+*
+Foundation
+	Vol=40 alc=4.6 (LivingRoom): -c CeilingPanel i=FloorPanel alc=6.6 ;
+	south: -E ExtWall 8 ;
+	north: -E ExtWall 8 ;
+	earth: -F Floor 40 alc=2.2 ;
+*
+*
+EQPCAT
+	BOI floorboiler Qo=3200 ;
+	PUMP circpump type=C Go=0.128 Wo=60 qef=0.1 ;
+*
+SYSCMP
+	Boiler -c floorboiler ;
+	CircPump -c circpump ;
+*
+SYSPTH
+	FloorHeatingPath -sys A -f W
+	> (0.128) CircPump Boiler FloorPanel >
+	;
+*
+CONTL
+	if (LivingRoom_FloorPanel_Ts < 25) FloorHeatingPath=ON ;
+	LOAD -e Boiler Boiler_Tout=45 ;
+*
+*

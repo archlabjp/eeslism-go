@@ -851,10 +851,11 @@ InputDocument ─buildModel→ Model(内部) → 計算
 - **段階2(完了。下記「Building の計算・読み込み・書き出し(段階2)」)**: 実行条件の適用を parse から
   切り離し(`applyInputDocument`)、`Run(ctx, b, opts)`・`ParseBuilding`・`(*Building).Format` を足した。
   CLI もテキスト → InputDocument → (条件付きで)Building → InputDocument → 既存の `buildModel` を通す。
-- **段階3(未着手)**: `buildModel` を Building 直受けに書き換える(申し送りは段階2の節の末尾)。
+- **段階3(機器・系統・制御。下記「Building の機器・系統・制御(段階3)」)**: EQPCAT・SYSCMP・SYSPTH・CONTL を型で表した。
+- **未着手**: `buildModel` を Building 直受けに書き換える(申し送りは段階2の節の末尾)。
 - **範囲**: GDAT、SCHTB/SCHNM、WEEK、EXSRF、WALL(wbmlist の材料カタログを含む)、WINDOW、SUNBRK、
-  PCM、ROOM(室・部位・窓・隣室・カーテン)、RAICH/VENT、RESI、APPL。機器・系統・制御・VCFILE・
-  日影の幾何(EQPCAT/SYSCMP/SYSPTH/CONTL/VCFILE/COORDNT/OBS/POLYGON/TREE/SHDSCHTB 等)は `Raw` で素通し。
+  PCM、ROOM(室・部位・窓・隣室・カーテン)、RAICH/VENT、RESI、APPL、(段階3で)EQPCAT/SYSCMP/SYSPTH/CONTL。
+  VCFILE・日影の幾何(VCFILE/COORDNT/OBS/POLYGON/TREE/SHDSCHTB 等)は `Raw` で素通し。
 
 ### 型
 
@@ -1218,6 +1219,146 @@ DTO 構造体に非公開フィールドを足す案は、DTO の単体テスト
   必要なら applyInputDocument の Building 経路で `printGdat` 等を出す。
 - **ensureSystemSections**: 外皮だけの Building のために Run/Format が空の SYSCMP/SYSPTH を足す。機器・系統を
   Building に表すときは、その表現の既定値として扱うのがよい。
+
+## Building の機器・系統・制御(段階3)
+
+EQPCAT(reflist・pumpfanlst を含む)・SYSCMP・SYSPTH・CONTL を Building の型で表し、`Raw` から外した。
+`Raw` に残るのは VCFILE と日影の幾何(DIVID/COORDNT/OBS/TREE/POLYGON/SHDSCHTB)だけ。
+コードは `building_system.go`(型)・`building_system_lift.go`・`building_system_lower.go`・
+`building_system_validate.go`・`building_system_format.go`。
+
+### 型
+
+| フィールド | 型 | テキスト |
+|---|---|---|
+| `Coils`・`Boilers`・`Collectors`・`PVs`・`HeatPumps`・`Pipes`・`Tanks`・`HeatExchangers`・`Pumps`・`VAVs`・`OMVAVs`・`StorageHeaters`・`TotalHeatExchangers`・`Desiccants`・`EvapCoolers` | 機種ごとの `Collection`(ID は `CatalogID`) | EQPCAT の HCC・BOI・COL・PV・REFA・PIPE・STANK・HEX・PUMP・VAV・OMVAV・STHEAT・THEX・DESI・EVAC |
+| `Compressors` | `Collection[Compressor, CompressorID]` | reflist.efl(+ EQPCAT に書いた圧縮機) |
+| `PumpFanCurves` | `Collection[...]` | pumpfanlst.efl |
+| `Components` | `Collection[Component, ComponentID]` | SYSCMP の行 |
+| `SystemPaths` | `Collection[SystemPath, SystemPathID]`(分岐は `[]*PathBranch`、ID は `BranchID`) | SYSPTH |
+| `Controls` | `Collection[Control, ControlID]` | CONTL |
+
+- **カタログと要素**: `Component.Catalog` はカタログのハンドル(`CatalogID`。機種はハンドルの接頭辞で決まる)。
+  カタログを持たない要素(弁 V/VT、流入 FLI、HCLD/HCLDW、RMAC/RMACD、QMEAS、ボイラ BA 等)は `Component.Type`。
+  ヒートポンプのカタログは圧縮機を `Compressor CompressorID` で、蓄熱暖房器は PCM を `PCMID` で参照する。
+- **機種固有のパラメータ**: `-V` は FLI → `Inflow`(t=・x= を `VarRef` で)、RMAC → `RoomAC`、RMACD → `RoomACDetail`
+  (未知のキーは `Extra` に順序付きで残す)。`-Tinit` は `InitialTemp`(単一値・`E`・層ごとのリスト)。
+  STANK の `-S` は `Tank.Layout`(`TankLayout{Divisions, Ports}`。ポートの熱交換器も型付き)。
+  これ以外の機種の `-V` 等、型にできない書き方は `*LiftError`(テキスト経路は元の文書で build するので CLI は不変)。
+- **単位**: SI。DESI の粒径(cm → m)・質量(g → kg)・充填密度(g/cm³ → kg/m³)を lift が換算し、lower が
+  `unitInverse`(元の値に戻る最短表記)で戻す。
+- **組み込み要素**: 市水 `_CW`・外気 `_OA` は定数 `CityWater`・`OutdoorAir`(`ElementID`)、室は `ElementID(RoomID)`、
+  放射パネル(パネル層を持つ部位)は `SurfaceID`("sf<n>"。`Surface.ID`)。弁の対(`(A B)`)の2つ目は
+  `SecondValve(id)`(= id + "/2")。どれも `ElementID` として経路・制御から同じ形で参照する。
+  SYSCMP に組み込み要素と同名の行を書くと、build は室の `-Nin` しか使わないので、Building では
+  `Room.SupplyAirInlets *int` にした(`_CW`/`_OA` の FLI の空行は捨てる。他は `*LiftError`)。
+- **SYSPTH**: `SystemPath{Name, System, Fluid, Branches}`、`PathBranch{Name, Flow, Rate *FlowSpec, Nodes}`、
+  `PathNode{Element ElementID, Port string, BatchSchedule SwitchID, Label *string}`。ノードは要素のハンドルで繋ぐ。
+  分岐 ID は Building 全体で一意("br1"…)。分岐名を省略したときの Plist 名(`Path<N>`)とラベル付きノードの名前
+  (`要素:ラベル`)は lower が計算する(`branchPlistName`・`branchLabelName`)。
+- **CONTL の参照 `VarRef`**: `{Element, Schedule, Switch, Exterior, Path, Branch, Var, Expr}` のどれか1つ。
+  `ElementVar(id, "Tout")` 等。名前は lower が書くので改名に追随する。build の解決順(`ctlvptr`: スケジュール →
+  切替 → 気象 → 外表面 → 経路・ラベル → VCFILE → 要素)で lift が解決し、解決できない名前は `"?name"`
+  (`UnresolvedRef`、Validate の dangling-ref)。数字・気象データ・VCFILE は `Expr`。右辺の ON/OFF/COOL/HEAT/数値も `Expr`。
+  `Control{If, And, Or, Settings, Valve}`、`Setting{Load *LoadMode, LoadElement, Left, Right}`。
+
+### 使い方
+
+```go
+b := eeslism.NewBuilding()
+// ... 室・壁(床パネル FloorPanel を含む)を組む
+cat := b.Boilers.Add(eeslism.Boiler{BoilerCatDef: eeslism.BoilerCatDef{Name: "floorboiler", ...}, Rating: &eeslism.ValueRef{Value: &qo}})
+boi := b.Components.Add(eeslism.Component{Name: "Boiler", Catalog: cat})
+pmp := b.Components.Add(eeslism.Component{Name: "CircPump", Catalog: pumpCat})
+panel := b.SurfaceElement(living, 5) // 室 living の 5 番目の部位(パネル)
+path := b.SystemPaths.Add(eeslism.SystemPath{Name: "FloorHeatingPath", Fluid: eeslism.FluidWater,
+	Branches: []*eeslism.PathBranch{{Rate: &eeslism.FlowSpec{Value: &g}, Nodes: []*eeslism.PathNode{
+		{Element: eeslism.ElementID(pmp)}, {Element: eeslism.ElementID(boi)}, {Element: panel}}}}})
+b.Controls.Add(eeslism.Control{Settings: []eeslism.Setting{{Load: &eeslism.LoadMode{}, LoadElement: eeslism.ElementID(boi),
+	Left: eeslism.ElementVar(eeslism.ElementID(boi), "Tout"), Right: eeslism.ExprVar("45")}}})
+b.Components.ByName("Boiler").Name = "MainBoiler" // 経路・制御の参照は追随する
+err := b.Boilers.Remove(cat)                       // 要素が参照しているのでエラー(参照元のパス)
+```
+
+完全な例は `building_system_example_test.go`(`radiantFloorSystem`)。
+
+### 削除と参照
+
+`forEachRef` に機器・系統・制御の参照(`forEachSystemRef`)を足したので、`Remove` は経路・制御・カタログ・圧縮機・PCM
+からの参照を数える。室の `Remove` は室そのもの(`ElementID(room)`)と室の部位(パネル `SurfaceID`)への参照も数え、
+弁の要素は対の2つ目(`SecondValve`)への参照も数える。
+
+### 並び順の正規化と `sameBuildOrder`
+
+lower の SYSCMP は「要素の並び順 → 室の `-Nin` 行」。元のテキストで室の行が要素の間にあっても、build は室の行を
+`-Nin` にしか使わないので計算は変わらない。`sameBuildOrder` は SYSCMP を `canonCompnt`(室の行を名前で集める、
+`_CW`/`_OA` の空の FLI 行を捨てる、数値トークンを正規化)で比べ、空の CONTL セクションの有無は無視する。
+lower は室があれば SYSCMP・SYSPTH を必ず書く(元に無ければ `sameBuildOrder` が外れて元の文書を使う)。
+
+### Validate の追加
+
+カタログ名の必須・重複、ボイラの定格必須、ヒートポンプの圧縮機必須、蓄熱槽の層・ポート(1文字・一意・層の範囲)、
+要素名の必須・重複(組み込み要素・パネル名と衝突も)、カタログか型のどちらか1つ、既知の型、ポート文字、
+`-env` と `-room` の排他、`-roomHeatEff` の範囲、`-monitor` は弁の対だけ、機種と合わないパラメータ、FLI の `Inflow` 必須、
+`-Tinit` の層数、制御対象(`-control`)の機種、OMVAV の `ControlledPanels` 必須、経路の流体(W/A/a)・
+分岐 ID の一意・空の分岐・`Flow` と `Rate` の排他・`BatchSchedule` は STANK だけ・流体と要素の不一致、
+制御の演算子・左辺右辺の必須・弁の行の排他・弁は VT・LOAD のモード(H/C)と左辺が要素、
+名前で書いたときに別のものに解決されてしまう参照(ambiguous-ref。例: 経路と同名のスケジュール)。
+すべての参照の dangling-ref は従来の `refs()`(`systemRefExists`)で検査する。
+
+C 版が許す書き方(`-sys` の値、分岐の出口の数の不一致)は正常入力で使われているので検査しない。
+
+**ファジング回帰**: 163件のうち、従来 Building の段階で検出できなかった58件(パースで止まる71件を除く)のうち
+**38件を機器・系統・制御の lift(22件)・Validate(16件)で検出**するようになった(`TestBuilding_ValidateFuzzRegress` の
+`wantSystem` で固定)。残り20件は内部変数名・実行時のエラー。従来 "run required"・"walls[2].layers required" で
+検出していた 038/041/168 は、機器の lift が先に止める(`*LiftError`)。
+
+### CLI の Building 経由(段階3後)
+
+`viaBuilding` の条件は同じ(lift 成功・Validate nil・lower 成功・`sameBuildOrder`)。機器の入力も同じ条件で通す。
+
+`TestEntry_ViaBuildingMatchesDirect`(`EESLISM_BUILDING_ALL=1`、比較テスト114 + シード20 + 回帰163 = 297 入力)で
+lower した文書を使った入力は **段階2の 175 → 段階3の 140**。内訳の目安(parse 済み文書に `viaBuilding` を直接当てた調査。
+テストの計数と数件ずれる): 比較テスト 113/114 → 113/114、シード 19/20 → 19/20、回帰 43/163 → 17/163。
+比較テストとシードはほぼ変わらない(外れる1件ずつは標準住宅の RESI/APPL の整列。段階2から)。減ったのは回帰で、
+機器・系統・制御の壊れた入力を lift・Validate で検出するようになり、元の文書(C 版と同じメッセージ)で build する
+ようになったため(意図どおり)。回帰で外れる内訳: パース失敗 71、lift 30、Validate 26、`sameBuildOrder` 19。
+全297入力で CLI の出力・標準出力・エラーは Building を通さない経路と完全一致(`TestEntry_ViaBuildingMatchesDirect`)。
+
+### Format
+
+EQPCAT・SYSCMP・SYSPTH・CONTL を Building の内容から書く(`formatEqcat`・`formatCompnt`・`formatPath`・`formatContl`)。
+Compressors・PumpFanCurves は書かない(テキストはカタログの reflist.efl・pumpfanlst.efl を読む)。
+SYSCMP に `-`・`=` を含む名前(parse が `Ac=` 等と読む)等、テキストに書けない名前はエラー。
+全114入力でテキスト → Building → テキストが不動点、代表ケースで計算結果がバイト一致。
+
+### 一から組んだ系統(`TestBuildingSystem_FromScratchMatchesC`)
+
+ボイラ + 循環ポンプ + 床放射パネルの2室(居間・床下)を Go で組み、Validate → Format(`testdata/building_system_example/radiant_floor.txt`)
+→ Run。Format したテキストを C 版で計算した .es を `testdata/building_system_example/c_output` に置いた。
+
+- Run と Format → EntryContext は全 .es がバイト一致。Format → ParseBuilding → Format は不動点。
+- Run と C 版: 12ファイル中10ファイルがバイト一致。`_dc.es`・`_mc.es`(日・月の機器集計)は値はすべて一致し、
+  最大・最小の発生時刻だけが8か所違う(同じ値が続くときにどの時刻を採るか。Go 版の計算本体の差で、Building とは無関係。
+  比較テストの `compareFiles` はこれをメタデータとして数えるだけ)。テストは `compareFiles` の許容差で比べる。
+
+### 検証(段階3)
+
+| テスト | 結果 |
+|---|---|
+| `TestBuilding_LiftLowerDocumentAllCases` | 全114件 lift 成功・Validate nil・lift→lower 不動点・JSON 経由も一致 |
+| `TestBuilding_RoundTripOutputs`(`EESLISM_BUILDING_ALL=1`) | 全114件 バイト一致 |
+| `TestBuildingSystem_DOM`・`_ValidateCodes`・`_LiftParams` | 参照のある Remove のエラー、改名の追随、Clone・JSON、各検査 |
+| `TestBuilding_ValidateFuzzRegress` | 回帰163件: Building 段階で72件検出(うち機器・系統・制御38件) |
+
+### 申し送り
+
+- **未接続のポート・分岐の出口の数**: C 版は許すので検査していない。検出するには pflowstrct の意味論(どの出口が
+  どの経路に繋がるか)を Validate に持ち込む必要がある。
+- **最大・最小の発生時刻**: 上記 `_dc.es`・`_mc.es` の差は Go 版の計算本体の問題として別途調べる。
+- **Compressors・PumpFanCurves の Format**: テキストに書く手段が無い(カタログ側)。編集した Building を Format すると
+  Run と一致しない。必要なら reflist/pumpfanlst 形式の書き出し(`FormatMaterials` と同様)を足す。
+- **buildModel の Building 直受け**: 段階2の申し送りのまま。
 
 ## context による中断(完了)
 

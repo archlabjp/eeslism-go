@@ -19,11 +19,70 @@ lift した Building から構築する。セクションの lift はセクシ�
 */
 package eeslism
 
+import "sort"
+
 // builtFromBuilding は buildModel が Building から直接構築するセクション。
 // それ以外のセクションは InputDocument の DTO から構築する(移行中)。
 var builtFromBuilding = map[string]bool{
 	"EXSRF": true, "PCM": true, "WINDOW": true, "SUNBRK": true, "WALL": true,
-	"ROOM":  true, "RAICH": true, "VENT": true, "RESI": true, "APPL": true,
+	"ROOM": true, "RAICH": true, "VENT": true, "RESI": true, "APPL": true,
+}
+
+// scheduleBuilding はスケジュール(SCHTB・SCHNM)の構築元の Building を返す。文書が Building を
+// lower したものならその Building 全体、そうでなければスケジュールだけを lift した Building。
+func (doc *InputDocument) scheduleBuilding() *Building {
+	if doc.building != nil {
+		return doc.building
+	}
+	return liftedSchedules(doc.Schtb, doc.Schnm)
+}
+
+// liftedSchedules は SCHTB・SCHNM の DTO だけを lift した Building(Schtable・Schdata・テスト用。
+// nil のものは無いものとする)。
+func liftedSchedules(tb *SchtbInput, nm *SchnmInput) *Building {
+	b := &Building{}
+	b.init()
+	liftSchedules(b, tb, nm, nil)
+	return b
+}
+
+// annualScheduleDefs は年間の設定値・切替スケジュールを、構築する順に名前の形で返す(buildSchnm)。
+// lift した Building(すべてに SCHNM での並びがある)はテキストの順、それ以外は設定値 → 切替の順
+// (lower が書く順)。
+func (b *Building) annualScheduleDefs() []AnnualScheduleDef {
+	refs := b.refs()
+	type item struct {
+		def AnnualScheduleDef
+		seq int
+	}
+	var items []item
+	textOrder := true
+	for _, s := range b.Schedules.items {
+		def := AnnualScheduleDef{Kind: SchnmValue, Name: s.Name}
+		for _, e := range s.Entries {
+			def.Entries = append(def.Entries, AnnualScheduleEntry{
+				Day: refs.dayScheduleName(e.Day), Season: refs.seasonName(e.Season), Weekday: refs.weekdayName(e.Weekdays)})
+		}
+		items = append(items, item{def, s.seq})
+		textOrder = textOrder && s.seq > 0
+	}
+	for _, s := range b.SwitchSchedules.items {
+		def := AnnualScheduleDef{Kind: SchnmSwitch, Name: s.Name}
+		for _, e := range s.Entries {
+			def.Entries = append(def.Entries, AnnualScheduleEntry{
+				Day: refs.daySwitchName(e.Day), Season: refs.seasonName(e.Season), Weekday: refs.weekdayName(e.Weekdays)})
+		}
+		items = append(items, item{def, s.seq})
+		textOrder = textOrder && s.seq > 0
+	}
+	if textOrder {
+		sort.SliceStable(items, func(i, j int) bool { return items[i].seq < items[j].seq })
+	}
+	defs := make([]AnnualScheduleDef, len(items))
+	for i, it := range items {
+		defs[i] = it.def
+	}
+	return defs
 }
 
 // buildingFor は sec の構築元の Building を返す。文書が Building を lower したもの

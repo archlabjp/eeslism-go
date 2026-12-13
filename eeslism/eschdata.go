@@ -177,12 +177,13 @@ func buildDayweek(in *WeekInput, tbl *DayweekTable, daywk []int, ferr msgOut) {
 // 処理は次の2つに分割されている(doc/library_api_design.md 判断1)。
 //
 //	parseSchtb : SCHTB のトークン列 → *SchtbInput (DTO)
-//	buildSchtb : DTO → SCHDL.Seasn / Wkdy / Dsch / Dscw
+//	liftedSchedules: DTO → Building(Seasons・WeekdaySets・DaySchedules・DaySwitches)
+//	buildSchtb : Building → SCHDL.Seasn / Wkdy / Dsch / Dscw
 //
 // `schtba` は入力ファイルそのものではなく、前処理 `Eespre` が行頭 `%s` の論理行だけを
 // 集めた文字列(schtba.ewk 相当)である。詳細は dto_sched.go の冒頭コメントを参照。
 func Schtable(schtba string, Schdl *SCHDL) {
-	buildSchtb(parseSchtb(NewEeTokens(schtba)), Schdl)
+	buildSchtb(liftedSchedules(parseSchtb(NewEeTokens(schtba)), nil), Schdl)
 }
 
 // schtbEntryTokens は `;`(または行頭 `*`)までのトークンを返す。
@@ -327,7 +328,10 @@ func parseSchtb(section *EeTokens) *SchtbInput {
 	return in
 }
 
-// buildSchtb は SCHTB の DTO から内部モデル(SCHDL.Seasn / Wkdy / Dsch / Dscw)を構築する。
+// buildSchtb は Building の季節・曜日・1日のスケジュール(Seasons・WeekdaySets・DaySchedules・
+// DaySwitches)から内部モデル(SCHDL.Seasn / Wkdy / Dsch / Dscw)を構築する。
+// テキスト経路(Schtable・buildModel。SCHTB の DTO を lift した Building)と Building 経路(Run)が
+// 共有する唯一の構築処理(building_build.go)。
 //
 // テキスト経路(Schtable)とプログラマティック経路が共有する唯一の構築処理。
 // ここで行うこと:
@@ -350,9 +354,9 @@ func parseSchtb(section *EeTokens) *SchtbInput {
 //     更新しておらず、常に Nmod=1(dcode[0]=最後のコード)になっていた。
 //     C版どおり「重複を除いた出現順」に直した(Nmod は len(dcode) に統合)。ただし dcode は
 //     **C版・Go版のどちらでも一度も読まれないデッドフィールド**である。
-func buildSchtb(in *SchtbInput, Schdl *SCHDL) {
+func buildSchtb(b *Building, Schdl *SCHDL) {
 	// 季節設定
-	for _, s := range in.Seasons {
+	for _, s := range b.Seasons.items {
 		n := len(s.Periods)
 		Sn := SEASN{
 			name: s.Name, // 季節名
@@ -368,7 +372,7 @@ func buildSchtb(in *SchtbInput, Schdl *SCHDL) {
 	}
 
 	// 曜日設定
-	for _, w := range in.Weekdays {
+	for _, w := range b.WeekdaySets.items {
 		Wk := WKDY{
 			name: w.Name, // 曜日名
 		}
@@ -385,7 +389,7 @@ func buildSchtb(in *SchtbInput, Schdl *SCHDL) {
 	}
 
 	// 設定値スケジュール定義
-	for _, v := range in.ValueSchedules {
+	for _, v := range b.DaySchedules.items {
 		n := len(v.Periods)
 		Dh := DSCH{
 			name:  v.Name, // 設定値名
@@ -403,7 +407,7 @@ func buildSchtb(in *SchtbInput, Schdl *SCHDL) {
 	}
 
 	// 切替設定スケジュール定義
-	for _, w := range in.SwitchSchedules {
+	for _, w := range b.DaySwitches.items {
 		n := len(w.Periods)
 		Dw := DSCW{
 			name:  w.Name, // 切り替え設定名
@@ -457,7 +461,8 @@ var schnmEntryRe = regexp.MustCompile(`^(\w+)(?::(\w*))?(?:-(\w+))?`)
 // 処理は次の2つに分割されている(doc/library_api_design.md 判断1)。
 //
 //	parseSchnm : SCHNM のトークン列 → *SchnmInput (DTO)
-//	buildSchnm : DTO → SCHDL.Sch / Scw(および Val / Isw の確保)
+//	liftedSchedules: DTO → Building(Schedules・SwitchSchedules)
+//	buildSchnm : Building → SCHDL.Sch / Scw(および Val / Isw の確保)
 //
 // `schnma` は入力ファイルそのものではなく、前処理 `Eespre` が行頭 `%sn` の論理行だけを
 // 集めた文字列(schnma.ewk 相当)である。
@@ -466,7 +471,7 @@ var schnmEntryRe = regexp.MustCompile(`^(\w+)(?::(\w*))?(?:-(\w+))?`)
 // 曜日表(`daywk`)を名前解決・展開に使うため、**Schtable / Dayweek の後**でしか呼べない。
 // 引数 dsn はセクション名リテラルなので build には渡さない(規範)。
 func Schdata(schnma string, dsn string, daywk []int, Schdl *SCHDL, ferr msgOut) {
-	buildSchnm(parseSchnm(NewEeTokens(schnma), ferr), daywk, Schdl, ferr)
+	buildSchnm(liftedSchedules(nil, parseSchnm(NewEeTokens(schnma), ferr)), daywk, Schdl, ferr)
 }
 
 // parseSchnm は SCHNM のトークン列を解釈して DTO を返す。
@@ -528,15 +533,19 @@ func parseSchnm(section *EeTokens, ferr msgOut) *SchnmInput {
 	return in
 }
 
-// buildSchnm は SCHNM の DTO から年間スケジュール(SCHDL.Sch / Scw)を構築する。
+// buildSchnm は Building の年間スケジュール(Schedules・SwitchSchedules)から内部モデル
+// (SCHDL.Sch / Scw)を構築する。
 //
-// テキスト経路(Schdata)とプログラマティック経路が共有する唯一の構築処理。
+// テキスト経路(Schdata・buildModel。SCHNM の DTO を lift した Building)と Building 経路(Run)が
+// 共有する唯一の構築処理(building_build.go)。参照(季節・曜日・1日のスケジュール)は名前に戻して
+// C版と同じ規則で引く。設定値と切替はテキストでは1つの並びなので、lift した Building はその順に
+// 構築する(annualScheduleDefs。名前が見つからない入力エラーの順を C版と同じにするため)。
 // ここで行うこと:
 //   - 季節名 → Schdl.Seasn の添字、曜日設定名 → Schdl.Wkdy の要素、
 //     1日スケジュール名 → Schdl.Dsch / Dscw の添字 の名前解決
 //   - 季節の期間(年末跨ぎを含む)と曜日設定による365日分の展開
 //   - **Val / Isw の確定サイズでの確保**(dto_sched.go の不変条件を参照)
-func buildSchnm(in *SchnmInput, daywk []int, Schdl *SCHDL, ferr msgOut) {
+func buildSchnm(b *Building, daywk []int, Schdl *SCHDL, ferr msgOut) {
 	const dmax = 366
 
 	// 名前が見つからないとき C版(idssn/idwkd/iddsc/iddsw)は
@@ -553,7 +562,7 @@ func buildSchnm(in *SchnmInput, daywk []int, Schdl *SCHDL, ferr msgOut) {
 	Dsch := Schdl.Dsch
 	Dscw := Schdl.Dscw
 
-	for _, def := range in.Schedules {
+	for _, def := range b.annualScheduleDefs() {
 		// 年間スケジュールの初期化
 		S := newSCH(def.Name, -1)
 

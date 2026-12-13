@@ -1451,13 +1451,14 @@ func buildModel(doc *InputDocument, Ipath string, Simc *SIMCONTL, M *Model) buil
 	// -------------------------------------------------------
 	// スケジュ－ル表の構築
 	// -------------------------------------------------------
-	buildSchtb(doc.Schtb, Schdl)
+	sb := doc.scheduleBuilding()
+	buildSchtb(sb, Schdl)
 	Schname(Schdl)
 
 	// -------------------------------------------------------
 	//  季節、曜日によるスケジュ－ル表の組み合わせの構築
 	// -------------------------------------------------------
-	buildSchnm(doc.Schnm, Simc.Daywk, Schdl, Simc.msg())
+	buildSchnm(sb, Simc.Daywk, Schdl, Simc.msg())
 
 	for i := range doc.Sections {
 		sec := &doc.Sections[i]

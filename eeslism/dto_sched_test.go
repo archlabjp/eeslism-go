@@ -156,9 +156,9 @@ func schedTextSchdl() (*SCHDL, []int) {
 func schedDTOSchdl() (*SCHDL, []int) {
 	daywk := schedTestDaywk()
 	schdl := new(SCHDL)
-	buildSchtb(schtbSampleInput(), schdl)
+	buildSchtb(liftedSchedules(schtbSampleInput(), nil), schdl)
 	Schname(schdl)
-	buildSchnm(schnmSampleInput(), daywk, schdl, stderrMsg())
+	buildSchnm(liftedSchedules(nil, schnmSampleInput()), daywk, schdl, stderrMsg())
 	return schdl, daywk
 }
 
@@ -213,7 +213,7 @@ func TestParseSchtb_TerminatorIsNotAnElement(t *testing.T) {
 
 	// build まで通したときの N も C版と一致する
 	var schdl SCHDL
-	buildSchtb(in, &schdl)
+	buildSchtb(liftedSchedules(in, nil), &schdl)
 	if schdl.Dsch[0].N != 1 || len(schdl.Dsch[0].stime) != 1 {
 		t.Errorf("DSCH.N = %d (stime=%v), want 1", schdl.Dsch[0].N, schdl.Dsch[0].stime)
 	}
@@ -236,7 +236,7 @@ func TestParseSchtb_EmptyDefinition(t *testing.T) {
 	}
 
 	var schdl SCHDL
-	buildSchtb(in, &schdl)
+	buildSchtb(liftedSchedules(in, nil), &schdl)
 	if schdl.Dscw[0].N != 0 || len(schdl.Dscw[0].dcode) != 0 {
 		t.Errorf("空の DSCW: N=%d len(dcode)=%d, want 0 0", schdl.Dscw[0].N, len(schdl.Dscw[0].dcode))
 	}
@@ -269,7 +269,7 @@ func TestParseSchtb_MultipleDefinitionsInOneBlock(t *testing.T) {
 	// C版は `Sn->N = js+1` / `Dh->N = ++jsc` をループ外で1回しか実行しないため
 	// 最後以外の定義の N が 0 のまま残るが、DTO 経路は各定義に正しい N を入れる。
 	var schdl SCHDL
-	buildSchtb(in, &schdl)
+	buildSchtb(liftedSchedules(in, nil), &schdl)
 	if schdl.Seasn[0].N != 1 || schdl.Seasn[1].N != 1 {
 		t.Errorf("SEASN.N = %d, %d, want 1, 1", schdl.Seasn[0].N, schdl.Seasn[1].N)
 	}
@@ -298,7 +298,7 @@ func TestParseSchtb_SwitchCodeUnreadableIsEmpty(t *testing.T) {
 	}
 
 	var schdl SCHDL
-	buildSchtb(in, &schdl)
+	buildSchtb(liftedSchedules(in, nil), &schdl)
 	if got := schdl.Dscw[0].mode[0]; got != ControlSWType(0) {
 		t.Errorf("mode[0] = %q, want NUL", got)
 	}
@@ -319,7 +319,7 @@ func TestParseSchtb_ExponentialValue(t *testing.T) {
 
 func TestBuildSchtb_FromHandBuiltDTO(t *testing.T) {
 	var schdl SCHDL
-	buildSchtb(schtbSampleInput(), &schdl)
+	buildSchtb(liftedSchedules(schtbSampleInput(), nil), &schdl)
 
 	// 季節: 月日 → 通日
 	if diff := cmp.Diff([]int{308}, schdl.Seasn[0].sday); diff != "" {
@@ -363,7 +363,7 @@ func TestBuildSchtb_FromHandBuiltDTO(t *testing.T) {
 // 旧 Go 実装は集計ループが時間帯ループの外にあり常に Nmod=1 だった。
 func TestBuildSchtb_NmodCountsDistinctCodes(t *testing.T) {
 	var schdl SCHDL
-	buildSchtb(schtbSampleInput(), &schdl)
+	buildSchtb(liftedSchedules(schtbSampleInput(), nil), &schdl)
 
 	tests := []struct {
 		name  string
@@ -394,9 +394,9 @@ func TestBuildSchtb_NmodCountsDistinctCodes(t *testing.T) {
 // DAYweek に無い曜日名は黙って無視される(C版と同じ)。**実データには無い形**。
 func TestBuildSchtb_UnknownWeekdayNameIsIgnored(t *testing.T) {
 	var schdl SCHDL
-	buildSchtb(&SchtbInput{
+	buildSchtb(liftedSchedules(&SchtbInput{
 		Weekdays: []WeekdayDef{{Name: "W", Days: []string{"Mon", "Nichiyobi", "Sun"}}},
-	}, &schdl)
+	}, nil), &schdl)
 
 	want := [8]bool{true, false, false, false, false, false, true, false}
 	if diff := cmp.Diff(want, schdl.Wkdy[0].wday); diff != "" {
@@ -551,13 +551,13 @@ func TestBuildSchnm_SwitchExpansion(t *testing.T) {
 func TestBuildSchnm_UnassignedDayStaysMinusOne(t *testing.T) {
 	daywk := schedTestDaywk()
 	schdl := new(SCHDL)
-	buildSchtb(schtbSampleInput(), schdl)
+	buildSchtb(liftedSchedules(schtbSampleInput(), nil), schdl)
 	Schname(schdl)
-	buildSchnm(&SchnmInput{Schedules: []AnnualScheduleDef{
+	buildSchnm(liftedSchedules(nil, &SchnmInput{Schedules: []AnnualScheduleDef{
 		{Kind: SchnmValue, Name: "OnlySummer", Entries: []AnnualScheduleEntry{
 			{Day: "TrsetC", Season: "Summer"},
 		}},
-	}}, daywk, schdl, stderrMsg())
+	}}), daywk, schdl, stderrMsg())
 
 	sch := findSch(t, schdl.Sch, "OnlySummer")
 	if sch.day[150] != 1 {
@@ -953,8 +953,8 @@ func TestSchtbInput_JSONRoundTrip(t *testing.T) {
 	}
 
 	var a, c SCHDL
-	buildSchtb(orig, &a)
-	buildSchtb(&back, &c)
+	buildSchtb(liftedSchedules(orig, nil), &a)
+	buildSchtb(liftedSchedules(&back, nil), &c)
 	if diff := cmp.Diff(&a, &c, schedCmpOptions()); diff != "" {
 		t.Errorf("JSON 往復前後で SCHDL が一致しない (-before +after):\n%s", diff)
 	}
@@ -977,14 +977,14 @@ func TestSchnmInput_JSONRoundTrip(t *testing.T) {
 
 	daywk := schedTestDaywk()
 	a := new(SCHDL)
-	buildSchtb(schtbSampleInput(), a)
+	buildSchtb(liftedSchedules(schtbSampleInput(), nil), a)
 	Schname(a)
-	buildSchnm(orig, daywk, a, stderrMsg())
+	buildSchnm(liftedSchedules(nil, orig), daywk, a, stderrMsg())
 
 	c := new(SCHDL)
-	buildSchtb(schtbSampleInput(), c)
+	buildSchtb(liftedSchedules(schtbSampleInput(), nil), c)
 	Schname(c)
-	buildSchnm(&back, daywk, c, stderrMsg())
+	buildSchnm(liftedSchedules(nil, &back), daywk, c, stderrMsg())
 
 	if diff := cmp.Diff(a, c, schedCmpOptions()); diff != "" {
 		t.Errorf("JSON 往復前後で SCHDL が一致しない (-before +after):\n%s", diff)

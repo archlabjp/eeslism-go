@@ -44,36 +44,38 @@ func (b *Building) lower(forBuild bool) (*InputDocument, error) {
 		doc.building = b
 	}
 
-	// スケジュール
-	doc.Schtb = &SchtbInput{}
-	for _, s := range b.Seasons.items {
-		doc.Schtb.Seasons = append(doc.Schtb.Seasons, SeasonDef{Name: s.Name, Periods: append([]SeasonPeriod(nil), s.Periods...)})
-	}
-	for _, w := range b.WeekdaySets.items {
-		doc.Schtb.Weekdays = append(doc.Schtb.Weekdays, WeekdayDef{Name: w.Name, Days: append([]string(nil), w.Days...)})
-	}
-	for _, d := range b.DaySchedules.items {
-		doc.Schtb.ValueSchedules = append(doc.Schtb.ValueSchedules, DayValueSchedule{Name: d.Name, Periods: append([]DayValuePeriod(nil), d.Periods...)})
-	}
-	for _, d := range b.DaySwitches.items {
-		doc.Schtb.SwitchSchedules = append(doc.Schtb.SwitchSchedules, DaySwitchSchedule{Name: d.Name, Periods: append([]DaySwitchPeriod(nil), d.Periods...)})
-	}
-	doc.Schnm = &SchnmInput{}
-	for _, s := range b.Schedules.items {
-		def := AnnualScheduleDef{Kind: SchnmValue, Name: s.Name}
-		for _, e := range s.Entries {
-			def.Entries = append(def.Entries, AnnualScheduleEntry{
-				Day: l.dayScheduleName(e.Day), Season: l.seasonName(e.Season), Weekday: l.weekdayName(e.Weekdays)})
+	// スケジュール(buildModel に渡す文書では Building から構築するので書かない)
+	if !forBuild {
+		doc.Schtb = &SchtbInput{}
+		for _, s := range b.Seasons.items {
+			doc.Schtb.Seasons = append(doc.Schtb.Seasons, SeasonDef{Name: s.Name, Periods: append([]SeasonPeriod(nil), s.Periods...)})
 		}
-		doc.Schnm.Schedules = append(doc.Schnm.Schedules, def)
-	}
-	for _, s := range b.SwitchSchedules.items {
-		def := AnnualScheduleDef{Kind: SchnmSwitch, Name: s.Name}
-		for _, e := range s.Entries {
-			def.Entries = append(def.Entries, AnnualScheduleEntry{
-				Day: l.daySwitchName(e.Day), Season: l.seasonName(e.Season), Weekday: l.weekdayName(e.Weekdays)})
+		for _, w := range b.WeekdaySets.items {
+			doc.Schtb.Weekdays = append(doc.Schtb.Weekdays, WeekdayDef{Name: w.Name, Days: append([]string(nil), w.Days...)})
 		}
-		doc.Schnm.Schedules = append(doc.Schnm.Schedules, def)
+		for _, d := range b.DaySchedules.items {
+			doc.Schtb.ValueSchedules = append(doc.Schtb.ValueSchedules, DayValueSchedule{Name: d.Name, Periods: append([]DayValuePeriod(nil), d.Periods...)})
+		}
+		for _, d := range b.DaySwitches.items {
+			doc.Schtb.SwitchSchedules = append(doc.Schtb.SwitchSchedules, DaySwitchSchedule{Name: d.Name, Periods: append([]DaySwitchPeriod(nil), d.Periods...)})
+		}
+		doc.Schnm = &SchnmInput{}
+		for _, s := range b.Schedules.items {
+			def := AnnualScheduleDef{Kind: SchnmValue, Name: s.Name}
+			for _, e := range s.Entries {
+				def.Entries = append(def.Entries, AnnualScheduleEntry{
+					Day: l.dayScheduleName(e.Day), Season: l.seasonName(e.Season), Weekday: l.weekdayName(e.Weekdays)})
+			}
+			doc.Schnm.Schedules = append(doc.Schnm.Schedules, def)
+		}
+		for _, s := range b.SwitchSchedules.items {
+			def := AnnualScheduleDef{Kind: SchnmSwitch, Name: s.Name}
+			for _, e := range s.Entries {
+				def.Entries = append(def.Entries, AnnualScheduleEntry{
+					Day: l.daySwitchName(e.Day), Season: l.seasonName(e.Season), Weekday: l.weekdayName(e.Weekdays)})
+			}
+			doc.Schnm.Schedules = append(doc.Schnm.Schedules, def)
+		}
 	}
 	if b.WeekStart != nil {
 		w := *b.WeekStart

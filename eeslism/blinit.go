@@ -560,7 +560,7 @@ func buildWall(b *Building, catalog []WallMaterial, Wall *[]*WALL, dfwl *DFWL, p
 			case l.Thickness != nil:
 				// 厚さのある一般材料
 				L := l.thicknessMM() // 部材厚さ [mm]
-				var ND int        // 内部分割数
+				var ND int           // 内部分割数
 				if l.Divisions != nil {
 					ND = *l.Divisions - 1
 				} else if L >= 50. {

@@ -945,6 +945,9 @@ type Schedule struct {
 	ID      ScheduleID      `json:"id"`
 	Name    string          `json:"name"`
 	Entries []ScheduleEntry `json:"entries,omitempty"`
+
+	// seq は lift が読んだ SCHNM での並び(1始まり。0 は不明。JSON には出ない。annualScheduleDefs)。
+	seq int
 }
 
 // ScheduleEntry は年間設定値スケジュールの1要素。
@@ -959,6 +962,9 @@ type SwitchSchedule struct {
 	ID      SwitchID      `json:"id"`
 	Name    string        `json:"name"`
 	Entries []SwitchEntry `json:"entries,omitempty"`
+
+	// seq は Schedule.seq と同じ。
+	seq int
 }
 
 // SwitchEntry は年間切替スケジュールの1要素。

@@ -312,6 +312,7 @@ func liftSchedules(b *Building, tb *SchtbInput, nm *SchnmInput, src posTable) {
 				}
 				s.Entries = append(s.Entries, se)
 			}
+			s.seq = di + 1
 			addAt(b, &b.Schedules, s, line)
 		case SchnmSwitch:
 			s := SwitchSchedule{Name: def.Name}
@@ -328,6 +329,7 @@ func liftSchedules(b *Building, tb *SchtbInput, nm *SchnmInput, src posTable) {
 				}
 				s.Entries = append(s.Entries, se)
 			}
+			s.seq = di + 1
 			addAt(b, &b.SwitchSchedules, s, line)
 		}
 	}

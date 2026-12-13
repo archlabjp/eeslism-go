@@ -211,7 +211,8 @@ func EntryWithOptions(InFile string, efl_path string, opts EntryOptions) error {
 /*
 EntryContext は EntryWithOptions と同じ計算を、ctx による中断付きで行う
 (Go 独自の関数。C版に対応する関数は無い)。EntryWithOptions は
-context.Background() を渡してこれを呼ぶ(中断しない。CLI もこちら)。
+context.Background() を渡してこれを呼ぶ(中断しない)。CLI(main.go)は Ctrl-C・SIGTERM で
+取り消される ctx を渡してこれを直接呼ぶ。
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()

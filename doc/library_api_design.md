@@ -1609,7 +1609,8 @@ Format したテキストを C 版で計算した .es を `testdata/building_geo
 
 ライブラリとして呼んだ計算を、呼び出し側の `context.Context` で途中で止められるようにした(`cancel.go`)。
 既知の「遅い入力」(上記「壊れた入力のファジング」の残り 1.)も、入力値に上限を設けずに(C版との一致を崩さずに)
-呼び出し側の期限で止められる。CLI・`Entry`・`EntryWithOptions` の挙動(出力ファイル・標準出力・終了コード)は不変。
+呼び出し側の期限で止められる。`Entry`・`EntryWithOptions` の挙動(出力ファイル・標準出力・終了コード)は不変。
+CLI はその後 Ctrl-C(SIGINT)・SIGTERM で中断するようにした(下記「CLI」。シグナルが来なければ挙動は不変)。
 
 ### API
 
@@ -1663,8 +1664,9 @@ if errors.As(err, &ie) {
   SIMCONTL を持たない計算関数へは、既に受けている `ferr msgOut`(`Simc.msg()` が `cancel` を詰める)で届ける
   (`SHADOW`/`SHADOWlp`)。`msgOut` も持たない PCM の物性関数(`FNPCMStatefun`/`FNPCMstate_table`)は
   末尾に引数 `cancel *cancelPoll` を足した(呼び出し元はすべて `Simc` を持つ)。単体テストは nil を渡す。
-- **取り消しのできない ctx(`context.Background()`。CLI・`Entry`・`EntryWithOptions`)では `cancelPoll` は nil** で、
-  確認はすべて nil 判定1回で終わる。
+- **取り消しのできない ctx(`context.Background()`。`Entry`・`EntryWithOptions`)では `cancelPoll` は nil** で、
+  確認はすべて nil 判定1回で終わる。CLI はシグナル用の取り消し可能な ctx を渡すので確認が走るが、
+  下記「性能」の取り消し可能な ctx の計測のとおり差は揺れの範囲内。
 - `check()` は `ctx.Done()` の非ブロッキング受信1回(チャネルが空かの atomic 読み出しで済み、ロックを取らない)。
   `tick()` は呼び出し回数を数え 1024 回に1回だけ `check()` する(内側のループ用)。PCM のループはループ変数で
   1024 回に1回 `check()` する。
@@ -1716,16 +1718,27 @@ if errors.As(err, &ie) {
 - **同じプロセスでの再実行**: 中断は実行ごとの状態(`SIMCONTL`/`simRun`/`Model`)の中で起き、パッケージ変数を持たないので、
   中断のあと正常に実行した結果は単独実行と一致する(`TestEntry_ContextNotCanceledMatches`)。
 
-### CLI
+### CLI(Ctrl-C による中断)
 
-挙動は変えていない(`main.go` は `EntryWithOptions` = `context.Background()`。確認は nil 判定のみ)。
+`main.go` は `signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)` で作った ctx を
+`EntryContext` に渡す(`os.Interrupt`・`syscall.SIGTERM` は linux・windows・js/wasm のいずれにもあるので
+ビルドタグで分けていない)。テキスト入力の経路はすべて `EntryContext` の中(Building 経由の `viaBuilding` も
+`eeReadInput` の中)なので、どの経路でも同じ確認箇所で止まる。
 
-**Ctrl-C(SIGINT)の提案(未実装)**: `main.go` で `ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)` を作り
-`EntryContext(ctx, ...)` を呼べば、Ctrl-C で計算を止め、開いたファイルを閉じて(ログ等はフラッシュ済みの状態で)終了できる。
-ただし現在の CLI は SIGINT でプロセスが即座に終了し(終了コード 130 相当)、ディスクには `.ewk`・途中の `.log`/`.gchi` が残るのに対し、
-この案では defer で閉じてから `*InterruptedError` を返すので、終了コード(1 か 130 にするか)・標準エラーの表示・
-閉じ方が変わる(C版は SIGINT で即終了)。C版との一致を優先して今回は入れていない。入れる場合は、終了コードを 130 にし、
-2回目の Ctrl-C では `stop()` 後の既定動作で即終了させるのがよい。
+- **1回目の Ctrl-C / SIGTERM**: ctx が取り消され、計算の区切りで止まって開いたファイルを閉じ(ログ等はフラッシュ済み)、
+  標準エラーに1行出して**終了コード 130**(128 + SIGINT。SIGTERM でも同じ値)で終わる。
+  例: `eeslism: シグナルを受けて計算を中断しました(中断箇所: SHADOW): interrupt signal received`
+  (中断箇所は `InterruptedError.Func`、末尾は `context.Cause(ctx)`)。
+- **2回目の Ctrl-C**: ctx が取り消された時点で `stop()` を呼んでシグナルの横取りをやめるので、Go の既定動作で即終了する
+  (止まるまでの数 ms の間に後始末を待てない場合の逃げ道)。
+- **シグナルが来なければ**出力ファイル・標準出力・標準エラー・終了コードはすべて従来どおり
+  (`tests/comparison/snapshot.sh check` で 115 ケース・3259 ファイルがバイト一致)。
+- **C版・従来の CLI との違い**: 従来は SIGINT でプロセスが即座に終了していた(C版も同じ)。中断後にディスクに残るもの
+  (`.ewk`・途中までの `.log`/`.gchi`・`_bdh.es`。`.es` は残らない)は同じだが、閉じてから終わる点、
+  標準エラーの1行、終了コードがシグナルによる終了から 130 になる点が変わる。
+- テスト: `main_test.go` の `TestCLI_InterruptBySIGINT`(テストバイナリ自身を CLI として起動し、日影計算が極端に遅い入力
+  (`ctxSlowCases` の `window_negative_height`)で標準出力に最初の行が出た後に SIGINT を送り、終了コード 130 と
+  メッセージを確かめる。時刻に依存しないので高負荷でも落ちない。windows・js では skip)。
 
 ### テスト(`entry_context_test.go`)
 

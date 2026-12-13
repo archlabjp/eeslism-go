@@ -2,10 +2,13 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log"
 	"os"
+	"os/signal"
+	"syscall"
 
 	"github.com/akamensky/argparse"
 	eeslism "github.com/archlabjp/eeslism-go/eeslism"
@@ -26,9 +29,9 @@ main (Main Entry Point of EESLISM Go)
     機器のカタログデータなどが格納されたディレクトリを指定します。
   これらの引数は、シミュレーションの入力条件を定義し、
   様々な建物のエネルギー性能を評価するための柔軟性を提供します。
-- **シミュレーションの実行**: `eeslism.EntryWithOptions(*filename, *efl_path, opts)` を呼び出すことで、
+- **シミュレーションの実行**: `eeslism.EntryContext(ctx, *filename, *efl_path, opts)` を呼び出すことで、
   実際のエネルギーシミュレーションが開始されます。
-  `eeslism.EntryWithOptions`関数は、入力データの読み込み、モデルの初期化、
+  `eeslism.EntryContext`関数は、入力データの読み込み、モデルの初期化、
   時間ステップごとの計算ループ、そして結果の出力といった一連のプロセスを統括します。
 - **ログ出力**: `log.SetFlags(log.Lmicroseconds)` は、
   ログメッセージにマイクロ秒単位のタイムスタンプを含める設定です。
@@ -63,18 +66,54 @@ func main() {
 	// 	os.Chdir(*efl_path)
 	// }
 
+	// Ctrl-C(SIGINT)・SIGTERM で計算を中断する(Go 独自。C版は SIGINT で即終了)。
+	// 1回目のシグナルで ctx を取り消し、EntryContext は計算の区切りで止まって開いたファイルを
+	// 閉じてから *InterruptedError を返す。取り消しと同時に stop() でシグナルの横取りをやめるので、
+	// 2回目の Ctrl-C は Go の既定動作(即終了)になる。
+	// シグナルが来なければ計算・出力・終了コードは EntryWithOptions(context.Background())と同じ。
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	go func() {
+		<-ctx.Done()
+		stop()
+	}()
+
 	// Entry と同じく os.Stdout / os.Stderr に出す。PropagatePanics により、Go の panic
 	// (Go 版のバグや想定外の入力による実行時エラー)は *PanicError に変えず、従来どおり
 	// Go ランタイムの panic 表示(発生箇所からのスタックトレース)・終了コード 2 で終わる。
 	opts := eeslism.EntryOptions{Stdout: os.Stdout, Stderr: os.Stderr, PropagatePanics: true}
-	if err := eeslism.EntryWithOptions(*filename, *efl_path, opts); err != nil {
+	// テキスト入力の経路(Building 経由 = viaBuilding を含む)はすべて EntryContext の中で ctx を見る。
+	if err := eeslism.EntryContext(ctx, *filename, *efl_path, opts); err != nil {
 		// C版が exit(code) していた致命的エラー。メッセージは Entry が出力済みなので
 		// 何も表示せず、C版と同じ終了コードで終了する。
 		var exitErr *eeslism.ExitError
 		if errors.As(err, &exitErr) {
 			os.Exit(exitErr.Code)
 		}
+		// シグナルによる中断。中断した計算(関数名)を表示し、SIGINT の慣例の 130 で終了する。
+		var intErr *eeslism.InterruptedError
+		if errors.As(err, &intErr) {
+			fmt.Fprintln(os.Stderr, interruptMessage(intErr, context.Cause(ctx)))
+			os.Exit(exitCodeInterrupted)
+		}
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+}
+
+// exitCodeInterrupted はシグナルで計算を中断したときの終了コード(128 + SIGINT の 2。シェルの慣例)。
+// SIGTERM による中断も同じ値にする。
+const exitCodeInterrupted = 130
+
+// interruptMessage はシグナルで中断したときに標準エラーへ出す1行を作る。
+// cause は context.Cause(ctx)(例: "interrupt signal received")。
+func interruptMessage(e *eeslism.InterruptedError, cause error) string {
+	where := ""
+	if e.Func != "" {
+		where = fmt.Sprintf("(中断箇所: %s)", e.Func)
+	}
+	if cause == nil {
+		cause = e.Err
+	}
+	return fmt.Sprintf("eeslism: シグナルを受けて計算を中断しました%s: %v", where, cause)
 }

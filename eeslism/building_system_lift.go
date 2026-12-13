@@ -1,0 +1,854 @@
+package eeslism
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+)
+
+/*
+building_system_lift.go (EQPCAT/SYSCMP/SYSPTH/CONTL の InputDocument → Building)
+
+名前による参照は build と同じ規則でハンドルに解決する(解決できない名前は "?名前")。
+テキストの約束事は次のように解く:
+
+  - SYSCMP の `<室名> -Nin n` は Room.SupplyAirInlets。組込み要素 `_CW`/`_OA` に `-type FLI -V … *` を
+    書いた行は C版でも設定が捨てられる(使われない FLIN が1つ増えるだけ)ので落とす。
+  - `-V`/`-S`/`-Tinit` のトークン列は機種ごとの型(InflowParams・RoomACParams・RoomACDetailParams・
+    InitialTemp)に、EQPCAT STANK の `-S` は TankLayout に読む。
+  - 経路の `<名前>[<識別子>]`・`<名前>/<スケジュール>`・`<名前>:<ラベル>` は PathNode の各欄。
+  - 制御式の名前は C版 ctlvptr の探索順(設定値スケジュール → 切替スケジュール → 気象変数 → 外表面 →
+    経路 → 名前付き末端経路 → VCFILE → システム要素)で VarRef にする。
+
+Building で表せない書き方(解釈できない `-V` の中身、組込み要素への機器の指定、同じ室の -Nin の
+重複など)は *LiftError。
+*/
+
+// liftSystem は EQPCAT・SYSCMP・SYSPTH・CONTL を Building に入れる(外皮・スケジュールの後に呼ぶ)。
+func liftSystem(b *Building, eq, cmp, pth, ctl *InputSection) error {
+	if eq != nil {
+		if err := liftEqcat(b, eq); err != nil {
+			return err
+		}
+	}
+	l := &sysLifter{b: b}
+	if cmp != nil && cmp.Compnt != nil {
+		if err := l.components(cmp.Compnt); err != nil {
+			return err
+		}
+	}
+	if pth != nil && pth.Path != nil {
+		l.paths(pth.Path)
+	}
+	l.resolveComponentRefs()
+	if ctl != nil && ctl.Contl != nil {
+		l.controls(ctl.Contl)
+	}
+	return l.err
+}
+
+// ---------------------------------------------------------------------------
+// EQPCAT
+// ---------------------------------------------------------------------------
+
+func liftEqcat(b *Building, sec *InputSection) error {
+	in := sec.Eqcat
+	if in == nil {
+		in = new(EqcatInput)
+	}
+	// 参照カタログ(buildEqcat と同じく DTO 内蔵 → カタログファイルの順)
+	for _, c := range append(append([]RefCompressorSpec(nil), in.Compressors...), sec.RefCompressors...) {
+		b.Compressors.Add(Compressor{RefCompressorSpec: c})
+	}
+	b.PumpFanCurves = append(append([]PumpFanCurveSpec(nil), in.PumpFanCurves...), sec.PumpFanCurves...)
+
+	for _, d := range in.Coils {
+		b.Coils.Add(Coil{HccCatDef: HccCatDef{Name: d.Name, Et: cloneF(d.Et), Eh: cloneF(d.Eh), KA: cloneF(d.KA)}})
+	}
+	for _, d := range in.Boilers {
+		c := Boiler{Name: d.Name, UnlimitedCapacity: d.UnlimitedCapacity, Energy: d.Energy, PartLoad: d.PartLoad,
+			BelowMin: d.BelowMin, Qmin: cloneF(d.Qmin), Efficiency: cloneF(d.Efficiency), PumpPower: cloneF(d.PumpPower)}
+		if d.Rating != "" {
+			c.Rating = b.valueRefPtr(d.Rating) // Boicaint: 設定値スケジュール → envptr
+		}
+		b.Boilers.Add(c)
+	}
+	for _, d := range in.Collectors {
+		b.Collectors.Add(Collector{CollCatDef: CollCatDef{Name: d.Name, Kind: d.Kind, B0: cloneF(d.B0), B1: cloneF(d.B1),
+			Fd: cloneF(d.Fd), Ac: cloneF(d.Ac), Ag: cloneF(d.Ag)}})
+	}
+	for _, d := range in.PVs {
+		b.PVs.Add(PVArray{PVCatDef: clonePVCatDef(d)})
+	}
+	for _, d := range in.Refrigerators {
+		c := HeatPump{Name: d.Name, HeatSource: d.HeatSource, UnlimitedCapacity: d.UnlimitedCapacity,
+			PartLoad: d.PartLoad, Modes: append([]string(nil), d.Modes...), Cool: cloneRefaRating(d.Cool),
+			Heat: cloneRefaRating(d.Heat), PumpPower: cloneF(d.PumpPower)}
+		if d.Compressor != "" {
+			c.Compressor = CompressorID(UnresolvedRef(d.Compressor))
+			// buildRefaCat は圧縮機の Type(cname)で最初に一致したものを使う
+			for _, cp := range b.Compressors.items {
+				if cp.Type == d.Compressor {
+					c.Compressor = cp.ID
+					break
+				}
+			}
+		}
+		b.HeatPumps.Add(c)
+	}
+	for _, d := range in.Pipes {
+		b.Pipes.Add(Pipe{PipeCatDef: PipeCatDef{Name: d.Name, Kind: d.Kind, Ko: cloneF(d.Ko)}})
+	}
+	for _, d := range in.Tanks {
+		c := Tank{Name: d.Name, Vol: cloneF(d.Vol), KAside: cloneF(d.KAside), KAtop: cloneF(d.KAtop),
+			KAbtm: cloneF(d.KAbtm), Gxr: cloneF(d.Gxr)}
+		if d.Spec != nil {
+			lay, err := parseTankLayout(d.Spec)
+			if err != nil {
+				return &LiftError{Section: "EQPCAT", Msg: fmt.Sprintf("STANK %s: %v", d.Name, err)}
+			}
+			c.Layout = lay
+		}
+		b.Tanks.Add(c)
+	}
+	for _, d := range in.HeatExchangers {
+		b.HeatExchangers.Add(HeatExchanger{HexCatDef: HexCatDef{Name: d.Name, Eff: cloneF(d.Eff), KA: cloneF(d.KA)}})
+	}
+	for _, d := range in.Pumps {
+		b.Pumps.Add(Pump{PumpCatDef: clonePumpCatDef(d)})
+	}
+	for _, d := range in.Vavs {
+		b.VAVs.Add(VAVUnit{VavCatDef: VavCatDef{Name: d.Name, Kind: d.Kind, Gmax: cloneF(d.Gmax), Gmin: cloneF(d.Gmin), DTset: cloneF(d.DTset)}})
+	}
+	for _, d := range in.OMVavs {
+		b.OMVAVs.Add(OMVAVUnit{OMVavCatDef: OMVavCatDef{Name: d.Name, Gmax: cloneF(d.Gmax), Gmin: cloneF(d.Gmin)}})
+	}
+	for _, d := range in.StorageHeaters {
+		c := StorageHeater{Name: d.Name, Q: cloneF(d.Q), Hcap: cloneF(d.Hcap), KA: cloneF(d.KA), Eff: cloneF(d.Eff)}
+		if d.PCMName != "" {
+			// Stheatint は最後に一致した PCM を使う
+			c.PCM = PCMID(UnresolvedRef(d.PCMName))
+			for _, p := range b.PCMs.items {
+				if p.Name == d.PCMName {
+					c.PCM = p.ID
+				}
+			}
+		}
+		b.StorageHeaters.Add(c)
+	}
+	for _, d := range in.TotalHeatExchangers {
+		b.TotalHeatExchangers.Add(TotalHeatExchanger{ThexCatDef: ThexCatDef{Name: d.Name, Et: cloneF(d.Et), Eh: cloneF(d.Eh)}})
+	}
+	for _, d := range in.Desiccants {
+		b.Desiccants.Add(Desiccant{Name: d.Name, ParticleDiameter: cmToM(d.R), Mass: gToKg(d.Ms),
+			PackingDensity: gcm3ToKgm3(d.Rows), Uad: cloneF(d.Uad), A: cloneF(d.A)})
+	}
+	for _, d := range in.EvapCoolers {
+		b.EvapCoolers.Add(EvapCooler{EvacCatDef: EvacCatDef{Name: d.Name, N: cloneI(d.N), Nlayer: cloneI(d.Nlayer),
+			Awet: cloneF(d.Awet), Adry: cloneF(d.Adry), Hwet: cloneF(d.Hwet), Hdry: cloneF(d.Hdry)}})
+	}
+	return nil
+}
+
+// parseTankLayout は STANK の `-S` のトークン列を TankLayout にする(Stankmemloc と同じ解釈)。
+// Stankmemloc が読み飛ばす語・入力エラーになる語はエラー(Building で表さない)。
+func parseTankLayout(spec []string) (*TankLayout, error) {
+	lay := &TankLayout{}
+	seenN := false
+	for _, ss := range spec {
+		if strings.HasPrefix(ss, "N=") {
+			n, err := strconv.Atoi(ss[2:])
+			if err != nil || seenN {
+				return nil, fmt.Errorf("槽分割 %q を表せません", ss)
+			}
+			lay.Divisions, seenN = n, true
+			continue
+		}
+		c := strings.IndexByte(ss, ':')
+		if c != 1 {
+			return nil, fmt.Errorf("流入出口 %q を表せません", ss)
+		}
+		p := TankPort{Ident: ss[:1]}
+		after := ss[c+1:]
+		if k := strings.IndexByte(after, '-'); k >= 0 {
+			in, err1 := strconv.Atoi(after[:k])
+			out, err2 := strconv.Atoi(after[k+1:])
+			if err1 != nil || err2 != nil {
+				return nil, fmt.Errorf("流入出口 %q を表せません", ss)
+			}
+			p.InLayer, p.OutLayer = in, out
+		} else if k := strings.IndexByte(after, '_'); k >= 0 {
+			in, err := strconv.Atoi(after[:k])
+			if err != nil {
+				return nil, fmt.Errorf("流入出口 %q を表せません", ss)
+			}
+			p.InLayer = in
+			hx := &TankHeatExchanger{}
+			rest := after[k+1:]
+			eq := strings.IndexByte(rest, '=')
+			if rest == "" || eq < 0 {
+				return nil, fmt.Errorf("内蔵熱交換器 %q を表せません", ss)
+			}
+			val := rest[eq+1:]
+			switch rest[0] {
+			case 'e':
+				v, err := strconv.ParseFloat(val, 64)
+				if err != nil {
+					return nil, fmt.Errorf("内蔵熱交換器 %q を表せません", ss)
+				}
+				hx.Effectiveness = &v
+			case 'K':
+				v, err := strconv.ParseFloat(val, 64)
+				if err != nil {
+					return nil, fmt.Errorf("内蔵熱交換器 %q を表せません", ss)
+				}
+				hx.KA = &v
+			case 'd':
+				s := strings.IndexByte(val, '_')
+				if s < 0 {
+					return nil, fmt.Errorf("内蔵熱交換器 %q を表せません", ss)
+				}
+				d, err1 := strconv.ParseFloat(val[:s], 64)
+				l, err2 := strconv.ParseFloat(val[s+1:], 64)
+				if err1 != nil || err2 != nil {
+					return nil, fmt.Errorf("内蔵熱交換器 %q を表せません", ss)
+				}
+				hx.Diameter, hx.Length = &d, &l
+			default:
+				return nil, fmt.Errorf("内蔵熱交換器 %q を表せません", ss)
+			}
+			p.HeatExchanger = hx
+		} else {
+			return nil, fmt.Errorf("流入出口 %q を表せません", ss)
+		}
+		lay.Ports = append(lay.Ports, p)
+	}
+	return lay, nil
+}
+
+// ---------------------------------------------------------------------------
+// SYSCMP・SYSPTH・CONTL
+// ---------------------------------------------------------------------------
+
+type sysLifter struct {
+	b   *Building
+	err error
+	// 要素の名前の参照(全要素を登録した後に解決する)
+	pending []func()
+}
+
+func (l *sysLifter) fail(section, format string, a ...any) {
+	if l.err == nil {
+		l.err = &LiftError{Section: section, Msg: fmt.Sprintf(format, a...)}
+	}
+}
+
+// elementRef は名前を要素のハンドルにする(FindComponent と同じく並び順で最初)。
+func (l *sysLifter) elementRef(name string) ElementID {
+	if id, ok := l.b.elementIDByName(name); ok {
+		return id
+	}
+	return ElementID(UnresolvedRef(name))
+}
+
+// isBuiltinName は SYSCMP で組込み要素(_CW・_OA・室)への追記になる名前か(buildCompo の Ncrm)。
+func (b *Building) isBuiltinName(name string) (*Room, bool) {
+	if name == CITYWATER_NAME || name == OUTDRAIR_NAME {
+		return nil, true
+	}
+	if r := b.Rooms.ByName(name); r != nil {
+		return r, true
+	}
+	return nil, false
+}
+
+func (l *sysLifter) components(in *CompntInput) error {
+	b := l.b
+	type item struct {
+		d  *CompntDef
+		id ComponentID
+	}
+	var items []item
+	for i := range in.Components {
+		d := &in.Components[i]
+		if d.PairName == "" {
+			if r, ok := b.isBuiltinName(d.Name); ok {
+				if err := liftBuiltinEntry(r, d); err != nil {
+					return err
+				}
+				continue
+			}
+		}
+		c := Component{Name: d.Name, PairName: d.PairName, Type: d.Type,
+			Inlets: cloneI(d.Nin), Outlets: cloneI(d.Nout),
+			InPorts: append([]string(nil), d.InPorts...), OutPorts: append([]string(nil), d.OutPorts...),
+			Length: cloneF(d.Length), RoomHeatEff: cloneF(d.RoomHeatEff), Wet: d.Wet, WetRHout: cloneF(d.WetRHout),
+			PCMWeight: cloneF(d.PCMWeight), Ac: cloneF(d.Ac), PVcap: cloneF(d.PVcap), Area: cloneF(d.Area)}
+		if d.InPorts == nil {
+			c.InPorts = nil
+		}
+		if d.OutPorts == nil {
+			c.OutPorts = nil
+		}
+		if d.Catalog != "" && d.Type != "" {
+			return &LiftError{Section: "SYSCMP", Msg: fmt.Sprintf("%s: -c と -type の両方があります", d.Name)}
+		}
+		if d.Catalog != "" {
+			if e, ok := b.catalogByName(d.Catalog); ok {
+				c.Catalog = e.id
+			} else {
+				c.Catalog = CatalogID(UnresolvedRef(d.Catalog))
+			}
+		}
+		if d.Params != nil && d.TInit != nil {
+			return &LiftError{Section: "SYSCMP", Msg: fmt.Sprintf("%s: -V/-S と -Tinit の両方があります", d.Name)}
+		}
+		if d.Params != nil {
+			if err := liftComponentParams(b, &c, d); err != nil {
+				return err
+			}
+		}
+		if d.TInit != nil {
+			t, err := parseInitialTemp(d.TInit)
+			if err != nil {
+				return &LiftError{Section: "SYSCMP", Msg: fmt.Sprintf("%s: -Tinit %v", d.Name, err)}
+			}
+			c.InitialTemp = t
+		}
+		id := b.Components.Add(c)
+		items = append(items, item{d, id})
+	}
+	// 名前の参照は全要素(室・パネル・SYSCMP)が揃ってから解決する
+	for _, it := range items {
+		d, c := it.d, b.Components.Get(it.id)
+		if d.Env != "" {
+			v := l.varRef(d.Env, varCtxEnv)
+			c.Env = &v
+		}
+		if d.Room != "" {
+			c.Room = resolveName(&b.Rooms, d.Room)
+		}
+		if d.Exs != "" {
+			c.Exterior = resolveName(&b.ExteriorSurfaces, d.Exs)
+		}
+		if d.HccName != "" {
+			c.ControlledCoil = l.elementRefKind(d.HccName, HCCOIL_TYPE, HCLOADW_TYPE)
+		}
+		if d.PanelName != "" {
+			c.ControlledPanel = l.elementRefKind(d.PanelName, RDPANEL_TYPE)
+		}
+		if d.Control != "" {
+			for _, n := range strings.Split(d.Control, "-") {
+				c.ControlledPanels = append(c.ControlledPanels, l.elementRef(n))
+			}
+		}
+		if d.Monitor != "" {
+			name := d.Monitor
+			cc := c
+			l.pending = append(l.pending, func() { cc.Monitor = l.branchByPlistName(name) })
+		}
+	}
+	return nil
+}
+
+// elementRefKind は名前 name で種類が kinds のどれかの最初の要素(hccptr・rdpnlptr は種類が
+// 合うまで探す)。無ければ名前で最初の要素(Validate が種類の食い違いにする)、それも無ければ未解決。
+func (l *sysLifter) elementRefKind(name string, kinds ...EqpType) ElementID {
+	for _, e := range l.b.elements() {
+		if e.name != name {
+			continue
+		}
+		for _, k := range kinds {
+			if e.kind == k {
+				return e.id
+			}
+		}
+	}
+	return l.elementRef(name)
+}
+
+// liftBuiltinEntry は組込み要素と同じ名前の SYSCMP の行(buildCompo は既存の要素への追記として
+// 扱う)を読む。室の `-Nin` だけが効く。`_CW`/`_OA` に `-type FLI`(と `-V`)だけを書いた行は
+// C版でも捨てられるので落とす。それ以外は表せない。
+func liftBuiltinEntry(r *Room, d *CompntDef) error {
+	rest := *d
+	rest.Name, rest.Nin = "", nil
+	if r == nil {
+		rest.Params = nil
+		if rest.Type == FLIN_TYPE {
+			rest.Type = ""
+		}
+	}
+	if !isZeroCompntDef(&rest) || (r == nil && d.Nin != nil) {
+		return &LiftError{Section: "SYSCMP", Msg: fmt.Sprintf("組込み要素 %s への指定は -Nin(室)だけを表せます", d.Name)}
+	}
+	if r != nil && d.Nin != nil {
+		if r.SupplyAirInlets != nil {
+			return &LiftError{Section: "SYSCMP", Msg: fmt.Sprintf("室 %s の -Nin が2回あります", d.Name)}
+		}
+		r.SupplyAirInlets = cloneI(d.Nin)
+	}
+	return nil
+}
+
+func isZeroCompntDef(d *CompntDef) bool {
+	return d.Name == "" && d.PairName == "" && d.Catalog == "" && d.Type == "" && d.Nin == nil && d.Nout == nil &&
+		d.InPorts == nil && d.OutPorts == nil && d.Length == nil && d.Env == "" && d.Room == "" &&
+		d.RoomHeatEff == nil && d.Exs == "" && d.Params == nil && d.TInit == nil && d.HccName == "" &&
+		d.PanelName == "" && !d.Wet && d.WetRHout == nil && d.Control == "" && d.Monitor == "" &&
+		d.PCMWeight == nil && d.Ac == nil && d.PVcap == nil && d.Area == nil
+}
+
+// liftComponentParams は `-V`/`-S` の中身を要素の種類ごとの型にする。
+func liftComponentParams(b *Building, c *Component, d *CompntDef) error {
+	bad := func(format string, a ...any) error {
+		return &LiftError{Section: "SYSCMP", Msg: fmt.Sprintf("%s -V: ", d.Name) + fmt.Sprintf(format, a...)}
+	}
+	for _, t := range d.Params {
+		if t == "\n" || strings.Contains(t, "*") {
+			return bad("改行・`*` を含む語は表せません")
+		}
+	}
+	switch d.Type {
+	case FLIN_TYPE:
+		// flindat: t=<温度> x=<湿度>(Flinint が envptr で解決)
+		var tv, xv *string
+		for _, t := range d.Params {
+			k := strings.IndexByte(t, '=')
+			if k < 0 {
+				return bad("%q を表せません", t)
+			}
+			v := t[k+1:]
+			switch t[:k] {
+			case "t":
+				if tv != nil {
+					return bad("t= が2回あります")
+				}
+				tv = &v
+			case "x":
+				if xv != nil {
+					return bad("x= が2回あります")
+				}
+				xv = &v
+			default:
+				return bad("%q を表せません", t)
+			}
+		}
+		if tv == nil {
+			return bad("t= がありません")
+		}
+		l := &sysLifter{b: b}
+		p := &InflowParams{Temperature: l.varRef(*tv, varCtxEnv)}
+		if xv != nil {
+			x := l.varRef(*xv, varCtxEnv)
+			p.Humidity = &x
+		}
+		c.Inflow = p
+	case RMAC_TYPE:
+		p := &RoomACParams{}
+		fields := map[string]**float64{"Qh": &p.Qh, "Qhmax": &p.Qhmax, "Qc": &p.Qc, "Qcmax": &p.Qcmax, "COPc": &p.COPc, "COPh": &p.COPh}
+		if err := liftKeyValues(d.Params, fields, &p.Extra, true); err != nil {
+			return bad("%v", err)
+		}
+		c.RoomAC = p
+	case RMACD_TYPE:
+		p := &RoomACDetailParams{}
+		fields := map[string]**float64{"Qc": &p.Qc, "Qcmax": &p.Qcmax, "Qcmin": &p.Qcmin, "Ec": &p.Ec, "Ecmax": &p.Ecmax,
+			"Ecmin": &p.Ecmin, "Qh": &p.Qh, "Qhmax": &p.Qhmax, "Qhmin": &p.Qhmin, "Eh": &p.Eh, "Ehmax": &p.Ehmax,
+			"Ehmin": &p.Ehmin, "Gi": &p.Gi, "Go": &p.Go}
+		if err := liftKeyValues(d.Params, fields, &p.Extra, false); err != nil {
+			return bad("%v", err)
+		}
+		c.RoomACDetail = p
+	default:
+		return bad("種類 %q の -V/-S は表せません", d.Type)
+	}
+	return nil
+}
+
+// liftKeyValues は `<キー>=<数値>` の並びを読む。既知のキー以外の語は extra に入れる
+// (rmacdat・rmacddat は警告を出して読み飛ばす)。rmac は rmacdat(未知のキーは `=` を含むと
+// キーだけ、含まないと語を警告)か。数値として読めない値・同じキーの重複はエラー。
+func liftKeyValues(toks []string, fields map[string]**float64, extra *[]string, rmac bool) error {
+	for _, t := range toks {
+		k := strings.IndexByte(t, '=')
+		if k < 0 {
+			*extra = append(*extra, t)
+			continue
+		}
+		dst, ok := fields[t[:k]]
+		if !ok {
+			*extra = append(*extra, t)
+			continue
+		}
+		if *dst != nil {
+			return fmt.Errorf("%s= が2回あります", t[:k])
+		}
+		v, err := strconv.ParseFloat(t[k+1:], 64)
+		if err != nil {
+			return fmt.Errorf("%q を表せません", t)
+		}
+		*dst = &v
+	}
+	_ = rmac
+	return nil
+}
+
+// parseInitialTemp は `-Tinit` のトークン列(単一の温度、または `(<T1> … <Tn>)`)を読む。
+func parseInitialTemp(toks []string) (*InitialTemp, error) {
+	if len(toks) == 0 {
+		return nil, fmt.Errorf("値がありません")
+	}
+	if len(toks) == 1 && toks[0] == string(TANK_EMPTY) {
+		return &InitialTemp{Empty: true}, nil
+	}
+	if !strings.HasPrefix(toks[0], "(") {
+		if len(toks) != 1 {
+			return nil, fmt.Errorf("%q を表せません", strings.Join(toks, " "))
+		}
+		v, err := strconv.ParseFloat(toks[0], 64)
+		if err != nil {
+			return nil, fmt.Errorf("%q を表せません", toks[0])
+		}
+		return &InitialTemp{Value: &v}, nil
+	}
+	t := &InitialTemp{Layers: []LayerTemp{}}
+	closed := false
+	for i, s := range toks {
+		if i == 0 {
+			s = s[1:]
+		}
+		if closed {
+			return nil, fmt.Errorf("%q を表せません", strings.Join(toks, " "))
+		}
+		if strings.HasSuffix(s, ")") {
+			s = s[:len(s)-1]
+			closed = true
+		}
+		if s == "" {
+			continue
+		}
+		if strings.ContainsAny(s, "()\n") {
+			return nil, fmt.Errorf("%q を表せません", strings.Join(toks, " "))
+		}
+		if s[0] == TANK_EMPTY {
+			if s != "E" {
+				return nil, fmt.Errorf("%q を表せません", s)
+			}
+			t.Layers = append(t.Layers, LayerTemp{Empty: true})
+			continue
+		}
+		v, err := strconv.ParseFloat(s, 64)
+		if err != nil {
+			return nil, fmt.Errorf("%q を表せません", s)
+		}
+		t.Layers = append(t.Layers, LayerTemp{Temp: v})
+	}
+	if !closed || len(t.Layers) == 0 {
+		return nil, fmt.Errorf("%q を表せません", strings.Join(toks, " "))
+	}
+	return t, nil
+}
+
+func (l *sysLifter) paths(in *PathInput) {
+	b := l.b
+	nbr := 0
+	for _, mp := range in.Paths {
+		p := SystemPath{Name: mp.Name, System: mp.Sys, Fluid: mp.Fluid}
+		for _, pl := range mp.Plists {
+			nbr++
+			br := &PathBranch{ID: BranchID(fmt.Sprintf("br%d", nbr)), Name: pl.Name,
+				Flow: l.flowSpec(pl.Flow), Rate: l.flowSpec(pl.Rate)}
+			for _, e := range pl.Elements {
+				nd := &PathNode{Element: l.elementRef(e.Name), Port: e.Ident}
+				if e.BatchSchedule != nil {
+					if id, ok := b.switchByName(*e.BatchSchedule); ok {
+						nd.BatchSchedule = id
+					} else {
+						nd.BatchSchedule = SwitchID(UnresolvedRef(*e.BatchSchedule))
+					}
+				}
+				if e.Label != nil {
+					s := *e.Label
+					nd.Label = &s
+				}
+				br.Nodes = append(br.Nodes, nd)
+			}
+			p.Branches = append(p.Branches, br)
+		}
+		b.SystemPaths.Add(p)
+	}
+}
+
+func (l *sysLifter) flowSpec(f *PathFlowSpec) *FlowSpec {
+	if f == nil {
+		return nil
+	}
+	switch f.Kind {
+	case PathFlowValue:
+		v := f.Value
+		return &FlowSpec{Value: &v}
+	case PathFlowName:
+		return &FlowSpec{Ref: l.b.valueRefPtrAllowEmpty(f.Name)}
+	}
+	return &FlowSpec{}
+}
+
+// valueRefPtrAllowEmpty は valueRefPtr と同じだが空の名前も ValueRef{Expr:""} にする。
+func (b *Building) valueRefPtrAllowEmpty(name string) *ValueRef {
+	v := b.valueRef(name)
+	return &v
+}
+
+// branchByPlistName は末端経路名(name= か既定の Path<N>)の末端経路(最初のもの)。
+func (l *sysLifter) branchByPlistName(name string) BranchID {
+	n := 0
+	for _, p := range l.b.SystemPaths.items {
+		for _, br := range p.Branches {
+			pn := br.Name
+			if pn == "" {
+				pn = fmt.Sprintf("Path%d", n)
+			}
+			n++
+			if pn == name {
+				return br.ID
+			}
+		}
+	}
+	return BranchID(UnresolvedRef(name))
+}
+
+func (l *sysLifter) resolveComponentRefs() {
+	for _, f := range l.pending {
+		f()
+	}
+	l.pending = nil
+}
+
+func (l *sysLifter) controls(in *ContlInput) {
+	for _, d := range in.Controls {
+		c := Control{}
+		if d.If != nil {
+			x := l.cond(d.If)
+			c.If = &x
+		}
+		for i := range d.And {
+			c.And = append(c.And, l.cond(&d.And[i]))
+		}
+		if d.Or != nil {
+			x := l.cond(d.Or)
+			c.Or = &x
+		}
+		for _, s := range d.Sets {
+			st := Setting{}
+			ctx := varCtxCtl
+			if s.Load != nil {
+				ctx = varCtxLoad
+				lm := &LoadMode{}
+				if s.Load.Switch != nil {
+					sw := *s.Load.Switch
+					if sw == "H" || sw == "C" {
+						lm.Mode = sw
+					} else if id, ok := l.b.switchByName(sw); ok {
+						lm.Switch = id
+					} else {
+						lm.Switch = SwitchID(UnresolvedRef(sw))
+					}
+				}
+				st.Load = lm
+				if s.LoadComp != "" {
+					st.LoadElement = l.lastElementRef(s.LoadComp)
+				}
+			} else if s.LoadComp != "" {
+				// -e は LOAD が無いと使われない(テキストでは書けない形)
+				l.fail("CONTL", "-e %s に LOAD がありません", s.LoadComp)
+			}
+			st.Left = l.varRef(s.Lft, ctx)
+			st.Right = l.rgt(s.Rgt)
+			c.Settings = append(c.Settings, st)
+		}
+		if v := d.Valv; v != nil {
+			vs := &ValveSetting{Valve: l.elementRef(v.Name)}
+			if v.Init != "" {
+				vs.Init = l.b.valueRefPtr(v.Init)
+			}
+			if v.Tout != "" {
+				vs.Tout = l.b.valueRefPtr(v.Tout)
+			}
+			c.Valve = vs
+		}
+		l.b.Controls.Add(c)
+	}
+}
+
+// lastElementRef は名前で最後に一致する要素(contlLoadComp は最後の一致を使う)。
+func (l *sysLifter) lastElementRef(name string) ElementID {
+	var id ElementID
+	for _, e := range l.b.elements() {
+		if e.name == name {
+			id = e.id
+		}
+	}
+	if id == "" {
+		return ElementID(UnresolvedRef(name))
+	}
+	return id
+}
+
+func (l *sysLifter) cond(c *ContlCond) Condition {
+	if c.isEmpty() {
+		return Condition{}
+	}
+	out := Condition{Left: l.varRef(c.Lft1, varCtxCtl), Op: c.Op, Right: l.rgt(c.Rgt)}
+	if c.Lft2 != nil {
+		v := l.varRef(*c.Lft2, varCtxCtl)
+		out.Left2 = &v
+	}
+	return out
+}
+
+// rgt は条件式・設定式の右辺(ctlrgtptr: 数値・ON/OFF/COOL/HEAT・'<文字>' は値、それ以外は名前)。
+func (l *sysLifter) rgt(s string) VarRef {
+	if isRgtLiteral(s) {
+		return VarRef{Expr: s}
+	}
+	return l.varRef(s, varCtxCtl)
+}
+
+// isRgtLiteral は右辺が名前ではなく値として読まれるか(ctlrgtptr)。
+func isRgtLiteral(s string) bool {
+	switch s {
+	case "", "ON", "OFF", "COOL", "HEAT":
+		return true
+	}
+	return isstrdigit(s) || (strings.HasPrefix(s, "'") && len(s) > 2)
+}
+
+// 名前の解決の文脈。
+type varCtx int
+
+const (
+	varCtxCtl  varCtx = iota // ctlvptr(制御式。スケジュール・経路・外表面も)
+	varCtxEnv                // envptr(数値・気象変数・VCFILE・要素。-env・流入境界条件)
+	varCtxLoad               // loadptr(LOAD の左辺。要素だけ)
+)
+
+// varRef は名前 s を VarRef にする(文脈 ctx の探索順。ctlvptr / envptr / loadptr)。
+func (l *sysLifter) varRef(s string, ctx varCtx) VarRef {
+	return l.b.resolveVar(s, ctx)
+}
+
+// resolveVar は名前 s を VarRef にする。解決できなければ Element に未解決の参照を入れる。
+func (b *Building) resolveVar(s string, ctx varCtx) VarRef {
+	if ctx == varCtxEnv && isStrDigit(s) {
+		return VarRef{Expr: s}
+	}
+	if ctx == varCtxCtl {
+		if id, ok := b.scheduleByName(s); ok {
+			return VarRef{Schedule: id}
+		}
+		if id, ok := b.switchByName(s); ok {
+			return VarRef{Switch: id}
+		}
+	}
+	head, rest, _ := splitVarName(s)
+	if s == "" {
+		return VarRef{Element: ElementID(UnresolvedRef(""))}
+	}
+	if ctx != varCtxLoad {
+		if isWeatherVar(head) {
+			return VarRef{Expr: s}
+		}
+	}
+	if ctx != varCtxLoad && (rest == "Idre" || rest == "Idf" || rest == "Iw") {
+		if id, ok := b.ExteriorSurfaces.IDByName(head); ok {
+			return VarRef{Exterior: id, Var: rest}
+		}
+	}
+	if ctx == varCtxCtl {
+		if p, ok := b.SystemPaths.IDByName(head); ok {
+			return VarRef{Path: p, Var: rest}
+		}
+		for _, p := range b.SystemPaths.items {
+			for _, br := range p.Branches {
+				if n, ok := b.branchLabelName(br); ok && n == head && br.ID != "" {
+					return VarRef{Branch: br.ID, Var: rest}
+				}
+			}
+		}
+	}
+	if ctx != varCtxLoad && b.isVcfileName(head) {
+		return VarRef{Expr: s}
+	}
+	if id, ok := b.elementIDByName(head); ok {
+		return VarRef{Element: id, Var: rest}
+	}
+	return VarRef{Element: ElementID(UnresolvedRef(head)), Var: rest}
+}
+
+// isVcfileName は Raw の VCFILE に名前 name の定義があるか。
+func (b *Building) isVcfileName(name string) bool {
+	for _, r := range b.Raw {
+		if v := r.Section.Vcfile; v != nil {
+			for _, d := range v.Vcfiles {
+				if d.Name == name {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+// ---------------------------------------------------------------------------
+// 補助
+// ---------------------------------------------------------------------------
+
+func clonePVCatDef(d PVCatDef) PVCatDef {
+	out := d
+	out.PVcap, out.Area, out.KHD, out.KPD, out.KPM = cloneF(d.PVcap), cloneF(d.Area), cloneF(d.KHD), cloneF(d.KPD), cloneF(d.KPM)
+	out.KPA, out.EffInv, out.Apmax = cloneF(d.KPA), cloneF(d.EffInv), cloneF(d.Apmax)
+	return out
+}
+
+func cloneRefaRating(r *RefaRating) *RefaRating {
+	if r == nil {
+		return nil
+	}
+	return &RefaRating{Qo: cloneF(r.Qo), Go: cloneF(r.Go), Two: cloneF(r.Two), Eo: cloneF(r.Eo), Qex: cloneF(r.Qex),
+		Gex: cloneF(r.Gex), Tex: cloneF(r.Tex), Eex: cloneF(r.Eex), Wo: cloneF(r.Wo)}
+}
+
+func clonePumpCatDef(d PumpCatDef) PumpCatDef {
+	out := d
+	out.Go, out.Wo, out.Qef = cloneF(d.Go), cloneF(d.Wo), cloneF(d.Qef)
+	if d.Solar != nil {
+		out.Solar = &SolarPumpCoeff{A0: cloneF(d.Solar.A0), A1: cloneF(d.Solar.A1), A2: cloneF(d.Solar.A2), Ic: cloneF(d.Solar.Ic)}
+	}
+	return out
+}
+
+// 単位の換算(デシカント槽)。lift の式。lower は unitInverse で逆を求める。
+func cmToM(p *float64) *float64 {
+	if p == nil {
+		return nil
+	}
+	v := *p / 100.0
+	return &v
+}
+
+func gToKg(p *float64) *float64 {
+	if p == nil {
+		return nil
+	}
+	v := *p / 1000.0
+	return &v
+}
+
+func gcm3ToKgm3(p *float64) *float64 {
+	if p == nil {
+		return nil
+	}
+	v := *p * 1000.0
+	return &v
+}

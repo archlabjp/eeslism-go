@@ -76,7 +76,15 @@ func (b *Building) lowerInputDocument() (*InputDocument, error) {
 	}
 	emitRaw("")
 	for _, k := range liftSectionOrder {
-		if sec, ok := l.section(k); ok {
+		var sec InputSection
+		var ok bool
+		switch k {
+		case "EQPCAT", "SYSCMP", "SYSPTH", "CONTL":
+			sec, ok = l.systemSection(k)
+		default:
+			sec, ok = l.section(k)
+		}
+		if ok {
 			doc.Sections = append(doc.Sections, sec)
 		}
 		emitRaw(k)

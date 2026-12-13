@@ -43,7 +43,8 @@ func (e *LiftError) Error() string {
 }
 
 // liftSectionOrder は Building が表すセクションの、lower が書く順序。
-var liftSectionOrder = []string{"TITLE", "GDAT", "EXSRF", "PCM", "WALL", "WINDOW", "SUNBRK", "ROOM", "RESI", "APPL", "VENT"}
+var liftSectionOrder = []string{"TITLE", "GDAT", "EXSRF", "PCM", "WALL", "WINDOW", "SUNBRK", "ROOM", "RESI", "APPL", "VENT",
+	"EQPCAT", "SYSCMP", "SYSPTH", "CONTL"}
 
 // liftDeps は「キーのセクションは値のセクションより後になければならない」依存関係。
 // build が前のセクションで構築された内容を名前で引く(または上書きする)ためのもの。
@@ -53,6 +54,11 @@ var liftDeps = map[string][]string{
 	"RESI": {"ROOM", "GDAT"}, // RESI の comfrt= が GDAT の PMV 出力指定を上書きする
 	"APPL": {"ROOM"},
 	"VENT": {"ROOM"},
+	// SYSCMP は室・放射パネル(ROOM・WALL)と機器カタログ(EQPCAT)を名前で引き、
+	// SYSPTH は要素(SYSCMP)を、CONTL は要素・経路を引く
+	"SYSCMP": {"ROOM", "WALL", "EQPCAT"},
+	"SYSPTH": {"SYSCMP"},
+	"CONTL":  {"SYSCMP", "SYSPTH"},
 }
 
 // liftKind はセクション名を Building のセクション名にする(RAICH は VENT と同じ)。
@@ -61,7 +67,8 @@ func liftKind(name string) string {
 	switch name {
 	case "RAICH":
 		return "VENT"
-	case "TITLE", "GDAT", "EXSRF", "PCM", "WALL", "WINDOW", "SUNBRK", "ROOM", "RESI", "APPL", "VENT":
+	case "TITLE", "GDAT", "EXSRF", "PCM", "WALL", "WINDOW", "SUNBRK", "ROOM", "RESI", "APPL", "VENT",
+		"EQPCAT", "SYSCMP", "SYSPTH", "CONTL":
 		return name
 	}
 	return ""
@@ -186,6 +193,12 @@ func liftInputDocument(doc *InputDocument) (*Building, error) {
 		if err != nil {
 			return nil, err
 		}
+	}
+
+	// --- 機器・系統・制御(building_system_lift.go) ---
+	b.assignPanelIDs()
+	if err := liftSystem(b, find("EQPCAT"), find("SYSCMP"), find("SYSPTH"), find("CONTL")); err != nil {
+		return nil, err
 	}
 	return b, nil
 }

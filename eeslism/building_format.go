@@ -32,16 +32,19 @@ type FormatOptions struct {
 // Format は Building を入力テキスト(CLI・C 版が読める書式)で w に書く(Go 独自)。
 // FormatWith(w, FormatOptions{}) と同じ(材料は wbmlist.efl から引く)。
 //
-// 書き出すのは lower した InputDocument で、Run と同じく、室があるのに SYSCMP・SYSPTH が無ければ
-// 空の SYSCMP・SYSPTH を末尾に足す。そのテキストを EntryContext で計算した結果は Run と一致する。
+// 書き出すのは lower した InputDocument で、そのテキストを EntryContext で計算した結果は Run と一致する
+// (lower は室があれば SYSCMP・SYSPTH を書く)。
 //
 // Building が表すセクション(TITLE、GDAT、SCHTB/SCHNM、WEEK、EXSRF、PCM、WALL、WINDOW、SUNBRK、ROOM、
-// RESI、APPL、VENT)は Building の内容から書く。Raw のセクションは ParseBuilding がパース時に記録した
-// 原文(注釈・%s 行を除いたトークン列)をそのまま書く。原文の無い Raw(JSON から読んだ Raw 等。
-// Clone は原文を引き継ぐ)はエラー(空の SYSCMP・SYSPTH を除く)。Raw の DTO を編集しても原文は
-// 変わらないので、Format には反映されない。PCMTables(PCM の物性値テーブル)は書かない
-// (テキストでは spcheattable= 等のファイル名で参照するので、同じ名前のファイルを入力の隣に置くこと)。
-// 未対応の項目(ROOM の Fij)を含むとエラー。
+// RESI、APPL、VENT、EQPCAT、SYSCMP、SYSPTH、CONTL)は Building の内容から書く。Raw のセクション
+// (VCFILE・日影の幾何)は ParseBuilding がパース時に記録した原文(注釈・%s 行を除いたトークン列)を
+// そのまま書く。原文の無い Raw(JSON から読んだ Raw 等。Clone は原文を引き継ぐ)はエラー。
+// Raw の DTO を編集しても原文は変わらないので、Format には反映されない。PCMTables(PCM の物性値
+// テーブル)は書かない(テキストでは spcheattable= 等のファイル名で参照するので、同じ名前のファイルを
+// 入力の隣に置くこと)。Compressors・PumpFanCurves(標準圧縮機・ポンプの特性)も書かない(テキストは
+// カタログの reflist.efl・pumpfanlst.efl を読むので、カタログと同じ内容のときだけ Run と一致する)。
+// 未対応の項目(ROOM の Fij)や、テキストに書けない名前(空白・`;` を含む名前、SYSCMP で `-`・`=` を
+// 含む名前等。building_system_format.go)を含むとエラー。
 func (b *Building) Format(w io.Writer) error {
 	return b.FormatWith(w, FormatOptions{})
 }
@@ -176,6 +179,14 @@ func formatInputDocument(bw *bufio.Writer, doc *InputDocument, opts FormatOption
 			formatAppl(t, sec.Appl)
 		case "RAICH", "VENT":
 			formatVent(t, sec.Name, sec.Vent)
+		case "EQPCAT":
+			err = formatEqcat(t, sec.Eqcat)
+		case "SYSCMP":
+			err = formatCompnt(t, sec.Compnt)
+		case "SYSPTH":
+			err = formatPath(t, sec.Path)
+		case "CONTL":
+			err = formatContl(t, sec.Contl)
 		default:
 			err = formatRawSection(t, sec)
 		}
@@ -840,7 +851,8 @@ func formatVent(t *textWriter, name string, in *VentInput) {
 // buildingRepresents は Building が表すセクション名か(それ以外は Raw。パース段が原文を残す)。
 func buildingRepresents(name string) bool {
 	switch name {
-	case "TITLE", "GDAT", "EXSRF", "PCM", "WALL", "WINDOW", "SUNBRK", "ROOM", "RESI", "APPL", "VENT", "RAICH":
+	case "TITLE", "GDAT", "EXSRF", "PCM", "WALL", "WINDOW", "SUNBRK", "ROOM", "RESI", "APPL", "VENT", "RAICH",
+		"EQPCAT", "SYSCMP", "SYSPTH", "CONTL":
 		return true
 	}
 	return false

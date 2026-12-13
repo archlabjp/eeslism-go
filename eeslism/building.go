@@ -1,8 +1,8 @@
 /*
 building.go (ライブラリ利用者向けの建物モデル Building)
 
-Building は EESLISM の入力のうち「建物(外皮)」を、テキスト書式の都合から切り離して
-表す公開 DOM です。設計の全体像は doc/library_api_design.md「建物モデル Building」を参照。
+Building は EESLISM の入力のうち建物(外皮)と機器・系統・制御を、テキスト書式の都合から
+切り離して表す公開 DOM です。設計の全体像は doc/library_api_design.md「建物モデル Building」を参照。
 
 		入力テキスト ──parseInputDocument──→ InputDocument ──lift──→ Building
 		                                                     ←─lower──┘
@@ -12,8 +12,8 @@ Building は EESLISM の入力のうち「建物(外皮)」を、テキスト書
 	  - Building は利用者が組み立て・編集・検査(Validate)する層。参照は名前ではなく
 	    Add が返すハンドル(ID)で持ち、単位は SI、テキストの都合(直前行のラベル引き継ぎ、
 	    同じセクションの複数回出現、並び順の暗黙の意味)を持ち込まない。
-	  - 段階1(現在)では Building → InputDocument(lower)→ 既存の buildModel で計算する。
-	    Building がまだ表現しない機能(機器・系統・制御・VCFILE・日影幾何)は
+	  - Building → InputDocument(lower)→ 既存の buildModel で計算する。
+	    機器・系統・制御は building_system.go。Building がまだ表現しない機能(VCFILE・日影幾何)は
 	    Raw(InputDocument の断片)で素通しする。
 
 # ハンドル(ID)
@@ -323,9 +323,37 @@ type Building struct {
 	// Clone は引き継ぐ)。Validate が ValidationError.Pos に使う(building_pos.go)。
 	pos posTable
 
-	// Raw は Building でまだ表現しないセクション(機器・系統・制御・VCFILE・日影幾何)。
-	// lower はそのまま InputDocument に戻す。Raw の中の名前参照(室名・スケジュール名・
-	// パネル名など)は名前のままなので、Building 側の要素を改名しても追随しない。
+	// 機器カタログ(EQPCAT。機種ごと。並び順がカタログの順)。building_system.go 参照。
+	Coils               Collection[Coil, CatalogID]               `json:"coils"`
+	Boilers             Collection[Boiler, CatalogID]             `json:"boilers"`
+	Collectors          Collection[Collector, CatalogID]          `json:"collectors"`
+	PVs                 Collection[PVArray, CatalogID]            `json:"pvs"`
+	HeatPumps           Collection[HeatPump, CatalogID]           `json:"heatPumps"`
+	Pipes               Collection[Pipe, CatalogID]               `json:"pipes"`
+	Tanks               Collection[Tank, CatalogID]               `json:"tanks"`
+	HeatExchangers      Collection[HeatExchanger, CatalogID]      `json:"heatExchangers"`
+	Pumps               Collection[Pump, CatalogID]               `json:"pumps"`
+	VAVs                Collection[VAVUnit, CatalogID]            `json:"vavs"`
+	OMVAVs              Collection[OMVAVUnit, CatalogID]          `json:"omvavs"`
+	StorageHeaters      Collection[StorageHeater, CatalogID]      `json:"storageHeaters"`
+	TotalHeatExchangers Collection[TotalHeatExchanger, CatalogID] `json:"totalHeatExchangers"`
+	Desiccants          Collection[Desiccant, CatalogID]          `json:"desiccants"`
+	EvapCoolers         Collection[EvapCooler, CatalogID]         `json:"evapCoolers"`
+	// Compressors は標準圧縮機特性(reflist.efl)、PumpFanCurves はポンプ・ファンの部分負荷特性
+	// (pumpfanlst.efl)。テキストから読んだ Building ではカタログファイルの内容が入る。
+	Compressors   Collection[Compressor, CompressorID] `json:"compressors"`
+	PumpFanCurves []PumpFanCurveSpec                   `json:"pumpFanCurves,omitempty"`
+
+	// Components はシステム要素(SYSCMP)。並び順が要素の順。
+	Components Collection[Component, ComponentID] `json:"components"`
+	// SystemPaths はシステム経路(SYSPTH)。並び順が経路の順。
+	SystemPaths Collection[SystemPath, SystemPathID] `json:"systemPaths"`
+	// Controls は制御(CONTL)。並び順が評価の順。
+	Controls Collection[Control, ControlID] `json:"controls"`
+
+	// Raw は Building でまだ表現しないセクション(VCFILE・日影の幾何)。
+	// lower はそのまま InputDocument に戻す。Raw の中の名前参照(外表面名など)は
+	// 名前のままなので、Building 側の要素を改名しても追随しない。
 	Raw []RawSection `json:"raw,omitempty"`
 }
 
@@ -352,6 +380,25 @@ func (b *Building) init() {
 	b.DaySwitches.b, b.DaySwitches.prefix = b, "dscw"
 	b.Schedules.b, b.Schedules.prefix = b, "sch"
 	b.SwitchSchedules.b, b.SwitchSchedules.prefix = b, "scw"
+	b.Coils.b, b.Coils.prefix = b, "hcc"
+	b.Boilers.b, b.Boilers.prefix = b, "boi"
+	b.Collectors.b, b.Collectors.prefix = b, "col"
+	b.PVs.b, b.PVs.prefix = b, "pv"
+	b.HeatPumps.b, b.HeatPumps.prefix = b, "refa"
+	b.Pipes.b, b.Pipes.prefix = b, "pipe"
+	b.Tanks.b, b.Tanks.prefix = b, "stank"
+	b.HeatExchangers.b, b.HeatExchangers.prefix = b, "hex"
+	b.Pumps.b, b.Pumps.prefix = b, "pump"
+	b.VAVs.b, b.VAVs.prefix = b, "vav"
+	b.OMVAVs.b, b.OMVAVs.prefix = b, "omvav"
+	b.StorageHeaters.b, b.StorageHeaters.prefix = b, "stheat"
+	b.TotalHeatExchangers.b, b.TotalHeatExchangers.prefix = b, "thex"
+	b.Desiccants.b, b.Desiccants.prefix = b, "desi"
+	b.EvapCoolers.b, b.EvapCoolers.prefix = b, "evac"
+	b.Compressors.b, b.Compressors.prefix = b, "cmpr"
+	b.Components.b, b.Components.prefix = b, "cmp"
+	b.SystemPaths.b, b.SystemPaths.prefix = b, "path"
+	b.Controls.b, b.Controls.prefix = b, "ctl"
 }
 
 // MarshalJSON は Building を JSON にする(参照は ID 文字列)。
@@ -650,6 +697,10 @@ type Room struct {
 	Occupants *Occupants `json:"occupants,omitempty"`
 	// Appliances は照明・機器発熱(APPL)。nil なら設定なし。
 	Appliances *Appliances `json:"appliances,omitempty"`
+
+	// SupplyAirInlets は室への給気口の数(SYSCMP の `<室名> -Nin <数>`)。室はシステム要素として
+	// 組み込まれ、経路(SystemPaths)で室に流入する空気の入口がこの数だけ増える。nil なら指定なし。
+	SupplyAirInlets *int `json:"supplyAirInlets,omitempty"`
 }
 
 // PCMFurniture は PCM 内蔵家具。
@@ -677,6 +728,9 @@ const (
 
 // Surface は室の部位1つ(壁・床・天井・窓)。
 type Surface struct {
+	// ID は部位のハンドル。放射パネル・部位一体型集熱器をシステム要素として参照するときだけ
+	// 使う(Building.SurfaceElement が振る。lift は要素名のある部位に振る)。
+	ID SurfaceID `json:"id,omitempty"`
 	// Kind は部位の種類(SurfaceExternalWall 等)。
 	Kind string `json:"kind"`
 	// Area は面積 [m2]。nil(または負)は共用内壁の相手側で、同じ ElementName を持つ
@@ -886,20 +940,14 @@ type RawSection struct {
 
 // rawSectionJSON は RawSection.Section を JSON にするときの形(空のフィールドを省く)。
 type rawSectionJSON struct {
-	Name           string              `json:"name"`
-	Vcfile         *VcfileInput        `json:"vcfile,omitempty"`
-	Eqcat          *EqcatInput         `json:"eqcat,omitempty"`
-	RefCompressors []RefCompressorSpec `json:"refCompressors,omitempty"`
-	PumpFanCurves  []PumpFanCurveSpec  `json:"pumpFanCurves,omitempty"`
-	Compnt         *CompntInput        `json:"compnt,omitempty"`
-	Path           *PathInput          `json:"path,omitempty"`
-	Contl          *ContlInput         `json:"contl,omitempty"`
-	Divid          *DividInput         `json:"divid,omitempty"`
-	Coordnt        []*CoordntInput     `json:"coordnt,omitempty"`
-	Obs            *ObsInput           `json:"obs,omitempty"`
-	Tree           *TreeInput          `json:"tree,omitempty"`
-	Polygon        *PolygonInput       `json:"polygon,omitempty"`
-	Shdschtb       *ShdschtbInput      `json:"shdschtb,omitempty"`
+	Name     string          `json:"name"`
+	Vcfile   *VcfileInput    `json:"vcfile,omitempty"`
+	Divid    *DividInput     `json:"divid,omitempty"`
+	Coordnt  []*CoordntInput `json:"coordnt,omitempty"`
+	Obs      *ObsInput       `json:"obs,omitempty"`
+	Tree     *TreeInput      `json:"tree,omitempty"`
+	Polygon  *PolygonInput   `json:"polygon,omitempty"`
+	Shdschtb *ShdschtbInput  `json:"shdschtb,omitempty"`
 }
 
 // MarshalJSON は未モデル化セクションの中身だけを書く。
@@ -907,16 +955,15 @@ func (r RawSection) MarshalJSON() ([]byte, error) {
 	s := &r.Section
 	if s.Title != "" || s.Gdat != nil || s.Exsrf != nil || s.Sunbrk != nil || s.PCM != nil ||
 		s.Wall != nil || s.WallCatalog != nil || s.Window != nil || s.Room != nil ||
-		s.Vent != nil || s.Resi != nil || s.Appl != nil {
+		s.Vent != nil || s.Resi != nil || s.Appl != nil || s.Eqcat != nil || s.RefCompressors != nil ||
+		s.PumpFanCurves != nil || s.Compnt != nil || s.Path != nil || s.Contl != nil {
 		return nil, fmt.Errorf("eeslism: RawSection %s に Building で表すセクションの内容があります", s.Name)
 	}
 	return json.Marshal(struct {
 		After   string         `json:"after,omitempty"`
 		Section rawSectionJSON `json:"section"`
 	}{r.After, rawSectionJSON{
-		Name: s.Name, Vcfile: s.Vcfile, Eqcat: s.Eqcat, RefCompressors: s.RefCompressors,
-		PumpFanCurves: s.PumpFanCurves, Compnt: s.Compnt, Path: s.Path, Contl: s.Contl,
-		Divid: s.Divid, Coordnt: s.Coordnt, Obs: s.Obs, Tree: s.Tree, Polygon: s.Polygon,
+		Name: s.Name, Vcfile: s.Vcfile, Divid: s.Divid, Coordnt: s.Coordnt, Obs: s.Obs, Tree: s.Tree, Polygon: s.Polygon,
 		Shdschtb: s.Shdschtb,
 	}})
 }
@@ -933,9 +980,7 @@ func (r *RawSection) UnmarshalJSON(data []byte) error {
 	s := v.Section
 	r.After = v.After
 	r.Section = InputSection{
-		Name: s.Name, Vcfile: s.Vcfile, Eqcat: s.Eqcat, RefCompressors: s.RefCompressors,
-		PumpFanCurves: s.PumpFanCurves, Compnt: s.Compnt, Path: s.Path, Contl: s.Contl,
-		Divid: s.Divid, Coordnt: s.Coordnt, Obs: s.Obs, Tree: s.Tree, Polygon: s.Polygon,
+		Name: s.Name, Vcfile: s.Vcfile, Divid: s.Divid, Coordnt: s.Coordnt, Obs: s.Obs, Tree: s.Tree, Polygon: s.Polygon,
 		Shdschtb: s.Shdschtb,
 	}
 	return nil
@@ -1137,6 +1182,7 @@ func (b *Building) forEachRef(visit refVisitor) {
 			}
 		}
 	}
+	b.forEachSystemRef(visit)
 }
 
 // referrers は id を参照している箇所のパスを返す。名前の無い既定壁体は、
@@ -1148,6 +1194,25 @@ func (b *Building) referrers(id string) []string {
 			refs = append(refs, path)
 		}
 	})
+	// 三方弁の2つ目の弁・室の放射パネルの部位は、要素(室)と一緒に消える
+	also := map[string]bool{}
+	if c := b.Components.Get(ComponentID(id)); c != nil && c.PairName != "" {
+		also[string(SecondValve(c.ID))] = true
+	}
+	if r := b.Rooms.Get(RoomID(id)); r != nil {
+		for _, s := range r.Surfaces {
+			if s.ID != "" {
+				also[string(s.ID)] = true
+			}
+		}
+	}
+	if len(also) > 0 {
+		b.forEachRef(func(path, ref string) {
+			if also[ref] {
+				refs = append(refs, path)
+			}
+		})
+	}
 	if w := b.Walls.Get(WallID(id)); w != nil {
 		for i, r := range b.Rooms.items {
 			for j, s := range r.Surfaces {

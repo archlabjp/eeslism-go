@@ -67,6 +67,7 @@ func (b *Building) Validate() error {
 	v.materialsAndWalls()
 	v.windowsSunbreaksPCMs()
 	v.rooms()
+	v.system()
 	v.refs()
 	if len(v.errs) == 0 {
 		return nil
@@ -682,6 +683,9 @@ func (v *validator) refs() {
 	b := v.b
 	exists := func(path, id string) bool {
 		seg := path[strings.LastIndex(path, ".")+1:]
+		if e, ok := b.systemRefExists(seg, id); ok {
+			return e
+		}
 		switch {
 		case strings.HasSuffix(path, "azimuth.ref"):
 			return b.ExteriorSurfaces.Has(ExteriorID(id))

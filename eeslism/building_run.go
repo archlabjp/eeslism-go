@@ -18,6 +18,7 @@ import (
 	"errors"
 	"io"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
 
@@ -54,7 +55,7 @@ var errNilBuilding = errors.New("eeslism: nil Building")
 // opts.Output は必須(nil ならエラー)。opts.Name が入力ファイル名に当たり、出力ファイル名
 // (拡張子を除いた名前 + "_rm.es" 等、または GDAT の out=)・.es の見出しになる。空なら "building"。
 //
-// カタログ(dayweek.efl、Building の材料が無い WALL の wbmlist.efl、Raw の EQPCAT の
+// カタログ(dayweek.efl、Building の材料が無い WALL の wbmlist.efl、Compressors・PumpFanCurves が空の EQPCAT の
 // reflist.efl・pumpfanlst.efl)と気象データ(GDAT の FILE w=)は opts.CatalogFS の
 // ルートから読む。nil なら OS のディレクトリ "Base"(CLI の既定)から読む。
 // Building に無いファイル(PCMTables に無い PCM の物性値テーブル、VCFILE のデータ)は
@@ -134,7 +135,8 @@ func readBuildingDocument(Simc *SIMCONTL, doc *InputDocument, name, efl_path str
 // 無いと室温を計算できない(Go 版は入力エラー「室の要素がありません」、C版はクラッシュ)。
 // C版 eespre にはかつて同じ補完があった(現在はコメントアウト:
 // `if (syscmp == 0) fprintf(fb, " SYSCMP\n *\n")` 等。末尾に足していた)。
-// Building は機器・系統を Raw でしか表さないので、外皮だけの Building を計算できるよう Run が補う。
+// 段階3で lower が室があれば SYSCMP・SYSPTH を書くようになったので、Run・Format では通常何もしない
+// (lower の規則が変わっても外皮だけの Building が計算できるよう残す)。
 // テキスト経路は C版と同じく補わない。
 func ensureSystemSections(doc *InputDocument) {
 	hasRoom, hasCmp, hasPth := false, false, false
@@ -186,7 +188,8 @@ func (e *ParseError) Unwrap() error { return e.Err }
 //
 // 解析はテキスト経路(CLI)と同じパーサで行う。カタログ(曜日設定・壁体の材料・EQPCAT が
 // 参照する圧縮機/ポンプの特性)は opts.CatalogFS のルート(nil なら OS の "Base")から読み、
-// 壁体の材料は Building.Materials に、EQPCAT の特性は Raw に入る(Run はカタログを読み直さない)。
+// 壁体の材料は Building.Materials に、EQPCAT が参照する特性は Building.Compressors・PumpFanCurves に入る
+// (Run はカタログを読み直さない)。
 //
 // 解析で C版が exit する入力は *ParseError(Msg が C版と同じ文言、Err が *ExitError)を返す。
 // プロセスを終了せず panic もしない(Go 版の panic は *PanicError。opts.PropagatePanics なら伝える)。
@@ -343,7 +346,18 @@ func viaBuilding(doc *InputDocument) (out *InputDocument) {
 
 // sameBuildOrder は lower した文書 b が元の文書 a と、ROOM の表現以外で同じか
 // (セクションの並びが同じで、ROOM 以外の各セクションとスケジュール・WEEK の JSON が一致する)を返す。
+//
+// 制御の無い CONTL は Building に残らない(lower が書かない)。buildContl は空の制御表を作るだけで
+// 計算に効かないので、元の文書の空の CONTL は無いものとして比べる。
 func sameBuildOrder(a, b *InputDocument) bool {
+	as := a.Sections[:0:0]
+	for _, s := range a.Sections {
+		if s.Name == "CONTL" && (s.Contl == nil || len(s.Contl.Controls) == 0) {
+			continue
+		}
+		as = append(as, s)
+	}
+	a = &InputDocument{Schtb: a.Schtb, Schnm: a.Schnm, Week: a.Week, Sections: as}
 	if len(a.Sections) != len(b.Sections) {
 		return false
 	}
@@ -358,14 +372,90 @@ func sameBuildOrder(a, b *InputDocument) bool {
 	if !same(a.Schtb, b.Schtb) || !same(a.Schnm, b.Schnm) || !same(a.Week, b.Week) {
 		return false
 	}
+	rooms := map[string]bool{}
+	for i := range a.Sections {
+		if r := a.Sections[i].Room; a.Sections[i].Name == "ROOM" && r != nil {
+			for _, rd := range r.Rooms {
+				rooms[rd.Name] = true
+			}
+		}
+	}
 	for i := range a.Sections {
 		sa, sb := &a.Sections[i], &b.Sections[i]
 		if sa.Name != sb.Name {
 			return false
 		}
-		if sa.Name != "ROOM" && !same(sa, sb) {
-			return false
+		switch sa.Name {
+		case "ROOM":
+		case "SYSCMP":
+			if !same(canonCompnt(sa.Compnt, rooms), canonCompnt(sb.Compnt, rooms)) {
+				return false
+			}
+		default:
+			if !same(sa, sb) {
+				return false
+			}
 		}
 	}
 	return true
+}
+
+// canonCompnt は SYSCMP の build に効かない書き方の違いを除いた形(sameBuildOrder 用)。
+//   - 組込み要素(_CW・_OA・室)と同じ名前の行: buildCompo は室の -Nin 以外を捨てるので、
+//     室ごとの -Nin だけを取り出す(行の位置も効かない)。_CW・_OA の行は -type FLI の
+//     使われない流入境界条件を1つ足すだけなので除く。
+//   - -V・-Tinit の数値の書き方("4.0" と "4" 等。build は数値として読む)。
+func canonCompnt(in *CompntInput, rooms map[string]bool) any {
+	if in == nil {
+		return nil
+	}
+	type canon struct {
+		Components []CompntDef
+		Rooms      map[string]CompntDef
+	}
+	out := canon{Rooms: map[string]CompntDef{}}
+	num := func(toks []string) []string {
+		if toks == nil {
+			return nil
+		}
+		r := make([]string, len(toks))
+		for i, t := range toks {
+			prefix, v := "", t
+			if k := strings.IndexByte(t, '='); k >= 0 {
+				prefix, v = t[:k+1], t[k+1:]
+			} else if strings.HasPrefix(t, "(") {
+				prefix, v = "(", t[1:]
+			}
+			if f, err := strconv.ParseFloat(v, 64); err == nil && !strings.ContainsAny(v, "xXpP_") {
+				v = strconv.FormatFloat(f, 'g', -1, 64)
+			}
+			r[i] = prefix + v
+		}
+		return r
+	}
+	for _, d := range in.Components {
+		if d.PairName == "" && rooms[d.Name] {
+			if rest := d; func() bool { rest.Name = ""; return isZeroCompntDef(&rest) }() {
+				continue // 室名だけの行(何もしない)
+			}
+			if _, dup := out.Rooms[d.Name]; dup {
+				return in // 同じ室の行が2回(-Nin の重複は入力エラー)は並びのまま比べる
+			}
+			out.Rooms[d.Name] = d
+			continue
+		}
+		if d.PairName == "" && (d.Name == CITYWATER_NAME || d.Name == OUTDRAIR_NAME) {
+			rest := d
+			rest.Name, rest.Params = "", nil
+			if rest.Type == FLIN_TYPE {
+				rest.Type = ""
+			}
+			if isZeroCompntDef(&rest) {
+				continue
+			}
+		}
+		d.Params, d.TInit = num(d.Params), num(d.TInit)
+		out.Components = append(out.Components, d)
+	}
+	return out
 }

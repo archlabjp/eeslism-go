@@ -181,7 +181,7 @@ func TestBuilding_JSONRoundTrip(t *testing.T) {
 	}
 }
 
-// TestBuilding_RawPassthrough は Building で表さないセクション(機器・系統・制御等)が
+// TestBuilding_RawPassthrough は Building で表さないセクション(VCFILE・日影の幾何)が
 // Raw にそのまま入り、lower で元の位置関係(直前の表現済みセクションの後)に戻ることを確かめる。
 func TestBuilding_RawPassthrough(t *testing.T) {
 	doc := parseCaseDocument(t, "L2_equipment/boiler_heating/vcfile_qo_test.txt")
@@ -194,13 +194,14 @@ func TestBuilding_RawPassthrough(t *testing.T) {
 		raw = append(raw, r.After+">"+r.Section.Name)
 	}
 	t.Logf("Raw: %v", raw)
-	want := map[string]bool{"SYSCMP": false, "SYSPTH": false, "CONTL": false, "EQPCAT": false, "VCFILE": false}
+	want := map[string]bool{"VCFILE": false}
 	for _, r := range b.Raw {
 		if _, ok := want[r.Section.Name]; ok {
 			want[r.Section.Name] = true
 		}
 		switch r.Section.Name {
-		case "TITLE", "GDAT", "EXSRF", "WALL", "WINDOW", "SUNBRK", "PCM", "ROOM", "VENT", "RAICH", "RESI", "APPL":
+		case "TITLE", "GDAT", "EXSRF", "WALL", "WINDOW", "SUNBRK", "PCM", "ROOM", "VENT", "RAICH", "RESI", "APPL",
+			"EQPCAT", "SYSCMP", "SYSPTH", "CONTL":
 			t.Errorf("modeled section %s is in Raw", r.Section.Name)
 		}
 	}

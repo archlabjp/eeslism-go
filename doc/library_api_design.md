@@ -852,7 +852,7 @@ InputDocument ─buildModel→ Model(内部) → 計算
   切り離し(`applyInputDocument`)、`Run(ctx, b, opts)`・`ParseBuilding`・`(*Building).Format` を足した。
   CLI もテキスト → InputDocument → (条件付きで)Building → InputDocument → 既存の `buildModel` を通す。
 - **段階3(機器・系統・制御。下記「Building の機器・系統・制御(段階3)」)**: EQPCAT・SYSCMP・SYSPTH・CONTL を型で表した。
-- **未着手**: `buildModel` を Building 直受けに書き換える(申し送りは段階2の節の末尾)。
+- **段階②(進行中)**: `buildModel` を Building 直受けに書き換える(下記「buildModel の Building 直受け(段階②)」)。
 - **範囲**: GDAT、SCHTB/SCHNM、WEEK、EXSRF、WALL(wbmlist の材料カタログを含む)、WINDOW、SUNBRK、
   PCM、ROOM(室・部位・窓・隣室・カーテン)、RAICH/VENT、RESI、APPL、(段階3で)EQPCAT/SYSCMP/SYSPTH/CONTL。
   VCFILE・日影の幾何(VCFILE/COORDNT/OBS/POLYGON/TREE/SHDSCHTB 等)は `Raw` で素通し。
@@ -1641,6 +1641,56 @@ Format したテキストを C 版で計算した .es を `testdata/building_geo
   警告(エラーでない)の仕組みが要る。
 - **`Surface.RmpName` → `ShadingFace`**: JSON のキーが変わった(段階1〜3の JSON は `rmpName` を読み落とす)。
 - **VCFILE**: `Raw` に残る唯一のセクション。
+
+## buildModel の Building 直受け(段階②)
+
+段階①(上記「Building の計算・読み込み・書き出し(段階2)」)では Run も CLI も Building → lower → InputDocument →
+buildModel で、build が読むのは InputDocument の DTO だった。段階②では **構築処理 buildXxx が Building の型を読む** ように
+セクションごとに書き換える。
+
+### 方式: 構築は1つ、構築元の Building は2通り
+
+```
+Run・CLI(viaBuilding が通したとき): Building 全体 ──────────────────────────┐
+CLI(それ以外の入力):                InputSection ─lift(そのセクションだけ)→ Building ┴─buildXxx(b)→ Model
+```
+
+- **構築処理はセクションごとに1つ**(`buildExsrf(b *Building, ...)` 等)。DTO を読む構築処理は残さない(恒久的な二重化をしない)。
+  DTO から構築したいとき(`Exsfdata` 等の C 版名の関数・単体テスト)は、DTO をそのセクションだけ lift した Building を渡す
+  (`liftedExsrf(in)`)。
+- **テキスト経路はすべて Building を通る**。文書全体を lift・Validate できる入力(viaBuilding の条件を満たす入力)は Building 全体から、
+  できない入力(壊れた入力: 表すセクションの重複・依存順の違反・未定義の室への VENT 等の `*LiftError`、Validate のエラー、
+  lower の正規化で build の評価順が変わるもの)は、**そのセクションだけを lift した Building から** 構築する(`buildingFor`)。
+  セクションの lift はセクション内の書き方(ラベル・タイプの引き継ぎ、単位)を解くだけで失敗しない。他のセクションへの参照は
+  未解決の `"?名前"` になる。構築は C 版と同じく入力に現れた順に、セクションの数だけ行う(重複したセクションもそのまま)。
+- **構築は参照を名前に戻してから内部モデルを C 版の規則で名前で引く**(`b.refs()`。lower と同じ名前の戻し方)。ID で直接引かないので、
+  セクションだけの Building(参照が `"?名前"`)と Building 全体(参照が ID)で同じ内部モデル・同じ入力エラー(文言・数値・終了コード)
+  になる。Validate を通った Building は名前が重複しないので、名前で引いても ID と同じ要素になる。
+- **Run は移行したセクションを lower しない**(`lowerForBuild`: 構築の位置を示す中身の無いセクションだけを置き、文書の `building` に
+  Building を持たせる)。未移行のセクションは従来どおり lower した DTO から構築する。
+
+C 版との一致: テキスト経路の出力は変わらない(正常な入力は Building 全体を経由しても同じ Model になることを段階①で
+`TestBuilding_RoundTripOutputs`・snapshot で確かめ済み。壊れた入力は C 版と同じ順に同じ DTO の内容から構築する)。
+各コミットで `go test ./eeslism/...`・`EESLISM_BUILDING_ALL=1` の `TestBuilding|TestEntry_ViaBuilding|TestRun`・
+snapshot check(115 ケース / 3259 ファイル)を通す。
+
+### 移行の順序
+
+| 順 | セクション | Building の構築元 | 備考 |
+|---|---|---|---|
+| 1 | EXSRF | `Exterior`・`ExteriorSurfaces` | パターン確立。相対方位の参照は名前に戻して前の外表面から探す |
+| 2 | PCM・WINDOW | `PCMs`(`PCMDef`)・`PCMTables`・`Windows`(`WindowDef`) | Building が DTO の型を埋め込んでいるので読み替えだけ |
+| 3 | SUNBRK | `Sunbreaks` | タイプの引き継ぎは lift が解いている |
+| 4 | WALL | `Walls`・`Materials` | 層は室内側から・厚さは m・容積比熱は J。材料の無い Building はカタログ(wbmlist)を apply が読む |
+| 5 | VENT・RESI・APPL | `Rooms` の `Ventilation`・`Occupants`・`Appliances`、`InterRoomVents` | セクションだけの lift では行ごとに仮の室を作る(未定義の室の入力エラーは構築が出す) |
+| 6 | ROOM | `Rooms`(部位・窓・カーテン) | 最大(約900行)。ラベルの引き継ぎ・`*sfe` は lift が解いている |
+| 7 | SCHTB・SCHNM | `Seasons` 〜 `SwitchSchedules` | SCHNM は設定値と切替が1つの並びなので、評価順の扱いを決めてから |
+| 8 | EQPCAT・SYSCMP・SYSPTH・CONTL | 段階3の型 | 機器・系統・制御 |
+| 9 | 日影の幾何(COORDNT 等)・VCFILE | 段階4の型・Raw | VCFILE は Raw のまま |
+
+TITLE・GDAT・WEEK は applyInputDocument が適用する(Building の `Title`・`Run`(`RunOptions`)・`WeekStart` は InputDocument と
+同じ型)。すべて移行したら buildModel は Building と構築順だけを受け取り、viaBuilding(lower した文書との比較)は
+「文書全体を lift・Validate できたか」の判定だけになる。
 
 ## context による中断(完了)
 

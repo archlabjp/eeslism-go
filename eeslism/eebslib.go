@@ -190,9 +190,13 @@ func buildExsrf(in *ExsrfInput, Exsf *EXSFS, Schdl *SCHDL, Simc *SIMCONTL) {
 		} else {
 			// 内部変数名
 			Exsf.Alosch = envptr(in.AloDefault.Name, Simc, nil, nil, nil)
-			if Exsf.Alosch != nil {
-				Exsf.Alotype = Alotype_Schedule
+			if Exsf.Alosch == nil {
+				// envptr が C版と同じ "xxxx  <名前>" を出し済み。C版は NULL のまま続行し、
+				// 既定値を引き継いだ外表面の対流熱伝達率の計算(Htrcf)で落ちる。Go 版はここで停止する。
+				Preexit(Simc.stdout())
+				eeslismExit(1)
 			}
+			Exsf.Alotype = Alotype_Schedule
 		}
 	}
 

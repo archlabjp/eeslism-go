@@ -196,6 +196,12 @@ func buildValvControl(in *ContlValv, Compnt []*COMPNT, Schdl *SCHDL, Simc *SIMCO
 			Valv.Tset = &Schdl.Val[k]
 		} else {
 			Valv.Tset = envptr(in.Tout, Simc, Compnt, Wd, nil)
+			if Valv.Tset == nil {
+				// 出口温度の設定値が解決できない。envptr が C版と同じ "xxxx  <名前>" を出し済み。
+				// C版は NULL の Tset を Valvene で参照して落ちる。Go 版は入力エラー(終了コード 1)。
+				Preexit(Simc.stdout())
+				eeslismExit(1)
+			}
 		}
 
 		Pelm = Valv.Plist.Pelm[len(Valv.Plist.Pelm)-1]

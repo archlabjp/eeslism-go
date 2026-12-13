@@ -1350,6 +1350,9 @@ SYSCMP に `-`・`=` を含む名前(parse が `Ac=` 等と読む)等、テキ�
 | `TestBuilding_RoundTripOutputs`(`EESLISM_BUILDING_ALL=1`) | 全114件 バイト一致 |
 | `TestBuildingSystem_DOM`・`_ValidateCodes`・`_LiftParams` | 参照のある Remove のエラー、改名の追随、Clone・JSON、各検査 |
 | `TestBuilding_ValidateFuzzRegress` | 回帰163件: Building 段階で72件検出(うち機器・系統・制御38件) |
+| `TestEntry_ViaBuildingMatchesDirect`(全297入力) | CLI 経路と Building を通さない経路が全件一致(lower した文書を使ったのは 140) |
+| snapshot check | 115 ケース 3259 ファイル完全一致 |
+| `FuzzEntryBuilding` 5分 | 15,587 実行で違反なし。途中で見つかった1件(室があるのに SYSCMP・SYSPTH の無い文書を強制 lift→lower 経路では lower が補って計算できてしまう。CLI は `sameBuildOrder` で元の文書)はテストの強制経路を元の文書のままにし、回帰入力として残した |
 
 ### 申し送り
 

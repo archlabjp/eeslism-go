@@ -291,17 +291,17 @@ func TestBuildDivid_KeepsCallerDefaults(t *testing.T) {
 	DE := 100.0
 	monten := 1000
 
-	buildDivid(&DividInput{}, &monten, &DE)
+	buildDivid(liftedDivid(&DividInput{}), &monten, &DE)
 	if DE != 100.0 || monten != 1000 {
 		t.Errorf("empty DTO must not touch defaults: DE=%f monten=%d", DE, monten)
 	}
 
-	buildDivid(&DividInput{WallDivision: Float64Ptr(50)}, &monten, &DE)
+	buildDivid(liftedDivid(&DividInput{WallDivision: Float64Ptr(50)}), &monten, &DE)
 	if DE != 50.0 || monten != 1000 {
 		t.Errorf("DE only: DE=%f monten=%d", DE, monten)
 	}
 
-	buildDivid(&DividInput{MonteCarloRays: IntPtr(0)}, &monten, &DE)
+	buildDivid(liftedDivid(&DividInput{MonteCarloRays: IntPtr(0)}), &monten, &DE)
 	if DE != 50.0 || monten != 0 {
 		t.Errorf("MONT only: DE=%f monten=%d", DE, monten)
 	}
@@ -317,8 +317,8 @@ func TestDivid_TextAndHandBuiltAgree(t *testing.T) {
 
 	deA, montA := 100.0, 1000
 	deB, montB := 100.0, 1000
-	buildDivid(fromText, &montA, &deA)
-	buildDivid(byHand, &montB, &deB)
+	buildDivid(liftedDivid(fromText), &montA, &deA)
+	buildDivid(liftedDivid(byHand), &montB, &deB)
 	if deA != deB || montA != montB {
 		t.Errorf("build mismatch: text=(%f,%d) hand=(%f,%d)", deA, montA, deB, montB)
 	}
@@ -347,10 +347,10 @@ func TestBuildCoordnt_TextAndHandBuiltAgree(t *testing.T) {
 	Exsf := &EXSFS{}
 
 	var fromText []*BBDP
-	buildCoordnt(parseCoordnt(newShadowSection(coordntSampleText), msgOut{}), &fromText, Exsf, msgOut{})
+	buildCoordnt(liftedCoordnt(parseCoordnt(newShadowSection(coordntSampleText), msgOut{})), &fromText, Exsf, msgOut{})
 
 	var byHand []*BBDP
-	buildCoordnt(coordntSampleInput(), &byHand, Exsf, msgOut{})
+	buildCoordnt(liftedCoordnt(coordntSampleInput()), &byHand, Exsf, msgOut{})
 
 	if diff := cmp.Diff(byHand, fromText, bdpCmpOptions()); diff != "" {
 		t.Errorf("BBDP mismatch (-hand +text):\n%s", diff)
@@ -360,7 +360,7 @@ func TestBuildCoordnt_TextAndHandBuiltAgree(t *testing.T) {
 // 幾何データ(座標・寸法)が内部モデルに正しく入ることの確認。
 func TestBuildCoordnt_Geometry(t *testing.T) {
 	var bp []*BBDP
-	buildCoordnt(coordntSampleInput(), &bp, &EXSFS{}, msgOut{})
+	buildCoordnt(liftedCoordnt(coordntSampleInput()), &bp, &EXSFS{}, msgOut{})
 
 	if len(bp) != 1 {
 		t.Fatalf("len(bp): want 1, got %d", len(bp))
@@ -444,7 +444,7 @@ func TestBuildCoordnt_Defaults(t *testing.T) {
 	}}}
 
 	var bp []*BBDP
-	buildCoordnt(in, &bp, &EXSFS{}, msgOut{})
+	buildCoordnt(liftedCoordnt(in), &bp, &EXSFS{}, msgOut{})
 	b := bp[0]
 
 	// BDP: すべて 0
@@ -494,7 +494,7 @@ func TestBuildCoordnt_ExsfNameResolution(t *testing.T) {
 	}
 
 	var bp []*BBDP
-	buildCoordnt(in, &bp, Exsf, msgOut{})
+	buildCoordnt(liftedCoordnt(in), &bp, Exsf, msgOut{})
 	if bp[0].Wa != 0.0 || bp[0].Wb != 30.0 {
 		t.Errorf("resolved Wa,Wb: want 0,30 got %f,%f", bp[0].Wa, bp[0].Wb)
 	}
@@ -509,11 +509,11 @@ func TestBuildCoordnt_ExplicitAngleOverridesExsf(t *testing.T) {
 	Exsf := &EXSFS{Exs: []*EXSF{{Name: "Roof", Wa: 0.0, Wb: 30.0}}}
 
 	var bp []*BBDP
-	buildCoordnt(&CoordntInput{Bdps: []BdpDef{{
+	buildCoordnt(liftedCoordnt(&CoordntInput{Bdps: []BdpDef{{
 		Name:     "b1",
 		ExsfName: "Roof",
 		Azimuth:  Float64Ptr(45.0),
-	}}}, &bp, Exsf, msgOut{})
+	}}}), &bp, Exsf, msgOut{})
 
 	if bp[0].Wa != 45.0 {
 		t.Errorf("Wa: want 45 (explicit -WA wins), got %f", bp[0].Wa)
@@ -526,8 +526,8 @@ func TestBuildCoordnt_ExplicitAngleOverridesExsf(t *testing.T) {
 // buildCoordnt は *bp へ追記する(テキスト経路が BDP ブロック単位で呼ぶため)。
 func TestBuildCoordnt_AppendsToExistingSlice(t *testing.T) {
 	bp := []*BBDP{}
-	buildCoordnt(&CoordntInput{Bdps: []BdpDef{{Name: "a"}}}, &bp, &EXSFS{}, msgOut{})
-	buildCoordnt(&CoordntInput{Bdps: []BdpDef{{Name: "b"}}}, &bp, &EXSFS{}, msgOut{})
+	buildCoordnt(liftedCoordnt(&CoordntInput{Bdps: []BdpDef{{Name: "a"}}}), &bp, &EXSFS{}, msgOut{})
+	buildCoordnt(liftedCoordnt(&CoordntInput{Bdps: []BdpDef{{Name: "b"}}}), &bp, &EXSFS{}, msgOut{})
 
 	if len(bp) != 2 || bp[0].bdpname != "a" || bp[1].bdpname != "b" {
 		t.Errorf("append semantics broken: %d entries", len(bp))
@@ -584,10 +584,10 @@ func TestParseObs_AllShapesAllKeys(t *testing.T) {
 
 func TestBuildObs_TextAndHandBuiltAgree(t *testing.T) {
 	var fromText []*OBS
-	buildObs(parseObs(newShadowSection(obsSampleText), msgOut{}), &fromText)
+	buildObs(liftedObs(parseObs(newShadowSection(obsSampleText), msgOut{})), &fromText)
 
 	var byHand []*OBS
-	buildObs(obsSampleInput(), &byHand)
+	buildObs(liftedObs(obsSampleInput()), &byHand)
 
 	if len(fromText) != len(byHand) {
 		t.Errorf("len(obs): text=%d hand=%d", len(fromText), len(byHand))
@@ -599,7 +599,7 @@ func TestBuildObs_TextAndHandBuiltAgree(t *testing.T) {
 
 func TestBuildObs_Geometry(t *testing.T) {
 	var obs []*OBS
-	buildObs(obsSampleInput(), &obs)
+	buildObs(liftedObs(obsSampleInput()), &obs)
 
 	if len(obs) != 4 {
 		t.Fatalf("count: len=%d", len(obs))
@@ -640,10 +640,10 @@ func TestBuildObs_Geometry(t *testing.T) {
 
 func TestBuildObs_Defaults(t *testing.T) {
 	var obs []*OBS
-	buildObs(&ObsInput{Obstacles: []ObsDef{
+	buildObs(liftedObs(&ObsInput{Obstacles: []ObsDef{
 		{Shape: ObsShapeRect, Name: "r"},
 		{Shape: ObsShapeCube, Name: "c"},
-	}}, &obs)
+	}}), &obs)
 
 	for _, o := range obs {
 		if o.rgb != [3]float64{0.7, 0.7, 0.7} {
@@ -685,10 +685,10 @@ func TestParseTree_AllKeys(t *testing.T) {
 
 func TestBuildTree_TextAndHandBuiltAgree(t *testing.T) {
 	var fromText []*TREE
-	buildTree(parseTree(newShadowSection(treeSampleText), msgOut{}), &fromText)
+	buildTree(liftedTree(parseTree(newShadowSection(treeSampleText), msgOut{})), &fromText)
 
 	var byHand []*TREE
-	buildTree(treeSampleInput(), &byHand)
+	buildTree(liftedTree(treeSampleInput()), &byHand)
 
 	if diff := cmp.Diff(byHand, fromText, cmp.AllowUnexported(TREE{})); diff != "" {
 		t.Errorf("TREE mismatch (-hand +text):\n%s", diff)
@@ -697,7 +697,7 @@ func TestBuildTree_TextAndHandBuiltAgree(t *testing.T) {
 
 func TestBuildTree_Geometry(t *testing.T) {
 	var tree []*TREE
-	buildTree(treeSampleInput(), &tree)
+	buildTree(liftedTree(treeSampleInput()), &tree)
 
 	if len(tree) != 2 {
 		t.Fatalf("len(tree): want 2, got %d", len(tree))
@@ -775,7 +775,7 @@ func TestParsePolygon_VertexCountWithoutXyz(t *testing.T) {
 	}
 
 	var poly []*POLYGN
-	buildPolygon(in, &poly)
+	buildPolygon(liftedPolygon(in), &poly)
 	if len(poly[0].P) != 5 {
 		t.Errorf("len(P): want 5, got %d", len(poly[0].P))
 	}
@@ -783,10 +783,10 @@ func TestParsePolygon_VertexCountWithoutXyz(t *testing.T) {
 
 func TestBuildPolygon_TextAndHandBuiltAgree(t *testing.T) {
 	var fromText []*POLYGN
-	buildPolygon(parsePolygon(newShadowSection(polygonSampleText), msgOut{}), &fromText)
+	buildPolygon(liftedPolygon(parsePolygon(newShadowSection(polygonSampleText), msgOut{})), &fromText)
 
 	var byHand []*POLYGN
-	buildPolygon(polygonSampleInput(), &byHand)
+	buildPolygon(liftedPolygon(polygonSampleInput()), &byHand)
 
 	if diff := cmp.Diff(byHand, fromText, cmp.AllowUnexported(POLYGN{})); diff != "" {
 		t.Errorf("POLYGN mismatch (-hand +text):\n%s", diff)
@@ -795,7 +795,7 @@ func TestBuildPolygon_TextAndHandBuiltAgree(t *testing.T) {
 
 func TestBuildPolygon_Geometry(t *testing.T) {
 	var poly []*POLYGN
-	buildPolygon(polygonSampleInput(), &poly)
+	buildPolygon(liftedPolygon(polygonSampleInput()), &poly)
 
 	if len(poly) != 2 {
 		t.Fatalf("len(poly): want 2, got %d", len(poly))
@@ -859,7 +859,7 @@ func TestParseShdschtb_AllEntries(t *testing.T) {
 // 日付は DTO では月日のまま。通日への変換は build の担当。
 func TestBuildShdschtb_DateRangeExpansion(t *testing.T) {
 	var shadtb []*SHADTB
-	buildShdschtb(shdschtbSampleInput(), &shadtb)
+	buildShdschtb(liftedShdschtb(shdschtbSampleInput()), &shadtb)
 
 	if len(shadtb) != 2 {
 		t.Fatalf("len(shadtb): want 2, got %d", len(shadtb))
@@ -910,7 +910,7 @@ func TestBuildShdschtb_DateRangeExpansion(t *testing.T) {
 // 期待どおりに得られることを確認する(展開そのものは e79.go の責務)。
 func TestBuildShdschtb_DailyShadingRateLookup(t *testing.T) {
 	var shadtb []*SHADTB
-	buildShdschtb(shdschtbSampleInput(), &shadtb)
+	buildShdschtb(liftedShdschtb(shdschtbSampleInput()), &shadtb)
 	s := shadtb[0]
 
 	// e79.go と同じ引き方
@@ -947,10 +947,10 @@ func TestBuildShdschtb_DailyShadingRateLookup(t *testing.T) {
 
 func TestBuildShdschtb_TextAndHandBuiltAgree(t *testing.T) {
 	var fromText []*SHADTB
-	buildShdschtb(parseShdschtb(newShadowSection(shdschtbSampleText), stderrMsg()), &fromText)
+	buildShdschtb(liftedShdschtb(parseShdschtb(newShadowSection(shdschtbSampleText), stderrMsg())), &fromText)
 
 	var byHand []*SHADTB
-	buildShdschtb(shdschtbSampleInput(), &byHand)
+	buildShdschtb(liftedShdschtb(shdschtbSampleInput()), &byHand)
 
 	if diff := cmp.Diff(byHand, fromText, cmp.AllowUnexported(SHADTB{})); diff != "" {
 		t.Errorf("SHADTB mismatch (-hand +text):\n%s", diff)
@@ -981,26 +981,26 @@ func TestShdschtb_JSONRoundTrip(t *testing.T) {
 func TestShadowGroup_ComparisonCaseShape(t *testing.T) {
 	// COORDNT
 	var bp []*BBDP
-	buildCoordnt(parseCoordnt(newShadowSection(
+	buildCoordnt(liftedCoordnt(parseCoordnt(newShadowSection(
 		"BDP SouthWall -xyz 0.0 10.0 0.0 -WA 180.0 -WB 90.0 -WH 4.0 3.0 ;\n"+
 			"RMP SouthWin1 TestRoom -xyb 0.2 0.6 -WH 3.0 1.8 -ref 0.3 ;\n"+
-			"*\n"), msgOut{}), &bp, &EXSFS{}, msgOut{})
+			"*\n"), msgOut{})), &bp, &EXSFS{}, msgOut{})
 	if len(bp) != 1 || len(bp[0].RMP) != 1 {
 		t.Fatalf("COORDNT: got %d BDP", len(bp))
 	}
 
 	// TREE
 	var tree []*TREE
-	buildTree(parseTree(newShadowSection(
-		"treeA  SouthTree  -xyz 2.0 15.0 0.0  -WH1 0.3 2.0  -WH2 3.0 1.5  -WH3 4.0 2.0  -W4 2.0 ;\n*\n"), msgOut{}), &tree)
+	buildTree(liftedTree(parseTree(newShadowSection(
+		"treeA  SouthTree  -xyz 2.0 15.0 0.0  -WH1 0.3 2.0  -WH2 3.0 1.5  -WH3 4.0 2.0  -W4 2.0 ;\n*\n"), msgOut{})), &tree)
 	if len(tree) != 1 || tree[0].treename != "SouthTree" {
 		t.Fatalf("TREE: %d entries", len(tree))
 	}
 
 	// SHDSCHTB
 	var shadtb []*SHADTB
-	buildShdschtb(parseShdschtb(newShadowSection(
-		"SouthTree  1/1-0.9-3/15  3/16-0.5-4/30  5/1-0.0-9/30  10/1-0.3-11/15  11/16-0.8-12/31 ;\n*\n"), stderrMsg()), &shadtb)
+	buildShdschtb(liftedShdschtb(parseShdschtb(newShadowSection(
+		"SouthTree  1/1-0.9-3/15  3/16-0.5-4/30  5/1-0.0-9/30  10/1-0.3-11/15  11/16-0.8-12/31 ;\n*\n"), stderrMsg())), &shadtb)
 	if len(shadtb) != 1 || shadtb[0].indatn != 5 {
 		t.Fatalf("SHDSCHTB: %d entries", len(shadtb))
 	}

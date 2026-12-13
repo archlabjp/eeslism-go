@@ -12,7 +12,7 @@ func TestRmpdata_FullParams(t *testing.T) {
 			";\n")
 
 	d := rmpdata(fi, msgOut{})
-	rp := buildRmp(d)
+	rp := buildRmp(liftRmp(&Building{}, d, nil))
 
 	if rp.rmpname != "rmp1" {
 		t.Errorf("rmpname: want rmp1, got %s", rp.rmpname)
@@ -68,7 +68,7 @@ func TestRmpdata_MultipleWindows(t *testing.T) {
 			"WD w2 -xyr 2.0 0.5 -WH 1.2 1.1 ;\n" +
 			";\n")
 
-	rp := buildRmp(rmpdata(fi, msgOut{}))
+	rp := buildRmp(liftRmp(&Building{}, rmpdata(fi, msgOut{}), nil))
 
 	if len(rp.WD) != 2 {
 		t.Fatalf("len(WD): want 2, got %d", len(rp.WD))
@@ -102,7 +102,7 @@ func TestRmpdata_TerminatedByRMP(t *testing.T) {
 			"RMP rmp4 wallD -WH 1.0 1.0 ;\n")
 
 	d := rmpdata(fi, msgOut{})
-	rp := buildRmp(d)
+	rp := buildRmp(liftRmp(&Building{}, d, nil))
 
 	if rp.rmpname != "rmp3" || d.WallName != "wallC" {
 		t.Errorf("first RMP: want rmp3,wallC, got %s,%s", rp.rmpname, d.WallName)
@@ -123,7 +123,7 @@ func TestRmpdata_MinimalDefaults(t *testing.T) {
 			";\n")
 
 	d := rmpdata(fi, msgOut{})
-	rp := buildRmp(d)
+	rp := buildRmp(liftRmp(&Building{}, d, nil))
 
 	if rp.rmpname != "rmp5" || d.WallName != "wallE" {
 		t.Errorf("name: want rmp5,wallE, got %s,%s", rp.rmpname, d.WallName)

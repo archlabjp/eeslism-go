@@ -1548,30 +1548,28 @@ func buildModel(doc *InputDocument, Ipath string, Simc *SIMCONTL, M *Model) buil
 
 		// 20170503 higuchi add
 		case "DIVID":
-			buildDivid(sec.Divid, &M.Monten, &M.DE)
+			buildDivid(doc.buildingFor(sec), &M.Monten, &M.DE)
 
 		/*--対象建物データ--*/
 		case "COORDNT":
 			M.BDP = make([]*BBDP, 0)
-			for _, in := range sec.Coordnt {
-				buildCoordnt(in, &M.BDP, Exsf, Simc.msg())
-			}
+			buildCoordnt(doc.buildingFor(sec), &M.BDP, Exsf, Simc.msg())
 
 		/*--障害物データ--*/
 		case "OBS":
-			buildObs(sec.Obs, &M.Obs)
+			buildObs(doc.buildingFor(sec), &M.Obs)
 
 		/*--樹木データ--*/
 		case "TREE":
-			buildTree(sec.Tree, &M.Tree)
+			buildTree(doc.buildingFor(sec), &M.Tree)
 
 		/*--多角形障害物直接入力分--*/
 		case "POLYGON":
-			buildPolygon(sec.Polygon, &M.Poly)
+			buildPolygon(doc.buildingFor(sec), &M.Poly)
 
 		/*--落葉スケジュール--*/
 		case "SHDSCHTB":
-			buildShdschtb(sec.Shdschtb, &M.Shadtb)
+			buildShdschtb(doc.buildingFor(sec), &M.Shadtb)
 
 			/*----------higuchi add-----------------end-*/
 		}
@@ -1650,19 +1648,19 @@ func parseShdschtb(section *EeTokens, ferr msgOut) *ShdschtbInput {
 	return in
 }
 
-// buildShdschtb は SHDSCHTB の DTO から内部モデル `[]*SHADTB` を構築する。
+// buildShdschtb は Building の日射遮蔽率スケジュール(ShadingSchedules)から内部モデル
+// `[]*SHADTB` を構築する。被受照面は名前に戻す(未解決の参照はその名前。名前で引くのは日影計算)。
 //
 // SHADTB の配列長は 12 なので、1つの被受照面に 13 個以上の期間を与えると
 // 配列外アクセスで panic する(C 版は同じ長さの配列に書き続けるため、
 // 検出されずにメモリを壊す)。
-func buildShdschtb(in *ShdschtbInput, shadtb *[]*SHADTB) {
+func buildShdschtb(b *Building, shadtb *[]*SHADTB) {
 	*shadtb = make([]*SHADTB, 0)
+	refs := b.refs()
 
-	for i := range in.Schedules {
-		sc := &in.Schedules[i]
-
+	for _, sc := range b.ShadingSchedules.items {
 		shdp := new(SHADTB)
-		shdp.lpname = sc.LpName
+		shdp.lpname = refs.casterName(sc.Target, sc.Part)
 		shdp.indatn = 0
 
 		for _, p := range sc.Periods {

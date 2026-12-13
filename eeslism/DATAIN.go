@@ -799,10 +799,10 @@ dividdata (Division Data Input)
 # DTO 層
 
 	parseDivid : DIVID セクションのトークン列 → DividInput
-	buildDivid : DividInput → e79.go の DE / monten
+	buildDivid : Building(ShadowOptions)→ e79.go の DE / monten
 */
 func dividdata(fi *EeTokens, monten *int, DE *float64, ferr msgOut) {
-	buildDivid(parseDivid(fi, ferr), monten, DE)
+	buildDivid(liftedDivid(parseDivid(fi, ferr)), monten, DE)
 }
 
 // parseDivid は DIVID セクションのトークン列を解釈して DTO を返す。
@@ -852,16 +852,21 @@ func parseDivid(section *EeTokens, ferr msgOut) *DividInput {
 	return in
 }
 
-// buildDivid は DIVID の DTO を Entry() のローカル変数へ反映する。
+// buildDivid は Building の日影計算の設定(ShadowOptions)を Entry() のローカル変数へ反映する。
+// DE は mm(Layer の厚さと同じく、lift が読んだテキストの値から変わっていなければその値。cellSizeMM)。
 //
 // 書かれていない項目には触らない(Entry() 側の初期値 DE=100.0 / monten=1000 が
 // そのまま残る)。
-func buildDivid(in *DividInput, monten *int, DE *float64) {
-	if in.WallDivision != nil {
-		*DE = *in.WallDivision
+func buildDivid(b *Building, monten *int, DE *float64) {
+	o := b.ShadowOptions
+	if o == nil {
+		return
 	}
-	if in.MonteCarloRays != nil {
-		*monten = *in.MonteCarloRays
+	if o.CellSize != nil {
+		*DE = o.cellSizeMM()
+	}
+	if o.MonteCarloRays != nil {
+		*monten = *o.MonteCarloRays
 	}
 }
 
@@ -898,7 +903,7 @@ treedata (Tree Data Input)
 昼光利用の最適化、および日影計算を行うための重要なデータ入力機能を提供します。
 */
 func treedata(fi *EeTokens, tree *[]*TREE, ferr msgOut) {
-	buildTree(parseTree(fi, ferr), tree)
+	buildTree(liftedTree(parseTree(fi, ferr)), tree)
 }
 
 // InputCount は C版 DATAIN.c の同名関数に対応し、セクションの先頭から `*` までにある
@@ -1020,12 +1025,12 @@ func parseTree(section *EeTokens, ferr msgOut) *TreeInput {
 	return in
 }
 
-// buildTree は TREE の DTO から内部モデル `[]*TREE` を構築する。
-func buildTree(in *TreeInput, tree *[]*TREE) {
+// buildTree は Building の樹木(Trees)から内部モデル `[]*TREE` を構築する。
+func buildTree(b *Building, tree *[]*TREE) {
 	*tree = make([]*TREE, 0)
 
-	for i := range in.Trees {
-		d := &in.Trees[i]
+	for _, t := range b.Trees.items {
+		d := &t.TreeDef
 
 		tred := treeinit()
 		tred.treetype = treeTypeOf(d.Type)
@@ -1128,7 +1133,7 @@ polydata (Polygon Data Input)
 昼光利用の最適化、および日影計算を行うための重要なデータ入力機能を提供します。
 */
 func polydata(fi *EeTokens, poly *[]*POLYGN, ferr msgOut) {
-	buildPolygon(parsePolygon(fi, ferr), poly)
+	buildPolygon(liftedPolygon(parsePolygon(fi, ferr)), poly)
 }
 
 // parsePolygon は POLYGON セクションのトークン列を解釈して DTO を返す。
@@ -1244,12 +1249,12 @@ func parsePolygon(section *EeTokens, ferr msgOut) *PolygonInput {
 	return in
 }
 
-// buildPolygon は POLYGON の DTO から内部モデル `[]*POLYGN` を構築する。
-func buildPolygon(in *PolygonInput, poly *[]*POLYGN) {
+// buildPolygon は Building の多角形(Polygons)から内部モデル `[]*POLYGN` を構築する。
+func buildPolygon(b *Building, poly *[]*POLYGN) {
 	*poly = make([]*POLYGN, 0)
 
-	for i := range in.Polygons {
-		d := &in.Polygons[i]
+	for _, p := range b.Polygons.items {
+		d := &p.PolygonDef
 
 		polyp := polyinit()
 
@@ -1359,7 +1364,7 @@ bdpdata (Building Data Point Data Input)
 昼光利用の最適化、および日影計算を行うための重要なデータ入力機能を提供します。
 */
 func bdpdata(fi *EeTokens, bp *[]*BBDP, Exsf *EXSFS, ferr msgOut) {
-	buildCoordnt(parseCoordnt(fi, ferr), bp, Exsf, ferr)
+	buildCoordnt(liftedCoordnt(parseCoordnt(fi, ferr)), bp, Exsf, ferr)
 }
 
 // bdpFloat は C版の fscanf(fi, "%lf", ...) 相当。次のトークンが数値なら読み進めて
@@ -1523,9 +1528,9 @@ func parseCoordnt(section *EeTokens, ferr msgOut) *CoordntInput {
 // という意味的に自然な順序で解決する(GDAT の RepeatDays= と同じ扱い)。
 // 実データに `-exs` と `-WA`/`-WB` を併記した BDP は存在しないため、
 // この正規化で C 版と結果が変わる入力は現実には無い。
-func buildCoordnt(in *CoordntInput, bp *[]*BBDP, Exsf *EXSFS, ferr msgOut) {
-	for i := range in.Bdps {
-		d := &in.Bdps[i]
+func buildCoordnt(b *Building, bp *[]*BBDP, Exsf *EXSFS, ferr msgOut) {
+	refs := b.refs()
+	for _, d := range b.Facades.items {
 
 		bbdp := bdpinit()
 		bbdp.bdpname = d.Name
@@ -1538,8 +1543,8 @@ func buildCoordnt(in *CoordntInput, bp *[]*BBDP, Exsf *EXSFS, ferr msgOut) {
 		// d.Size(-WH 巾・高さ)は C版でも使われないので読み捨てる
 
 		// 外表面を検索して、Wa,Wbを設定
-		if d.ExsfName != "" {
-			bbdp.exsfname = d.ExsfName
+		if d.Exterior != "" {
+			bbdp.exsfname = lowerName(refs, &b.ExteriorSurfaces, d.Exterior, "外表面")
 
 			id := false
 			for _, Exs := range Exsf.Exs {
@@ -1568,11 +1573,11 @@ func buildCoordnt(in *CoordntInput, bp *[]*BBDP, Exsf *EXSFS, ferr msgOut) {
 		// RMPの領域を確保
 		bbdp.RMP = make([]*RRMP, 0)
 
-		for j := range d.Sunbreaks {
-			bbdp.SBLK = append(bbdp.SBLK, buildSunbreak(&d.Sunbreaks[j]))
+		for _, s := range d.Sunblocks {
+			bbdp.SBLK = append(bbdp.SBLK, buildSunbreak(&s.SunbreakDef))
 		}
-		for j := range d.Rmps {
-			bbdp.RMP = append(bbdp.RMP, buildRmp(&d.Rmps[j]))
+		for _, f := range d.Faces {
+			bbdp.RMP = append(bbdp.RMP, buildRmp(f))
 		}
 
 		(*bp) = append(*bp, bbdp)
@@ -1615,8 +1620,8 @@ func buildSunbreak(d *SunbreakDef) *sunblk {
 	return sb
 }
 
-// buildRmp は室の主面の DTO から内部モデル RRMP を構築する。
-func buildRmp(d *RmpDef) *RRMP {
+// buildRmp は受照面から内部モデル RRMP を構築する。
+func buildRmp(d *ReceivingFace) *RRMP {
 	rp := RRMPInit()
 
 	rp.rmpname = d.Name
@@ -1640,8 +1645,8 @@ func buildRmp(d *RmpDef) *RRMP {
 	applyColorRGB(rp.rgb[:], d.Color, 0.9, 0.9, 0.9)
 
 	rp.WD = make([]*MADO, 0)
-	for i := range d.Windows {
-		rp.WD = append(rp.WD, buildRmpWindow(&d.Windows[i]))
+	for _, w := range d.Windows {
+		rp.WD = append(rp.WD, buildRmpWindow(&w.RmpWindowDef))
 	}
 
 	return rp
@@ -1828,7 +1833,7 @@ obsdata (Obstacle Data Input)
 昼光利用の最適化、および日影計算を行うための重要なデータ入力機能を提供します。
 */
 func obsdata(fi *EeTokens, obs *[]*OBS, ferr msgOut) {
-	buildObs(parseObs(fi, ferr), obs)
+	buildObs(liftedObs(parseObs(fi, ferr)), obs)
 }
 
 // parseObs は OBS セクションのトークン列を解釈して DTO を返す。
@@ -1887,11 +1892,11 @@ func parseObs(section *EeTokens, ferr msgOut) *ObsInput {
 // (rect/r_tri/i_tri は ref[0]、cube は ref[0..2])で二重に行っているが、
 // 結果はいずれも「4面とも 0.0」で同じなのでここにまとめる。
 // 色の既定値 (0.7, 0.7, 0.7) も3形状で共通。
-func buildObs(in *ObsInput, obs *[]*OBS) {
+func buildObs(b *Building, obs *[]*OBS) {
 	*obs = make([]*OBS, 0)
 
-	for i := range in.Obstacles {
-		d := &in.Obstacles[i]
+	for _, o := range b.Obstacles.items {
+		d := &o.ObsDef
 
 		obsp := obsinit()
 		obsp.fname = obsShapeOf(d.Shape)

@@ -17,7 +17,8 @@ DIVID・COORDNT・OBS・TREE・POLYGON・SHDSCHTB を Building に入れる。�
 // liftGeometry は日影計算の幾何を Building に入れる(外表面の後、室の前に呼ぶ)。
 func liftGeometry(b *Building, find func(string) *InputSection, src posTable) {
 	if s := find("DIVID"); s != nil && s.Divid != nil {
-		o := &ShadowOptions{CellSize: mmToM(s.Divid.WallDivision), MonteCarloRays: cloneI(s.Divid.MonteCarloRays)}
+		o := &ShadowOptions{CellSize: mmToM(s.Divid.WallDivision), MonteCarloRays: cloneI(s.Divid.MonteCarloRays),
+			textCellMM: cloneF(s.Divid.WallDivision)}
 		b.ShadowOptions = o
 		b.setPos(o, src[s.Divid])
 	}
@@ -78,25 +79,29 @@ func liftFacade(b *Building, d *BdpDef, src posTable) {
 		b.setPos(s, src[&d.Sunbreaks[j]])
 	}
 	for j := range d.Rmps {
-		r := &d.Rmps[j]
-		rf := &ReceivingFace{
-			Name:           r.Name,
-			WallName:       r.WallName,
-			Origin:         clonePoint2D(r.Origin),
-			Size:           cloneSizeWH(r.Size),
-			Reflectance:    cloneF(r.Reflectance),
-			GroundDistance: cloneF(r.GroundDistance),
-			Color:          cloneColor(r.Color),
-		}
-		for k := range r.Windows {
-			w := &FaceWindow{RmpWindowDef: cloneRmpWindowDef(r.Windows[k])}
-			rf.Windows = append(rf.Windows, w)
-			b.setPos(w, src[&r.Windows[k]])
-		}
-		f.Faces = append(f.Faces, rf)
-		b.setPos(rf, src[r])
+		f.Faces = append(f.Faces, liftRmp(b, &d.Rmps[j], src))
 	}
 	addAt(b, &b.Facades, f, src[d])
+}
+
+// liftRmp は RMP 1つを受照面にする。
+func liftRmp(b *Building, r *RmpDef, src posTable) *ReceivingFace {
+	rf := &ReceivingFace{
+		Name:           r.Name,
+		WallName:       r.WallName,
+		Origin:         clonePoint2D(r.Origin),
+		Size:           cloneSizeWH(r.Size),
+		Reflectance:    cloneF(r.Reflectance),
+		GroundDistance: cloneF(r.GroundDistance),
+		Color:          cloneColor(r.Color),
+	}
+	for k := range r.Windows {
+		w := &FaceWindow{RmpWindowDef: cloneRmpWindowDef(r.Windows[k])}
+		rf.Windows = append(rf.Windows, w)
+		b.setPos(w, src[&r.Windows[k]])
+	}
+	b.setPos(rf, src[r])
+	return rf
 }
 
 // ---------------------------------------------------------------------------

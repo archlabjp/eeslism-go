@@ -26,6 +26,7 @@ import "sort"
 var builtFromBuilding = map[string]bool{
 	"EXSRF": true, "PCM": true, "WINDOW": true, "SUNBRK": true, "WALL": true,
 	"ROOM": true, "RAICH": true, "VENT": true, "RESI": true, "APPL": true,
+	"DIVID": true, "COORDNT": true, "OBS": true, "TREE": true, "POLYGON": true, "SHDSCHTB": true,
 }
 
 // scheduleBuilding はスケジュール(SCHTB・SCHNM)の構築元の Building を返す。文書が Building を
@@ -139,6 +140,14 @@ func sectionBuilding(sec *InputSection, exs []*EXSF) *Building {
 		for i := range sec.Appl.Rooms {
 			liftApplRow(b, b.rowRoom(sec.Appl.Rooms[i].RoomName), &sec.Appl.Rooms[i], 0)
 		}
+	// 日影計算の幾何。BDP の外表面・SHDSCHTB の被受照面は未解決の名前になる(構築は名前で引く)。
+	case "DIVID", "COORDNT", "OBS", "TREE", "POLYGON", "SHDSCHTB":
+		liftGeometry(b, func(k string) *InputSection {
+			if k == sec.Name {
+				return sec
+			}
+			return nil
+		}, nil)
 	}
 	return b
 }
@@ -146,6 +155,32 @@ func sectionBuilding(sec *InputSection, exs []*EXSF) *Building {
 // rowRoom は VENT・RESI・APPL の1行のための仮の室を足す(sectionBuilding)。
 func (b *Building) rowRoom(name string) *Room {
 	return b.Rooms.Get(b.Rooms.Add(Room{Name: name}))
+}
+
+// liftedDivid・liftedCoordnt・liftedObs・liftedTree・liftedPolygon・liftedShdschtb は日影計算の
+// 幾何の DTO だけを lift した Building(dividdata 等・テスト用)。
+func liftedDivid(in *DividInput) *Building {
+	return sectionBuilding(&InputSection{Name: "DIVID", Divid: in}, nil)
+}
+
+func liftedCoordnt(in *CoordntInput) *Building {
+	return sectionBuilding(&InputSection{Name: "COORDNT", Coordnt: []*CoordntInput{in}}, nil)
+}
+
+func liftedObs(in *ObsInput) *Building {
+	return sectionBuilding(&InputSection{Name: "OBS", Obs: in}, nil)
+}
+
+func liftedTree(in *TreeInput) *Building {
+	return sectionBuilding(&InputSection{Name: "TREE", Tree: in}, nil)
+}
+
+func liftedPolygon(in *PolygonInput) *Building {
+	return sectionBuilding(&InputSection{Name: "POLYGON", Polygon: in}, nil)
+}
+
+func liftedShdschtb(in *ShdschtbInput) *Building {
+	return sectionBuilding(&InputSection{Name: "SHDSCHTB", Shdschtb: in}, nil)
 }
 
 // liftedExsrf は EXSRF の DTO だけを lift した Building(Exsfdata・テスト用)。

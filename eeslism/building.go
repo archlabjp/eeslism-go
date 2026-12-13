@@ -805,6 +805,11 @@ type Surface struct {
 
 	PrintWallTemp bool `json:"printWallTemp,omitempty"` // 壁体内部温度の出力(*p)
 	PrintShadow   bool `json:"printShadow,omitempty"`   // 日除けの影面積の出力(*shd)
+
+	// exteriorByE は lift がテキストの `e=<外表面名>` から Exterior を決めたこと(JSON には出ない)。
+	// 外壁・屋根・外気床・窓は通常ラベル `<外表面名>:` で書くが、e= で書いた部位は、外表面が
+	// 1つも無いときに C版が e= の入力エラーを出す(buildRoom。roomSurfaceExterior)。
+	exteriorByE bool
 }
 
 // WindowUse は部位が使う窓の候補。
@@ -824,6 +829,11 @@ type Curtain struct {
 	// InitialResistance が true なら構築直後の部位の熱抵抗をこの窓の値にする
 	// (テキストで `if` を窓名より後ろに書いた場合。false なら最後の候補窓の値)。
 	InitialResistance bool `json:"initialResistance,omitempty"`
+
+	// text・textCode は lift が読んだテキストの条件式と、そのときの Condition の文字列表現
+	// (JSON には出ない)。Condition がそこから変わっていなければ build はテキストの条件式を
+	// そのまま使う(conditionText)。
+	text, textCode string
 }
 
 // Ventilation は外気導入・すきま風。実際の風量は Rate × スケジュール値。

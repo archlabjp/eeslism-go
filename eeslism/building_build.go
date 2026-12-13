@@ -23,21 +23,29 @@ package eeslism
 // それ以外のセクションは InputDocument の DTO から構築する(移行中)。
 var builtFromBuilding = map[string]bool{
 	"EXSRF": true, "PCM": true, "WINDOW": true, "SUNBRK": true, "WALL": true,
-	"RAICH": true, "VENT": true, "RESI": true, "APPL": true,
+	"ROOM":  true, "RAICH": true, "VENT": true, "RESI": true, "APPL": true,
 }
 
 // buildingFor は sec の構築元の Building を返す。文書が Building を lower したもの
 // (Run・viaBuilding)ならその Building 全体、そうでなければ sec だけを lift した Building。
 func (doc *InputDocument) buildingFor(sec *InputSection) *Building {
+	return doc.buildingForRoom(sec, nil)
+}
+
+// buildingForRoom は buildingFor と同じ。ROOM のセクションだけを lift するときは、構築済みの
+// 外表面 exs の名前で部位の e= を解く(C版 buildRoom と同じく、e= の外表面が無ければ
+// ラベルの外表面を使う。liftRoom)。
+func (doc *InputDocument) buildingForRoom(sec *InputSection, exs []*EXSF) *Building {
 	if doc.building != nil {
 		return doc.building
 	}
-	return sectionBuilding(sec)
+	return sectionBuilding(sec, exs)
 }
 
 // sectionBuilding は sec だけを lift した Building を返す(テキスト経路の構築元)。
-// 他のセクションへの参照は未解決の "?名前" になる。
-func sectionBuilding(sec *InputSection) *Building {
+// 他のセクションへの参照は未解決の "?名前" になる。exs は ROOM のときの構築済みの外表面
+// (buildingForRoom)。
+func sectionBuilding(sec *InputSection, exs []*EXSF) *Building {
 	b := &Building{}
 	b.init()
 	switch sec.Name {
@@ -51,6 +59,11 @@ func sectionBuilding(sec *InputSection) *Building {
 		liftSunbrk(b, sec.Sunbrk, nil)
 	case "WALL":
 		liftWall(b, sec.Wall, sec.WallCatalog, nil)
+	case "ROOM":
+		for _, e := range exs {
+			b.ExteriorSurfaces.Add(ExteriorSurface{Name: e.Name})
+		}
+		b.liftCurtains(liftRoom(b, sec.Room, nil))
 	// VENT・RESI・APPL は室の属性なので、行ごとに仮の室(行の室名)を作ってそこに lift する。
 	// 同じ室の行もまとめないので、構築は C版と同じく行の順に室を引く(未定義の室は構築が
 	// 入力エラーにする)。
@@ -78,41 +91,62 @@ func (b *Building) rowRoom(name string) *Room {
 
 // liftedExsrf は EXSRF の DTO だけを lift した Building(Exsfdata・テスト用)。
 func liftedExsrf(in *ExsrfInput) *Building {
-	return sectionBuilding(&InputSection{Name: "EXSRF", Exsrf: in})
+	return sectionBuilding(&InputSection{Name: "EXSRF", Exsrf: in}, nil)
 }
 
 // liftedPCM は PCM の DTO だけを lift した Building(PCMdata・テスト用)。
 func liftedPCM(in *PCMInput) *Building {
-	return sectionBuilding(&InputSection{Name: "PCM", PCM: in})
+	return sectionBuilding(&InputSection{Name: "PCM", PCM: in}, nil)
 }
 
 // liftedWindow は WINDOW の DTO だけを lift した Building(Windowdata・テスト用)。
 func liftedWindow(in *WindowInput) *Building {
-	return sectionBuilding(&InputSection{Name: "WINDOW", Window: in})
+	return sectionBuilding(&InputSection{Name: "WINDOW", Window: in}, nil)
 }
 
 // liftedSunbrk は SUNBRK の DTO だけを lift した Building(Snbkdata・テスト用)。
 func liftedSunbrk(in *SunbrkInput) *Building {
-	return sectionBuilding(&InputSection{Name: "SUNBRK", Sunbrk: in})
+	return sectionBuilding(&InputSection{Name: "SUNBRK", Sunbrk: in}, nil)
 }
 
 // liftedWall は WALL の DTO と材料カタログだけを lift した Building(Walldata・テスト用)。
 func liftedWall(in *WallInput, catalog []WallMaterial) *Building {
-	return sectionBuilding(&InputSection{Name: "WALL", Wall: in, WallCatalog: catalog})
+	return sectionBuilding(&InputSection{Name: "WALL", Wall: in, WallCatalog: catalog}, nil)
 }
 
 // liftedVent・liftedResi・liftedAppl は VENT・RESI・APPL の DTO だけを lift した Building
 // (Ventdata・Residata・Appldata・テスト用)。
 func liftedVent(in *VentInput) *Building {
-	return sectionBuilding(&InputSection{Name: "VENT", Vent: in})
+	return sectionBuilding(&InputSection{Name: "VENT", Vent: in}, nil)
 }
 
 func liftedResi(in *ResiInput) *Building {
-	return sectionBuilding(&InputSection{Name: "RESI", Resi: in})
+	return sectionBuilding(&InputSection{Name: "RESI", Resi: in}, nil)
 }
 
 func liftedAppl(in *ApplInput) *Building {
-	return sectionBuilding(&InputSection{Name: "APPL", Appl: in})
+	return sectionBuilding(&InputSection{Name: "APPL", Appl: in}, nil)
+}
+
+// liftedRoom は ROOM の DTO だけを lift した Building(Roomdata・テスト用)。exs は構築済みの外表面。
+func liftedRoom(in *RoomInput, exs []*EXSF) *Building {
+	return sectionBuilding(&InputSection{Name: "ROOM", Room: in}, exs)
+}
+
+// conditionCode はカーテンの条件式の文字列表現(lower と同じ)。
+func (c *Curtain) conditionCode(refs *lowerer) string {
+	cc := refs.cond(&c.Condition)
+	return contlCondString(&cc)
+}
+
+// conditionText は build が使うカーテンの条件式のテキスト。lift した条件式から変わっていなければ
+// 読んだテキスト、変わっていれば lower と同じ文字列表現。
+func (c *Curtain) conditionText(refs *lowerer) string {
+	code := c.conditionCode(refs)
+	if c.text != "" && code == c.textCode {
+		return c.text
+	}
+	return code
 }
 
 // refs は構築が参照を名前に戻すための表(lower と同じ規則。未解決の "?名前" はその名前)。

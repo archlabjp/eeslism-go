@@ -1506,7 +1506,7 @@ func buildModel(doc *InputDocument, Ipath string, Simc *SIMCONTL, M *Model) buil
 			buildWindow(doc.buildingFor(sec), &Rmvls.Window, Simc.msg())
 
 		case "ROOM":
-			buildRoom(sec.Room, Exsf.Exs, &dfwl, Rmvls, Schdl, Simc)
+			buildRoom(doc.buildingForRoom(sec, Exsf.Exs), Exsf.Exs, &dfwl, Rmvls, Schdl, Simc)
 			Balloc(Rmvls.Sd, Rmvls.Wall, &Rmvls.Mw, Simc.msg())
 
 		case "RAICH", "VENT":

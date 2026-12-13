@@ -348,7 +348,7 @@ func TestBuildRoom_ResolvesCrossSectionReferences(t *testing.T) {
 
 	var stdout strings.Builder
 	f.Simc.Stdout = &stdout
-	buildRoom(roomSampleInput(), f.Exs, f.dfwl, Rmvls, f.Schdl, f.Simc)
+	buildRoom(liftedRoom(roomSampleInput(), f.Exs), f.Exs, f.dfwl, Rmvls, f.Schdl, f.Simc)
 	out := stdout.String()
 	if strings.Contains(out, "<Roomdata>") {
 		t.Fatalf("警告が出ている: %q", out)
@@ -457,7 +457,7 @@ func TestBuildRoom_ResolvesScheduleNamesToSharedPointers(t *testing.T) {
 	in.Rooms[1].FloorSolarRatio = "FlrSch"
 	in.Rooms[1].MCAP = "McapSch"
 
-	buildRoom(in, f.Exs, f.dfwl, Rmvls, f.Schdl, f.Simc)
+	buildRoom(liftedRoom(in, f.Exs), f.Exs, f.dfwl, Rmvls, f.Schdl, f.Simc)
 
 	liv, bed := Rmvls.Room[0], Rmvls.Room[1]
 
@@ -512,7 +512,7 @@ func TestBuildRoom_ResolvesScheduleNamesToSharedPointers(t *testing.T) {
 func TestBuildRoom_AppliesDefaultsAndDerivedValues(t *testing.T) {
 	f := newRoomFixture(t)
 	Rmvls := f.newRmvls()
-	buildRoom(roomSampleInput(), f.Exs, f.dfwl, Rmvls, f.Schdl, f.Simc)
+	buildRoom(liftedRoom(roomSampleInput(), f.Exs), f.Exs, f.dfwl, Rmvls, f.Schdl, f.Simc)
 
 	liv := Rmvls.Room[0]
 
@@ -562,7 +562,7 @@ func TestBuildRoom_AppliesDefaultsAndDerivedValues(t *testing.T) {
 func TestBuildRoom_SharedInnerWallIsPaired(t *testing.T) {
 	f := newRoomFixture(t)
 	Rmvls := f.newRmvls()
-	buildRoom(roomSampleInput(), f.Exs, f.dfwl, Rmvls, f.Schdl, f.Simc)
+	buildRoom(liftedRoom(roomSampleInput(), f.Exs), f.Exs, f.dfwl, Rmvls, f.Schdl, f.Simc)
 
 	liv := Rmvls.Room[0].rsrf[3] // Living の -i i=Liv2Bed(A=8.74)
 	bed := Rmvls.Room[1].rsrf[1] // Bed    の -i i=Liv2Bed(面積なし)
@@ -602,7 +602,7 @@ func TestBuildRoom_FormFactorsFromDTO(t *testing.T) {
 		},
 	}}}
 
-	buildRoom(in, f.Exs, f.dfwl, Rmvls, f.Schdl, f.Simc)
+	buildRoom(liftedRoom(in, f.Exs), f.Exs, f.dfwl, Rmvls, f.Schdl, f.Simc)
 
 	rm := Rmvls.Room[0]
 	if rm.fij != 'F' {
@@ -643,7 +643,7 @@ func TestRoom_TextAndProgrammaticPathsAgree(t *testing.T) {
 	// (b) プログラマティック経路: 手で組んだ DTO → buildRoom
 	fDTO := newRoomFixture(t)
 	rmDTO := fDTO.newRmvls()
-	buildRoom(roomSampleInput(), fDTO.Exs, fDTO.dfwl, rmDTO, fDTO.Schdl, fDTO.Simc)
+	buildRoom(liftedRoom(roomSampleInput(), fDTO.Exs), fDTO.Exs, fDTO.dfwl, rmDTO, fDTO.Schdl, fDTO.Simc)
 
 	if diff := cmp.Diff(rmText.Room, rmDTO.Room, roomCmpOptions()); diff != "" {
 		t.Errorf("テキスト経路と DTO 経路で ROOM が一致しない (-text +dto):\n%s", diff)
@@ -677,11 +677,11 @@ func TestRoomInput_JSONRoundTrip(t *testing.T) {
 	// 往復後の DTO からも同じ室が組める
 	fA := newRoomFixture(t)
 	rmA := fA.newRmvls()
-	buildRoom(orig, fA.Exs, fA.dfwl, rmA, fA.Schdl, fA.Simc)
+	buildRoom(liftedRoom(orig, fA.Exs), fA.Exs, fA.dfwl, rmA, fA.Schdl, fA.Simc)
 
 	fB := newRoomFixture(t)
 	rmB := fB.newRmvls()
-	buildRoom(&back, fB.Exs, fB.dfwl, rmB, fB.Schdl, fB.Simc)
+	buildRoom(liftedRoom(&back, fB.Exs), fB.Exs, fB.dfwl, rmB, fB.Schdl, fB.Simc)
 
 	if diff := cmp.Diff(rmA.Room, rmB.Room, roomCmpOptions()); diff != "" {
 		t.Errorf("JSON 往復前後で ROOM が一致しない (-before +after):\n%s", diff)
@@ -718,7 +718,7 @@ func TestBuildRoom_LabelCarriesOverAcrossRooms(t *testing.T) {
 		},
 	}}
 
-	buildRoom(in, f.Exs, f.dfwl, Rmvls, f.Schdl, f.Simc)
+	buildRoom(liftedRoom(in, f.Exs), f.Exs, f.dfwl, Rmvls, f.Schdl, f.Simc)
 
 	want := idxOfExs(f.Exs, "EastSf")
 	if got := Rmvls.Room[1].rsrf[0].exs; got != want {
@@ -758,7 +758,7 @@ func TestBuildRoom_NextRoomNameIsOverwrittenByLabel(t *testing.T) {
 		}},
 	}}
 
-	buildRoom(in, f.Exs, f.dfwl, Rmvls, f.Schdl, f.Simc)
+	buildRoom(liftedRoom(in, f.Exs), f.Exs, f.dfwl, Rmvls, f.Schdl, f.Simc)
 
 	a := Rmvls.Room[0]
 	if got := a.rsrf[1].nxrmname; got != "C" {
@@ -805,7 +805,7 @@ func TestRoom_DynamicCurtain(t *testing.T) {
 	// (2) build: 窓名がポインタに解決される
 	f := newRoomFixture(t)
 	Rmvls := f.newRmvls()
-	buildRoom(in, f.Exs, f.dfwl, Rmvls, f.Schdl, f.Simc)
+	buildRoom(liftedRoom(in, f.Exs), f.Exs, f.dfwl, Rmvls, f.Schdl, f.Simc)
 
 	got := Rmvls.Room[0].rsrf[0]
 	if got.Ctlif == nil {
@@ -844,7 +844,7 @@ func TestRoom_DynamicCurtainAfterWindows(t *testing.T) {
 
 	f := newRoomFixture(t)
 	Rmvls := f.newRmvls()
-	buildRoom(in, f.Exs, f.dfwl, Rmvls, f.Schdl, f.Simc)
+	buildRoom(liftedRoom(in, f.Exs), f.Exs, f.dfwl, Rmvls, f.Schdl, f.Simc)
 
 	got := Rmvls.Room[0].rsrf[0]
 	if got.Rwall != f.Win[1].Rwall {
@@ -886,7 +886,7 @@ func TestBuildRoom_SfeMarkCarriesOverAcrossRooms(t *testing.T) {
 		},
 	}}
 
-	buildRoom(in, f.Exs, f.dfwl, Rmvls, f.Schdl, f.Simc)
+	buildRoom(liftedRoom(in, f.Exs), f.Exs, f.dfwl, Rmvls, f.Schdl, f.Simc)
 
 	want := []bool{false, true, true}
 	for i, w := range want {
@@ -910,7 +910,7 @@ func TestBuildRoom_SurfaceSfeIsOverwrittenByRoomMark(t *testing.T) {
 		},
 	}}}
 
-	buildRoom(in, f.Exs, f.dfwl, Rmvls, f.Schdl, f.Simc)
+	buildRoom(liftedRoom(in, f.Exs), f.Exs, f.dfwl, Rmvls, f.Schdl, f.Simc)
 
 	if Rmvls.Room[0].rsrf[0].sfepri {
 		t.Errorf("部位側 `*sfe` が単独で効いてしまっている(室側 `*sfe` で上書きされるはず)")

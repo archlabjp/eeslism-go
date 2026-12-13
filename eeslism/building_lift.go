@@ -206,9 +206,7 @@ func liftInputDocument(doc *InputDocument) (*Building, error) {
 		return nil, err
 	}
 	// カーテンの条件式は要素・経路も引く(ctlvptr)ので、機器・系統を読んだ後に解決する
-	for _, c := range curtains {
-		c.curtain.Condition = b.liftCondition(parseContlCond(c.text))
-	}
+	b.liftCurtains(curtains)
 	return b, nil
 }
 
@@ -216,6 +214,15 @@ func liftInputDocument(doc *InputDocument) (*Building, error) {
 type pendingCurtain struct {
 	curtain *Curtain
 	text    string
+}
+
+// liftCurtains はカーテンの条件式を Condition にする。読んだテキストも残す(Curtain.conditionText)。
+func (b *Building) liftCurtains(curtains []pendingCurtain) {
+	for _, c := range curtains {
+		c.curtain.Condition = b.liftCondition(parseContlCond(c.text))
+		c.curtain.text = c.text
+		c.curtain.textCode = c.curtain.conditionCode(b.refs())
+	}
 }
 
 // ---------------------------------------------------------------------------
@@ -568,8 +575,10 @@ func liftRoom(b *Building, in *RoomInput, src posTable) (curtains []pendingCurta
 			if sd.ExsName != "" {
 				if id, ok := b.ExteriorSurfaces.IDByName(sd.ExsName); ok {
 					s.Exterior = id
+					s.exteriorByE = true
 				} else if !surfaceUsesExsLabel(sd.Ble) || b.ExteriorSurfaces.Len() == 0 {
 					s.Exterior = ExteriorID(UnresolvedRef(sd.ExsName))
+					s.exteriorByE = true
 				}
 			}
 			if s.Exterior == "" && surfaceUsesExsLabel(sd.Ble) {

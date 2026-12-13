@@ -38,9 +38,10 @@ ROOM セクションのトークン列を読み、室 `Rmvls.Room` と室構成�
 処理は次の2段に分割されている(doc/library_api_design.md 判断1)。
 
 	parseRoom : ROOM セクションのトークン列 → RoomInput (DTO)
-	buildRoom : RoomInput (DTO) → ROOM / RMSRF (内部モデル)
+	liftedRoom: RoomInput (DTO) → Building(ラベルの引き継ぎ・*sfe を部位・室ごとに解く)
+	buildRoom : Building → ROOM / RMSRF (内部モデル)
 
-DTO から直接モデルを組み立てたい場合は buildRoom を単独で呼べばよい。
+Building から直接モデルを組み立てたい場合は buildRoom を単独で呼べばよい。
 テキスト経路も必ずこの2段を通るため、比較テストが DTO→構築 を毎回検証する。
 
 引数 tokens が(他セクションのように1セクション分の *EeTokens ではなく)
@@ -51,7 +52,7 @@ DTO から直接モデルを組み立てたい場合は buildRoom を単独で�
 室数回呼ぶ2パス走査を行う。
 */
 func Roomdata(tokens *EeTokens, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHDL, Simc *SIMCONTL) {
-	buildRoom(parseRoom(tokens, Simc.Debug, Simc.msg()), Exs, dfwl, Rmvls, Schdl, Simc)
+	buildRoom(liftedRoom(parseRoom(tokens, Simc.Debug, Simc.msg()), Exs), Exs, dfwl, Rmvls, Schdl, Simc)
 }
 
 /*
@@ -507,25 +508,42 @@ func roomValPtr(name string, Schdl *SCHDL, Simc *SIMCONTL) *float64 {
 //
 // 分割前は入力の論理行そのものを表示していたが、DTO には生トークンを持たせない
 // 方針なので、部位を特定できる情報で置き換えている。
-func roomSurfaceLabel(sd *RoomSurfaceDef, nr int) string {
-	name := sd.WallName
+func roomSurfaceLabel(refs *lowerer, sd *Surface, nr int) string {
+	name := lowerName(refs, &refs.b.Walls, sd.Wall, "壁体")
 	if name == "" && len(sd.Windows) > 0 {
-		name = sd.Windows[0].Name
+		name = lowerName(refs, &refs.b.Windows, sd.Windows[0].Window, "窓")
 	}
-	return fmt.Sprintf("surface[%d] -%s %s", nr, sd.Ble, name)
+	return fmt.Sprintf("surface[%d] -%s %s", nr, sd.Kind, name)
+}
+
+// roomSurfaceExterior は部位の外表面を、テキストの `e=<外表面名>`(exsName)と
+// `<外表面名>:` ラベル(exsLabel)のどちらで書いたものとして構築するかを返す(buildRoom が
+// C版と同じ順に外表面を探し、同じ入力エラーを出すため)。
+//
+// 外壁・屋根・外気床・窓はラベル、それ以外の部位は e=(lower の書き方と同じ)。ただし
+// テキストで外壁等に e= を書いて lift がそれを外表面にした部位(exteriorByE)は e=。
+// どちらも書かれていなければ ""。
+func roomSurfaceExterior(refs *lowerer, sd *Surface) (exsName, exsLabel string) {
+	name := lowerName(refs, &refs.b.ExteriorSurfaces, sd.Exterior, "外表面")
+	if !surfaceUsesExsLabel(sd.Kind) || sd.exteriorByE {
+		return name, ""
+	}
+	return "", name
 }
 
 /*
-buildRoom は ROOM の DTO から内部モデル(`Rmvls.Room` / `Rmvls.Sd` および
+buildRoom は Building の室(Rooms)から内部モデル(`Rmvls.Room` / `Rmvls.Sd` および
 それらを結ぶ TRNX / RPANEL / RDPNL)を構築する。
 
-テキスト経路(Roomdata)とプログラマティック経路が共有する唯一の構築処理。
+テキスト経路(Roomdata・buildModel。ROOM の DTO を lift した Building)と Building 経路(Run)が
+共有する唯一の構築処理(building_build.go)。参照(外表面・壁体・窓・日除け・隣室・PCM・
+スケジュール)は名前に戻して、C版と同じ規則で内部モデルを名前で引く。
 ここで行うこと:
 
   - 名前解決: 外表面名→Exs の添字、日よけ名→Rmvls.Snbk の添字、
     窓名→*WINDOW、壁体名→Rmvls.Wall の添字、隣室名→Rmvls.Room の添字、
     PCM 名→*PCM、スケジュール名→`&Schdl.Val[k]`
-  - 引き継ぎ(carry-over)の再現: 部位ラベル `<name>:` / `(<name>):` と `*sfe`
+  - 引き継ぎ(carry-over)の再現: `*sfe`(部位ラベル `<name>:` / `(<name>):` は lift が解いている)
   - 既定値の適用: 既定壁体(DFWL)、隣室温度係数 1.0、`tnxt` の壁体既定値
   - 派生量の計算: GRM/MRM、形態係数の面積割近似、共用内壁の対応づけ、
     放射パネル(RDPNL)と室間相互放射(TRNX)の割り当て
@@ -536,12 +554,13 @@ buildRoom は ROOM の DTO から内部モデル(`Rmvls.Room` / `Rmvls.Sd` お�
 終了コード 1 で計算を打ち切る(C版の exit(1))。Go 版では eeslismExit(1) が
 プロセスを終了させずに panic し、Entry が *ExitError として返す(winerror.go)。
 */
-func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHDL, Simc *SIMCONTL) {
+func buildRoom(b *Building, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHDL, Simc *SIMCONTL) {
 	errkey := "Roomdata"
 	Er := fmt.Sprintf(ERRFMT, errkey)
+	refs := b.refs()
 
 	// 部屋数
-	N := len(in.Rooms)
+	N := b.Rooms.Len()
 
 	if N > 0 {
 		Rmvls.Room = make([]*ROOM, N)
@@ -554,8 +573,8 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 	// ここで確保した容量を超える append が起きないことが、
 	// ROOM.rsrf(Rmvls.Sd の部分スライス)が最終的な配列を指す保証になる。
 	Nnxrm := 0
-	for i := range in.Rooms {
-		Nnxrm += len(in.Rooms[i].Surfaces)
+	for _, r := range b.Rooms.items {
+		Nnxrm += len(r.Surfaces)
 	}
 	if Nnxrm > 0 {
 		Rmvls.Sd = make([]*RMSRF, 0, Nnxrm)
@@ -565,18 +584,16 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 	//
 	// C版 blrmdata.c で室ループの外側に宣言されているローカル変数に対応する。
 	// parse は各行を独立に読むので、引き継ぎの再現はここで行う。
-	n := -1             // 全室通しの部位番号
-	brs := 0            // 室の先頭部位の通し番号
-	var dexsname string // 直近の `<外表面名>:` ラベル
-	var dnxrname string // 直近の `(<隣室名>):` ラベル
+	// 部位ラベル `<外表面名>:` `(<隣室名>):` の引き継ぎは lift が部位ごとの Exterior・NextRoom に解いている。
+	n := -1  // 全室通しの部位番号
+	brs := 0 // 室の先頭部位の通し番号
 	// sfemark は室レベルの `*sfe`。C版は室ごとに ' ' へ戻すが、
 	// 現行 Go 版は関数スコープのローカル変数で一度立つと戻らない。
 	// 挙動を変えないため、ここでも室をまたいで引き継ぐ。
 	var sfemark bool
 
 	var i int = -1
-	for ri := range in.Rooms {
-		rd := &in.Rooms[ri]
+	for _, rd := range b.Rooms.items {
 
 		i++
 		Rm := Rmvls.Room[i]
@@ -598,13 +615,13 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 			// 室容積
 			Rm.VRM = *rd.Volume
 		}
-		if rd.FloorSolarRatio != "" {
+		if rd.FloorSolarRatio != nil {
 			// 床の日射吸収比率
-			Rm.flrsr = roomValPtr(rd.FloorSolarRatio, Schdl, Simc)
+			Rm.flrsr = roomValPtr(refs.value(*rd.FloorSolarRatio), Schdl, Simc)
 		}
-		if rd.Alc != "" {
+		if rd.Alc != nil {
 			// alc 室内表面熱伝達率[W/m2K]。
-			Rm.alc = roomValPtr(rd.Alc, Schdl, Simc)
+			Rm.alc = roomValPtr(refs.value(*rd.Alc), Schdl, Simc)
 		}
 		if rd.HeatCapacity != nil {
 			// 室内空気に付加する熱容量 [J/K]
@@ -614,26 +631,26 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 			// 室内空気に付加する湿気容量 [kg/(kg/Kg)]
 			Rm.Mxcap = *rd.MoistCapacity
 		}
-		if rd.MCAP != "" {
+		if rd.MCAP != nil {
 			// 室内に置かれた物体の熱容量 [J/K]
-			Rm.MCAP = roomValPtr(rd.MCAP, Schdl, Simc)
+			Rm.MCAP = roomValPtr(refs.value(*rd.MCAP), Schdl, Simc)
 		}
-		if rd.CM != "" {
+		if rd.CM != nil {
 			// 室内に置かれた物体と室内空気との間の熱コンダクタンス [W/K]
-			Rm.CM = roomValPtr(rd.CM, Schdl, Simc)
+			Rm.CM = roomValPtr(refs.value(*rd.CM), Schdl, Simc)
 		}
-		if rd.FurnitureSolarRatio != "" {
+		if rd.FurnitureSolarRatio != nil {
 			// 家具への日射吸収割合
-			Rm.fsolm = roomValPtr(rd.FurnitureSolarRatio, Schdl, Simc)
+			Rm.fsolm = roomValPtr(refs.value(*rd.FurnitureSolarRatio), Schdl, Simc)
 		}
-		if rd.OTcWeight != "" {
+		if rd.OTcWeight != nil {
 			// 作用温度設定時の対流成分重み係数の設定
-			Rm.OTsetCwgt = roomValPtr(rd.OTcWeight, Schdl, Simc)
+			Rm.OTsetCwgt = roomValPtr(refs.value(*rd.OTcWeight), Schdl, Simc)
 		}
-		if rd.PCMFurn != nil {
+		if rd.PCMFurniture != nil {
 			// PCM内臓家具の場合
-			Rm.PCMfurnname = rd.PCMFurn.Name
-			Rm.mPCM = rd.PCMFurn.Mass
+			Rm.PCMfurnname = lowerName(refs, &b.PCMs, rd.PCMFurniture.PCM, "PCM")
+			Rm.mPCM = rd.PCMFurniture.Volume
 
 			for _, PCM := range Rmvls.PCM {
 				if Rm.PCMfurnname == PCM.Name {
@@ -647,12 +664,12 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 				eeslismExit(1)
 			}
 		}
-		if rd.FormFactorN != nil {
+		if rd.FormFactors != nil {
 			// 形態係数の入力 （予め計算済みの形態係数を使用する場合）
 			Rm.fij = 'F'
-			N2 := *rd.FormFactorN
+			N2 := rd.FormFactors.N
 			Rm.F = make([]float64, N2*N2)
-			for ij, f := range rd.FormFactors {
+			for ij, f := range rd.FormFactors.Values {
 				Rm.F[ij] = f
 			}
 		}
@@ -678,32 +695,25 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 		}
 
 		nr := -1
-		for si := range rd.Surfaces {
-			sd := &rd.Surfaces[si]
-
+		for _, sd := range rd.Surfaces {
 			n++
 			nr++
 
 			// 壁体データの初期化
 			Sd := Rmsrfinit()
 
-			// 部位ラベルは以降の部位に引き継がれる
-			if sd.ExsLabel != "" {
-				dexsname = sd.ExsLabel
-			}
-			if sd.NextRoomLabel != "" {
-				dnxrname = sd.NextRoomLabel
-			}
+			// 参照は名前に戻して内部モデルを C版と同じ規則で引く
+			wallName := lowerName(refs, &b.Walls, sd.Wall, "壁体")
+			exsName, exsLabel := roomSurfaceExterior(refs, sd)
 
 			// 部位の種類
-			if sd.Ble != "" {
-				Sd.ble = BLEType(sd.Ble[0])
+			if sd.Kind != "" {
+				Sd.ble = BLEType(sd.Kind[0])
 			}
 
 			// 出力指定
 			Sd.wlpri = sd.PrintWallTemp
 			Sd.shdpri = sd.PrintShadow
-			Sd.sfepri = sd.PrintSurfaceElements
 
 			// 面積
 			if sd.Area != nil {
@@ -713,12 +723,13 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 			// 動的にカーテンを開閉するロジック
 			if sd.Curtain != nil {
 				Sd.Ctlif = new(CTLIF)
-				Sd.DynamicCode = sd.Curtain.Condition
+				Sd.DynamicCode = sd.Curtain.conditionText(refs)
 
+				curtainWindow := lowerName(refs, &b.Windows, sd.Curtain.Window, "窓")
 				found := false
 				for j := range Rmvls.Window {
 					W := Rmvls.Window[j]
-					if W.Name == sd.Curtain.WindowName {
+					if W.Name == curtainWindow {
 						Sd.ifwin = W
 						Sd.Rwall = W.Rwall
 						Sd.CAPwall = 0.0
@@ -738,6 +749,7 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 
 			// 窓
 			for _, wr := range sd.Windows {
+				windowName := lowerName(refs, &b.Windows, wr.Window, "窓")
 				nf := len(Sd.fnmrk)
 				Sd.fnmrk = append(Sd.fnmrk, ' ')
 				Sd.fnd = append(Sd.fnd, 0)
@@ -749,7 +761,7 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 				wfound := false
 				for j := range Rmvls.Window {
 					W := Rmvls.Window[j]
-					if W.Name == wr.Name {
+					if W.Name == windowName {
 						wfound = true
 						Sd.window = W
 						Sd.fnd[nf] = j
@@ -765,7 +777,7 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 				// NULL のまま参照して落ちる・誤った計算になる。Go 版は同じ文言で停止する。
 				// (以前の Go 版は窓が1つも定義されていないときしか検出していなかった。)
 				if !wfound {
-					err := fmt.Sprintf("Room=%s <window> %s", Rm.Name, wr.Name)
+					err := fmt.Sprintf("Room=%s <window> %s", Rm.Name, windowName)
 					Eprint(Simc.msg(), "<Roomdata>", err)
 					Preexit(Simc.stdout())
 					eeslismExit(1)
@@ -782,18 +794,18 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 
 			// C版は記述順に Rwall を上書きする。`if` が全ての窓名の後ろに
 			// 書かれていれば、動的カーテンの窓の Rwall が残る。
-			if sd.Curtain != nil && sd.Curtain.WindowsBefore == len(sd.Windows) {
+			if sd.Curtain != nil && sd.Curtain.InitialResistance {
 				Sd.Rwall = Sd.ifwin.Rwall
 			}
 
 			// 壁体
-			if sd.WallName != "" {
+			if wallName != "" {
 				found := false
 				for j := range Rmvls.Wall {
 					w := Rmvls.Wall[j]
 
 					if Simc.Debug {
-						fmt.Fprintf(Simc.stdout(), "!!!!Wall.name=%s  s=%s!!!!\n", get_string_or_null(w.name), sd.WallName)
+						fmt.Fprintf(Simc.stdout(), "!!!!Wall.name=%s  s=%s!!!!\n", get_string_or_null(w.name), wallName)
 					}
 
 					// 床と天井は物理的に同じ構造なので相互に参照可能
@@ -801,7 +813,7 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 						(w.ble == BLE_InnerFloor && Sd.ble == BLE_Ceil) ||
 						(w.ble == BLE_Ceil && Sd.ble == BLE_InnerFloor)
 
-					if w.name == sd.WallName && bleMatch {
+					if w.name == wallName && bleMatch {
 						if Simc.Debug {
 							fmt.Fprintf(Simc.stdout(), "---- j=%d Wallname=%s n=%d\n", j, get_string_or_null(w.name), n)
 						}
@@ -816,7 +828,7 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 				}
 
 				if !found {
-					err := fmt.Sprintf("Room=%s <wall> ble=%c %s Undefined in <WALL>", Rm.Name, Sd.ble, sd.WallName)
+					err := fmt.Sprintf("Room=%s <wall> ble=%c %s Undefined in <WALL>", Rm.Name, Sd.ble, wallName)
 					Eprint(Simc.msg(), "<Roomdata>", err)
 					Preexit(Simc.stdout())
 					eeslismExit(1)
@@ -824,9 +836,9 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 			}
 
 			// 外表面の検索
-			if sd.ExsName != "" {
+			if exsName != "" {
 				for j, e := range Exs {
-					if e.Name == sd.ExsName {
+					if e.Name == exsName {
 						Sd.exs = j
 						break
 					}
@@ -834,7 +846,7 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 				// 見つからない場合(上の窓と同じく、外表面が1つも
 				// 定義されていないときにしか成立しない)
 				if len(Exs) == 0 {
-					err := fmt.Sprintf("Room=%s <exsrf> e=%s\n", Rm.Name, sd.ExsName)
+					err := fmt.Sprintf("Room=%s <exsrf> e=%s\n", Rm.Name, exsName)
 					Eprint(Simc.msg(), "<Roomdata>", err)
 					Preexit(Simc.stdout())
 					eeslismExit(1)
@@ -842,35 +854,33 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 			}
 
 			// 日よけの検索
-			if sd.SunbrkName != "" {
+			if sunbrkName := lowerName(refs, &b.Sunbreaks, sd.Sunbreak, "日除け"); sunbrkName != "" {
 				for j := range Rmvls.Snbk {
 					S := Rmvls.Snbk[j]
-					if S.Name == sd.SunbrkName {
+					if S.Name == sunbrkName {
 						Sd.sb = j
 						break
 					}
 				}
 				// 見つからない場合(同上)
 				if len(Rmvls.Snbk) == 0 {
-					err := fmt.Sprintf("Room=%s <Snbrk> sb=%s\n", Rm.Name, sd.SunbrkName)
+					err := fmt.Sprintf("Room=%s <Snbrk> sb=%s\n", Rm.Name, sunbrkName)
 					Eprint(Simc.msg(), "<Roomdata>", err)
 					Preexit(Simc.stdout())
 					eeslismExit(1)
 				}
 			}
 
-			// 隣室名
-			if sd.NextRoomName != "" {
-				Sd.nxrmname = sd.NextRoomName
-			}
+			// 隣室名(内壁・天井・内部床の `(<隣室名>):` ラベルは lift が NextRoom に解いている)
+			Sd.nxrmname = lowerName(refs, &b.Rooms, sd.NextRoom, "室")
 			// 隣室温度係数
 			if sd.NextRoomCoef != nil {
 				Sd.c = *sd.NextRoomCoef
 			}
 			// 窓変更設定番号
-			if sd.WindowSwitchName != "" {
+			if sw := refs.switchName(sd.WindowSwitch); sw != "" {
 				var err error
-				Sd.fnsw, err = idscw(sd.WindowSwitchName, Schdl.Scw, Er+"sw="+sd.WindowSwitchName, Simc.msg())
+				Sd.fnsw, err = idscw(sw, Schdl.Scw, Er+"sw="+sw, Simc.msg())
 				if err != nil {
 					// C版は同じ "<idscw>" の警告を出して -1 のまま続行し、窓変更で範囲外を参照する
 					Preexit(Simc.stdout())
@@ -878,23 +888,23 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 				}
 			}
 			// 放射暖冷房パネル、部位一体型集熱器のときにSYSPTHでの要素名で使用する
-			if sd.PanelName != "" {
-				Sd.Name = sd.PanelName
+			if sd.ElementName != "" {
+				Sd.Name = sd.ElementName
 			}
-			if sd.Alc != "" {
-				Sd.alicsch = roomValPtr(sd.Alc, Schdl, Simc)
+			if sd.Alc != nil {
+				Sd.alicsch = roomValPtr(refs.value(*sd.Alc), Schdl, Simc)
 			}
-			if sd.Alr != "" {
-				Sd.alirsch = roomValPtr(sd.Alr, Schdl, Simc)
+			if sd.Alr != nil {
+				Sd.alirsch = roomValPtr(refs.value(*sd.Alr), Schdl, Simc)
 			}
-			if sd.Fsol != "" {
+			if sd.Fsol != nil {
 				Rm.Nfsolfix++
 				Sd.ffix_flg = '*'
-				Sd.fsol = roomValPtr(sd.Fsol, Schdl, Simc)
+				Sd.fsol = roomValPtr(refs.value(*sd.Fsol), Schdl, Simc)
 			}
 			// RMP名
-			if sd.RmpName != "" {
-				Sd.Sname = sd.RmpName
+			if rmp := refs.faceName(sd.ShadingFace); rmp != "" {
+				Sd.Sname = rmp
 			}
 			// 空気式集熱器で太陽電池(PV)付のときのアレイの定格発電量[W]
 			if sd.PVCap != nil {
@@ -933,7 +943,7 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 				if Sd.exs == -1 {
 					// 外壁の名前から外壁の情報を取得
 					for j, e := range Exs {
-						if e.Name == dexsname {
+						if e.Name == exsLabel {
 							Sd.exs = j
 							break
 						}
@@ -941,7 +951,7 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 
 					// 外壁の名前が見つからない場合
 					if Sd.exs == -1 {
-						err := fmt.Sprintf("Room=%s  (%s)\n --- %s", Rm.Name, dexsname, roomSurfaceLabel(sd, nr))
+						err := fmt.Sprintf("Room=%s  (%s)\n --- %s", Rm.Name, exsLabel, roomSurfaceLabel(refs, sd, nr))
 						Eprint(Simc.msg(), "<Roomdata>", err)
 						Preexit(Simc.stdout())
 						eeslismExit(1)
@@ -949,9 +959,7 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 				}
 			case 'i', 'c', 'f':
 				// 内壁, 天井(内部) or 床(内部)の場合
-				if Sd.nxrm == -1 && Sd.c < 0.0 {
-					Sd.nxrmname = dnxrname //隣室名
-				}
+				// (隣温度係数が無いときの隣室名 = `(<隣室名>):` ラベルは lift が NextRoom に解いている)
 				if Sd.c < 0.0 {
 					// 隣室温度係数 1.0
 					Sd.c = 1.0
@@ -979,7 +987,7 @@ func buildRoom(in *RoomInput, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHD
 			if Sd.ble != BLE_Window && Sd.A > 0.0 && (Sd.wd < 0 || Sd.wd >= len(Rmvls.Wall)) {
 				// 壁体名も部位の既定壁体も無い(部位種別の書き忘れ・WALL の不足)。
 				// C版は壁体定義の範囲外を参照して落ちる・ハングする。
-				err := fmt.Sprintf("Room=%s <wall> ble=%c %s Undefined in <WALL>", Rm.Name, Sd.ble, sd.WallName)
+				err := fmt.Sprintf("Room=%s <wall> ble=%c %s Undefined in <WALL>", Rm.Name, Sd.ble, wallName)
 				Eprint(Simc.msg(), "<Roomdata>", err)
 				Preexit(Simc.stdout())
 				eeslismExit(1)

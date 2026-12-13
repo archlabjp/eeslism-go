@@ -62,15 +62,15 @@ Walldata (Wall Data Input)
 
 	parseWall     : WALL セクションのトークン列 → WallInput (DTO)
 	parseWbmlist  : 材料定義リスト(wbmlist.efl)の内容 → []WallMaterial (DTO)
-	buildWall     : DTO → []*WALL / DFWL (内部モデル)
+	liftedWall    : DTO・材料カタログ → Building(材料は Materials に入る)
+	buildWall     : Building → []*WALL / DFWL (内部モデル)
 
-DTO から直接モデルを組み立てたい場合は buildWall を単独で呼べばよい。
-材料カタログを持たない場合は catalog に nil を渡し、WallInput.Materials に
-物性値を置く。テキスト経路も必ずこの経路を通るため、比較テストが
+Building から直接モデルを組み立てたい場合は buildWall を単独で呼べばよい
+(材料は Building.Materials に置く)。テキスト経路も必ずこの経路を通るため、比較テストが
 DTO→構築 を毎回検証する。
 */
 func Walldata(section *EeTokens, fbmlist string, Wall *[]*WALL, dfwl *DFWL, pcm []*PCM, ferr msgOut) {
-	buildWall(parseWall(section, ferr), parseWbmlist(fbmlist, ferr), Wall, dfwl, pcm, ferr)
+	buildWall(liftedWall(parseWall(section, ferr), parseWbmlist(fbmlist, ferr)), nil, Wall, dfwl, pcm, ferr)
 }
 
 // parseWall は WALL セクションのトークン列を解釈して DTO を返す。
@@ -387,42 +387,46 @@ func parseWbmlist(fbmlist string, ferr msgOut) []WallMaterial {
 // 節点数の2乗の大きさの行列を確保しないため)。
 const maxWallNodes = 1000
 
-// buildWall は WALL の DTO から内部モデル `Wall`(および部位ごとの既定壁体番号
-// `dfwl`)を構築する。
+// buildWall は Building の壁体(Walls・Materials)から内部モデル `Wall`(および部位ごとの
+// 既定壁体番号 `dfwl`)を構築する。
 //
-// テキスト経路(Walldata)とプログラマティック経路が共有する唯一の構築処理。
-// ここで行うこと:
-//   - 材料コード → 物性値の解決(catalog と in.Materials を突き合わせる)
+// テキスト経路(Walldata・buildModel。WALL の DTO をカタログごと lift した Building)と Building 経路(Run)が
+// 共有する唯一の構築処理(building_build.go)。ここで行うこと:
+//   - 材料コード → 物性値の解決(b.Materials・catalog の順に名前で突き合わせる)
 //   - PCM 名 → `pcm` からの引き当て(Walli 内で実施)
 //   - 既定値の適用(NewWall の初期値、分割数、パネル効率)
-//   - 屋根・天井の層順反転(入力は外表面側から、内部モデルは室内側から)
 //   - 建材一体型空気集熱器の総合熱貫流率など派生量の計算
 //   - 節点別の熱抵抗・熱容量への展開(Walli)
 //
-// catalog は材料カタログ(テキスト経路では `wbmlist.efl` の内容)。
-// カタログファイルを使わない場合は nil を渡し、`in.Materials` に物性値を置けばよい。
-func buildWall(in *WallInput, catalog []WallMaterial, Wall *[]*WALL, dfwl *DFWL, pcm []*PCM, ferr msgOut) {
-	// 材料リスト。DTO 内蔵のカタログを先に置くことで、同名の材料は DTO 側が優先される。
-	W := make([]BMLST, 0, len(in.Materials)+len(catalog))
-	for _, m := range in.Materials {
-		W = append(W, BMLST{Mcode: m.Code, Cond: m.Cond, Cro: m.Cro})
+// catalog は b.Materials に無い材料カタログ(Run で Building に材料が無いときの `wbmlist.efl` の内容)。
+// テキスト経路はカタログを lift で b.Materials に入れているので nil。
+//
+// 層の並びは室内側から(Building の規約)、厚さは m・容積比熱は J/(m3·K)。分割数と入力エラーの
+// 文言はテキストと同じ mm の値から作る(Layer.thicknessMM)。容積比熱は kJ/(m3·K) に戻して Walli に
+// 渡す(Walli は ×1000 した値だけを使うので、lift した値はテキストと同じ結果になる)。
+func buildWall(b *Building, catalog []WallMaterial, Wall *[]*WALL, dfwl *DFWL, pcm []*PCM, ferr msgOut) {
+	refs := b.refs()
+
+	// 材料リスト。Building の材料を先に置くことで、同名の材料は Building 側が優先される。
+	W := make([]BMLST, 0, b.Materials.Len()+len(catalog))
+	for _, m := range b.Materials.items {
+		W = append(W, BMLST{Mcode: m.Name, Cond: m.Conductivity, Cro: croFromSI(m.VolumetricHeatCapacity)})
 	}
 	for _, m := range catalog {
 		W = append(W, BMLST{Mcode: m.Code, Cond: m.Cond, Cro: m.Cro})
 	}
 
-	for i := range in.Walls {
-		wd := &in.Walls[i]
+	for i, wd := range b.Walls.items {
 		Wa := NewWall()
 
 		// (1) 部位・壁体名
 		Wa.name = wd.Name
-		if wd.Ble != "" {
-			Wa.ble = BLEType(wd.Ble[0])
+		if wd.Kind != "" {
+			Wa.ble = BLEType(wd.Kind[0])
 
 			if wd.Name == "" {
 				// 部位のみ指定（既定値の定義）
-				switch wd.Ble[0] {
+				switch wd.Kind[0] {
 				case 'E': // 外壁
 					dfwl.E = i
 				case 'R': // 屋根
@@ -440,7 +444,7 @@ func buildWall(in *WallInput, catalog []WallMaterial, Wall *[]*WALL, dfwl *DFWL,
 		}
 
 		// (2) 部位・壁体のパラメータ
-		Wa.ColType = wd.ColType
+		Wa.ColType = wd.CollectorType
 		if wd.Ei != nil {
 			Wa.Ei = *wd.Ei
 		}
@@ -489,14 +493,14 @@ func buildWall(in *WallInput, catalog []WallMaterial, Wall *[]*WALL, dfwl *DFWL,
 		if wd.Ag != nil {
 			Wa.ag = *wd.Ag
 		}
-		if wd.Ta != nil {
-			Wa.ta = *wd.Ta / 1000.0 // [mm] -> [m]
+		if wd.GapThickness != nil {
+			Wa.ta = *wd.GapThickness // [m](テキストの mm / 1000.0)
 		}
 		if wd.Tnxt != nil {
 			Wa.tnxt = *wd.Tnxt
 		}
 		if wd.AirLayerThickness != nil {
-			Wa.air_layer_t = *wd.AirLayerThickness / 1000.0 // [mm] -> [m]
+			Wa.air_layer_t = *wd.AirLayerThickness // [m](テキストの mm / 1000.0)
 		}
 		if wd.KHD != nil {
 			Wa.PVwallcat.KHD = *wd.KHD
@@ -524,15 +528,7 @@ func buildWall(in *WallInput, catalog []WallMaterial, Wall *[]*WALL, dfwl *DFWL,
 			Wa.PVwallcat.Kcoloff = 1. / Wa.PVwallcat.Rcoloff
 		}
 
-		// (3) 層構成
-		// 屋根・天井は外表面側から書かれているので、室内側からの並びに反転する
-		layers := wd.Layers
-		if Wa.ble == BLE_Roof || Wa.ble == BLE_Ceil {
-			layers = make([]WallLayer, len(wd.Layers))
-			for j := range wd.Layers {
-				layers[j] = wd.Layers[len(wd.Layers)-1-j]
-			}
-		}
+		// (3) 層構成(室内側から。屋根・天井のテキストの層順の反転は lift が済ませている)
 
 		Wa.welm = []WELM{
 			{
@@ -545,7 +541,12 @@ func buildWall(in *WallInput, catalog []WallMaterial, Wall *[]*WALL, dfwl *DFWL,
 		}
 
 		nodes := 0 // 壁体内の節点数(分割数の総和)
-		for _, l := range layers {
+		for li := range wd.Layers {
+			l := &wd.Layers[li]
+			code := ""
+			if !l.Panel {
+				code = lowerName(refs, &b.Materials, l.Material, "材料")
+			}
 			switch {
 			case l.Panel:
 				// 放射暖冷房パネル発熱面位置
@@ -558,7 +559,7 @@ func buildWall(in *WallInput, catalog []WallMaterial, Wall *[]*WALL, dfwl *DFWL,
 
 			case l.Thickness != nil:
 				// 厚さのある一般材料
-				L := *l.Thickness // 部材厚さ [mm]
+				L := l.thicknessMM() // 部材厚さ [mm]
 				var ND int        // 内部分割数
 				if l.Divisions != nil {
 					ND = *l.Divisions - 1
@@ -572,13 +573,13 @@ func buildWall(in *WallInput, catalog []WallMaterial, Wall *[]*WALL, dfwl *DFWL,
 				if nodes > maxWallNodes {
 					// 壁体の節点数が過大(厚さ・分割数が桁外れ)。C版は巨大な配列を確保しようとして
 					// ハングする・落ちる。Go 版は入力エラー(終了コード 1)。
-					inputErrorExit(ferr, "<Walldata>", fmt.Sprintf("%s %s-%g", Wa.name, l.Code, L), 1)
+					inputErrorExit(ferr, "<Walldata>", fmt.Sprintf("%s %s-%g", Wa.name, code, L), 1)
 				}
-				Wa.welm = append(Wa.welm, newWELM(l, ND, L/1000.0))
+				Wa.welm = append(Wa.welm, newWELM(refs, code, l.PCM, ND, *l.Thickness))
 
-			case l.Code != "alo" && l.Code != "ali":
+			case code != "alo" && code != "ali":
 				// 表面熱伝達率、中空層熱コンダクタンスのとき、材料コードのみを指定する
-				Wa.welm = append(Wa.welm, newWELM(l, 0, 0.0))
+				Wa.welm = append(Wa.welm, newWELM(refs, code, l.PCM, 0, 0.0))
 			}
 		}
 		jw := len(Wa.welm) - 1
@@ -645,17 +646,17 @@ func buildWall(in *WallInput, catalog []WallMaterial, Wall *[]*WALL, dfwl *DFWL,
 	}
 }
 
-// newWELM は DTO の層 l から内部モデルの層 WELM を作る。
+// newWELM は材料コード code・含浸させた PCM p の層から内部モデルの層 WELM を作る。
 // ND は内部分割数、L は部材厚さ [m]。物性値(Cond/Cro)は Walli が埋める。
-func newWELM(l WallLayer, ND int, L float64) WELM {
+func newWELM(refs *lowerer, code string, p *LayerPCM, ND int, L float64) WELM {
 	w := WELM{
-		Code: l.Code,
+		Code: code,
 		ND:   ND,
 		L:    L,
 	}
-	if l.PCM != nil {
-		w.PCMName = l.PCM.Name
-		w.PCMRate = l.PCM.Rate
+	if p != nil {
+		w.PCMName = lowerName(refs, &refs.b.PCMs, p.PCM, "PCM")
+		w.PCMRate = p.Rate
 	}
 	return w
 }

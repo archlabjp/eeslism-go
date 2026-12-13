@@ -534,7 +534,7 @@ func TestBuildPCM_ResolvedByWallLayerName(t *testing.T) {
 	}
 	var walls []*WALL
 	dfwl := DFWL{}
-	buildWall(wallIn, nil, &walls, &dfwl, pcm, stderrMsg())
+	buildWall(liftedWall(wallIn, nil), nil, &walls, &dfwl, pcm, stderrMsg())
 
 	if !walls[0].PCMflg {
 		t.Fatalf("WALL が PCM を名前解決できていない")

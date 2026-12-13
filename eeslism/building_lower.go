@@ -101,6 +101,10 @@ func (b *Building) lower(forBuild bool) (*InputDocument, error) {
 		}
 		if ok && forBuild && builtFromBuilding[k] {
 			sec = InputSection{Name: k}
+			if k == "WALL" && b.Materials.Len() > 0 {
+				// 材料は Building にある(nil なら applyInputDocument が wbmlist を読む)
+				sec.WallCatalog = []WallMaterial{}
+			}
 		}
 		if ok {
 			doc.Sections = append(doc.Sections, sec)

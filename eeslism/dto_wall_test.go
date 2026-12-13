@@ -212,7 +212,7 @@ func TestParseWallLayer_PanelEfficiencyMatchesCVersion(t *testing.T) {
 	}
 	var walls []*WALL
 	dfwl := DFWL{}
-	buildWall(in, nil, &walls, &dfwl, nil, stderrMsg())
+	buildWall(liftedWall(in, nil), nil, &walls, &dfwl, nil, stderrMsg())
 
 	if walls[0].effpnl != 0.8 {
 		t.Errorf("`<P>:0.8` の effpnl = %v, want 0.8", walls[0].effpnl)
@@ -246,7 +246,7 @@ func TestParseWall_ApmaxKeyMatchesCVersion(t *testing.T) {
 	in.Materials = []WallMaterial{{Code: "ali", Cond: 9.3}, {Code: "RC", Cond: 1.6, Cro: 1896.0}}
 	var walls []*WALL
 	dfwl := DFWL{}
-	buildWall(in, nil, &walls, &dfwl, nil, stderrMsg())
+	buildWall(liftedWall(in, nil), nil, &walls, &dfwl, nil, stderrMsg())
 	if walls[0].PVwallcat.Apmax != -0.41 || walls[0].PVwallcat.Ap != 8.0 {
 		t.Errorf("PVwallcat: Apmax=%v Ap=%v", walls[0].PVwallcat.Apmax, walls[0].PVwallcat.Ap)
 	}
@@ -344,7 +344,7 @@ IGNORED	1.0	1.0
 func TestBuildWall_FromHandWrittenDTO(t *testing.T) {
 	var walls []*WALL
 	dfwl := DFWL{}
-	buildWall(wallSampleInput(), wallSampleCatalog(), &walls, &dfwl, nil, stderrMsg())
+	buildWall(liftedWall(wallSampleInput(), wallSampleCatalog()), nil, &walls, &dfwl, nil, stderrMsg())
 
 	if len(walls) != 7 {
 		t.Fatalf("壁体数 = %d, want 7", len(walls))
@@ -454,7 +454,7 @@ func TestBuildWall_WithoutCatalog(t *testing.T) {
 
 	var walls []*WALL
 	dfwl := DFWL{}
-	buildWall(in, nil /* カタログファイルなし */, &walls, &dfwl, nil, stderrMsg())
+	buildWall(liftedWall(in, nil /* カタログファイルなし */), nil, &walls, &dfwl, nil, stderrMsg())
 
 	if len(walls) != 1 {
 		t.Fatalf("壁体数 = %d, want 1", len(walls))
@@ -500,7 +500,7 @@ func TestBuildWall_InlineMaterialsOverrideCatalog(t *testing.T) {
 
 	var walls []*WALL
 	dfwl := DFWL{}
-	buildWall(in, catalog, &walls, &dfwl, nil, stderrMsg())
+	buildWall(liftedWall(in, catalog), nil, &walls, &dfwl, nil, stderrMsg())
 
 	if walls[0].welm[1].Cond != 2.0 {
 		t.Errorf("RC.Cond = %v, want 2.0 (DTO 内蔵カタログが優先)", walls[0].welm[1].Cond)
@@ -530,7 +530,7 @@ func TestBuildWall_PCMNameResolution(t *testing.T) {
 
 	var walls []*WALL
 	dfwl := DFWL{}
-	buildWall(in, nil, &walls, &dfwl, []*PCM{pcmA, pcmB}, stderrMsg())
+	buildWall(liftedWall(in, nil), nil, &walls, &dfwl, []*PCM{pcmA, pcmB}, stderrMsg())
 
 	w := walls[0]
 	if !w.PCMflg {
@@ -575,7 +575,7 @@ func TestBuildWall_PanelPositionAndEfficiency(t *testing.T) {
 	}
 	var walls []*WALL
 	dfwl := DFWL{}
-	buildWall(in, nil, &walls, &dfwl, nil, stderrMsg())
+	buildWall(liftedWall(in, nil), nil, &walls, &dfwl, nil, stderrMsg())
 
 	if walls[0].Ip != 1 || walls[0].effpnl != 0.85 {
 		t.Errorf("Eff: Ip=%d effpnl=%v, want 1, 0.85", walls[0].Ip, walls[0].effpnl)
@@ -599,7 +599,7 @@ func TestBuildWall_AliAloLayersAreDropped(t *testing.T) {
 	}
 	var walls []*WALL
 	dfwl := DFWL{}
-	buildWall(in, nil, &walls, &dfwl, nil, stderrMsg())
+	buildWall(liftedWall(in, nil), nil, &walls, &dfwl, nil, stderrMsg())
 
 	if len(walls[0].welm) != 2 || walls[0].welm[1].Code != "RC" {
 		t.Errorf("welm = %v, want [ali RC] (層として書いた ali/alo は無視される)", walls[0].welm)
@@ -634,7 +634,7 @@ func TestWall_TextAndProgrammaticPathsAgree(t *testing.T) {
 	// (b) プログラマティック経路: 手で組んだ DTO → buildWall
 	var fromDTO []*WALL
 	dfwlDTO := DFWL{}
-	buildWall(wallSampleInput(), wallSampleCatalog(), &fromDTO, &dfwlDTO, pcm, stderrMsg())
+	buildWall(liftedWall(wallSampleInput(), wallSampleCatalog()), nil, &fromDTO, &dfwlDTO, pcm, stderrMsg())
 
 	if diff := cmp.Diff(fromText, fromDTO, cmp.AllowUnexported(WALL{}, PCM{}, PCMPARAM{}, CHARTABLE{})); diff != "" {
 		t.Errorf("テキスト経路と DTO 経路で WALL が一致しない (-text +dto):\n%s", diff)
@@ -672,8 +672,8 @@ func TestWallInput_JSONRoundTrip(t *testing.T) {
 	// 往復後の DTO からも同じ壁体が組める
 	var fromOrig, fromBack []*WALL
 	d1, d2 := DFWL{}, DFWL{}
-	buildWall(orig, nil, &fromOrig, &d1, nil, stderrMsg())
-	buildWall(&back, nil, &fromBack, &d2, nil, stderrMsg())
+	buildWall(liftedWall(orig, nil), nil, &fromOrig, &d1, nil, stderrMsg())
+	buildWall(liftedWall(&back, nil), nil, &fromBack, &d2, nil, stderrMsg())
 	if diff := cmp.Diff(fromOrig, fromBack, cmp.AllowUnexported(WALL{})); diff != "" {
 		t.Errorf("JSON 往復前後で WALL が一致しない (-before +after):\n%s", diff)
 	}

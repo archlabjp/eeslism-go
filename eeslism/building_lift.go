@@ -394,7 +394,7 @@ func liftWall(b *Building, in *WallInput, catalog []WallMaterial, src posTable) 
 		}
 		for _, l := range wallLayersIndoorFirst(wd.Ble, wd.Layers) {
 			ly := Layer{Panel: l.Panel, PanelEfficiency: cloneF(l.PanelEfficiency),
-				Thickness: mmToM(l.Thickness), Divisions: cloneI(l.Divisions)}
+				Thickness: mmToM(l.Thickness), Divisions: cloneI(l.Divisions), textMM: cloneF(l.Thickness)}
 			if !l.Panel {
 				ly.Material = resolveName(&b.Materials, l.Code)
 			}

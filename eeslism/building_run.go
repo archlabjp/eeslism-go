@@ -340,8 +340,11 @@ func viaBuilding(doc *InputDocument) (out *InputDocument) {
 	if !sameBuildOrder(doc, lowered) {
 		return doc
 	}
+	// 移行済みのセクションは Building から構築する(building_build.go)
+	if lowered, err = b.lowerForBuild(); err != nil {
+		return doc
+	}
 	lowered.dayweek = doc.dayweek // パース段で読んだカタログ(読み直さない)
-	lowered.building = b          // 移行済みのセクションは Building から構築する(building_build.go)
 	return lowered
 }
 

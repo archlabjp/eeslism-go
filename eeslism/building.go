@@ -625,6 +625,20 @@ type Layer struct {
 	Divisions *int `json:"divisions,omitempty"`
 	// PCM はこの層に含浸させた潜熱蓄熱材。
 	PCM *LayerPCM `json:"pcm,omitempty"`
+
+	// textMM は lift が読んだテキストの厚さ [mm](JSON には出ない)。build は分割数と入力エラーの
+	// 文言に mm の値を使うので、Thickness がそこから変わっていなければテキストの値をそのまま使う
+	// (thicknessMM)。
+	textMM *float64
+}
+
+// thicknessMM は層の厚さ [mm](build 用。Thickness は nil でないこと)。lift が読んだテキストの値から
+// Thickness が変わっていなければその値、そうでなければ lower と同じ逆換算(mmFromM)。
+func (l *Layer) thicknessMM() float64 {
+	if l.textMM != nil && *l.textMM/1000.0 == *l.Thickness {
+		return *l.textMM
+	}
+	return *mmFromM(l.Thickness)
 }
 
 // LayerPCM は層が含む潜熱蓄熱材。

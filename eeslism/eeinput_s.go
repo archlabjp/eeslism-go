@@ -1494,7 +1494,13 @@ func buildModel(doc *InputDocument, Ipath string, Simc *SIMCONTL, M *Model) buil
 			buildPCM(doc.buildingFor(sec), Simc.files.pcmTableFS(Ipath), &Rmvls.PCM, &Rmvls.Pcmiterate, Simc.msg())
 
 		case "WALL":
-			buildWall(sec.Wall, sec.WallCatalog, &Rmvls.Wall, &dfwl, Rmvls.PCM, Simc.msg())
+			// Building に材料が無い Building 経路では apply が読んだカタログ(wbmlist)を使う。
+			// セクションだけの lift はカタログを Materials に入れている。
+			var catalog []WallMaterial
+			if doc.building != nil {
+				catalog = sec.WallCatalog
+			}
+			buildWall(doc.buildingFor(sec), catalog, &Rmvls.Wall, &dfwl, Rmvls.PCM, Simc.msg())
 
 		case "WINDOW":
 			buildWindow(doc.buildingFor(sec), &Rmvls.Window, Simc.msg())

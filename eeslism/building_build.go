@@ -22,7 +22,7 @@ package eeslism
 // builtFromBuilding は buildModel が Building から直接構築するセクション。
 // それ以外のセクションは InputDocument の DTO から構築する(移行中)。
 var builtFromBuilding = map[string]bool{
-	"EXSRF": true, "PCM": true, "WINDOW": true, "SUNBRK": true,
+	"EXSRF": true, "PCM": true, "WINDOW": true, "SUNBRK": true, "WALL": true,
 }
 
 // buildingFor は sec の構築元の Building を返す。文書が Building を lower したもの
@@ -48,6 +48,8 @@ func sectionBuilding(sec *InputSection) *Building {
 		liftWindow(b, sec.Window, nil)
 	case "SUNBRK":
 		liftSunbrk(b, sec.Sunbrk, nil)
+	case "WALL":
+		liftWall(b, sec.Wall, sec.WallCatalog, nil)
 	}
 	return b
 }
@@ -70,6 +72,11 @@ func liftedWindow(in *WindowInput) *Building {
 // liftedSunbrk は SUNBRK の DTO だけを lift した Building(Snbkdata・テスト用)。
 func liftedSunbrk(in *SunbrkInput) *Building {
 	return sectionBuilding(&InputSection{Name: "SUNBRK", Sunbrk: in})
+}
+
+// liftedWall は WALL の DTO と材料カタログだけを lift した Building(Walldata・テスト用)。
+func liftedWall(in *WallInput, catalog []WallMaterial) *Building {
+	return sectionBuilding(&InputSection{Name: "WALL", Wall: in, WallCatalog: catalog})
 }
 
 // refs は構築が参照を名前に戻すための表(lower と同じ規則。未解決の "?名前" はその名前)。

@@ -81,7 +81,7 @@ func newRoomFixture(t *testing.T) *roomFixture {
 		{Code: "PWD", Cond: 0.16, Cro: 720.0},
 		{Code: "C", Cond: 1.6, Cro: 1896.0},
 	}
-	buildWall(parseWall(dtoSection(t, "WALL", `WALL
+	buildWall(liftedWall(parseWall(dtoSection(t, "WALL", `WALL
 	-E:Exwall	GPB-12	PWD-12 ;
 	-R:Roof		GPB-12	PWD-12 ;
 	-i:InnerWall	GPB-12	PWD-12 ;
@@ -89,7 +89,7 @@ func newRoomFixture(t *testing.T) *roomFixture {
 	-c:Ceil		GPB-12	PWD-12 ;
 	-f:Floor	C-120 ;
 *
-`), stderrMsg()), catalog, &f.Wall, f.dfwl, f.PCM, stderrMsg())
+`), stderrMsg()), catalog), nil, &f.Wall, f.dfwl, f.PCM, stderrMsg())
 
 	// WINDOW
 	Windowdata(dtoSection(t, "WINDOW", `WINDOW

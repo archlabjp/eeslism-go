@@ -696,13 +696,14 @@ Windowdata (Window Data Input)
 処理は次の2つに分割されている(doc/library_api_design.md 判断1)。
 
 	parseWindow : WINDOW セクションのトークン列 → WindowInput (DTO)
-	buildWindow : DTO → []*WINDOW (内部モデル)
+	liftedWindow: DTO → Building
+	buildWindow : Building → []*WINDOW (内部モデル)
 
-DTO から直接モデルを組み立てたい場合は buildWindow を単独で呼べばよい。
+Building から直接モデルを組み立てたい場合は buildWindow を単独で呼べばよい。
 テキスト経路も必ずこの経路を通るため、比較テストが DTO→構築 を毎回検証する。
 */
 func Windowdata(section *EeTokens, Window *[]*WINDOW, ferr msgOut) {
-	buildWindow(parseWindow(section, ferr), Window, ferr)
+	buildWindow(liftedWindow(parseWindow(section, ferr)), Window, ferr)
 }
 
 // parseWindow は WINDOW セクションのトークン列を解釈して DTO を返す。
@@ -807,17 +808,18 @@ func parseWindow(section *EeTokens, ferr msgOut) *WindowInput {
 	return in
 }
 
-// buildWindow は WINDOW の DTO から内部モデル `Window` を構築する。
+// buildWindow は Building の窓(Windows)から内部モデル `Window` を構築する。
 //
-// テキスト経路(Windowdata)とプログラマティック経路が共有する唯一の構築処理。
+// テキスト経路(Windowdata・buildModel。WINDOW の DTO を lift した Building)と Building 経路(Run)が
+// 共有する唯一の構築処理(building_build.go)。
 // ここで行うこと:
 //   - 既定値の適用(NewWINDOW の初期値: Ei=Eo=0.9, Cidtype="N", ほかは 0)
 //   - 窓名称の重複検査
-func buildWindow(in *WindowInput, Window *[]*WINDOW, ferr msgOut) {
-	*Window = make([]*WINDOW, 0, len(in.Windows))
+func buildWindow(b *Building, Window *[]*WINDOW, ferr msgOut) {
+	*Window = make([]*WINDOW, 0, b.Windows.Len())
 
-	for i := range in.Windows {
-		wd := &in.Windows[i]
+	for _, w := range b.Windows.items {
+		wd := &w.WindowDef
 
 		W := NewWINDOW()
 		W.Name = wd.Name
@@ -910,7 +912,7 @@ buildSunbrk 側に置いてある。DTO は寸法を `*float64`(nil=未指定)�
 dsn を使わなくなったのと同じ扱い。
 */
 func Snbkdata(section *EeTokens, dsn string, Snbk *[]*SNBK, ferr msgOut) {
-	buildSunbrk(parseSunbrk(section, ferr), Snbk, ferr)
+	buildSunbrk(liftedSunbrk(parseSunbrk(section, ferr)), Snbk, ferr)
 }
 
 // parseSunbrk は SUNBRK セクションのトークン列を解釈して DTO を返す。
@@ -1059,14 +1061,15 @@ func parseSunbrkWindow(v, name, Er string, ferr msgOut) (height, width *float64)
 	return height, width
 }
 
-// buildSunbrk は SUNBRK の DTO から内部モデル `Snbk` を構築する。
+// buildSunbrk は Building の日除け(Sunbreaks)から内部モデル `Snbk` を構築する。
 //
-// テキスト経路(Snbkdata)とプログラマティック経路が共有する唯一の構築処理。
+// テキスト経路(Snbkdata・buildModel。SUNBRK の DTO を lift した Building)と Building 経路(Run)が
+// 共有する唯一の構築処理(building_build.go)。
 // ここで行うこと:
 //   - 日除けタイプ名 → SNBK.Type(数値)の変換と、`type=` 省略時の引き継ぎ
 //   - 与えられた寸法の組み合わせ(C版の `code` 配列)とタイプの整合検査
 //   - 袖壁 (S / SL) の左右・左のみ・右のみの判別
-func buildSunbrk(in *SunbrkInput, Snbk *[]*SNBK, ferr msgOut) {
+func buildSunbrk(b *Building, Snbk *[]*SNBK, ferr msgOut) {
 	// 入力チェック用パターン文字列
 	typstr := []string{
 		"HWDTLR.", // 庇
@@ -1087,10 +1090,9 @@ func buildSunbrk(in *SunbrkInput, Snbk *[]*SNBK, ferr msgOut) {
 	// エントリは直前のエントリのタイプを引き継ぐ。Ksi は SNBK ごとに 0 に戻る。
 	Type := 0
 
-	*Snbk = make([]*SNBK, 0, len(in.Sunbreaks))
+	*Snbk = make([]*SNBK, 0, b.Sunbreaks.Len())
 
-	for i := range in.Sunbreaks {
-		sd := &in.Sunbreaks[i]
+	for _, sd := range b.Sunbreaks.items {
 
 		S := NewSNBK()
 

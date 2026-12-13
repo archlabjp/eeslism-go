@@ -40,11 +40,12 @@ PCMdata (PCM Data Input)
 
 	parsePCM      : PCM セクションのトークン列 → PCMInput (DTO)
 	parsePCMTable : 物性値テーブル(テキスト)の内容 → []PCMTableRow (DTO)
-	buildPCM      : DTO → []*PCM (内部モデル)
+	liftedPCM     : DTO → Building
+	buildPCM      : Building → []*PCM (内部モデル)
 
-DTO から直接モデルを組み立てたい場合は buildPCM を単独で呼べばよい。
-物性値テーブルは `PCMInput.Tables` に値として置けるので、
-`buildPCM(in, nil, ...)` と書けば**ファイルシステムに一切触れずに**
+Building から直接モデルを組み立てたい場合は buildPCM を単独で呼べばよい。
+物性値テーブルは `Building.PCMTables`(DTO では `PCMInput.Tables`)に値として置けるので、
+`buildPCM(b, nil, ...)` と書けば**ファイルシステムに一切触れずに**
 テーブル形式の PCM を定義できる。テキスト経路も必ずこの経路を通るため、
 比較テストが DTO→構築 を毎回検証する。
 
@@ -52,7 +53,7 @@ DTO から直接モデルを組み立てたい場合は buildPCM を単独で呼
 書かれたテーブル名を解決する起点ディレクトリとしてのみ使う。
 */
 func PCMdata(fi *EeTokens, dsn string, pcm *[]*PCM, pcmiterate *bool, ferr msgOut) {
-	buildPCM(parsePCM(fi, ferr), pcmTableDir(filepath.Dir(dsn)), pcm, pcmiterate, ferr)
+	buildPCM(liftedPCM(parsePCM(fi, ferr)), pcmTableDir(filepath.Dir(dsn)), pcm, pcmiterate, ferr)
 }
 
 // parsePCM は PCM セクションのトークン列を解釈して DTO を返す。
@@ -207,27 +208,28 @@ func (d *PCMDef) params() *PCMParams {
 	return d.Params
 }
 
-// buildPCM は PCM の DTO から内部モデル `pcm` を構築する。
+// buildPCM は Building の PCM(PCMs・PCMTables)から内部モデル `pcm` を構築する。
 //
-// テキスト経路(PCMdata)とプログラマティック経路が共有する唯一の構築処理。
+// テキスト経路(PCMdata・buildModel。PCM の DTO を lift した Building)と Building 経路(Run)が
+// 共有する唯一の構築処理(building_build.go)。
 // ここで行うこと:
 //   - 既定値の適用と、未入力を表す番兵値 FNAN の代入
-//   - 物性値テーブルの名前解決(in.Tables を先に探し、無ければ tableFS から読む)
+//   - 物性値テーブルの名前解決(b.PCMTables を先に探し、無ければ tableFS から読む)
 //   - 見かけの比熱テーブル(`table=h`)のエンタルピーへの積分、上下限外の線形外挿式
 //   - C版と同じ入力チェックの警告出力
 //
 // tableFS はテーブル名をパスとして解決する読み取り専用ファイルシステム。
 // テキスト経路では入力ファイルのあるディレクトリが渡される。
-// ファイルを使わない場合は nil を渡し、`in.Tables` にテーブルの中身を置けばよい。
-func buildPCM(in *PCMInput, tableFS fs.FS, pcm *[]*PCM, pcmiterate *bool, ferr msgOut) {
-	if len(in.PCMs) == 0 {
+// ファイルを使わない場合は nil を渡し、`b.PCMTables` にテーブルの中身を置けばよい。
+func buildPCM(b *Building, tableFS fs.FS, pcm *[]*PCM, pcmiterate *bool, ferr msgOut) {
+	if b.PCMs.Len() == 0 {
 		return
 	}
 
-	list := make([]*PCM, 0, len(in.PCMs))
+	list := make([]*PCM, 0, b.PCMs.Len())
 
-	for i := range in.PCMs {
-		d := &in.PCMs[i]
+	for _, p := range b.PCMs.items {
+		d := &p.PCMDef
 
 		var PCMa = new(PCM)
 
@@ -364,12 +366,12 @@ func buildPCM(in *PCMInput, tableFS fs.FS, pcm *[]*PCM, pcmiterate *bool, ferr m
 
 		// テーブルの読み込み（見かけの比熱）
 		if PCMa.Spctype == 't' {
-			TableRead(&PCMa.Chartable[0], in.Tables, tableFS, ferr)
+			TableRead(&PCMa.Chartable[0], b.PCMTables, tableFS, ferr)
 		}
 
 		// テーブルの読み込み（熱伝導率）
 		if PCMa.Condtype == 't' {
-			TableRead(&PCMa.Chartable[1], in.Tables, tableFS, ferr)
+			TableRead(&PCMa.Chartable[1], b.PCMTables, tableFS, ferr)
 		}
 
 		// 入力情報のチェック

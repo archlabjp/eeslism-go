@@ -185,7 +185,7 @@ func TestParseWindow_DuplicateKeyIsLastWins(t *testing.T) {
 
 func TestBuildWindow_FromHandWrittenDTO(t *testing.T) {
 	var windows []*WINDOW
-	buildWindow(windowSampleInput(), &windows, stderrMsg())
+	buildWindow(liftedWindow(windowSampleInput()), &windows, stderrMsg())
 
 	if len(windows) != 4 {
 		t.Fatalf("窓の数 = %d, want 4", len(windows))
@@ -228,7 +228,7 @@ func TestBuildWindow_DuplicateNameIsReported(t *testing.T) {
 	}}
 
 	var windows []*WINDOW
-	out := captureMsg(func(o msgOut) { buildWindow(in, &windows, o) })
+	out := captureMsg(func(o msgOut) { buildWindow(liftedWindow(in), &windows, o) })
 
 	if !strings.Contains(out, "WindowName Already Defined") || !strings.Contains(out, "(W1)") {
 		t.Errorf("重複名の警告が出ていない: %q", out)
@@ -250,7 +250,7 @@ func TestWindow_TextAndProgrammaticPathsAgree(t *testing.T) {
 
 	// (b) プログラマティック経路: 手で組んだ DTO → buildWindow
 	var fromDTO []*WINDOW
-	buildWindow(windowSampleInput(), &fromDTO, stderrMsg())
+	buildWindow(liftedWindow(windowSampleInput()), &fromDTO, stderrMsg())
 
 	if diff := cmp.Diff(fromText, fromDTO, cmp.AllowUnexported(WINDOW{})); diff != "" {
 		t.Errorf("テキスト経路と DTO 経路で WINDOW が一致しない (-text +dto):\n%s", diff)
@@ -280,8 +280,8 @@ func TestWindowInput_JSONRoundTrip(t *testing.T) {
 
 	// 往復後の DTO からも同じ窓が組める
 	var fromOrig, fromBack []*WINDOW
-	buildWindow(orig, &fromOrig, stderrMsg())
-	buildWindow(&back, &fromBack, stderrMsg())
+	buildWindow(liftedWindow(orig), &fromOrig, stderrMsg())
+	buildWindow(liftedWindow(&back), &fromBack, stderrMsg())
 	if diff := cmp.Diff(fromOrig, fromBack, cmp.AllowUnexported(WINDOW{})); diff != "" {
 		t.Errorf("JSON 往復前後で WINDOW が一致しない (-before +after):\n%s", diff)
 	}

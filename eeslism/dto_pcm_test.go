@@ -253,7 +253,7 @@ func TestBuildPCM_FromHandWrittenDTO(t *testing.T) {
 
 	var pcm []*PCM
 	pcmiterate := false
-	buildPCM(in, nil, &pcm, &pcmiterate, msgOut{})
+	buildPCM(liftedPCM(in), nil, &pcm, &pcmiterate, msgOut{})
 
 	if len(pcm) != 1 {
 		t.Fatalf("PCM 数 = %d, want 1", len(pcm))
@@ -292,7 +292,7 @@ func TestBuildPCM_LowerAndUpperCaseParamsAreDistinct(t *testing.T) {
 
 	var pcm []*PCM
 	pcmiterate := false
-	buildPCM(in, nil, &pcm, &pcmiterate, msgOut{})
+	buildPCM(liftedPCM(in), nil, &pcm, &pcmiterate, msgOut{})
 
 	p := pcm[0]
 	if p.PCMp.b != 1 || p.PCMp.B != 2 || p.PCMp.T != 3 || p.Tp != 23.5 {
@@ -304,7 +304,7 @@ func TestBuildPCM_LowerAndUpperCaseParamsAreDistinct(t *testing.T) {
 func TestBuildPCM_EmptyInputLeavesTargetUntouched(t *testing.T) {
 	pcm := []*PCM{{Name: "keepme"}}
 	pcmiterate := false
-	buildPCM(&PCMInput{}, nil, &pcm, &pcmiterate, msgOut{})
+	buildPCM(liftedPCM(&PCMInput{}), nil, &pcm, &pcmiterate, msgOut{})
 
 	if len(pcm) != 1 || pcm[0].Name != "keepme" {
 		t.Errorf("空入力で出力先が書き換えられた: %v", pcm)
@@ -330,7 +330,7 @@ func TestBuildPCM_TableFromDTOWithoutFilesystem(t *testing.T) {
 
 	var pcm []*PCM
 	pcmiterate := false
-	buildPCM(in, nil, &pcm, &pcmiterate, msgOut{}) // ← fs.FS を渡さない
+	buildPCM(liftedPCM(in), nil, &pcm, &pcmiterate, msgOut{}) // ← fs.FS を渡さない
 
 	p := pcm[0]
 	if p.Spctype != 't' || p.Condtype != 't' {
@@ -390,11 +390,11 @@ func TestBuildPCM_TableFromArbitraryFS(t *testing.T) {
 
 	var fromFS []*PCM
 	it1 := false
-	buildPCM(&PCMInput{PCMs: []PCMDef{def}}, fsys, &fromFS, &it1, msgOut{})
+	buildPCM(liftedPCM(&PCMInput{PCMs: []PCMDef{def}}), fsys, &fromFS, &it1, msgOut{})
 
 	var fromDTO []*PCM
 	it2 := false
-	buildPCM(&PCMInput{Tables: pcmSampleTables(), PCMs: []PCMDef{def}}, nil, &fromDTO, &it2, msgOut{})
+	buildPCM(liftedPCM(&PCMInput{Tables: pcmSampleTables(), PCMs: []PCMDef{def}}), nil, &fromDTO, &it2, msgOut{})
 
 	if diff := cmp.Diff(fromFS, fromDTO, pcmCmpOpt()); diff != "" {
 		t.Errorf("fs.FS 経由と DTO 内蔵カタログ経由で PCM が一致しない (-fs +dto):\n%s", diff)
@@ -416,7 +416,7 @@ func TestBuildPCM_DTOTableTakesPrecedenceOverFS(t *testing.T) {
 
 	var pcm []*PCM
 	it := false
-	buildPCM(in, fsys, &pcm, &it, msgOut{})
+	buildPCM(liftedPCM(in), fsys, &pcm, &it, msgOut{})
 
 	if got := pcm[0].Chartable[0].Chara[1]; got != 9999 {
 		t.Errorf("Chara[1] = %v, want 9999 (DTO 内蔵カタログが優先されるべき)", got)
@@ -448,7 +448,7 @@ func TestPCM_TextAndProgrammaticPathsAgree(t *testing.T) {
 	in.Tables = pcmSampleTables()
 	var fromDTO []*PCM
 	iterDTO := false
-	buildPCM(in, nil, &fromDTO, &iterDTO, msgOut{})
+	buildPCM(liftedPCM(in), nil, &fromDTO, &iterDTO, msgOut{})
 
 	if diff := cmp.Diff(fromText, fromDTO, pcmCmpOpt()); diff != "" {
 		t.Errorf("テキスト経路と DTO 経路で PCM が一致しない (-text +dto):\n%s", diff)
@@ -502,8 +502,8 @@ func TestPCMInput_JSONRoundTrip(t *testing.T) {
 	// 往復後の DTO からも同じ PCM が組める
 	var fromOrig, fromBack []*PCM
 	i1, i2 := false, false
-	buildPCM(orig, nil, &fromOrig, &i1, msgOut{})
-	buildPCM(&back, nil, &fromBack, &i2, msgOut{})
+	buildPCM(liftedPCM(orig), nil, &fromOrig, &i1, msgOut{})
+	buildPCM(liftedPCM(&back), nil, &fromBack, &i2, msgOut{})
 	if diff := cmp.Diff(fromOrig, fromBack, pcmCmpOpt()); diff != "" {
 		t.Errorf("JSON 往復前後で PCM が一致しない (-before +after):\n%s", diff)
 	}
@@ -518,13 +518,13 @@ func TestPCMInput_JSONRoundTrip(t *testing.T) {
 func TestBuildPCM_ResolvedByWallLayerName(t *testing.T) {
 	var pcm []*PCM
 	it := false
-	buildPCM(&PCMInput{PCMs: []PCMDef{{
+	buildPCM(liftedPCM(&PCMInput{PCMs: []PCMDef{{
 		Name:  "PCMtest",
 		Ql:    Float64Ptr(1.7e8),
 		Condl: Float64Ptr(0.25), Conds: Float64Ptr(0.25),
 		Crol: Float64Ptr(1364000), Cros: Float64Ptr(1364000),
 		Ts: Float64Ptr(22), Tl: Float64Ptr(25),
-	}}}, nil, &pcm, &it, msgOut{})
+	}}}), nil, &pcm, &it, msgOut{})
 
 	wallIn := &WallInput{
 		Materials: []WallMaterial{{Code: "ali", Cond: 9.3}, {Code: "GPB", Cond: 0.221, Cro: 830.0}},

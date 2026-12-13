@@ -161,18 +161,13 @@ func liftInputDocument(doc *InputDocument) (*Building, error) {
 		b.setPosIfNone(b.Exterior, src[s])
 	}
 	if s := find("PCM"); s != nil && s.PCM != nil {
-		b.PCMTables = append([]PCMTable(nil), s.PCM.Tables...)
-		for i, d := range s.PCM.PCMs {
-			addAt(b, &b.PCMs, PhaseChangeMaterial{PCMDef: clonePCMDef(d)}, src[&s.PCM.PCMs[i]])
-		}
+		liftPCM(b, s.PCM, src)
 	}
 	if s := find("WALL"); s != nil && s.Wall != nil {
 		liftWall(b, s.Wall, s.WallCatalog, src)
 	}
 	if s := find("WINDOW"); s != nil && s.Window != nil {
-		for i, d := range s.Window.Windows {
-			addAt(b, &b.Windows, Window{WindowDef: cloneWindowDef(d)}, src[&s.Window.Windows[i]])
-		}
+		liftWindow(b, s.Window, src)
 	}
 	if s := find("SUNBRK"); s != nil && s.Sunbrk != nil {
 		liftSunbrk(b, s.Sunbrk, src)
@@ -363,6 +358,19 @@ func liftExsrf(b *Building, in *ExsrfInput, src posTable) {
 	}
 }
 
+func liftPCM(b *Building, in *PCMInput, src posTable) {
+	b.PCMTables = append([]PCMTable(nil), in.Tables...)
+	for i, d := range in.PCMs {
+		addAt(b, &b.PCMs, PhaseChangeMaterial{PCMDef: clonePCMDef(d)}, src[&in.PCMs[i]])
+	}
+}
+
+func liftWindow(b *Building, in *WindowInput, src posTable) {
+	for i, d := range in.Windows {
+		addAt(b, &b.Windows, Window{WindowDef: cloneWindowDef(d)}, src[&in.Windows[i]])
+	}
+}
+
 func liftWall(b *Building, in *WallInput, catalog []WallMaterial, src posTable) {
 	// buildWall の材料リストと同じ並び(DTO 内蔵 → カタログ)
 	for i, m := range in.Materials {
@@ -416,14 +424,18 @@ func wallLayersIndoorFirst[L any](ble string, layers []L) []L {
 func liftSunbrk(b *Building, in *SunbrkInput, src posTable) {
 	typ := "" // C版の type の引き継ぎ(buildSunbrk の Type と同じ)
 	for i, sd := range in.Sunbreaks {
+		t := typ
 		if sd.Type != "" || sd.Reverse {
 			switch sd.Type {
 			case SunbrkTypeH, SunbrkTypeHL, SunbrkTypeS, SunbrkTypeSL, SunbrkTypeK:
 				typ = sd.Type
 			}
+			// 書かれたタイプはそのまま(不正なタイプ・`type=-` は Validate が拒み、テキスト経路では
+			// buildSunbrk が C版と同じ警告を出して直前のタイプを引き継ぐ)
+			t = sd.Type
 		}
 		addAt(b, &b.Sunbreaks, Sunbreak{
-			Name: sd.Name, Type: typ, Reverse: sd.Reverse,
+			Name: sd.Name, Type: t, Reverse: sd.Reverse,
 			WindowHeight: cloneF(sd.WindowHeight), WindowWidth: cloneF(sd.WindowWidth),
 			Depth: cloneF(sd.Depth), Top: cloneF(sd.Top), Bottom: cloneF(sd.Bottom),
 			Left: cloneF(sd.Left), Right: cloneF(sd.Right),

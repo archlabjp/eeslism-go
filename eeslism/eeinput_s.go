@@ -1488,16 +1488,16 @@ func buildModel(doc *InputDocument, Ipath string, Simc *SIMCONTL, M *Model) buil
 			buildExsrf(doc.buildingFor(sec), Exsf, Schdl, Simc)
 
 		case "SUNBRK":
-			buildSunbrk(sec.Sunbrk, &Rmvls.Snbk, Simc.msg())
+			buildSunbrk(doc.buildingFor(sec), &Rmvls.Snbk, Simc.msg())
 
 		case "PCM":
-			buildPCM(sec.PCM, Simc.files.pcmTableFS(Ipath), &Rmvls.PCM, &Rmvls.Pcmiterate, Simc.msg())
+			buildPCM(doc.buildingFor(sec), Simc.files.pcmTableFS(Ipath), &Rmvls.PCM, &Rmvls.Pcmiterate, Simc.msg())
 
 		case "WALL":
 			buildWall(sec.Wall, sec.WallCatalog, &Rmvls.Wall, &dfwl, Rmvls.PCM, Simc.msg())
 
 		case "WINDOW":
-			buildWindow(sec.Window, &Rmvls.Window, Simc.msg())
+			buildWindow(doc.buildingFor(sec), &Rmvls.Window, Simc.msg())
 
 		case "ROOM":
 			buildRoom(sec.Room, Exsf.Exs, &dfwl, Rmvls, Schdl, Simc)

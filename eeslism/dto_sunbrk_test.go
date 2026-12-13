@@ -170,7 +170,7 @@ func TestParseSunbrkWindow_MatchesCVersion(t *testing.T) {
 
 func TestBuildSunbrk_FromHandWrittenDTO(t *testing.T) {
 	var snbk []*SNBK
-	out := captureMsg(func(o msgOut) { buildSunbrk(sunbrkSampleInput(), &snbk, o) })
+	out := captureMsg(func(o msgOut) { buildSunbrk(liftedSunbrk(sunbrkSampleInput()), &snbk, o) })
 
 	if strings.Contains(out, "<Snbkdata>") {
 		t.Errorf("正当な入力で警告が出ている: %q", out)
@@ -257,7 +257,7 @@ func TestBuildSunbrk_TypstrSelectsSideWallVariant(t *testing.T) {
 		t.Run(c.label, func(t *testing.T) {
 			var snbk []*SNBK
 			out := captureMsg(func(o msgOut) {
-				buildSunbrk(&SunbrkInput{Sunbreaks: []SunbrkDef{c.def}}, &snbk, o)
+				buildSunbrk(liftedSunbrk(&SunbrkInput{Sunbreaks: []SunbrkDef{c.def}}), &snbk, o)
 			})
 			if strings.Contains(out, "<Snbkdata>") {
 				t.Errorf("警告が出ている: %q", out)
@@ -283,7 +283,7 @@ func TestBuildSunbrk_TypstrMismatchIsReported(t *testing.T) {
 
 	var snbk []*SNBK
 	out := captureMsg(func(o msgOut) {
-		buildSunbrk(&SunbrkInput{Sunbreaks: []SunbrkDef{d}}, &snbk, o)
+		buildSunbrk(liftedSunbrk(&SunbrkInput{Sunbreaks: []SunbrkDef{d}}), &snbk, o)
 	})
 
 	if !strings.Contains(out, "<Snbkdata>") || !strings.Contains(out, "HWDTLRB") {
@@ -297,7 +297,7 @@ func TestBuildSunbrk_TypstrMismatchIsReported(t *testing.T) {
 	d2 := d
 	d2.Bottom, d2.Depth = nil, nil
 	out = captureMsg(func(o msgOut) {
-		buildSunbrk(&SunbrkInput{Sunbreaks: []SunbrkDef{d2}}, &snbk, o)
+		buildSunbrk(liftedSunbrk(&SunbrkInput{Sunbreaks: []SunbrkDef{d2}}), &snbk, o)
 	})
 	if !strings.Contains(out, "HW.TLR.") {
 		t.Errorf("D 欠落の警告が出ていない: %q", out)
@@ -309,7 +309,7 @@ func TestBuildSunbrk_InvalidTypeIsReported(t *testing.T) {
 	in := &SunbrkInput{Sunbreaks: []SunbrkDef{{Name: "X", Type: "Z"}}}
 
 	var snbk []*SNBK
-	out := captureMsg(func(o msgOut) { buildSunbrk(in, &snbk, o) })
+	out := captureMsg(func(o msgOut) { buildSunbrk(liftedSunbrk(in), &snbk, o) })
 
 	if !strings.Contains(out, "<Snbkdata>") || !strings.Contains(out, "Z") {
 		t.Errorf("不正なタイプの警告が出ていない: %q", out)
@@ -367,7 +367,7 @@ func TestSunbrk_TextAndProgrammaticPathsAgree(t *testing.T) {
 
 	// (b) プログラマティック経路: 手で組んだ DTO → buildSunbrk
 	var fromDTO []*SNBK
-	buildSunbrk(sunbrkSampleInput(), &fromDTO, stderrMsg())
+	buildSunbrk(liftedSunbrk(sunbrkSampleInput()), &fromDTO, stderrMsg())
 
 	if diff := cmp.Diff(fromText, fromDTO); diff != "" {
 		t.Errorf("テキスト経路と DTO 経路で SNBK が一致しない (-text +dto):\n%s", diff)
@@ -397,8 +397,8 @@ func TestSunbrkInput_JSONRoundTrip(t *testing.T) {
 
 	// 往復後の DTO からも同じ日除けが組める
 	var fromOrig, fromBack []*SNBK
-	buildSunbrk(orig, &fromOrig, stderrMsg())
-	buildSunbrk(&back, &fromBack, stderrMsg())
+	buildSunbrk(liftedSunbrk(orig), &fromOrig, stderrMsg())
+	buildSunbrk(liftedSunbrk(&back), &fromBack, stderrMsg())
 	if diff := cmp.Diff(fromOrig, fromBack); diff != "" {
 		t.Errorf("JSON 往復前後で SNBK が一致しない (-before +after):\n%s", diff)
 	}

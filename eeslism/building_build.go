@@ -22,7 +22,7 @@ package eeslism
 // builtFromBuilding は buildModel が Building から直接構築するセクション。
 // それ以外のセクションは InputDocument の DTO から構築する(移行中)。
 var builtFromBuilding = map[string]bool{
-	"EXSRF": true,
+	"EXSRF": true, "PCM": true, "WINDOW": true, "SUNBRK": true,
 }
 
 // buildingFor は sec の構築元の Building を返す。文書が Building を lower したもの
@@ -42,6 +42,12 @@ func sectionBuilding(sec *InputSection) *Building {
 	switch sec.Name {
 	case "EXSRF":
 		liftExsrf(b, sec.Exsrf, nil)
+	case "PCM":
+		liftPCM(b, sec.PCM, nil)
+	case "WINDOW":
+		liftWindow(b, sec.Window, nil)
+	case "SUNBRK":
+		liftSunbrk(b, sec.Sunbrk, nil)
 	}
 	return b
 }
@@ -49,6 +55,21 @@ func sectionBuilding(sec *InputSection) *Building {
 // liftedExsrf は EXSRF の DTO だけを lift した Building(Exsfdata・テスト用)。
 func liftedExsrf(in *ExsrfInput) *Building {
 	return sectionBuilding(&InputSection{Name: "EXSRF", Exsrf: in})
+}
+
+// liftedPCM は PCM の DTO だけを lift した Building(PCMdata・テスト用)。
+func liftedPCM(in *PCMInput) *Building {
+	return sectionBuilding(&InputSection{Name: "PCM", PCM: in})
+}
+
+// liftedWindow は WINDOW の DTO だけを lift した Building(Windowdata・テスト用)。
+func liftedWindow(in *WindowInput) *Building {
+	return sectionBuilding(&InputSection{Name: "WINDOW", Window: in})
+}
+
+// liftedSunbrk は SUNBRK の DTO だけを lift した Building(Snbkdata・テスト用)。
+func liftedSunbrk(in *SunbrkInput) *Building {
+	return sectionBuilding(&InputSection{Name: "SUNBRK", Sunbrk: in})
 }
 
 // refs は構築が参照を名前に戻すための表(lower と同じ規則。未解決の "?名前" はその名前)。

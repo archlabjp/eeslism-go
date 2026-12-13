@@ -1,0 +1,50 @@
+TITLE
+	Room shaded by the house to the south ;
+GDAT
+	FILE w=tokyo_3column_SI.has ;
+	RUN (1/1) 1/8-1/10 ;
+	PRINT 1/8-1/10 ;
+*
+EXSRF
+	r=0.2 ;
+	south a=0 ;
+	north a=180 ;
+	east a=-90 ;
+	west a=90 ;
+	Hor ;
+*
+WALL
+	-E:ExtWall GPB-12 FPS-50 RC-150 ;
+	-R:Roof FPS-100 GPB-12 ;
+*
+WINDOW
+	Glass t=0.65 B=0.15 R=0.5 ;
+*
+COORDNT
+	BDP SouthFacade -xyz 0 10 0 -exs south ;
+	RMP SouthWallFace Living -WH 6 3 -ref 0.1 ;
+		WD SouthWinFace -xyr 1.5 0.8 -WH 3 1.5 ;
+	;
+	*
+*
+DIVID
+	DE 100 MONT 500 ;
+*
+OBS
+	rect NeighborHouse -xyz -2 4 0 -WH 10 6 -WaWb 0 90 -ref 0.2 ;
+*
+ROOM
+Living
+	Vol=90 south: -E ExtWall 13.5 rmp=SouthWallFace ;
+	-W Glass 4.5 rmp=SouthWinFace ;
+	north: -E ExtWall 18 ;
+	east: -E ExtWall 15 ;
+	west: -E ExtWall 15 ;
+	Hor: -R Roof 30 ;
+*
+*
+SYSCMP
+*
+SYSPTH
+*
+*

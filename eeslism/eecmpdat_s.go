@@ -83,6 +83,13 @@ func parseCompo(f *EeTokens, ferr msgOut) *CompntInput {
 	errkey := "Compodata"
 
 	in := new(CompntInput)
+	// 各要素の元の行(要素名の行)と、-V/-S・-Tinit の各トークンの元の行(Building の位置)
+	var lines []int
+	type tokLines struct {
+		toks  []string
+		lines []int
+	}
+	var tokMarks []tokLines
 
 	for f.IsEnd() == false {
 		s := f.GetToken()
@@ -93,6 +100,7 @@ func parseCompo(f *EeTokens, ferr msgOut) *CompntInput {
 			continue
 		}
 		cio := ELIO_SPACE
+		lines = append(lines, f.prevLine())
 
 		var d CompntDef
 
@@ -330,14 +338,17 @@ func parseCompo(f *EeTokens, ferr msgOut) *CompntInput {
 				case 'S', 'V':
 					// `-S <????>` or `-V <????>`
 					toks := []string{s}
+					tl := []int{f.prevLine()}
 					for {
 						_s := f.getTokenOrExit(ferr, errkey, d.Name)
 						if _s == "*" {
 							break
 						}
 						toks = append(toks, _s)
+						tl = append(tl, f.prevSrcLine())
 					}
 					d.Params = toks
+					tokMarks = append(tokMarks, tokLines{toks, tl})
 
 				case 'T':
 					// `-Tinit <蓄熱槽の初期水温>`
@@ -345,16 +356,20 @@ func parseCompo(f *EeTokens, ferr msgOut) *CompntInput {
 						// 括弧形式の層別温度: (T1 T2 T3 ... Tn)
 						// ")"を含むトークンが来るまで読み続ける
 						toks := []string{s}
+						tl := []int{f.prevLine()}
 						for {
 							_s := f.getTokenOrExit(ferr, errkey, d.Name)
 							toks = append(toks, _s)
+							tl = append(tl, f.prevSrcLine())
 							if strings.Contains(_s, ")") {
 								break
 							}
 						}
 						d.TInit = toks
+						tokMarks = append(tokMarks, tokLines{toks, tl})
 					} else {
 						d.TInit = []string{s}
+						tokMarks = append(tokMarks, tokLines{d.TInit, []int{f.prevLine()}})
 					}
 				case 'w':
 					// `-wet <出口相対湿度>`
@@ -380,6 +395,12 @@ func parseCompo(f *EeTokens, ferr msgOut) *CompntInput {
 		}
 
 		in.Components = append(in.Components, d)
+	}
+
+	markLines(f, in.Components, lines)
+	// -V/-S・-Tinit の各トークン(&toks[i] は in.Components[n].Params[i]・.TInit[i] と同じ)
+	for _, m := range tokMarks {
+		markLines(f, m.toks, m.lines)
 	}
 
 	return in

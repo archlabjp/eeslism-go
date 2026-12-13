@@ -114,6 +114,7 @@ func Stankdata(f *EeTokens, s string, d *StankCatDef, ferr msgOut) int {
 	} else if s == "-S" {
 		// '*'が出現するまでトークンを読み取る
 		var tokens []string
+		var lines []int // 各トークンの元の行(Building の lift のエラーの位置)
 		for {
 			// 終端の `*` が無いまま入力が終わったら入力エラー(C版は読み続けて落ちる)
 			token := f.getTokenOrExit(ferr, "<Stankdata>", d.Name+" -S")
@@ -121,8 +122,10 @@ func Stankdata(f *EeTokens, s string, d *StankCatDef, ferr msgOut) int {
 				break
 			}
 			tokens = append(tokens, token)
+			lines = append(lines, f.prevSrcLine())
 		}
 		d.Spec = tokens
+		markLines(f, d.Spec, lines) // &d.Spec[i] は EqcatInput.Tanks[n].Spec[i] と同じ
 		if d.Spec == nil {
 			// `-S *` のように中身が空でも「指定はあった」ことを残す
 			d.Spec = []string{}

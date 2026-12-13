@@ -33,9 +33,10 @@ func posLineOf(t *testing.T, text, re string, nth int) int {
 }
 
 // TestBuildingPos_FuzzRegress: ファジングの回帰ケースのうち Building の段階で検出する34件
-// (Validate 29件、*LiftError 5件。TestBuilding_ValidateFuzzRegress と同じ)で、エラーの Pos が
+// (Validate 26件、*LiftError 8件。TestBuilding_ValidateFuzzRegress と同じ)で、エラーの Pos が
 // 問題の要素を書いた行を指す。期待する行は入力テキストから正規表現で求める(re が空なら 0 =
-// テキストに対応する行が無い)。
+// テキストに対応する行が無い)。機器・系統の要素(SYSCMP の要素・SYSPTH の経路)の Validate の
+// エラーと、機器の *LiftError(表せない値を書いた行)も含む。
 func TestBuildingPos_FuzzRegress(t *testing.T) {
 	type want struct {
 		key string // "Path Code"、または LiftError なら "lift"
@@ -53,7 +54,6 @@ func TestBuildingPos_FuzzRegress(t *testing.T) {
 		"060_Windowschdlr":                   {"walls[0].layers required", `^WALL\s+0;`, 0},
 		"061_Windowschdlr":                   {"walls[2].layers required", `^WALL\s`, 0},
 		"062_Windowschdlr":                   {"walls[0].layers required", `^WALL\s+0;`, 0},
-		"038_Stankint":                       {"walls[2].layers required", `^WALL\s`, 0},
 		"050_Sysupv":                         {"walls[0].layers required", `^WALL\s`, 0},
 		"068_buildRoom":                      {"rooms[E].surfaces[0].kind required", `^ROOM\s+E\s`, 0},
 		"069_buildRoom":                      {"rooms[6].surfaces[0].windowSwitch dangling-ref", `^ROOM\s+6\s`, 0},
@@ -66,18 +66,21 @@ func TestBuildingPos_FuzzRegress(t *testing.T) {
 		"SCHNM_weekday_not_found":            {"switchSchedules[ACSSNLD].entries[0].weekdays dangling-ref", `^\s*%sn\s+-s\s+ACSSNLD\s`, 0},
 		"SCHNM_value_schedule_not_found":     {"schedules[LDResi].entries[0].day dangling-ref", `^\s*%sn\s+-v\s+LDResi\s`, 0},
 		"SCHNM_switch_schedule_not_found":    {"switchSchedules[ACSSNLD].entries[0].day dangling-ref", `^\s*%sn\s+-s\s+ACSSNLD\s`, 0},
-		"016_Elmalloc":                       {"run required", "", 0},
-		"041_Stankmemloc":                    {"run required", "", 0},
-		"064_buildPath":                      {"run required", "", 0},
-		"065_buildPath":                      {"run required", "", 0},
-		"150_pflowstrct":                     {"run required", "", 0},
-		"168_stoint":                         {"run required", "", 0},
+		// 機器・系統(GDAT は無いが、要素の位置はある)
+		"016_Elmalloc":   {"components[-].catalog required", `^SYSCMP\s+-\s*$`, 0},
+		"064_buildPath":  {"systemPaths[A].branches[0].nodes[0].element dangling-ref", `^SYSPTH\s+A\s+>\s*$`, 0},
+		"065_buildPath":  {"systemPaths[A].branches[2].nodes required", `^SYSPTH\s+A\s`, 0},
+		"150_pflowstrct": {"systemPaths[A].branches[0].nodes required", `^SYSPTH\s+A\s+>\s+>\s*$`, 0},
 		// *LiftError: 未定義の室への APPL/VENT の行、依存先より後にあるセクション・2回目のセクションの名前の行
 		"063_buildAppl": {"lift", `^APPL\s`, 0},
 		"067_buildResi": {"lift", `^ROOM\s*$`, 1},
 		"076_buildVent": {"lift", `^VENT\s+m\b`, 0},
 		"147_pelmci":    {"lift", `^EXSRF\b`, 2},
 		"157_rmacdat":   {"lift", `^EXSRF\b`, 2},
+		// 機器の *LiftError: 表せない値(STANK の -S の語)を書いた行
+		"038_Stankint":    {"lift", `^\s*-S\s+N=5\s.*\sDSc-1\s`, 0},
+		"041_Stankmemloc": {"lift", `^EQPCAT\s+STANK\s+testtank\s.*-S\s+N=\.`, 0},
+		"168_stoint":      {"lift", `^EQPCAT\s.*STANK\s+testtank\s.*-S\s+5\s`, 0},
 	}
 	cat := fuzzCatalog(t)
 	seen := 0
@@ -383,9 +386,19 @@ func TestBuildingPos_JSONCloneEdit(t *testing.T) {
 	}
 }
 
-// TestBuildingPos_AllCases: 比較テストの入力から ParseBuilding した Building で、材料以外の
-// すべての要素が位置を持ち、その行(注釈を除く)に要素の名前(名前の無い要素は部位の記号など)が
-// 書かれている。既定は代表ケース、EESLISM_BUILDING_ALL=1 で全入力。
+// posCheckColl はコレクションの各要素が位置を持ち、その行に要素の名前があることを check で確かめる。
+func posCheckColl[T any, ID ~string](check func(what string, key any, words ...string), coll string, c *Collection[T, ID]) {
+	for _, p := range c.items {
+		n := c.elem(p).elemName()
+		check(coll+" "+n, p, n)
+	}
+}
+
+// TestBuildingPos_AllCases: 比較テストの入力から ParseBuilding した Building で、材料・圧縮機
+// (カタログファイルの内容)以外のすべての要素が位置を持ち、その行(注釈を除く)に要素の名前
+// (名前の無い要素は部位の記号など)が書かれている。機器・系統・制御の要素(EQPCAT のカタログ、
+// SYSCMP の要素、SYSPTH の経路・末端経路(`>`)・節点、CONTL の制御(先頭の語))も含む。
+// 既定は代表ケース、EESLISM_BUILDING_ALL=1 で全入力。
 func TestBuildingPos_AllCases(t *testing.T) {
 	cases := buildingRepresentativeCases
 	if os.Getenv("EESLISM_BUILDING_ALL") != "" {
@@ -519,11 +532,84 @@ func TestBuildingPos_AllCases(t *testing.T) {
 				check("switchSchedules "+s.Name, s, s.Name)
 			}
 
+			// 機器カタログ(機器種別キーワードとカタログ名の行)
+			posCheckColl(check, "coils", &b.Coils)
+			posCheckColl(check, "boilers", &b.Boilers)
+			posCheckColl(check, "collectors", &b.Collectors)
+			posCheckColl(check, "pvs", &b.PVs)
+			posCheckColl(check, "heatPumps", &b.HeatPumps)
+			posCheckColl(check, "pipes", &b.Pipes)
+			posCheckColl(check, "tanks", &b.Tanks)
+			posCheckColl(check, "heatExchangers", &b.HeatExchangers)
+			posCheckColl(check, "pumps", &b.Pumps)
+			posCheckColl(check, "vavs", &b.VAVs)
+			posCheckColl(check, "omvavs", &b.OMVAVs)
+			posCheckColl(check, "storageHeaters", &b.StorageHeaters)
+			posCheckColl(check, "totalHeatExchangers", &b.TotalHeatExchangers)
+			posCheckColl(check, "desiccants", &b.Desiccants)
+			posCheckColl(check, "evapCoolers", &b.EvapCoolers)
+			// システム要素(要素名の行)
+			posCheckColl(check, "components", &b.Components)
+			// システム経路(経路名の行)・末端経路(`>` の行)・節点(要素名の行)
+			for p := range b.SystemPaths.All() {
+				check("systemPaths "+p.Name, p, p.Name)
+				for j, br := range p.Branches {
+					bw := "systemPaths " + p.Name + " branch " + strconv.Itoa(j)
+					check(bw, br, ">")
+					for k, nd := range br.Nodes {
+						name := strings.TrimPrefix(string(nd.Element), "?")
+						if e, ok := b.elementByID(nd.Element); ok {
+							name = e.name
+						}
+						check(bw+" node "+strconv.Itoa(k), nd, name)
+					}
+				}
+			}
+			// 制御(先頭の語の行)
+			for i, c := range b.Controls.items {
+				var w string
+				switch {
+				case c.If != nil:
+					w = "if"
+				case len(c.Settings) > 0 && c.Settings[0].Load != nil:
+					w = "LOAD"
+				case len(c.Settings) > 0:
+					w = "="
+				case c.Valve != nil:
+					w = "TVALV"
+				}
+				check("controls "+strconv.Itoa(i), c, w)
+			}
+
 			// CLI の経路(Eeinput)は位置を記録しない
 			doc := parseCaseDocument(t, rel)
 			if doc.srcPos != nil {
 				t.Error("CLI path recorded positions")
 			}
 		})
+	}
+}
+
+// TestBuildingPos_SystemLiftErrors: 機器・系統の *LiftError の Pos が表せない値を書いた行
+// (-V・-Tinit・-S は表せない語の行、それ以外は要素の行)を指す。`! @x` の行を期待する行とする。
+func TestBuildingPos_SystemLiftErrors(t *testing.T) {
+	cases := []struct{ name, input string }{
+		{"-V の語", "SYSCMP\n\tIn -type FLI\n\t\t-V t=10\n\t\tbogus * ;   ! @x\n*\n"},
+		{"-Tinit の語", "EQPCAT\n\tSTANK T Vol=1 -S N=2 C:1-2 * ;\n*\nSYSCMP\n\tTk -c T -Tinit (10\n\t\tabc) ;   ! @x\n*\n"},
+		{"-S の語", "EQPCAT\n\tSTANK T Vol=1\n\t\t-S N=2\n\t\tC:1-2 Z ;   ! @x\n\t\t* ;\n*\n"},
+		{"-c と -type", "SYSCMP\n\tA -c X ;\n\tB -c X   ! @x\n\t\t-type FLI ;\n*\n"},
+	}
+	for _, tc := range cases {
+		want := posLineOf(t, strings.ReplaceAll(tc.input, "!", "#"), `#\s*@x\s*$`, 1)
+		_, err := ParseBuilding(strings.NewReader(tc.input), EntryOptions{CatalogFS: fuzzCatalog(t), Name: "pos.txt"})
+		var le *LiftError
+		if !errors.As(err, &le) {
+			t.Errorf("%s: err = %v, want *LiftError", tc.name, err)
+			continue
+		}
+		t.Logf("%s: %v", tc.name, le)
+		if le.Pos != want {
+			t.Errorf("%s: Pos = %d, want %d (%v)", tc.name, le.Pos, want, le)
+		}
 	}
 }

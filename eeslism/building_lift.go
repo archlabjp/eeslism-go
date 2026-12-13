@@ -29,8 +29,10 @@ Building で表せない入力は *LiftError で返す(この場合 CLI は Buil
 type LiftError struct {
 	Section string // セクション名
 	Msg     string
-	// Pos は問題の行(セクション名の行、または未定義の室を書いた VENT/RESI/APPL の行)の
-	// 元の入力テキストの行番号(1始まり)。0 は不明(ParseBuilding 以外で作った InputDocument)。
+	// Pos は問題の行(セクション名の行、未定義の室を書いた VENT/RESI/APPL の行、または機器・系統・
+	// 制御で表せない値を書いた行: STANK の -S・SYSCMP の -V/-S・-Tinit は表せない語の行、それ以外は
+	// その要素・制御の行)の元の入力テキストの行番号(1始まり)。0 は不明(ParseBuilding 以外で作った
+	// InputDocument)。
 	Pos int
 }
 
@@ -197,7 +199,7 @@ func liftInputDocument(doc *InputDocument) (*Building, error) {
 
 	// --- 機器・系統・制御(building_system_lift.go) ---
 	b.assignPanelIDs()
-	if err := liftSystem(b, find("EQPCAT"), find("SYSCMP"), find("SYSPTH"), find("CONTL")); err != nil {
+	if err := liftSystem(b, find("EQPCAT"), find("SYSCMP"), find("SYSPTH"), find("CONTL"), src); err != nil {
 		return nil, err
 	}
 	return b, nil

@@ -119,6 +119,11 @@ func parseEqcat(f *EeTokens, ferr msgOut) *EqcatInput {
 	// 出力するのは `key` だけになる(`Qmax=100.0` に対して C 版は `Qmax` と出す)。
 	// Refadata だけは切り詰めない。Go 版の reader はトークンを書き換えないので、
 	// 出力時に cDataKey で同じ切り詰めを再現する。
+	// 各カタログの元の行(機器種別キーワードの行。Building の Validate の位置。並びが確定してから記録する)
+	var ln struct {
+		coil, boi, col, pv, refa, pipe, stank, hex, pump, vav, omvav, stheat, thex, desi, evac []int
+	}
+
 	reportToken := func(tok string) { fmt.Fprintf(ferr.stdout(), "%s %s\n", E, cDataKey(tok)) }
 	reportRefaToken := func(tok string) { fmt.Fprintf(ferr.stdout(), "%s %s\n", E, tok) }
 	reportKeyword := func(string) { fmt.Fprintf(ferr.stdout(), "%s %s\n", E, s) }
@@ -135,6 +140,7 @@ func parseEqcat(f *EeTokens, ferr msgOut) *EqcatInput {
 		if s[0] == '*' {
 			break
 		}
+		line := f.prevLine() // 機器種別キーワードの元の行(Building の位置)
 
 		eqpType := EqpType(s)
 
@@ -158,6 +164,7 @@ func parseEqcat(f *EeTokens, ferr msgOut) *EqcatInput {
 			}
 
 			in.Coils = append(in.Coils, d)
+			ln.coil = append(ln.coil, line)
 		case BOILER_TYPE:
 			var d BoiCatDef
 			for f.IsEnd() == false {
@@ -176,66 +183,96 @@ func parseEqcat(f *EeTokens, ferr msgOut) *EqcatInput {
 				}
 			}
 			in.Boilers = append(in.Boilers, d)
+			ln.boi = append(ln.boi, line)
 		case COLLECTOR_TYPE, ACOLLECTOR_TYPE:
 			var d CollCatDef
 			d.Kind = string(eqpType)
 			ReadCatalogData(f, func(ss string) int { return Colldata(eqpType, ss, &d) }, reportKeyword)
 			in.Collectors = append(in.Collectors, d)
+			ln.col = append(ln.col, line)
 		case PV_TYPE:
 			var d PVCatDef
 			ReadCatalogData(f, func(ss string) int { return PVcadata(ss, &d) }, reportToken)
 			in.PVs = append(in.PVs, d)
+			ln.pv = append(ln.pv, line)
 		case REFACOMP_TYPE:
 			var d RefaCatDef
 			ReadCatalogData(f, func(ss string) int { return Refadata(ss, &d, &refaCur) }, reportRefaToken)
 			in.Refrigerators = append(in.Refrigerators, d)
+			ln.refa = append(ln.refa, line)
 		case PIPEDUCT_TYPE, DUCT_TYPE:
 			var d PipeCatDef
 			d.Kind = string(eqpType)
 			ReadCatalogData(f, func(ss string) int { return Pipedata(eqpType, ss, &d) }, reportToken)
 			in.Pipes = append(in.Pipes, d)
+			ln.pipe = append(ln.pipe, line)
 		case STANK_TYPE:
 			var d StankCatDef
 			ReadCatalogData(f, func(ss string) int { return Stankdata(f, ss, &d, ferr) }, reportToken)
 			in.Tanks = append(in.Tanks, d)
+			ln.stank = append(ln.stank, line)
 		case HEXCHANGR_TYPE:
 			var d HexCatDef
 			ReadCatalogData(f, func(ss string) int { return Hexdata(ss, &d) }, reportToken)
 			in.HeatExchangers = append(in.HeatExchangers, d)
+			ln.hex = append(ln.hex, line)
 		case PUMP_TYPE, FAN_TYPE:
 			var d PumpCatDef
 			d.Kind = string(eqpType)
 			ReadCatalogData(f, func(ss string) int { return Pumpdata(eqpType, ss, &d) }, reportToken)
 			in.Pumps = append(in.Pumps, d)
+			ln.pump = append(ln.pump, line)
 		case VAV_TYPE, VWV_TYPE:
 			var d VavCatDef
 			d.Kind = string(eqpType)
 			ReadCatalogData(f, func(ss string) int { return VAVdata(eqpType, ss, &d) }, eqcatEprint("VAV"))
 			in.Vavs = append(in.Vavs, d)
+			ln.vav = append(ln.vav, line)
 		case OMVAV_TYPE, OAVAV_TYPE:
 			var d OMVavCatDef
 			ReadCatalogData(f, func(ss string) int { return OMVAVdata(ss, &d) }, eqcatEprint("OMVAV"))
 			in.OMVavs = append(in.OMVavs, d)
+			ln.omvav = append(ln.omvav, line)
 		case STHEAT_TYPE:
 			var d StheatCatDef
 			ReadCatalogData(f, func(ss string) int { return Stheatdata(ss, &d) }, eqcatEprint("STHEAT"))
 			in.StorageHeaters = append(in.StorageHeaters, d)
+			ln.stheat = append(ln.stheat, line)
 		case THEX_TYPE:
 			var d ThexCatDef
 			ReadCatalogData(f, func(ss string) int { return Thexdata(ss, &d) }, eqcatEprint("THEX"))
 			in.TotalHeatExchangers = append(in.TotalHeatExchangers, d)
+			ln.thex = append(ln.thex, line)
 		case DESI_TYPE:
 			var d DesiCatDef
 			ReadCatalogData(f, func(ss string) int { return Desiccantdata(ss, &d) }, eqcatEprint("DESICCANT"))
 			in.Desiccants = append(in.Desiccants, d)
+			ln.desi = append(ln.desi, line)
 		case EVAC_TYPE:
 			var d EvacCatDef
 			ReadCatalogData(f, func(ss string) int { return Evacdata(ss, &d) }, eqcatEprint("EVAC"))
 			in.EvapCoolers = append(in.EvapCoolers, d)
+			ln.evac = append(ln.evac, line)
 		default:
 			fmt.Fprintf(ferr.stdout(), "%s %s\n", E, s)
 		}
 	}
+
+	markLines(f, in.Coils, ln.coil)
+	markLines(f, in.Boilers, ln.boi)
+	markLines(f, in.Collectors, ln.col)
+	markLines(f, in.PVs, ln.pv)
+	markLines(f, in.Refrigerators, ln.refa)
+	markLines(f, in.Pipes, ln.pipe)
+	markLines(f, in.Tanks, ln.stank)
+	markLines(f, in.HeatExchangers, ln.hex)
+	markLines(f, in.Pumps, ln.pump)
+	markLines(f, in.Vavs, ln.vav)
+	markLines(f, in.OMVavs, ln.omvav)
+	markLines(f, in.StorageHeaters, ln.stheat)
+	markLines(f, in.TotalHeatExchangers, ln.thex)
+	markLines(f, in.Desiccants, ln.desi)
+	markLines(f, in.EvapCoolers, ln.evac)
 
 	return in
 }

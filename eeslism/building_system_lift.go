@@ -1,6 +1,7 @@
 package eeslism
 
 import (
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -25,13 +26,15 @@ Building で表せない書き方(解釈できない `-V` の中身、組込み�
 */
 
 // liftSystem は EQPCAT・SYSCMP・SYSPTH・CONTL を Building に入れる(外皮・スケジュールの後に呼ぶ)。
-func liftSystem(b *Building, eq, cmp, pth, ctl *InputSection) error {
+//
+// src は DTO の要素 → 元の行(InputDocument.srcPos。nil なら位置を記録しない)。
+func liftSystem(b *Building, eq, cmp, pth, ctl *InputSection, src posTable) error {
 	if eq != nil {
-		if err := liftEqcat(b, eq); err != nil {
+		if err := liftEqcat(b, eq, src); err != nil {
 			return err
 		}
 	}
-	l := &sysLifter{b: b}
+	l := &sysLifter{b: b, src: src}
 	if cmp != nil && cmp.Compnt != nil {
 		if err := l.components(cmp.Compnt); err != nil {
 			return err
@@ -51,7 +54,7 @@ func liftSystem(b *Building, eq, cmp, pth, ctl *InputSection) error {
 // EQPCAT
 // ---------------------------------------------------------------------------
 
-func liftEqcat(b *Building, sec *InputSection) error {
+func liftEqcat(b *Building, sec *InputSection, src posTable) error {
 	in := sec.Eqcat
 	if in == nil {
 		in = new(EqcatInput)
@@ -62,25 +65,25 @@ func liftEqcat(b *Building, sec *InputSection) error {
 	}
 	b.PumpFanCurves = append(append([]PumpFanCurveSpec(nil), in.PumpFanCurves...), sec.PumpFanCurves...)
 
-	for _, d := range in.Coils {
-		b.Coils.Add(Coil{HccCatDef: HccCatDef{Name: d.Name, Et: cloneF(d.Et), Eh: cloneF(d.Eh), KA: cloneF(d.KA)}})
+	for i, d := range in.Coils {
+		addAt(b, &b.Coils, Coil{HccCatDef: HccCatDef{Name: d.Name, Et: cloneF(d.Et), Eh: cloneF(d.Eh), KA: cloneF(d.KA)}}, src[&in.Coils[i]])
 	}
-	for _, d := range in.Boilers {
+	for i, d := range in.Boilers {
 		c := Boiler{Name: d.Name, UnlimitedCapacity: d.UnlimitedCapacity, Energy: d.Energy, PartLoad: d.PartLoad,
 			BelowMin: d.BelowMin, Qmin: cloneF(d.Qmin), Efficiency: cloneF(d.Efficiency), PumpPower: cloneF(d.PumpPower)}
 		if d.Rating != "" {
 			c.Rating = b.valueRefPtr(d.Rating) // Boicaint: 設定値スケジュール → envptr
 		}
-		b.Boilers.Add(c)
+		addAt(b, &b.Boilers, c, src[&in.Boilers[i]])
 	}
-	for _, d := range in.Collectors {
-		b.Collectors.Add(Collector{CollCatDef: CollCatDef{Name: d.Name, Kind: d.Kind, B0: cloneF(d.B0), B1: cloneF(d.B1),
-			Fd: cloneF(d.Fd), Ac: cloneF(d.Ac), Ag: cloneF(d.Ag)}})
+	for i, d := range in.Collectors {
+		addAt(b, &b.Collectors, Collector{CollCatDef: CollCatDef{Name: d.Name, Kind: d.Kind, B0: cloneF(d.B0), B1: cloneF(d.B1),
+			Fd: cloneF(d.Fd), Ac: cloneF(d.Ac), Ag: cloneF(d.Ag)}}, src[&in.Collectors[i]])
 	}
-	for _, d := range in.PVs {
-		b.PVs.Add(PVArray{PVCatDef: clonePVCatDef(d)})
+	for i, d := range in.PVs {
+		addAt(b, &b.PVs, PVArray{PVCatDef: clonePVCatDef(d)}, src[&in.PVs[i]])
 	}
-	for _, d := range in.Refrigerators {
+	for i, d := range in.Refrigerators {
 		c := HeatPump{Name: d.Name, HeatSource: d.HeatSource, UnlimitedCapacity: d.UnlimitedCapacity,
 			PartLoad: d.PartLoad, Modes: append([]string(nil), d.Modes...), Cool: cloneRefaRating(d.Cool),
 			Heat: cloneRefaRating(d.Heat), PumpPower: cloneF(d.PumpPower)}
@@ -94,36 +97,38 @@ func liftEqcat(b *Building, sec *InputSection) error {
 				}
 			}
 		}
-		b.HeatPumps.Add(c)
+		addAt(b, &b.HeatPumps, c, src[&in.Refrigerators[i]])
 	}
-	for _, d := range in.Pipes {
-		b.Pipes.Add(Pipe{PipeCatDef: PipeCatDef{Name: d.Name, Kind: d.Kind, Ko: cloneF(d.Ko)}})
+	for i, d := range in.Pipes {
+		addAt(b, &b.Pipes, Pipe{PipeCatDef: PipeCatDef{Name: d.Name, Kind: d.Kind, Ko: cloneF(d.Ko)}}, src[&in.Pipes[i]])
 	}
-	for _, d := range in.Tanks {
+	for i, d := range in.Tanks {
 		c := Tank{Name: d.Name, Vol: cloneF(d.Vol), KAside: cloneF(d.KAside), KAtop: cloneF(d.KAtop),
 			KAbtm: cloneF(d.KAbtm), Gxr: cloneF(d.Gxr)}
 		if d.Spec != nil {
 			lay, err := parseTankLayout(d.Spec)
 			if err != nil {
-				return &LiftError{Section: "EQPCAT", Msg: fmt.Sprintf("STANK %s: %v", d.Name, err)}
+				// 位置は表せない語の行(分からなければカタログの行)
+				return &LiftError{Section: "EQPCAT", Msg: fmt.Sprintf("STANK %s: %v", d.Name, err),
+					Pos: tokenPos(src, d.Spec, err, src[&in.Tanks[i]])}
 			}
 			c.Layout = lay
 		}
-		b.Tanks.Add(c)
+		addAt(b, &b.Tanks, c, src[&in.Tanks[i]])
 	}
-	for _, d := range in.HeatExchangers {
-		b.HeatExchangers.Add(HeatExchanger{HexCatDef: HexCatDef{Name: d.Name, Eff: cloneF(d.Eff), KA: cloneF(d.KA)}})
+	for i, d := range in.HeatExchangers {
+		addAt(b, &b.HeatExchangers, HeatExchanger{HexCatDef: HexCatDef{Name: d.Name, Eff: cloneF(d.Eff), KA: cloneF(d.KA)}}, src[&in.HeatExchangers[i]])
 	}
-	for _, d := range in.Pumps {
-		b.Pumps.Add(Pump{PumpCatDef: clonePumpCatDef(d)})
+	for i, d := range in.Pumps {
+		addAt(b, &b.Pumps, Pump{PumpCatDef: clonePumpCatDef(d)}, src[&in.Pumps[i]])
 	}
-	for _, d := range in.Vavs {
-		b.VAVs.Add(VAVUnit{VavCatDef: VavCatDef{Name: d.Name, Kind: d.Kind, Gmax: cloneF(d.Gmax), Gmin: cloneF(d.Gmin), DTset: cloneF(d.DTset)}})
+	for i, d := range in.Vavs {
+		addAt(b, &b.VAVs, VAVUnit{VavCatDef: VavCatDef{Name: d.Name, Kind: d.Kind, Gmax: cloneF(d.Gmax), Gmin: cloneF(d.Gmin), DTset: cloneF(d.DTset)}}, src[&in.Vavs[i]])
 	}
-	for _, d := range in.OMVavs {
-		b.OMVAVs.Add(OMVAVUnit{OMVavCatDef: OMVavCatDef{Name: d.Name, Gmax: cloneF(d.Gmax), Gmin: cloneF(d.Gmin)}})
+	for i, d := range in.OMVavs {
+		addAt(b, &b.OMVAVs, OMVAVUnit{OMVavCatDef: OMVavCatDef{Name: d.Name, Gmax: cloneF(d.Gmax), Gmin: cloneF(d.Gmin)}}, src[&in.OMVavs[i]])
 	}
-	for _, d := range in.StorageHeaters {
+	for i, d := range in.StorageHeaters {
 		c := StorageHeater{Name: d.Name, Q: cloneF(d.Q), Hcap: cloneF(d.Hcap), KA: cloneF(d.KA), Eff: cloneF(d.Eff)}
 		if d.PCMName != "" {
 			// Stheatint は最後に一致した PCM を使う
@@ -134,18 +139,18 @@ func liftEqcat(b *Building, sec *InputSection) error {
 				}
 			}
 		}
-		b.StorageHeaters.Add(c)
+		addAt(b, &b.StorageHeaters, c, src[&in.StorageHeaters[i]])
 	}
-	for _, d := range in.TotalHeatExchangers {
-		b.TotalHeatExchangers.Add(TotalHeatExchanger{ThexCatDef: ThexCatDef{Name: d.Name, Et: cloneF(d.Et), Eh: cloneF(d.Eh)}})
+	for i, d := range in.TotalHeatExchangers {
+		addAt(b, &b.TotalHeatExchangers, TotalHeatExchanger{ThexCatDef: ThexCatDef{Name: d.Name, Et: cloneF(d.Et), Eh: cloneF(d.Eh)}}, src[&in.TotalHeatExchangers[i]])
 	}
-	for _, d := range in.Desiccants {
-		b.Desiccants.Add(Desiccant{Name: d.Name, ParticleDiameter: cmToM(d.R), Mass: gToKg(d.Ms),
-			PackingDensity: gcm3ToKgm3(d.Rows), Uad: cloneF(d.Uad), A: cloneF(d.A)})
+	for i, d := range in.Desiccants {
+		addAt(b, &b.Desiccants, Desiccant{Name: d.Name, ParticleDiameter: cmToM(d.R), Mass: gToKg(d.Ms),
+			PackingDensity: gcm3ToKgm3(d.Rows), Uad: cloneF(d.Uad), A: cloneF(d.A)}, src[&in.Desiccants[i]])
 	}
-	for _, d := range in.EvapCoolers {
-		b.EvapCoolers.Add(EvapCooler{EvacCatDef: EvacCatDef{Name: d.Name, N: cloneI(d.N), Nlayer: cloneI(d.Nlayer),
-			Awet: cloneF(d.Awet), Adry: cloneF(d.Adry), Hwet: cloneF(d.Hwet), Hdry: cloneF(d.Hdry)}})
+	for i, d := range in.EvapCoolers {
+		addAt(b, &b.EvapCoolers, EvapCooler{EvacCatDef: EvacCatDef{Name: d.Name, N: cloneI(d.N), Nlayer: cloneI(d.Nlayer),
+			Awet: cloneF(d.Awet), Adry: cloneF(d.Adry), Hwet: cloneF(d.Hwet), Hdry: cloneF(d.Hdry)}}, src[&in.EvapCoolers[i]])
 	}
 	return nil
 }
@@ -155,18 +160,18 @@ func liftEqcat(b *Building, sec *InputSection) error {
 func parseTankLayout(spec []string) (*TankLayout, error) {
 	lay := &TankLayout{}
 	seenN := false
-	for _, ss := range spec {
+	for i, ss := range spec {
 		if strings.HasPrefix(ss, "N=") {
 			n, err := strconv.Atoi(ss[2:])
 			if err != nil || seenN {
-				return nil, fmt.Errorf("槽分割 %q を表せません", ss)
+				return nil, tokErrorf(i, "槽分割 %q を表せません", ss)
 			}
 			lay.Divisions, seenN = n, true
 			continue
 		}
 		c := strings.IndexByte(ss, ':')
 		if c != 1 {
-			return nil, fmt.Errorf("流入出口 %q を表せません", ss)
+			return nil, tokErrorf(i, "流入出口 %q を表せません", ss)
 		}
 		p := TankPort{Ident: ss[:1]}
 		after := ss[c+1:]
@@ -174,52 +179,52 @@ func parseTankLayout(spec []string) (*TankLayout, error) {
 			in, err1 := strconv.Atoi(after[:k])
 			out, err2 := strconv.Atoi(after[k+1:])
 			if err1 != nil || err2 != nil {
-				return nil, fmt.Errorf("流入出口 %q を表せません", ss)
+				return nil, tokErrorf(i, "流入出口 %q を表せません", ss)
 			}
 			p.InLayer, p.OutLayer = in, out
 		} else if k := strings.IndexByte(after, '_'); k >= 0 {
 			in, err := strconv.Atoi(after[:k])
 			if err != nil {
-				return nil, fmt.Errorf("流入出口 %q を表せません", ss)
+				return nil, tokErrorf(i, "流入出口 %q を表せません", ss)
 			}
 			p.InLayer = in
 			hx := &TankHeatExchanger{}
 			rest := after[k+1:]
 			eq := strings.IndexByte(rest, '=')
 			if rest == "" || eq < 0 {
-				return nil, fmt.Errorf("内蔵熱交換器 %q を表せません", ss)
+				return nil, tokErrorf(i, "内蔵熱交換器 %q を表せません", ss)
 			}
 			val := rest[eq+1:]
 			switch rest[0] {
 			case 'e':
 				v, err := strconv.ParseFloat(val, 64)
 				if err != nil {
-					return nil, fmt.Errorf("内蔵熱交換器 %q を表せません", ss)
+					return nil, tokErrorf(i, "内蔵熱交換器 %q を表せません", ss)
 				}
 				hx.Effectiveness = &v
 			case 'K':
 				v, err := strconv.ParseFloat(val, 64)
 				if err != nil {
-					return nil, fmt.Errorf("内蔵熱交換器 %q を表せません", ss)
+					return nil, tokErrorf(i, "内蔵熱交換器 %q を表せません", ss)
 				}
 				hx.KA = &v
 			case 'd':
 				s := strings.IndexByte(val, '_')
 				if s < 0 {
-					return nil, fmt.Errorf("内蔵熱交換器 %q を表せません", ss)
+					return nil, tokErrorf(i, "内蔵熱交換器 %q を表せません", ss)
 				}
 				d, err1 := strconv.ParseFloat(val[:s], 64)
 				l, err2 := strconv.ParseFloat(val[s+1:], 64)
 				if err1 != nil || err2 != nil {
-					return nil, fmt.Errorf("内蔵熱交換器 %q を表せません", ss)
+					return nil, tokErrorf(i, "内蔵熱交換器 %q を表せません", ss)
 				}
 				hx.Diameter, hx.Length = &d, &l
 			default:
-				return nil, fmt.Errorf("内蔵熱交換器 %q を表せません", ss)
+				return nil, tokErrorf(i, "内蔵熱交換器 %q を表せません", ss)
 			}
 			p.HeatExchanger = hx
 		} else {
-			return nil, fmt.Errorf("流入出口 %q を表せません", ss)
+			return nil, tokErrorf(i, "流入出口 %q を表せません", ss)
 		}
 		lay.Ports = append(lay.Ports, p)
 	}
@@ -232,14 +237,17 @@ func parseTankLayout(spec []string) (*TankLayout, error) {
 
 type sysLifter struct {
 	b   *Building
+	src posTable // DTO の要素 → 元の行(InputDocument.srcPos。nil なら位置を記録しない)
 	err error
+	// errLine は fail のエラーの位置(いま読んでいる要素の行)
+	errLine int
 	// 要素の名前の参照(全要素を登録した後に解決する)
 	pending []func()
 }
 
 func (l *sysLifter) fail(section, format string, a ...any) {
 	if l.err == nil {
-		l.err = &LiftError{Section: section, Msg: fmt.Sprintf(format, a...)}
+		l.err = &LiftError{Section: section, Msg: fmt.Sprintf(format, a...), Pos: l.errLine}
 	}
 }
 
@@ -271,9 +279,10 @@ func (l *sysLifter) components(in *CompntInput) error {
 	var items []item
 	for i := range in.Components {
 		d := &in.Components[i]
+		line := l.src[d] // 要素の行(SYSCMP の各行の先頭の名前の行)
 		if d.PairName == "" {
 			if r, ok := b.isBuiltinName(d.Name); ok {
-				if err := liftBuiltinEntry(r, d); err != nil {
+				if err := liftBuiltinEntry(r, d, line); err != nil {
 					return err
 				}
 				continue
@@ -291,7 +300,7 @@ func (l *sysLifter) components(in *CompntInput) error {
 			c.OutPorts = nil
 		}
 		if d.Catalog != "" && d.Type != "" {
-			return &LiftError{Section: "SYSCMP", Msg: fmt.Sprintf("%s: -c と -type の両方があります", d.Name)}
+			return &LiftError{Section: "SYSCMP", Msg: fmt.Sprintf("%s: -c と -type の両方があります", d.Name), Pos: line}
 		}
 		if d.Catalog != "" {
 			if e, ok := b.catalogByName(d.Catalog); ok {
@@ -301,21 +310,22 @@ func (l *sysLifter) components(in *CompntInput) error {
 			}
 		}
 		if d.Params != nil && d.TInit != nil {
-			return &LiftError{Section: "SYSCMP", Msg: fmt.Sprintf("%s: -V/-S と -Tinit の両方があります", d.Name)}
+			return &LiftError{Section: "SYSCMP", Msg: fmt.Sprintf("%s: -V/-S と -Tinit の両方があります", d.Name), Pos: line}
 		}
 		if d.Params != nil {
-			if err := liftComponentParams(b, &c, d); err != nil {
+			if err := liftComponentParams(b, &c, d, l.src, line); err != nil {
 				return err
 			}
 		}
 		if d.TInit != nil {
 			t, err := parseInitialTemp(d.TInit)
 			if err != nil {
-				return &LiftError{Section: "SYSCMP", Msg: fmt.Sprintf("%s: -Tinit %v", d.Name, err)}
+				return &LiftError{Section: "SYSCMP", Msg: fmt.Sprintf("%s: -Tinit %v", d.Name, err),
+					Pos: tokenPos(l.src, d.TInit, err, line)}
 			}
 			c.InitialTemp = t
 		}
-		id := b.Components.Add(c)
+		id := addAt(b, &b.Components, c, line)
 		items = append(items, item{d, id})
 	}
 	// 名前の参照は全要素(室・パネル・SYSCMP)が揃ってから解決する
@@ -370,7 +380,8 @@ func (l *sysLifter) elementRefKind(name string, kinds ...EqpType) ElementID {
 // liftBuiltinEntry は組込み要素と同じ名前の SYSCMP の行(buildCompo は既存の要素への追記として
 // 扱う)を読む。室の `-Nin` だけが効く。`_CW`/`_OA` に `-type FLI`(と `-V`)だけを書いた行は
 // C版でも捨てられるので落とす。それ以外は表せない。
-func liftBuiltinEntry(r *Room, d *CompntDef) error {
+// line はその行の位置(エラーの Pos)。
+func liftBuiltinEntry(r *Room, d *CompntDef, line int) error {
 	rest := *d
 	rest.Name, rest.Nin = "", nil
 	if r == nil {
@@ -380,11 +391,11 @@ func liftBuiltinEntry(r *Room, d *CompntDef) error {
 		}
 	}
 	if !isZeroCompntDef(&rest) || (r == nil && d.Nin != nil) {
-		return &LiftError{Section: "SYSCMP", Msg: fmt.Sprintf("組込み要素 %s への指定は -Nin(室)だけを表せます", d.Name)}
+		return &LiftError{Section: "SYSCMP", Msg: fmt.Sprintf("組込み要素 %s への指定は -Nin(室)だけを表せます", d.Name), Pos: line}
 	}
 	if r != nil && d.Nin != nil {
 		if r.SupplyAirInlets != nil {
-			return &LiftError{Section: "SYSCMP", Msg: fmt.Sprintf("室 %s の -Nin が2回あります", d.Name)}
+			return &LiftError{Section: "SYSCMP", Msg: fmt.Sprintf("室 %s の -Nin が2回あります", d.Name), Pos: line}
 		}
 		r.SupplyAirInlets = cloneI(d.Nin)
 	}
@@ -400,38 +411,43 @@ func isZeroCompntDef(d *CompntDef) bool {
 }
 
 // liftComponentParams は `-V`/`-S` の中身を要素の種類ごとの型にする。
-func liftComponentParams(b *Building, c *Component, d *CompntDef) error {
-	bad := func(format string, a ...any) error {
-		return &LiftError{Section: "SYSCMP", Msg: fmt.Sprintf("%s -V: ", d.Name) + fmt.Sprintf(format, a...)}
+//
+// line は要素の行(エラーの位置。表せない語の行が分かればその行)。
+func liftComponentParams(b *Building, c *Component, d *CompntDef, src posTable, line int) error {
+	// badAt は i 番目の語(i < 0 なら最初の語)を表せないエラー
+	badAt := func(i int, format string, a ...any) error {
+		return &LiftError{Section: "SYSCMP", Msg: fmt.Sprintf("%s -V: ", d.Name) + fmt.Sprintf(format, a...),
+			Pos: tokenPos(src, d.Params, tokErrorf(max(i, 0), ""), line)}
 	}
-	for _, t := range d.Params {
+	bad := func(format string, a ...any) error { return badAt(-1, format, a...) }
+	for i, t := range d.Params {
 		if t == "\n" || strings.Contains(t, "*") {
-			return bad("改行・`*` を含む語は表せません")
+			return badAt(i, "改行・`*` を含む語は表せません")
 		}
 	}
 	switch d.Type {
 	case FLIN_TYPE:
 		// flindat: t=<温度> x=<湿度>(Flinint が envptr で解決)
 		var tv, xv *string
-		for _, t := range d.Params {
+		for i, t := range d.Params {
 			k := strings.IndexByte(t, '=')
 			if k < 0 {
-				return bad("%q を表せません", t)
+				return badAt(i, "%q を表せません", t)
 			}
 			v := t[k+1:]
 			switch t[:k] {
 			case "t":
 				if tv != nil {
-					return bad("t= が2回あります")
+					return badAt(i, "t= が2回あります")
 				}
 				tv = &v
 			case "x":
 				if xv != nil {
-					return bad("x= が2回あります")
+					return badAt(i, "x= が2回あります")
 				}
 				xv = &v
 			default:
-				return bad("%q を表せません", t)
+				return badAt(i, "%q を表せません", t)
 			}
 		}
 		if tv == nil {
@@ -448,7 +464,7 @@ func liftComponentParams(b *Building, c *Component, d *CompntDef) error {
 		p := &RoomACParams{}
 		fields := map[string]**float64{"Qh": &p.Qh, "Qhmax": &p.Qhmax, "Qc": &p.Qc, "Qcmax": &p.Qcmax, "COPc": &p.COPc, "COPh": &p.COPh}
 		if err := liftKeyValues(d.Params, fields, &p.Extra, true); err != nil {
-			return bad("%v", err)
+			return badAt(tokErrorAt(err), "%v", err)
 		}
 		c.RoomAC = p
 	case RMACD_TYPE:
@@ -457,7 +473,7 @@ func liftComponentParams(b *Building, c *Component, d *CompntDef) error {
 			"Ecmin": &p.Ecmin, "Qh": &p.Qh, "Qhmax": &p.Qhmax, "Qhmin": &p.Qhmin, "Eh": &p.Eh, "Ehmax": &p.Ehmax,
 			"Ehmin": &p.Ehmin, "Gi": &p.Gi, "Go": &p.Go}
 		if err := liftKeyValues(d.Params, fields, &p.Extra, false); err != nil {
-			return bad("%v", err)
+			return badAt(tokErrorAt(err), "%v", err)
 		}
 		c.RoomACDetail = p
 	default:
@@ -470,7 +486,7 @@ func liftComponentParams(b *Building, c *Component, d *CompntDef) error {
 // (rmacdat・rmacddat は警告を出して読み飛ばす)。rmac は rmacdat(未知のキーは `=` を含むと
 // キーだけ、含まないと語を警告)か。数値として読めない値・同じキーの重複はエラー。
 func liftKeyValues(toks []string, fields map[string]**float64, extra *[]string, rmac bool) error {
-	for _, t := range toks {
+	for i, t := range toks {
 		k := strings.IndexByte(t, '=')
 		if k < 0 {
 			*extra = append(*extra, t)
@@ -482,11 +498,11 @@ func liftKeyValues(toks []string, fields map[string]**float64, extra *[]string, 
 			continue
 		}
 		if *dst != nil {
-			return fmt.Errorf("%s= が2回あります", t[:k])
+			return tokErrorf(i, "%s= が2回あります", t[:k])
 		}
 		v, err := strconv.ParseFloat(t[k+1:], 64)
 		if err != nil {
-			return fmt.Errorf("%q を表せません", t)
+			return tokErrorf(i, "%q を表せません", t)
 		}
 		*dst = &v
 	}
@@ -504,11 +520,11 @@ func parseInitialTemp(toks []string) (*InitialTemp, error) {
 	}
 	if !strings.HasPrefix(toks[0], "(") {
 		if len(toks) != 1 {
-			return nil, fmt.Errorf("%q を表せません", strings.Join(toks, " "))
+			return nil, tokErrorf(0, "%q を表せません", strings.Join(toks, " "))
 		}
 		v, err := strconv.ParseFloat(toks[0], 64)
 		if err != nil {
-			return nil, fmt.Errorf("%q を表せません", toks[0])
+			return nil, tokErrorf(0, "%q を表せません", toks[0])
 		}
 		return &InitialTemp{Value: &v}, nil
 	}
@@ -519,7 +535,7 @@ func parseInitialTemp(toks []string) (*InitialTemp, error) {
 			s = s[1:]
 		}
 		if closed {
-			return nil, fmt.Errorf("%q を表せません", strings.Join(toks, " "))
+			return nil, tokErrorf(i, "%q を表せません", strings.Join(toks, " "))
 		}
 		if strings.HasSuffix(s, ")") {
 			s = s[:len(s)-1]
@@ -529,23 +545,23 @@ func parseInitialTemp(toks []string) (*InitialTemp, error) {
 			continue
 		}
 		if strings.ContainsAny(s, "()\n") {
-			return nil, fmt.Errorf("%q を表せません", strings.Join(toks, " "))
+			return nil, tokErrorf(i, "%q を表せません", strings.Join(toks, " "))
 		}
 		if s[0] == TANK_EMPTY {
 			if s != "E" {
-				return nil, fmt.Errorf("%q を表せません", s)
+				return nil, tokErrorf(i, "%q を表せません", s)
 			}
 			t.Layers = append(t.Layers, LayerTemp{Empty: true})
 			continue
 		}
 		v, err := strconv.ParseFloat(s, 64)
 		if err != nil {
-			return nil, fmt.Errorf("%q を表せません", s)
+			return nil, tokErrorf(i, "%q を表せません", s)
 		}
 		t.Layers = append(t.Layers, LayerTemp{Temp: v})
 	}
 	if !closed || len(t.Layers) == 0 {
-		return nil, fmt.Errorf("%q を表せません", strings.Join(toks, " "))
+		return nil, tokErrorf(0, "%q を表せません", strings.Join(toks, " "))
 	}
 	return t, nil
 }
@@ -553,14 +569,19 @@ func parseInitialTemp(toks []string) (*InitialTemp, error) {
 func (l *sysLifter) paths(in *PathInput) {
 	b := l.b
 	nbr := 0
-	for _, mp := range in.Paths {
+	for i := range in.Paths {
+		mp := &in.Paths[i]
 		p := SystemPath{Name: mp.Name, System: mp.Sys, Fluid: mp.Fluid}
-		for _, pl := range mp.Plists {
+		for j := range mp.Plists {
+			pl := &mp.Plists[j]
 			nbr++
 			br := &PathBranch{ID: BranchID(fmt.Sprintf("br%d", nbr)), Name: pl.Name,
 				Flow: l.flowSpec(pl.Flow), Rate: l.flowSpec(pl.Rate)}
-			for _, e := range pl.Elements {
+			b.setPos(br, l.src[pl])
+			for k := range pl.Elements {
+				e := &pl.Elements[k]
 				nd := &PathNode{Element: l.elementRef(e.Name), Port: e.Ident}
+				b.setPos(nd, l.src[e])
 				if e.BatchSchedule != nil {
 					if id, ok := b.switchByName(*e.BatchSchedule); ok {
 						nd.BatchSchedule = id
@@ -576,7 +597,7 @@ func (l *sysLifter) paths(in *PathInput) {
 			}
 			p.Branches = append(p.Branches, br)
 		}
-		b.SystemPaths.Add(p)
+		addAt(b, &b.SystemPaths, p, l.src[mp])
 	}
 }
 
@@ -626,7 +647,10 @@ func (l *sysLifter) resolveComponentRefs() {
 }
 
 func (l *sysLifter) controls(in *ContlInput) {
-	for _, d := range in.Controls {
+	for i := range in.Controls {
+		d := &in.Controls[i]
+		line := l.src[d]
+		l.errLine = line
 		c := Control{}
 		if d.If != nil {
 			x := l.cond(d.If)
@@ -677,7 +701,7 @@ func (l *sysLifter) controls(in *ContlInput) {
 			}
 			c.Valve = vs
 		}
-		l.b.Controls.Add(c)
+		addAt(l.b, &l.b.Controls, c, line)
 	}
 }
 
@@ -851,4 +875,40 @@ func gcm3ToKgm3(p *float64) *float64 {
 	}
 	v := *p * 1000.0
 	return &v
+}
+
+// ---------------------------------------------------------------------------
+// lift のエラーの位置
+// ---------------------------------------------------------------------------
+
+// tokError は語の並びの at 番目の語を表せないエラー(lift の *LiftError の位置に使う。
+// Error() は文言だけ)。
+type tokError struct {
+	at  int
+	msg string
+}
+
+func (e *tokError) Error() string { return e.msg }
+
+func tokErrorf(at int, format string, a ...any) error {
+	return &tokError{at: at, msg: fmt.Sprintf(format, a...)}
+}
+
+// tokErrorAt は err が指す語の添字(tokError でなければ -1)。
+func tokErrorAt(err error) int {
+	var te *tokError
+	if errors.As(err, &te) {
+		return te.at
+	}
+	return -1
+}
+
+// tokenPos は err が指す語 toks[i] の元の行(parse が &toks[i] に記録したもの)。分からなければ fallback。
+func tokenPos(src posTable, toks []string, err error, fallback int) int {
+	if i := tokErrorAt(err); i >= 0 && i < len(toks) {
+		if l := src[&toks[i]]; l > 0 {
+			return l
+		}
+	}
+	return fallback
 }

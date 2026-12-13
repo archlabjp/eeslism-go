@@ -89,6 +89,7 @@ const pathErrkey = "Pathdata"
 //   - 経路要素の分解 `/` → `:` → `[` の順
 func parsePath(f *EeTokens, ferr msgOut) *PathInput {
 	in := new(PathInput)
+	var lines []int // 各経路の元の行(経路名の行。Building の位置)
 
 	// 最外ループ: MPATHの読み込み 開始
 	for f.IsEnd() == false {
@@ -106,6 +107,8 @@ func parsePath(f *EeTokens, ferr msgOut) *PathInput {
 		// SYSPTHにおける';'で区切られる経路の基本設定
 		// 入力例: `LDAC -sys A -f A`
 		mp := MainPathDef{Name: ss} // 経路名称
+		lines = append(lines, f.prevLine())
+		var plLines []int // 各末端経路の元の行(`>` の行)
 
 		// PLIST読み込み用ループ 開始
 		for f.IsEnd() == false {
@@ -135,6 +138,7 @@ func parsePath(f *EeTokens, ferr msgOut) *PathInput {
 				//
 				// PLIST用の読み取り　">"から">"の塊を読みとる
 				//
+				plLines = append(plLines, f.prevLine())
 				mp.Plists = append(mp.Plists, *parsePathList(f))
 			} else {
 				Errprint(ferr, 1, pathErrkey, s)
@@ -142,16 +146,19 @@ func parsePath(f *EeTokens, ferr msgOut) *PathInput {
 		}
 		// PLIST読み込み用ループ 終了
 
+		markLines(f, mp.Plists, plLines) // &mp.Plists[j] は in.Paths[n].Plists[j] と同じ
 		in.Paths = append(in.Paths, mp)
 	}
 	// 最外ループ: MPATHの読み込み 完了
 
+	markLines(f, in.Paths, lines)
 	return in
 }
 
 // parsePathList は `>` の直後から次の `>` までを読んで末端経路の DTO を返す。
 func parsePathList(f *EeTokens) *PathListDef {
 	pl := new(PathListDef)
+	var lines []int // 各要素の元の行(Building の位置)
 
 	// PELM読み込み用ループ 開始
 	for f.IsEnd() == false {
@@ -180,10 +187,12 @@ func parsePathList(f *EeTokens) *PathListDef {
 		default:
 			// 要素名を読み取る
 			pl.Elements = append(pl.Elements, parsePathElement(s))
+			lines = append(lines, f.prevSrcLine())
 		}
 	}
 	// PELM読み込み用ループ 終了
 
+	markLines(f, pl.Elements, lines) // 呼び出し側が *pl を写しても Elements の要素は同じ
 	return pl
 }
 

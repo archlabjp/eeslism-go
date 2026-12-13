@@ -84,6 +84,7 @@ func Contrldata(fi *EeTokens, Ct *[]*CONTL, Ci *[]*CTLIF,
 // (doc/library_api_design.md の carry-open 3分類のうち「カーソル」に相当)。
 func parseContl(fi *EeTokens, ferr msgOut) *ContlInput {
 	in := new(ContlInput)
+	var lines []int // 各制御の元の行(先頭の語の行。Building の位置)
 
 	for fi.IsEnd() == false {
 		s := fi.GetToken()
@@ -93,6 +94,7 @@ func parseContl(fi *EeTokens, ferr msgOut) *ContlInput {
 		if len(s) == 0 || s[0] == '*' {
 			break
 		}
+		line := fi.prevLine()
 
 		var d ContlDef
 
@@ -143,8 +145,10 @@ func parseContl(fi *EeTokens, ferr msgOut) *ContlInput {
 		}
 
 		in.Controls = append(in.Controls, d)
+		lines = append(lines, line)
 	}
 
+	markLines(fi, in.Controls, lines)
 	return in
 }
 

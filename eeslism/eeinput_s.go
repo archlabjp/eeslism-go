@@ -533,6 +533,20 @@ func (t *EeTokens) prevLine() int {
 	return t.lineAt(t.pos - 1)
 }
 
+// prevSrcLine は prevLine と同じだが、直前のトークンが改行(行番号を持たない)なら、その前の
+// 改行以外のトークンの行(改行はその行の終わり)。
+func (t *EeTokens) prevSrcLine() int {
+	if len(t.lines) != len(t.tokens) {
+		return 0
+	}
+	for i := t.pos - 1; i >= 0 && i < len(t.tokens); i-- {
+		if t.tokens[i] != "\n" {
+			return t.lines[i]
+		}
+	}
+	return 0
+}
+
 // lastLineTokens は直前の GetLogicalLine が返したトークン(改行を除く)それぞれの元の行番号
 // (GetLogicalLine の戻り値と同じ並び)。
 func (t *EeTokens) lastLineTokens() []int {

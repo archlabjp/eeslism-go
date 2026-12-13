@@ -1166,6 +1166,26 @@ DTO 構造体に非公開フィールドを足す案は、DTO の単体テスト
 `*sfe` の引き継ぎ、日除けのタイプの引き継ぎ)は、その値を持つ要素(部位・室・日除け)を書いた行を指す。
 `*LiftError` は重複・順序違反のセクション名の行、未定義の室を書いた VENT/RESI/APPL の行。
 
+**機器・系統・制御の要素**(段階3の後に追加。下記「機器・系統・制御への適用」の方法で付けた):
+
+| 要素 | パス(Validate と同じ書き方) | 行 |
+|---|---|---|
+| EQPCAT のカタログ(`coils`〜`evapCoolers` の15種) | `boilers[名前]`・`boilers[i]` 等 | 機器種別キーワード(`BOI` 等)の行 |
+| SYSCMP の要素 | `components[名前]`・`components[i]` | 要素名の行(`(V1 V2)` の組は `(` の行) |
+| SYSPTH の経路・末端経路・節点 | `systemPaths[名前]`・`systemPaths[i]`、その下の `.branches[j]`・`.branches[j].nodes[k]` | 経路名の行、末端経路の始まりの `>` の行、要素名の行 |
+| CONTL の制御 | `controls[i]`(名前が無いので添字の形だけ) | 先頭の語(`if`・`LOAD`・`x=y`・`TVALV`)の行 |
+
+- 名前の無い要素・名前が重複する要素は添字の形で引く(`posElements` は名前の形と添字の形の両方を登録する。
+  `components[-]` のように名前が記号だけの要素も名前の形でそのまま引ける)。
+- 前処理が補った改行のトークン(行を持たない)が節点になる壊れた入力では、その前の語の行(改行はその行の終わり。
+  `prevSrcLine`)。
+- 圧縮機(`Compressors`)・ポンプ・ファンの特性はカタログファイルの内容なので位置を持たない(材料の既定カタログと同じ)。
+  室の `-Nin`(`Room.SupplyAirInlets`)は室の行を指す(SYSCMP の行ではない)。
+- 機器の `*LiftError` の Pos は表せない値を書いた行: STANK の `-S`、SYSCMP の `-V`/`-S`・`-Tinit` は語ごとに行を
+  控え(parse が `&toks[i]` に `markLines`)、表せない語の行(`tokError` が語の添字を運び `tokenPos` が引く)。
+  語の分からないエラー(`t= がありません`、種類が `-V` を持たない等)は最初の語の行、`-c` と `-type` の両方・
+  組込み要素への指定・`-e` に LOAD が無い等は要素・制御の行。
+
 **Validate が Pos を埋める**: Validate の各検査には手を入れず、最後に `fillPos` がエラーのパスから要素を引く。
 `posElements` が位置を持ちうる要素を Validate と同じパスの書き方(`elemPath`。名前の形と添字の形の両方)で列挙し、
 エラーのパスに最も長く前置一致する要素(`.` か `[` の手前まで)の行を入れる。その要素が位置を持たなければ
@@ -1177,9 +1197,11 @@ DTO 構造体に非公開フィールドを足す案は、DTO の単体テスト
 エラーを表示しない(viaBuilding は捨てる)ので、CLI の C 互換メッセージ・終了コードは変わらない。
 解析段の `*ParseError`・`*ExitError` には位置を付けていない。
 
-**機器・系統・制御への適用**: 同じ方法で付ける。(1) parseXxx(parseEqcat・parseCompo・parsePath・parseContl)で
-要素の行を控えて `markLines`/`markLine` で記録、(2) lift で `addAt`/`b.setPos(要素, src[&DTO要素])`、
-(3) `posElements` にその要素とパス(Validate のパスと同じ書き方)を足す。Validate の検査そのものは変えなくてよい。
+**機器・系統・制御への適用**(実装済み): 同じ方法で付ける。(1) parseXxx(parseEqcat・parseCompo・parsePath・
+parseContl。STANK の `-S` は Stankdata)で要素の行を控えて `markLines`/`markLine` で記録、(2) lift
+(`liftSystem` に `src` を渡す)で `addAt`/`b.setPos(要素, src[&DTO要素])`、(3) `posElements` にその要素とパス
+(Validate のパスと同じ書き方)を足す。Validate・lift の検査そのものは変えていない(位置を足しただけ)。
+CLI の経路は位置を記録しない(`rec` が nil で `markLines` は何もしない)ので出力・メッセージは変わらない。
 
 ### 検証(段階2)
 
@@ -1196,10 +1218,11 @@ DTO 構造体に非公開フィールドを足す案は、DTO の単体テスト
 | `TestRun_Errors` | Validate の問題 → `ValidationErrors`(何も書かない)、Output なし・nil・取り消し済み、気象データ・カタログが無い → `*ExitError` | — |
 | `TestRun_ContextDeadline` / `TestRun_NoLeak` / `TestRun_Concurrent` | Building 経路の年間計算を 300 ms で中断(期限から 100 ms 以内に返る)、中断・入力エラー・正常を繰り返して FD・ゴルーチンが増えない、並行実行(年間計算の取り消しと混在)が単独実行と一致(`-race`) | — |
 | `TestParseBuilding_Errors` | 回帰163件: 71件が `*ParseError`(終了コード・文言が CLI と一致、標準出力も CLI と同じ)、5件 `*LiftError`、87件は解析成功 | — |
-| `TestBuildingPos_FuzzRegress` | 回帰ケースのうち Building の段階で検出する34件(Validate 29、`*LiftError` 5)で、Pos が問題の要素の行(入力から正規表現で求めた行。GDAT が無い7件は 0)を指す | 全件一致 |
+| `TestBuildingPos_FuzzRegress` | 回帰ケースのうち Building の段階で検出する34件(Validate 26、`*LiftError` 8)で、Pos が問題の要素の行(入力から正規表現で求めた行。`run required` は 0、それ以外のエラーはすべて Pos > 0)を指す。機器・系統の Validate(016 の `components[-]`、064/065/150 の `systemPaths[A]` の末端経路・節点)と機器の `*LiftError`(038/041/168 の STANK `-S` の表せない語の行。038 はキーワードの次の行)を含む | 全件一致 |
+| `TestBuildingPos_SystemLiftErrors` | 機器・系統の `*LiftError` で、Pos が表せない値を書いた行(`-V`・`-Tinit`・STANK `-S` は要素の次の行に書いた表せない語の行、`-c` と `-type` の両方は要素の行)を指す | 一致 |
 | `TestBuildingPos_CommentsAndSchedules` | 注釈・空行・`%s`/`%sn` 行(ROOM の途中を含む)・WEEK・複数行の論理行を含む入力で、Validate の Pos と28要素の位置が目印の行と一致 | 一致 |
 | `TestBuildingPos_JSONCloneEdit` | JSON から作った Building は Pos 0(JSON に位置が出ない)、Clone・EffectiveDefaults は同じ Pos、追加した壁体・部位は 0、元の要素は元の行、Error() の形 | — |
-| `TestBuildingPos_AllCases` | 比較テストの入力(既定は代表、`EESLISM_BUILDING_ALL=1` で全114件)で材料以外の全要素が位置を持ち、その行に要素の名前(部位は `-X`)がある。CLI の経路は位置を記録しない | 全件一致 |
+| `TestBuildingPos_AllCases` | 比較テストの入力(既定は代表、`EESLISM_BUILDING_ALL=1` で全114件)で材料・圧縮機以外の全要素が位置を持ち、その行に要素の名前(部位は `-X`)がある。機器カタログ(15種)・SYSCMP の要素・SYSPTH の経路(名前)・末端経路(`>`)・節点(要素名)・CONTL の制御(先頭の語)を含む(全114件で約1,500要素)。CLI の経路は位置を記録しない | 全件一致 |
 | `FuzzEntryBuilding` | 不変条件に「CLI 経路は Building を通さない経路と完全一致」を追加 | 5分(24,856 実行)で違反なし。途中で見つかった1件(`;` が語に付いた題目が lift → lower で空白1つ変わる)は題目の原形の保持で直し、`testdata/fuzz/FuzzEntryBuilding` に回帰入力として残した |
 
 ### 段階3への申し送り
@@ -1213,8 +1236,7 @@ DTO 構造体に非公開フィールドを足す案は、DTO の単体テスト
   テキストと違いうる。内部変数名の一覧(室名_Tr 等)を Validate が作れるようにするのが本筋。
 - **Raw の名前・原文**: Raw(機器・系統・制御・日影)の中の室名等は文字列のまま改名に追従せず、Format は原文を
   書くので Raw の DTO 編集は反映されない。機器・系統を Building に表すときに解消する。
-- **Pos(行番号)**: 外皮の範囲は実装済み(上記「Pos(行番号)」)。機器・系統・制御を Building に表すときに、
-  その要素も同じ方法(parse で `markLines` → lift で `setPos` → `posElements` にパス)で位置を付ける。
+- **Pos(行番号)**: 外皮・機器・系統・制御とも実装済み(上記「Pos(行番号)」)。
 - **Run の標準出力**: テキスト経路の解析段の通常メッセージ("=== ..."、`<<Gdata>>` 等)は出さない。
   必要なら applyInputDocument の Building 経路で `printGdat` 等を出す。
 - **ensureSystemSections**: 外皮だけの Building のために Run/Format が空の SYSCMP/SYSPTH を足す。機器・系統を

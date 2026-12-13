@@ -13,15 +13,18 @@ import (
 // 元の入力テキストの行番号を付ける仕組み(doc/library_api_design.md「Pos(行番号)」)。
 //
 //	テキスト ─eesprera(行対応表)→ eespre(トークンの元の行 inputSrc)→ EeTokens.lines
-//	  → parseXxx が DTO 要素の非公開フィールド srcLine に記録
+//	  → parseXxx が DTO 要素(のポインタ)の行を InputDocument.srcPos に記録(markLines)
 //	  → lift が Building の位置表(Building.pos。要素のポインタ → 行)に写す
 //	  → Validate がエラーのパスから要素を引いて Pos を埋める(fillPos)
 //
 // 位置は JSON に出さない(Building の公開モデルは位置を持たない)。JSON から作った Building・
 // プログラムで追加した要素は位置が無く Pos は 0。Clone は位置表を引き継ぐ(複製の同じ要素は同じ行)。
 //
-// 機器・系統・制御の要素にも同じ方法で付ける: DTO 要素に srcLine を足して parseXxx で記録し、
-// lift で b.setPos(要素のポインタ, 行) を呼び、posElements にその要素とパスを足す。
+// 機器・系統・制御の要素(EQPCAT のカタログ、SYSCMP の要素、SYSPTH の経路・末端経路・節点、
+// CONTL の制御)も同じ方法で付ける: parseXxx(parseEqcat・parseCompo・parsePath・parseContl)が
+// markLines で記録し、lift(building_system_lift.go)が addAt/b.setPos を呼び、posElements が
+// その要素とパスを列挙する。STANK の -S、SYSCMP の -V/-S・-Tinit は語ごとの行も記録し(&toks[i])、
+// 表せない語の *LiftError の位置に使う(tokenPos)。
 
 // posTable は Building の要素(のポインタ)→ 元の入力テキストの行番号(1始まり)。
 type posTable map[any]int
@@ -139,6 +142,46 @@ func (b *Building) posElements(visit func(key any, paths ...string)) {
 	collPos(&b.Schedules, "schedules", b.DaySchedules.Len(), visit)
 	collPos(&b.DaySwitches, "switchSchedules", 0, visit)
 	collPos(&b.SwitchSchedules, "switchSchedules", b.DaySwitches.Len(), visit)
+
+	// 機器カタログ(EQPCAT。機器種別キーワードの行)。圧縮機・ポンプ・ファンの特性はカタログファイルの
+	// 内容なので位置を持たない(訪れない)。
+	collPos(&b.Coils, "coils", 0, visit)
+	collPos(&b.Boilers, "boilers", 0, visit)
+	collPos(&b.Collectors, "collectors", 0, visit)
+	collPos(&b.PVs, "pvs", 0, visit)
+	collPos(&b.HeatPumps, "heatPumps", 0, visit)
+	collPos(&b.Pipes, "pipes", 0, visit)
+	collPos(&b.Tanks, "tanks", 0, visit)
+	collPos(&b.HeatExchangers, "heatExchangers", 0, visit)
+	collPos(&b.Pumps, "pumps", 0, visit)
+	collPos(&b.VAVs, "vavs", 0, visit)
+	collPos(&b.OMVAVs, "omvavs", 0, visit)
+	collPos(&b.StorageHeaters, "storageHeaters", 0, visit)
+	collPos(&b.TotalHeatExchangers, "totalHeatExchangers", 0, visit)
+	collPos(&b.Desiccants, "desiccants", 0, visit)
+	collPos(&b.EvapCoolers, "evapCoolers", 0, visit)
+	// システム要素(SYSCMP。要素名の行)。名前の無い要素・重複名は添字の形(components[0])で引く。
+	collPos(&b.Components, "components", 0, visit)
+	// システム経路(SYSPTH。経路名の行)・末端経路(`>` の行)・節点(要素名の行)。
+	// Validate は末端経路・節点を経路の下の添字(.branches[j].nodes[k])で指す。
+	for i, sp := range b.SystemPaths.items {
+		ps := []string{elemPath("systemPaths", i, sp.Name), elemPath("systemPaths", i, "")}
+		visit(sp, ps...)
+		for j, br := range sp.Branches {
+			if br == nil {
+				continue
+			}
+			bs := withSuffix(ps, ".branches["+strconv.Itoa(j)+"]")
+			visit(br, bs...)
+			for k, nd := range br.Nodes {
+				if nd != nil {
+					visit(nd, withSuffix(bs, ".nodes["+strconv.Itoa(k)+"]")...)
+				}
+			}
+		}
+	}
+	// 制御(CONTL。先頭の語の行)。名前が無いので添字の形だけ(controls[0])。
+	collPos(&b.Controls, "controls", 0, visit)
 }
 
 // collPos はコレクションの各要素を訪れる(添字の形のパスは offset からの通し番号)。

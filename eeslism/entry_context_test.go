@@ -57,6 +57,11 @@ var ctxSlowCases = []ctxSlowCase{
 // 100ms を超えた)や -race の遅さでは落ちない。
 const ctxReturnSlack = 3 * time.Second
 
+// ctxSlowDeadlines は遅い入力の中断テストで順に試す期限。
+func ctxSlowDeadlines(first time.Duration) []time.Duration {
+	return []time.Duration{first, 4 * first, 16 * first}
+}
+
 // assertReturnedSoon は期限 deadline の計算が開始から elapsed で返ったとき、
 // 期限からの遅れが ctxReturnSlack 以内であることを確かめる。
 func assertReturnedSoon(t *testing.T, elapsed, deadline time.Duration) {
@@ -209,17 +214,25 @@ func TestEntry_ContextSlowInputs(t *testing.T) {
 	for _, tc := range ctxSlowCases {
 		t.Run(tc.name, func(t *testing.T) {
 			input := ctxSlowInput(t, tc)
-			ctx, cancel := context.WithTimeout(context.Background(), deadline)
-			defer cancel()
-			start := time.Now()
-			_, err := ctxRunMem(ctx, t, input, EntryOptions{})
-			elapsed := time.Since(start)
-			ie := assertInterrupted(t, err, context.DeadlineExceeded)
-			if ie.Func != tc.wantFunc {
-				t.Errorf("interrupted in %q, want %q", ie.Func, tc.wantFunc)
+			// 負荷が高いと、期限の時点で計算がまだ遅いループの手前の段階にいることがある
+			// (例: SHADOW の前の MONTE_CARLO で中断)。そのときは期限を延ばしてやり直し、
+			// 遅いループそのものが中断できることを確かめる。
+			for i, d := range ctxSlowDeadlines(deadline) {
+				ctx, cancel := context.WithTimeout(context.Background(), d)
+				start := time.Now()
+				_, err := ctxRunMem(ctx, t, input, EntryOptions{})
+				elapsed := time.Since(start)
+				cancel()
+				ie := assertInterrupted(t, err, context.DeadlineExceeded)
+				assertReturnedSoon(t, elapsed, d)
+				t.Logf("deadline %v, elapsed %v: %v", d, elapsed, err)
+				if ie.Func == tc.wantFunc {
+					break
+				}
+				if i == len(ctxSlowDeadlines(deadline))-1 {
+					t.Errorf("interrupted in %q, want %q", ie.Func, tc.wantFunc)
+				}
 			}
-			assertReturnedSoon(t, elapsed, deadline)
-			t.Logf("elapsed %v: %v", elapsed, err)
 		})
 	}
 }
@@ -246,7 +259,7 @@ func TestEntry_ContextNoLeak(t *testing.T) {
 		t.Skip("open FD の数え上げに /proc/self/fd を使うため linux 限定")
 	}
 	eflAbs := absBasePath(t)
-	pcm := ctxSlowInput(t, ctxSlowCases[3])   // 収束計算の中の PCM(気象データ・ログを開いた後)
+	pcm := ctxSlowInput(t, ctxSlowCases[3])    // 収束計算の中の PCM(気象データ・ログを開いた後)
 	window := ctxSlowInput(t, ctxSlowCases[0]) // 日影(.gchi を開いた後)
 	runDisk := func(input string) {
 		dir := t.TempDir()
@@ -429,13 +442,20 @@ func TestFuzzSlowInputsInterrupted(t *testing.T) {
 	catalog := fuzzCatalog(t)
 	base := runtime.NumGoroutine()
 	for _, tc := range ctxSlowCases {
-		out := runFuzzEntry(t, ctxSlowInput(t, tc), catalog, 200*time.Millisecond)
-		if out.hung || !out.slow {
-			t.Fatalf("%s: hung=%v slow=%v err=%v\n%s", tc.name, out.hung, out.slow, out.err, out.stack)
-		}
-		var ie *InterruptedError
-		if !errors.As(out.err, &ie) || ie.Func != tc.wantFunc {
-			t.Errorf("%s: err = %v, want interruption in %s", tc.name, out.err, tc.wantFunc)
+		// 負荷で手前の段階で中断されたときは期限を延ばしてやり直す(TestEntry_ContextSlowInputs 参照)。
+		ds := ctxSlowDeadlines(200 * time.Millisecond)
+		for i, d := range ds {
+			out := runFuzzEntry(t, ctxSlowInput(t, tc), catalog, d)
+			if out.hung || !out.slow {
+				t.Fatalf("%s: hung=%v slow=%v err=%v\n%s", tc.name, out.hung, out.slow, out.err, out.stack)
+			}
+			var ie *InterruptedError
+			if errors.As(out.err, &ie) && ie.Func == tc.wantFunc {
+				break
+			}
+			if i == len(ds)-1 {
+				t.Errorf("%s: err = %v, want interruption in %s", tc.name, out.err, tc.wantFunc)
+			}
 		}
 	}
 	var g int

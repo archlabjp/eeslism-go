@@ -32,11 +32,12 @@ func posLineOf(t *testing.T, text, re string, nth int) int {
 	return 0
 }
 
-// TestBuildingPos_FuzzRegress: ファジングの回帰ケースのうち Building の段階で検出する34件
-// (Validate 26件、*LiftError 8件。TestBuilding_ValidateFuzzRegress と同じ)で、エラーの Pos が
+// TestBuildingPos_FuzzRegress: ファジングの回帰ケースのうち Building の段階で検出する38件
+// (Validate 30件、*LiftError 8件。TestBuilding_ValidateFuzzRegress の一部)で、エラーの Pos が
 // 問題の要素を書いた行を指す。期待する行は入力テキストから正規表現で求める(re が空なら 0 =
 // テキストに対応する行が無い)。機器・系統の要素(SYSCMP の要素・SYSPTH の経路)の Validate の
-// エラーと、機器の *LiftError(表せない値を書いた行)も含む。
+// エラー、値・式の欄の名前の Validate のエラー(RESI・外表面・部位・カーテン)と、機器の
+// *LiftError(表せない値を書いた行)も含む。
 func TestBuildingPos_FuzzRegress(t *testing.T) {
 	type want struct {
 		key string // "Path Code"、または LiftError なら "lift"
@@ -71,6 +72,11 @@ func TestBuildingPos_FuzzRegress(t *testing.T) {
 		"064_buildPath":  {"systemPaths[A].branches[0].nodes[0].element dangling-ref", `^SYSPTH\s+A\s+>\s*$`, 0},
 		"065_buildPath":  {"systemPaths[A].branches[2].nodes required", `^SYSPTH\s+A\s`, 0},
 		"150_pflowstrct": {"systemPaths[A].branches[0].nodes required", `^SYSPTH\s+A\s+>\s+>\s*$`, 0},
+		// 値・式の欄の名前(RESI の行、外表面の行、部位の行、カーテンを書いた部位の行)
+		"001_Qischdlr":                 {"rooms[CBE].occupants.human.occupancy.expr dangling-ref", `^\s*CBE\s+H=`, 0},
+		"020_Htrcf":                    {"exteriorSurfaces[sroof].alo.ref.expr dangling-ref", `^\s*sroof\s.*alo=abc`, 0},
+		"029_Rmexct":                   {"rooms[LD].surfaces[2].fsol.expr dangling-ref", `fsol=x1`, 0},
+		"contrlif_unresolved_variable": {"rooms[TestRoom].surfaces[4].curtain.condition.right.element dangling-ref", `if \(east_Iw \(east_Iw`, 0},
 		// *LiftError: 未定義の室への APPL/VENT の行、依存先より後にあるセクション・2回目のセクションの名前の行
 		"063_buildAppl": {"lift", `^APPL\s`, 0},
 		"067_buildResi": {"lift", `^ROOM\s*$`, 1},

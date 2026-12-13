@@ -233,6 +233,14 @@ func (l *lowerer) varName(v VarRef) string {
 	return v.Expr
 }
 
+// varNamePtr は varName の nil 許容版(nil は "")。
+func (l *lowerer) varNamePtr(v *VarRef) string {
+	if v == nil {
+		return ""
+	}
+	return l.varName(*v)
+}
+
 func (l *lowerer) components() *CompntInput {
 	b := l.b
 	in := &CompntInput{}
@@ -368,7 +376,7 @@ func (l *lowerer) flowSpec(f *FlowSpec) *PathFlowSpec {
 	case f.Value != nil:
 		return PathFlowConst(*f.Value)
 	case f.Ref != nil:
-		return PathFlowRef(l.value(*f.Ref))
+		return PathFlowRef(l.varName(*f.Ref))
 	}
 	return &PathFlowSpec{}
 }
@@ -406,7 +414,7 @@ func (l *lowerer) controls() *ContlInput {
 			d.Sets = append(d.Sets, st)
 		}
 		if v := c.Valve; v != nil {
-			d.Valv = &ContlValv{Name: l.elementName(v.Valve), Init: l.valuePtr(v.Init), Tout: l.valuePtr(v.Tout)}
+			d.Valv = &ContlValv{Name: l.elementName(v.Valve), Init: l.varNamePtr(v.Init), Tout: l.varNamePtr(v.Tout)}
 		}
 		in.Controls = append(in.Controls, d)
 	}

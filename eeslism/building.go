@@ -785,8 +785,11 @@ type WindowUse struct {
 
 // Curtain は条件で開閉するカーテン(`if (<条件式>) <窓名>`)。
 type Curtain struct {
-	Condition string   `json:"condition"` // 条件式(外側の括弧なし)。例: "LD_Tr > 27"
-	Window    WindowID `json:"window"`
+	// Condition は条件式。テキストの `LD_Tr > 27` は
+	// Condition{Left: ElementVar(ElementID(ld), "Tr"), Op: ">", Right: ExprVar("27")}。
+	// 名前は制御(CONTL)の条件式と同じく VarRef で持ち、lower が名前に戻す(改名に追随する)。
+	Condition Condition `json:"condition"`
+	Window    WindowID  `json:"window"`
 	// InitialResistance が true なら構築直後の部位の熱抵抗をこの窓の値にする
 	// (テキストで `if` を窓名より後ろに書いた場合。false なら最後の候補窓の値)。
 	InitialResistance bool `json:"initialResistance,omitempty"`
@@ -1096,6 +1099,7 @@ func (b *Building) forEachRef(visit refVisitor) {
 			}
 			if s.Curtain != nil {
 				visit(sp+".curtain.window", string(s.Curtain.Window))
+				visitCondition(visit, sp+".curtain.condition", &s.Curtain.Condition)
 			}
 			if s.Exterior != "" {
 				visit(sp+".exterior", string(s.Exterior))

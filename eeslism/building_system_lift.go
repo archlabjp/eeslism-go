@@ -610,14 +610,22 @@ func (l *sysLifter) flowSpec(f *PathFlowSpec) *FlowSpec {
 		v := f.Value
 		return &FlowSpec{Value: &v}
 	case PathFlowName:
-		return &FlowSpec{Ref: l.b.valueRefPtrAllowEmpty(f.Name)}
+		if f.Name == "" {
+			return &FlowSpec{Ref: &VarRef{}} // Validate が required にする
+		}
+		v := l.varRef(f.Name, varCtxSchEnv)
+		return &FlowSpec{Ref: &v}
 	}
 	return &FlowSpec{}
 }
 
-// valueRefPtrAllowEmpty は valueRefPtr と同じだが空の名前も ValueRef{Expr:""} にする。
-func (b *Building) valueRefPtrAllowEmpty(name string) *ValueRef {
-	v := b.valueRef(name)
+// varRefPtrSchEnv は設定値スケジュール → envptr の順に引く名前(温調弁の -init・-Tout)を VarRef にする
+// (空なら nil)。
+func (b *Building) varRefPtrSchEnv(name string) *VarRef {
+	if name == "" {
+		return nil
+	}
+	v := b.resolveVar(name, varCtxSchEnv)
 	return &v
 }
 
@@ -693,12 +701,8 @@ func (l *sysLifter) controls(in *ContlInput) {
 		}
 		if v := d.Valv; v != nil {
 			vs := &ValveSetting{Valve: l.elementRef(v.Name)}
-			if v.Init != "" {
-				vs.Init = l.b.valueRefPtr(v.Init)
-			}
-			if v.Tout != "" {
-				vs.Tout = l.b.valueRefPtr(v.Tout)
-			}
+			vs.Init = l.b.varRefPtrSchEnv(v.Init)
+			vs.Tout = l.b.varRefPtrSchEnv(v.Tout)
 			c.Valve = vs
 		}
 		addAt(l.b, &l.b.Controls, c, line)
@@ -719,24 +723,29 @@ func (l *sysLifter) lastElementRef(name string) ElementID {
 	return id
 }
 
-func (l *sysLifter) cond(c *ContlCond) Condition {
+func (l *sysLifter) cond(c *ContlCond) Condition { return l.b.liftCondition(c) }
+
+// liftCondition は条件式(制御・カーテン。buildContlCond)を Condition にする。
+func (b *Building) liftCondition(c *ContlCond) Condition {
 	if c.isEmpty() {
 		return Condition{}
 	}
-	out := Condition{Left: l.varRef(c.Lft1, varCtxCtl), Op: c.Op, Right: l.rgt(c.Rgt)}
+	out := Condition{Left: b.resolveVar(c.Lft1, varCtxCtl), Op: c.Op, Right: b.liftRgt(c.Rgt)}
 	if c.Lft2 != nil {
-		v := l.varRef(*c.Lft2, varCtxCtl)
+		v := b.resolveVar(*c.Lft2, varCtxCtl)
 		out.Left2 = &v
 	}
 	return out
 }
 
 // rgt は条件式・設定式の右辺(ctlrgtptr: 数値・ON/OFF/COOL/HEAT・'<文字>' は値、それ以外は名前)。
-func (l *sysLifter) rgt(s string) VarRef {
+func (l *sysLifter) rgt(s string) VarRef { return l.b.liftRgt(s) }
+
+func (b *Building) liftRgt(s string) VarRef {
 	if isRgtLiteral(s) {
 		return VarRef{Expr: s}
 	}
-	return l.varRef(s, varCtxCtl)
+	return b.resolveVar(s, varCtxCtl)
 }
 
 // isRgtLiteral は右辺が名前ではなく値として読まれるか(ctlrgtptr)。
@@ -755,6 +764,9 @@ const (
 	varCtxCtl  varCtx = iota // ctlvptr(制御式。スケジュール・経路・外表面も)
 	varCtxEnv                // envptr(数値・気象変数・VCFILE・要素。-env・流入境界条件)
 	varCtxLoad               // loadptr(LOAD の左辺。要素だけ)
+	// varCtxSchEnv は設定値スケジュール → envptr(経路の流量・流量比率、温調弁の -init・-Tout。
+	// resolvePathFlow・Valvinit)。
+	varCtxSchEnv
 )
 
 // varRef は名前 s を VarRef にする(文脈 ctx の探索順。ctlvptr / envptr / loadptr)。
@@ -764,16 +776,21 @@ func (l *sysLifter) varRef(s string, ctx varCtx) VarRef {
 
 // resolveVar は名前 s を VarRef にする。解決できなければ Element に未解決の参照を入れる。
 func (b *Building) resolveVar(s string, ctx varCtx) VarRef {
-	if ctx == varCtxEnv && isStrDigit(s) {
-		return VarRef{Expr: s}
-	}
-	if ctx == varCtxCtl {
+	if ctx == varCtxCtl || ctx == varCtxSchEnv {
 		if id, ok := b.scheduleByName(s); ok {
 			return VarRef{Schedule: id}
 		}
+	}
+	if ctx == varCtxCtl {
 		if id, ok := b.switchByName(s); ok {
 			return VarRef{Switch: id}
 		}
+	}
+	if (ctx == varCtxEnv || ctx == varCtxSchEnv) && isStrDigit(s) {
+		return VarRef{Expr: s}
+	}
+	if ctx == varCtxSchEnv {
+		ctx = varCtxEnv // 以降は envptr と同じ
 	}
 	head, rest, _ := splitVarName(s)
 	if s == "" {

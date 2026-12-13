@@ -58,7 +58,8 @@ func (es ValidationErrors) Error() string {
 //
 // 検査するのは外皮の範囲の必須項目・値の範囲・参照切れ・名前の重複・室の部位の整合など、
 // テキスト経路では build・計算の途中で入力エラー(C 版の Eprint と終了)になるもののうち
-// Building の段階で分かるもの。内部変数名(ValueRef.Expr)の存在、Raw の中身は検査しない。
+// Building の段階で分かるもの。値・式の欄の名前(ValueRef.Expr・VarRef.Expr)は build と同じ探索順で
+// 解決できるかを検査する(building_validate_expr.go)。Raw の中身は検査しない。
 func (b *Building) Validate() error {
 	v := &validator{b: b}
 	v.run()
@@ -270,6 +271,8 @@ func (v *validator) valueRef(path string, r *ValueRef) {
 	case r.Expr != "":
 		if _, ok := v.b.scheduleByName(r.Expr); ok {
 			v.add(path, "ambiguous-ref", "内部変数名 %q と同じ名前の設定値スケジュールがあります", r.Expr)
+		} else {
+			v.valueExpr(path, r)
 		}
 	}
 }
@@ -663,8 +666,12 @@ func (v *validator) surface(p string, s *Surface, partners map[string]bool) {
 	if kind != 0 && strings.ContainsRune("ERFW", rune(kind)) && s.Exterior == "" {
 		v.add(p+".exterior", "required", "外壁・屋根・外気床・窓には外表面が必要です")
 	}
-	if c := s.Curtain; c != nil && c.Condition == "" {
-		v.add(p+".curtain.condition", "required", "条件式がありません")
+	if c := s.Curtain; c != nil {
+		if c.Condition == (Condition{}) {
+			v.add(p+".curtain.condition", "required", "条件式がありません")
+		} else {
+			v.condition(p+".curtain.condition", &c.Condition)
+		}
 	}
 	v.frac(p+".tnxt", s.Tnxt, 0, 1, false)
 	v.positive(p+".pvCap", s.PVCap)

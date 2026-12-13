@@ -924,15 +924,16 @@ type ValidationError struct {
   反射率・放射率・日射吸収率の範囲、材料 `ali` の有無、壁体の層(材料層が1つ以上、発熱面の目印は材料層に
   挟まれる、厚さ・分割数、節点数の上限)、日除けのタイプと必要な寸法、PCM の特性曲線ごとの必須項目、
   室(部位がある、面積か共用内壁の相手、壁体か既定壁体、窓の部位に窓、窓の候補が複数なら切替スケジュール、
-  外部に面する部位の外表面)、`ValueRef` の曖昧さ(内部変数名と同名のスケジュール)。
+  外部に面する部位の外表面)、`ValueRef` の曖昧さ(内部変数名と同名のスケジュール)、値・式の欄の名前
+  (`ValueRef.Expr`・`VarRef.Expr`・カーテンの条件式が build の探索順で解決できるか。下記「値・式の欄の名前の検査」)。
 - **検出できるファジングの入力エラー**(`TestBuilding_ValidateFuzzRegress`): 回帰ケース163件のうち
   34件を Building の段階で検出する(Validate 29件、`*LiftError` 5件)。窓の切替スケジュール無し、
   発熱面の目印が端、部位の無い室、材料層の無い壁体、未定義の壁体・隣室・切替スケジュール、部位の種類、
   GDAT/RUN/気象データ無し、SCHNM の未定義の季節・曜日・スケジュール、未定義の室への APPL/RESI/VENT、
   セクションの重複など。
 - **検出できないもの**: パースで止まる入力エラー(71件。字句・書式・WEEK・数値の形式等。Building を
-  作る前に止まる)、内部変数名の解決(`Expr` の存在。例: 001/020/029)、機器・系統・制御・実行時の
-  エラー(58件)、Raw の中身。
+  作る前に止まる)、機器・系統・制御・実行時のエラー(58件)、Raw の中身。内部変数名の解決(`Expr` の存在。
+  例: 001/020/029)は「値・式の欄の名前の検査」で検出するようになった。
 - 比較テストの全入力(114件)で Validate は nil を返す(`TestBuilding_LiftLowerDocumentAllCases`)。
 
 ### Raw
@@ -1234,6 +1235,7 @@ CLI の経路は位置を記録しない(`rec` が nil で `markLines` は何も
 - **Validate で拾えない入力エラー**: `ValueRef.Expr`(内部変数名・未定義のスケジュール名)の存在確認。
   `001_Qischdlr` のように「名前の解決が build まで遅れる」ものは、Building 経路では最初に見つかるエラーが
   テキストと違いうる。内部変数名の一覧(室名_Tr 等)を Validate が作れるようにするのが本筋。
+  → 対応済み(「値・式の欄の名前の検査」)。
 - **Raw の名前・原文**: Raw(機器・系統・制御・日影)の中の室名等は文字列のまま改名に追従せず、Format は原文を
   書くので Raw の DTO 編集は反映されない。機器・系統を Building に表すときに解消する。
 - **Pos(行番号)**: 外皮・機器・系統・制御とも実装済み(上記「Pos(行番号)」)。
@@ -1384,6 +1386,93 @@ SYSCMP に `-`・`=` を含む名前(parse が `Ac=` 等と読む)等、テキ�
 - **Compressors・PumpFanCurves の Format**: テキストに書く手段が無い(カタログ側)。編集した Building を Format すると
   Run と一致しない。必要なら reflist/pumpfanlst 形式の書き出し(`FormatMaterials` と同様)を足す。
 - **buildModel の Building 直受け**: 段階2の申し送りのまま。
+- **式の中の名前**: 下記「値・式の欄の名前の検査」で対応した。
+
+## 値・式の欄の名前の検査(完了)
+
+段階1〜3の Validate は、値・式の欄に名前のまま残る文字列(`ValueRef.Expr`・`VarRef.Expr`・カーテンの条件式)を
+検査していなかった(段階2の申し送り「Validate で拾えない入力エラー」)。build と同じ探索順で解決できるかを
+Validate が確かめるようにし、名前のまま残っていて改名に追随しなかった欄は参照(`VarRef`)に変えた。
+コードは `building_validate_expr.go`(検査)・`building_validate_expr_test.go`(テスト)。
+
+### 対象の欄と C 版の解決
+
+C 版の欄ごとの探索順と、見つからないときの動作(C 版バイナリ `open_eeslism/build/eeslism` で実測)。
+「名前の解決エラー」は `xxx <kynameptr> xxx <名前>` `xxx <*envptr> xxx <名前>` `xxxx  <名前>` の出力。
+
+| 欄(Building) | C 版の解決(Go 版の関数) | 見つからないとき C 版 / Go 版 | Validate |
+|---|---|---|---|
+| 室の `flrsr=` `alc=` `fsolm=` `MCAP=` `CM=` `OTc=`(`Room.FloorSolarRatio` 等) | `idsch` → `envptr(Compnt・Wd・Exsf なし)` = 数値・VCFILE の変数(`roomValPtr`) | 名前の解決エラー。C は NULL のまま続行(`flrsr` は床の日射吸収比率の計算で SIGSEGV、他は未指定扱いで終了コード 0)/ Go は入力エラー(終了コード 1) | `<path>.expr` dangling-ref |
+| 部位の `alc=` `alr=` `fsol=`(`Surface.Alc` 等) | 同上 | C は `fsol` で SIGSEGV、`alc`・`alr` は終了コード 0 / Go は入力エラー | 同上 |
+| VENT・RESI(`H=` `comfrt=`)・APPL(`L=` `As=` `Al=` `AE=` `AG=`)の設定値名(`AirFlow.Schedule` 等) | 同上(`roomValPtr`) | C は NULL を未指定扱いで終了コード 0(回帰 001 の RESI は SIGSEGV)/ Go は入力エラー | 同上 |
+| EXSRF の `alo=`(`Exterior.Alo.Ref`・`ExteriorSurface.Alo.Ref`) | `idsch` → `envptr(なし)`(`buildExsrf`) | 外表面の `alo=`: C は部位が使うと SIGSEGV / Go は入力エラー。先頭行の既定値: C は終了コード 0 か 3 / Go は panic | 同上 |
+| BOI の `Qo=`(`Boiler.Rating`) | `idsch` → `envptr(なし)`(`Boicaint`) | C は SIGSEGV(ボイラが運転しなければ終了コード 0)/ Go は入力エラー | 同上 |
+| SYSPTH の流量 `(<名前>)`・流量比率 `[<名前>]`(`FlowSpec.Ref`) | `idsch` → `envptr(Compnt・Wd あり)` = 数値・気象変数・VCFILE・要素の変数(`resolvePathFlow`) | 名前の解決エラーを出して続行(経路による。終了コード 0 / 9)。C・Go 同じ | `.element` dangling-ref(参照に変更) |
+| CONTL の温調弁 `TVALV -init` `-Tout`(`ValveSetting.Init/Tout`) | 同上(`Valvinit`) | `-init`: エラーを出して続行(0)。`-Tout`: C は SIGSEGV / Go は panic | 同上 |
+| 部位のカーテン `if (<条件式>) <窓>`(`Curtain.Condition`) | `ctlvptr`(スケジュール → 切替 → 気象 → 外表面 → 経路・ラベル → VCFILE → 要素)・`ctlrgtptr` | 左辺: エラーを出して続行(条件は成り立たない)。右辺: C は SIGSEGV / Go は入力エラー | `.left/.right.element` dangling-ref、演算子は range(参照に変更) |
+| `-env`・流入境界条件 `t=` `x=`・CONTL の条件・設定(`VarRef`) | `envptr` / `ctlvptr` / `loadptr`(段階3で参照に済み) | — | `Expr` の検査を追加(下記) |
+
+- **数値と名前の両方を書ける欄**(`ValueRef` の欄と `FlowSpec.Ref`・`ValveSetting`): build は名前が設定値スケジュールに
+  無ければ数値として読む(`isStrDigit`。Go の `strconv.ParseFloat` で読めるもの)。Validate も同じく、数値として読めず、
+  表(スケジュール・VCFILE・欄によっては気象変数と要素)にも無いときだけエラーにする。C 版の `isstrdigit` は `+4.6e0` を
+  数値と見なさず名前として引く(解決エラーを出して未指定扱い)が、Go 版の build は数値として計算するので Go 版に合わせた。
+- **VCFILE の変数**: `<VCFILE 名>_<変数>_<識別子>` の先頭のキーが Raw の VCFILE の名前なら通す(中身はデータファイルに
+  あるので変数名までは見ない。比較テストの `vcfile_qo_test.txt` の `Qo=vf_QoSrc_Qo` 等)。
+- **気象変数**(`Ta` 等): 室・外表面・BOI の欄は気象データの無い文脈で引かれ(`kynameptr` の `Wd == nil`)解決できないので
+  エラー。経路の流量・温調弁・カーテン・CONTL では通す。
+- **`VarRef.Expr`**: lift がハンドルに解決しなかった値(数値・ON/OFF・気象変数・VCFILE の変数)を入れる欄。プログラムで
+  組んだ Building で要素名などを Expr に書くと改名に追随しないので、名前に戻して読み直したときに Expr のまま
+  (`resolveVar` が同じ VarRef を返す)であることを確かめる。未定義の名前なら `.expr` dangling-ref、要素・スケジュール等に
+  解決されるなら `.expr` ambiguous-ref(ハンドルで書く)。CONTL の右辺の値(`isRgtLiteral`)は通す。
+- **対象外**: 要素の変数名(`Boiler_Twout` の `Twout`。機種ごとの表で、build が経路を読む時点では引けず警告で続行する)、
+  日影の受照面名 `rmp=`(C 版は見つからなくても黙って計算する)、PCM のテーブル名(Building の `PCMTables` か
+  入力ファイルと同じディレクトリのファイル)。
+
+C 版が名前の解決エラーを出しながら終了コード 0 で続行する欄(室の `alc=`、RESI・APPL 等)も、CONTL の未定義の名前
+(段階3)と同じく入力エラーとして報告する(値を黙って未指定扱いにされた計算は意図した計算ではない。Go 版の build は
+そこで止まる)。比較テストの全入力とシードは計算できる入力で、いずれも報告しない(下記の検証)。
+
+### 改名への追随
+
+- **`ValueRef`**(室・外表面・BOI の欄): 名前で書けるのは設定値スケジュール(`Schedule` はハンドルなので追随する)と
+  数値・VCFILE の変数(Raw なので改名の対象が無い)だけなので、型はそのまま。
+- **`FlowSpec.Ref`・`ValveSetting.Init/Tout`**: 要素の変数(`Boiler_Twout`)も書けるのに `ValueRef` の `Expr` に名前のまま
+  入っていて、要素を改名しても追随しなかった。**型を `*VarRef` に変えた**(lift は新しい文脈 `varCtxSchEnv` =
+  スケジュール → envptr で解決、lower は `varName`)。lower で書き直す方式は、Expr の文字列が「どの要素の名前だったか」を
+  持たないので取れない。CONTL の `VarRef` と同じ考え方で、`Remove` の被参照の判定にも入る。JSON は `schedule`・`expr` の
+  キーがそのまま `VarRef` にあるので、従来の JSON も読める。
+- **`Curtain.Condition`**: 条件式を文字列で持っていて、室・要素・外表面を改名しても追随しなかった。**型を `Condition`
+  (CONTL の条件式と同じ `VarRef` の組)に変えた**。名前は要素も引く(`ctlvptr`)ので、lift は機器・系統を読んだ後に解決する。
+  lower は `contlCondString` で書く(空白は1つに正規化される。build は `strings.Fields` で分けるので計算もメッセージも変わらない)。
+  JSON の `condition` は文字列からオブジェクトになった。
+
+`TestBuilding_ExprRenameFollows` で、スケジュール・ボイラ・室・外表面を改名すると Format の `(FlowRate)`・`-init ValveInit`・
+`-Tout MainBoiler_Twout`・`if (Living_Tr > 27)`・`if (South_Iw > 100)` が追随し、読み直しても問題が無く Format が不動点、
+流量が参照するスケジュールは `Remove` できないことを確かめた。
+
+### 検証
+
+| テスト | 結果 |
+|---|---|
+| `TestBuilding_ValidateExprNames` | 欄ごとの未定義の名前(dangling-ref)、数値・スケジュール・気象変数・要素・経路の名前を通すこと、プログラムで組んだ Expr の ambiguous-ref/dangling-ref、Pos > 0(44ケース) |
+| `TestBuilding_ValidateExprNoFalsePositive` | 比較テストの全114入力とファジングのシード20件で Validate が nil |
+| `TestBuilding_LiftLowerDocumentAllCases` | 全114件 lift 成功・Validate nil・lift→lower 不動点・JSON 経由も一致 |
+| `TestBuilding_ValidateFuzzRegress` | 回帰163件: Building 段階で76件検出(+4件: 001 の RESI、020 の外表面 alo、029 の部位 fsol、contrlif_unresolved_variable のカーテン)。残り16件は実行時のエラー |
+| `TestBuildingPos_FuzzRegress` | 追加の4件も Pos が問題の行(RESI の行・外表面の行・部位の行・カーテンを書いた部位の行) |
+| `TestEntry_ViaBuildingMatchesDirect`(全297入力) | 全件一致。lower した文書を使ったのは 139(段階3の 140 から、新しく検出する回帰の1件が元の文書の経路に移った) |
+| snapshot check | 115 ケース 3259 ファイル完全一致 |
+| `FuzzEntryBuilding` 5分 | 8,063 実行で違反なし |
+
+### 申し送り
+
+- **要素の変数名**: `VarRef.Var`(`Twout`・`Tr`・`control` 等)が機種に合うかは検査していない(`compntvptr`・`roomvptr` 等の
+  機種ごとの表を Validate に持ち込む必要がある)。経路の流量に書いた要素の変数は、build が経路を読む時点では要素の出口が
+  まだ無いので C・Go とも解決エラーで続行する。
+- **Go 版の panic(既存)**: EXSRF の先頭行の `alo=` に未定義の名前(C は終了コード 3)と、`TVALV -Tout` に未定義の名前
+  (C は SIGSEGV)で Go 版の CLI が panic する。どちらも Validate が検出して元の文書で build するので Building 経路の挙動は
+  変わらないが、テキスト経路の panic は別途直す。
+- **C 版と Go 版の差(既存)**: 室・RESI・APPL・VENT 等の未定義の名前で、C 版は未指定扱いで計算を続け、Go 版は入力エラーで
+  止まる(`roomValPtr`)。Validate はどちらでも入力エラーとして報告する。
 
 ## context による中断(完了)
 

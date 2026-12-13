@@ -27,17 +27,7 @@ func (b *Building) forEachSystemRef(visit refVisitor) {
 			visit(path+".schedule", string(v.Schedule))
 		}
 	}
-	varRef := func(path string, v *VarRef) {
-		if v == nil {
-			return
-		}
-		for _, h := range []struct{ seg, id string }{{"element", string(v.Element)}, {"schedule", string(v.Schedule)},
-			{"switch", string(v.Switch)}, {"exterior", string(v.Exterior)}, {"path", string(v.Path)}, {"branch", string(v.Branch)}} {
-			if h.id != "" {
-				visit(path+"."+h.seg, h.id)
-			}
-		}
-	}
+	varRef := func(path string, v *VarRef) { visitVarRef(visit, path, v) }
 	for i, c := range b.Boilers.items {
 		vr(elemPath("boilers", i, c.Name)+".rating", c.Rating)
 	}
@@ -85,10 +75,10 @@ func (b *Building) forEachSystemRef(visit refVisitor) {
 		for j, br := range sp.Branches {
 			bp := fmt.Sprintf("%s.branches[%d]", p, j)
 			if br.Flow != nil {
-				vr(bp+".flow.ref", br.Flow.Ref)
+				varRef(bp+".flow.ref", br.Flow.Ref)
 			}
 			if br.Rate != nil {
-				vr(bp+".rate.ref", br.Rate.Ref)
+				varRef(bp+".rate.ref", br.Rate.Ref)
 			}
 			for k, nd := range br.Nodes {
 				np := fmt.Sprintf("%s.nodes[%d]", bp, k)
@@ -103,14 +93,7 @@ func (b *Building) forEachSystemRef(visit refVisitor) {
 	}
 	for i, c := range b.Controls.items {
 		p := fmt.Sprintf("controls[%d]", i)
-		cond := func(cp string, x *Condition) {
-			if x == nil {
-				return
-			}
-			varRef(cp+".left", &x.Left)
-			varRef(cp+".left2", x.Left2)
-			varRef(cp+".right", &x.Right)
-		}
+		cond := func(cp string, x *Condition) { visitCondition(visit, cp, x) }
 		cond(p+".if", c.If)
 		for j := range c.And {
 			cond(fmt.Sprintf("%s.and[%d]", p, j), &c.And[j])
@@ -130,10 +113,33 @@ func (b *Building) forEachSystemRef(visit refVisitor) {
 		}
 		if v := c.Valve; v != nil {
 			visit(p+".valve.valve", string(v.Valve))
-			vr(p+".valve.init", v.Init)
-			vr(p+".valve.tout", v.Tout)
+			varRef(p+".valve.init", v.Init)
+			varRef(p+".valve.tout", v.Tout)
 		}
 	}
+}
+
+// visitVarRef は VarRef のハンドル(要素・スケジュール・切替・外表面・経路・末端経路)を訪ねる。
+func visitVarRef(visit refVisitor, path string, v *VarRef) {
+	if v == nil {
+		return
+	}
+	for _, h := range []struct{ seg, id string }{{"element", string(v.Element)}, {"schedule", string(v.Schedule)},
+		{"switch", string(v.Switch)}, {"exterior", string(v.Exterior)}, {"path", string(v.Path)}, {"branch", string(v.Branch)}} {
+		if h.id != "" {
+			visit(path+"."+h.seg, h.id)
+		}
+	}
+}
+
+// visitCondition は条件式(制御・カーテン)の VarRef のハンドルを訪ねる。
+func visitCondition(visit refVisitor, path string, x *Condition) {
+	if x == nil {
+		return
+	}
+	visitVarRef(visit, path+".left", &x.Left)
+	visitVarRef(visit, path+".left2", x.Left2)
+	visitVarRef(visit, path+".right", &x.Right)
 }
 
 // systemRefExists は forEachSystemRef の参照 id(パスの最後の要素 seg)の参照先があるか。
@@ -404,7 +410,7 @@ func (v *validator) system() {
 					if f.f.Value != nil && f.f.Ref != nil {
 						v.add(bp+"."+f.n, "invalid", "数値と参照の両方があります")
 					}
-					v.valueRef(bp+"."+f.n+".ref", f.f.Ref)
+					v.varRefValue(bp+"."+f.n+".ref", f.f.Ref, varCtxSchEnv)
 				}
 			}
 			for k, nd := range br.Nodes {
@@ -436,25 +442,13 @@ func (v *validator) system() {
 		}
 	}
 	// --- 制御 ---
-	ops := map[string]bool{">": true, ">=": true, "<": true, "<=": true, "==": true, "!=": true}
 	for i, c := range b.Controls.items {
 		p := fmt.Sprintf("controls[%d]", i)
 		cond := func(cp string, x *Condition) {
 			if x == nil || (*x == Condition{}) {
 				return
 			}
-			if !ops[x.Op] {
-				v.add(cp+".op", "range", "比較演算子 %q は > >= < <= == != のどれかにしてください", x.Op)
-			}
-			if x.Left == (VarRef{}) {
-				v.add(cp+".left", "required", "左辺がありません")
-			}
-			if x.Right == (VarRef{}) {
-				v.add(cp+".right", "required", "右辺がありません")
-			}
-			v.varRefAmbiguous(cp+".left", &x.Left, varCtxCtl)
-			v.varRefAmbiguous(cp+".left2", x.Left2, varCtxCtl)
-			v.rightAmbiguous(cp+".right", &x.Right)
+			v.condition(cp, x)
 		}
 		cond(p+".if", c.If)
 		for j := range c.And {
@@ -470,8 +464,8 @@ func (v *validator) system() {
 			} else if e, ok := b.elementByID(c.Valve.Valve); ok && e.kind != TVALV_TYPE {
 				v.add(p+".valve.valve", "kind-mismatch", "%s は温調弁(VT)ではありません", e.name)
 			}
-			v.valueRef(p+".valve.init", c.Valve.Init)
-			v.valueRef(p+".valve.tout", c.Valve.Tout)
+			v.varRefValue(p+".valve.init", c.Valve.Init, varCtxSchEnv)
+			v.varRefValue(p+".valve.tout", c.Valve.Tout, varCtxSchEnv)
 			v.elementAmbiguous(p+".valve.valve", c.Valve.Valve, false)
 		} else if len(c.Settings) == 0 {
 			v.add(p+".settings", "required", "設定式がありません")
@@ -569,6 +563,25 @@ func (v *validator) elementAmbiguous(path string, id ElementID, last bool) {
 	}
 }
 
+// conditionOps は条件式の比較演算子。
+var conditionOps = map[string]bool{">": true, ">=": true, "<": true, "<=": true, "==": true, "!=": true}
+
+// condition は条件式(制御の if/and/or、カーテンの条件)を検査する。
+func (v *validator) condition(cp string, x *Condition) {
+	if !conditionOps[x.Op] {
+		v.add(cp+".op", "range", "比較演算子 %q は > >= < <= == != のどれかにしてください", x.Op)
+	}
+	if x.Left == (VarRef{}) {
+		v.add(cp+".left", "required", "左辺がありません")
+	}
+	if x.Right == (VarRef{}) {
+		v.add(cp+".right", "required", "右辺がありません")
+	}
+	v.varRefAmbiguous(cp+".left", &x.Left, varCtxCtl)
+	v.varRefAmbiguous(cp+".left2", x.Left2, varCtxCtl)
+	v.rightAmbiguous(cp+".right", &x.Right)
+}
+
 // varRefAmbiguous は VarRef を名前に戻して読み直すと同じものを指すかを検査する。
 func (v *validator) varRefAmbiguous(path string, r *VarRef, ctx varCtx) {
 	if r == nil || *r == (VarRef{}) {
@@ -579,7 +592,8 @@ func (v *validator) varRefAmbiguous(path string, r *VarRef, ctx varCtx) {
 		return
 	}
 	if r.handles() == 0 {
-		return // 値・気象変数等(Expr)は検査しない
+		v.varExpr(path, r.Expr, ctx) // 値・気象変数・VCFILE の変数(Expr)
+		return
 	}
 	if r.Element != "" {
 		if _, un := unresolvedName(string(r.Element)); un {
@@ -599,6 +613,9 @@ func (v *validator) varRefAmbiguous(path string, r *VarRef, ctx varCtx) {
 // rightAmbiguous は条件式・設定式の右辺を検査する(値として読まれる名前は Expr にする)。
 func (v *validator) rightAmbiguous(path string, r *VarRef) {
 	if r.handles() == 0 {
+		if !isRgtLiteral(r.Expr) {
+			v.varExpr(path, r.Expr, varCtxCtl)
+		}
 		return
 	}
 	l := &lowerer{b: v.b}

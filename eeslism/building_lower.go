@@ -461,7 +461,8 @@ func (l *lowerer) room() *RoomInput {
 				sd.Windows = append(sd.Windows, RoomWindowRef{Mark: w.Mark, Name: lowerName(l, &b.Windows, w.Window, "窓")})
 			}
 			if c := s.Curtain; c != nil {
-				sd.Curtain = &RoomSurfaceCurtain{Condition: c.Condition, WindowName: lowerName(l, &b.Windows, c.Window, "窓")}
+				cc := l.cond(&c.Condition)
+				sd.Curtain = &RoomSurfaceCurtain{Condition: contlCondString(&cc), WindowName: lowerName(l, &b.Windows, c.Window, "窓")}
 				if c.InitialResistance {
 					sd.Curtain.WindowsBefore = len(s.Windows)
 				}

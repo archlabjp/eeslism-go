@@ -81,6 +81,10 @@ func TestBuilding_ValidateFuzzRegress(t *testing.T) {
 	for k, v := range wantSystem {
 		want[k] = v
 	}
+	// 値・式の欄の名前(building_validate_expr.go)で検出するもの
+	for k, v := range wantExpr {
+		want[k] = v
+	}
 	var all []fuzzRegressCase
 	for _, cs := range [][]fuzzRegressCase{fuzzRegressCasesCore, fuzzRegressCasesA, fuzzRegressCasesB, fuzzRegressCasesC} {
 		all = append(all, cs...)
@@ -135,8 +139,22 @@ func TestBuilding_ValidateFuzzRegress(t *testing.T) {
 			t.Errorf("unknown regress case %s", name)
 		}
 	}
-	t.Logf("%d regress cases: %d detected at Building level (%d by equipment/system/control), %d stop at parse, %d not detectable (internal variables, runtime)",
-		len(all), len(want), len(wantSystem), nParse, nUndetected)
+	t.Logf("%d regress cases: %d detected at Building level (%d by equipment/system/control, %d by names in value/expression fields), %d stop at parse, %d not detectable (runtime)",
+		len(all), len(want), len(wantSystem), len(wantExpr), nParse, nUndetected)
+}
+
+// wantExpr は TestBuilding_ValidateFuzzRegress のうち値・式の欄の名前の検査
+// (ValueRef.Expr・VarRef.Expr・カーテンの条件式)で検出する回帰ケース。
+var wantExpr = map[string][]string{
+	// RESI の在室率に未定義のスケジュール名(C はセグメンテーション違反)
+	"001_Qischdlr": {"rooms[CBE].occupants.human.occupancy.expr dangling-ref"},
+	// EXSRF の alo= に未定義の名前(C はセグメンテーション違反)
+	"020_Htrcf": {"exteriorSurfaces[sroof].alo.ref.expr dangling-ref"},
+	// 部位の fsol= に未定義の名前(C はセグメンテーション違反)
+	"029_Rmexct": {"rooms[LD].surfaces[2].fsol.expr dangling-ref"},
+	// カーテンの条件式が壊れている(C は NULL 参照で落ちる)
+	"contrlif_unresolved_variable": {"rooms[TestRoom].surfaces[4].curtain.condition.op range",
+		"rooms[TestRoom].surfaces[4].curtain.condition.right.element dangling-ref"},
 }
 
 // wantSystem は TestBuilding_ValidateFuzzRegress のうち機器・系統・制御の lift・Validate で

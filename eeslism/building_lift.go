@@ -172,8 +172,9 @@ func liftInputDocument(doc *InputDocument) (*Building, error) {
 	if s := find("SUNBRK"); s != nil && s.Sunbrk != nil {
 		liftSunbrk(b, s.Sunbrk, src)
 	}
+	var curtains []pendingCurtain
 	if s := find("ROOM"); s != nil && s.Room != nil {
-		liftRoom(b, s.Room, src)
+		curtains = liftRoom(b, s.Room, src)
 	}
 	for i := range doc.Sections {
 		sec := &doc.Sections[i]
@@ -202,7 +203,17 @@ func liftInputDocument(doc *InputDocument) (*Building, error) {
 	if err := liftSystem(b, find("EQPCAT"), find("SYSCMP"), find("SYSPTH"), find("CONTL"), src); err != nil {
 		return nil, err
 	}
+	// カーテンの条件式は要素・経路も引く(ctlvptr)ので、機器・系統を読んだ後に解決する
+	for _, c := range curtains {
+		c.curtain.Condition = b.liftCondition(parseContlCond(c.text))
+	}
 	return b, nil
+}
+
+// pendingCurtain は名前の解決を機器・系統の lift の後に回したカーテンの条件式。
+type pendingCurtain struct {
+	curtain *Curtain
+	text    string
 }
 
 // ---------------------------------------------------------------------------
@@ -446,7 +457,7 @@ func (b *Building) wallByName(name, surfKind string) (WallID, bool) {
 	return "", false
 }
 
-func liftRoom(b *Building, in *RoomInput, src posTable) {
+func liftRoom(b *Building, in *RoomInput, src posTable) (curtains []pendingCurtain) {
 	// 隣室の参照のため室を先に全部登録する
 	ids := make([]RoomID, len(in.Rooms))
 	for i, rd := range in.Rooms {
@@ -530,8 +541,9 @@ func liftRoom(b *Building, in *RoomInput, src posTable) {
 				s.Windows = append(s.Windows, WindowUse{Mark: wr.Mark, Window: resolveName(&b.Windows, wr.Name)})
 			}
 			if c := sd.Curtain; c != nil {
-				s.Curtain = &Curtain{Condition: c.Condition, Window: resolveName(&b.Windows, c.WindowName),
+				s.Curtain = &Curtain{Window: resolveName(&b.Windows, c.WindowName),
 					InitialResistance: c.WindowsBefore == len(sd.Windows)}
+				curtains = append(curtains, pendingCurtain{s.Curtain, c.Condition})
 			}
 			// 外表面: e= があればそれ。外壁・屋根・外気床・窓で e= が無い(見つからない)ならラベル
 			if sd.ExsName != "" {
@@ -564,6 +576,7 @@ func liftRoom(b *Building, in *RoomInput, src posTable) {
 			r.Surfaces = append(r.Surfaces, s)
 		}
 	}
+	return curtains
 }
 
 // roomForLine は VENT/RESI/APPL の行の室名を室にする(idroom と同じく最初の一致)。

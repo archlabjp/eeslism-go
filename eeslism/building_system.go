@@ -461,10 +461,15 @@ type PathBranch struct {
 	Nodes []*PathNode `json:"nodes,omitempty"`
 }
 
-// FlowSpec は流量・流量比率。Value(数値)か Ref(設定値スケジュール・変数名)の一方。
+// FlowSpec は流量・流量比率。Value(数値)か Ref(設定値スケジュール・要素の変数・気象変数・
+// VCFILE の変数)の一方。
+//
+// テキストの名前は build が設定値スケジュール → 数値 → 気象変数 → VCFILE → システム要素の順に
+// 引く(resolvePathFlow: idsch → envptr)。Ref は制御の VarRef と同じくハンドルで持つので、
+// 要素・スケジュールを改名しても lower が新しい名前を書く。
 type FlowSpec struct {
-	Value *float64  `json:"value,omitempty"`
-	Ref   *ValueRef `json:"ref,omitempty"`
+	Value *float64 `json:"value,omitempty"`
+	Ref   *VarRef  `json:"ref,omitempty"`
 }
 
 // PathNode は末端経路上の要素1つ。弁・カロリーメータ・OMVAV は経路の属性として働く
@@ -525,10 +530,11 @@ type LoadMode struct {
 }
 
 // ValveSetting は温調弁 `TVALV <弁> [-init <初期開度>] [-Tout <出口温度>]`。
+// Init・Tout の名前は FlowSpec.Ref と同じ順(設定値スケジュール → envptr)で引かれる。
 type ValveSetting struct {
 	Valve ElementID `json:"valve"`
-	Init  *ValueRef `json:"init,omitempty"`
-	Tout  *ValueRef `json:"tout,omitempty"`
+	Init  *VarRef   `json:"init,omitempty"`
+	Tout  *VarRef   `json:"tout,omitempty"`
 }
 
 // ---------------------------------------------------------------------------

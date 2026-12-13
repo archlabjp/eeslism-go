@@ -201,7 +201,7 @@ func TestBuilding_RawPassthrough(t *testing.T) {
 		}
 		switch r.Section.Name {
 		case "TITLE", "GDAT", "EXSRF", "WALL", "WINDOW", "SUNBRK", "PCM", "ROOM", "VENT", "RAICH", "RESI", "APPL",
-			"EQPCAT", "SYSCMP", "SYSPTH", "CONTL":
+			"EQPCAT", "SYSCMP", "SYSPTH", "CONTL", "COORDNT", "DIVID", "OBS", "TREE", "POLYGON", "SHDSCHTB":
 			t.Errorf("modeled section %s is in Raw", r.Section.Name)
 		}
 	}
@@ -245,6 +245,10 @@ func TestBuilding_RawPassthrough(t *testing.T) {
 	bad := []RawSection{{Section: InputSection{Name: "WALL", Wall: &WallInput{}}}}
 	if _, err := json.Marshal(bad); err == nil {
 		t.Error("Marshal of a modeled section in Raw should fail")
+	}
+	bad = []RawSection{{Section: InputSection{Name: "OBS", Obs: &ObsInput{}}}}
+	if _, err := json.Marshal(bad); err == nil {
+		t.Error("Marshal of a geometry section in Raw should fail")
 	}
 }
 

@@ -69,6 +69,7 @@ func (b *Building) Validate() error {
 	v.windowsSunbreaksPCMs()
 	v.rooms()
 	v.system()
+	v.geometry() // 日影計算の幾何(building_geometry_validate.go)
 	v.refs()
 	if len(v.errs) == 0 {
 		return nil

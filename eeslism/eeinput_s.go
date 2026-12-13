@@ -1592,6 +1592,7 @@ DTO は入力ファイルどおり月日のまま持つ(規範「単位はテキ
 */
 func parseShdschtb(section *EeTokens, ferr msgOut) *ShdschtbInput {
 	in := new(ShdschtbInput)
+	var lines []int // スケジュールの行(Building の Pos 用)
 
 	for !section.IsEnd() {
 		line := new(EeTokens)
@@ -1608,6 +1609,7 @@ func parseShdschtb(section *EeTokens, ferr msgOut) *ShdschtbInput {
 		}
 
 		shdp := ShadScheduleDef{LpName: s}
+		lines = append(lines, section.lastLine())
 
 		for !line.IsEnd() {
 			s = line.GetToken()
@@ -1636,6 +1638,7 @@ func parseShdschtb(section *EeTokens, ferr msgOut) *ShdschtbInput {
 
 		in.Schedules = append(in.Schedules, shdp)
 	}
+	markLines(section, in.Schedules, lines)
 
 	return in
 }

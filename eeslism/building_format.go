@@ -187,6 +187,8 @@ func formatInputDocument(bw *bufio.Writer, doc *InputDocument, opts FormatOption
 			err = formatPath(t, sec.Path)
 		case "CONTL":
 			err = formatContl(t, sec.Contl)
+		case "COORDNT", "DIVID", "OBS", "TREE", "POLYGON", "SHDSCHTB":
+			err = formatGeometry(t, sec)
 		default:
 			err = formatRawSection(t, sec)
 		}
@@ -852,7 +854,8 @@ func formatVent(t *textWriter, name string, in *VentInput) {
 func buildingRepresents(name string) bool {
 	switch name {
 	case "TITLE", "GDAT", "EXSRF", "PCM", "WALL", "WINDOW", "SUNBRK", "ROOM", "RESI", "APPL", "VENT", "RAICH",
-		"EQPCAT", "SYSCMP", "SYSPTH", "CONTL":
+		"EQPCAT", "SYSCMP", "SYSPTH", "CONTL",
+		"COORDNT", "DIVID", "OBS", "TREE", "POLYGON", "SHDSCHTB":
 		return true
 	}
 	return false

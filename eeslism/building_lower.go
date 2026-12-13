@@ -81,6 +81,8 @@ func (b *Building) lowerInputDocument() (*InputDocument, error) {
 		switch k {
 		case "EQPCAT", "SYSCMP", "SYSPTH", "CONTL":
 			sec, ok = l.systemSection(k)
+		case "COORDNT", "DIVID", "OBS", "TREE", "POLYGON", "SHDSCHTB":
+			sec, ok = l.geometrySection(k)
 		default:
 			sec, ok = l.section(k)
 		}
@@ -445,7 +447,7 @@ func (l *lowerer) room() *RoomInput {
 				Alr:              l.valuePtr(s.Alr),
 				Fsol:             l.valuePtr(s.Fsol),
 				PanelName:        s.ElementName,
-				RmpName:          s.RmpName,
+				RmpName:          l.faceName(s.ShadingFace),
 				WindowSwitchName: l.switchName(s.WindowSwitch),
 				PVCap:            cloneF(s.PVCap),
 				Wsu:              cloneF(s.Wsu),

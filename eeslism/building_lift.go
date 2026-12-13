@@ -45,7 +45,9 @@ func (e *LiftError) Error() string {
 }
 
 // liftSectionOrder は Building が表すセクションの、lower が書く順序。
-var liftSectionOrder = []string{"TITLE", "GDAT", "EXSRF", "PCM", "WALL", "WINDOW", "SUNBRK", "ROOM", "RESI", "APPL", "VENT",
+var liftSectionOrder = []string{"TITLE", "GDAT", "EXSRF", "PCM", "WALL", "WINDOW", "SUNBRK",
+	"COORDNT", "DIVID", "OBS", "TREE", "POLYGON", "SHDSCHTB", // 日影計算の幾何(building_geometry_lift.go)
+	"ROOM", "RESI", "APPL", "VENT",
 	"EQPCAT", "SYSCMP", "SYSPTH", "CONTL"}
 
 // liftDeps は「キーのセクションは値のセクションより後になければならない」依存関係。
@@ -61,6 +63,8 @@ var liftDeps = map[string][]string{
 	"SYSCMP": {"ROOM", "WALL", "EQPCAT"},
 	"SYSPTH": {"SYSCMP"},
 	"CONTL":  {"SYSCMP", "SYSPTH"},
+	// COORDNT の BDP は -exs で外表面を名前で引く
+	"COORDNT": {"EXSRF"},
 }
 
 // liftKind はセクション名を Building のセクション名にする(RAICH は VENT と同じ)。
@@ -70,7 +74,8 @@ func liftKind(name string) string {
 	case "RAICH":
 		return "VENT"
 	case "TITLE", "GDAT", "EXSRF", "PCM", "WALL", "WINDOW", "SUNBRK", "ROOM", "RESI", "APPL", "VENT",
-		"EQPCAT", "SYSCMP", "SYSPTH", "CONTL":
+		"EQPCAT", "SYSCMP", "SYSPTH", "CONTL",
+		"COORDNT", "DIVID", "OBS", "TREE", "POLYGON", "SHDSCHTB":
 		return name
 	}
 	return ""
@@ -172,6 +177,8 @@ func liftInputDocument(doc *InputDocument) (*Building, error) {
 	if s := find("SUNBRK"); s != nil && s.Sunbrk != nil {
 		liftSunbrk(b, s.Sunbrk, src)
 	}
+	// 日影計算の幾何(building_geometry_lift.go)。部位の rmp= が受照面を引くので ROOM より前
+	liftGeometry(b, find, src)
 	var curtains []pendingCurtain
 	if s := find("ROOM"); s != nil && s.Room != nil {
 		curtains = liftRoom(b, s.Room, src)
@@ -522,7 +529,7 @@ func liftRoom(b *Building, in *RoomInput, src posTable) (curtains []pendingCurta
 				Alr:           b.valueRefPtr(sd.Alr),
 				Fsol:          b.valueRefPtr(sd.Fsol),
 				ElementName:   sd.PanelName,
-				RmpName:       sd.RmpName,
+				ShadingFace:   b.faceRefByName(sd.RmpName),
 				PVCap:         cloneF(sd.PVCap),
 				Wsu:           cloneF(sd.Wsu),
 				Wsd:           cloneF(sd.Wsd),

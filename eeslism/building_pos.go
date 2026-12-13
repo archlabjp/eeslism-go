@@ -182,6 +182,8 @@ func (b *Building) posElements(visit func(key any, paths ...string)) {
 	}
 	// 制御(CONTL。先頭の語の行)。名前が無いので添字の形だけ(controls[0])。
 	collPos(&b.Controls, "controls", 0, visit)
+	// 日影計算の幾何(building_geometry_pos.go)
+	b.geometryPosElements(visit)
 }
 
 // collPos はコレクションの各要素を訪れる(添字の形のパスは offset からの通し番号)。

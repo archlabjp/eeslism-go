@@ -224,9 +224,9 @@ func TestBuildingFormat_FromScratch(t *testing.T) {
 // TestBuildingFormat_RawWithoutSource: 原文の無い Raw(JSON から読んだもの)は Format がエラーにする。
 // Clone は原文を引き継ぐ。
 func TestBuildingFormat_RawWithoutSource(t *testing.T) {
-	b, _ := parseCaseBuilding(t, "L2_equipment/coordnt/coordnt_test.txt")
+	b, _ := parseCaseBuilding(t, "L2_equipment/boiler_heating/vcfile_qo_test.txt")
 	if len(b.Raw) == 0 {
-		t.Skip("no raw sections")
+		t.Fatal("no raw sections")
 	}
 	var buf bytes.Buffer
 	if err := b.Clone().Format(&buf); err != nil {

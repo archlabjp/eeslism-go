@@ -436,6 +436,7 @@ func rmpdata(fi *EeTokens, ferr msgOut) *RmpDef {
 	// `fseek` で戻して呼び出し元へ返す。位置の記録はループの**内側**で
 	// 行う必要がある(外側で1回だけ取ると、WD 行を読んだ後に巻き戻した
 	// ときに最初の WD 行まで戻ってしまう)。
+	var wdLines []int // WD の行(Building の Pos 用。&rp.Windows[i] は呼び出し側が *rp を写しても同じ)
 	for !fi.IsEnd() {
 		pos := fi.GetPos()
 
@@ -465,6 +466,7 @@ func rmpdata(fi *EeTokens, ferr msgOut) *RmpDef {
 
 		{
 			wp := new(RmpWindowDef)
+			wdLines = append(wdLines, fi.lastLine())
 
 			wp.Name = line.GetToken()
 
@@ -500,6 +502,7 @@ func rmpdata(fi *EeTokens, ferr msgOut) *RmpDef {
 			rp.Windows = append(rp.Windows, *wp)
 		}
 	}
+	markLines(fi, rp.Windows, wdLines)
 	return rp
 }
 
@@ -812,8 +815,11 @@ func parseDivid(section *EeTokens, ferr msgOut) *DividInput {
 
 	var NAME string
 
-	for !section.IsEnd() {
+	for first := true; !section.IsEnd(); first = false {
 		NAME = section.GetToken()
+		if first {
+			section.markLine(in, section.prevLine()) // DIVID の行(Building の Pos 用。最初の語の行)
+		}
 		if NAME[0] == ';' {
 			break
 		}
@@ -939,6 +945,7 @@ func InputCount(section *EeTokens, key string) int {
 // 得るものが無いため移植時のまま残している。
 func parseTree(section *EeTokens, ferr msgOut) *TreeInput {
 	in := new(TreeInput)
+	var lines []int // 樹木の行(Building の Pos 用)
 
 	for !section.IsEnd() {
 		var tred TreeDef
@@ -966,6 +973,7 @@ func parseTree(section *EeTokens, ferr msgOut) *TreeInput {
 
 		// 樹木の形
 		tred.Type = NAME
+		lines = append(lines, section.lastLine())
 
 		// 名前
 		tred.Name = line.GetToken()
@@ -1007,6 +1015,7 @@ func parseTree(section *EeTokens, ferr msgOut) *TreeInput {
 
 		in.Trees = append(in.Trees, tred)
 	}
+	markLines(section, in.Trees, lines)
 
 	return in
 }
@@ -1135,6 +1144,7 @@ const maxPolygonVertices = 10000
 
 func parsePolygon(section *EeTokens, ferr msgOut) *PolygonInput {
 	in := new(PolygonInput)
+	var lines []int // 多角形の行(Building の Pos 用)
 
 	var i int
 
@@ -1160,6 +1170,7 @@ func parsePolygon(section *EeTokens, ferr msgOut) *PolygonInput {
 
 		// ポリゴン種類
 		polyp.Kind = NAME
+		lines = append(lines, section.lastLine())
 
 		if polyp.Kind != PolygonKindRmp && polyp.Kind != PolygonKindObs {
 			fmt.Fprintf(ferr.stdout(), "ERROR parameter----POLYGON: %s  <RMP> or <OBS> \n", polyp.Kind)
@@ -1228,6 +1239,7 @@ func parsePolygon(section *EeTokens, ferr msgOut) *PolygonInput {
 
 		in.Polygons = append(in.Polygons, polyp)
 	}
+	markLines(section, in.Polygons, lines)
 
 	return in
 }
@@ -1370,16 +1382,19 @@ func bdpFloat(section *EeTokens) (float64, bool) {
 // COORDNT セクション全体(複数 BDP)を表せるようにしてある。
 func parseCoordnt(section *EeTokens, ferr msgOut) *CoordntInput {
 	in := new(CoordntInput)
+	var bdpLines []int // BDP・SBLK・RMP の行(Building の Pos 用)
 
 	// BDPデータの読み込み
 	for !section.IsEnd() {
 		var bbdp BdpDef
+		var sbLines, rmpLines []int
 
 		var NAME string
 		NAME = section.GetToken()
 		if NAME[0] == '*' {
 			break
 		}
+		bdpLines = append(bdpLines, section.prevLine())
 
 		if NAME != "BDP" {
 			fmt.Fprintf(ferr.stdout(), "error BDP\n")
@@ -1446,6 +1461,7 @@ func parseCoordnt(section *EeTokens, ferr msgOut) *CoordntInput {
 				// 日よけ
 				// `SBLK <sbfname> <snbname> -xy <x> <y> -DW <D> <W> -a <WA> -rgb <r> <g> <b> ;`
 				var sb SunbreakDef
+				sbLines = append(sbLines, section.prevLine())
 				sb.Type = section.GetToken()
 
 				// 日よけの種類に応じた読み取り処理
@@ -1470,6 +1486,7 @@ func parseCoordnt(section *EeTokens, ferr msgOut) *CoordntInput {
 			case "RMP":
 
 				// RMP 読み取り処理
+				rmpLines = append(rmpLines, section.prevLine())
 				rp := rmpdata(section, ferr)
 
 				section.SkipToEndOfLine()
@@ -1483,7 +1500,11 @@ func parseCoordnt(section *EeTokens, ferr msgOut) *CoordntInput {
 		}
 
 		in.Bdps = append(in.Bdps, bbdp)
+		// 日よけ・RMP の要素は bbdp と in.Bdps の末尾で同じ(スライスの中身を共有する)
+		markLines(section, bbdp.Sunbreaks, sbLines)
+		markLines(section, bbdp.Rmps, rmpLines)
 	}
+	markLines(section, in.Bdps, bdpLines)
 
 	return in
 }
@@ -1818,6 +1839,7 @@ func obsdata(fi *EeTokens, obs *[]*OBS, ferr msgOut) {
 // `error--**COORDNT-lp` になる。
 func parseObs(section *EeTokens, ferr msgOut) *ObsInput {
 	in := new(ObsInput)
+	var lines []int // 障害物の行(Building の Pos 用)
 
 	for !section.IsEnd() {
 		var obsp ObsDef
@@ -1830,6 +1852,7 @@ func parseObs(section *EeTokens, ferr msgOut) *ObsInput {
 		if NAME[0] == '*' {
 			break
 		}
+		lines = append(lines, section.lastLine())
 
 		// 外部障害物の種類
 		obsp.Shape = NAME
@@ -1853,6 +1876,7 @@ func parseObs(section *EeTokens, ferr msgOut) *ObsInput {
 
 		in.Obstacles = append(in.Obstacles, obsp)
 	}
+	markLines(section, in.Obstacles, lines)
 
 	return in
 }

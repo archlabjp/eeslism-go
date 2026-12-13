@@ -13,8 +13,8 @@ Building は EESLISM の入力のうち建物(外皮)と機器・系統・制御
 	    Add が返すハンドル(ID)で持ち、単位は SI、テキストの都合(直前行のラベル引き継ぎ、
 	    同じセクションの複数回出現、並び順の暗黙の意味)を持ち込まない。
 	  - Building → InputDocument(lower)→ 既存の buildModel で計算する。
-	    機器・系統・制御は building_system.go。Building がまだ表現しない機能(VCFILE・日影幾何)は
-	    Raw(InputDocument の断片)で素通しする。
+	    機器・系統・制御は building_system.go、日影計算の幾何は building_geometry.go。
+	    Building がまだ表現しない機能(VCFILE)は Raw(InputDocument の断片)で素通しする。
 
 # ハンドル(ID)
 
@@ -351,8 +351,16 @@ type Building struct {
 	// Controls は制御(CONTL)。並び順が評価の順。
 	Controls Collection[Control, ControlID] `json:"controls"`
 
-	// Raw は Building でまだ表現しないセクション(VCFILE・日影の幾何)。
-	// lower はそのまま InputDocument に戻す。Raw の中の名前参照(外表面名など)は
+	// 日影計算の幾何(DIVID・COORDNT・OBS・TREE・POLYGON・SHDSCHTB)。building_geometry.go 参照。
+	ShadowOptions    *ShadowOptions                                 `json:"shadowOptions,omitempty"`
+	Facades          Collection[Facade, FacadeID]                   `json:"facades"`
+	Obstacles        Collection[Obstacle, ObstacleID]               `json:"obstacles"`
+	Trees            Collection[Tree, TreeID]                       `json:"trees"`
+	Polygons         Collection[Polygon, PolygonID]                 `json:"polygons"`
+	ShadingSchedules Collection[ShadingSchedule, ShadingScheduleID] `json:"shadingSchedules"`
+
+	// Raw は Building でまだ表現しないセクション(VCFILE)。
+	// lower はそのまま InputDocument に戻す。Raw の中の名前参照は
 	// 名前のままなので、Building 側の要素を改名しても追随しない。
 	Raw []RawSection `json:"raw,omitempty"`
 }
@@ -399,6 +407,7 @@ func (b *Building) init() {
 	b.Components.b, b.Components.prefix = b, "cmp"
 	b.SystemPaths.b, b.SystemPaths.prefix = b, "path"
 	b.Controls.b, b.Controls.prefix = b, "ctl"
+	b.initGeometry()
 }
 
 // MarshalJSON は Building を JSON にする(参照は ID 文字列)。
@@ -762,8 +771,9 @@ type Surface struct {
 	// ElementName は放射パネル・部位一体型集熱器の要素名(`i=`)。SYSCMP/SYSPTH から
 	// この名前で参照され、共用内壁の左右を結ぶキーにもなる。
 	ElementName string `json:"elementName,omitempty"`
-	// RmpName は日影計算用の受照面名(`rmp=`)。
-	RmpName string `json:"rmpName,omitempty"`
+	// ShadingFace は日影計算の受照面(`rmp=`。外形面の RMP・WD、種類 RMP の多角形)。
+	// 日影計算(Building.Facades がある場合)の日射・形態係数をこの面から受け取る。
+	ShadingFace FaceID `json:"shadingFace,omitempty"`
 	// WindowSwitch は窓の切替スケジュール(`sw=`)。
 	WindowSwitch SwitchID `json:"windowSwitch,omitempty"`
 
@@ -934,7 +944,7 @@ type SwitchEntry struct {
 // RawSection は Building でまだ表現しないセクションをそのまま運ぶ。
 type RawSection struct {
 	// After は、元の入力でこのセクションの直前にあった Building のセクション名
-	// ("TITLE" "GDAT" "EXSRF" "PCM" "WALL" "WINDOW" "SUNBRK" "ROOM" "RESI" "APPL" "VENT")。
+	// (liftSectionOrder の名前。"TITLE" "GDAT" … "COORDNT" … "CONTL")。
 	// 空なら先頭。lower はそのセクションの直後(同じ After の Raw どうしは並び順)に書く。
 	After string `json:"after,omitempty"`
 	// Section はセクションの中身(InputDocument の断片)。
@@ -943,14 +953,8 @@ type RawSection struct {
 
 // rawSectionJSON は RawSection.Section を JSON にするときの形(空のフィールドを省く)。
 type rawSectionJSON struct {
-	Name     string          `json:"name"`
-	Vcfile   *VcfileInput    `json:"vcfile,omitempty"`
-	Divid    *DividInput     `json:"divid,omitempty"`
-	Coordnt  []*CoordntInput `json:"coordnt,omitempty"`
-	Obs      *ObsInput       `json:"obs,omitempty"`
-	Tree     *TreeInput      `json:"tree,omitempty"`
-	Polygon  *PolygonInput   `json:"polygon,omitempty"`
-	Shdschtb *ShdschtbInput  `json:"shdschtb,omitempty"`
+	Name   string       `json:"name"`
+	Vcfile *VcfileInput `json:"vcfile,omitempty"`
 }
 
 // MarshalJSON は未モデル化セクションの中身だけを書く。
@@ -959,16 +963,14 @@ func (r RawSection) MarshalJSON() ([]byte, error) {
 	if s.Title != "" || s.Gdat != nil || s.Exsrf != nil || s.Sunbrk != nil || s.PCM != nil ||
 		s.Wall != nil || s.WallCatalog != nil || s.Window != nil || s.Room != nil ||
 		s.Vent != nil || s.Resi != nil || s.Appl != nil || s.Eqcat != nil || s.RefCompressors != nil ||
-		s.PumpFanCurves != nil || s.Compnt != nil || s.Path != nil || s.Contl != nil {
+		s.PumpFanCurves != nil || s.Compnt != nil || s.Path != nil || s.Contl != nil ||
+		s.Divid != nil || s.Coordnt != nil || s.Obs != nil || s.Tree != nil || s.Polygon != nil || s.Shdschtb != nil {
 		return nil, fmt.Errorf("eeslism: RawSection %s に Building で表すセクションの内容があります", s.Name)
 	}
 	return json.Marshal(struct {
 		After   string         `json:"after,omitempty"`
 		Section rawSectionJSON `json:"section"`
-	}{r.After, rawSectionJSON{
-		Name: s.Name, Vcfile: s.Vcfile, Divid: s.Divid, Coordnt: s.Coordnt, Obs: s.Obs, Tree: s.Tree, Polygon: s.Polygon,
-		Shdschtb: s.Shdschtb,
-	}})
+	}{r.After, rawSectionJSON{Name: s.Name, Vcfile: s.Vcfile}})
 }
 
 // UnmarshalJSON は MarshalJSON の形を読む。
@@ -982,10 +984,7 @@ func (r *RawSection) UnmarshalJSON(data []byte) error {
 	}
 	s := v.Section
 	r.After = v.After
-	r.Section = InputSection{
-		Name: s.Name, Vcfile: s.Vcfile, Divid: s.Divid, Coordnt: s.Coordnt, Obs: s.Obs, Tree: s.Tree, Polygon: s.Polygon,
-		Shdschtb: s.Shdschtb,
-	}
+	r.Section = InputSection{Name: s.Name, Vcfile: s.Vcfile}
 	return nil
 }
 
@@ -1187,6 +1186,7 @@ func (b *Building) forEachRef(visit refVisitor) {
 		}
 	}
 	b.forEachSystemRef(visit)
+	b.forEachGeometryRef(visit)
 }
 
 // referrers は id を参照している箇所のパスを返す。名前の無い既定壁体は、
@@ -1209,6 +1209,9 @@ func (b *Building) referrers(id string) []string {
 				also[string(s.ID)] = true
 			}
 		}
+	}
+	for _, c := range b.geometryChildren(id) { // 外形面の日よけ・受照面・窓
+		also[c] = true
 	}
 	if len(also) > 0 {
 		b.forEachRef(func(path, ref string) {

@@ -157,7 +157,7 @@ func TestBuildExsrf_FromHandWrittenDTO(t *testing.T) {
 	}
 
 	var exsf EXSFS
-	buildExsrf(in, &exsf, &SCHDL{}, NewSIMCONTL())
+	buildExsrf(liftedExsrf(in), &exsf, &SCHDL{}, NewSIMCONTL())
 
 	if len(exsf.Exs) != 5 {
 		t.Fatalf("外表面数 = %d, want 5", len(exsf.Exs))
@@ -236,7 +236,7 @@ func TestBuildExsrf_ScheduleNameResolution(t *testing.T) {
 	}
 
 	var exsf EXSFS
-	buildExsrf(in, &exsf, schdl, NewSIMCONTL())
+	buildExsrf(liftedExsrf(in), &exsf, schdl, NewSIMCONTL())
 
 	if exsf.Alotype != Alotype_Schedule || exsf.Alosch != &schdl.Val[0] {
 		t.Fatalf("既定 alo がスケジュール aloA に解決されていない: type=%c", exsf.Alotype)
@@ -264,7 +264,7 @@ func TestBuildExsrf_AloCalc(t *testing.T) {
 		},
 	}
 	var exsf EXSFS
-	buildExsrf(in, &exsf, &SCHDL{}, NewSIMCONTL())
+	buildExsrf(liftedExsrf(in), &exsf, &SCHDL{}, NewSIMCONTL())
 
 	if exsf.Alotype != Alotype_V {
 		t.Errorf("alo=Calc なら EXSFS.Alotype = %c, got %c", Alotype_V, exsf.Alotype)
@@ -288,7 +288,7 @@ func TestExsrf_TextAndProgrammaticPathsAgree(t *testing.T) {
 
 	// (b) プログラマティック経路: 手で組んだ DTO → buildExsrf
 	var fromDTO EXSFS
-	buildExsrf(exsrfSampleInput(), &fromDTO, schdl, NewSIMCONTL())
+	buildExsrf(liftedExsrf(exsrfSampleInput()), &fromDTO, schdl, NewSIMCONTL())
 
 	if diff := cmp.Diff(&fromText, &fromDTO); diff != "" {
 		t.Errorf("テキスト経路と DTO 経路で EXSFS が一致しない (-text +dto):\n%s", diff)

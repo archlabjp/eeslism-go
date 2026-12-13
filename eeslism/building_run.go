@@ -80,7 +80,7 @@ func Run(ctx context.Context, b *Building, opts EntryOptions) error {
 	if cerr := ctx.Err(); cerr != nil {
 		return &InterruptedError{Err: cerr, Func: "Run"}
 	}
-	doc, err := b.lowerInputDocument()
+	doc, err := b.lowerForBuild()
 	if err != nil {
 		return err
 	}
@@ -341,6 +341,7 @@ func viaBuilding(doc *InputDocument) (out *InputDocument) {
 		return doc
 	}
 	lowered.dayweek = doc.dayweek // パース段で読んだカタログ(読み直さない)
+	lowered.building = b          // 移行済みのセクションは Building から構築する(building_build.go)
 	return lowered
 }
 

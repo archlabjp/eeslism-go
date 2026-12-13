@@ -28,8 +28,21 @@ lift が解決したテキストの都合は、build が同じ値を得る明示
 // lowerInputDocument は Building を InputDocument にする。参照先の ID が Building に
 // 無い(未解決の "?名前" ではない)場合はエラー。
 func (b *Building) lowerInputDocument() (*InputDocument, error) {
+	return b.lower(false)
+}
+
+// lowerForBuild は buildModel に渡す InputDocument にする(Run)。Building から直接構築する
+// セクション(builtFromBuilding)は中身の無いセクション(構築の位置だけ)にし、文書の building に b を置く。
+func (b *Building) lowerForBuild() (*InputDocument, error) {
+	return b.lower(true)
+}
+
+func (b *Building) lower(forBuild bool) (*InputDocument, error) {
 	l := &lowerer{b: b}
 	doc := &InputDocument{}
+	if forBuild {
+		doc.building = b
+	}
 
 	// スケジュール
 	doc.Schtb = &SchtbInput{}
@@ -85,6 +98,9 @@ func (b *Building) lowerInputDocument() (*InputDocument, error) {
 			sec, ok = l.geometrySection(k)
 		default:
 			sec, ok = l.section(k)
+		}
+		if ok && forBuild && builtFromBuilding[k] {
+			sec = InputSection{Name: k}
 		}
 		if ok {
 			doc.Sections = append(doc.Sections, sec)

@@ -11,12 +11,13 @@ import (
 // 処理は次の2段に分割されている(doc/library_api_design.md 判断1)。
 //
 //	parseExsrf : トークン列 → ExsrfInput (DTO)
-//	buildExsrf : ExsrfInput (DTO) → EXSFS (内部モデル)
+//	liftedExsrf: ExsrfInput (DTO) → Building
+//	buildExsrf : Building → EXSFS (内部モデル)
 //
-// DTO から直接モデルを組み立てたい場合は buildExsrf を単独で呼べばよい。
+// Building から直接モデルを組み立てたい場合は buildExsrf を単独で呼べばよい。
 // テキスト経路も必ずこの2段を通るため、比較テストが DTO→構築 を毎回検証する。
 func Exsfdata(section *EeTokens, dsn string, Exsf *EXSFS, Schdl *SCHDL, Simc *SIMCONTL) {
-	buildExsrf(parseExsrf(section, Simc.msg()), Exsf, Schdl, Simc)
+	buildExsrf(liftedExsrf(parseExsrf(section, Simc.msg())), Exsf, Schdl, Simc)
 }
 
 // parseExsrf は EXSRF セクションのトークン列を解釈して DTO を返す。
@@ -158,38 +159,45 @@ func parseAzimuth(token string, value string, ferr msgOut) Azimuth {
 	return AzimuthFrom(token[2:], 0.0)
 }
 
-// buildExsrf は EXSRF の DTO から内部モデル `Exsf` を構築する。
+// buildExsrf は Building の外表面(Exterior・ExteriorSurfaces)から内部モデル `Exsf` を構築する。
 //
-// テキスト経路(Exsfdata)とプログラマティック経路が共有する唯一の構築処理。
-// ここで行うこと:
+// テキスト経路(Exsfdata・buildModel。EXSRF の DTO を lift した Building)と Building 経路(Run)が
+// 共有する唯一の構築処理(building_build.go)。ここで行うこと:
 //   - スケジュール名 → `&Schdl.Val[k]` の名前解決
 //   - 既定値の適用(セクション既定値、"Hor"/"EarthSf" の特別扱い、Exsfinit の初期値)
-//   - 方位角の相対参照(`a=<name>±<deg>`)の解決
+//   - 方位角の相対参照(`a=<name>±<deg>`)の解決(参照は名前に戻して前の外表面から探す)
 //   - 日射計算用の三角関数値・天空形態係数の事前計算
-func buildExsrf(in *ExsrfInput, Exsf *EXSFS, Schdl *SCHDL, Simc *SIMCONTL) {
+func buildExsrf(b *Building, Exsf *EXSFS, Schdl *SCHDL, Simc *SIMCONTL) {
 	var wa, wb, swa, cwa, swb, cwb float64
+	refs := b.refs()
 
 	// 外表面総合伝達率のデフォルト値
 	Exsf.Alosch = envptr(fmt.Sprintf("%f", ALO), Simc, nil, nil, nil)
 	Exsf.Alotype = Alotype_Fix // 固定値
 	Exsf.Exs = make([]*EXSF, 0)
 
+	var defaults ExteriorDefaults
+	if b.Exterior != nil {
+		defaults = *b.Exterior
+	}
+
 	// 全体に対する設定: 外表面総合伝達率[W/m2K]
-	switch in.AloDefault.Kind {
+	switch defaults.Alo.Kind {
 	case AloSpecCalc:
 		// 風速から計算する
 		Exsf.Alotype = Alotype_V
 	case AloSpecValue:
-		Exsf.Alosch = CreateConstantValuePointer(in.AloDefault.Value)
+		Exsf.Alosch = CreateConstantValuePointer(defaults.Alo.Value)
 		Exsf.Alotype = Alotype_Schedule
 	case AloSpecName:
-		if p := schdlValPtr(Schdl, in.AloDefault.Name, Simc.msg()); p != nil {
+		name := refs.valuePtr(defaults.Alo.Ref)
+		if p := schdlValPtr(Schdl, name, Simc.msg()); p != nil {
 			// スケジュールに基づいて値を変化させる
 			Exsf.Alosch = p
 			Exsf.Alotype = Alotype_Schedule
 		} else {
 			// 内部変数名
-			Exsf.Alosch = envptr(in.AloDefault.Name, Simc, nil, nil, nil)
+			Exsf.Alosch = envptr(name, Simc, nil, nil, nil)
 			if Exsf.Alosch == nil {
 				// envptr が C版と同じ "xxxx  <名前>" を出し済み。C版は NULL のまま続行し、
 				// 既定値を引き継いだ外表面の対流熱伝達率の計算(Htrcf)で落ちる。Go 版はここで停止する。
@@ -201,10 +209,9 @@ func buildExsrf(in *ExsrfInput, Exsf *EXSFS, Schdl *SCHDL, Simc *SIMCONTL) {
 	}
 
 	// 全面地物の日射反射率（デフォルト値）
-	dfrg := in.GroundReflectance
+	dfrg := defaults.GroundReflectance
 
-	for i := range in.Surfaces {
-		sf := &in.Surfaces[i]
+	for _, sf := range b.ExteriorSurfaces.items {
 
 		// 外表面データの初期化
 		ex := new(EXSF)
@@ -233,16 +240,17 @@ func buildExsrf(in *ExsrfInput, Exsf *EXSFS, Schdl *SCHDL, Simc *SIMCONTL) {
 		case AzimuthAbsolute:
 			ex.Wa = sf.Azimuth.Degrees
 		case AzimuthRelative:
+			ref := lowerName(refs, &b.ExteriorSurfaces, sf.Azimuth.Ref, "外表面")
 			var found_flag = false
 			for _, exj := range Exsf.Exs {
-				if exj.Name == sf.Azimuth.Ref {
+				if exj.Name == ref {
 					ex.Wa = exj.Wa + sf.Azimuth.Degrees
 					found_flag = true
 					break
 				}
 			}
 			if !found_flag {
-				Eprint(Simc.msg(), "<Exsfdata>", sf.Azimuth.token())
+				Eprint(Simc.msg(), "<Exsfdata>", Azimuth{Kind: AzimuthRelative, Ref: ref, Degrees: sf.Azimuth.Degrees}.token())
 			}
 		}
 
@@ -254,10 +262,11 @@ func buildExsrf(in *ExsrfInput, Exsf *EXSFS, Schdl *SCHDL, Simc *SIMCONTL) {
 			ex.Alo = CreateConstantValuePointer(sf.Alo.Value)
 		case AloSpecName:
 			// スケジュール
-			if p := schdlValPtr(Schdl, sf.Alo.Name, Simc.msg()); p != nil {
+			name := refs.valuePtr(sf.Alo.Ref)
+			if p := schdlValPtr(Schdl, name, Simc.msg()); p != nil {
 				ex.Alo = p
 			} else {
-				ex.Alo = envptr(sf.Alo.Name, Simc, nil, nil, nil)
+				ex.Alo = envptr(name, Simc, nil, nil, nil)
 				if ex.Alo == nil {
 					// envptr が C版と同じ "xxxx  <名前>" を出し済み。C版は NULL のまま
 					// 続行して対流熱伝達率の計算で落ちる。Go 版はここで停止する。

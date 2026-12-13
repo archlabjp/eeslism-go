@@ -1485,7 +1485,7 @@ func buildModel(doc *InputDocument, Ipath string, Simc *SIMCONTL, M *Model) buil
 				// 外表面が作り直され、C版は範囲外の外表面を参照して落ちる。Go 版は入力エラー。
 				inputErrorExit(Simc.msg(), "<Eeinput>", "EXSRF", 1)
 			}
-			buildExsrf(sec.Exsrf, Exsf, Schdl, Simc)
+			buildExsrf(doc.buildingFor(sec), Exsf, Schdl, Simc)
 
 		case "SUNBRK":
 			buildSunbrk(sec.Sunbrk, &Rmvls.Snbk, Simc.msg())

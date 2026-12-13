@@ -36,6 +36,11 @@ type InputDocument struct {
 	// lift が Building の位置表に写す(building_pos.go)。
 	srcPos posTable
 
+	// building はこの文書を lower した元の Building(Run・viaBuilding)。nil でなければ buildModel は
+	// 移行済みのセクション(builtFromBuilding)をこの Building から構築し、そのセクションの DTO は
+	// 読まない(building_build.go)。nil ならセクションごとに DTO を lift して構築する。
+	building *Building
+
 	// Sections は本体のセクション。構築はこの順に行う。
 	// 室(ROOM)→換気(VENT)のように後のセクションが前のセクションで構築された
 	// モデルを名前で参照するため、C 版と同じく入力に現れた順を保つ。

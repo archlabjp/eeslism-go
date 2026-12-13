@@ -41,7 +41,7 @@ func compntFixture(t *testing.T) (*RMVLS, *EQCAT) {
 		},
 	}
 	var eqcat EQCAT
-	buildEqcat(eqcatSampleInput(), eqcatTestCompressors(), eqcatTestCurves(), &eqcat, msgOut{})
+	buildEqcat(liftedEqcat(eqcatSampleInput(), eqcatTestCompressors(), eqcatTestCurves()), nil, nil, &eqcat, msgOut{})
 	return rmvls, &eqcat
 }
 

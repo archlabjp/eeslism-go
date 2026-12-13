@@ -58,13 +58,13 @@ Eqcadata (Equipment Catalog Data Input)
 */
 // 処理は次の2つに分割されている(doc/library_api_design.md 判断1)。
 //
-//	parseEqcat : EQPCAT セクションのトークン列 → EqcatInput (DTO)
-//	buildEqcat : DTO → EQCAT (内部モデル)
+//	parseEqcat  : EQPCAT セクションのトークン列 → EqcatInput (DTO)
+//	liftedEqcat : DTO と参照カタログ → Building
+//	buildEqcat  : Building → EQCAT (内部モデル)
 //
 // 参照カタログ(reflist.efl / pumpfanlst.efl)は内容を parse して
-// **値のまま** buildEqcat に渡す(WALL の材料カタログと同じ形)。
-// `EqcatInput.Compressors` / `.PumpFanCurves` に同じものを置けるので、
-// `buildEqcat(in, nil, nil, Eqcat)` と書けばファイルシステムに一切触れずに
+// **値のまま** Building の Compressors・PumpFanCurves に入れる(WALL の材料カタログと同じ形)。
+// Building に置けば `buildEqcat(b, nil, nil, Eqcat, ferr)` でファイルシステムに一切触れずに
 // 機器カタログを構築できる。
 //
 // 引数 Simc は入力エラーメッセージ(Eprint)の出力先 Simc.Ferr にだけ使う
@@ -74,7 +74,8 @@ func Eqcadata(Simc *SIMCONTL, f *EeTokens, Eqcat *EQCAT, efl_path string) {
 	// 圧縮機特性リストを reflist.efl から、
 	// ポンプ・ファンの部分負荷特性の近似式係数を pumpfanlst.efl から読み取る。
 	efl := Simc.files.catalogFS(efl_path)
-	buildEqcat(parseEqcat(f, Simc.msg()), Refcmpdat(efl, Simc.msg()), PFcmpdata(efl, Simc.msg()), Eqcat, Simc.msg())
+	b := liftedEqcat(parseEqcat(f, Simc.msg()), Refcmpdat(efl, Simc.msg()), PFcmpdata(efl, Simc.msg()))
+	buildEqcat(b, nil, nil, Eqcat, Simc.msg())
 }
 
 // parseEqcat は EQPCAT セクションのトークン列を解釈して DTO を返す。
@@ -277,97 +278,105 @@ func parseEqcat(f *EeTokens, ferr msgOut) *EqcatInput {
 	return in
 }
 
-// buildEqcat は EQPCAT の DTO から内部モデル `Eqcat` を構築する。
+// buildEqcat は Building の機器カタログ(Coils 〜 EvapCoolers・Compressors・PumpFanCurves)から
+// 内部モデル `Eqcat` を構築する。
 //
-// テキスト経路(Eqcadata)とプログラマティック経路が共有する唯一の構築処理。
-// ここで行うこと:
+// テキスト経路(Eqcadata・buildModel。EQPCAT の DTO を lift した Building)と Building 経路(Run)が
+// 共有する唯一の構築処理(building_build.go)。参照(REFA の圧縮機・STHEAT の PCM・BOI の
+// 定格能力のスケジュール)は名前に戻す。ここで行うこと:
 //   - 既定値の適用と、未入力を表す番兵値 FNAN / INAN の代入
 //   - 参照カタログの名前解決
 //     (REFA の `c=` → 標準圧縮機特性、PUMP/FAN の `type=` → 部分負荷特性)
 //   - 派生量の計算(PV の設置方式別アレイ温度計算係数 A/B)
 //
-// compressors / curves は外部カタログファイル(reflist.efl / pumpfanlst.efl)の
-// 内容。使わない場合は nil を渡し、`in.Compressors` / `in.PumpFanCurves` に
-// 中身を置けばよい。
-func buildEqcat(in *EqcatInput, compressors []RefCompressorSpec, curves []PumpFanCurveSpec, Eqcat *EQCAT, ferr msgOut) {
+// compressors / curves はカタログファイル(reflist.efl / pumpfanlst.efl)の内容で、Building の
+// Compressors・PumpFanCurves の後に置く(同じ名前なら Building のものが先に見つかる)。
+// Building が持っていれば nil でよい。
+func buildEqcat(b *Building, compressors []RefCompressorSpec, curves []PumpFanCurveSpec, Eqcat *EQCAT, ferr msgOut) {
 	if Eqcat == nil {
 		panic("Eqcat is nil")
 	}
 
 	E := fmt.Sprintf(ERRFMT, "Eqcadata")
+	refs := b.refs()
 
-	// 参照カタログ。DTO 内蔵のものを先に置くことで同名なら DTO 側が優先される。
-	Eqcat.Rfcmp = buildRefCompressors(in.Compressors, compressors)
-	Eqcat.Pfcmp = buildPumpFanCurves(in.PumpFanCurves, curves)
+	// 参照カタログ。Building のものを先に置くことで同名なら Building 側が優先される。
+	var own []RefCompressorSpec
+	for _, c := range b.Compressors.items {
+		own = append(own, c.RefCompressorSpec)
+	}
+	Eqcat.Rfcmp = buildRefCompressors(own, compressors)
+	Eqcat.Pfcmp = buildPumpFanCurves(b.PumpFanCurves, curves)
 
 	// 各種別のカタログの領域を初期化
-	Eqcat.Hccca = make([]*HCCCA, 0, len(in.Coils))
-	Eqcat.Boica = make([]*BOICA, 0, len(in.Boilers))
-	Eqcat.Refaca = make([]*REFACA, 0, len(in.Refrigerators))
-	Eqcat.Collca = make([]*COLLCA, 0, len(in.Collectors))
-	Eqcat.PVca = make([]*PVCA, 0, len(in.PVs))
-	Eqcat.Pipeca = make([]*PIPECA, 0, len(in.Pipes))
-	Eqcat.Stankca = make([]*STANKCA, 0, len(in.Tanks))
-	Eqcat.Hexca = make([]*HEXCA, 0, len(in.HeatExchangers))
-	Eqcat.Pumpca = make([]*PUMPCA, 0, len(in.Pumps))
-	Eqcat.Vavca = make([]*VAVCA, 0, len(in.Vavs))
-	Eqcat.Stheatca = make([]*STHEATCA, 0, len(in.StorageHeaters))
-	Eqcat.Thexca = make([]*THEXCA, 0, len(in.TotalHeatExchangers))
-	Eqcat.OMvavca = make([]*OMVAVCA, 0, len(in.OMVavs))
-	Eqcat.Desica = make([]*DESICA, 0, len(in.Desiccants))
-	Eqcat.Evacca = make([]*EVACCA, 0, len(in.EvapCoolers))
+	Eqcat.Hccca = make([]*HCCCA, 0, b.Coils.Len())
+	Eqcat.Boica = make([]*BOICA, 0, b.Boilers.Len())
+	Eqcat.Refaca = make([]*REFACA, 0, b.HeatPumps.Len())
+	Eqcat.Collca = make([]*COLLCA, 0, b.Collectors.Len())
+	Eqcat.PVca = make([]*PVCA, 0, b.PVs.Len())
+	Eqcat.Pipeca = make([]*PIPECA, 0, b.Pipes.Len())
+	Eqcat.Stankca = make([]*STANKCA, 0, b.Tanks.Len())
+	Eqcat.Hexca = make([]*HEXCA, 0, b.HeatExchangers.Len())
+	Eqcat.Pumpca = make([]*PUMPCA, 0, b.Pumps.Len())
+	Eqcat.Vavca = make([]*VAVCA, 0, b.VAVs.Len())
+	Eqcat.Stheatca = make([]*STHEATCA, 0, b.StorageHeaters.Len())
+	Eqcat.Thexca = make([]*THEXCA, 0, b.TotalHeatExchangers.Len())
+	Eqcat.OMvavca = make([]*OMVAVCA, 0, b.OMVAVs.Len())
+	Eqcat.Desica = make([]*DESICA, 0, b.Desiccants.Len())
+	Eqcat.Evacca = make([]*EVACCA, 0, b.EvapCoolers.Len())
 
-	for i := range in.Coils {
-		Eqcat.Hccca = append(Eqcat.Hccca, buildHccCat(&in.Coils[i]))
+	for _, c := range b.Coils.items {
+		Eqcat.Hccca = append(Eqcat.Hccca, buildHccCat(&c.HccCatDef))
 	}
-	for i := range in.Boilers {
-		Eqcat.Boica = append(Eqcat.Boica, buildBoiCat(&in.Boilers[i]))
+	for _, c := range b.Boilers.items {
+		Eqcat.Boica = append(Eqcat.Boica, buildBoiCat(c, refs.valuePtr(c.Rating)))
 	}
-	for i := range in.Collectors {
-		Eqcat.Collca = append(Eqcat.Collca, buildCollCat(&in.Collectors[i]))
+	for _, c := range b.Collectors.items {
+		Eqcat.Collca = append(Eqcat.Collca, buildCollCat(&c.CollCatDef))
 	}
-	for i := range in.PVs {
-		Eqcat.PVca = append(Eqcat.PVca, buildPVCat(&in.PVs[i]))
+	for _, c := range b.PVs.items {
+		Eqcat.PVca = append(Eqcat.PVca, buildPVCat(&c.PVCatDef))
 	}
-	for i := range in.Refrigerators {
-		refaca, resolved := buildRefaCat(&in.Refrigerators[i], Eqcat.Rfcmp)
+	for _, c := range b.HeatPumps.items {
+		compressor := refs.compressorName(c.Compressor)
+		refaca, resolved := buildRefaCat(c, compressor, Eqcat.Rfcmp)
 		if !resolved {
 			// C 版は Refadata が 1 を返し、mceqcadat.c の REFA 分岐が
 			// **問題のトークン**(`c=<圧縮機名>`)を添えて入力エラーを出す。
-			// DTO には生トークンが無いので `c=` + 圧縮機名で再構成する。
-			fmt.Fprintf(ferr.stdout(), "%s %s\n", E, "c="+in.Refrigerators[i].Compressor)
+			// 生トークンは無いので `c=` + 圧縮機名で再構成する。
+			fmt.Fprintf(ferr.stdout(), "%s %s\n", E, "c="+compressor)
 		}
 		Eqcat.Refaca = append(Eqcat.Refaca, refaca)
 	}
-	for i := range in.Pipes {
-		Eqcat.Pipeca = append(Eqcat.Pipeca, buildPipeCat(&in.Pipes[i]))
+	for _, c := range b.Pipes.items {
+		Eqcat.Pipeca = append(Eqcat.Pipeca, buildPipeCat(&c.PipeCatDef))
 	}
-	for i := range in.Tanks {
-		Eqcat.Stankca = append(Eqcat.Stankca, buildStankCat(&in.Tanks[i]))
+	for _, c := range b.Tanks.items {
+		Eqcat.Stankca = append(Eqcat.Stankca, buildStankCat(c))
 	}
-	for i := range in.HeatExchangers {
-		Eqcat.Hexca = append(Eqcat.Hexca, buildHexCat(&in.HeatExchangers[i]))
+	for _, c := range b.HeatExchangers.items {
+		Eqcat.Hexca = append(Eqcat.Hexca, buildHexCat(&c.HexCatDef))
 	}
-	for i := range in.Pumps {
-		Eqcat.Pumpca = append(Eqcat.Pumpca, buildPumpCat(&in.Pumps[i], Eqcat.Pfcmp))
+	for _, c := range b.Pumps.items {
+		Eqcat.Pumpca = append(Eqcat.Pumpca, buildPumpCat(&c.PumpCatDef, Eqcat.Pfcmp))
 	}
-	for i := range in.Vavs {
-		Eqcat.Vavca = append(Eqcat.Vavca, buildVavCat(&in.Vavs[i]))
+	for _, c := range b.VAVs.items {
+		Eqcat.Vavca = append(Eqcat.Vavca, buildVavCat(&c.VavCatDef))
 	}
-	for i := range in.OMVavs {
-		Eqcat.OMvavca = append(Eqcat.OMvavca, buildOMVavCat(&in.OMVavs[i]))
+	for _, c := range b.OMVAVs.items {
+		Eqcat.OMvavca = append(Eqcat.OMvavca, buildOMVavCat(&c.OMVavCatDef))
 	}
-	for i := range in.StorageHeaters {
-		Eqcat.Stheatca = append(Eqcat.Stheatca, buildStheatCat(&in.StorageHeaters[i]))
+	for _, c := range b.StorageHeaters.items {
+		Eqcat.Stheatca = append(Eqcat.Stheatca, buildStheatCat(c, lowerName(refs, &b.PCMs, c.PCM, "PCM")))
 	}
-	for i := range in.TotalHeatExchangers {
-		Eqcat.Thexca = append(Eqcat.Thexca, buildThexCat(&in.TotalHeatExchangers[i]))
+	for _, c := range b.TotalHeatExchangers.items {
+		Eqcat.Thexca = append(Eqcat.Thexca, buildThexCat(&c.ThexCatDef))
 	}
-	for i := range in.Desiccants {
-		Eqcat.Desica = append(Eqcat.Desica, buildDesiCat(&in.Desiccants[i]))
+	for _, c := range b.Desiccants.items {
+		Eqcat.Desica = append(Eqcat.Desica, buildDesiCat(c))
 	}
-	for i := range in.EvapCoolers {
-		Eqcat.Evacca = append(Eqcat.Evacca, buildEvacCat(&in.EvapCoolers[i]))
+	for _, c := range b.EvapCoolers.items {
+		Eqcat.Evacca = append(Eqcat.Evacca, buildEvacCat(&c.EvacCatDef))
 	}
 }
 

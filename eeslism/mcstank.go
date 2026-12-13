@@ -137,8 +137,9 @@ func Stankdata(f *EeTokens, s string, d *StankCatDef, ferr msgOut) int {
 	return id
 }
 
-// buildStankCat は `STANK` の DTO から内部モデル STANKCA を組み立てる。
-func buildStankCat(d *StankCatDef) *STANKCA {
+// buildStankCat は Building の蓄熱槽のカタログから内部モデル STANKCA を組み立てる。
+// 槽分割・流入出口は `-S` の語の並び(Tank.specTokens)にして Stankmemloc が読む。
+func buildStankCat(d *Tank) *STANKCA {
 	c := new(STANKCA)
 	c.name = ""
 	if d.Name != "" {
@@ -151,8 +152,8 @@ func buildStankCat(d *StankCatDef) *STANKCA {
 		c.KAbtm = FNAN
 	}
 	c.gxr = 0.0
-	if d.Spec != nil {
-		c.tparm = strings.Join(d.Spec, " ") + " *"
+	if spec := d.specTokens(); spec != nil {
+		c.tparm = strings.Join(spec, " ") + " *"
 	}
 	if d.Vol != nil {
 		c.Vol = *d.Vol

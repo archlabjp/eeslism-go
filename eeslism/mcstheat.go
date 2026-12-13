@@ -104,8 +104,9 @@ func Stheatdata(s string, d *StheatCatDef) int {
 	return id
 }
 
-// buildStheatCat は `STHEAT` の DTO から内部モデル STHEATCA を組み立てる。
-func buildStheatCat(d *StheatCatDef) *STHEATCA {
+// buildStheatCat は Building の電気蓄熱暖房器のカタログから内部モデル STHEATCA を組み立てる。
+// pcmName は内蔵する PCM の名前(名前に戻したもの。無ければ "")。
+func buildStheatCat(d *StorageHeater, pcmName string) *STHEATCA {
 	c := new(STHEATCA)
 	c.Name = ""
 	c.PCMName = "" // C 版 Eqcadata がカタログ確保直後に入れる既定値
@@ -117,8 +118,8 @@ func buildStheatCat(d *StheatCatDef) *STHEATCA {
 		c.Hcap = FNAN
 		c.KA = FNAN
 	}
-	if d.PCMName != "" {
-		c.PCMName = d.PCMName
+	if pcmName != "" {
+		c.PCMName = pcmName
 	}
 	if d.Q != nil {
 		c.Q = *d.Q

@@ -107,6 +107,14 @@ func (b *Building) lower(forBuild bool) (*InputDocument, error) {
 				// 材料は Building にある(nil なら applyInputDocument が wbmlist を読む)
 				sec.WallCatalog = []WallMaterial{}
 			}
+			// 標準圧縮機特性・ポンプの特性は Building にある(nil なら applyInputDocument が
+			// reflist.efl・pumpfanlst.efl を読む)
+			if k == "EQPCAT" && b.Compressors.Len() > 0 {
+				sec.RefCompressors = []RefCompressorSpec{}
+			}
+			if k == "EQPCAT" && len(b.PumpFanCurves) > 0 {
+				sec.PumpFanCurves = []PumpFanCurveSpec{}
+			}
 		}
 		if ok {
 			doc.Sections = append(doc.Sections, sec)

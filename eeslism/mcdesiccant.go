@@ -136,11 +136,13 @@ func Desiccantdata(s string, d *DesiCatDef) int {
 	return id
 }
 
-// buildDesiCat は `DESICCANT` の DTO から内部モデル DESICA を組み立てる。
+// buildDesiCat は Building のデシカント槽のカタログから内部モデル DESICA を組み立てる。
+// 直径・質量・充填密度はテキストの単位(cm・g・g/cm3。Desiccant.textUnits)で持つ。
 //
 // シリカゲルの物性値(Vm, eps, P0, kp, cps)はテキスト書式に指定構文が無いので
 // ここで既定値を入れる。
-func buildDesiCat(d *DesiCatDef) *DESICA {
+func buildDesiCat(d *Desiccant) *DESICA {
+	R, Ms, Rows := d.textUnits()
 	c := new(DESICA)
 	c.name = ""
 	if d.Name != "" {
@@ -161,14 +163,14 @@ func buildDesiCat(d *DesiCatDef) *DESICA {
 	if d.A != nil {
 		c.A = *d.A
 	}
-	if d.Ms != nil {
-		c.ms = *d.Ms
+	if Ms != nil {
+		c.ms = *Ms
 	}
-	if d.R != nil {
-		c.r = *d.R
+	if R != nil {
+		c.r = *R
 	}
-	if d.Rows != nil {
-		c.rows = *d.Rows
+	if Rows != nil {
+		c.rows = *Rows
 	}
 	return c
 }

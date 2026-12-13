@@ -107,17 +107,23 @@ func liftEqcat(b *Building, sec *InputSection, src posTable) error {
 	for i, d := range in.Pipes {
 		addAt(b, &b.Pipes, Pipe{PipeCatDef: PipeCatDef{Name: d.Name, Kind: d.Kind, Ko: cloneF(d.Ko)}}, src[&in.Pipes[i]])
 	}
+	// 表せない書き方があっても最後まで読む(セクションだけの lift は失敗しない。sectionBuilding)。
+	// エラーは最初のもの。
+	var lerr error
 	for i, d := range in.Tanks {
 		c := Tank{Name: d.Name, Vol: cloneF(d.Vol), KAside: cloneF(d.KAside), KAtop: cloneF(d.KAtop),
 			KAbtm: cloneF(d.KAbtm), Gxr: cloneF(d.Gxr)}
 		if d.Spec != nil {
 			lay, err := parseTankLayout(d.Spec)
-			if err != nil {
+			if err != nil && lerr == nil {
 				// 位置は表せない語の行(分からなければカタログの行)
-				return &LiftError{Section: "EQPCAT", Msg: fmt.Sprintf("STANK %s: %v", d.Name, err),
+				lerr = &LiftError{Section: "EQPCAT", Msg: fmt.Sprintf("STANK %s: %v", d.Name, err),
 					Pos: tokenPos(src, d.Spec, err, src[&in.Tanks[i]])}
 			}
-			c.Layout = lay
+			if err == nil {
+				c.Layout = lay
+			}
+			c.textSpec, c.textLayout = append([]string{}, d.Spec...), tankLayoutKey(c.Layout)
 		}
 		addAt(b, &b.Tanks, c, src[&in.Tanks[i]])
 	}
@@ -151,13 +157,14 @@ func liftEqcat(b *Building, sec *InputSection, src posTable) error {
 	}
 	for i, d := range in.Desiccants {
 		addAt(b, &b.Desiccants, Desiccant{Name: d.Name, ParticleDiameter: cmToM(d.R), Mass: gToKg(d.Ms),
-			PackingDensity: gcm3ToKgm3(d.Rows), Uad: cloneF(d.Uad), A: cloneF(d.A)}, src[&in.Desiccants[i]])
+			PackingDensity: gcm3ToKgm3(d.Rows), Uad: cloneF(d.Uad), A: cloneF(d.A),
+			textR: cloneF(d.R), textMs: cloneF(d.Ms), textRows: cloneF(d.Rows)}, src[&in.Desiccants[i]])
 	}
 	for i, d := range in.EvapCoolers {
 		addAt(b, &b.EvapCoolers, EvapCooler{EvacCatDef: EvacCatDef{Name: d.Name, N: cloneI(d.N), Nlayer: cloneI(d.Nlayer),
 			Awet: cloneF(d.Awet), Adry: cloneF(d.Adry), Hwet: cloneF(d.Hwet), Hdry: cloneF(d.Hdry)}}, src[&in.EvapCoolers[i]])
 	}
-	return nil
+	return lerr
 }
 
 // parseTankLayout は STANK の `-S` のトークン列を TankLayout にする(Stankmemloc と同じ解釈)。

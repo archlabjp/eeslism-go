@@ -317,12 +317,12 @@ func TestEvacdata_BareTokenAlwaysResetsEntry(t *testing.T) {
 // Thexint が顕熱交換型('t')と判定する(Thexint はカタログの eh を書き換えない)。
 func TestBuildThexCat_EhDefaultMakesSensibleOnlyType(t *testing.T) {
 	var e EQCAT
-	buildEqcat(&EqcatInput{
+	buildEqcat(liftedEqcat(&EqcatInput{
 		TotalHeatExchangers: []ThexCatDef{
 			{Name: "sensible", Et: Float64Ptr(0.7)},                   // eh 省略
 			{Name: "total", Et: Float64Ptr(0.7), Eh: Float64Ptr(0.6)}, // eh 明示
 		},
-	}, nil, nil, &e, msgOut{})
+	}, nil, nil), nil, nil, &e, msgOut{})
 
 	if e.Thexca[0].eh != FNAN {
 		t.Errorf("eh 省略時の Thexca[0].eh = %v, want %v", e.Thexca[0].eh, FNAN)
@@ -354,7 +354,7 @@ func TestBuildThexCat_EhDefaultMakesSensibleOnlyType(t *testing.T) {
 // 期待どおりに入る。
 func TestBuildEqcat_FromHandBuiltDTO(t *testing.T) {
 	var e EQCAT
-	buildEqcat(eqcatSampleInput(), eqcatTestCompressors(), eqcatTestCurves(), &e, msgOut{})
+	buildEqcat(liftedEqcat(eqcatSampleInput(), eqcatTestCompressors(), eqcatTestCurves()), nil, nil, &e, msgOut{})
 
 	// --- HCC: 未指定は FNAN、eh の既定は 0 ---
 	if e.Hccca[0].et != 0.5 || e.Hccca[0].eh != 0.3 || e.Hccca[0].KA != FNAN {
@@ -463,7 +463,7 @@ func TestBuildEqcat_FromHandBuiltDTO(t *testing.T) {
 // 何も書かれていない DTO からでも、C 版と同じ番兵値入りのカタログができる。
 func TestBuildEqcat_DefaultsAreSentinels(t *testing.T) {
 	var e EQCAT
-	buildEqcat(&EqcatInput{
+	buildEqcat(liftedEqcat(&EqcatInput{
 		Coils:               []HccCatDef{{Name: "c"}},
 		Boilers:             []BoiCatDef{{Name: "b"}},
 		Collectors:          []CollCatDef{{Name: "col", Kind: "COL"}},
@@ -478,7 +478,7 @@ func TestBuildEqcat_DefaultsAreSentinels(t *testing.T) {
 		TotalHeatExchangers: []ThexCatDef{{Name: "th"}},
 		Desiccants:          []DesiCatDef{{Name: "ds"}},
 		EvapCoolers:         []EvacCatDef{{Name: "ev"}},
-	}, nil, nil, &e, msgOut{})
+	}, nil, nil), nil, nil, &e, msgOut{})
 
 	checks := []struct {
 		name string
@@ -562,7 +562,7 @@ func TestBuildEqcat_WithoutCatalogFiles(t *testing.T) {
 
 	var e EQCAT
 	// 第2・第3引数が nil = カタログファイルを一切読まない
-	buildEqcat(in, nil, nil, &e, msgOut{})
+	buildEqcat(liftedEqcat(in, nil, nil), nil, nil, &e, msgOut{})
 
 	if len(e.Rfcmp) != 1 || e.Rfcmp[0].cname != "MC" || e.Rfcmp[0].Meff != 0.85 {
 		t.Fatalf("Rfcmp = %+v", e.Rfcmp)
@@ -586,7 +586,7 @@ func TestBuildEqcat_EmbeddedCatalogTakesPrecedence(t *testing.T) {
 		Refrigerators: []RefaCatDef{{Name: "hp", Compressor: "R"}},
 	}
 	var e EQCAT
-	buildEqcat(in, eqcatTestCompressors(), nil, &e, msgOut{})
+	buildEqcat(liftedEqcat(in, eqcatTestCompressors(), nil), nil, nil, &e, msgOut{})
 
 	if e.Refaca[0].rfc == nil || e.Refaca[0].rfc.Meff != 0.5 {
 		t.Errorf("DTO 内蔵カタログが優先されていない: %+v", e.Refaca[0].rfc)
@@ -599,9 +599,9 @@ func TestBuildEqcat_EmbeddedCatalogTakesPrecedence(t *testing.T) {
 // 圧縮機特性が見つからない場合は解決されない(フォールバックしない)。
 func TestBuildEqcat_UnknownCompressorIsNotResolved(t *testing.T) {
 	var e EQCAT
-	buildEqcat(&EqcatInput{
+	buildEqcat(liftedEqcat(&EqcatInput{
 		Refrigerators: []RefaCatDef{{Name: "hp", Compressor: "NoSuch"}},
-	}, eqcatTestCompressors(), nil, &e, msgOut{})
+	}, eqcatTestCompressors(), nil), nil, nil, &e, msgOut{})
 
 	if e.Refaca[0].rfc != nil {
 		t.Errorf("存在しない圧縮機タイプが解決されている: %+v", e.Refaca[0].rfc)
@@ -618,10 +618,10 @@ func TestEqcat_TextAndProgrammaticPathsAgree(t *testing.T) {
 	curves := eqcatTestCurves()
 
 	var eText EQCAT
-	buildEqcat(parseEqcat(eqcatSection(t, eqcatSampleText), stderrMsg()), compressors, curves, &eText, msgOut{})
+	buildEqcat(liftedEqcat(parseEqcat(eqcatSection(t, eqcatSampleText), stderrMsg()), compressors, curves), nil, nil, &eText, msgOut{})
 
 	var eDTO EQCAT
-	buildEqcat(eqcatSampleInput(), compressors, curves, &eDTO, msgOut{})
+	buildEqcat(liftedEqcat(eqcatSampleInput(), compressors, curves), nil, nil, &eDTO, msgOut{})
 
 	if diff := cmp.Diff(eText, eDTO, eqcatCmpOptions()); diff != "" {
 		t.Errorf("テキスト経路と DTO 経路で EQCAT が一致しない (-text +dto):\n%s", diff)
@@ -640,7 +640,7 @@ func TestEqcadata_IsCompositionOfParseAndBuild(t *testing.T) {
 	Eqcadata(NewSIMCONTL(), eqcatSection(t, eqcatSampleText), &e1, "../Base")
 
 	var e2 EQCAT
-	buildEqcat(eqcatSampleInput(), Refcmpdat(osDirFS("../Base"), stderrMsg()), PFcmpdata(osDirFS("../Base"), stderrMsg()), &e2, msgOut{})
+	buildEqcat(liftedEqcat(eqcatSampleInput(), Refcmpdat(osDirFS("../Base"), stderrMsg()), PFcmpdata(osDirFS("../Base"), stderrMsg())), nil, nil, &e2, msgOut{})
 
 	if diff := cmp.Diff(e1, e2, eqcatCmpOptions()); diff != "" {
 		t.Errorf("Eqcadata と build(手組み DTO) が一致しない (-Eqcadata +dto):\n%s", diff)
@@ -664,8 +664,8 @@ func TestEqcatInput_JSONRoundTrip(t *testing.T) {
 	}
 
 	var eA, eB EQCAT
-	buildEqcat(orig, eqcatTestCompressors(), eqcatTestCurves(), &eA, msgOut{})
-	buildEqcat(&back, eqcatTestCompressors(), eqcatTestCurves(), &eB, msgOut{})
+	buildEqcat(liftedEqcat(orig, eqcatTestCompressors(), eqcatTestCurves()), nil, nil, &eA, msgOut{})
+	buildEqcat(liftedEqcat(&back, eqcatTestCompressors(), eqcatTestCurves()), nil, nil, &eB, msgOut{})
 	if diff := cmp.Diff(eA, eB, eqcatCmpOptions()); diff != "" {
 		t.Errorf("JSON 往復前後で EQCAT が一致しない (-before +after):\n%s", diff)
 	}
@@ -745,7 +745,7 @@ func TestPumpdata_SolarCoeffRequiresTypeP(t *testing.T) {
 // 数値の解釈は NaN を作らない(番兵値 FNAN は -999 の実数)。
 func TestBuildEqcat_SentinelIsNotNaN(t *testing.T) {
 	var e EQCAT
-	buildEqcat(&EqcatInput{Coils: []HccCatDef{{Name: "c"}}}, nil, nil, &e, msgOut{})
+	buildEqcat(liftedEqcat(&EqcatInput{Coils: []HccCatDef{{Name: "c"}}}, nil, nil), nil, nil, &e, msgOut{})
 	if math.IsNaN(e.Hccca[0].et) {
 		t.Errorf("et が NaN になっている")
 	}
@@ -817,5 +817,33 @@ func TestParseEqcat_NewlineIsNotDiagnosed(t *testing.T) {
 	})
 	if out != "" {
 		t.Errorf("空行で診断が出ている:\n%q", out)
+	}
+}
+
+// STANK の `-S` に TankLayout で表せない語があっても、EQPCAT だけの lift は失敗せず、
+// 構築はテキストの語をそのまま使う(Tank.textSpec)。Layout を変えれば lower と同じ書き方になる。
+func TestBuildEqcat_TankSpecKeepsText(t *testing.T) {
+	spec := []string{"N=05", "C:1-5", "X?"}
+	b := liftedEqcat(&EqcatInput{Tanks: []StankCatDef{{Name: "T", Spec: spec}}}, nil, nil)
+	var e EQCAT
+	buildEqcat(b, nil, nil, &e, msgOut{})
+	if got, want := e.Stankca[0].tparm, "N=05 C:1-5 X? *"; got != want {
+		t.Fatalf("tparm = %q, want %q", got, want)
+	}
+	b.Tanks.items[0].Layout = &TankLayout{Divisions: 2, Ports: []TankPort{{Ident: "C", InLayer: 1, OutLayer: 2}}}
+	buildEqcat(b, nil, nil, &e, msgOut{})
+	if got, want := e.Stankca[0].tparm, "N=2 C:1-2 *"; got != want {
+		t.Fatalf("Layout を変えた後の tparm = %q, want %q", got, want)
+	}
+}
+
+// DESICCANT の直径・質量・充填密度は、SI の値が変わっていなければテキストの単位の値をそのまま使う。
+func TestBuildEqcat_DesiccantKeepsTextUnits(t *testing.T) {
+	r, ms, rows := 0.29, 3.3, 0.7
+	b := liftedEqcat(&EqcatInput{Desiccants: []DesiCatDef{{Name: "D", R: &r, Ms: &ms, Rows: &rows}}}, nil, nil)
+	var e EQCAT
+	buildEqcat(b, nil, nil, &e, msgOut{})
+	if d := e.Desica[0]; d.r != r || d.ms != ms || d.rows != rows {
+		t.Fatalf("r, ms, rows = %v, %v, %v, want %v, %v, %v", d.r, d.ms, d.rows, r, ms, rows)
 	}
 }

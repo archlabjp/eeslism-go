@@ -1523,7 +1523,14 @@ func buildModel(doc *InputDocument, Ipath string, Simc *SIMCONTL, M *Model) buil
 			buildVcfile(sec.Vcfile, Simc.files.vcfileFS(), Simc)
 
 		case "EQPCAT":
-			buildEqcat(sec.Eqcat, sec.RefCompressors, sec.PumpFanCurves, Eqcat, Simc.msg())
+			// Building に標準圧縮機特性・ポンプの特性が無い Building 経路では apply が読んだ
+			// カタログを使う。セクションだけの lift はカタログを Compressors・PumpFanCurves に入れている。
+			var comps []RefCompressorSpec
+			var curves []PumpFanCurveSpec
+			if doc.building != nil {
+				comps, curves = sec.RefCompressors, sec.PumpFanCurves
+			}
+			buildEqcat(doc.buildingFor(sec), comps, curves, Eqcat, Simc.msg())
 
 		case "SYSCMP": // 接続用のノードを設定している
 			buildCompo(sec.Compnt, Rmvls, Eqcat, &M.Compnt, Eqsys, Simc.msg())

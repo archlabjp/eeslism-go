@@ -120,8 +120,9 @@ func Boidata(s string, d *BoiCatDef) int {
 	return id
 }
 
-// buildBoiCat は `BOI` の DTO から内部モデル BOICA を組み立てる。
-func buildBoiCat(d *BoiCatDef) *BOICA {
+// buildBoiCat は Building のボイラのカタログから内部モデル BOICA を組み立てる。
+// rating は定格加熱能力の名前(数値か設定値スケジュール名。名前に戻したもの)。
+func buildBoiCat(d *Boiler, rating string) *BOICA {
 	c := new(BOICA)
 	c.name = ""
 	if d.Name != "" {
@@ -144,8 +145,8 @@ func buildBoiCat(d *BoiCatDef) *BOICA {
 	case "OFF":
 		c.belowmin = OFF_SW
 	}
-	if d.Rating != "" {
-		c.Qostr = d.Rating
+	if rating != "" {
+		c.Qostr = rating
 	}
 	if d.Qmin != nil {
 		c.Qmin = *d.Qmin

@@ -138,12 +138,12 @@ func Refadata(s string, d *RefaCatDef, cur **RefaRating) int {
 	return id
 }
 
-// buildRefaCat は `REFA` の DTO から内部モデル REFACA を組み立てる。
+// buildRefaCat は Building のヒートポンプのカタログから内部モデル REFACA を組み立てる。
 //
-// `c=` に書かれた圧縮機タイプ名を Rfcmp(標準圧縮機特性カタログ)から引き当てる。
+// compressor(`c=` の圧縮機タイプ名。名前に戻したもの)を Rfcmp(標準圧縮機特性カタログ)から引き当てる。
 // 見つからなければ nil のままで、not found を戻り値 false で返す
 // (C 版は Refadata の戻り値 1 として同じ位置に入力エラーを出す)。
-func buildRefaCat(d *RefaCatDef, Rfcmp []*RFCMP) (*REFACA, bool) {
+func buildRefaCat(d *HeatPump, compressor string, Rfcmp []*RFCMP) (*REFACA, bool) {
 	c := new(REFACA)
 	c.name = ""
 	if d.Name != "" {
@@ -166,10 +166,10 @@ func buildRefaCat(d *RefaCatDef, Rfcmp []*RFCMP) (*REFACA, bool) {
 	// d.PartLoad(部分負荷特性)は C版でも使われない
 
 	resolved := true
-	if d.Compressor != "" {
+	if compressor != "" {
 		resolved = false
 		for _, rfc := range Rfcmp {
-			if d.Compressor == rfc.cname {
+			if compressor == rfc.cname {
 				c.rfc = rfc
 				resolved = true
 				break

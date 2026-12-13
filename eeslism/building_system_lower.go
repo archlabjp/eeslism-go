@@ -89,15 +89,7 @@ func (l *lowerer) eqcat() (*EqcatInput, []RefCompressorSpec, []PumpFanCurveSpec)
 		d := RefaCatDef{Name: c.Name, HeatSource: c.HeatSource, UnlimitedCapacity: c.UnlimitedCapacity,
 			PartLoad: c.PartLoad, Modes: append([]string(nil), c.Modes...), Cool: cloneRefaRating(c.Cool),
 			Heat: cloneRefaRating(c.Heat), PumpPower: cloneF(c.PumpPower)}
-		if c.Compressor != "" {
-			if n, ok := unresolvedName(string(c.Compressor)); ok {
-				d.Compressor = n
-			} else if cp := b.Compressors.Get(c.Compressor); cp != nil {
-				d.Compressor = cp.Type
-			} else {
-				l.fail("圧縮機 %s がありません", c.Compressor)
-			}
-		}
+		d.Compressor = l.compressorName(c.Compressor)
 		in.Refrigerators = append(in.Refrigerators, d)
 	}
 	for _, c := range b.Pipes.items {
@@ -147,6 +139,21 @@ func (l *lowerer) eqcat() (*EqcatInput, []RefCompressorSpec, []PumpFanCurveSpec)
 	}
 	curves := append([]PumpFanCurveSpec(nil), b.PumpFanCurves...)
 	return in, comps, curves
+}
+
+// compressorName は圧縮機のハンドルをテキストの `c=` の名前(圧縮機の Type)にする。
+func (l *lowerer) compressorName(id CompressorID) string {
+	if id == "" {
+		return ""
+	}
+	if n, ok := unresolvedName(string(id)); ok {
+		return n
+	}
+	if cp := l.b.Compressors.Get(id); cp != nil {
+		return cp.Type
+	}
+	l.fail("圧縮機 %s がありません", id)
+	return ""
 }
 
 // inverseUnit は SI の値 p をテキストの単位に戻す(scale 倍の近似から、conv で p に戻る最短の表記)。

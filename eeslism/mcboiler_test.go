@@ -81,7 +81,7 @@ func TestBoidata(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			var d BoiCatDef
 			result := Boidata(tt.input, &d)
-			boica := buildBoiCat(&d)
+			boica := liftedBoiCat(&d)
 
 			if result != 0 {
 				t.Errorf("Boidata(%q) returned error code %d", tt.input, result)
@@ -471,7 +471,7 @@ func TestBoiDataIntegration(t *testing.T) {
 			t.Fatalf("Failed to set boiler data: %s", input)
 		}
 	}
-	boica := buildBoiCat(&d)
+	boica := liftedBoiCat(&d)
 
 	// Verify all parameters were set correctly
 	if boica.name != "TestIntegrationBoiler" {
@@ -882,4 +882,11 @@ func TestBoiprint_TypeLineOnce(t *testing.T) {
 	if got := buf.String(); got != want {
 		t.Errorf("boiprint(id=0) =\n%q\nwant\n%q", got, want)
 	}
+}
+
+// liftedBoiCat は BOI の DTO 1つを lift した Building から BOICA を組み立てる(テスト用)。
+func liftedBoiCat(d *BoiCatDef) *BOICA {
+	b := liftedEqcat(&EqcatInput{Boilers: []BoiCatDef{*d}}, nil, nil)
+	c := b.Boilers.items[0]
+	return buildBoiCat(c, b.refs().valuePtr(c.Rating))
 }

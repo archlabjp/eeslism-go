@@ -161,6 +161,32 @@ type Tank struct {
 	Gxr    *float64  `json:"gxr,omitempty"`    // 温度分布逆転時の混合係数 [-]
 	// Layout は槽分割と流入出口(テキストの `-S N=5 C:1-5 D:5-1 *`)。
 	Layout *TankLayout `json:"layout,omitempty"`
+
+	// textSpec は lift が読んだテキストの `-S` の語の並び(JSON には出ない)。textLayout は
+	// そのときの Layout の書き方(tankLayoutKey)。build は Layout が変わっていなければテキストの
+	// 語をそのまま使う(specTokens。TankLayout で表せない語も入力エラー・計算をテキストどおりにする)。
+	textSpec   []string
+	textLayout string
+}
+
+// specTokens は build が使う `-S` の語の並び(無ければ nil)。lift が読んだテキストから Layout が
+// 変わっていなければテキストの語、そうでなければ lower と同じ書き方(tankLayoutTokens)。
+func (t *Tank) specTokens() []string {
+	if t.textSpec != nil && tankLayoutKey(t.Layout) == t.textLayout {
+		return t.textSpec
+	}
+	if t.Layout == nil {
+		return nil
+	}
+	return tankLayoutTokens(t.Layout)
+}
+
+// tankLayoutKey は Layout の書き方(nil は "")。
+func tankLayoutKey(l *TankLayout) string {
+	if l == nil {
+		return ""
+	}
+	return strings.Join(tankLayoutTokens(l), " ")
 }
 
 // TankLayout は蓄熱槽の槽分割数と流入出口。
@@ -248,6 +274,29 @@ type Desiccant struct {
 	PackingDensity *float64 `json:"packingDensity,omitempty"`
 	Uad            *float64 `json:"uad,omitempty"` // 槽壁面の熱貫流率 [W/(m2·K)]
 	A              *float64 `json:"a,omitempty"`   // 槽表面積 [m2]
+
+	// textR・textMs・textRows は lift が読んだテキストの値(cm・g・g/cm3。JSON には出ない)。
+	// build はテキストの単位の値を使うので、SI の値がそこから変わっていなければテキストの値を
+	// そのまま使う(textUnits。Layer.textMM と同じ)。
+	textR, textMs, textRows *float64
+}
+
+// textUnits は build が使うテキストの単位の値(直径 cm・質量 g・充填密度 g/cm3)。lift が読んだ
+// テキストの値から SI の値が変わっていなければその値、そうでなければ lower と同じ逆換算。
+func (d *Desiccant) textUnits() (r, ms, rows *float64) {
+	pick := func(text, si *float64, conv func(*float64) *float64, scale float64, f func(float64) float64) *float64 {
+		if si == nil {
+			return nil
+		}
+		if text != nil && *conv(text) == *si {
+			return cloneF(text)
+		}
+		return inverseUnit(si, scale, f)
+	}
+	r = pick(d.textR, d.ParticleDiameter, cmToM, 100, func(x float64) float64 { return x / 100.0 })
+	ms = pick(d.textMs, d.Mass, gToKg, 1000, func(x float64) float64 { return x / 1000.0 })
+	rows = pick(d.textRows, d.PackingDensity, gcm3ToKgm3, 0.001, func(x float64) float64 { return x * 1000.0 })
+	return r, ms, rows
 }
 
 // EvapCooler は気化冷却器のカタログ(`EVPCOOLING`)。

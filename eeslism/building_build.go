@@ -27,6 +27,7 @@ var builtFromBuilding = map[string]bool{
 	"EXSRF": true, "PCM": true, "WINDOW": true, "SUNBRK": true, "WALL": true,
 	"ROOM": true, "RAICH": true, "VENT": true, "RESI": true, "APPL": true,
 	"DIVID": true, "COORDNT": true, "OBS": true, "TREE": true, "POLYGON": true, "SHDSCHTB": true,
+	"EQPCAT": true,
 }
 
 // scheduleBuilding はスケジュール(SCHTB・SCHNM)の構築元の Building を返す。文書が Building を
@@ -140,6 +141,10 @@ func sectionBuilding(sec *InputSection, exs []*EXSF) *Building {
 		for i := range sec.Appl.Rooms {
 			liftApplRow(b, b.rowRoom(sec.Appl.Rooms[i].RoomName), &sec.Appl.Rooms[i], 0)
 		}
+	// 機器カタログ。参照カタログ(reflist.efl・pumpfanlst.efl)は Compressors・PumpFanCurves に入れる。
+	// STANK の `-S` で表せない語はテキストのまま残す(Tank.textSpec。lift のエラーは捨てる)。
+	case "EQPCAT":
+		_ = liftEqcat(b, sec, nil)
 	// 日影計算の幾何。BDP の外表面・SHDSCHTB の被受照面は未解決の名前になる(構築は名前で引く)。
 	case "DIVID", "COORDNT", "OBS", "TREE", "POLYGON", "SHDSCHTB":
 		liftGeometry(b, func(k string) *InputSection {
@@ -181,6 +186,11 @@ func liftedPolygon(in *PolygonInput) *Building {
 
 func liftedShdschtb(in *ShdschtbInput) *Building {
 	return sectionBuilding(&InputSection{Name: "SHDSCHTB", Shdschtb: in}, nil)
+}
+
+// liftedEqcat は EQPCAT の DTO と参照カタログだけを lift した Building(Eqcadata・テスト用)。
+func liftedEqcat(in *EqcatInput, compressors []RefCompressorSpec, curves []PumpFanCurveSpec) *Building {
+	return sectionBuilding(&InputSection{Name: "EQPCAT", Eqcat: in, RefCompressors: compressors, PumpFanCurves: curves}, nil)
 }
 
 // liftedExsrf は EXSRF の DTO だけを lift した Building(Exsfdata・テスト用)。

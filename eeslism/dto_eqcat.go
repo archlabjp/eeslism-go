@@ -31,13 +31,13 @@ EQPCAT の読み込みは、入力ファイルとは別に **固定名の .efl �
 **「内容を parse して DTO の値で build に渡す」**形にしてあります
 (doc/library_api_design.md「外部ファイル依存は2パターンある」の①②の使い分け)。
 
-	buildEqcat(in, compressors, curves, Eqcat)
+	buildEqcat(liftedEqcat(in, compressors, curves), nil, nil, Eqcat, ferr)
 
 さらに `EqcatInput.Compressors` / `EqcatInput.PumpFanCurves` に同じ型のリストを
 持たせてあるので、**カタログファイルが1つも無くても DTO だけで機器カタログを
 定義できます**。
 
-	buildEqcat(in, nil, nil, Eqcat)   // ファイルシステムに一切触れない
+	buildEqcat(liftedEqcat(in, nil, nil), nil, nil, Eqcat, ferr)   // ファイルシステムに一切触れない
 
 同名なら DTO 内蔵のカタログが優先されます(WALL の `WallInput.Materials` と同じ)。
 

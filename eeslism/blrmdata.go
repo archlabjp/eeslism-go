@@ -76,6 +76,7 @@ parseRoom は ROOM セクションのトークン列を解釈して DTO を返�
 */
 func parseRoom(tokens *EeTokens, debug bool, ferr msgOut) *RoomInput {
 	in := new(RoomInput)
+	var roomLines []int // in.Rooms の元の行
 
 	// 部屋数(C版 Roomcount と同じ2パス走査)
 	N := Roomcount(tokens)
@@ -94,6 +95,8 @@ func parseRoom(tokens *EeTokens, debug bool, ferr msgOut) *RoomInput {
 		}
 
 		rd := RoomDef{Name: s}
+		roomLines = append(roomLines, section.prevLine())
+		var surfLines []int // rd.Surfaces の元の行
 
 		// 部位の設定を読み取り中かどうかを示すフラグ。
 		// 一度 true になるとその室の終わりまで false に戻らない。
@@ -111,6 +114,8 @@ func parseRoom(tokens *EeTokens, debug bool, ferr msgOut) *RoomInput {
 			}
 
 			line := section.GetLogicalLine()
+			lines := section.lastLineTokens() // line の各トークンの元の行
+			sdLine := 0                       // この部位の元の行
 
 			var sd RoomSurfaceDef
 
@@ -123,6 +128,11 @@ func parseRoom(tokens *EeTokens, debug bool, ferr msgOut) *RoomInput {
 				s := line[i]
 				if debug {
 					fmt.Fprintf(ferr.stdout(), "Roomdata1  s=%s\n", s)
+				}
+				// 部位の位置: 部位の記述が始まるトークン(部位の種類 `-X`・ラベル `xxx:`、
+				// または部位の読み取り中の行頭)の行。室の最初の論理行は室の設定値から始まる。
+				if sdLine == 0 && (compnameStart || strings.HasPrefix(s, "-") || strings.HasSuffix(s, ":")) && i < len(lines) {
+					sdLine = lines[i]
 				}
 
 				var st int
@@ -459,12 +469,18 @@ func parseRoom(tokens *EeTokens, debug bool, ferr msgOut) *RoomInput {
 				}
 			}
 
+			if sdLine == 0 && len(lines) > 0 {
+				sdLine = lines[0]
+			}
 			rd.Surfaces = append(rd.Surfaces, sd)
+			surfLines = append(surfLines, sdLine)
 		}
 
+		markLines(section, rd.Surfaces, surfLines) // in.Rooms[ri].Surfaces と同じ要素
 		in.Rooms = append(in.Rooms, rd)
 	}
 
+	markLines(tokens, in.Rooms, roomLines)
 	return in
 }
 

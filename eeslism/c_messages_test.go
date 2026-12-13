@@ -67,7 +67,7 @@ func TestParseInputDocument_SectionMarkers(t *testing.T) {
 
 	var stdout strings.Builder
 	Simc.Stdout = &stdout
-	parseInputDocument("../Base", bdata, "", "*\n", "*\n", Simc, 0)
+	parseInputDocument("../Base", bdata, "", "*\n", "*\n", Simc, 0, nil)
 	out := stdout.String()
 
 	want := "=== TITLE\n  Test   \n=== SCHTB\n=== ROOM\n=== E\nxxx <Eeinput> xxx xxxxx (Eeinput) xxxxx :   E\n=== *\n"
@@ -83,7 +83,7 @@ func TestParseInputDocument_StopsAtStar(t *testing.T) {
 
 	var stdout strings.Builder
 	Simc.Stdout = &stdout
-	parseInputDocument("../Base", bdata, "", "*\n", "*\n", Simc, 0)
+	parseInputDocument("../Base", bdata, "", "*\n", "*\n", Simc, 0, nil)
 	out := stdout.String()
 
 	want := "=== SCHTB\n=== *\n"

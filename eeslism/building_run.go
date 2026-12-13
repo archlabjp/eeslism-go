@@ -258,10 +258,11 @@ func ParseBuilding(r io.Reader, opts EntryOptions) (b *Building, err error) {
 	Simc.Loc = NewLOCAT()
 
 	var key int
-	bdata0 := Eesprera(name, files, Simc.msg())
+	// 元の入力の行番号を DTO → Building に運ぶ(Validate の ValidationError.Pos)
+	bdata0, lineMap := eesprera(name, files, Simc.msg())
 	EWKFile := strings.TrimSuffix(name, filepath.Ext(name))
-	bdata, schtba, schnma, week := Eespre(Simc, bdata0, EWKFile, &key)
-	doc := parseInputDocument(efl_path, bdata, week, schtba, schnma, Simc, key)
+	bdata, schtba, schnma, week, src := eespre(Simc, bdata0, lineMap, EWKFile, &key)
+	doc := parseInputDocument(efl_path, bdata, week, schtba, schnma, Simc, key, src)
 	return liftInputDocument(doc)
 }
 

@@ -63,6 +63,7 @@ func parsePCM(fi *EeTokens, ferr msgOut) *PCMInput {
 	N := PCMcount(fi)
 
 	in := new(PCMInput)
+	var lines []int // in.PCMs の元の行
 	if N > 0 {
 		in.PCMs = make([]PCMDef, 0, N)
 	}
@@ -78,6 +79,7 @@ func parsePCM(fi *EeTokens, ferr msgOut) *PCMInput {
 		}
 
 		d := PCMDef{Name: s}
+		lines = append(lines, fi.prevLine())
 
 		for !fi.IsEnd() {
 			s = fi.GetToken()
@@ -193,6 +195,7 @@ func parsePCM(fi *EeTokens, ferr msgOut) *PCMInput {
 		in.PCMs = append(in.PCMs, d)
 	}
 
+	markLines(fi, in.PCMs, lines)
 	return in
 }
 

@@ -28,6 +28,8 @@ func parseExsrf(section *EeTokens, ferr msgOut) *ExsrfInput {
 
 	// 最初の行: 全体に対する設定
 	line := section.GetLogicalLine()
+	section.markLine(in, section.lastLine())
+	var lines []int // in.Surfaces の元の行
 	for _, s := range line {
 		if strings.HasPrefix(s, "alo=") {
 			// 外表面総合伝達率[W/m2K]
@@ -58,6 +60,7 @@ func parseExsrf(section *EeTokens, ferr msgOut) *ExsrfInput {
 
 		// 外表面名
 		sf := ExsrfSurface{Name: line[0]}
+		lines = append(lines, section.lastLine())
 
 		for _, s := range line[1:max(len(line)-1, 1)] {
 			st := strings.IndexRune(s, '=')
@@ -109,6 +112,7 @@ func parseExsrf(section *EeTokens, ferr msgOut) *ExsrfInput {
 		in.Surfaces = append(in.Surfaces, sf)
 	}
 
+	markLines(section, in.Surfaces, lines)
 	return in
 }
 

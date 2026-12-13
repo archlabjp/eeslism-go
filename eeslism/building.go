@@ -319,6 +319,10 @@ type Building struct {
 	Schedules       Collection[Schedule, ScheduleID]     `json:"schedules"`
 	SwitchSchedules Collection[SwitchSchedule, SwitchID] `json:"switchSchedules"`
 
+	// pos は要素 → 元の入力テキストの行番号(ParseBuilding が lift で記録する。JSON には出ない。
+	// Clone は引き継ぐ)。Validate が ValidationError.Pos に使う(building_pos.go)。
+	pos posTable
+
 	// Raw は Building でまだ表現しないセクション(機器・系統・制御・VCFILE・日影幾何)。
 	// lower はそのまま InputDocument に戻す。Raw の中の名前参照(室名・スケジュール名・
 	// パネル名など)は名前のままなので、Building 側の要素を改名しても追随しない。
@@ -380,6 +384,7 @@ func (b *Building) Clone() *Building {
 		panic(fmt.Sprintf("eeslism: Building.Clone: %v", err))
 	}
 	c.titleC = b.titleC
+	b.clonePos(c) // 元の入力テキストの位置(JSON に出ない)
 	// Raw の原文(JSON に出ない。Format が使う)を引き継ぐ
 	if len(c.Raw) == len(b.Raw) {
 		for i := range c.Raw {

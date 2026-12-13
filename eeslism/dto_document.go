@@ -30,6 +30,12 @@ type InputDocument struct {
 	// applyInputDocument がカタログ(efl_path)から読む(Building 経路)。
 	dayweek *DayweekTable
 
+	// srcPos は DTO の要素(セクション・各要素のポインタ)→ 元の入力テキストの行番号
+	// (ParseBuilding だけが記録する。CLI の経路・JSON・lower で作った文書では nil)。
+	// DTO の型には位置を持たせず、この並行する表に持つ(JSON に出さず、DTO の比較に影響しない)。
+	// lift が Building の位置表に写す(building_pos.go)。
+	srcPos posTable
+
 	// Sections は本体のセクション。構築はこの順に行う。
 	// 室(ROOM)→換気(VENT)のように後のセクションが前のセクションで構築された
 	// モデルを名前で参照するため、C 版と同じく入力に現れた順を保つ。

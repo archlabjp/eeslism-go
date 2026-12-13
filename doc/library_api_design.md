@@ -914,7 +914,7 @@ type ValidationError struct {
 	Path string // 例: "rooms[居間].surfaces[2].windows[0].window"(名前のある要素は名前、無ければ添字)
 	Code string // "required" "range" "dangling-ref" "kind-mismatch" "duplicate" "ambiguous-ref" "order" "unsupported" "invalid"
 	Msg  string
-	Pos  int    // 入力テキストの行番号(提案。InputDocument が位置を持たないので現在は常に 0)
+	Pos  int    // 元の入力テキストの行番号(1始まり。0 は不明。下記「Pos(行番号)」)
 }
 ```
 
@@ -1121,19 +1121,64 @@ Validate はそれを内部変数名(Expr)と区別できずに通すが、RESI 
 
 ### Pos(行番号)
 
-今回は入れていない(`ValidationError.Pos` は常に 0)。設計:
+ParseBuilding で読んだ Building の Validate のエラー(`ValidationError.Pos`)と `*LiftError.Pos` に、問題の要素を
+書いた元の入力テキストの行番号を付けた(`building_pos.go`)。
 
-- 位置の元: `EeTokens` は行単位に作るので各トークンの行を持てる。ただし parse が見る bdata は Eesprera
-  (注釈・空行の除去)と Eespre(`%s`/`%sn`/WEEK の抜き出し、セクション名の改行、`*` の分離)を通った後の
-  テキストで、行番号は元の入力とずれる。Eesprera・Eespre に「出力行 → 元の行」の対応表(`[]int`)を持たせ、
-  `NewEeTokens` がトークンごとに元の行を記録する(`EeTokens.lines []int`)。
-- 記録先: InputDocument の各要素(EXSRF の行、WALL の行、ROOM の室・部位・窓、RESI/APPL/VENT の行、
-  SCHTB/SCHNM の行)に非公開の `pos int` を足し、各 parseXxx が要素の先頭トークンの行を入れる。
-- Building へ: lift が要素の pos を Building の要素の非公開フィールド(または Building が持つ
-  「Validate のパス → 行」の表)に写し、Validate が `ValidationError.Pos` に入れる。JSON・Clone では落としてよい
-  (テキスト由来の Building の診断用)。
-- 量: parseXxx(13 セクション)と DTO(約 30 型)・lift の全部に手が入るので、段階3(buildModel の
-  Building 直受け)と合わせて行うのがよい。
+**位置の型**: 行番号だけ(`int`、1始まり、0 は不明)。列は持たない(Validate のエラーは要素単位で、要素は行単位に
+書くので行で足りる)。ファイル名も持たない(入力は1ファイルで、名前は呼び出し側が `EntryOptions.Name` で知っている。
+材料のカタログ等、入力以外のファイルの位置は表さない)。`ValidationError.Pos` の型・JSON(`pos,omitempty`)は
+既存のまま。
+
+**DTO の原則との整合**: 位置は DTO・Building の公開型に入れない(フィールドを足さない)。「生トークンを残さない」
+「JSON で往復」を保つため、どちらも**並行する位置表**に持つ。
+
+| 層 | 置き場所 | キー → 値 |
+|---|---|---|
+| トークン | `EeTokens.lines`(tokens と並行) | トークン → 元の行 |
+| DTO | `InputDocument.srcPos`(非公開 `posTable`) | DTO 要素のポインタ(`&in.Rooms[i]`、`&rd.Surfaces[j]`、`*RunSpec` 等)→ 行 |
+| Building | `Building.pos`(非公開 `posTable`) | Building 要素のポインタ(`*Room`、`*Surface`、`*AirFlow` 等)→ 行 |
+
+DTO 構造体に非公開フィールドを足す案は、DTO の単体テスト(`cmp.Diff`)が非公開フィールドで panic し、また DTO の
+比較(lower の不動点等)に位置が混ざるので採らなかった。JSON には出ない。JSON から作った Building・
+プログラムで追加した要素は表に無く Pos は 0。`Clone`(と `EffectiveDefaults`)は表を引き継ぐ(元と複製を同じ順で
+走査して要素を突き合わせる `clonePos`)。CLI の経路(Eeinput)は位置を記録しない(`parseInputDocument` の src が nil)。
+
+**前処理での対応づけ**:
+
+- `eesprera`(Eesprera の本体。Eesprera は文字列だけを返すラッパー)が「出力の行 → 元の行」の表を返す
+  (注釈・空行だけの行を落とすので行がずれる)。
+- `NewEeTokens` は各トークンに渡された文字列での行番号を付ける。`eespre`(Eespre の本体)は Eesprera の出力の
+  トークンを表で元の行に直し(`mapLines`)、論理行を組み立て直す。Eespre は論理行の連結・`%s`/`%sn` 行の切り出し・
+  WEEK の分離・セクション名や `*` の改行を行うが、**トークンの並びは変えない**(改行の位置だけが変わる)。そこで
+  行単位ではなく、bdata・schtba・schnma それぞれの「改行以外のトークンの元の行」を並びで持つ(`inputSrc`。WEEK と
+  `wbmlist=` は行1つ)。`parseInputDocument` は再トークン化したトークン列に順に割り当てる(`setSrcLines`。数が
+  合わなければ全部不明)。出力のテキスト(.ewk を含む)は変えない。
+- parseXxx は要素を作るときに先頭トークンの行(`lastLine`・`prevLine`)を控え、要素の並びが確定してから
+  (append の途中では要素のアドレスが変わる)`markLines` で表に記録する。ROOM の部位は論理行の中の部位の記述が
+  始まるトークン(`-X`・ラベル `xxx:`、部位の読み取り中なら行頭)の行(室の最初の論理行は室の設定値から始まるため)。
+
+**対象にした要素**: GDAT(`run` = セクション名の行、`run.run` = RUN の行)、WEEK、EXSRF(既定値の行・外表面)、
+材料(`wbmlist=` を書いた場合はその行、既定のカタログなら 0)、PCM、壁体、窓、日除け、室、部位、VENT(換気・すきま風)、
+室間換気、RESI(在室者・快適性)、APPL(照明・機器顕熱・潜熱・電力・ガス)、SCHTB/SCHNM(季節・曜日・1日/年間の設定値・
+切替スケジュール)。同じ室の VENT/RESI/APPL が複数行あれば、入れ物(`Ventilation` 等)は最初の行、中身(`Outdoor` 等)は
+それを書いた行。lift がテキストの約束事を解いて作った値(ラベルの引き継ぎで明示した部位の外表面・隣室、
+`*sfe` の引き継ぎ、日除けのタイプの引き継ぎ)は、その値を持つ要素(部位・室・日除け)を書いた行を指す。
+`*LiftError` は重複・順序違反のセクション名の行、未定義の室を書いた VENT/RESI/APPL の行。
+
+**Validate が Pos を埋める**: Validate の各検査には手を入れず、最後に `fillPos` がエラーのパスから要素を引く。
+`posElements` が位置を持ちうる要素を Validate と同じパスの書き方(`elemPath`。名前の形と添字の形の両方)で列挙し、
+エラーのパスに最も長く前置一致する要素(`.` か `[` の手前まで)の行を入れる。その要素が位置を持たなければ
+(追加した要素)親の行ではなく 0。対応する要素の無いエラー(`run required` = GDAT が無い、`materials required` 等)
+は 0。名前が重複する要素は名前の形のパスでは最初の要素の行になる(重複そのものは添字の形で報告される)。
+
+**Error()**: Pos があれば `"行 N: パス: 説明 (種類)"`、無ければ従来どおり `"パス: 説明 (種類)"`。
+`*LiftError` も同様に `"eeslism: 行 N: セクション を Building で表せません: 説明"`。CLI は Validate・lift の
+エラーを表示しない(viaBuilding は捨てる)ので、CLI の C 互換メッセージ・終了コードは変わらない。
+解析段の `*ParseError`・`*ExitError` には位置を付けていない。
+
+**機器・系統・制御への適用**: 同じ方法で付ける。(1) parseXxx(parseEqcat・parseCompo・parsePath・parseContl)で
+要素の行を控えて `markLines`/`markLine` で記録、(2) lift で `addAt`/`b.setPos(要素, src[&DTO要素])`、
+(3) `posElements` にその要素とパス(Validate のパスと同じ書き方)を足す。Validate の検査そのものは変えなくてよい。
 
 ### 検証(段階2)
 
@@ -1150,6 +1195,10 @@ Validate はそれを内部変数名(Expr)と区別できずに通すが、RESI 
 | `TestRun_Errors` | Validate の問題 → `ValidationErrors`(何も書かない)、Output なし・nil・取り消し済み、気象データ・カタログが無い → `*ExitError` | — |
 | `TestRun_ContextDeadline` / `TestRun_NoLeak` / `TestRun_Concurrent` | Building 経路の年間計算を 300 ms で中断(期限から 100 ms 以内に返る)、中断・入力エラー・正常を繰り返して FD・ゴルーチンが増えない、並行実行(年間計算の取り消しと混在)が単独実行と一致(`-race`) | — |
 | `TestParseBuilding_Errors` | 回帰163件: 71件が `*ParseError`(終了コード・文言が CLI と一致、標準出力も CLI と同じ)、5件 `*LiftError`、87件は解析成功 | — |
+| `TestBuildingPos_FuzzRegress` | 回帰ケースのうち Building の段階で検出する34件(Validate 29、`*LiftError` 5)で、Pos が問題の要素の行(入力から正規表現で求めた行。GDAT が無い7件は 0)を指す | 全件一致 |
+| `TestBuildingPos_CommentsAndSchedules` | 注釈・空行・`%s`/`%sn` 行(ROOM の途中を含む)・WEEK・複数行の論理行を含む入力で、Validate の Pos と28要素の位置が目印の行と一致 | 一致 |
+| `TestBuildingPos_JSONCloneEdit` | JSON から作った Building は Pos 0(JSON に位置が出ない)、Clone・EffectiveDefaults は同じ Pos、追加した壁体・部位は 0、元の要素は元の行、Error() の形 | — |
+| `TestBuildingPos_AllCases` | 比較テストの入力(既定は代表、`EESLISM_BUILDING_ALL=1` で全114件)で材料以外の全要素が位置を持ち、その行に要素の名前(部位は `-X`)がある。CLI の経路は位置を記録しない | 全件一致 |
 | `FuzzEntryBuilding` | 不変条件に「CLI 経路は Building を通さない経路と完全一致」を追加 | 5分(24,856 実行)で違反なし。途中で見つかった1件(`;` が語に付いた題目が lift → lower で空白1つ変わる)は題目の原形の保持で直し、`testdata/fuzz/FuzzEntryBuilding` に回帰入力として残した |
 
 ### 段階3への申し送り
@@ -1163,7 +1212,8 @@ Validate はそれを内部変数名(Expr)と区別できずに通すが、RESI 
   テキストと違いうる。内部変数名の一覧(室名_Tr 等)を Validate が作れるようにするのが本筋。
 - **Raw の名前・原文**: Raw(機器・系統・制御・日影)の中の室名等は文字列のまま改名に追従せず、Format は原文を
   書くので Raw の DTO 編集は反映されない。機器・系統を Building に表すときに解消する。
-- **Pos(行番号)**: 上記「Pos」の設計(Eesprera/Eespre の行対応表 → EeTokens → DTO の pos → lift → Validate)。
+- **Pos(行番号)**: 外皮の範囲は実装済み(上記「Pos(行番号)」)。機器・系統・制御を Building に表すときに、
+  その要素も同じ方法(parse で `markLines` → lift で `setPos` → `posElements` にパス)で位置を付ける。
 - **Run の標準出力**: テキスト経路の解析段の通常メッセージ("=== ..."、`<<Gdata>>` 等)は出さない。
   必要なら applyInputDocument の Building 経路で `printGdat` 等を出す。
 - **ensureSystemSections**: 外皮だけの Building のために Run/Format が空の SYSCMP/SYSPTH を足す。機器・系統を

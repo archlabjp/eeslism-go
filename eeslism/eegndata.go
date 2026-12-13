@@ -101,6 +101,7 @@ sectionLoop:
 		case "FILE":
 			parseGdatFile(line, &in.Files, ferr)
 		case "RUN":
+			section.markLine(in.run(), section.lastLine())
 			parseGdatRun(line, in.run(), ferr)
 		case "PRINT":
 			parseGdatPrint(line, &in.Print, ferr)

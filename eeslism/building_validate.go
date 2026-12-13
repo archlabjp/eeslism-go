@@ -24,12 +24,19 @@ type ValidationError struct {
 	Code string `json:"code"`
 	// Msg は説明。
 	Msg string `json:"msg"`
-	// Pos は入力テキスト上の位置(行番号)。InputDocument が位置を持たないので現在は常に 0
-	// (doc/library_api_design.md「建物モデル Building」の提案を参照)。
+	// Pos は問題の要素を書いた元の入力テキストの行番号(1始まり)。0 は不明。
+	// ParseBuilding で読んだ Building の要素だけが位置を持つ(Path が指す要素、無ければその親の
+	// 要素の行)。JSON から作った Building・プログラムで追加した要素・テキストに対応する行の無い
+	// 問題(GDAT が無い等)では 0。材料は入力テキストではなくカタログにあるので、`wbmlist=` で
+	// カタログを指定した場合はその行、既定のカタログなら 0。
 	Pos int `json:"pos,omitempty"`
 }
 
+// Error は "行 N: パス: 説明 (種類)" を返す(Pos が 0 なら "行 N: " を付けない)。
 func (e ValidationError) Error() string {
+	if e.Pos > 0 {
+		return fmt.Sprintf("行 %d: %s: %s (%s)", e.Pos, e.Path, e.Msg, e.Code)
+	}
 	return fmt.Sprintf("%s: %s (%s)", e.Path, e.Msg, e.Code)
 }
 
@@ -64,6 +71,7 @@ func (b *Building) Validate() error {
 	if len(v.errs) == 0 {
 		return nil
 	}
+	b.fillPos(v.errs) // 元の入力テキストの行番号(ParseBuilding で読んだ要素だけ)
 	return v.errs
 }
 

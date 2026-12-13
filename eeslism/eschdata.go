@@ -204,6 +204,15 @@ func schtbEntryTokens(section *EeTokens) []string {
 	return fields
 }
 
+// lineOfField は schtbEntryTokens が返した k 番目のトークンの元の行(lines は
+// lastLineTokens。不明なら 0)。
+func lineOfField(lines []int, k int) int {
+	if k < len(lines) {
+		return lines[k]
+	}
+	return 0
+}
+
 // parseSchtb は SCHTB のトークン列を解釈して DTO を返す。
 //
 // ここでは字句解釈だけを行い、名前解決(季節名→添字など)・通日への変換・
@@ -221,6 +230,7 @@ func schtbEntryTokens(section *EeTokens) []string {
 // それに合わせている。
 func parseSchtb(section *EeTokens) *SchtbInput {
 	in := new(SchtbInput)
+	var ssnLines, wkdLines, vlLines, swLines []int // 各定義の元の行
 
 	// C版 eschdata.c の `char code`(関数スコープのローカル)に相当。
 	// sscanf が切替コードの読み取りに失敗したときに直前の値が残るのを再現する。
@@ -238,10 +248,13 @@ func parseSchtb(section *EeTokens) *SchtbInput {
 		switch s {
 		case "-ssn", "SSN":
 			// 季節設定
-			for _, tok := range schtbEntryTokens(section) {
+			fields := schtbEntryTokens(section)
+			lines := section.lastLineTokens() // fields の各トークンの元の行(fields は論理行の先頭部分)
+			for k, tok := range fields {
 				if !strings.ContainsRune(tok, '-') {
 					// 季節名
 					in.Seasons = append(in.Seasons, SeasonDef{Name: tok})
+					ssnLines = append(ssnLines, lineOfField(lines, k))
 					continue
 				}
 				// 開始日・終了日
@@ -258,6 +271,7 @@ func parseSchtb(section *EeTokens) *SchtbInput {
 			if len(fields) == 0 {
 				continue
 			}
+			wkdLines = append(wkdLines, section.lastLine())
 			in.Weekdays = append(in.Weekdays, WeekdayDef{
 				Name: fields[0], // 曜日名
 				Days: append([]string(nil), fields[1:]...),
@@ -265,10 +279,13 @@ func parseSchtb(section *EeTokens) *SchtbInput {
 
 		case "-v", "VL":
 			// 設定値スケジュール定義
-			for _, tok := range schtbEntryTokens(section) {
+			fields := schtbEntryTokens(section)
+			lines := section.lastLineTokens()
+			for k, tok := range fields {
 				if !strings.ContainsRune(tok, '(') {
 					// 設定値名
 					in.ValueSchedules = append(in.ValueSchedules, DayValueSchedule{Name: tok})
+					vlLines = append(vlLines, lineOfField(lines, k))
 					continue
 				}
 				// 開始時分, 設定値, 終了時分
@@ -299,9 +316,14 @@ func parseSchtb(section *EeTokens) *SchtbInput {
 				sw.Periods = append(sw.Periods, p)
 			}
 			in.SwitchSchedules = append(in.SwitchSchedules, sw)
+			swLines = append(swLines, section.lastLine())
 		}
 	}
 
+	markLines(section, in.Seasons, ssnLines)
+	markLines(section, in.Weekdays, wkdLines)
+	markLines(section, in.ValueSchedules, vlLines)
+	markLines(section, in.SwitchSchedules, swLines)
 	return in
 }
 
@@ -453,6 +475,7 @@ func Schdata(schnma string, dsn string, daywk []int, Schdl *SCHDL, ferr msgOut) 
 // 添字への解決は buildSchnm が行う(規範「セクション間参照は名前で持つ」)。
 func parseSchnm(section *EeTokens, ferr msgOut) *SchnmInput {
 	in := new(SchnmInput)
+	var lines []int // in.Schedules の元の行
 
 	for section.IsEnd() == false {
 		s := section.GetToken()
@@ -498,8 +521,10 @@ func parseSchnm(section *EeTokens, ferr msgOut) *SchnmInput {
 		}
 
 		in.Schedules = append(in.Schedules, def)
+		lines = append(lines, section.lastLine())
 	}
 
+	markLines(section, in.Schedules, lines)
 	return in
 }
 

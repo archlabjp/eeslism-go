@@ -70,6 +70,7 @@ func parseResi(fi *EeTokens, ferr msgOut) *ResiInput {
 	errFmt := fmt.Sprintf(ERRFMT, "RESI")
 
 	in := new(ResiInput)
+	var lines []int // in.Rooms の元の行
 
 	for fi.IsEnd() == false {
 		var s string
@@ -86,6 +87,7 @@ func parseResi(fi *EeTokens, ferr msgOut) *ResiInput {
 		}
 
 		rd := ResiDef{RoomName: s}
+		lines = append(lines, fi.prevLine())
 
 		for {
 			s = fi.GetToken()
@@ -144,6 +146,7 @@ func parseResi(fi *EeTokens, ferr msgOut) *ResiInput {
 		in.Rooms = append(in.Rooms, rd)
 	}
 
+	markLines(fi, in.Rooms, lines)
 	return in
 }
 
@@ -231,6 +234,7 @@ func parseAppl(fi *EeTokens, ferr msgOut) *ApplInput {
 	errFmt := fmt.Sprintf(ERRFMT, "APPL")
 
 	in := new(ApplInput)
+	var lines []int // in.Rooms の元の行
 
 	for fi.IsEnd() == false {
 		var s string
@@ -247,6 +251,7 @@ func parseAppl(fi *EeTokens, ferr msgOut) *ApplInput {
 		}
 
 		ad := ApplDef{RoomName: s}
+		lines = append(lines, fi.prevLine())
 
 		for fi.IsEnd() == false {
 			s = fi.GetToken()
@@ -335,6 +340,7 @@ func parseAppl(fi *EeTokens, ferr msgOut) *ApplInput {
 		in.Rooms = append(in.Rooms, ad)
 	}
 
+	markLines(fi, in.Rooms, lines)
 	return in
 }
 

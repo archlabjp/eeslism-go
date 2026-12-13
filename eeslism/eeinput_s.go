@@ -36,6 +36,17 @@ type EeTokens struct {
 	tokens []string
 	pos    int
 
+	// lines は tokens と並行に、各トークンが元の入力テキストの何行目(1始まり)から来たかを持つ
+	// (0 は不明。nil なら全部不明)。NewEeTokens は渡された文字列の行番号を入れ、
+	// Eespre の行対応(setSrcLines・mapLines)で元の入力の行番号に直す。
+	// Building の Validate の位置(ValidationError.Pos)のためだけに使う。
+	lines []int
+	// rec は parseXxx が DTO の要素の元の行を記録する表(nil なら記録しない)。GetSection で
+	// 切り出したトークン列も同じ表を共有する。
+	rec posTable
+	// lastStart, lastEnd は直前の GetLogicalLine が読んだトークンの範囲 [lastStart, lastEnd)。
+	lastStart, lastEnd int
+
 	// badSemicolon は `;` がトークンの途中にある最初のトークン(NewEeTokens が検出)。
 	// 空なら問題なし。入力エラーとしての報告は Eespre が行う。
 	badSemicolon string
@@ -145,10 +156,13 @@ func NewEeTokens(s string) *EeTokens {
 	reader := strings.NewReader(s)
 	scanner := bufio.NewScanner(reader)
 	tokens := make([]string, 0)
+	lines := make([]int, 0)
 	badSemicolon := ""
+	lineNo := 0
 	for scanner.Scan() {
 		//行単位の処理
 		line := scanner.Text()
+		lineNo++
 
 		// コメントの除去 (!=は演算子なのでコメントとして扱わない)
 		commentIdx := -1
@@ -175,8 +189,10 @@ func NewEeTokens(s string) *EeTokens {
 				s = s[:len(s)-1]
 				if s != "" {
 					tokens = append(tokens, s)
+					lines = append(lines, lineNo)
 				}
 				tokens = append(tokens, ";")
+				lines = append(lines, lineNo)
 			} else if strings.ContainsRune(s, ';') {
 				// `a;b` のように `;` がトークンの途中にある。Go 版のトークン分割では
 				// 扱えないので記録しておき、Eespre が入力エラーとして報告する。
@@ -184,15 +200,18 @@ func NewEeTokens(s string) *EeTokens {
 					badSemicolon = s
 				}
 				tokens = append(tokens, s)
+				lines = append(lines, lineNo)
 			} else {
 				tokens = append(tokens, s)
+				lines = append(lines, lineNo)
 			}
 		}
 
 		//改行
 		tokens = append(tokens, "\n")
+		lines = append(lines, lineNo)
 	}
-	return &EeTokens{tokens: tokens, pos: 0, badSemicolon: badSemicolon}
+	return &EeTokens{tokens: tokens, lines: lines, pos: 0, badSemicolon: badSemicolon}
 }
 
 /*
@@ -259,6 +278,9 @@ GetLogicalLine (Get Tokens for a Logical Line)
 func (t *EeTokens) GetLogicalLine() []string {
 	var logiline []string
 	var filtered []string
+
+	t.lastStart = t.pos
+	defer func() { t.lastEnd = t.pos }()
 
 	if t.pos >= len(t.tokens) {
 		// 入力の終端(壊れた入力で `*` や `;` が足りないとき)。空の論理行を返す。
@@ -360,13 +382,13 @@ func (t *EeTokens) GetSection() *EeTokens {
 	// find `*` at start of some line
 	for i := t.pos; i < len(t.tokens); i++ {
 		if i > 0 && t.tokens[i-1] == "\n" && t.tokens[i] == "*" {
-			section := &EeTokens{tokens: t.tokens[t.pos : i+1], pos: 0}
+			section := &EeTokens{tokens: t.tokens[t.pos : i+1], lines: t.linesIn(t.pos, i+1), rec: t.rec, pos: 0}
 			t.pos = i + 1
 			return section
 		}
 	}
 	// not found
-	section := &EeTokens{tokens: t.tokens[t.pos:], pos: 0}
+	section := &EeTokens{tokens: t.tokens[t.pos:], lines: t.linesIn(t.pos, len(t.tokens)), rec: t.rec, pos: 0}
 	t.pos = len(t.tokens)
 	return section
 }
@@ -484,6 +506,122 @@ func (t *EeTokens) GetInt() int {
 	var i int
 	fmt.Sscanf(t.GetToken(), "%d", &i)
 	return i
+}
+
+// ---------------------------------------------------------------------------
+// 元の入力テキストの行番号(Building の Validate の位置。Go 独自)
+// ---------------------------------------------------------------------------
+
+// lineAt は i 番目のトークンの元の行番号(不明なら 0)。
+func (t *EeTokens) lineAt(i int) int {
+	if i < 0 || i >= len(t.lines) || len(t.lines) != len(t.tokens) {
+		return 0
+	}
+	return t.lines[i]
+}
+
+// linesIn は [from, to) のトークンの行番号(GetSection が切り出すトークン列用)。
+func (t *EeTokens) linesIn(from, to int) []int {
+	if len(t.lines) != len(t.tokens) {
+		return nil
+	}
+	return t.lines[from:to]
+}
+
+// prevLine は直前に GetToken で読んだトークンの元の行番号。
+func (t *EeTokens) prevLine() int {
+	return t.lineAt(t.pos - 1)
+}
+
+// lastLineTokens は直前の GetLogicalLine が返したトークン(改行を除く)それぞれの元の行番号
+// (GetLogicalLine の戻り値と同じ並び)。
+func (t *EeTokens) lastLineTokens() []int {
+	var out []int
+	for i := t.lastStart; i < t.lastEnd && i < len(t.tokens); i++ {
+		if t.tokens[i] != "\n" {
+			out = append(out, t.lineAt(i))
+		}
+	}
+	return out
+}
+
+// lastLine は直前の GetLogicalLine が返した論理行の先頭トークンの元の行番号。
+func (t *EeTokens) lastLine() int {
+	for i := t.lastStart; i < t.lastEnd && i < len(t.tokens); i++ {
+		if t.tokens[i] != "\n" {
+			return t.lineAt(i)
+		}
+	}
+	return 0
+}
+
+// mapLines は NewEeTokens が入れた「渡された文字列の行番号」を、m(文字列の k 行目 → 元の行、
+// m[k-1])で元の入力の行番号に直す。m が nil なら全部不明にする。
+func (t *EeTokens) mapLines(m []int) {
+	if m == nil {
+		t.lines = nil
+		return
+	}
+	for i, l := range t.lines {
+		if l >= 1 && l <= len(m) {
+			t.lines[i] = m[l-1]
+		} else {
+			t.lines[i] = 0
+		}
+	}
+}
+
+// setSrcLines は改行以外のトークンに順に src の行番号を割り当てる(改行は 0)。
+// Eespre が組み立てたテキストは元のトークンの並びを保つ(改行の位置だけが変わる)ので、
+// トークン単位で対応づける。数が合わなければ全部不明にする。
+func (t *EeTokens) setSrcLines(src []int) {
+	n := 0
+	for _, tok := range t.tokens {
+		if tok != "\n" {
+			n++
+		}
+	}
+	if src == nil || n != len(src) {
+		t.lines = nil
+		return
+	}
+	lines := make([]int, len(t.tokens))
+	k := 0
+	for i, tok := range t.tokens {
+		if tok != "\n" {
+			lines[i] = src[k]
+			k++
+		}
+	}
+	t.lines = lines
+}
+
+// markLine は DTO の要素 key(並びが確定した後のポインタ)の元の行を記録する。
+func (t *EeTokens) markLine(key any, line int) {
+	if t.rec != nil && line > 0 {
+		t.rec[key] = line
+	}
+}
+
+// markLines は s の各要素(&s[i])に lines[i] の行を記録する。parseXxx が要素を append し
+// 終えて並びが確定してから呼ぶ(append の途中では要素のアドレスが変わる)。
+func markLines[T any](t *EeTokens, s []T, lines []int) {
+	if t.rec == nil {
+		return
+	}
+	for i := range s {
+		if i < len(lines) {
+			t.markLine(&s[i], lines[i])
+		}
+	}
+}
+
+// newEeTokensSrc は NewEeTokens に、改行以外のトークンの元の行番号 src を付けたもの
+// (src が nil なら行番号は不明)。
+func newEeTokensSrc(s string, src []int) *EeTokens {
+	t := NewEeTokens(s)
+	t.setSrcLines(src)
+	return t
 }
 
 /*
@@ -612,7 +750,7 @@ func Eeinput(Ipath string, efl_path string, bdata, week, schtba, schnma string, 
 	}
 
 	// 全セクションのパース(テキスト → InputDocument。Simc の実行条件には触らない)
-	doc := parseInputDocument(efl_path, bdata, week, schtba, schnma, Simc, key)
+	doc := parseInputDocument(efl_path, bdata, week, schtba, schnma, Simc, key, nil)
 	if Simc.docHook != nil {
 		doc = Simc.docHook(doc) // テスト専用(EntryOptions.docHook)
 	}
@@ -845,8 +983,18 @@ InputDocument に入れる(読めないときの入力エラーを従来と同�
 全セクションの `=== ...` の後にまとめて出る(エラー・警告メッセージの順序は C 版に
 合わせない方針)。
 */
-func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Simc *SIMCONTL, key int) *InputDocument {
+//
+// src は Eespre が作ったテキストのトークンと元の入力の行の対応(eespre が返すもの)。nil なら
+// DTO の各要素の元の行(Building の Validate の位置)は記録しない(0 のまま)。
+func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Simc *SIMCONTL, key int, src *inputSrc) *InputDocument {
 	doc := new(InputDocument)
+	var rec posTable // DTO の要素 → 元の行(doc.srcPos)
+	if src == nil {
+		src = new(inputSrc)
+	} else {
+		rec = posTable{}
+		doc.srcPos = rec
+	}
 
 	Err := fmt.Sprintf(ERRFMT, "(Eeinput)")
 
@@ -862,6 +1010,7 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 	doc.dayweek = readDayweekCatalog(efl, Simc)
 	if key != 0 {
 		doc.Week = parseWeek(week, Simc.msg())
+		rec.set(doc.Week, src.week)
 	}
 	// 曜日表の入力エラー(WEEK の月日の範囲等)は C版と同じくここで出す
 	// (作った表は捨てる。Simc.Daywk への適用は applyInputDocument)。
@@ -870,11 +1019,17 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 	// -------------------------------------------------------
 	// スケジュ－ル表、季節・曜日によるスケジュ－ル表の組み合わせの読み取り
 	// -------------------------------------------------------
-	doc.Schtb = parseSchtb(NewEeTokens(schtba))
-	doc.Schnm = parseSchnm(NewEeTokens(schnma), Simc.msg())
+	schtbTokens := newEeTokensSrc(schtba, src.schtba)
+	schtbTokens.rec = rec
+	doc.Schtb = parseSchtb(schtbTokens)
+	schnmTokens := newEeTokensSrc(schnma, src.schnma)
+	schnmTokens.rec = rec
+	doc.Schnm = parseSchnm(schnmTokens, Simc.msg())
 
 	// 入力を正規化することで後処理を簡単にする
-	tokens := NewEeTokens(bdata)
+	tokens := newEeTokensSrc(bdata, src.bdata)
+	tokens.rec = rec
+	var secLines []int // doc.Sections のセクション名の行
 
 	// C版 eespre が bdata.ewk の末尾に施す書き換え(cEespreTail)を受けたかどうか。
 	// 受けた場合、入力の最後のトークンの後に C版と同じく `*` を1つ補う。
@@ -906,6 +1061,7 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 		}
 
 		sec := InputSection{Name: s}
+		secLine := tokens.prevLine() // セクション名の元の行
 		srcStart := tokens.GetPos() // Raw セクションの原文(Building.Format 用)の開始位置
 
 		switch s {
@@ -947,6 +1103,11 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 			section := tokens.GetSection()
 			sec.Wall = parseWall(section, Simc.msg())
 			sec.WallCatalog = parseWbmlist(fbm, Simc.msg())
+			for i := range sec.WallCatalog {
+				// 材料は入力テキストではなくカタログにある。`wbmlist=` で指定したなら
+				// その行を材料の位置とする(既定の wbmlist.efl なら 0)。
+				rec.set(&sec.WallCatalog[i], src.wbmlist)
+			}
 
 		case "WINDOW":
 			sec.Window = parseWindow(tokens.GetSection(), Simc.msg())
@@ -1054,7 +1215,9 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 			sec.src = append(rawSource(nil), tokens.tokens[srcStart:tokens.GetPos()]...)
 		}
 		doc.Sections = append(doc.Sections, sec)
+		secLines = append(secLines, secLine)
 	}
+	markLines(tokens, doc.Sections, secLines)
 
 	// 最後の語が書き換えられた場合、C版ではその後に eespre が補った `*` を読んで終わる
 	if tailRewritten && !endMarkSeen {

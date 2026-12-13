@@ -79,6 +79,7 @@ func Walldata(section *EeTokens, fbmlist string, Wall *[]*WALL, dfwl *DFWL, pcm 
 // 屋根/天井の層順反転・派生量計算(Walli など)は一切行わない(buildWall の担当)。
 func parseWall(section *EeTokens, ferr msgOut) *WallInput {
 	in := new(WallInput)
+	var lines []int // in.Walls の元の行
 
 	for section.IsEnd() == false {
 		line := section.GetLogicalLine()
@@ -91,6 +92,7 @@ func parseWall(section *EeTokens, ferr msgOut) *WallInput {
 		}
 
 		var wd WallDef
+		lines = append(lines, section.lastLine())
 
 		// (1) 部位・壁体名の読み取り
 		s := line[0]
@@ -227,6 +229,7 @@ func parseWall(section *EeTokens, ferr msgOut) *WallInput {
 		in.Walls = append(in.Walls, wd)
 	}
 
+	markLines(section, in.Walls, lines)
 	return in
 }
 
@@ -716,6 +719,7 @@ func parseWindow(section *EeTokens, ferr msgOut) *WindowInput {
 	E := fmt.Sprintf(ERRFMT, "WINDOW")
 
 	in := new(WindowInput)
+	var lines []int // in.Windows の元の行
 
 	for section.IsEnd() == false {
 		line := section.GetLogicalLine()
@@ -729,6 +733,7 @@ func parseWindow(section *EeTokens, ferr msgOut) *WindowInput {
 		}
 
 		var wd WindowDef
+		lines = append(lines, section.lastLine())
 
 		// 名称
 		wd.Name = line[0]
@@ -798,6 +803,7 @@ func parseWindow(section *EeTokens, ferr msgOut) *WindowInput {
 		in.Windows = append(in.Windows, wd)
 	}
 
+	markLines(section, in.Windows, lines)
 	return in
 }
 
@@ -917,6 +923,7 @@ func Snbkdata(section *EeTokens, dsn string, Snbk *[]*SNBK, ferr msgOut) {
 // (WALL/WINDOW と違い前方一致は使われていない。)
 func parseSunbrk(section *EeTokens, ferr msgOut) *SunbrkInput {
 	in := new(SunbrkInput)
+	var lines []int // in.Sunbreaks の元の行
 	Er := fmt.Sprintf(ERRFMT, "SUNBRK")
 
 	for section.IsEnd() == false {
@@ -935,6 +942,7 @@ func parseSunbrk(section *EeTokens, ferr msgOut) *SunbrkInput {
 		}
 
 		var sd SunbrkDef
+		lines = append(lines, section.lastLine())
 
 		// 名前
 		sd.Name = fields[0]
@@ -994,6 +1002,7 @@ func parseSunbrk(section *EeTokens, ferr msgOut) *SunbrkInput {
 		in.Sunbreaks = append(in.Sunbreaks, sd)
 	}
 
+	markLines(section, in.Sunbreaks, lines)
 	return in
 }
 

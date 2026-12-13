@@ -109,6 +109,7 @@ DTO 化にあたって C版 blrmvent.c の `else` 節に相当する解析を実
 */
 func parseVent(fi *EeTokens, ferr msgOut) *VentInput {
 	in := new(VentInput)
+	var lines, interLines []int // in.Rooms・in.InterRooms の元の行
 
 	for fi.IsEnd() == false {
 		line := fi.GetLogicalLine()
@@ -127,11 +128,13 @@ func parseVent(fi *EeTokens, ferr msgOut) *VentInput {
 		if len(line) >= 2 && line[1] != ";" && !strings.Contains(line[1], "=") {
 			if d, ok := parseInterRoomVent(line, ferr); ok {
 				in.InterRooms = append(in.InterRooms, d)
+				interLines = append(interLines, fi.lastLine())
 			}
 			continue
 		}
 
 		vd := VentDef{RoomName: name1}
+		lines = append(lines, fi.lastLine())
 
 		if len(line) >= 2 {
 			for _, s := range line[1 : len(line)-1] {
@@ -164,6 +167,8 @@ func parseVent(fi *EeTokens, ferr msgOut) *VentInput {
 		in.Rooms = append(in.Rooms, vd)
 	}
 
+	markLines(fi, in.Rooms, lines)
+	markLines(fi, in.InterRooms, interLines)
 	return in
 }
 

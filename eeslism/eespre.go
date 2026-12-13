@@ -16,6 +16,14 @@ import (
 // files は入力の読み出し元と .ewk の書き出し先(EntryOptions.InputFS / Input / Output)。
 // nil なら OS のファイルシステム(file は OS のパス)。
 func Eesprera(file string, files *runFiles, ferr msgOut) string {
+	bdata0, _ := eesprera(file, files, ferr)
+	return bdata0
+}
+
+// eesprera は Eesprera の本体で、出力の行 → 元の入力の行の対応表も返す(Go 独自)。
+// 対応表 m は出力(コメント除去済みテキスト)の k 行目が元の入力の m[k-1] 行目から来たことを表す
+// (Eesprera はコメント・空行だけの行を落とすので行番号がずれる)。
+func eesprera(file string, files *runFiles, ferr msgOut) (string, []int) {
 	// 設定ファイルを開く
 	fi, err := files.openInput(file)
 	if err != nil {
@@ -31,11 +39,15 @@ func Eesprera(file string, files *runFiles, ferr msgOut) string {
 	fb := new(strings.Builder)
 
 	scanner := bufio.NewScanner(fi)
+	var lineMap []int // 出力の行 → 元の行
+	lineNo := 0
 
 	// 各行を処理
 	for scanner.Scan() {
+		lineNo++
 		processedLine := processLine(scanner.Text())
 		if processedLine != "" {
+			lineMap = append(lineMap, lineNo)
 			_, err := fb.WriteString(processedLine + "\n")
 			if err != nil {
 				panic(err)
@@ -82,7 +94,7 @@ func Eesprera(file string, files *runFiles, ferr msgOut) string {
 	//互換性のために出力
 	files.writeWork(strings.Join([]string{RET, "bdata0.ewk"}, ""), fb.String(), ferr.stdout())
 
-	return fb.String()
+	return fb.String(), lineMap
 }
 
 func processLine(line string) string {
@@ -113,7 +125,30 @@ func processLine(line string) string {
 //   (3) %snから始まる論理行のみを収録したテキスト -> schenma.ewk
 //   (4) WEEKデータセット -> week.ewk
 func Eespre(Simc *SIMCONTL, bdata0 string, Ipath string, key *int) (string, string, string, string) {
+	bdata, schtba, schnma, week, _ := eespre(Simc, bdata0, nil, Ipath, key)
+	return bdata, schtba, schnma, week
+}
+
+// inputSrc は Eespre が作ったテキストのトークンと元の入力の行の対応(Go 独自)。
+// parseInputDocument が DTO の各要素の元の行(Building の Validate の位置)を記録するのに使う。
+//
+// Eespre は論理行の連結・`%s`/`%sn` 行の切り出し・WEEK の分離・セクション名や `*` の改行を
+// 行うが、トークンの並びそのものは変えない(改行の位置だけが変わる)。そこで行単位ではなく
+// 「各テキストの改行以外のトークンの元の行」をトークンの並びで持つ。
+type inputSrc struct {
+	bdata   []int // bdata(Eespre の出力 bdata.ewk 相当)の改行以外のトークンの元の行
+	schtba  []int // schtba(`%s` 行)の同上
+	schnma  []int // schnma(`%sn` 行)の同上
+	week    int   // WEEK の行(無ければ 0)
+	wbmlist int   // `wbmlist=` の行(無ければ 0)
+}
+
+// eespre は Eespre の本体で、トークンと元の入力の行の対応(inputSrc)も返す(Go 独自)。
+// lineMap は Eesprera の出力の行 → 元の入力の行(eesprera が返すもの)。nil なら行番号は不明
+// (inputSrc の行は全部 0)。出力のテキストは lineMap によらず Eespre と同じ。
+func eespre(Simc *SIMCONTL, bdata0 string, lineMap []int, Ipath string, key *int) (string, string, string, string, *inputSrc) {
 	fi := strings.NewReader(bdata0) //bdata0.ewk 相当
+	src := new(inputSrc)
 
 	// 題目(C版 Simc->title)。C版は eespre が "TITLE  %s ;" として bdata.ewk に書き、
 	// Eeinput が `%[^;];` で空白込みのまま読む。Go の bdata はトークン化で空白が
@@ -139,12 +174,14 @@ func Eespre(Simc *SIMCONTL, bdata0 string, Ipath string, key *int) (string, stri
 	// %s, %sn を先に分離しておく。
 	// 理由: 微妙な位置にある場合にうまく分離できない。
 	tokens := NewEeTokens(bdata0)
+	tokens.mapLines(lineMap)
 	if tokens.badSemicolon != "" {
 		// `;` がトークンの途中にある(`a;b`)。C版は文字単位に読むので区切りが崩れたまま
 		// 続行するが、Go 版のトークン分割では扱えないので入力エラーとする。
 		inputErrorExit(Simc.msg(), "<eespre>", tokens.badSemicolon, 1)
 	}
 	sb := new(strings.Builder)
+	var sbLines []int // sb の改行以外のトークンの元の行
 	for !tokens.IsEnd() {
 
 		line := tokens.GetLogicalLine()
@@ -152,12 +189,15 @@ func Eespre(Simc *SIMCONTL, bdata0 string, Ipath string, key *int) (string, stri
 			sb.WriteString("\n")
 			continue
 		}
+		lines := tokens.lastLineTokens() // line の各トークンの元の行
 
 		// セクションマーカーは必ず改行
 		if slices.Contains(section_marker, line[0]) {
 			sb.WriteString(line[0])
 			sb.WriteString("\n")
+			sbLines = append(sbLines, lines[0])
 			line = line[1:]
+			lines = lines[1:]
 			if len(line) == 0 {
 				continue
 			}
@@ -174,28 +214,32 @@ func Eespre(Simc *SIMCONTL, bdata0 string, Ipath string, key *int) (string, stri
 				cfprintf(fs, "%s ", item)
 			}
 			fs.WriteString("\n")
+			src.schtba = append(src.schtba, lines[1:]...)
 		} else if line[0] == "%sn" {
 			for _, item := range line[1:] {
 				cfprintf(fsn, "%s ", item)
 			}
 			fsn.WriteString("\n")
+			src.schnma = append(src.schnma, lines[1:]...)
 		} else if line[len(line)-1] == "*" {
 			for _, item := range line {
 				cfprintf(sb, "%s ", item)
 			}
 			sb.WriteString("\n")
+			sbLines = append(sbLines, lines...)
 		} else {
 			for _, item := range line {
 				cfprintf(sb, "%s ", item)
 			}
 			sb.WriteString("\n")
+			sbLines = append(sbLines, lines...)
 		}
 	}
 
 	// (C版 eespre は前処理済みの入力を標準出力にエコーしない)
 
 	// トークン分割
-	tokens = NewEeTokens(sb.String())
+	tokens = newEeTokensSrc(sb.String(), sbLines)
 	for !tokens.IsEnd() {
 
 		pos := tokens.GetPos()
@@ -213,8 +257,10 @@ func Eespre(Simc *SIMCONTL, bdata0 string, Ipath string, key *int) (string, stri
 			}
 
 			Simc.Fbmlist = s[8:]
+			src.wbmlist = tokens.prevLine()
 		} else if s == "WEEK" {
 			*key = 1
+			src.week = tokens.prevLine()
 			line := tokens.GetLogicalLine()
 			for _, item := range line {
 				cfprintf(fw, "%s ", item)
@@ -223,10 +269,12 @@ func Eespre(Simc *SIMCONTL, bdata0 string, Ipath string, key *int) (string, stri
 		} else if s == "*" {
 			// 単独のセクション終端記号
 			fb.WriteString("*\n")
+			src.bdata = append(src.bdata, tokens.prevLine())
 		} else {
 			//fb.WriteString(s)
 			tokens.RestorePos(pos)
 			line := tokens.GetLogicalLine()
+			src.bdata = append(src.bdata, tokens.lastLineTokens()...)
 
 			// `*` で終わる場合は空セクションを挿入
 			// SYSCMPでは `_OA101	-type FLI	-V t=Ta x=xa * ;`のように*で終端することがある
@@ -247,6 +295,8 @@ func Eespre(Simc *SIMCONTL, bdata0 string, Ipath string, key *int) (string, stri
 	fmt.Fprintln(fw, "")
 	fmt.Fprintln(fs, "*")
 	fmt.Fprintln(fsn, "*")
+	src.schtba = append(src.schtba, 0) // 末尾の `*`
+	src.schnma = append(src.schnma, 0)
 
 	// ファイルに保存する(互換性のため。EntryOptions.Output 指定時は WriteWorkFiles のときだけ)
 	Simc.files.writeWork(strings.Join([]string{Ipath, "bdata.ewk"}, ""), fb.String(), Simc.stdout())
@@ -260,7 +310,7 @@ func Eespre(Simc *SIMCONTL, bdata0 string, Ipath string, key *int) (string, stri
 	// WEEKデータセット
 	Simc.files.writeWork(strings.Join([]string{Ipath, "week.ewk"}, ""), fw.String(), Simc.stdout())
 
-	return fb.String(), fs.String(), fsn.String(), fw.String()
+	return fb.String(), fs.String(), fsn.String(), fw.String(), src
 }
 
 // cTitleText は、C版で TITLE データセットの題目が eesprera → eespre → Eeinput を

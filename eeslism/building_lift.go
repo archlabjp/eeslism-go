@@ -29,9 +29,16 @@ Building で表せない入力は *LiftError で返す(この場合 CLI は Buil
 type LiftError struct {
 	Section string // セクション名
 	Msg     string
+	// Pos は問題の行(セクション名の行、または未定義の室を書いた VENT/RESI/APPL の行)の
+	// 元の入力テキストの行番号(1始まり)。0 は不明(ParseBuilding 以外で作った InputDocument)。
+	Pos int
 }
 
+// Error は "eeslism: 行 N: セクション を Building で表せません: 説明" を返す(Pos が 0 なら "行 N: " を付けない)。
 func (e *LiftError) Error() string {
+	if e.Pos > 0 {
+		return fmt.Sprintf("eeslism: 行 %d: %s を Building で表せません: %s", e.Pos, e.Section, e.Msg)
+	}
 	return fmt.Sprintf("eeslism: %s を Building で表せません: %s", e.Section, e.Msg)
 }
 
@@ -64,6 +71,7 @@ func liftKind(name string) string {
 func liftInputDocument(doc *InputDocument) (*Building, error) {
 	b := &Building{}
 	b.init()
+	src := doc.srcPos // DTO の要素 → 元の行(ParseBuilding のときだけ。nil の表は常に 0)
 
 	// --- セクションの出現と順序の検査、Raw の位置 ---
 	pos := map[string]int{}
@@ -76,7 +84,7 @@ func liftInputDocument(doc *InputDocument) (*Building, error) {
 			continue
 		}
 		if _, dup := pos[k]; dup && k != "VENT" && k != "RESI" && k != "APPL" {
-			return nil, &LiftError{Section: sec.Name, Msg: "同じセクションが2回以上あります"}
+			return nil, &LiftError{Section: sec.Name, Msg: "同じセクションが2回以上あります", Pos: src[sec]}
 		}
 		if _, seen := pos[k]; !seen {
 			pos[k] = i
@@ -90,7 +98,7 @@ func liftInputDocument(doc *InputDocument) (*Building, error) {
 		}
 		for _, d := range deps {
 			if pd, ok := pos[d]; ok && pd > pk {
-				return nil, &LiftError{Section: d, Msg: fmt.Sprintf("%s より後にあります", k)}
+				return nil, &LiftError{Section: d, Msg: fmt.Sprintf("%s より後にあります", k), Pos: src[&doc.Sections[pd]]}
 			}
 		}
 		// VENT/RESI/APPL のすべての出現が依存先より後であること
@@ -100,17 +108,18 @@ func liftInputDocument(doc *InputDocument) (*Building, error) {
 			}
 			for _, d := range deps {
 				if pd, ok := pos[d]; ok && pd > i {
-					return nil, &LiftError{Section: d, Msg: fmt.Sprintf("%s より後にあります", k)}
+					return nil, &LiftError{Section: d, Msg: fmt.Sprintf("%s より後にあります", k), Pos: src[&doc.Sections[pd]]}
 				}
 			}
 		}
 	}
 
 	// --- スケジュール ---
-	liftSchedules(b, doc.Schtb, doc.Schnm)
+	liftSchedules(b, doc.Schtb, doc.Schnm, src)
 	if doc.Week != nil {
 		w := *doc.Week
 		b.WeekStart = &w
+		b.setPos(b.WeekStart, src[doc.Week])
 	}
 
 	// --- 依存関係の順に各セクション ---
@@ -128,29 +137,34 @@ func liftInputDocument(doc *InputDocument) (*Building, error) {
 	}
 	if s := find("GDAT"); s != nil && s.Gdat != nil {
 		b.Run = cloneRunOptions(s.Gdat)
+		b.setPos(b.Run, src[s])
+		if b.Run.Run != nil {
+			b.setPos(b.Run.Run, src[s.Gdat.Run])
+		}
 	}
 	if s := find("EXSRF"); s != nil && s.Exsrf != nil {
-		liftExsrf(b, s.Exsrf)
+		liftExsrf(b, s.Exsrf, src)
+		b.setPosIfNone(b.Exterior, src[s])
 	}
 	if s := find("PCM"); s != nil && s.PCM != nil {
 		b.PCMTables = append([]PCMTable(nil), s.PCM.Tables...)
-		for _, d := range s.PCM.PCMs {
-			b.PCMs.Add(PhaseChangeMaterial{PCMDef: clonePCMDef(d)})
+		for i, d := range s.PCM.PCMs {
+			addAt(b, &b.PCMs, PhaseChangeMaterial{PCMDef: clonePCMDef(d)}, src[&s.PCM.PCMs[i]])
 		}
 	}
 	if s := find("WALL"); s != nil && s.Wall != nil {
-		liftWall(b, s.Wall, s.WallCatalog)
+		liftWall(b, s.Wall, s.WallCatalog, src)
 	}
 	if s := find("WINDOW"); s != nil && s.Window != nil {
-		for _, d := range s.Window.Windows {
-			b.Windows.Add(Window{WindowDef: cloneWindowDef(d)})
+		for i, d := range s.Window.Windows {
+			addAt(b, &b.Windows, Window{WindowDef: cloneWindowDef(d)}, src[&s.Window.Windows[i]])
 		}
 	}
 	if s := find("SUNBRK"); s != nil && s.Sunbrk != nil {
-		liftSunbrk(b, s.Sunbrk)
+		liftSunbrk(b, s.Sunbrk, src)
 	}
 	if s := find("ROOM"); s != nil && s.Room != nil {
-		liftRoom(b, s.Room)
+		liftRoom(b, s.Room, src)
 	}
 	for i := range doc.Sections {
 		sec := &doc.Sections[i]
@@ -158,15 +172,15 @@ func liftInputDocument(doc *InputDocument) (*Building, error) {
 		switch liftKind(sec.Name) {
 		case "VENT":
 			if sec.Vent != nil {
-				err = liftVent(b, sec.Vent)
+				err = liftVent(b, sec.Vent, src)
 			}
 		case "RESI":
 			if sec.Resi != nil {
-				err = liftResi(b, sec.Resi)
+				err = liftResi(b, sec.Resi, src)
 			}
 		case "APPL":
 			if sec.Appl != nil {
-				err = liftAppl(b, sec.Appl)
+				err = liftAppl(b, sec.Appl, src)
 			}
 		}
 		if err != nil {
@@ -226,25 +240,27 @@ func (b *Building) switchByName(name string) (SwitchID, bool) {
 // セクションごと
 // ---------------------------------------------------------------------------
 
-func liftSchedules(b *Building, tb *SchtbInput, nm *SchnmInput) {
+// src は DTO の要素 → 元の行(InputDocument.srcPos。nil なら位置を記録しない)。以下の liftXxx も同じ。
+func liftSchedules(b *Building, tb *SchtbInput, nm *SchnmInput, src posTable) {
 	if tb != nil {
-		for _, s := range tb.Seasons {
-			b.Seasons.Add(Season{Name: s.Name, Periods: append([]SeasonPeriod(nil), s.Periods...)})
+		for i, s := range tb.Seasons {
+			addAt(b, &b.Seasons, Season{Name: s.Name, Periods: append([]SeasonPeriod(nil), s.Periods...)}, src[&tb.Seasons[i]])
 		}
-		for _, w := range tb.Weekdays {
-			b.WeekdaySets.Add(WeekdaySet{Name: w.Name, Days: append([]string(nil), w.Days...)})
+		for i, w := range tb.Weekdays {
+			addAt(b, &b.WeekdaySets, WeekdaySet{Name: w.Name, Days: append([]string(nil), w.Days...)}, src[&tb.Weekdays[i]])
 		}
-		for _, d := range tb.ValueSchedules {
-			b.DaySchedules.Add(DaySchedule{Name: d.Name, Periods: append([]DayValuePeriod(nil), d.Periods...)})
+		for i, d := range tb.ValueSchedules {
+			addAt(b, &b.DaySchedules, DaySchedule{Name: d.Name, Periods: append([]DayValuePeriod(nil), d.Periods...)}, src[&tb.ValueSchedules[i]])
 		}
-		for _, d := range tb.SwitchSchedules {
-			b.DaySwitches.Add(DaySwitch{Name: d.Name, Periods: append([]DaySwitchPeriod(nil), d.Periods...)})
+		for i, d := range tb.SwitchSchedules {
+			addAt(b, &b.DaySwitches, DaySwitch{Name: d.Name, Periods: append([]DaySwitchPeriod(nil), d.Periods...)}, src[&tb.SwitchSchedules[i]])
 		}
 	}
 	if nm == nil {
 		return
 	}
-	for _, def := range nm.Schedules {
+	for di, def := range nm.Schedules {
+		line := src[&nm.Schedules[di]]
 		switch def.Kind {
 		case SchnmValue:
 			s := Schedule{Name: def.Name}
@@ -261,7 +277,7 @@ func liftSchedules(b *Building, tb *SchtbInput, nm *SchnmInput) {
 				}
 				s.Entries = append(s.Entries, se)
 			}
-			b.Schedules.Add(s)
+			addAt(b, &b.Schedules, s, line)
 		case SchnmSwitch:
 			s := SwitchSchedule{Name: def.Name}
 			for _, e := range def.Entries {
@@ -277,7 +293,7 @@ func liftSchedules(b *Building, tb *SchtbInput, nm *SchnmInput) {
 				}
 				s.Entries = append(s.Entries, se)
 			}
-			b.SwitchSchedules.Add(s)
+			addAt(b, &b.SwitchSchedules, s, line)
 		}
 	}
 }
@@ -293,9 +309,10 @@ func (b *Building) liftAlo(a AloSpec) ExteriorAlo {
 	return out
 }
 
-func liftExsrf(b *Building, in *ExsrfInput) {
+func liftExsrf(b *Building, in *ExsrfInput, src posTable) {
 	b.Exterior = &ExteriorDefaults{Alo: b.liftAlo(in.AloDefault), GroundReflectance: in.GroundReflectance}
-	for _, sf := range in.Surfaces {
+	b.setPos(b.Exterior, src[in])
+	for i, sf := range in.Surfaces {
 		e := ExteriorSurface{
 			Name:              sf.Name,
 			Azimuth:           ExteriorAzimuth{Kind: sf.Azimuth.Kind, Degrees: sf.Azimuth.Degrees},
@@ -309,19 +326,19 @@ func liftExsrf(b *Building, in *ExsrfInput) {
 			// buildExsrf は自分より前に定義された外表面だけを探す(今ある要素がそれ)
 			e.Azimuth.Ref = resolveName(&b.ExteriorSurfaces, sf.Azimuth.Ref)
 		}
-		b.ExteriorSurfaces.Add(e)
+		addAt(b, &b.ExteriorSurfaces, e, src[&in.Surfaces[i]])
 	}
 }
 
-func liftWall(b *Building, in *WallInput, catalog []WallMaterial) {
+func liftWall(b *Building, in *WallInput, catalog []WallMaterial, src posTable) {
 	// buildWall の材料リストと同じ並び(DTO 内蔵 → カタログ)
-	for _, m := range in.Materials {
-		b.Materials.Add(Material{Name: m.Code, Conductivity: m.Cond, VolumetricHeatCapacity: croToSI(m.Cro)})
+	for i, m := range in.Materials {
+		addAt(b, &b.Materials, Material{Name: m.Code, Conductivity: m.Cond, VolumetricHeatCapacity: croToSI(m.Cro)}, src[&in.Materials[i]])
 	}
-	for _, m := range catalog {
-		b.Materials.Add(Material{Name: m.Code, Conductivity: m.Cond, VolumetricHeatCapacity: croToSI(m.Cro)})
+	for i, m := range catalog {
+		addAt(b, &b.Materials, Material{Name: m.Code, Conductivity: m.Cond, VolumetricHeatCapacity: croToSI(m.Cro)}, src[&catalog[i]])
 	}
-	for _, wd := range in.Walls {
+	for wi, wd := range in.Walls {
 		w := Wall{
 			Kind: wd.Ble, Name: wd.Name,
 			Ei: cloneF(wd.Ei), Eo: cloneF(wd.Eo), As: cloneF(wd.As), Tnxt: cloneF(wd.Tnxt),
@@ -345,7 +362,7 @@ func liftWall(b *Building, in *WallInput, catalog []WallMaterial) {
 			}
 			w.Layers = append(w.Layers, ly)
 		}
-		b.Walls.Add(w)
+		addAt(b, &b.Walls, w, src[&in.Walls[wi]])
 	}
 }
 
@@ -363,21 +380,21 @@ func wallLayersIndoorFirst[L any](ble string, layers []L) []L {
 	return out
 }
 
-func liftSunbrk(b *Building, in *SunbrkInput) {
+func liftSunbrk(b *Building, in *SunbrkInput, src posTable) {
 	typ := "" // C版の type の引き継ぎ(buildSunbrk の Type と同じ)
-	for _, sd := range in.Sunbreaks {
+	for i, sd := range in.Sunbreaks {
 		if sd.Type != "" || sd.Reverse {
 			switch sd.Type {
 			case SunbrkTypeH, SunbrkTypeHL, SunbrkTypeS, SunbrkTypeSL, SunbrkTypeK:
 				typ = sd.Type
 			}
 		}
-		b.Sunbreaks.Add(Sunbreak{
+		addAt(b, &b.Sunbreaks, Sunbreak{
 			Name: sd.Name, Type: typ, Reverse: sd.Reverse,
 			WindowHeight: cloneF(sd.WindowHeight), WindowWidth: cloneF(sd.WindowWidth),
 			Depth: cloneF(sd.Depth), Top: cloneF(sd.Top), Bottom: cloneF(sd.Bottom),
 			Left: cloneF(sd.Left), Right: cloneF(sd.Right),
-		})
+		}, src[&in.Sunbreaks[i]])
 	}
 }
 
@@ -414,11 +431,11 @@ func (b *Building) wallByName(name, surfKind string) (WallID, bool) {
 	return "", false
 }
 
-func liftRoom(b *Building, in *RoomInput) {
+func liftRoom(b *Building, in *RoomInput, src posTable) {
 	// 隣室の参照のため室を先に全部登録する
 	ids := make([]RoomID, len(in.Rooms))
 	for i, rd := range in.Rooms {
-		ids[i] = b.Rooms.Add(Room{Name: rd.Name})
+		ids[i] = addAt(b, &b.Rooms, Room{Name: rd.Name}, src[&in.Rooms[i]])
 	}
 	roomRef := func(name string) RoomID {
 		if name == "" {
@@ -528,71 +545,82 @@ func liftRoom(b *Building, in *RoomInput) {
 					s.WindowSwitch = SwitchID(UnresolvedRef(sd.WindowSwitchName))
 				}
 			}
+			b.setPos(s, src[sd]) // ラベルの引き継ぎで明示した外表面・隣室も、この部位の行
 			r.Surfaces = append(r.Surfaces, s)
 		}
 	}
 }
 
 // roomForLine は VENT/RESI/APPL の行の室名を室にする(idroom と同じく最初の一致)。
-func (b *Building) roomForLine(section, name string) (*Room, error) {
+// line はその行の元の入力テキストの行番号(*LiftError の Pos)。
+func (b *Building) roomForLine(section, name string, line int) (*Room, error) {
 	if r := b.Rooms.ByName(name); r != nil {
 		return r, nil
 	}
-	return nil, &LiftError{Section: section, Msg: fmt.Sprintf("室 %q が ROOM にありません", name)}
+	return nil, &LiftError{Section: section, Msg: fmt.Sprintf("室 %q が ROOM にありません", name), Pos: line}
 }
 
-func liftVent(b *Building, in *VentInput) error {
-	for _, vd := range in.Rooms {
-		r, err := b.roomForLine("VENT", vd.RoomName)
+func liftVent(b *Building, in *VentInput, src posTable) error {
+	for i, vd := range in.Rooms {
+		line := src[&in.Rooms[i]]
+		r, err := b.roomForLine("VENT", vd.RoomName, line)
 		if err != nil {
 			return err
 		}
 		if r.Ventilation == nil {
 			r.Ventilation = &Ventilation{}
 		}
+		b.setPosIfNone(r.Ventilation, line)
 		if vd.Vent != nil {
 			r.Ventilation.Outdoor = &AirFlow{Rate: vd.Vent.Rate, Schedule: b.valueRef(vd.Vent.ScheduleName)}
+			b.setPos(r.Ventilation.Outdoor, line)
 		}
 		if vd.Inf != nil {
 			r.Ventilation.Infiltration = &AirFlow{Rate: vd.Inf.Rate, Schedule: b.valueRef(vd.Inf.ScheduleName)}
+			b.setPos(r.Ventilation.Infiltration, line)
 		}
 	}
-	for _, d := range in.InterRooms {
+	for i, d := range in.InterRooms {
 		v := InterRoomVent{Room1: resolveName(&b.Rooms, d.RoomName1), Room2: resolveName(&b.Rooms, d.RoomName2)}
 		if id, ok := b.scheduleByName(d.ScheduleName); ok {
 			v.Schedule = id
 		} else {
 			v.Schedule = ScheduleID(UnresolvedRef(d.ScheduleName))
 		}
-		b.InterRoomVents.Add(v)
+		addAt(b, &b.InterRoomVents, v, src[&in.InterRooms[i]])
 	}
 	return nil
 }
 
-func liftResi(b *Building, in *ResiInput) error {
-	for _, rd := range in.Rooms {
-		r, err := b.roomForLine("RESI", rd.RoomName)
+func liftResi(b *Building, in *ResiInput, src posTable) error {
+	for i, rd := range in.Rooms {
+		line := src[&in.Rooms[i]]
+		r, err := b.roomForLine("RESI", rd.RoomName, line)
 		if err != nil {
 			return err
 		}
 		if r.Occupants == nil {
 			r.Occupants = &Occupants{}
 		}
+		b.setPosIfNone(r.Occupants, line)
 		if h := rd.Human; h != nil {
 			r.Occupants.Human = &Human{Count: h.Count, Occupancy: b.valueRef(h.OccupancyScheduleName),
 				WorkLevel: b.valueRef(h.WorkLevelScheduleName)}
+			b.setPos(r.Occupants.Human, line)
 		}
 		if c := rd.Comfort; c != nil {
 			r.Occupants.Comfort = &Comfort{Met: b.valueRef(c.MetScheduleName), Clo: b.valueRef(c.CloScheduleName),
 				WindVelocity: b.valueRef(c.WindVelocityScheduleName)}
+			b.setPos(r.Occupants.Comfort, line)
 		}
 	}
 	return nil
 }
 
-func liftAppl(b *Building, in *ApplInput) error {
-	for _, ad := range in.Rooms {
-		r, err := b.roomForLine("APPL", ad.RoomName)
+func liftAppl(b *Building, in *ApplInput, src posTable) error {
+	for i, ad := range in.Rooms {
+		line := src[&in.Rooms[i]]
+		r, err := b.roomForLine("APPL", ad.RoomName, line)
 		if err != nil {
 			return err
 		}
@@ -600,20 +628,26 @@ func liftAppl(b *Building, in *ApplInput) error {
 			r.Appliances = &Appliances{}
 		}
 		a := r.Appliances
+		b.setPosIfNone(a, line)
 		if l := ad.Light; l != nil {
 			a.Light = &Light{Power: l.Value, Type: l.Type, Schedule: b.valueRef(l.ScheduleName)}
+			b.setPos(a.Light, line)
 		}
 		if s := ad.SensibleHeat; s != nil {
 			a.Sensible = &SensibleHeat{Convective: s.Convective, Radiative: s.Radiative, Schedule: b.valueRef(s.ScheduleName)}
+			b.setPos(a.Sensible, line)
 		}
 		if l := ad.LatentHeat; l != nil {
 			a.Latent = &Load{Value: l.Value, Schedule: b.valueRef(l.ScheduleName)}
+			b.setPos(a.Latent, line)
 		}
 		if l := ad.Electricity; l != nil {
 			a.Electricity = &Load{Value: l.Value, Schedule: b.valueRef(l.ScheduleName)}
+			b.setPos(a.Electricity, line)
 		}
 		if l := ad.Gas; l != nil {
 			a.Gas = &Load{Value: l.Value, Schedule: b.valueRef(l.ScheduleName)}
+			b.setPos(a.Gas, line)
 		}
 	}
 	return nil

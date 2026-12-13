@@ -745,4 +745,33 @@ func TestPipeday(t *testing.T) {
 		// Should not panic with empty list
 		pipeday(Simc, 1, 1, 100, pipes, 1, 365)
 	})
+
+	// 運転判定は C 版(mcpipe.c pipeday)と同じく機器の cmp->control。出口の制御
+	// (pipeldsschd で設定値が無効なときだけ OFF)には左右されない。
+	t.Run("ControlIsComponent", func(t *testing.T) {
+		for _, tc := range []struct {
+			cmp, elout ControlSWType
+			wantHrs    int64
+		}{
+			{ON_SW, OFF_SW, 1},
+			{OFF_SW, ON_SW, 0},
+		} {
+			pipe := createBasicPIPE()
+			pipe.Cmp.Control = tc.cmp
+			pipe.Cmp.Elouts[0].Control = tc.elout
+			pipe.Tin, pipe.Q = 40.0, 300.0
+			pipes := []*PIPE{pipe}
+			pipedyint(pipes)
+			pipemonint(pipes)
+			pipeday(Simc, 1, 1, 100, pipes, 31, 365)
+			for _, k := range []dmKind{dmDay, dmMon} {
+				if got := pipe.Tidy.at(k).Hrs; got != tc.wantHrs {
+					t.Errorf("cmp=%c elout=%c kind=%v: Tidy.Hrs = %d, want %d", tc.cmp, tc.elout, k, got, tc.wantHrs)
+				}
+				if got := pipe.Qdy.at(k).Hhr; got != tc.wantHrs {
+					t.Errorf("cmp=%c elout=%c kind=%v: Qdy.Hhr = %d, want %d", tc.cmp, tc.elout, k, got, tc.wantHrs)
+				}
+			}
+		}
+	})
 }

@@ -308,9 +308,10 @@ func pipemonint(Pipe []*PIPE) {
 
 func pipeday(Simc *SIMCONTL, Mon int, Day int, ttmm int, Pipe []*PIPE, Nday int, SimDayend int) {
 	for _, pipe := range Pipe {
-		// 日集計・月集計
-		pipe.Tidy.sum(Mon, Day, ttmm, pipe.Cmp.Elouts[0].Control, pipe.Tin, Nday, SimDayend)
-		pipe.Qdy.sum(Simc, Mon, Day, ttmm, pipe.Cmp.Elouts[0].Control, pipe.Q, Nday, SimDayend)
+		// 日集計・月集計。運転判定は C 版と同じく機器の cmp->control
+		// (出口の Elouts[0].Control は負荷計算の設定値が無効なとき機器と別に OFF になる: pipeldsschd)
+		pipe.Tidy.sum(Mon, Day, ttmm, pipe.Cmp.Control, pipe.Tin, Nday, SimDayend)
+		pipe.Qdy.sum(Simc, Mon, Day, ttmm, pipe.Cmp.Control, pipe.Q, Nday, SimDayend)
 	}
 }
 

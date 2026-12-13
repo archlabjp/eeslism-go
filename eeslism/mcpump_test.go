@@ -1184,6 +1184,39 @@ func TestPumpday(t *testing.T) {
 		pumpday(Simc, 7, 15, 1200, []*PUMP{}, 31, 365)
 	})
 
+	// 運転判定は C 版(mcpump.c pumpday)と同じく機器の cmp->control。出口の制御
+	// (分岐経路の先頭要素などで機器と別に OFF になる)には左右されない。
+	t.Run("ControlIsComponent", func(t *testing.T) {
+		for _, tc := range []struct {
+			cmp, elout ControlSWType
+			wantHrs    int64
+			wantMtE    float64
+		}{
+			{ON_SW, OFF_SW, 1, 500.0},
+			{OFF_SW, ON_SW, 0, 0.0},
+		} {
+			pump := &PUMP{
+				Name: "P",
+				Cmp:  &COMPNT{Name: "P", Control: tc.cmp, Elouts: []*ELOUT{{Control: tc.elout}}},
+				Q:    2000.0, E: 500.0, G: 0.5,
+			}
+			pumps := []*PUMP{pump}
+			pumpdyint(pumps)
+			pumpmonint(pumps)
+			pumpday(Simc, 7, 15, 1200, pumps, 31, 365)
+			for _, k := range []dmKind{dmDay, dmMon} {
+				for name, e := range map[string]*EDAY{"Qdy": pump.Qdy.at(k), "Edy": pump.Edy.at(k), "Gdy": pump.Gdy.at(k)} {
+					if e.Hrs != tc.wantHrs {
+						t.Errorf("cmp=%c elout=%c kind=%v: %s.Hrs = %d, want %d", tc.cmp, tc.elout, k, name, e.Hrs, tc.wantHrs)
+					}
+				}
+			}
+			if got := pump.MtEdy[6][ConvertHour(1200)].D; got != tc.wantMtE {
+				t.Errorf("cmp=%c elout=%c: MtEdy = %g, want %g", tc.cmp, tc.elout, got, tc.wantMtE)
+			}
+		}
+	})
+
 	t.Run("MultiplePumps", func(t *testing.T) {
 		pfcmp := &PFCMP{
 			pftype:   PUMP_PF,

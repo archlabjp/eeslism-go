@@ -8,6 +8,9 @@ import (
 	"testing"
 )
 
+// cmathBuild は数学関数が C の libm(cmath_cgo.go)かどうか。通常ビルドは Go の math。
+const cmathBuild = false
+
 // TestMathWrappers_GlibcNaNBits は数学関数ラッパの NaN（符号・ペイロード）が
 // glibc (x86-64) の libm と一致することを確認する。
 // 期待値は C で実測したビット列（gcc -O0, volatile 引数, glibc libm）。

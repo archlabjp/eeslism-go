@@ -91,7 +91,14 @@ func radiantFloorSystem() *Building {
 
 // TestBuildingSystem_FromScratchMatchesC: 一から組んだ機器・系統・制御を含む Building を Run した .es が、
 // Format したテキスト(testdata/building_system_example/radiant_floor.txt)と、それを C 版で計算した
-// .es(c_output)と一致する(日積算の最大・最小の発生時刻以外はバイト一致。値は比較テストの許容差内)。
+// .es(c_output)と一致する。
+//
+// -tags cmath ではすべての .es が C 版とバイト一致する。通常ビルドでは _dc.es・_mc.es(機器の日・月集計)の
+// 最大・最小の発生時刻だけが C 版と異なることがある: ボイラが定格(3200 W)で頭打ちになる時刻が続き、
+// 各時刻の熱量 Q が 3200 の前後で最終桁だけ違う(例 C 3200.0000000000005 / Go 3199.9999999999964)ため、
+// maxmark・minmark(C と同じ >=・<=)がどの時刻を採るかが変わる。最終桁の差は math.Pow と glibc の pow の
+// 違いから来る(整数乗の pow(T+273.15, 4)・pow(T, 3): wdread.go の夜間放射、blhcflib.go の Radcf0)。
+// 数学関数の最終桁の差は受け入れているので、通常ビルドではそのファイルを比較テストと同じ許容差で比べる。
 func TestBuildingSystem_FromScratchMatchesC(t *testing.T) {
 	const dir = "testdata/building_system_example"
 	b := radiantFloorSystem()
@@ -133,7 +140,11 @@ func TestBuildingSystem_FromScratchMatchesC(t *testing.T) {
 			continue
 		}
 		if !bytes.Equal(c, g) {
-			// 日積算の最大・最小の発生時刻(同値が続くときの時刻の選び方)は C 版と異なることがあるので、
+			if cmathBuild {
+				t.Errorf("%s: Run is not byte-identical to C with -tags cmath", n)
+				continue
+			}
+			// 通常ビルドでは最大・最小の発生時刻が数学関数の最終桁の差で変わりうるので、
 			// 比較テストと同じ許容差で値を比べる(時刻・回数のメタデータは数えるだけ)
 			gp := filepath.Join(t.TempDir(), n)
 			if err := os.WriteFile(gp, g, 0o644); err != nil {

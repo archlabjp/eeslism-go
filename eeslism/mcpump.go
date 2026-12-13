@@ -608,13 +608,14 @@ pumpday (Pump/Fan Daily and Monthly Data Aggregation)
 */
 func pumpday(Simc *SIMCONTL, Mon, Day, ttmm int, Pump []*PUMP, Nday, SimDayend int) {
 	for _, p := range Pump {
-		// 日集計・月集計
-		p.Qdy.sum(Simc, Mon, Day, ttmm, p.Cmp.Elouts[0].Control, p.Q, Nday, SimDayend)
-		p.Edy.sum(Simc, Mon, Day, ttmm, p.Cmp.Elouts[0].Control, p.E, Nday, SimDayend)
-		p.Gdy.sum(Simc, Mon, Day, ttmm, p.Cmp.Elouts[0].Control, p.G, Nday, SimDayend)
+		// 日集計・月集計。運転判定は C 版と同じく機器の cmp->control
+		// (出口の Elouts[0].Control は分岐経路の先頭などで機器と別に OFF になりうる)
+		p.Qdy.sum(Simc, Mon, Day, ttmm, p.Cmp.Control, p.Q, Nday, SimDayend)
+		p.Edy.sum(Simc, Mon, Day, ttmm, p.Cmp.Control, p.E, Nday, SimDayend)
+		p.Gdy.sum(Simc, Mon, Day, ttmm, p.Cmp.Control, p.G, Nday, SimDayend)
 
 		// 月・時刻のクロス集計
-		p.MtEdy.sum(Mon, Day, ttmm, p.Cmp.Elouts[0].Control, p.E)
+		p.MtEdy.sum(Mon, Day, ttmm, p.Cmp.Control, p.E)
 	}
 }
 

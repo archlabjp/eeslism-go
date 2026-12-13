@@ -265,9 +265,7 @@ func TestRun_ContextDeadline(t *testing.T) {
 	err := Run(ctx, b, EntryOptions{CatalogFS: fuzzCatalog(t), Output: out, Name: "annual.txt"})
 	elapsed := time.Since(start)
 	assertInterrupted(t, err, context.DeadlineExceeded)
-	if elapsed > 300*time.Millisecond+100*time.Millisecond {
-		t.Errorf("Run returned %v after start (deadline 300ms)", elapsed)
-	}
+	assertReturnedSoon(t, elapsed, 300*time.Millisecond)
 	for _, name := range out.Names() {
 		if strings.HasSuffix(name, ".es") && !strings.HasSuffix(name, "_bdh.es") {
 			t.Errorf("interrupted Run left %s", name)

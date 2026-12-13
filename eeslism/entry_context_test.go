@@ -50,6 +50,22 @@ var ctxSlowCases = []ctxSlowCase{
 		old: "RUN (7/15) 7/20-7/22 ;", new: "RUN (7/15) 7/20-7/22 MaxIterate=2000000000 ;", wantFunc: "(*simRun).vavLoop"},
 }
 
+// ctxReturnSlack は期限を過ぎてから返るまでに許す遅れ。
+// 確かめたいのは「期限で速やかに止まる」ことで、止まらなければ年間計算は十数秒
+// (-race ではその数倍)、ctxSlowCases は数十秒以上かかる。遅れの許容をそれより十分短い
+// 数秒にしておけば、止まらない退行は検出しつつ、高負荷のマシン(load average 11 で
+// 100ms を超えた)や -race の遅さでは落ちない。
+const ctxReturnSlack = 3 * time.Second
+
+// assertReturnedSoon は期限 deadline の計算が開始から elapsed で返ったとき、
+// 期限からの遅れが ctxReturnSlack 以内であることを確かめる。
+func assertReturnedSoon(t *testing.T, elapsed, deadline time.Duration) {
+	t.Helper()
+	if late := elapsed - deadline; late > ctxReturnSlack {
+		t.Errorf("returned %v after the deadline %v (elapsed %v), want < %v", late, deadline, elapsed, ctxReturnSlack)
+	}
+}
+
 // ctxSlowInput はケースの入力テキストを作る。
 func ctxSlowInput(t *testing.T, tc ctxSlowCase) string {
 	t.Helper()
@@ -168,9 +184,7 @@ func TestEntry_ContextAnnualDeadline(t *testing.T) {
 	out, err := ctxRunMem(ctx, t, input, EntryOptions{WriteWorkFiles: true})
 	elapsed := time.Since(start)
 	assertInterrupted(t, err, context.DeadlineExceeded)
-	if late := elapsed - deadline; late > 100*time.Millisecond {
-		t.Errorf("returned %v after the deadline (elapsed %v), want < 100ms", late, elapsed)
-	}
+	assertReturnedSoon(t, elapsed, deadline)
 	t.Logf("elapsed %v, err %v", elapsed, err)
 
 	// 途中終了時に残るもの: 前処理の .ewk・<出力名>.log・_bdh.es(計算前に書く)。.es は最後に一括で書くので無い。
@@ -204,9 +218,7 @@ func TestEntry_ContextSlowInputs(t *testing.T) {
 			if ie.Func != tc.wantFunc {
 				t.Errorf("interrupted in %q, want %q", ie.Func, tc.wantFunc)
 			}
-			if late := elapsed - deadline; late > 100*time.Millisecond {
-				t.Errorf("returned %v after the deadline, want < 100ms", late)
-			}
+			assertReturnedSoon(t, elapsed, deadline)
 			t.Logf("elapsed %v: %v", elapsed, err)
 		})
 	}

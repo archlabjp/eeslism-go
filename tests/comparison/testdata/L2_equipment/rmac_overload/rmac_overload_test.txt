@@ -1,0 +1,79 @@
+! ========================================================================
+! L2-RMAC_OVERLOAD: ルームエアコン(RMAC)の冷房能力不足テスト
+! ========================================================================
+!
+! 目的(doc/test_coverage_audit_2026-12.md 6章 1位 (c)):
+! - Hcldene の RMAC(事業主基準モデル)冷房で、最大能力 Qcmax が負荷 Qt に
+!   届かない時刻(能力不足 Qfusoku < 0)と届く時刻の両方を作る
+! - rmacdat は冷房能力を負の値で読む(Qc<0 のときだけ rc・Ec を計算する)ので
+!   Qc・Qcmax は負で与える(既存の rmac_test は正で与えていて COP が nan)
+!
+! 構成:
+! - 単室、日中だけ大きい内部発熱(2.5kW)、すきま風
+! - RMAC Qc=-1000 Qcmax=-1500、室 → RMAC → 室 の閉ループ、室温 26℃ の LOAD
+!
+! ========================================================================
+TITLE
+	L2-RMAC overload ;
+
+GDAT
+	FILE w=tokyo_3column_SI.has ;
+	RUN (7/25) 8/1-8/3 ;
+	PRINT 8/1-8/3 *wd ;
+*
+
+EXSRF
+	r=0.2 ;
+	south a=0.0 ;
+	north a=180.0 ;
+	east a=90.0 ;
+	west a=270.0 ;
+	Hor ;
+	earth Z=1.5 ;
+*
+
+WALL
+	-E:ExtWall RC-150 FPS-50 GPB-12 ;
+	-R:Roof FPS-100 GPB-12 ;
+	-F:Floor GPB-12 FPS-100 RC-150 ;
+*
+
+ROOM
+	TestRoom Vol=100.0
+		*s
+		alc=4.6
+		south: -E ExtWall 20.0 ;
+		north: -E ExtWall 20.0 ;
+		east: -E ExtWall 12.5 ;
+		west: -E ExtWall 12.5 ;
+		Hor: -R Roof 40.0 ;
+		earth: -F Floor 40.0 ;
+	*
+*
+
+APPL
+	TestRoom As=(2500,300,HeatGain) ;
+	%s -v HeatGain 000-(0.1)-0900 0901-(1.0)-1800 1801-(0.1)-2400 ;
+*
+
+VENT
+	TestRoom Inf=(0.5,1) ;
+*
+
+SYSCMP
+	RoomAC -type RMAC -V Qh=2500 Qhmax=5400 Qc=-1000 Qcmax=-1500 COPc=3.5 COPh=4.0 * ;
+	TestRoom -Nin 1 ;
+*
+
+SYSPTH
+	ACPath -sys A -f A
+		> (0.4) RoomAC TestRoom > ;
+*
+
+CONTL
+	ACPath=ON ;
+	LOAD -e RoomAC TestRoom_Tr=Trset ;
+	RoomAC_chmode=COOL ;
+	%s -v Trset 000-(26.0)-2400 ;
+*
+*

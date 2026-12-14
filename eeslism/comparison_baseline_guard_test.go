@@ -398,6 +398,7 @@ var comparisonTargetEquipment = map[string][]string{
 	"L2_equipment/pv":                         {"PV"},
 	"L2_equipment/qmeas":                      {"QMEAS"},
 	"L2_equipment/rmac":                       {"HCLD"}, // RMAC/RMACD は HCLD として出る
+	"L2_equipment/rmac_overload":              {"HCLD"},
 	"L2_equipment/solar_collector":            {"COL"},
 	"L2_equipment/stheat":                     {"STHEAT"},
 	"L2_equipment/storage_tank":               {"STANK"},

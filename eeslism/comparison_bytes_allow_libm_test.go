@@ -50,6 +50,12 @@ var comparisonByteAllowLibm = []byteAllowEntry{
 	// L2_equipment/pump_pipe/variants/pipe_room_test
 	{"L2_equipment/pump_pipe/variants/pipe_room_test", "pipe_room_test_dc.es", catPeakTime, "2 字句(2026-12 時点)"},
 	{"L2_equipment/pump_pipe/variants/pipe_room_test", "pipe_room_test_mc.es", catPeakTime, "1 字句(2026-12 時点)"},
+	// L2_equipment/rmac_overload
+	{"L2_equipment/rmac_overload", "rmac_overload_test_dr.es", catHourCount, "8 字句(2026-12 時点)"},
+	{"L2_equipment/rmac_overload", "rmac_overload_test_dr.es", catPeakTime, "2 字句(2026-12 時点)"},
+	{"L2_equipment/rmac_overload", "rmac_overload_test_mr.es", catHourCount, "2 字句(2026-12 時点)"},
+	{"L2_equipment/rmac_overload", "rmac_overload_test_mr.es", catPeakTime, "4 字句(2026-12 時点)"},
+	{"L2_equipment/rmac_overload", "rmac_overload_test_rm.es", catNegZero, "4 字句(2026-12 時点)"},
 	// L2_equipment/solar_collector
 	{"L2_equipment/solar_collector", "solar_collector_test_dc.es", catPeakTime, "1 字句(2026-12 時点)"},
 	// L2_equipment/vav_cooling

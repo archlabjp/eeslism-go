@@ -203,6 +203,23 @@ func eespre(Simc *SIMCONTL, bdata0 string, lineMap []int, Ipath string, key *int
 			}
 		}
 
+		// C版 eespre は入力をトークン単位で読み、`%s` / `%sn` のトークンがどこにあっても
+		// そこから `;` までをスケジュールの行として切り出す(eespre.c の
+		// `strcmp(s, "%s") == 0` / `strcmp(s, "%sn") == 0`)。セクション名の一覧は持たない。
+		// Go 版は論理行(前の `;` / 行頭 `*` の次から)単位に読むので、`SCHNM` `EQPCAT`
+		// のように section_marker に無いセクション名の直後の最初の `%s` / `%sn` 行は
+		// 論理行の先頭にならない。そこで、論理行の途中に `%s` / `%sn` があれば、その前の
+		// トークンを本体(bdata)に回し、`%s` / `%sn` から後をスケジュールの行として扱う。
+		if k := slices.IndexFunc(line, func(s string) bool { return s == "%s" || s == "%sn" }); k > 0 {
+			for _, item := range line[:k] {
+				cfprintf(sb, "%s ", item)
+			}
+			sb.WriteString("\n")
+			sbLines = append(sbLines, lines[:k]...)
+			line = line[k:]
+			lines = lines[k:]
+		}
+
 		if (line[0] == "%s" || line[0] == "%sn") && line[len(line)-1] != ";" {
 			// `%s` / `%sn` の行が `;` で終わらない(行頭 `*` や入力の終端で切れた)。
 			// C版は `fscanf(" %[^;];")` で次の `;` までセクション終端の `*` ごと読み込み、

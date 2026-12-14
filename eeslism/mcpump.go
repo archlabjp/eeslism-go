@@ -88,7 +88,12 @@ func Pumpdata(cattype EqpType, s string, d *PumpCatDef) int {
 				d.Solar = new(SolarPumpCoeff)
 			}
 		} else {
-			dt, _ = strconv.ParseFloat(s[st+1:], 64)
+			var err error
+			dt, err = strconv.ParseFloat(s[st+1:], 64)
+			if err != nil {
+				// C版は atof で黙って 0 にする。Go 版は入力エラー
+				return catBadValue
+			}
 			if s1 == "qef" {
 				// ポンプ発熱比率 [-]
 				d.Qef = &dt
@@ -101,6 +106,9 @@ func Pumpdata(cattype EqpType, s string, d *PumpCatDef) int {
 					case "Wo":
 						// モーター入力電力 [W]
 						d.Wo = &dt
+					case "a0", "a1", "a2", "Ic":
+						// 太陽電池駆動ポンプの係数。C版は読み捨てる
+						id = catSolarPumpKey
 					default:
 						id = 1
 					}
@@ -118,6 +126,9 @@ func Pumpdata(cattype EqpType, s string, d *PumpCatDef) int {
 					case "Ic":
 						// ポンプ運転が可能となる限界日射量 Ic [W/m2]
 						d.Solar.Ic = &dt
+					case "Go", "Wo":
+						// 太陽電池駆動ポンプの流量・電力は係数と日射量から決まる。C版は読み捨てる
+						id = catSolarPumpKey
 					default:
 						id = 1
 					}
@@ -225,6 +236,23 @@ Pumpint (Pump Initialization)
 */
 func Pumpint(Pump []*PUMP, Exs []*EXSF, ferr msgOut) {
 	for _, p := range Pump {
+		if p.Cat.Type != "P" {
+			// 定格流量・電力・発熱比率。C版は未入力の -999 のまま計算する
+			// (電力 -999 × 発熱比率 -999 の熱が流体に加わる)。Go 版は入力エラー
+			kind := string(PUMP_TYPE)
+			if p.Cat.pftype == FAN_PF {
+				kind = string(FAN_TYPE)
+			}
+			if p.Cat.Go < 0.0 {
+				catParamError(ferr, "<Pumpint>", kind, p.Cat.name, "Go", p.Cat.Go, "定格流量 [kg/s]。0 以上の値")
+			}
+			if p.Cat.Wo < 0.0 {
+				catParamError(ferr, "<Pumpint>", kind, p.Cat.name, "Wo", p.Cat.Wo, "モーター入力電力 [W]。0 以上の値")
+			}
+			if p.Cat.qef < 0.0 {
+				catParamError(ferr, "<Pumpint>", kind, p.Cat.name, "qef", p.Cat.qef, "発熱比率(電力のうち流体を加熱する割合)。0 以上の値")
+			}
+		}
 		if p.Cat.Type == "P" {
 			p.Sol = nil
 			for j := 0; j < len(Exs); j++ {
@@ -234,7 +262,10 @@ func Pumpint(Pump []*PUMP, Exs []*EXSF, ferr msgOut) {
 				}
 			}
 			if p.Sol == nil {
-				Eprint(ferr, "Pumpint", p.Cmp.Exsname)
+				// C版は表示して続行し、Pumpflow で NULL を参照して落ちる。Go 版は入力エラー
+				inputErrorExit(ferr, "<Pumpint>",
+					fmt.Sprintf("%s: -exs %s が EXSRF にありません(太陽電池駆動ポンプ type=P は SYSCMP で受光面 -exs <EXSRF の外表面名> を指定します)",
+						p.Cmp.Name, p.Cmp.Exsname), 1)
 			}
 		}
 	}
@@ -410,7 +441,12 @@ func PumpFanPLC(XQ float64, Pump *PUMP) (float64, error) {
 
 	dQ = dmin(1.0, dmax(XQ, 0.25))
 
-	if cat.pfcmp == nil {
+	if cat.pfcmp == nil && cat.Type == "P" {
+		// 太陽電池駆動ポンプは電力 0 で部分負荷特性を使わない(C版は毎時刻
+		// pumpfanlst.efl に P が無いと表示するが、計算には影響しない)
+		Buff = 0.0
+	} else if cat.pfcmp == nil {
+		// 構築時(checkPumpCatType)に止めるので、テキスト入力からは来ない
 		Err := fmt.Sprintf("<PumpFanPLC>  PFtype=%c  type=%s", cat.pftype, get_string_or_null(cat.Type))
 		err = &EprintError{Key: "PUMP oir FAN", Msg: string(Err[:])}
 		Buff = 0.0
@@ -772,7 +808,9 @@ func parsePumpfanlst(fl io.Reader, ferr msgOut) []PumpFanCurveSpec {
 			case string(PUMP_TYPE), string(FAN_TYPE):
 				pfcmp.Kind = s
 			default:
-				Eprint(ferr, "<pumpfanlst.efl>", s)
+				// C版は表示して続行する(種別の無い特性として登録される)。Go 版は入力エラー
+				inputErrorExit(ferr, "<pumpfanlst.efl>",
+					fmt.Sprintf("%s 不明な種別です(各行は PUMP または FAN で始め、型名・係数を書いて ; で終えます)", s), 1)
 			}
 
 			_, err = fmt.Fscanf(fl, "%s", &s)
@@ -789,10 +827,15 @@ func parsePumpfanlst(fl io.Reader, ferr msgOut) []PumpFanCurveSpec {
 					break
 				}
 
+				if i >= len(pfcmp.Coeff) {
+					inputErrorExit(ferr, "<pumpfanlst.efl>",
+						fmt.Sprintf("%s %s: 係数が多すぎます(%d 個まで)", pfcmp.Kind, pfcmp.Type, len(pfcmp.Coeff)), 1)
+				}
 				var err error
 				pfcmp.Coeff[i], err = strconv.ParseFloat(s, 64)
 				if err != nil {
-					panic(err)
+					inputErrorExit(ferr, "<pumpfanlst.efl>",
+						fmt.Sprintf("%s %s: 係数 %s が数値ではありません", pfcmp.Kind, pfcmp.Type, s), 1)
 				}
 				i++
 			}
@@ -827,4 +870,43 @@ func buildPumpFanCurves(embedded, catalog []PumpFanCurveSpec) []*PFCMP {
 		}
 	}
 	return list
+}
+
+// checkPumpCatType は PUMP / FAN カタログの `type=` を確かめる(Go 独自の検査)。
+//
+// `type=` が無い、または pumpfanlst.efl(部分負荷特性カタログ)に無い型名のとき、
+// C版は計算の各時刻に `PUMP oir FAN <PumpFanPLC> PFtype=F type=(null)` と表示して
+// 部分負荷特性を 0(=ポンプ・ファンの発熱 0)として計算を続ける。Go 版は構築時に入力エラーで止める。
+// `type=P`(太陽電池駆動ポンプ)は電力を 0 として扱い部分負荷特性を使わないので、カタログに無くてよい。
+func checkPumpCatType(c *PUMPCA, kind string, pfcmp []*PFCMP, ferr msgOut) {
+	if c.Type == "" {
+		inputErrorExit(ferr, "<Eqcadata>",
+			fmt.Sprintf("%s %s: type= がありません(%s)", kind, c.name, pumpTypeChoices(kind, pfcmp)), 1)
+	}
+	if c.Type != "P" && c.pfcmp == nil {
+		inputErrorExit(ferr, "<Eqcadata>",
+			fmt.Sprintf("%s %s: type=%s は pumpfanlst.efl にありません(%s)", kind, c.name, c.Type, pumpTypeChoices(kind, pfcmp)), 1)
+	}
+	if c.Type == "P" && c.pftype != PUMP_PF {
+		inputErrorExit(ferr, "<Eqcadata>",
+			fmt.Sprintf("%s %s: type=P(太陽電池駆動)は PUMP だけで使えます(%s)", kind, c.name, pumpTypeChoices(kind, pfcmp)), 1)
+	}
+}
+
+// pumpTypeChoices は PUMP / FAN の `type=` に書ける型名の案内を返す。
+func pumpTypeChoices(kind string, pfcmp []*PFCMP) string {
+	var pftype rune = FAN_PF
+	if EqpType(kind) == PUMP_TYPE {
+		pftype = PUMP_PF
+	}
+	var names []string
+	for _, pf := range pfcmp {
+		if pf.pftype == pftype {
+			names = append(names, pf.Type)
+		}
+	}
+	if pftype == PUMP_PF {
+		names = append(names, "P(太陽電池駆動)")
+	}
+	return "書ける型: " + strings.Join(names, " ")
 }

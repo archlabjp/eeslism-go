@@ -48,7 +48,7 @@ ROOM
 *
 
 EQPCAT
-	FAN testfan Go=100.0 ;
+	FAN testfan type=C Go=100.0 Wo=100 qef=0.0 ;
 	! 湿りコイル：温度効率0.7、エンタルピー効率0.5
 	HCC testhcc et=0.7 eh=0.5 ;
 	BOI testboi Qo=5000 ;

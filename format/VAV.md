@@ -57,7 +57,7 @@ SYSCMP
 | カタログ名 | - | VAV / VWV ユニットの識別名 |
 | Gmin | kg/s | 最小風量（VWV は最小流量） |
 | Gmax | kg/s | 最大風量（VWV は最大流量） |
-| dTset | ℃ | VWV の設定温度差。`-pfloor` のときと、`-hcc` に HCLDW を指定したときに使う |
+| dTset | ℃ | VWV の設定温度差。`-pfloor` のときと、`-hcc` に HCLDW を指定したときに使い、そのときは正の値が必須（無いと入力エラー） |
 | -hcc | - | VWV の制御対象。冷温水コイル（HCC）または仮想空調機（HCLDW）の機器名 |
 | -pfloor | - | VWV の制御対象。放射パネル（床暖房等）の名前 |
 

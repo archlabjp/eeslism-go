@@ -51,7 +51,6 @@ func TestBuilding_ValidateFuzzRegress(t *testing.T) {
 		"060_Windowschdlr":                   {"walls[0].layers required"},
 		"061_Windowschdlr":                   {"walls[2].layers required"},
 		"062_Windowschdlr":                   {"walls[0].layers required"},
-		"038_Stankint":                       {"lift"}, // 蓄熱槽の -Tinit(機器の lift が先に止める)
 		"050_Sysupv":                         {"walls[0].layers required"},
 		"068_buildRoom":                      {"rooms[E].surfaces[0].kind required"},
 		"069_buildRoom":                      {"rooms[6].surfaces[0].windowSwitch dangling-ref"},
@@ -65,17 +64,13 @@ func TestBuilding_ValidateFuzzRegress(t *testing.T) {
 		"SCHNM_value_schedule_not_found":     {"schedules[LDResi].entries[0].day dangling-ref"},
 		"SCHNM_switch_schedule_not_found":    {"switchSchedules[ACSSNLD].entries[0].day dangling-ref"},
 		// 以下は短く切ったシードで GDAT が無い(テキスト経路では別の入力エラーが先に出る)
-		"016_Elmalloc":    {"run required"},
-		"041_Stankmemloc": {"lift"}, // STANK の -S(機器の lift が先に止める)
-		"064_buildPath":   {"run required"},
-		"065_buildPath":   {"run required"},
-		"150_pflowstrct":  {"run required"},
-		"168_stoint":      {"lift"}, // 蓄熱槽の -Tinit(機器の lift が先に止める)
-		"063_buildAppl":   {"lift"},
-		"067_buildResi":   {"lift"},
-		"076_buildVent":   {"lift"},
-		"147_pelmci":      {"lift"},
-		"157_rmacdat":     {"lift"},
+		"016_Elmalloc":   {"run required"},
+		"064_buildPath":  {"run required"},
+		"065_buildPath":  {"run required"},
+		"150_pflowstrct": {"run required"},
+		"063_buildAppl":  {"lift"},
+		"067_buildResi":  {"lift"},
+		"076_buildVent":  {"lift"},
 	}
 	// 機器・系統・制御(building_system_*.go)で検出するもの
 	for k, v := range wantSystem {
@@ -159,43 +154,26 @@ var wantExpr = map[string][]string{
 
 // wantSystem は TestBuilding_ValidateFuzzRegress のうち機器・系統・制御の lift・Validate で
 // 検出する回帰ケース(段階3で検出できるようになったもの)。
+// EQPCAT の書き誤り(`=` の前後が空、使えないキー、カタログ名が無い等)を含むケースは
+// カタログの読み込み(<Eqcadata>)が入力エラーで止めるため、ここには入れない(parse で止まる)。
 var wantSystem = map[string][]string{
 	"Compodata_type_ROOM":     {"lift"},
 	"031_Roomelm":             {"systemPaths[FloorHeatingPath].branches[0].nodes[0].element dangling-ref"},
-	"032_Roomelm":             {"systemPaths[SolarPath=SolarSchedule].fluid range"},
-	"034_Roomene":             {"boilers[testboi].rating required"},
-	"036_Roomvar":             {"components[OMController].controlledPanels[0] dangling-ref"},
 	"FLI_without_t":           {"lift"},
 	"FLI_unresolved_variable": {"components[_OAK].inflow.humidity.element dangling-ref"},
-	"004_Boicfv":              {"boilers[testboi].rating required"},
-	"005_CalcCollTe":          {"components[CollectorA].exterior dangling-ref"},
 	"014_Elmalloc":            {"components[LD):].pairName unsupported"},
 	"015_Elmalloc":            {"lift"},
-	"019_Hcccfv":              {"heatPumps[testhp].compressor required"},
-	"022_OMflowcalc":          {"components[OMController].controlledPanels required"},
 	"023_OMflowcalc":          {"components[OMController].controlledPanels[0] dangling-ref"},
 	"025_PVene":               {"components[PVmodule1].exterior dangling-ref"},
 	"026_Pathprint":           {"systemPaths[HeatingPath].fluid range"},
 	"028_Refaint":             {"heatPumps[testhp].compressor required"},
-	"037_Stankcfv":            {"lift"},
-	"039_Stankmemloc":         {"lift"},
-	"040_Stankmemloc":         {"lift"},
-	"042_Stankmemloc":         {"lift"},
-	"043_Stankmemloc":         {"lift"},
-	"044_Stankmemloc":         {"lift"},
-	"045_Stankmemloc":         {"lift"},
 	"046_Stankmemloc":         {"lift"},
-	"049_Stheatint":           {"lift"},
 	"051_Sysvar":              {"lift"},
-	"066_buildPath":           {"lift"},
-	"148_pelmco":              {"lift"},
-	"149_pelmco":              {"boilers[testboi].rating required"},
 	"155_rmacdat":             {"lift"},
 	"156_rmacdat":             {"lift"},
 	"158_rmacdat":             {"lift"},
 	"159_rmacdat":             {"lift"},
 	"160_rmacdat":             {"lift"},
-	"165_stofc":               {"lift"},
 	"166_stofc":               {"tanks[testtank].layout.ports[0].inLayer range"},
 	"167_stofc":               {"tanks[testtank].layout.ports[0].outLayer range"},
 }

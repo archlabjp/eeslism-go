@@ -47,7 +47,7 @@ ROOM
 *
 
 EQPCAT
-	FAN testfan Qmax=100.0 ;
+	FAN testfan type=C Go=0.05 Wo=100 qef=0.0 ;
 	! 顕熱型（eh<0）のカタログを THEX 2台で共有する。Thexint がカタログの eh を
 	! 書き換えると2台目が全熱型と判定され、Elmalloc が確保した入力数（Ni=1）を
 	! 超えて係数を書き込む（C版は範囲外書き込み、Go版は panic）不具合の回帰確認用。

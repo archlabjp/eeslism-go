@@ -52,9 +52,10 @@ ROOM
 *
 
 EQPCAT
-	FAN testfan Go=100.0 ;
+	FAN testfan type=C Go=100.0 Wo=100 qef=0.0 ;
 	BOI testboi Qo=5000 ;
-	VWV vwvcat Gmin=0.001 Gmax=0.1 ;
+	! HCLDW につなぐ VWV は設定温度差 dTset で流量を決める(無いと入力エラー)
+	VWV vwvcat Gmin=0.001 Gmax=0.1 dTset=5.0 ;
 *
 
 SYSCMP

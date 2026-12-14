@@ -65,7 +65,7 @@ EQPCAT
 	! Boicaint は Boica.Qo をスケジュール現在値（Schdl.Val[k]）へのポインタに
 	! 張り替えるため、Qo は毎時刻変わる。カタログ共有時は2台とも同じ Qo を見る。
 	BOI sharedboi Qo=QoSch ;
-	FAN testfan Go=100.0 ;
+	FAN testfan type=C Go=100.0 Wo=100 qef=0.0 ;
 	HCC testhcc et=0.7 ;
 *
 

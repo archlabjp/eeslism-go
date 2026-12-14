@@ -49,7 +49,7 @@ ROOM
 
 EQPCAT
 	DESICCANT desicat Uad=2.0 A=1.0 ms=5000 r=0.3 rows=0.7 ;
-	FAN testfan Qmax=200.0 ;
+	FAN testfan type=C Go=0.05 Wo=100 qef=0.0 ;
 *
 
 SYSCMP

@@ -75,13 +75,13 @@ func Hexdata(s string, d *HexCatDef) int {
 		if s1 == "eff" {
 			e, err := strconv.ParseFloat(s2, 64)
 			if err != nil {
-				return 1
+				return catBadValue
 			}
 			d.Eff = &e
 		} else if s1 == "KA" {
 			ka, err := strconv.ParseFloat(s2, 64)
 			if err != nil {
-				return 1
+				return catBadValue
 			}
 			d.KA = &ka
 		} else {
@@ -111,6 +111,31 @@ func buildHexCat(d *HexCatDef) *HEXCA {
 }
 
 /* --------------------------- */
+
+// Hexint は熱交換器の温度効率固定タイプ('e')と KA 値変動タイプ('k')を判定する
+// (Go 独自の関数。C版は Hexcfv の初回に判定する)。
+//
+// C版は eff も KA も無いと毎時刻 `Hex <名前>  Undefined Character eff or KA` を表示して
+// 効率 -999 で計算を続け、eff が負(KA だけを与えた正しい入力の eff=-999 を含む)だと
+// 毎時刻 `Hexcfv Name=... eff=...` を表示する。Go 版は初期化で入力エラーにする。
+func Hexint(Hex []*HEX, ferr msgOut) {
+	for _, hex := range Hex {
+		kind, cat := string(HEXCHANGR_TYPE), hex.Cat.Name
+		if hex.Cat.eff != FNAN && hex.Cat.eff < 0.0 {
+			catParamError(ferr, "<Hexint>", kind, cat, "eff", hex.Cat.eff, "熱交換効率。0 以上の値")
+		}
+		if hex.Cat.eff > 0.0 {
+			hex.Etype = 'e'
+		} else if hex.Cat.KA > 0.0 {
+			hex.Etype = 'k'
+		} else {
+			inputErrorExit(ferr, "<Hexint>",
+				fmt.Sprintf("%s %s: 熱交換効率 eff と熱通過率×伝熱面積 KA のどちらかに正の値を書いてください(eff=%.4g KA=%.4g)",
+					kind, cat, hex.Cat.eff, hex.Cat.KA), 1)
+		}
+		hex.Id = 1
+	}
+}
 
 /*
 Hexcfv (Heat Exchanger Characteristic Function Value Calculation)
@@ -144,28 +169,13 @@ Hexcfv (Heat Exchanger Characteristic Function Value Calculation)
 func Hexcfv(Hex []*HEX, ferr msgOut) {
 	for _, hex := range Hex {
 
-		// 計算準備
+		// 計算準備(温度効率固定タイプと変動タイプの判定)は Hexint で行う
 		if hex.Id == 0 {
-			/* 温度効率固定タイプと変動タイプの判定 */
-			if hex.Cat.eff > 0.0 {
-				hex.Etype = 'e'
-			} else if hex.Cat.KA > 0.0 {
-				hex.Etype = 'k'
-			} else {
-				fmt.Fprintf(ferr.stdout(), "Hex %s  Undefined Character eff or KA\n", hex.Name)
-				hex.Etype = '-'
-			}
-
-			hex.Id = 1
+			Hexint([]*HEX{hex}, ferr)
 		}
 
 		if hex.Cmp.Control != OFF_SW {
 			hex.Eff = hex.Cat.eff
-
-			if hex.Eff < 0.0 {
-				errMsg := fmt.Sprintf("Name=%s  eff=%.4g", hex.Cmp.Name, hex.Eff)
-				Eprint(ferr, "Hexcfv", errMsg)
-			}
 
 			eoh := hex.Cmp.Elouts[1]
 			eoc := hex.Cmp.Elouts[0]

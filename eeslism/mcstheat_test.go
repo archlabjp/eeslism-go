@@ -267,8 +267,8 @@ func TestStheatint(t *testing.T) {
 		Stheatint(stheats, NewSIMCONTL(), nil, nil, nil)
 	})
 
-	t.Run("NegativeQ_Warning", func(t *testing.T) {
-		// Test negative Q triggers error message (but continues)
+	t.Run("NegativeQ_InputError", func(t *testing.T) {
+		// Test negative Q stops with an input error
 		elout := &ELOUT{Control: ON_SW, Fluid: AIRa_FLD}
 		cmp := &COMPNT{
 			Name:    "TestSTHEAT",
@@ -286,12 +286,14 @@ func TestStheatint(t *testing.T) {
 		stheat := &STHEAT{Name: "TestSTHEAT", Cat: stheatca, Cmp: cmp}
 		stheats := []*STHEAT{stheat}
 
-		// Should not panic, just print warning
-		Stheatint(stheats, NewSIMCONTL(), nil, nil, nil)
+		// C版は表示して計算を続ける。Go 版は入力エラー(終了コード 1)
+		if ee := catchExitError(t, func() { Stheatint(stheats, NewSIMCONTL(), nil, nil, nil) }); ee == nil || ee.Code != 1 {
+			t.Errorf("Stheatint ExitError = %v, want code 1", ee)
+		}
 	})
 
-	t.Run("NegativeHcap_Warning", func(t *testing.T) {
-		// Test negative Hcap triggers error message (but continues)
+	t.Run("NegativeHcap_InputError", func(t *testing.T) {
+		// Test negative Hcap stops with an input error
 		elout := &ELOUT{Control: ON_SW, Fluid: AIRa_FLD}
 		cmp := &COMPNT{
 			Name:    "TestSTHEAT",
@@ -309,12 +311,14 @@ func TestStheatint(t *testing.T) {
 		stheat := &STHEAT{Name: "TestSTHEAT", Cat: stheatca, Cmp: cmp}
 		stheats := []*STHEAT{stheat}
 
-		// Should not panic, just print warning
-		Stheatint(stheats, NewSIMCONTL(), nil, nil, nil)
+		// C版は表示して計算を続ける。Go 版は入力エラー(終了コード 1)
+		if ee := catchExitError(t, func() { Stheatint(stheats, NewSIMCONTL(), nil, nil, nil) }); ee == nil || ee.Code != 1 {
+			t.Errorf("Stheatint ExitError = %v, want code 1", ee)
+		}
 	})
 
-	t.Run("NegativeKA_Warning", func(t *testing.T) {
-		// Test negative KA triggers error message (but continues)
+	t.Run("NegativeKA_InputError", func(t *testing.T) {
+		// Test negative KA stops with an input error
 		elout := &ELOUT{Control: ON_SW, Fluid: AIRa_FLD}
 		cmp := &COMPNT{
 			Name:    "TestSTHEAT",
@@ -332,12 +336,14 @@ func TestStheatint(t *testing.T) {
 		stheat := &STHEAT{Name: "TestSTHEAT", Cat: stheatca, Cmp: cmp}
 		stheats := []*STHEAT{stheat}
 
-		// Should not panic, just print warning
-		Stheatint(stheats, NewSIMCONTL(), nil, nil, nil)
+		// C版は表示して計算を続ける。Go 版は入力エラー(終了コード 1)
+		if ee := catchExitError(t, func() { Stheatint(stheats, NewSIMCONTL(), nil, nil, nil) }); ee == nil || ee.Code != 1 {
+			t.Errorf("Stheatint ExitError = %v, want code 1", ee)
+		}
 	})
 
-	t.Run("NegativeEff_Warning", func(t *testing.T) {
-		// Test negative Eff triggers error message (but continues)
+	t.Run("NegativeEff_InputError", func(t *testing.T) {
+		// Test negative Eff stops with an input error
 		elout := &ELOUT{Control: ON_SW, Fluid: AIRa_FLD}
 		cmp := &COMPNT{
 			Name:    "TestSTHEAT",
@@ -355,8 +361,10 @@ func TestStheatint(t *testing.T) {
 		stheat := &STHEAT{Name: "TestSTHEAT", Cat: stheatca, Cmp: cmp}
 		stheats := []*STHEAT{stheat}
 
-		// Should not panic, just print warning
-		Stheatint(stheats, NewSIMCONTL(), nil, nil, nil)
+		// C版は表示して計算を続ける。Go 版は入力エラー(終了コード 1)
+		if ee := catchExitError(t, func() { Stheatint(stheats, NewSIMCONTL(), nil, nil, nil) }); ee == nil || ee.Code != 1 {
+			t.Errorf("Stheatint ExitError = %v, want code 1", ee)
+		}
 	})
 }
 

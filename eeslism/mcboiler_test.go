@@ -123,26 +123,32 @@ func TestBoidata_InvalidInput(t *testing.T) {
 	tests := []struct {
 		name  string
 		input string
+		want  int
 	}{
 		{
 			name:  "invalid parameter",
 			input: "invalid=value",
+			want:  catUnknownKey,
 		},
 		{
 			name:  "invalid efficiency",
 			input: "eff=invalid",
+			want:  catBadValue,
 		},
 		{
 			name:  "invalid pump power",
 			input: "Ph=invalid",
+			want:  catBadValue,
 		},
 		{
 			name:  "invalid minimum output",
 			input: "Qmin=invalid",
+			want:  catBadValue,
 		},
 		{
 			name:  "invalid blwQmin value",
 			input: "blwQmin=INVALID",
+			want:  catBadValue,
 		},
 	}
 
@@ -151,8 +157,9 @@ func TestBoidata_InvalidInput(t *testing.T) {
 			var d BoiCatDef
 			result := Boidata(tt.input, &d)
 
-			if result != 1 {
-				t.Errorf("Boidata(%q) should return error code 1 for invalid input, got %d", tt.input, result)
+			// 値の誤りは catBadValue、使えないキーは catUnknownKey(どちらも parseEqcat が入力エラーで止める)
+			if result != tt.want {
+				t.Errorf("Boidata(%q) = %d, want %d", tt.input, result, tt.want)
 			}
 		})
 	}

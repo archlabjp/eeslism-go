@@ -222,9 +222,11 @@ func TestPipeint(t *testing.T) {
 		compnts := []*COMPNT{pipe.Cmp}
 		wd := createBasicWDAT()
 
-		Pipeint(pipes, simc, compnts, wd)
-
-		// L should be FNAN (-999) when Ivparm is nil
+		// 周囲(-env / -room)も長さ(-L)も無いので入力エラー
+		// (C版は表示して L=-999 のまま計算を続ける)
+		if ee := catchExitError(t, func() { Pipeint(pipes, simc, compnts, wd) }); ee == nil || ee.Code != 1 {
+			t.Errorf("Pipeint ExitError = %v, want code 1", ee)
+		}
 		if pipe.L != FNAN {
 			t.Errorf("L should be FNAN when Ivparm is nil, got %f", pipe.L)
 		}
@@ -250,6 +252,10 @@ func TestPipeint(t *testing.T) {
 		pipe2.Name = "Pipe2"
 		pipeLen2 := 20.0
 		pipe2.Cmp.Ivparm = &pipeLen2
+
+		// 周囲温度(-env)が無いと入力エラーになるので数値で与える
+		pipe1.Cmp.Envname = "20.0"
+		pipe2.Cmp.Envname = "20.0"
 
 		pipes := []*PIPE{pipe1, pipe2}
 		simc := createBasicSIMCONTL()

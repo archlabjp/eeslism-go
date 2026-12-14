@@ -47,7 +47,7 @@ ROOM
 *
 
 EQPCAT
-	FAN testfan Qmax=100.0 ;
+	FAN testfan type=C Go=0.05 Wo=100 qef=0.0 ;
 	! 全熱交換器カタログを THEX 2台で共有する（Thexint はカタログを共有する
 	! 機器ごとに呼ばれるが、eh>=0 ならカタログを書き換えないことの確認用）。
 	! 顕熱型（eh<0）カタログの共有は thex_sensible_shared_cat_test.txt で確認する

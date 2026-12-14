@@ -58,7 +58,7 @@ ROOM
 *
 
 EQPCAT
-	FAN testfan Qmax=100.0 ;
+	FAN testfan type=C Go=0.1 Wo=100 qef=0.0 ;
 
 	HCC dryhcc et=0.7 ;
 

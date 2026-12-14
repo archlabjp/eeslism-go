@@ -74,7 +74,12 @@ func Thexdata(s string, d *ThexCatDef) int {
 	} else {
 		// '='の前がキー、後が値
 		key := s[:eqpos]
-		dt, _ = strconv.ParseFloat(s[eqpos+1:], 64)
+		var err error
+		dt, err = strconv.ParseFloat(s[eqpos+1:], 64)
+		if err != nil {
+			// C版は atof で黙って 0 にする。Go 版は入力エラー
+			return catBadValue
+		}
 
 		switch key {
 		case "et":
@@ -159,8 +164,8 @@ func Thexint(Thex []*THEX, ferr msgOut) {
 		}
 
 		if thex.Cat.et < 0.0 {
-			s := fmt.Sprintf("Name=%s catname=%s et=%f", thex.Name, thex.Cat.Name, thex.Cat.et)
-			Eprint(ferr, "<Thexint>", s)
+			// C版は表示して計算を続ける(未入力は -999 のまま使われる)。Go 版は入力エラー
+			catParamError(ferr, "<Thexint>", string(THEX_TYPE), thex.Cat.Name, "et", thex.Cat.et, "温度効率。0 以上の値")
 		}
 
 		thex.Xeinold = FNXtr(26.0, 50.0)

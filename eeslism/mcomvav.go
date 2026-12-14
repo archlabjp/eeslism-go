@@ -49,14 +49,14 @@ func OMVAVdata(s string, d *OMVavCatDef) int {
 		case "Gmax":
 			dt, err := strconv.ParseFloat(st[1], 64)
 			if err != nil {
-				id = 1
+				id = catBadValue
 				break
 			}
 			d.Gmax = &dt
 		case "Gmin":
 			dt, err := strconv.ParseFloat(st[1], 64)
 			if err != nil {
-				id = 1
+				id = catBadValue
 				break
 			}
 			d.Gmin = &dt

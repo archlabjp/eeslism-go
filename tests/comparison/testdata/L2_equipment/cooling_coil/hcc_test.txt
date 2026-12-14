@@ -71,7 +71,7 @@ ROOM
 
 EQPCAT
 	! 送風機
-	FAN testfan Qmax=100.0 ;
+	FAN testfan type=C Go=0.1 Wo=100 qef=0.0 ;
 
 	! 乾きコイル（温度効率固定）
 	HCC dryhcc et=0.7 ;

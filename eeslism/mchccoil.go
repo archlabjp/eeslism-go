@@ -72,7 +72,12 @@ func Hccdata(s string, d *HccCatDef) int {
 		*d = HccCatDef{Name: s}
 	} else {
 		st = s[:stIdx]
-		dt, _ = readFloat(s[stIdx+1:])
+		var err error
+		dt, err = readFloat(s[stIdx+1:])
+		if err != nil {
+			// C版は atof で黙って 0 にする。Go 版は入力エラー
+			return catBadValue
+		}
 
 		if st == "et" {
 			// コイル温度効率

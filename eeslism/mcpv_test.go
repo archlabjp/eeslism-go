@@ -128,14 +128,11 @@ func TestPVcadata_InvalidInput(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			var d PVCatDef
 
-			// Should panic for invalid numeric values
+			// 数値でない値は catBadValue(parseEqcat が入力エラーで止める)
 			if tt.input == "KHD=invalid" || tt.input == "PVcap=invalid" {
-				defer func() {
-					if r := recover(); r == nil {
-						t.Errorf("PVcadata should panic for invalid numeric input")
-					}
-				}()
-				PVcadata(tt.input, &d)
+				if r := PVcadata(tt.input, &d); r != catBadValue {
+					t.Errorf("PVcadata(%q) = %d, want catBadValue", tt.input, r)
+				}
 				return
 			}
 

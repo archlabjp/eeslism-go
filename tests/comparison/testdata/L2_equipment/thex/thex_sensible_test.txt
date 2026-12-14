@@ -48,7 +48,7 @@ ROOM
 *
 
 EQPCAT
-	FAN testfan Qmax=100.0 ;
+	FAN testfan type=C Go=0.05 Wo=100 qef=0.0 ;
 	! 顕熱交換のみ（eh=-1で顕熱型を指定）
 	THEX sensiblehex et=0.7 eh=-1 ;
 *

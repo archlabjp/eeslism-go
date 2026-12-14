@@ -51,88 +51,86 @@ func Refadata(s string, d *RefaCatDef, cur **RefaRating) int {
 	if eqpos < 0 && !strings.Contains(s, "-") {
 		// イコールとハイフンが含まれていない場合の処理(カタログ名)
 		*d = RefaCatDef{Name: s}
+	} else if s == "-U" {
+		d.UnlimitedCapacity = true
+	} else if eqpos < 0 {
+		// `-U` 以外の `-X` など。C版は NULL の st を参照して落ちる
+		id = catUnknownKey
 	} else {
-		// '=' の次の文字列を取得
-		var valstr string
-		if eqpos >= 0 && eqpos+1 < len(s) {
-			valstr = s[eqpos+1:]
-		}
-
-		if s[0] == 'a' && eqpos >= 0 {
-			// a=a 形式: '=' の次の文字を取得
-			if len(valstr) > 0 {
-				d.HeatSource = valstr
+		// C版はキーの先頭1文字(a・c・p・m・W)や先頭2〜3文字(strncmp)で判定し、
+		// 値も先頭1文字しか見ない(`a=air` は `a`、`m=Cool` は `C`)。
+		// Go 版はキーを完全一致で見て、値の綴り違い・不明なキーを入力エラーにする。
+		key, valstr := s[:eqpos], s[eqpos+1:]
+		switch key {
+		case "a":
+			// 熱源 a:空冷(空気熱源) w:冷却塔。C版は先頭1文字だけを使う
+			if valstr != "a" && valstr != "w" {
+				return catBadValue
 			}
-		} else if strings.Compare(s, "-U") == 0 {
-			d.UnlimitedCapacity = true
-		} else if s[0] == 'c' && eqpos >= 0 {
+			d.HeatSource = valstr
+		case "c":
 			// c=R 形式: 標準圧縮機特性の名前(解決は buildEqcat)
 			d.Compressor = valstr
-		} else if s[0] == 'p' && eqpos >= 0 {
-			// p=L 形式
+		case "p":
+			// 部分負荷特性。C版でも使われない
 			if len(valstr) > 0 {
 				d.PartLoad = valstr
 			}
-		} else if s[0] == 'm' && eqpos >= 0 {
+		case "m":
 			// m=H または m=C 形式
-			if len(valstr) > 0 {
-				c := ControlSWType(valstr[0])
-				d.Modes = append(d.Modes, valstr[:1])
-				if c == COOLING_SW {
-					d.Cool = new(RefaRating)
-					*cur = d.Cool
-				} else if c == HEATING_SW {
-					d.Heat = new(RefaRating)
-					*cur = d.Heat
-				}
+			if len(valstr) != 1 {
+				return catBadValue
 			}
-		} else if eqpos >= 0 {
+			c := ControlSWType(valstr[0])
+			if c == COOLING_SW {
+				d.Cool = new(RefaRating)
+				*cur = d.Cool
+			} else if c == HEATING_SW {
+				d.Heat = new(RefaRating)
+				*cur = d.Heat
+			} else {
+				// C版はモードの数だけ数えて定格値の領域を確保せず、後の Refaint で NULL を参照する
+				return catBadValue
+			}
+			d.Modes = append(d.Modes, valstr)
+		case "Qo", "Go", "Two", "eo", "Qex", "Gex", "Tex", "eex", "W", "Wo", "Ph":
 			// パラメータ=値 形式
-			dt, _ = strconv.ParseFloat(valstr, 64)
-			switch {
-			case strings.HasPrefix(s, "Qo"):
-				if *cur != nil {
-					(*cur).Qo = &dt
-				}
-			case strings.HasPrefix(s, "Go"):
-				if *cur != nil {
-					(*cur).Go = &dt
-				}
-			case strings.HasPrefix(s, "Two"):
-				if *cur != nil {
-					(*cur).Two = &dt
-				}
-			case strings.HasPrefix(s, "eo"):
-				if *cur != nil {
-					(*cur).Eo = &dt
-				}
-			case strings.HasPrefix(s, "Qex"):
-				if *cur != nil {
-					(*cur).Qex = &dt
-				}
-			case strings.HasPrefix(s, "Gex"):
-				if *cur != nil {
-					(*cur).Gex = &dt
-				}
-			case strings.HasPrefix(s, "Tex"):
-				if *cur != nil {
-					(*cur).Tex = &dt
-				}
-			case strings.HasPrefix(s, "eex"):
-				if *cur != nil {
-					(*cur).Eex = &dt
-				}
-			case s[0] == 'W':
-				if *cur != nil {
-					(*cur).Wo = &dt
-				}
-			case strings.HasPrefix(s, "Ph"):
-				d.PumpPower = &dt
-			default:
-				id = 1
+			var err error
+			dt, err = strconv.ParseFloat(valstr, 64)
+			if err != nil {
+				// C版は atof で黙って 0 にする
+				return catBadValue
 			}
-		} else {
-			id = 1
+			if key == "Ph" {
+				d.PumpPower = &dt
+				break
+			}
+			if *cur == nil {
+				// `m=` より前の定格値。C版は前の REFA の最後のモードの値を書き換える(無ければ NULL 参照)
+				return catNoMode
+			}
+			switch key {
+			case "Qo":
+				(*cur).Qo = &dt
+			case "Go":
+				(*cur).Go = &dt
+			case "Two":
+				(*cur).Two = &dt
+			case "eo":
+				(*cur).Eo = &dt
+			case "Qex":
+				(*cur).Qex = &dt
+			case "Gex":
+				(*cur).Gex = &dt
+			case "Tex":
+				(*cur).Tex = &dt
+			case "eex":
+				(*cur).Eex = &dt
+			case "W", "Wo":
+				(*cur).Wo = &dt
+			}
+		default:
+			id = catUnknownKey
 		}
 	}
 	return id

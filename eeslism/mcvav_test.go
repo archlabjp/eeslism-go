@@ -637,7 +637,7 @@ func createBasicVAV() *VAV {
 			Control: ON_SW,
 			Sysv:    18.0, // 18°C supply air
 			G:       1.5,  // 1.5 kg/s
-			Fluid:   AIR_FLD,
+			Fluid:   AIRa_FLD,
 			Coeffin: make([]float64, 1), // Initialize Coeffin array
 		}
 	}
@@ -691,7 +691,7 @@ func createCoefficientTestVAV() *VAV {
 	// Set up for coefficient calculation
 	for i := range vav.Cmp.Elouts {
 		vav.Cmp.Elouts[i].G = 1.5
-		vav.Cmp.Elouts[i].Fluid = AIR_FLD
+		vav.Cmp.Elouts[i].Fluid = AIRa_FLD
 	}
 	return vav
 }
@@ -700,7 +700,7 @@ func createCoolingCoefficientVAV() *VAV {
 	vav := createCoolingVAV()
 	for i := range vav.Cmp.Elouts {
 		vav.Cmp.Elouts[i].G = 1.5
-		vav.Cmp.Elouts[i].Fluid = AIR_FLD
+		vav.Cmp.Elouts[i].Fluid = AIRa_FLD
 	}
 	return vav
 }
@@ -709,7 +709,7 @@ func createHeatingCoefficientVAV() *VAV {
 	vav := createHeatingVAV()
 	for i := range vav.Cmp.Elouts {
 		vav.Cmp.Elouts[i].G = 1.5
-		vav.Cmp.Elouts[i].Fluid = AIR_FLD
+		vav.Cmp.Elouts[i].Fluid = AIRa_FLD
 	}
 	return vav
 }

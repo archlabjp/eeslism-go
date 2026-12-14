@@ -54,6 +54,9 @@ func (Eqsys *EQSYS) Mecsinit(Simc *SIMCONTL, Compnt []*COMPNT, Exsf []*EXSF, Wd 
 
 	// 気化冷却器
 	Evacint(Eqsys.Evac, Simc.msg())
+
+	// 熱交換器(Go 独自。C版は Hexcfv の初回に判定する)
+	Hexint(Eqsys.Hex, Simc.msg())
 }
 
 // システム使用機器特性式係数の計算

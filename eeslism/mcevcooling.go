@@ -22,7 +22,6 @@ package eeslism
 /*  仕様入力  */
 
 import (
-	"fmt"
 	"io"
 	"strconv"
 	"strings"
@@ -50,37 +49,43 @@ func Evacdata(s string, d *EvacCatDef) int {
 			if val, err := strconv.ParseFloat(value, 64); err == nil {
 				d.Awet = &val
 			} else {
-				panic(err)
+				// C版は atof / atoi で黙って 0 にする。Go 版は入力エラー
+				return catBadValue
 			}
 		case "Adry":
 			if val, err := strconv.ParseFloat(value, 64); err == nil {
 				d.Adry = &val
 			} else {
-				panic(err)
+				// C版は atof / atoi で黙って 0 にする。Go 版は入力エラー
+				return catBadValue
 			}
 		case "hwet":
 			if val, err := strconv.ParseFloat(value, 64); err == nil {
 				d.Hwet = &val
 			} else {
-				panic(err)
+				// C版は atof / atoi で黙って 0 にする。Go 版は入力エラー
+				return catBadValue
 			}
 		case "hdry":
 			if val, err := strconv.ParseFloat(value, 64); err == nil {
 				d.Hdry = &val
 			} else {
-				panic(err)
+				// C版は atof / atoi で黙って 0 にする。Go 版は入力エラー
+				return catBadValue
 			}
 		case "N":
 			if val, err := strconv.Atoi(value); err == nil {
 				d.N = &val
 			} else {
-				panic(err)
+				// C版は atof / atoi で黙って 0 にする。Go 版は入力エラー
+				return catBadValue
 			}
 		case "Nlayer":
 			if val, err := strconv.Atoi(value); err == nil {
 				d.Nlayer = &val
 			} else {
-				panic(err)
+				// C版は atof / atoi で黙って 0 にする。Go 版は入力エラー
+				return catBadValue
 			}
 		default:
 			return 1
@@ -131,15 +136,25 @@ func Evacint(Evac []*EVAC, ferr msgOut) {
 	for _, evac := range Evac {
 		cat := evac.Cat
 
-		// 入力漏れのチェック
-		if cat.N < 0 {
-			msg := fmt.Sprintf("Name=%s catname=%s 分割数が未定義です", evac.Name, cat.Name)
-			Eprint(ferr, "<Evacint>", msg)
+		// 入力漏れのチェック。C版は表示して計算を続ける(未入力は -999 のまま使われる)。Go 版は入力エラー
+		if cat.N < 1 {
+			catParamError(ferr, "<Evacint>", string(EVAC_TYPE), cat.Name, "N", float64(cat.N), "分割数。1 以上の整数")
 		}
-		if cat.Adry < 0.0 || cat.Awet < 0.0 || (cat.Nlayer < 0 && (cat.hdry < 0.0 || cat.hwet < 0.0)) {
-			msg := fmt.Sprintf("Name=%s catname=%s Adry=%.1g Awet=%.1g hdry=%.1g hwet=%.1g\n",
-				evac.Name, cat.Name, cat.Adry, cat.Awet, cat.hdry, cat.hwet)
-			Eprint(ferr, "<Evacint>", msg)
+		if cat.Adry < 0.0 {
+			catParamError(ferr, "<Evacint>", string(EVAC_TYPE), cat.Name, "Adry", cat.Adry, "0 以上の値")
+		}
+		if cat.Awet < 0.0 {
+			catParamError(ferr, "<Evacint>", string(EVAC_TYPE), cat.Name, "Awet", cat.Awet, "0 以上の値")
+		}
+		if cat.Nlayer <= 0 {
+			// 積層数 Nlayer が無いときは対流熱伝達率 hdry・hwet を直接与える
+			// (Nlayer があると Evaccfv が毎時刻計算する)
+			if cat.hdry < 0.0 {
+				catParamError(ferr, "<Evacint>", string(EVAC_TYPE), cat.Name, "hdry", cat.hdry, "積層数 Nlayer を書かないときは 0 以上の値")
+			}
+			if cat.hwet < 0.0 {
+				catParamError(ferr, "<Evacint>", string(EVAC_TYPE), cat.Name, "hwet", cat.hwet, "積層数 Nlayer を書かないときは 0 以上の値")
+			}
 		}
 
 		// 面積を分割後の面積に変更

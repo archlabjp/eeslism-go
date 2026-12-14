@@ -52,7 +52,7 @@ EQPCAT
 	DUCT ductcat Ko=0.5 ;
 
 	! ファン
-	FAN testfan Qmax=100.0 ;
+	FAN testfan type=C Go=0.1 Wo=100 qef=0.0 ;
 *
 
 SYSCMP

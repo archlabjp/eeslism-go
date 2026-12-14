@@ -83,8 +83,8 @@ func Stheatdata(s string, d *StheatCatDef) int {
 		} else {
 			dt, err := strconv.ParseFloat(sval, 64)
 			if err != nil {
-				// C版は atof で黙って 0 にする。出力先を持たないので Entry の標準出力へ運んで打ち切る
-				eeslismExitMsg(1, fmt.Sprintf(ERRFMTA, "<Stheatdata>", s))
+				// C版は atof で黙って 0 にする。Go 版は入力エラー
+				return catBadValue
 			}
 
 			switch skey {
@@ -190,21 +190,19 @@ func Stheatint(_stheat []*STHEAT, Simc *SIMCONTL, Compnt []*COMPNT, Wd *WDAT, _P
 
 		st := stheat.Cat
 
+		// C版は表示して計算を続ける(未入力は -999 のまま使われる)。Go 版は入力エラー
+		kind := string(STHEAT_TYPE)
 		if st.Q < 0.0 {
-			Err := fmt.Sprintf("Name=%s  Q=%.4g", stheat.Name, st.Q)
-			Eprint(Simc.msg(), "Stheatinit", Err)
+			catParamError(Simc.msg(), "<Stheatint>", kind, st.Name, "Q", st.Q, "ヒーター容量 [W]。0 以上の値")
 		}
 		if stheat.Pcm == nil && st.Hcap < 0.0 {
-			Err := fmt.Sprintf("Name=%s  Hcap=%.4g", stheat.Name, st.Hcap)
-			Eprint(Simc.msg(), "Stheatinit", Err)
+			catParamError(Simc.msg(), "<Stheatint>", kind, st.Name, "Hcap", st.Hcap, "蓄熱体熱容量 [J/K]。PCM= を書かないときは 0 以上の値")
 		}
 		if st.KA < 0.0 {
-			Err := fmt.Sprintf("Name=%s  KA=%.4g", stheat.Name, st.KA)
-			Eprint(Simc.msg(), "Stheatinit", Err)
+			catParamError(Simc.msg(), "<Stheatint>", kind, st.Name, "KA", st.KA, "熱損失係数 [W/K]。0 以上の値")
 		}
 		if st.Eff < 0.0 {
-			Err := fmt.Sprintf("Name=%s  eff=%.4g", stheat.Name, st.Eff)
-			Eprint(Simc.msg(), "Stheatinit", Err)
+			catParamError(Simc.msg(), "<Stheatint>", kind, st.Name, "eff", st.Eff, "温風吹出効率。0 以上の値")
 		}
 
 		var err error

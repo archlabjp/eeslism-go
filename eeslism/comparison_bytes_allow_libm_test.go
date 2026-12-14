@@ -123,6 +123,12 @@ var comparisonByteAllowLibm = []byteAllowEntry{
 	// L3_system/radiant_floor/variants/radiant_simple
 	{"L3_system/radiant_floor/variants/radiant_simple", "radiant_simple_dc.es", catPeakTime, "3 字句(2026-12 時点)"},
 	{"L3_system/radiant_floor/variants/radiant_simple", "radiant_simple_mc.es", catPeakTime, "3 字句(2026-12 時点)"},
+	// L3_system/solar_wall(ファンの Q は運転中の全時刻 100W。最大の時刻が最下位ビットで変わる)
+	{"L3_system/solar_wall", "solar_wall_test_dc.es", catPeakTime, "1 字句(2026-12 時点)"},
+	{"L3_system/solar_wall", "solar_wall_test_mc.es", catPeakTime, "1 字句(2026-12 時点)"},
+	// L3_system/solar_wall/variants/solar_wall_test
+	{"L3_system/solar_wall/variants/solar_wall_test", "solar_wall_test_dc.es", catPeakTime, "1 字句(2026-12 時点)"},
+	{"L3_system/solar_wall/variants/solar_wall_test", "solar_wall_test_mc.es", catPeakTime, "1 字句(2026-12 時点)"},
 	// L4_annual/standard_house(HCLD 4台を運転させた入力。室温が設定値に張り付くので、日・月の最大最小の時刻、
 	// 0 付近の符号と時間数が最下位ビットで分かれる。_sfq は 1 字句だけ最終桁が 1 違う。
 	// _dqr は室の蓄熱量 LD_Qsto の日積算が日の始めと終わりの室温が設定値に張り付く日にほぼ 0 になり、その残差が違う)

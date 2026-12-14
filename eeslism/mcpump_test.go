@@ -625,7 +625,7 @@ func TestPumpcfv(t *testing.T) {
 
 		// Fan has two outputs: temperature and humidity
 		elout1 := &ELOUT{
-			Fluid:   AIR_FLD,
+			Fluid:   AIRa_FLD,
 			G:       0.5,
 			Coeffin: make([]float64, 1),
 		}
@@ -652,7 +652,7 @@ func TestPumpcfv(t *testing.T) {
 		Pumpcfv([]*PUMP{fan}, stderrMsg())
 
 		// Check air-specific calculations
-		expectedCG := spcheatWarn(stderrMsg(), AIR_FLD) * 0.5
+		expectedCG := spcheatWarn(stderrMsg(), AIRa_FLD) * 0.5
 		if fan.CG != expectedCG {
 			t.Errorf("Fan CG = %v, want %v", fan.CG, expectedCG)
 		}

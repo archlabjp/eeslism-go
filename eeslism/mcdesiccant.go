@@ -116,7 +116,12 @@ func Desiccantdata(s string, d *DesiCatDef) int {
 		// キーと値を分離
 		skey := s[:st]
 		sval := s[st+1:]
-		dt, _ = strconv.ParseFloat(sval, 64)
+		var err error
+		dt, err = strconv.ParseFloat(sval, 64)
+		if err != nil {
+			// C版は atof で黙って 0 にする。Go 版は入力エラー
+			return catBadValue
+		}
 
 		switch skey {
 		case "Uad": // シリカゲル槽壁面の熱貫流率[W/m2K]
@@ -207,7 +212,6 @@ Desiint (Desiccant Initialization)
 およびエネルギー消費量予測を行うための重要な初期設定と検証機能を提供します。
 */
 func Desiint(Desi []*DESI, Simc *SIMCONTL, Compnt []*COMPNT, Wd *WDAT) {
-	var Err string
 	var Desica *DESICA
 
 	for _, desi := range Desi {
@@ -220,25 +224,14 @@ func Desiint(Desi []*DESI, Simc *SIMCONTL, Compnt []*COMPNT, Wd *WDAT) {
 
 		Desica = desi.Cat
 
-		if Desica.Uad < 0.0 {
-			Err = fmt.Sprintf("Name=%s  Uad=%.4g", Desica.name, Desica.Uad)
-			Eprint(Simc.msg(), "Desiint", Err)
-		}
-		if Desica.A < 0.0 {
-			Err = fmt.Sprintf("Name=%s  A=%.4g", Desica.name, Desica.A)
-			Eprint(Simc.msg(), "Desiint", Err)
-		}
-		if Desica.r < 0.0 {
-			Err = fmt.Sprintf("Name=%s  r=%.4g", Desica.name, Desica.r)
-			Eprint(Simc.msg(), "Desiint", Err)
-		}
-		if Desica.rows < 0.0 {
-			Err = fmt.Sprintf("Name=%s  rows=%.4g", Desica.name, Desica.rows)
-			Eprint(Simc.msg(), "Desiint", Err)
-		}
-		if Desica.ms < 0.0 {
-			Err = fmt.Sprintf("Name=%s  ms=%.4g", Desica.name, Desica.ms)
-			Eprint(Simc.msg(), "Desiint", Err)
+		// C版は表示して計算を続ける(未入力は -999 のまま使われる)。Go 版は入力エラー
+		for _, p := range []struct {
+			key string
+			v   float64
+		}{{"Uad", Desica.Uad}, {"A", Desica.A}, {"r", Desica.r}, {"rows", Desica.rows}, {"ms", Desica.ms}} {
+			if p.v < 0.0 {
+				catParamError(Simc.msg(), "<Desiint>", string(DESI_TYPE), Desica.name, p.key, p.v, "0 以上の値")
+			}
 		}
 
 		// 初期温度、出入口温度の初期化

@@ -50,13 +50,12 @@ func Colldata(typeStr EqpType, s string, d *CollCatDef) int {
 		*d = CollCatDef{Name: s, Kind: kind}
 	} else {
 		st = s[idx+1:]
-		tok := s
 		s = s[:idx]
 
 		dt, err := strconv.ParseFloat(st, 64)
 		if err != nil {
-			// C版は atof で黙って 0 にする。出力先を持たないので Entry の標準出力へ運んで打ち切る
-			eeslismExitMsg(1, fmt.Sprintf(ERRFMTA, "<Colldata>", tok))
+			// C版は atof で黙って 0 にする。Go 版は入力エラー
+			return catBadValue
 		}
 
 		switch s {
@@ -129,26 +128,32 @@ func Collint(Coll []*COLL, Exs []*EXSF, Wd *WDAT, ferr msgOut) {
 				coll.sol = exs
 			}
 		}
+		// C版は表示して計算を続ける(未入力は -999 のまま使われ、-exs が無いと NULL を参照して落ちる)。
+		// Go 版は入力エラー
 		if coll.sol == nil {
-			Eprint(ferr, "Collint", coll.Cmp.Exsname)
+			inputErrorExit(ferr, "<Collint>",
+				fmt.Sprintf("%s: -exs %s が EXSRF にありません(集熱器は SYSCMP で集熱面 -exs <EXSRF の外表面名> を指定します)",
+					coll.Cmp.Name, coll.Cmp.Exsname), 1)
 		}
 
+		kind := string(coll.Cmp.Eqptype)
 		if coll.Cat.b0 < 0.0 {
-			Err := fmt.Sprintf("Name=%s b0=%.4g", coll.Cmp.Name, coll.Cat.b0)
-			Eprint(ferr, "Collint", Err)
+			catParamError(ferr, "<Collint>", kind, coll.Cat.name, "b0", coll.Cat.b0, "0 以上の値")
 		}
 		if coll.Cat.b1 < 0.0 {
-			Err := fmt.Sprintf("Name=%s b1=%.4g", coll.Cmp.Name, coll.Cat.b1)
-			Eprint(ferr, "Collint", Err)
+			catParamError(ferr, "<Collint>", kind, coll.Cat.name, "b1", coll.Cat.b1, "0 以上の値")
 		}
-		if coll.Cat.Ac < 0.0 {
-			Err := fmt.Sprintf("Name=%s Ac=%.4g", coll.Cmp.Name, coll.Cat.Ac)
-			Eprint(ferr, "Collint", Err)
+		if coll.Cmp.Ac < 0.0 {
+			// 計算に使う集熱面積は SYSCMP の Ac=(無ければカタログの Ac=)。
+			// C版はカタログの Ac だけを見るので、SYSCMP の Ac= があっても表示する
+			if coll.Cmp.Ac == FNAN {
+				inputErrorExit(ferr, "<Collint>",
+					fmt.Sprintf("%s: 集熱面積 Ac がありません(EQPCAT の %s %s か SYSCMP に Ac=<値> を書いてください)",
+						coll.Cmp.Name, kind, coll.Cat.name), 1)
+			}
+			catParamError(ferr, "<Collint>", kind, coll.Cat.name, "Ac", coll.Cmp.Ac, "0 以上の値")
 		}
-		if coll.Cat.Ag < 0.0 {
-			Err := fmt.Sprintf("Name=%s Ag=%.4g", coll.Cmp.Name, coll.Cat.Ag)
-			Eprint(ferr, "Collint", Err)
-		}
+		// Ag(集熱器総面積)は C版の計算で使われないので確かめない(C版は未入力を表示する)
 
 		// 総合熱損失係数[W/(m2･K)]の計算
 		// 【注意】機器ごとのループだがカタログ(共有されうる)に書き込む。入力 b1/Fd

@@ -28,6 +28,6 @@ StorageHeater_He H d StorageHeater_E E f StorageHeater_te h d StorageHeater_Em e
 StorageHeater_Qls Q f StorageHeater_Qst Q f
 
 01 03
-24 0.0 1032400  0 24 -24.0 -1  0 24 2.4 1032400 100
+24 0.0 1032400  0 24 2.4 1032400 100 24 2.4 1032400 100
 0 0.0 -1 999.0 -1 -999.0 0 0.0 -1 999.0 -1 -999.0 0 0.0 -1 999.0 -1 -999.0 0 0.0 0 0.0 -1  0 -1  0 0 0.0 -1  0  -9.4 -28.6
 -999

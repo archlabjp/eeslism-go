@@ -60,7 +60,7 @@ EQPCAT
 	FAN fancat_c type=C Go=0.1 Wo=150 qef=1.0 ;
 
 	! ファン（変風量インバータ制御）
-	FAN fancat_v Qmax=100.0 Pmax=500.0 ;
+	FAN fancat_v type=Vr Go=0.1 Wo=500 qef=1.0 ;
 *
 
 SYSCMP

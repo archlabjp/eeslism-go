@@ -70,8 +70,8 @@ EQPCAT
 	! hwet=30.0: 濡れ面対流熱伝達率 [W/m2K]
 	! hdry=25.0: 乾き面対流熱伝達率 [W/m2K]
 	EVPCOOLING evaccat N=5 Nlayer=3 Awet=0.5 Adry=0.5 hwet=30.0 hdry=25.0 ;
-	FAN dryFan Qmax=200.0 ;
-	FAN wetFan Qmax=200.0 ;
+	FAN dryFan type=C Go=0.03 Wo=100 qef=0.0 ;
+	FAN wetFan type=C Go=0.03 Wo=100 qef=0.0 ;
 *
 
 ! ========================================================================

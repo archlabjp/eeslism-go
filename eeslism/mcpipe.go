@@ -58,7 +58,7 @@ func Pipedata(cattype EqpType, s string, d *PipeCatDef) int {
 
 	dt, err := strconv.ParseFloat(value, 64)
 	if err != nil {
-		panic("Failed to parse float: " + err.Error())
+		return catBadValue
 	}
 
 	if key == "Ko" {
@@ -102,20 +102,38 @@ func Pipeint(Pipe []*PIPE, Simc *SIMCONTL, Compnt []*COMPNT, Wd *WDAT) {
 			pipe.L = FNAN
 		}
 
+		// C版は表示して計算を続ける(未入力は -999 のまま使われ、周囲が無いと毎時刻
+		// `Undefined Pipe Environment` を表示する。-env が解決できないと NULL を参照して落ちる)。
+		// Go 版は入力エラー
 		if pipe.Cmp.Envname != "" {
 			pipe.Tenv = envptr(pipe.Cmp.Envname, Simc, Compnt, Wd, nil)
+			if pipe.Tenv == nil {
+				inputErrorExit(Simc.msg(), "<Pipeint>",
+					fmt.Sprintf("%s: -env %s が解決できません(周囲温度はスケジュール名・室名・Ta などのシステム変数で指定します)",
+						pipe.Cmp.Name, pipe.Cmp.Envname), 1)
+			}
 		} else {
 			pipe.Room = roomptr(pipe.Cmp.Roomname, Compnt)
+			if pipe.Room == nil {
+				if pipe.Cmp.Roomname == "" {
+					inputErrorExit(Simc.msg(), "<Pipeint>",
+						fmt.Sprintf("%s: 周囲がありません(SYSCMP で -env <周囲温度> か -room <室名> を指定します)", pipe.Cmp.Name), 1)
+				}
+				inputErrorExit(Simc.msg(), "<Pipeint>",
+					fmt.Sprintf("%s: -room %s が ROOM にありません", pipe.Cmp.Name, pipe.Cmp.Roomname), 1)
+			}
 		}
 
 		if pipe.Cat.Ko < 0.0 {
-			Err := fmt.Sprintf("Name=%s  Ko=%.4g", pipe.Cmp.Name, pipe.Cat.Ko)
-			Eprint(Simc.msg(), "Pipeint", Err)
+			catParamError(Simc.msg(), "<Pipeint>", string(pipe.Cmp.Eqptype), pipe.Cat.name, "Ko", pipe.Cat.Ko, "線熱通過率 [W/(mK)]。0 以上の値")
 		}
 
 		if pipe.L < 0.0 {
-			Err := fmt.Sprintf("Name=%s  L=%.4g", pipe.Cmp.Name, pipe.L)
-			Eprint(Simc.msg(), "Pipeint", Err)
+			if pipe.L == FNAN {
+				inputErrorExit(Simc.msg(), "<Pipeint>",
+					fmt.Sprintf("%s: 長さがありません(SYSCMP で -L <管長・ダクト長 [m]> を指定します)", pipe.Cmp.Name), 1)
+			}
+			inputErrorExit(Simc.msg(), "<Pipeint>", fmt.Sprintf("%s: -L %.4g は使えません(0 以上の値)", pipe.Cmp.Name, pipe.L), 1)
 		}
 	}
 }

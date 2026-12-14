@@ -61,8 +61,8 @@ func TestHexdata(t *testing.T) {
 		var d HexCatDef
 		result := Hexdata("eff=invalid", &d)
 
-		if result != 1 {
-			t.Errorf("Hexdata should return 1 for invalid value, got %d", result)
+		if result != catBadValue {
+			t.Errorf("Hexdata should return catBadValue for invalid value, got %d", result)
 		}
 	})
 
@@ -70,8 +70,8 @@ func TestHexdata(t *testing.T) {
 		var d HexCatDef
 		result := Hexdata("KA=invalid", &d)
 
-		if result != 1 {
-			t.Errorf("Hexdata should return 1 for invalid value, got %d", result)
+		if result != catBadValue {
+			t.Errorf("Hexdata should return catBadValue for invalid value, got %d", result)
 		}
 	})
 

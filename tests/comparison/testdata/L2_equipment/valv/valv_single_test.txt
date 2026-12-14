@@ -50,7 +50,7 @@ ROOM
 EQPCAT
 	BOI boiler Qo=3000 ;
 	PIPE pipecat Ko=0.5 ;
-	FAN testfan Go=100.0 ;
+	FAN testfan type=C Go=100.0 Wo=100 qef=0.0 ;
 *
 
 SYSCMP

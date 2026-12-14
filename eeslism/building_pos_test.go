@@ -81,12 +81,7 @@ func TestBuildingPos_FuzzRegress(t *testing.T) {
 		"063_buildAppl": {"lift", `^APPL\s`, 0},
 		"067_buildResi": {"lift", `^EXSRF\s*$`, 1},
 		"076_buildVent": {"lift", `^VENT\s+m\b`, 0},
-		"147_pelmci":    {"lift", `^APPL\s+TestRoom\b`, 0},
-		"157_rmacdat":   {"lift", `^APPL\s+TestRoom\b`, 0},
 		// 機器の *LiftError: 表せない値(STANK の -S の語)を書いた行
-		"038_Stankint":    {"lift", `^\s*-S\s+N=5\s.*\sDSc-1\s`, 0},
-		"041_Stankmemloc": {"lift", `^EQPCAT\s+STANK\s+testtank\s.*-S\s+N=\.`, 0},
-		"168_stoint":      {"lift", `^EQPCAT\s.*STANK\s+testtank\s.*-S\s+5\s`, 0},
 	}
 	cat := fuzzCatalog(t)
 	seen := 0

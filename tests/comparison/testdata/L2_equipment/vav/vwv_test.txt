@@ -53,7 +53,7 @@ EQPCAT
 	! ボイラー
 	BOI boicat Qo=5000 ;
 	! ファン
-	FAN fancat Go=0.1 ;
+	FAN fancat type=C Go=0.1 Wo=100 qef=0.0 ;
 *
 
 SYSCMP

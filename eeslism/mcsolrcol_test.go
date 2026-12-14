@@ -96,14 +96,12 @@ func TestColldata(t *testing.T) {
 }
 
 func TestColldata_InvalidInput(t *testing.T) {
-	t.Run("invalid numeric value panics", func(t *testing.T) {
+	t.Run("invalid numeric value returns catBadValue", func(t *testing.T) {
+		// parseEqcat がカタログ名を添えて入力エラーで止める
 		var d CollCatDef
-		defer func() {
-			if r := recover(); r == nil {
-				t.Errorf("Colldata should panic for invalid numeric input")
-			}
-		}()
-		Colldata(COLLECTOR_TYPE, "b0=invalid", &d)
+		if r := Colldata(COLLECTOR_TYPE, "b0=invalid", &d); r != catBadValue {
+			t.Errorf("Colldata = %d, want catBadValue", r)
+		}
 	})
 
 	t.Run("unknown parameter returns error", func(t *testing.T) {

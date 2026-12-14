@@ -57,7 +57,12 @@ func VAVdata(cattype EqpType, s string, d *VavCatDef) int {
 		// "key=value"形式をパース
 		key := s[:stIdx]
 		value := s[stIdx+1:]
-		dt, _ = strconv.ParseFloat(value, 64)
+		var err error
+		dt, err = strconv.ParseFloat(value, 64)
+		if err != nil {
+			// C版は atof で黙って 0 にする。Go 版は入力エラー
+			return catBadValue
+		}
 
 		switch key {
 		case "Gmax":
@@ -113,6 +118,20 @@ func VWVint(VAVs []*VAV, Compn []*COMPNT, ferr msgOut) {
 		if vav.Cat == nil {
 			continue
 		}
+
+		// 最大・最小風量(VWV は流量)。C版は VAVcfv で毎時刻表示して -999 のまま計算を続ける。
+		// Go 版は初期化で入力エラーにする
+		kind := string(VAV_TYPE)
+		if vav.Cat.Type == VWV_PDT {
+			kind = string(VWV_TYPE)
+		}
+		if vav.Cat.Gmax < 0.0 {
+			catParamError(ferr, "<VWVint>", kind, vav.Cat.Name, "Gmax", vav.Cat.Gmax, "最大風量(VWV は最大流量) [kg/s]。0 以上の値")
+		}
+		if vav.Cat.Gmin < 0.0 {
+			catParamError(ferr, "<VWVint>", kind, vav.Cat.Name, "Gmin", vav.Cat.Gmin, "最小風量(VWV は最小流量) [kg/s]。0 以上の値")
+		}
+
 		if vav.Cat.Type == VWV_PDT {
 			if vav.Cmp.Hccname != "" {
 				if h := hccptr('c', vav.Cmp.Hccname, Compn, &vav.Mon); h != nil {
@@ -135,6 +154,13 @@ func VWVint(VAVs []*VAV, Compn []*COMPNT, ferr msgOut) {
 				s := fmt.Sprintf("VWV(%s)=%s", vav.Name, get_string_or_null(vav.Cmp.Hccname))
 				fmt.Fprintf(ferr.stdout(), "xxxxxxxxx %s xxxxxxxxxxx\n", s)
 			}
+
+			if (vav.Mon == 'h' || vav.Mon == 'f') && vav.Cat.dTset <= 0.0 {
+				// 仮想空調機・放射パネルにつないだ VWV は設定温度差で流量を決める(G = Q / (c dTset))。
+				// C版は VAVene で毎時刻表示して(放射パネルは表示せず)そのまま割り算する。Go 版は入力エラー
+				catParamError(ferr, "<VWVint>", string(VWV_TYPE), vav.Cat.Name, "dTset", vav.Cat.dTset,
+					"仮想空調機(-hcc に HCLD・HCLDW・RMAC 等)・放射パネル(-pfloor)につなぐ VWV の設定温度差 [℃]。正の値")
+			}
 		}
 	}
 }
@@ -153,14 +179,7 @@ func VAVcfv(vav []*VAV, ferr msgOut) {
 		Eo1 := v.Cmp.Elouts[0]
 
 		if v.Cmp.Control != OFF_SW && Eo1.Control != OFF_SW {
-			if v.Cat.Gmax < 0.0 {
-				Err := fmt.Sprintf("Name=%s  Gmax=%.5g", v.Name, v.Cat.Gmax)
-				Eprint(ferr, "VAVcfv", Err)
-			}
-			if v.Cat.Gmin < 0.0 {
-				Err := fmt.Sprintf("Name=%s  Gmin=%.5g", v.Name, v.Cat.Gmin)
-				Eprint(ferr, "VAVcfv", Err)
-			}
+			// Gmax・Gmin の未入力は VWVint で入力エラーにしている(C版はここで毎時刻表示する)
 
 			if v.Count == 0 {
 				v.G = Eo1.G

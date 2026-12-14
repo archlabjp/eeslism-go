@@ -38,8 +38,8 @@ HeatExchanger_Hht H d HeatExchanger_Qth Q f HeatExchanger_Hct H d HeatExchanger_
 HeatExchanger_tht h d HeatExchanger_qth q f HeatExchanger_tct h d HeatExchanger_qtc q f
 
 01 03
-72 0.0 1032400  0 72 -71.9 -1  0 72 -71.9 -1  0
-72 0.0 1032400  0 72 -71.9 -1  0 72 -71.9 -1  0
+72 0.0 1032400  0 72 7.2 1032400 100 72 0.0 1032400  0
+72 0.0 1032400  0 72 7.2 1032400 100 72 0.0 1032400  0
 72 11.4 1010800 10.7 1031600 11.9 72 7.6 1010600 2.5 1011200 13.7
 72 0.0 1032300 0.0 1021600 0.0 72 0.0 1032300 0.0 1021600 0.0
 13 0.4 59 -10.0 1011200 78 1010600 -291

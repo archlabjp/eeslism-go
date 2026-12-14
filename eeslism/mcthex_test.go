@@ -1257,7 +1257,7 @@ func newElmallocShapedTHEX(name string, cat *THEXCA) *THEX {
 		elouts[i] = &ELOUT{
 			Control: ON_SW,
 			G:       0.05,
-			Fluid:   AIR_FLD,
+			Fluid:   AIRa_FLD,
 			Coeffin: make([]float64, ni),
 		}
 	}

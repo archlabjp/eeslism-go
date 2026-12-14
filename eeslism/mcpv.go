@@ -45,6 +45,11 @@ func PVcadata(s string, d *PVCatDef) int {
 
 		// InstallTypeは文字列なので、数値パースの前に処理
 		if s1 == "InstallType" {
+			// 設置方式 A:架台 B:屋根置き C:屋根材。
+			// C版は先頭1文字だけを見て、A・B・C 以外は係数 A・B を -999 のまま計算する
+			if s2 != "A" && s2 != "B" && s2 != "C" {
+				return catBadValue
+			}
 			d.InstallType = s2
 			return id
 		}
@@ -52,33 +57,34 @@ func PVcadata(s string, d *PVCatDef) int {
 		var err error
 		dt, err = strconv.ParseFloat(s2, 64)
 		if err != nil {
-			// C版は atof で黙って 0 にする。出力先を持たないので Entry の標準出力へ運んで打ち切る
-			eeslismExitMsg(1, fmt.Sprintf(ERRFMTA, "<PVcadata>", s))
+			// C版は atof で黙って 0 にする。Go 版は入力エラー
+			return catBadValue
 		}
 
-		switch {
-		case strings.HasPrefix(s1, "KHD"):
+		// C版は strncmp でキーの先頭だけを見る(`KHDx=` も KHD になる)。Go 版は完全一致
+		switch s1 {
+		case "KHD":
 			// 日射量年変動補正係数
 			d.KHD = &dt
-		case strings.HasPrefix(s1, "KPD"):
+		case "KPD":
 			// 経時変化補正係数
 			d.KPD = &dt
-		case strings.HasPrefix(s1, "KPM"):
+		case "KPM":
 			// アレイ負荷整合補正係数
 			d.KPM = &dt
-		case strings.HasPrefix(s1, "KPA"):
+		case "KPA":
 			// アレイ回路補正係数
 			d.KPA = &dt
-		case strings.HasPrefix(s1, "EffInv"):
+		case "EffInv":
 			// インバータ実行効率
 			d.EffInv = &dt
-		case strings.HasPrefix(s1, "apmax"):
+		case "apmax":
 			// 最大出力温度係数
 			d.Apmax = &dt
-		case strings.HasPrefix(s1, "PVcap"):
+		case "PVcap":
 			// 太陽電池容量
 			d.PVcap = &dt
-		case strings.HasPrefix(s1, "Area"):
+		case "Area":
 			// 太陽電池容量
 			d.Area = &dt
 		default:
@@ -155,7 +161,6 @@ func buildPVCat(d *PVCatDef) *PVCA {
 /*  初期設定 */
 
 func PVint(PV []*PV, Exs []*EXSF, Wd *WDAT, ferr msgOut) {
-	Err := ""
 
 	for i := range PV {
 		PV[i].Ta = &Wd.T
@@ -169,53 +174,56 @@ func PVint(PV []*PV, Exs []*EXSF, Wd *WDAT, ferr msgOut) {
 			}
 		}
 
+		// C版は表示して計算を続ける(未入力は -999 のまま使われ、-exs が無いと NULL を参照して落ちる)。
+		// Go 版は入力エラー
 		if PV[i].Sol == nil {
-			Eprint(ferr, "PVint", PV[i].Cmp.Exsname)
+			inputErrorExit(ferr, "<PVint>",
+				fmt.Sprintf("%s: -exs %s が EXSRF にありません(太陽電池は SYSCMP で設置面 -exs <EXSRF の外表面名> を指定します)",
+					PV[i].Cmp.Name, PV[i].Cmp.Exsname), 1)
 		}
 
-		if PV[i].Cat.KHD < 0.0 {
-			Err = fmt.Sprintf("Name=%s KHD=%.4g", PV[i].Cmp.Name, PV[i].Cat.KHD)
-			Eprint(ferr, "PVint", Err)
+		cat := PV[i].Cat
+		kind := string(PV_TYPE)
+		for _, p := range []struct {
+			key string
+			v   float64
+		}{{"KHD", cat.KHD}, {"KPD", cat.KPD}, {"KPM", cat.KPM}, {"KPA", cat.KPA}, {"EffInv", cat.effINO}} {
+			if p.v < 0.0 {
+				catParamError(ferr, "<PVint>", kind, cat.Name, p.key, p.v, "0 以上の値")
+			}
 		}
-
-		if PV[i].Cat.KPD < 0.0 {
-			Err = fmt.Sprintf("Name=%s KHD=%.4g", PV[i].Cmp.Name, PV[i].Cat.KPD)
-			Eprint(ferr, "PVint", Err)
+		if cat.apmax > 0.0 {
+			// 最大出力温度係数は負(温度が上がると出力が下がる)。C版も入力の誤りとして表示する
+			catParamError(ferr, "<PVint>", kind, cat.Name, "apmax", cat.apmax, "最大出力温度係数 [%/℃]。0 以下の値")
 		}
-
-		if PV[i].Cat.KPM < 0.0 {
-			Err = fmt.Sprintf("Name=%s KPM=%.4g", PV[i].Cmp.Name, PV[i].Cat.KPM)
-			Eprint(ferr, "PVint", Err)
+		if cat.A == FNAN || cat.B == FNAN {
+			// 設置方式が無いとアレイ温度の計算係数が -999 のまま使われる
+			inputErrorExit(ferr, "<PVint>",
+				fmt.Sprintf("%s %s: InstallType がありません(EQPCAT の %s %s に InstallType=A(架台)・B(屋根置き)・C(屋根材)のどれかを書いてください)",
+					kind, cat.Name, kind, cat.Name), 1)
 		}
-
-		if PV[i].Cat.KPA < 0.0 {
-			Err = fmt.Sprintf("Name=%s KPA=%.4g", PV[i].Cmp.Name, PV[i].Cat.KPA)
-			Eprint(ferr, "PVint", Err)
-		}
-
-		if PV[i].Cat.effINO < 0.0 {
-			Err = fmt.Sprintf("Name=%s EffInv=%.4g", PV[i].Cmp.Name, PV[i].Cat.effINO)
-			Eprint(ferr, "PVint", Err)
-		}
-
-		if PV[i].Cat.apmax > 0.0 {
-			Err = fmt.Sprintf("Name=%s apmax=%.4g", PV[i].Cmp.Name, PV[i].Cat.apmax)
-			Eprint(ferr, "PVint", Err)
-		}
-
+		// 太陽電池容量・アレイ面積は SYSCMP の PVcap=・Area=(無ければカタログの値)
 		if PV[i].PVcap < 0.0 {
-			Err = fmt.Sprintf("Name=%s PVcap=%.4g", PV[i].Cmp.Name, PV[i].PVcap)
-			Eprint(ferr, "PVint", Err)
+			pvAreaError(ferr, PV[i], "PVcap", PV[i].PVcap)
 		}
-
 		if PV[i].Area < 0.0 {
-			Err = fmt.Sprintf("Name=%s Area=%.4g", PV[i].Cmp.Name, PV[i].Area)
-			Eprint(ferr, "PVint", Err)
+			pvAreaError(ferr, PV[i], "Area", PV[i].Area)
 		}
 
 		// 計算途中で変化しない各種補正係数の積
 		PV[i].KConst = PV[i].Cat.KHD * PV[i].Cat.KPD * PV[i].Cat.KPM * PV[i].Cat.KPA * PV[i].Cat.effINO
 	}
+}
+
+// pvAreaError は太陽電池容量 PVcap・アレイ面積 Area が未入力・負のときに入力エラーで止める
+// (Go 独自の補助関数)。
+func pvAreaError(ferr msgOut, pv *PV, key string, v float64) {
+	if v == FNAN {
+		inputErrorExit(ferr, "<PVint>",
+			fmt.Sprintf("%s: %s がありません(EQPCAT の PV %s か SYSCMP に %s=<値> を書いてください)",
+				pv.Cmp.Name, key, pv.Cat.Name, key), 1)
+	}
+	inputErrorExit(ferr, "<PVint>", fmt.Sprintf("%s: %s=%.4g は使えません(0 以上の値)", pv.Cmp.Name, key, v), 1)
 }
 
 // 太陽光発電の発電量計算

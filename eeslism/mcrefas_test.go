@@ -532,6 +532,7 @@ func createBasicREFAForRefasTest() *REFA {
 			Control: ON_SW,
 			Sysv:    7.0, // 7°C chilled water
 			G:       2.0, // 2 kg/s
+			Fluid:   WATER_FLD, // 流体が不明だと spcheat が入力エラーで止める
 		}
 	}
 	

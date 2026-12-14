@@ -85,51 +85,47 @@ func Eqcadata(Simc *SIMCONTL, f *EeTokens, Eqcat *EQCAT, efl_path string) {
 //
 // 行頭の機器種別キーワードで分岐し、`;` までを1エントリとして読む。
 func parseEqcat(f *EeTokens, ferr msgOut) *EqcatInput {
-	var (
-		s  string
-		ce int
-		E  string
-	)
+	var s string
 
 	in := new(EqcatInput)
-
-	dsn := "Eqcadata"
-	E = fmt.Sprintf(ERRFMT, dsn)
 
 	// REFA の「いま読んでいる定格能力ブロック」を指すカーソル。
 	// C 版は static 変数で持っており、エントリをまたいで持ち越される。
 	var refaCur *RefaRating
 
-	// 入力エラー時の診断出力。C 版 mceqcadat.c は機器種別ごとに
-	//   ・`printf(ERRFMT形式, 問題のトークン)`   … PV / PIPE / DUCT / STANK /
-	//                                              HEX / PUMP / FAN / REFA /
-	//                                              HCC / BOILER
-	//   ・`printf(ERRFMT形式, 機器種別キーワード)` … COL / ACOL のみ
-	//   ・`Eprint("<Eqcadata> XXX", 問題のトークン)` … VAV / VWV / OMVAV / OAVAV /
-	//                                                 STHEAT / THEX / DESICCANT /
-	//                                                 EVPCOOLING
-	// と3通りに分かれている(C 版が読み取りループの変数に `s` を使うか `ss` を
-	// 使うかの差がそのまま出力対象の差になっている)。
-	//
-	// COL だけが機器種別キーワードを出すのは C 版が `ss` でトークンを読みつつ
-	// `printf(..., s)` と書いているためで、意図的とは考えにくいが、
-	// 出力を一致させることを優先してそのまま再現する。
-	//
-	// C 版の各 `*data()` は `key=value` 形式のトークンを `*st = '\0'` で
-	// **破壊的に切り詰めて**からキー比較を行うため、入力エラー時に呼び出し元が
-	// 出力するのは `key` だけになる(`Qmax=100.0` に対して C 版は `Qmax` と出す)。
-	// Refadata だけは切り詰めない。Go 版の reader はトークンを書き換えないので、
-	// 出力時に cDataKey で同じ切り詰めを再現する。
+	// 入力の誤りはすべて入力エラー(終了コード 1)で止める。
+	// C 版 mceqcadat.c は不明なキーや数値でない値を `xxxxx Eqcadata xxxxx : <キー>` と
+	// 表示して読み捨て(値は atof で 0 になる)、不明な機器種別は後続のトークンを
+	// 1語ずつ機器種別として読み直して続行する。Go 版はどの機器のどの指定が悪いかを示して止める。
 	// 各カタログの元の行(機器種別キーワードの行。Building の Validate の位置。並びが確定してから記録する)
 	var ln struct {
 		coil, boi, col, pv, refa, pipe, stank, hex, pump, vav, omvav, stheat, thex, desi, evac []int
 	}
 
-	reportToken := func(tok string) { fmt.Fprintf(ferr.stdout(), "%s %s\n", E, cDataKey(tok)) }
-	reportRefaToken := func(tok string) { fmt.Fprintf(ferr.stdout(), "%s %s\n", E, tok) }
-	reportKeyword := func(string) { fmt.Fprintf(ferr.stdout(), "%s %s\n", E, s) }
-	eqcatEprint := func(kind string) func(string) {
-		return func(tok string) { Eprint(ferr, "<Eqcadata> "+kind, cDataKey(tok)) }
+	// read はカタログ1件(機器種別キーワードの後ろから `;` まで)を読む。
+	// name は読み取り中のカタログ名(エラーメッセージ用)。
+	read := func(kind string, name *string, reader func(string) int) {
+		first := true
+		ReadCatalogData(f, func(ss string) int {
+			if first {
+				first = false
+				if !isCatalogName(ss) {
+					inputErrorExit(ferr, "<Eqcadata>",
+						fmt.Sprintf("%s %s: カタログ名がありません(機器種別 %s の直後にカタログ名を書いてください)", kind, ss, kind), 1)
+				}
+			} else if isCatalogName(ss) && *name != "" {
+				inputErrorExit(ferr, "<Eqcadata>",
+					fmt.Sprintf("%s %s: %s 解釈できない語です(カタログ名が2つあるか、`キー=値` の `=` がありません)", kind, *name, ss), 1)
+			}
+			if st := strings.IndexByte(ss, '='); st == 0 {
+				inputErrorExit(ferr, "<Eqcadata>", fmt.Sprintf("%s %s: %s `=` の前にキーがありません", kind, *name, ss), 1)
+			} else if st == len(ss)-1 {
+				inputErrorExit(ferr, "<Eqcadata>", fmt.Sprintf("%s %s: %s `=` の後に値がありません", kind, *name, ss), 1)
+			}
+			return reader(ss)
+		}, func(ss string, code int) {
+			eqcatReadError(ferr, kind, *name, ss, code)
+		})
 	}
 
 	for f.IsEnd() == false {
@@ -148,114 +144,90 @@ func parseEqcat(f *EeTokens, ferr msgOut) *EqcatInput {
 		switch eqpType {
 		case HCCOIL_TYPE:
 			var d HccCatDef
-			for f.IsEnd() == false {
-				s = f.GetToken()
-				if s[0] == ';' {
-					break
-				}
-				if ce = strings.IndexRune(s, ';'); ce != -1 {
-					s = s[:ce]
-				}
-				if Hccdata(s, &d) != 0 {
-					fmt.Fprintf(ferr.stdout(), "%s %s\n", E, cDataKey(s))
-				}
-				if ce != -1 {
-					break
-				}
-			}
-
+			read(s, &d.Name, func(ss string) int { return Hccdata(ss, &d) })
 			in.Coils = append(in.Coils, d)
 			ln.coil = append(ln.coil, line)
 		case BOILER_TYPE:
 			var d BoiCatDef
-			for f.IsEnd() == false {
-				s = f.GetToken()
-				if s[0] == ';' {
-					break
-				}
-				if ce = strings.IndexRune(s, ';'); ce != -1 {
-					s = s[:ce]
-				}
-				if Boidata(s, &d) != 0 {
-					fmt.Fprintf(ferr.stdout(), "%s %s\n", E, cDataKey(s))
-				}
-				if ce != -1 {
-					break
-				}
-			}
+			read(s, &d.Name, func(ss string) int { return Boidata(ss, &d) })
 			in.Boilers = append(in.Boilers, d)
 			ln.boi = append(ln.boi, line)
 		case COLLECTOR_TYPE, ACOLLECTOR_TYPE:
 			var d CollCatDef
 			d.Kind = string(eqpType)
-			ReadCatalogData(f, func(ss string) int { return Colldata(eqpType, ss, &d) }, reportKeyword)
+			read(s, &d.Name, func(ss string) int { return Colldata(eqpType, ss, &d) })
 			in.Collectors = append(in.Collectors, d)
 			ln.col = append(ln.col, line)
 		case PV_TYPE:
 			var d PVCatDef
-			ReadCatalogData(f, func(ss string) int { return PVcadata(ss, &d) }, reportToken)
+			read(s, &d.Name, func(ss string) int { return PVcadata(ss, &d) })
 			in.PVs = append(in.PVs, d)
 			ln.pv = append(ln.pv, line)
 		case REFACOMP_TYPE:
 			var d RefaCatDef
-			ReadCatalogData(f, func(ss string) int { return Refadata(ss, &d, &refaCur) }, reportRefaToken)
+			// C 版は static 変数なので前の REFA の最後のモードが残る(`m=` より前の定格値で
+			// それを書き換える)。Go 版は `m=` より前の定格値を入力エラーにするのでカタログごとに戻す。
+			refaCur = nil
+			read(s, &d.Name, func(ss string) int { return Refadata(ss, &d, &refaCur) })
 			in.Refrigerators = append(in.Refrigerators, d)
 			ln.refa = append(ln.refa, line)
 		case PIPEDUCT_TYPE, DUCT_TYPE:
 			var d PipeCatDef
 			d.Kind = string(eqpType)
-			ReadCatalogData(f, func(ss string) int { return Pipedata(eqpType, ss, &d) }, reportToken)
+			read(s, &d.Name, func(ss string) int { return Pipedata(eqpType, ss, &d) })
 			in.Pipes = append(in.Pipes, d)
 			ln.pipe = append(ln.pipe, line)
 		case STANK_TYPE:
 			var d StankCatDef
-			ReadCatalogData(f, func(ss string) int { return Stankdata(f, ss, &d, ferr) }, reportToken)
+			read(s, &d.Name, func(ss string) int { return Stankdata(f, ss, &d, ferr) })
 			in.Tanks = append(in.Tanks, d)
 			ln.stank = append(ln.stank, line)
 		case HEXCHANGR_TYPE:
 			var d HexCatDef
-			ReadCatalogData(f, func(ss string) int { return Hexdata(ss, &d) }, reportToken)
+			read(s, &d.Name, func(ss string) int { return Hexdata(ss, &d) })
 			in.HeatExchangers = append(in.HeatExchangers, d)
 			ln.hex = append(ln.hex, line)
 		case PUMP_TYPE, FAN_TYPE:
 			var d PumpCatDef
 			d.Kind = string(eqpType)
-			ReadCatalogData(f, func(ss string) int { return Pumpdata(eqpType, ss, &d) }, reportToken)
+			read(s, &d.Name, func(ss string) int { return Pumpdata(eqpType, ss, &d) })
 			in.Pumps = append(in.Pumps, d)
 			ln.pump = append(ln.pump, line)
 		case VAV_TYPE, VWV_TYPE:
 			var d VavCatDef
 			d.Kind = string(eqpType)
-			ReadCatalogData(f, func(ss string) int { return VAVdata(eqpType, ss, &d) }, eqcatEprint("VAV"))
+			read(s, &d.Name, func(ss string) int { return VAVdata(eqpType, ss, &d) })
 			in.Vavs = append(in.Vavs, d)
 			ln.vav = append(ln.vav, line)
 		case OMVAV_TYPE, OAVAV_TYPE:
 			var d OMVavCatDef
-			ReadCatalogData(f, func(ss string) int { return OMVAVdata(ss, &d) }, eqcatEprint("OMVAV"))
+			read(s, &d.Name, func(ss string) int { return OMVAVdata(ss, &d) })
 			in.OMVavs = append(in.OMVavs, d)
 			ln.omvav = append(ln.omvav, line)
 		case STHEAT_TYPE:
 			var d StheatCatDef
-			ReadCatalogData(f, func(ss string) int { return Stheatdata(ss, &d) }, eqcatEprint("STHEAT"))
+			read(s, &d.Name, func(ss string) int { return Stheatdata(ss, &d) })
 			in.StorageHeaters = append(in.StorageHeaters, d)
 			ln.stheat = append(ln.stheat, line)
 		case THEX_TYPE:
 			var d ThexCatDef
-			ReadCatalogData(f, func(ss string) int { return Thexdata(ss, &d) }, eqcatEprint("THEX"))
+			read(s, &d.Name, func(ss string) int { return Thexdata(ss, &d) })
 			in.TotalHeatExchangers = append(in.TotalHeatExchangers, d)
 			ln.thex = append(ln.thex, line)
 		case DESI_TYPE:
 			var d DesiCatDef
-			ReadCatalogData(f, func(ss string) int { return Desiccantdata(ss, &d) }, eqcatEprint("DESICCANT"))
+			read(s, &d.Name, func(ss string) int { return Desiccantdata(ss, &d) })
 			in.Desiccants = append(in.Desiccants, d)
 			ln.desi = append(ln.desi, line)
 		case EVAC_TYPE:
 			var d EvacCatDef
-			ReadCatalogData(f, func(ss string) int { return Evacdata(ss, &d) }, eqcatEprint("EVAC"))
+			read(s, &d.Name, func(ss string) int { return Evacdata(ss, &d) })
 			in.EvapCoolers = append(in.EvapCoolers, d)
 			ln.evac = append(ln.evac, line)
 		default:
-			fmt.Fprintf(ferr.stdout(), "%s %s\n", E, s)
+			// C 版は表示して、後続のトークンを1語ずつ機器種別として読み直す
+			inputErrorExit(ferr, "<Eqcadata>",
+				fmt.Sprintf("%s 不明な機器種別です(EQPCAT の各カタログは機器種別 HCC・BOI・REFA・COL・ACOL・PV・PIPE・DUCT・STANK・HEX・PUMP・FAN・VAV・VWV・OMVAV・OAVAV・STHEAT・THEX・DESICCANT・EVPCOOLING で始め、`;` で終えます)", s), 1)
 		}
 	}
 
@@ -358,7 +330,9 @@ func buildEqcat(b *Building, compressors []RefCompressorSpec, curves []PumpFanCu
 		Eqcat.Hexca = append(Eqcat.Hexca, buildHexCat(&c.HexCatDef))
 	}
 	for _, c := range b.Pumps.items {
-		Eqcat.Pumpca = append(Eqcat.Pumpca, buildPumpCat(&c.PumpCatDef, Eqcat.Pfcmp))
+		pc := buildPumpCat(&c.PumpCatDef, Eqcat.Pfcmp)
+		checkPumpCatType(pc, c.Kind, Eqcat.Pfcmp, ferr)
+		Eqcat.Pumpca = append(Eqcat.Pumpca, pc)
 	}
 	for _, c := range b.VAVs.items {
 		Eqcat.Vavca = append(Eqcat.Vavca, buildVavCat(&c.VavCatDef))
@@ -411,22 +385,9 @@ ReadCatalogData (Read Equipment Catalog Data)
 多様な設備機器のデータを効率的かつ柔軟に読み込み、
 シミュレーションモデルを構築するための重要な基盤機能を提供します。
 */
-// 引数 report は、reader が 0 以外(=入力エラー)を返したときに呼ばれる診断出力。
-// C版 mceqcadat.c は機器種別ごとに出力形式と出力対象が異なる
-// (問題のトークンを出すものと、機器種別キーワードを出すものがある)ため、
-// 呼び出し側から注入する。
-// cDataKey は C 版の機器カタログ読み取り関数(Hccdata, Boidata, Pumpdata 等)が
-// `key=value` 形式のトークンを `*st = '\0'` で切り詰めた後の文字列、つまり
-// `=` より前の部分を返す。`=` を含まないトークンはそのまま返す。
-// 入力エラー時の診断メッセージを C 版と同じ文言にするために使う。
-func cDataKey(tok string) string {
-	if st := strings.IndexRune(tok, '='); st != -1 {
-		return tok[:st]
-	}
-	return tok
-}
-
-func ReadCatalogData(f *EeTokens, reader func(string) int, report func(string)) {
+// 引数 report は、reader が 0 以外(=入力エラー)を返したときに、問題のトークンと
+// reader の戻り値を渡して呼ばれる(入力エラーで止める)。
+func ReadCatalogData(f *EeTokens, reader func(string) int, report func(string, int)) {
 	var ce int
 	for f.IsEnd() == false {
 		ss := f.GetToken()
@@ -440,11 +401,71 @@ func ReadCatalogData(f *EeTokens, reader func(string) int, report func(string)) 
 		if ce = strings.IndexRune(ss, ';'); ce != -1 {
 			ss = ss[:ce]
 		}
-		if reader(ss) != 0 {
-			report(ss)
+		if code := reader(ss); code != catOK {
+			report(ss, code)
 		}
 		if ce != -1 {
 			break
 		}
 	}
+}
+
+// 機器カタログの読み取り関数(Hccdata・Pumpdata 等)の戻り値。
+const (
+	catOK         = 0 // 正しく読めた
+	catUnknownKey = 1 // 不明なキー(その機器種別では使えない指定)
+	catBadValue   = 2 // 値が数値でない・選べる値でない
+	catNoMode     = 3 // REFA の定格値が `m=C` / `m=H` より前に書かれている
+	// PUMP の `type=P`(太陽電池駆動ポンプ)で Go・Wo、それ以外で a0・a1・a2・Ic が書かれている
+	catSolarPumpKey = 4
+)
+
+// isCatalogName は、カタログのトークン ss がカタログ名(`=` を含まず `-` で始まらない語)かどうか。
+func isCatalogName(ss string) bool {
+	return !strings.ContainsRune(ss, '=') && !strings.HasPrefix(ss, "-")
+}
+
+// eqcatReadError は機器カタログの読み取りの誤りを入力エラー(終了コード 1)で止める。
+// kind は機器種別、name はカタログ名、tok は問題のトークン、code は読み取り関数の戻り値。
+func eqcatReadError(ferr msgOut, kind, name, tok string, code int) {
+	var why string
+	switch code {
+	case catBadValue:
+		why = "値が正しくありません(数値を書くところに数値以外が書かれているか、選べない値です)"
+	case catNoMode:
+		why = "定格値は運転モード `m=C` または `m=H` の後に書いてください"
+	case catSolarPumpKey:
+		why = "Go・Wo は type=P(太陽電池駆動ポンプ)以外、a0・a1・a2・Ic は type=P のときだけ使えます(type= はこれらより前に書きます)"
+	default:
+		if strings.ContainsRune(tok, '=') {
+			why = fmt.Sprintf("機器種別 %s では使えないキー %s です", kind, cDataKey(tok))
+		} else {
+			why = fmt.Sprintf("機器種別 %s では使えない指定です", kind)
+		}
+	}
+	inputErrorExit(ferr, "<Eqcadata>", fmt.Sprintf("%s %s: %s %s", kind, name, tok, why), 1)
+}
+
+// cDataKey は `key=value` 形式のトークンの `=` より前の部分(キー)を返す。
+// `=` を含まないトークンはそのまま返す。
+func cDataKey(tok string) string {
+	if st := strings.IndexRune(tok, '='); st != -1 {
+		return tok[:st]
+	}
+	return tok
+}
+
+// catParamError は機器カタログの値が未入力・範囲外のときに入力エラー(終了コード 1)で止める
+// (Go 独自の補助関数。機器の初期化 *int から呼ぶ)。
+//
+// key は C 版の関数名を `<...>` で囲んだもの、kind は機器種別、cat はカタログ名、
+// param はキー、v はその値(未入力なら FNAN)、cond は正しい値の条件(例 "0 以上")。
+func catParamError(ferr msgOut, key, kind, cat, param string, v float64, cond string) {
+	var why string
+	if v == FNAN {
+		why = fmt.Sprintf("%s がありません(EQPCAT の %s %s に %s=<値> を書いてください。%s)", param, kind, cat, param, cond)
+	} else {
+		why = fmt.Sprintf("%s=%.4g は使えません(%s)", param, v, cond)
+	}
+	inputErrorExit(ferr, key, fmt.Sprintf("%s %s: %s", kind, cat, why), 1)
 }

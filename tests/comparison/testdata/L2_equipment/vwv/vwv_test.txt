@@ -48,7 +48,7 @@ ROOM
 *
 
 EQPCAT
-	FAN testfan Go=100.0 ;
+	FAN testfan type=C Go=100.0 Wo=100 qef=0.0 ;
 	HCC testhcc et=0.7 ;
 	BOI testboi Qo=5000 ;
 	VWV vwvcat Gmin=0.001 Gmax=0.1 ;

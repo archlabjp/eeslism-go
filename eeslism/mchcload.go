@@ -21,6 +21,7 @@ package eeslism
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"strconv"
 	"strings"
@@ -105,8 +106,8 @@ func rmacdat(Hcld *HCLOAD, ferr msgOut) {
 		var err error
 		keyValue := strings.SplitN(string(s), "=", 2)
 		if len(keyValue) != 2 {
-			Eprint(ferr, "<rmacdat>", string(s))
-			continue
+			// C版は表示して読み捨てる。Go 版は入力エラー
+			hcldVparmError(ferr, "<rmacdat>", Hcld, s, "`キー=値` の形ではありません")
 		}
 
 		key, value := keyValue[0], keyValue[1]
@@ -114,35 +115,37 @@ func rmacdat(Hcld *HCLOAD, ferr msgOut) {
 		case "Qc":
 			if Hcld.Qc, err = parseFloat(value); err != nil {
 				// C版は atof で黙って 0 にする
-				inputErrorExit(ferr, "<rmacdat>", string(s), 1)
+				hcldVparmError(ferr, "<rmacdat>", Hcld, s, "値が数値ではありません")
 			}
 		case "Qcmax":
 			if Hcld.Qcmax, err = parseFloat(value); err != nil {
 				// C版は atof で黙って 0 にする
-				inputErrorExit(ferr, "<rmacdat>", string(s), 1)
+				hcldVparmError(ferr, "<rmacdat>", Hcld, s, "値が数値ではありません")
 			}
 		case "Qh":
 			if Hcld.Qh, err = parseFloat(value); err != nil {
 				// C版は atof で黙って 0 にする
-				inputErrorExit(ferr, "<rmacdat>", string(s), 1)
+				hcldVparmError(ferr, "<rmacdat>", Hcld, s, "値が数値ではありません")
 			}
 		case "Qhmax":
 			if Hcld.Qhmax, err = parseFloat(value); err != nil {
 				// C版は atof で黙って 0 にする
-				inputErrorExit(ferr, "<rmacdat>", string(s), 1)
+				hcldVparmError(ferr, "<rmacdat>", Hcld, s, "値が数値ではありません")
 			}
 		case "COPc":
 			if Hcld.COPc, err = parseFloat(value); err != nil {
 				// C版は atof で黙って 0 にする
-				inputErrorExit(ferr, "<rmacdat>", string(s), 1)
+				hcldVparmError(ferr, "<rmacdat>", Hcld, s, "値が数値ではありません")
 			}
 		case "COPh":
 			if Hcld.COPh, err = parseFloat(value); err != nil {
 				// C版は atof で黙って 0 にする
-				inputErrorExit(ferr, "<rmacdat>", string(s), 1)
+				hcldVparmError(ferr, "<rmacdat>", Hcld, s, "値が数値ではありません")
 			}
 		default:
-			Eprint(ferr, "<rmacdat>", key)
+			// C版は表示して読み捨てる。Go 版は入力エラー
+			hcldVparmError(ferr, "<rmacdat>", Hcld, s,
+				"不明なキーです(RMAC の -V に書けるのは Qc Qcmax Qh Qhmax COPc COPh。`-wet` などのオプションは -V より前に書きます)")
 		}
 	}
 
@@ -154,6 +157,12 @@ func rmacdat(Hcld *HCLOAD, ferr msgOut) {
 		Hcld.rh = Hcld.Qhmax / Hcld.Qh
 		Hcld.Eh = Hcld.Qh / Hcld.COPh
 	}
+}
+
+// hcldVparmError は RMAC / RMACD の機器仕様 `-V … *` の誤りを入力エラー(終了コード 1)で止める
+// (Go 独自の補助関数)。tok は問題のトークン、why は理由。
+func hcldVparmError(ferr msgOut, key string, Hcld *HCLOAD, tok, why string) {
+	inputErrorExit(ferr, key, fmt.Sprintf("%s -V の %s: %s", Hcld.Cmp.Name, tok, why), 1)
 }
 
 /* ルームエアコン（電中研モデル）機器仕様の入力処理 */
@@ -185,40 +194,50 @@ func rmacddat(Hcld *HCLOAD, ferr msgOut) {
 			key := s[:st]
 			value := s[st+1:]
 
+			var dst *float64
 			switch key {
 			case "Qc":
-				Hcld.Qc, _ = strconv.ParseFloat(value, 64)
+				dst = &Hcld.Qc
 			case "Qcmax":
-				Hcld.Qcmax, _ = strconv.ParseFloat(value, 64)
+				dst = &Hcld.Qcmax
 			case "Qcmin":
-				Hcld.Qcmin, _ = strconv.ParseFloat(value, 64)
+				dst = &Hcld.Qcmin
 			case "Ec":
-				Hcld.Ec, _ = strconv.ParseFloat(value, 64)
+				dst = &Hcld.Ec
 			case "Ecmax":
-				Hcld.Ecmax, _ = strconv.ParseFloat(value, 64)
+				dst = &Hcld.Ecmax
 			case "Ecmin":
-				Hcld.Ecmin, _ = strconv.ParseFloat(value, 64)
+				dst = &Hcld.Ecmin
 			case "Qh":
-				Hcld.Qh, _ = strconv.ParseFloat(value, 64)
+				dst = &Hcld.Qh
 			case "Qhmax":
-				Hcld.Qhmax, _ = strconv.ParseFloat(value, 64)
+				dst = &Hcld.Qhmax
 			case "Qhmin":
-				Hcld.Qhmin, _ = strconv.ParseFloat(value, 64)
+				dst = &Hcld.Qhmin
 			case "Eh":
-				Hcld.Eh, _ = strconv.ParseFloat(value, 64)
+				dst = &Hcld.Eh
 			case "Ehmax":
-				Hcld.Ehmax, _ = strconv.ParseFloat(value, 64)
+				dst = &Hcld.Ehmax
 			case "Ehmin":
-				Hcld.Ehmin, _ = strconv.ParseFloat(value, 64)
+				dst = &Hcld.Ehmin
 			case "Gi":
-				Hcld.Gi, _ = strconv.ParseFloat(value, 64)
+				dst = &Hcld.Gi
 			case "Go":
-				Hcld.Go, _ = strconv.ParseFloat(value, 64)
+				dst = &Hcld.Go
 			default:
-				Eprint(ferr, "<rmacddat>", key)
+				// C版は表示して読み捨てる。Go 版は入力エラー
+				hcldVparmError(ferr, "<rmacddat>", Hcld, s,
+					"不明なキーです(RMACD の -V に書けるのは Qc Qcmax Qcmin Ec Ecmax Ecmin Qh Qhmax Qhmin Eh Ehmax Ehmin Gi Go。`-wet` などのオプションは -V より前に書きます)")
 			}
+			v, err := strconv.ParseFloat(value, 64)
+			if err != nil {
+				// C版は atof で黙って 0 にする。Go 版は入力エラー
+				hcldVparmError(ferr, "<rmacddat>", Hcld, s, "値が数値ではありません")
+			}
+			*dst = v
 		} else {
-			Eprint(ferr, "<rmacddat>", s)
+			// C版は表示して読み捨てる。Go 版は入力エラー
+			hcldVparmError(ferr, "<rmacddat>", Hcld, s, "`キー=値` の形ではありません")
 		}
 	}
 

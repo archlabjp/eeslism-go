@@ -48,7 +48,7 @@ ROOM
 *
 
 EQPCAT
-	FAN testfan Go=100.0 ;
+	FAN testfan type=C Go=100.0 Wo=100 qef=0.0 ;
 	! KA値を指定して変動型温度効率を使用
 	HCC testhcc KA=1500 ;
 	BOI testboi Qo=5000 ;

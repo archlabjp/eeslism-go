@@ -23,11 +23,16 @@ func Spcheat(fluid FliudType) (float64, error) {
 	return C, nil
 }
 
-// spcheatWarn は Spcheat の値を返す。未知の流体なら C版 spcheat と同じ文言
-// (`xxx <spcheat> xxx xxx fluid='?'`)を標準出力と ferr(SIMCONTL.Ferr)に出し、
-// C版と同じく -9999.0 を返す。
+// spcheatWarn は Spcheat の値を返す。未知の流体なら入力エラー(終了コード 1)で止める。
+//
+// C版 spcheat は `xxx <spcheat> xxx xxx fluid='?'` を表示して比熱 -9999 で計算を続ける。
+// 未知の流体は SYSPTH の `-f` に W・A・a 以外を書いたときに起きる
+// (経路の要素の流体は SYSPTH の -f から決まる)。
 func spcheatWarn(ferr msgOut, fluid FliudType) float64 {
 	C, err := Spcheat(fluid)
-	EprintErr(ferr, err)
+	if err != nil {
+		inputErrorExit(ferr, "<spcheat>",
+			fmt.Sprintf("fluid='%c' 流体の種類が不明です(SYSPTH の -f には W(水)・A(空気。温度と湿度)・a(空気。温度のみ)のどれかを書きます)", fluid), 1)
+	}
 	return C
 }

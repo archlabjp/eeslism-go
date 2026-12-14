@@ -394,6 +394,7 @@ func createBasicHCLOAD() *HCLOAD {
 			Control: ON_SW,
 			Sysv:    20.0,
 			G:       1.0,
+			Fluid:   AIRa_FLD, // 空気(流体が不明だと spcheat が入力エラーで止める)
 		}
 	}
 	

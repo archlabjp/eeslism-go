@@ -108,7 +108,8 @@ func Stankdata(f *EeTokens, s string, d *StankCatDef, ferr msgOut) int {
 		}
 
 		if err != nil {
-			fmt.Fprintln(ferr.stdout(), err)
+			// C版は atof で黙って 0 にする。Go 版は入力エラー
+			id = catBadValue
 		}
 
 	} else if s == "-S" {
@@ -130,6 +131,9 @@ func Stankdata(f *EeTokens, s string, d *StankCatDef, ferr msgOut) int {
 			// `-S *` のように中身が空でも「指定はあった」ことを残す
 			d.Spec = []string{}
 		}
+	} else if strings.HasPrefix(s, "-") {
+		// `-S` 以外の `-X`。C版はカタログ名として読み直し、それまでの値を捨てる
+		id = catUnknownKey
 	} else {
 		*d = StankCatDef{Name: s}
 	}
@@ -417,7 +421,7 @@ Stankint (Storage Tank Initialization)
 および省エネルギー対策の検討を行うための重要な初期設定機能を提供します。
 */
 func Stankint(Stank []*STANK, Simc *SIMCONTL, Compnt []*COMPNT, Wd *WDAT) {
-	var ss, Err, E string
+	var ss, E string
 	var toks []string
 	var mrk rune
 	var Tso float64
@@ -503,25 +507,18 @@ func Stankint(Stank []*STANK, Simc *SIMCONTL, Compnt []*COMPNT, Wd *WDAT) {
 			Preexit(Simc.stdout())
 			eeslismExit(1)
 		}
+		// C版は表示して計算を続ける(未入力は -999 のまま使われる)。Go 版は入力エラー
+		for _, p := range []struct {
+			key string
+			v   float64
+		}{{"Vol", stank.Cat.Vol}, {"KAside", stank.Cat.KAside}, {"KAtop", stank.Cat.KAtop}, {"KAbtm", stank.Cat.KAbtm}} {
+			if p.v < 0.0 {
+				catParamError(Simc.msg(), "<"+E+">", string(STANK_TYPE), stank.Cat.name, p.key, p.v, "0 以上の値")
+			}
+		}
 		stoint(Simc, stank.Ndiv, stank.Cat.Vol, stank.Cat.KAside, stank.Cat.KAtop, stank.Cat.KAbtm,
 			stank.Dvol, stank.Mdt, stank.KS, stank.Tss, stank.Tssold, &stank.Jva, &stank.Jvb)
 
-		if stank.Cat.Vol < 0.0 {
-			Err = fmt.Sprintf("Name=%s  Vol=%.4g", stank.Cmp.Name, stank.Cat.Vol)
-			Eprint(Simc.msg(), E, Err)
-		}
-		if stank.Cat.KAside < 0.0 {
-			Err = fmt.Sprintf("Name=%s  KAside=%.4g", stank.Cmp.Name, stank.Cat.KAside)
-			Eprint(Simc.msg(), E, Err)
-		}
-		if stank.Cat.KAtop < 0.0 {
-			Err = fmt.Sprintf("Name=%s  KAtop=%.4g", stank.Cmp.Name, stank.Cat.KAtop)
-			Eprint(Simc.msg(), E, Err)
-		}
-		if stank.Cat.KAbtm < 0.0 {
-			Err = fmt.Sprintf("Name=%s  KAbtm=%.4g", stank.Cmp.Name, stank.Cat.KAbtm)
-			Eprint(Simc.msg(), E, Err)
-		}
 	}
 }
 

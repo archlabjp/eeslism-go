@@ -76,6 +76,9 @@ func Boidata(s string, d *BoiCatDef) int {
 		*d = BoiCatDef{Name: s}
 	} else if s == "-U" {
 		d.UnlimitedCapacity = true
+	} else if st == -1 {
+		// `-U` 以外の `-X`。C版は NULL の st に書き込んで落ちる
+		id = catUnknownKey
 	} else {
 		if st >= 0 {
 			s1, s2 := s[:st], s[st+1:]
@@ -94,14 +97,14 @@ func Boidata(s string, d *BoiCatDef) int {
 					// 負荷が最小出力以下のときにOFFとする
 					d.BelowMin = s2
 				default:
-					id = 1
+					id = catBadValue
 				}
 			case "Qo":
 				d.Rating = s2
 			case "Qmin", "eff", "Ph":
 				dt, err := strconv.ParseFloat(s2, 64)
 				if err != nil {
-					id = 1
+					id = catBadValue
 				} else {
 					switch s1 {
 					case "Qmin":

@@ -72,7 +72,7 @@ EQPCAT
 	! BoilerA の定格能力 Qo は VCFILE の時刻別値(毎時刻 Vcfinput が更新)。
 	BOI vcfboi Qo=vf_QoSrc_Qo ;
 	BOI fixboi Qo=3000.0 ;
-	FAN testfan Go=100.0 ;
+	FAN testfan type=C Go=100.0 Wo=100 qef=0.0 ;
 	HCC testhcc et=0.7 ;
 *
 

@@ -42,7 +42,7 @@ EQPCAT
 
 	HCC testhcc et=0.7 ;
 
-	FAN testfan Qmax=100.0 ;
+	FAN testfan type=C Go=0.05 Wo=100 qef=0.0 ;
 *
 
 SYSCMP

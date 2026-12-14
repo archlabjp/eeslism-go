@@ -67,7 +67,7 @@ ROOM
 
 EQPCAT
 	OMVAV omvavcat Gmax=0.3 Gmin=0.05 ;
-	FAN testfan type=C Go=0.3 Wo=100 ;
+	FAN testfan type=C Go=0.3 Wo=100 qef=1.0 ;
 *
 
 SYSCMP

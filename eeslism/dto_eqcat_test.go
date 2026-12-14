@@ -197,47 +197,34 @@ func TestParseEqcat_MatchesHandBuiltDTO(t *testing.T) {
 // 決める字句状態であり、C 版では static 変数なので**エントリをまたいでも
 // 持ち越される**。parse 側でこれを再現している。
 func TestParseEqcat_RefaModeCarriesOverAcrossEntries(t *testing.T) {
-	// 2件目の REFA は m= を書かないので、1件目の暖房ブロックに値が入る。
-	in := parseEqcat(eqcatSection(t, `EQPCAT
+	// 2件目の REFA は m= を書かないまま定格値を書いている。C 版は static の
+	// カーソルが1件目の暖房ブロックを指したままなので、そこへ値が流れ込む。
+	// Go 版は入力エラー(終了コード 1)で止める。
+	code, out := parseEqcatExit(t, `EQPCAT
 	REFA hp1 m=H Qo=5000 ;
 	REFA hp2 Qo=9999 ;
 *
-`), stderrMsg())
-
-	if len(in.Refrigerators) != 2 {
-		t.Fatalf("REFA エントリ数 = %d, want 2", len(in.Refrigerators))
+`)
+	if code != 1 {
+		t.Fatalf("ExitError.Code = %d, want 1\n%s", code, out)
 	}
-	hp1, hp2 := in.Refrigerators[0], in.Refrigerators[1]
-	if hp1.Heat == nil || hp1.Heat.Qo == nil {
-		t.Fatalf("hp1.Heat.Qo が未設定")
-	}
-	if *hp1.Heat.Qo != 9999 {
-		t.Errorf("hp1.Heat.Qo = %v, want 9999 (2件目の Qo= が1件目に流れ込む)", *hp1.Heat.Qo)
-	}
-	if hp2.Heat != nil || hp2.Cool != nil {
-		t.Errorf("hp2 には定格能力ブロックが作られないはず: cool=%v heat=%v", hp2.Cool, hp2.Heat)
+	if want := "REFA hp2: Qo=9999 定格値は運転モード `m=C` または `m=H` の後に書いてください"; !strings.Contains(out, want) {
+		t.Errorf("stdout does not contain %q:\n%s", want, out)
 	}
 }
 
-// カタログ名トークンはエントリ全体をリセットする(C 版が名前を読んだ時点で
-// 全項目を初期化するのと等価)。
-func TestParseEqcat_NameTokenResetsEntry(t *testing.T) {
-	in := parseEqcat(eqcatSection(t, `EQPCAT
+// 1件のカタログにカタログ名(`=` を含まない語)が2つあれば入力エラー。
+// C 版は2つ目の名前で全項目を初期化し、それまでの値を捨てる。
+func TestParseEqcat_SecondNameTokenIsError(t *testing.T) {
+	code, out := parseEqcatExit(t, `EQPCAT
 	BOI boi1 eff=0.9 boi2 Ph=3 ;
 *
-`), stderrMsg())
-	if len(in.Boilers) != 1 {
-		t.Fatalf("BOI エントリ数 = %d, want 1", len(in.Boilers))
+`)
+	if code != 1 {
+		t.Fatalf("ExitError.Code = %d, want 1\n%s", code, out)
 	}
-	d := in.Boilers[0]
-	if d.Name != "boi2" {
-		t.Errorf("Name = %q, want boi2", d.Name)
-	}
-	if d.Efficiency != nil {
-		t.Errorf("Efficiency = %v, want nil (2つ目の名前トークンでリセットされる)", *d.Efficiency)
-	}
-	if d.PumpPower == nil || *d.PumpPower != 3 {
-		t.Errorf("PumpPower = %v, want 3", d.PumpPower)
+	if want := "BOI boi1: boi2 解釈できない語です"; !strings.Contains(out, want) {
+		t.Errorf("stdout does not contain %q:\n%s", want, out)
 	}
 }
 
@@ -464,21 +451,22 @@ func TestBuildEqcat_FromHandBuiltDTO(t *testing.T) {
 func TestBuildEqcat_DefaultsAreSentinels(t *testing.T) {
 	var e EQCAT
 	buildEqcat(liftedEqcat(&EqcatInput{
-		Coils:               []HccCatDef{{Name: "c"}},
-		Boilers:             []BoiCatDef{{Name: "b"}},
-		Collectors:          []CollCatDef{{Name: "col", Kind: "COL"}},
-		PVs:                 []PVCatDef{{Name: "pv"}},
-		Pipes:               []PipeCatDef{{Name: "p", Kind: "PIPE"}},
-		Tanks:               []StankCatDef{{Name: "tk"}},
-		HeatExchangers:      []HexCatDef{{Name: "hx"}},
-		Pumps:               []PumpCatDef{{Name: "pp", Kind: "PUMP"}},
+		Coils:          []HccCatDef{{Name: "c"}},
+		Boilers:        []BoiCatDef{{Name: "b"}},
+		Collectors:     []CollCatDef{{Name: "col", Kind: "COL"}},
+		PVs:            []PVCatDef{{Name: "pv"}},
+		Pipes:          []PipeCatDef{{Name: "p", Kind: "PIPE"}},
+		Tanks:          []StankCatDef{{Name: "tk"}},
+		HeatExchangers: []HexCatDef{{Name: "hx"}},
+		// PUMP / FAN の type= は必須(無いと入力エラー)なので、部分負荷特性のある型を与える
+		Pumps:               []PumpCatDef{{Name: "pp", Kind: "PUMP", Type: "C"}},
 		Vavs:                []VavCatDef{{Name: "vv", Kind: "VAV"}},
 		OMVavs:              []OMVavCatDef{{Name: "om"}},
 		StorageHeaters:      []StheatCatDef{{Name: "sh"}},
 		TotalHeatExchangers: []ThexCatDef{{Name: "th"}},
 		Desiccants:          []DesiCatDef{{Name: "ds"}},
 		EvapCoolers:         []EvacCatDef{{Name: "ev"}},
-	}, nil, nil), nil, nil, &e, msgOut{})
+	}, nil, eqcatTestCurves()), nil, nil, &e, msgOut{})
 
 	checks := []struct {
 		name string
@@ -711,7 +699,8 @@ PUMP Vr     9.142860E-02    -9.142860E-02    1.000000E+00 ;
 // 6. C 版の挙動の固定(実データが通らないところ)
 // --------------------------------------------------------------------
 
-// `W` で始まるキーはすべて定格軸動力になる(C 版は `*s == 'W'` の1文字判定)。
+// 定格軸動力は `W=` と `Wo=` のどちらでも書ける(C 版は `*s == 'W'` の1文字判定で
+// `W` で始まるキーをすべて受け付ける。Go 版は W・Wo 以外を入力エラーにする)。
 func TestParseEqcat_RefaWoIsSingleCharKey(t *testing.T) {
 	in := parseEqcat(eqcatSection(t, `EQPCAT
 	REFA hp m=C Wo=1234 ;
@@ -731,13 +720,13 @@ func TestPumpdata_SolarCoeffRequiresTypeP(t *testing.T) {
 	if got := Pumpdata(PUMP_TYPE, "pp", &d); got != 0 {
 		t.Fatalf("名前トークンで %d", got)
 	}
-	if got := Pumpdata(PUMP_TYPE, "a0=1.0", &d); got != 1 {
+	if got := Pumpdata(PUMP_TYPE, "a0=1.0", &d); got != catSolarPumpKey {
 		t.Errorf("type=P 無しの a0= は入力エラーのはず (got %d)", got)
 	}
 	if got := Pumpdata(PUMP_TYPE, "type=P", &d); got != 0 {
 		t.Fatalf("type=P で %d", got)
 	}
-	if got := Pumpdata(PUMP_TYPE, "Go=0.2", &d); got != 1 {
+	if got := Pumpdata(PUMP_TYPE, "Go=0.2", &d); got != catSolarPumpKey {
 		t.Errorf("type=P のときの Go= は入力エラーのはず (got %d)", got)
 	}
 }
@@ -755,52 +744,38 @@ func TestBuildEqcat_SentinelIsNotNaN(t *testing.T) {
 // 入力エラー時の診断メッセージ(C 版 mceqcadat.c との対応)
 // --------------------------------------------------------------------
 
-// C 版 mceqcadat.c は機器種別ごとに診断の出力形式・出力対象が3通りに分かれる。
-//
-//	printf(ERRFMT形式, 問題のトークン)     … PV / PIPE / DUCT / STANK / HEX /
-//	                                          PUMP / FAN / REFA / HCC / BOILER
-//	printf(ERRFMT形式, 機器種別キーワード) … COL / ACOL のみ
-//	Eprint("<Eqcadata> XXX", 問題のトークン) … VAV / VWV / OMVAV / OAVAV /
-//	                                            STHEAT / THEX / DESICCANT /
-//	                                            EVPCOOLING
-//
-// 「問題のトークン」は、C 版の各 `*data()` が `key=value` を `*st = '\0'` で
-// 切り詰めた後のもの、つまり `key` だけになる(Refadata を除く)。
-// 例: C 版は `FAN f1 Qmax=100.0 ;` に対して `xxxxx Eqcadata xxxxx :  Qmax` を出す
-// (比較テスト L2_equipment/fan で C 版の出力と照合済み)。
-//
-// 旧実装は ReadCatalogData を通る全機器種別で「機器種別キーワード」を出しており、
-// どのキーが不正なのか分からなかった(既存テストデータで FAN が17回発火)。
+// C 版 mceqcadat.c は不明なキーを機器種別ごとに3通りの形式
+// (`xxxxx Eqcadata xxxxx :  <キー>`・`xxxxx Eqcadata xxxxx :  COL`・`xxx <Eqcadata> VAV xxx <キー>`)で
+// 表示して読み捨てる。Go 版はどの機器種別でも、機器種別・カタログ名・トークンを示して
+// 入力エラー(終了コード 1)で止める。
 func TestParseEqcat_InvalidKeyDiagnostics(t *testing.T) {
 	cases := []struct {
 		name string
 		text string
 		want string
 	}{
-		// トークン(`=` の手前まで)を出すもの
-		{"FAN", "FAN f1 Qmax=100.0 ;", "xxxxx Eqcadata xxxxx :  Qmax\n"},
-		{"PUMP", "PUMP p1 nosuch=1 ;", "xxxxx Eqcadata xxxxx :  nosuch\n"},
-		{"PV", "PV pv1 nosuch=1 ;", "xxxxx Eqcadata xxxxx :  nosuch\n"},
-		{"PIPE", "PIPE pi1 nosuch=1 ;", "xxxxx Eqcadata xxxxx :  nosuch\n"},
-		{"HEX", "HEX h1 nosuch=1 ;", "xxxxx Eqcadata xxxxx :  nosuch\n"},
-		{"HCC", "HCC c1 Qmax=100.0 ;", "xxxxx Eqcadata xxxxx :  Qmax\n"},
-		{"BOI", "BOI b1 nosuch=1 ;", "xxxxx Eqcadata xxxxx :  nosuch\n"},
-		// 機器種別キーワードを出すもの(C 版が COL だけ `s` を出す)
-		{"COL", "COL c1 nosuch=1 ;", "xxxxx Eqcadata xxxxx :  COL\n"},
-		// Eprint 形式(stdout + Ferr)
-		{"VAV", "VAV v1 nosuch=1 ;", "xxx <Eqcadata> VAV xxx nosuch\n"},
-		{"OMVAV", "OMVAV o1 nosuch=1 ;", "xxx <Eqcadata> OMVAV xxx nosuch\n"},
-		{"STHEAT", "STHEAT s1 nosuch=1 ;", "xxx <Eqcadata> STHEAT xxx nosuch\n"},
-		{"THEX", "THEX t1 nosuch=1 ;", "xxx <Eqcadata> THEX xxx nosuch\n"},
-		{"DESICCANT", "DESICCANT d1 nosuch=1 ;", "xxx <Eqcadata> DESICCANT xxx nosuch\n"},
-		{"EVPCOOLING", "EVPCOOLING e1 nosuch=1 ;", "xxx <Eqcadata> EVAC xxx nosuch\n"},
+		{"FAN", "FAN f1 Qmax=100.0 ;", "xxx <Eqcadata> xxx FAN f1: Qmax=100.0 機器種別 FAN では使えないキー Qmax です\n"},
+		{"PUMP", "PUMP p1 nosuch=1 ;", "xxx <Eqcadata> xxx PUMP p1: nosuch=1 機器種別 PUMP では使えないキー nosuch です\n"},
+		{"PV", "PV pv1 nosuch=1 ;", "xxx <Eqcadata> xxx PV pv1: nosuch=1 機器種別 PV では使えないキー nosuch です\n"},
+		{"PIPE", "PIPE pi1 nosuch=1 ;", "xxx <Eqcadata> xxx PIPE pi1: nosuch=1 機器種別 PIPE では使えないキー nosuch です\n"},
+		{"HEX", "HEX h1 nosuch=1 ;", "xxx <Eqcadata> xxx HEX h1: nosuch=1 機器種別 HEX では使えないキー nosuch です\n"},
+		{"HCC", "HCC c1 Qmax=100.0 ;", "xxx <Eqcadata> xxx HCC c1: Qmax=100.0 機器種別 HCC では使えないキー Qmax です\n"},
+		{"BOI", "BOI b1 nosuch=1 ;", "xxx <Eqcadata> xxx BOI b1: nosuch=1 機器種別 BOI では使えないキー nosuch です\n"},
+		{"COL", "COL c1 nosuch=1 ;", "xxx <Eqcadata> xxx COL c1: nosuch=1 機器種別 COL では使えないキー nosuch です\n"},
+		{"VAV", "VAV v1 nosuch=1 ;", "xxx <Eqcadata> xxx VAV v1: nosuch=1 機器種別 VAV では使えないキー nosuch です\n"},
+		{"OMVAV", "OMVAV o1 nosuch=1 ;", "xxx <Eqcadata> xxx OMVAV o1: nosuch=1 機器種別 OMVAV では使えないキー nosuch です\n"},
+		{"STHEAT", "STHEAT s1 nosuch=1 ;", "xxx <Eqcadata> xxx STHEAT s1: nosuch=1 機器種別 STHEAT では使えないキー nosuch です\n"},
+		{"THEX", "THEX t1 nosuch=1 ;", "xxx <Eqcadata> xxx THEX t1: nosuch=1 機器種別 THEX では使えないキー nosuch です\n"},
+		{"DESICCANT", "DESICCANT d1 nosuch=1 ;", "xxx <Eqcadata> xxx DESICCANT d1: nosuch=1 機器種別 DESICCANT では使えないキー nosuch です\n"},
+		{"EVPCOOLING", "EVPCOOLING e1 nosuch=1 ;", "xxx <Eqcadata> xxx EVPCOOLING e1: nosuch=1 機器種別 EVPCOOLING では使えないキー nosuch です\n"},
 	}
 
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			out := captureMsg(func(o msgOut) {
-				parseEqcat(eqcatSection(t, "EQPCAT\n\t"+c.text+"\n*\n"), o)
-			})
+			code, out := parseEqcatExit(t, "EQPCAT\n\t"+c.text+"\n*\n")
+			if code != 1 {
+				t.Fatalf("ExitError.Code = %d, want 1\n%s", code, out)
+			}
 			if !strings.Contains(out, c.want) {
 				t.Errorf("診断メッセージが期待と異なる\n want に含む: %q\n got:\n%s", c.want, out)
 			}

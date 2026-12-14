@@ -1,0 +1,85 @@
+! ========================================================================
+! L2-HCLDW_BOILER: 冷温水コイル付き仮想空調機(HCLDW)の水側テスト(暖房)
+! ========================================================================
+!
+! 目的(doc/test_coverage_audit_2026-12.md 6章 1位 (b)):
+! - BOI → HCLDW → BOI の水の閉ループ(VWV なし、流量 0.2kg/s 固定)で、
+!   Hcldcfv の Type 'W'(水側の係数)と Hcldene の Twin/Twout を検証する
+!
+! 構成:
+! - 単室、すきま風。室 → HCLDW → 室 の空気の閉ループ(0.3kg/s)
+! - ボイラ出口 45℃ の LOAD、HCLDW で室温を 18/22℃ に保つ LOAD、chmode=HEAT
+! - ボイラの能力は大きく取る(Qo=30000)。能力上限に張り付くと、水の閉ループに
+!   温度を決める要素が無くなり、C版・Go版とも Syseqv が特異行列で止まる
+!   (vwv_hcldw_test が止まるのも同じ理由)
+! - 変種 hcldw_boiler_cooling_test: 冷水(BOI Qo<0)、-wet、chmode=COOL
+!
+! ========================================================================
+TITLE
+	L2-HCLDW boiler water loop ;
+
+GDAT
+	FILE w=tokyo_3column_SI.has ;
+	RUN (1/1) 1/8-1/10 ;
+	PRINT 1/8-1/10 *wd ;
+*
+
+EXSRF
+	r=0.2 ;
+	south a=0.0 ;
+	north a=180.0 ;
+	east a=90.0 ;
+	west a=270.0 ;
+	Hor ;
+	earth Z=1.5 ;
+*
+
+WALL
+	-E:ExtWall RC-150 FPS-50 GPB-12 ;
+	-R:Roof FPS-100 GPB-12 ;
+	-F:Floor GPB-12 FPS-100 RC-150 ;
+*
+
+ROOM
+	TestRoom Vol=100.0
+		*s
+		alc=4.6
+		south: -E ExtWall 20.0 ;
+		north: -E ExtWall 20.0 ;
+		east: -E ExtWall 12.5 ;
+		west: -E ExtWall 12.5 ;
+		Hor: -R Roof 40.0 ;
+		earth: -F Floor 40.0 ;
+	*
+*
+
+VENT
+	TestRoom Inf=(0.5,1) ;
+*
+
+EQPCAT
+	BOI testboi Qo=30000 ;
+*
+
+SYSCMP
+	Boiler -c testboi ;
+	Coil -type HCLDW ;
+	TestRoom -Nin 1 ;
+*
+
+SYSPTH
+	AirPath -sys A -f A
+		> (0.3) Coil TestRoom > ;
+	WaterPath -sys W -f W
+		> (0.2) Boiler Coil > ;
+*
+
+CONTL
+	AirPath=ON ;
+	WaterPath=ON ;
+	LOAD -e Boiler Boiler_Tout=45 ;
+	LOAD -e Coil TestRoom_Tr=Trset ;
+	Coil_chmode=HEAT ;
+	%s -v Trset 000-(18.0)-0700 0701-(22.0)-2200 2201-(18.0)-2400 ;
+*
+*

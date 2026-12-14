@@ -30,6 +30,17 @@ var comparisonByteAllowLibm = []byteAllowEntry{
 	{"L2_equipment/hcld_simple", "hcld_simple_test_mr.es", catHourCount, "4 字句(2026-12 時点)"},
 	{"L2_equipment/hcld_simple", "hcld_simple_test_mr.es", catPeakTime, "4 字句(2026-12 時点)"},
 	{"L2_equipment/hcld_simple", "hcld_simple_test_rm.es", catNegZero, "30 字句(2026-12 時点)"},
+	// L2_equipment/hcldw_boiler
+	{"L2_equipment/hcldw_boiler", "hcldw_boiler_test_dr.es", catHourCount, "4 字句(2026-12 時点)"},
+	{"L2_equipment/hcldw_boiler", "hcldw_boiler_test_dr.es", catPeakTime, "4 字句(2026-12 時点)"},
+	{"L2_equipment/hcldw_boiler", "hcldw_boiler_test_mr.es", catHourCount, "4 字句(2026-12 時点)"},
+	{"L2_equipment/hcldw_boiler", "hcldw_boiler_test_rm.es", catNegZero, "2 字句(2026-12 時点)"},
+	// L2_equipment/hcldw_boiler/variants/hcldw_boiler_cooling_test
+	{"L2_equipment/hcldw_boiler/variants/hcldw_boiler_cooling_test", "hcldw_boiler_cooling_test_dr.es", catHourCount, "8 字句(2026-12 時点)"},
+	{"L2_equipment/hcldw_boiler/variants/hcldw_boiler_cooling_test", "hcldw_boiler_cooling_test_dr.es", catPeakTime, "4 字句(2026-12 時点)"},
+	{"L2_equipment/hcldw_boiler/variants/hcldw_boiler_cooling_test", "hcldw_boiler_cooling_test_mr.es", catHourCount, "4 字句(2026-12 時点)"},
+	{"L2_equipment/hcldw_boiler/variants/hcldw_boiler_cooling_test", "hcldw_boiler_cooling_test_mr.es", catPeakTime, "2 字句(2026-12 時点)"},
+	{"L2_equipment/hcldw_boiler/variants/hcldw_boiler_cooling_test", "hcldw_boiler_cooling_test_rm.es", catNegZero, "6 字句(2026-12 時点)"},
 	// L2_equipment/omvav
 	{"L2_equipment/omvav", "omvav_test_dc.es", catNegZero, "1 字句(2026-12 時点)"},
 	{"L2_equipment/omvav", "omvav_test_sc.es", catNegZero, "1 字句(2026-12 時点)"},

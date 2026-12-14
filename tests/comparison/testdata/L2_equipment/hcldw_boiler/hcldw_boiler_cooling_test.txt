@@ -1,0 +1,89 @@
+! ========================================================================
+! L2-HCLDW_BOILER 変種: 冷水の閉ループ(冷房・湿りコイル)
+! ========================================================================
+!
+! 目的:
+! - BOI(Qo<0 で冷水を作る)→ HCLDW -wet → BOI の閉ループで、Hcldcfv の
+!   水側の湿りコイル冷房分岐(f0/f1 の項)を通す
+!
+! 構成:
+! - 単室、内部発熱、すきま風。HCLDW で室温を 26/25℃ に保つ LOAD、chmode=COOL
+! - 冷水出口 7℃ の LOAD
+! - RUN Tinit=30 で室の初期温度を上げる。既定の 15℃ から始めると最初の時刻に
+!   冷房コイルが加熱を求めて止まり、冷水ボイラも止まって水の閉ループが
+!   特異行列になる(C版・Go版とも)
+!
+! ========================================================================
+TITLE
+	L2-HCLDW chilled water loop (BOI Qo<0) ;
+
+GDAT
+	FILE w=tokyo_3column_SI.has ;
+	RUN Tinit=30 (7/25) 8/1-8/3 ;
+	PRINT 8/1-8/3 *wd ;
+*
+
+EXSRF
+	r=0.2 ;
+	south a=0.0 ;
+	north a=180.0 ;
+	east a=90.0 ;
+	west a=270.0 ;
+	Hor ;
+	earth Z=1.5 ;
+*
+
+WALL
+	-E:ExtWall RC-150 FPS-50 GPB-12 ;
+	-R:Roof FPS-100 GPB-12 ;
+	-F:Floor GPB-12 FPS-100 RC-150 ;
+*
+
+ROOM
+	TestRoom Vol=100.0
+		*s
+		alc=4.6
+		south: -E ExtWall 20.0 ;
+		north: -E ExtWall 20.0 ;
+		east: -E ExtWall 12.5 ;
+		west: -E ExtWall 12.5 ;
+		Hor: -R Roof 40.0 ;
+		earth: -F Floor 40.0 ;
+	*
+*
+
+APPL
+	TestRoom As=(800,600,Gain) ;
+	%s -v Gain 000-(0.5)-0900 0901-(1.0)-1800 1801-(0.5)-2400 ;
+*
+
+VENT
+	TestRoom Inf=(0.5,1) ;
+*
+
+EQPCAT
+	BOI testboi Qo=-30000 ;
+*
+
+SYSCMP
+	Boiler -c testboi ;
+	Coil -type HCLDW -wet ;
+	TestRoom -Nin 1 ;
+*
+
+SYSPTH
+	AirPath -sys A -f A
+		> (0.3) Coil TestRoom > ;
+	WaterPath -sys W -f W
+		> (0.2) Boiler Coil > ;
+*
+
+CONTL
+	AirPath=ON ;
+	WaterPath=ON ;
+	LOAD -e Boiler Boiler_Tout=7 ;
+	LOAD -e Coil TestRoom_Tr=Trset ;
+	Coil_chmode=COOL ;
+	%s -v Trset 000-(26.0)-0700 0701-(25.0)-2200 2201-(26.0)-2400 ;
+*
+*

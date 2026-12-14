@@ -384,6 +384,7 @@ var comparisonTargetEquipment = map[string][]string{
 	"L2_equipment/fan":                        {"PUMP", "PIPE"}, // FAN は PUMP、DUCT は PIPE として出る
 	"L2_equipment/hcld_latent":                {"HCLD"},
 	"L2_equipment/hcld_simple":                {"HCLD"},
+	"L2_equipment/hcldw_boiler":               {"HCLD", "BOI"}, // HCLDW は HCLD として出る
 	"L2_equipment/heat_pump":                  {"REFA"},
 	"L2_equipment/heat_pump_cooling":          {"REFA"},
 	"L2_equipment/helm":                       nil,

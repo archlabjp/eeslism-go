@@ -26,14 +26,16 @@ import (
 //
 // 内部モデル EXSFS に対応する。
 type ExsrfInput struct {
-	// AloDefault は先頭行の `alo=<alo>`。外表面総合熱伝達率の既定値で、
-	// 個々の外表面が `alo=` を持たない場合に使われる。
+	// AloDefault は全体設定の行(外表面名の位置に alo=・r= がある行)の `alo=<alo>`。
+	// 外表面総合熱伝達率の既定値で、個々の外表面が `alo=` を持たない場合に使われる。
+	// 全体設定を外表面の後に書いた入力では、それより前の外表面に、定義した時点の
+	// 既定値が外表面ごとの指定として入る(parseExsrf)。
 	// 未指定(AloSpecUnset)なら固定値 ALO(=23.0 W/(m2·K))。
 	//
 	// 内部フィールド: EXSFS.Alotype / EXSFS.Alosch
 	AloDefault AloSpec `json:"aloDefault,omitempty"`
 
-	// GroundReflectance は先頭行の `r=<r>`。前面地物の日射反射率 [-] の既定値。
+	// GroundReflectance は全体設定の行の `r=<r>`(AloDefault と同じく、それより前の外表面には効かない)。前面地物の日射反射率 [-] の既定値。
 	// 未指定なら 0.0。0.0〜1.0 の範囲外はエラー。
 	//
 	// 注意: C 版の挙動として、この既定値は "Hor" と "EarthSf" には適用されない

@@ -27,28 +27,14 @@ func Exsfdata(section *EeTokens, dsn string, Exsf *EXSFS, Schdl *SCHDL, Simc *SI
 func parseExsrf(section *EeTokens, ferr msgOut) *ExsrfInput {
 	in := new(ExsrfInput)
 
-	// 最初の行: 全体に対する設定
-	line := section.GetLogicalLine()
-	section.markLine(in, section.lastLine())
 	var lines []int // in.Surfaces の元の行
-	for _, s := range line {
-		if strings.HasPrefix(s, "alo=") {
-			// 外表面総合伝達率[W/m2K]
-			in.AloDefault = parseAloSpec(s[4:])
-		} else if strings.HasPrefix(s, "r=") {
-			// 全面地物の日射反射率[-]
-			dfrg, err := readFloat(s[2:])
-			if err != nil || dfrg < 0.0 || dfrg > 1.0 {
-				cfprintf(ferr.stderr(), "%s の設置値が不適切です", s)
-				eeslismExit(1)
-			}
-			in.GroundReflectance = dfrg
-		}
-	}
+	marked := false
+	// 全体設定より前に定義した外表面のうち、既定値を固定済みのものの数(alo・r ごと)
+	aloFixed, rgFixed := 0, 0
 
 	for section.IsEnd() == false {
 		// 論理行を取得
-		line = section.GetLogicalLine()
+		line := section.GetLogicalLine()
 		if len(line) == 0 {
 			// セクション終端の '*' が無いまま入力が終わった(C版は読み続けて落ちる)
 			inputErrorExit(ferr, "<Exsfdata>", "*", 1)
@@ -57,6 +43,58 @@ func parseExsrf(section *EeTokens, ferr msgOut) *ExsrfInput {
 		// "*"が出てきたら終了
 		if line[0] == "*" {
 			break
+		}
+
+		// 全体に対する設定(外表面名の位置に alo= か r= がある行)
+		//
+		// C版 Exsfdata は行の位置によらず、外表面名の位置に alo=・r= が来たら全体の既定値を
+		// 書き換え、それ以降に定義する外表面だけがその値を引き継ぐ(外表面は定義した時点の
+		// 既定値を持つ)。DTO の既定値は1つなので、全体設定より前に定義した外表面には、
+		// その時点の既定値を外表面ごとの指定として書き込んでおく。
+		if strings.HasPrefix(line[0], "alo=") || strings.HasPrefix(line[0], "r=") {
+			if !marked {
+				section.markLine(in, section.lastLine())
+				marked = true
+			}
+			for _, s := range line {
+				if strings.HasPrefix(s, "alo=") {
+					// 外表面総合伝達率[W/m2K]
+					spec := parseAloSpec(s[4:])
+					if spec.Kind == AloSpecCalc && (in.AloDefault.Kind == AloSpecValue || in.AloDefault.Kind == AloSpecName) {
+						// C版の全体の alo=Calc は alotype を 'V' にするだけで既定値(Exsf->alosch)を
+						// 変えない(Htrcf は alotype を読まない)。先に指定した既定値がそのまま残る。
+						continue
+					}
+					for ; aloFixed < len(in.Surfaces); aloFixed++ {
+						sf := &in.Surfaces[aloFixed]
+						// alo=Calc は C版でも既定値(のポインタ)を引き継ぐだけで、熱伝達率を変えない
+						if sf.Alo.Kind == AloSpecUnset || sf.Alo.Kind == AloSpecCalc {
+							sf.Alo = in.AloDefault
+							if sf.Alo.Kind == AloSpecUnset || sf.Alo.Kind == AloSpecCalc {
+								sf.Alo = AloValue(ALO)
+							}
+						}
+					}
+					in.AloDefault = spec
+				} else if strings.HasPrefix(s, "r=") {
+					// 全面地物の日射反射率[-]
+					dfrg, err := readFloat(s[2:])
+					if err != nil || dfrg < 0.0 || dfrg > 1.0 {
+						cfprintf(ferr.stderr(), "%s の設置値が不適切です", s)
+						eeslismExit(1)
+					}
+					for ; rgFixed < len(in.Surfaces); rgFixed++ {
+						sf := &in.Surfaces[rgFixed]
+						// Hor・EarthSf は既定値を引き継がない(buildExsrf)
+						if sf.GroundReflectance == nil && sf.Name != "Hor" && sf.Name != "EarthSf" {
+							rg := in.GroundReflectance
+							sf.GroundReflectance = &rg
+						}
+					}
+					in.GroundReflectance = dfrg
+				}
+			}
+			continue
 		}
 
 		// 外表面名

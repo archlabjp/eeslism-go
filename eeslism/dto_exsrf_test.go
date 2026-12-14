@@ -101,6 +101,49 @@ func TestParseExsrf_AloDefault(t *testing.T) {
 	}
 }
 
+// 全体設定(alo=・r=)は先頭行に限らない。C版 Exsfdata は外表面名の位置に alo=・r= が来たら
+// 既定値を書き換え、外表面は定義した時点の既定値を持つ。先頭行が外表面でもよい。
+// (L1_basic/exsrf_alo_calc の比較ケースと、C版で同じ出力になることを確かめた入力)
+func TestParseExsrf_GlobalSettingsAnywhere(t *testing.T) {
+	cases := []struct {
+		name string
+		text string
+		want *ExsrfInput
+	}{
+		{"先頭行が外表面", "south a=0 ;\n\tnorth a=180 ;",
+			&ExsrfInput{Surfaces: []ExsrfSurface{
+				{Name: "south", Azimuth: AzimuthDeg(0)},
+				{Name: "north", Azimuth: AzimuthDeg(180)},
+			}}},
+		{"2行目の alo=Calc", "r=0.2 ;\n\talo=Calc ;\n\tsouth a=0 ;",
+			&ExsrfInput{GroundReflectance: 0.2, AloDefault: AloCalc(), Surfaces: []ExsrfSurface{
+				{Name: "south", Azimuth: AzimuthDeg(0)},
+			}}},
+		{"外表面の後の全体設定は後の外表面だけに効く",
+			"south a=0 ;\n\tHor ;\n\tr=0.3 ;\n\talo=aloSch ;\n\twest a=270 alo=Calc ;\n\talo=12 ;\n\teast a=90 ;",
+			&ExsrfInput{GroundReflectance: 0.3, AloDefault: AloValue(12), Surfaces: []ExsrfSurface{
+				{Name: "south", Azimuth: AzimuthDeg(0), GroundReflectance: Float64Ptr(0), Alo: AloValue(ALO)},
+				{Name: "Hor", Alo: AloValue(ALO)},
+				{Name: "west", Azimuth: AzimuthDeg(270), Alo: AloRef("aloSch")},
+				{Name: "east", Azimuth: AzimuthDeg(90)},
+			}}},
+		{"スケジュールの後の全体の alo=Calc は既定値を変えない",
+			"alo=aloSch ;\n\tsouth a=0 ;\n\talo=Calc ;\n\tnorth a=180 ;",
+			&ExsrfInput{AloDefault: AloRef("aloSch"), Surfaces: []ExsrfSurface{
+				{Name: "south", Azimuth: AzimuthDeg(0)},
+				{Name: "north", Azimuth: AzimuthDeg(180)},
+			}}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got := parseExsrf(exsrfSection(t, "EXSRF\n\t"+c.text+"\n*\n"), stderrMsg())
+			if diff := cmp.Diff(c.want, got); diff != "" {
+				t.Errorf("parseExsrf() (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
 func TestParseExsrf_Azimuth(t *testing.T) {
 	cases := []struct {
 		token string

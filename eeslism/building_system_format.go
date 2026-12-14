@@ -488,7 +488,10 @@ func formatContl(t *textWriter, in *ContlInput) error {
 			f.fail("CONTL の条件式 %q は書けません", contlCondString(c))
 		}
 		f.word("条件式", c.Lft1)
-		f.word("条件式", c.Op)
+		// `!=` は比較演算子(前処理 processLine は `!=` をコメントの始まりとみなさない)
+		if c.Op != "!=" {
+			f.word("条件式", c.Op)
+		}
 		f.word("条件式", c.Rgt)
 		if strings.ContainsAny(c.Lft1+c.Op+c.Rgt, "()") {
 			f.fail("CONTL の条件式 %q は書けません", contlCondString(c))

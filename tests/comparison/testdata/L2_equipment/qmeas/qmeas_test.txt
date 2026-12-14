@@ -46,7 +46,7 @@ EXSRF
 WALL
 	-E:ExtWall  RC-150 FPS-50 GPB-12 ;
 	-R:Roof  FPS-100 GPB-12 ;
-	-F:Floor  GPB-12 FPS-100 <P> RC-150 t=50 Kpm=0.05 ;
+	-F:Floor  GPB-12 FPS-100 <P> RC-150 t=50 ;
 *
 
 ! ========================================================================

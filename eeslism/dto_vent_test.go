@@ -151,15 +151,13 @@ func TestParseVent_DuplicateKeyIsLastWins(t *testing.T) {
 	}
 }
 
-// 未知のキーは DTO に現れない(警告だけ出して読み飛ばす)。
-func TestParseVent_UnknownKeyIsIgnored(t *testing.T) {
-	in := parseVent(ventTokens(t, "VENT\n\tLD\tVentX=(0.01,InfSch) ;\n*\n"), stderrMsg())
-
-	if len(in.Rooms) != 1 {
-		t.Fatalf("Rooms=%d, want 1", len(in.Rooms))
-	}
-	if in.Rooms[0].Vent != nil || in.Rooms[0].Inf != nil {
-		t.Errorf("未知キーが取り込まれている: %+v", in.Rooms[0])
+// 未知のキーは入力エラーで止める(C版は警告して読み捨てる)。
+func TestParseVent_UnknownKeyStops(t *testing.T) {
+	ee := catchExitError(t, func() {
+		parseVent(ventTokens(t, "VENT\n\tLD\tVentX=(0.01,InfSch) ;\n*\n"), stderrMsg())
+	})
+	if ee == nil || ee.Code != 1 {
+		t.Fatalf("parseVent(未知キー) = %v, want *ExitError(1)", ee)
 	}
 }
 
@@ -318,17 +316,18 @@ func TestVentdata_WiresInterRoomVentilationFromText(t *testing.T) {
 	}
 }
 
-// スケジュール表に無い名前は結線しない(ACHIR.sch は添字なので envptr で代替できない)。
-func TestBuildVent_UnknownInterRoomScheduleIsNotWired(t *testing.T) {
+// スケジュール表に無い名前は入力エラーで止める(ACHIR.sch は添字なので envptr で代替できない。
+// C版は -1 のまま結線して実行時に範囲外を読む)。
+func TestBuildVent_UnknownInterRoomScheduleStops(t *testing.T) {
 	f := newVentFixture()
 
-	buildVent(liftedVent(&VentInput{InterRooms: []InterRoomVentDef{
-		{RoomName1: "LD", RoomName2: "Hall", ScheduleName: "NoSuchSchedule"},
-	}}), f.Schdl, f.Room, f.Simc)
-
-	if len(f.Room[0].achr) != 0 || len(f.Room[1].achr) != 0 {
-		t.Errorf("不正なスケジュール名で結線されている: LD=%d Hall=%d",
-			len(f.Room[0].achr), len(f.Room[1].achr))
+	ee := catchExitError(t, func() {
+		buildVent(liftedVent(&VentInput{InterRooms: []InterRoomVentDef{
+			{RoomName1: "LD", RoomName2: "Hall", ScheduleName: "NoSuchSchedule"},
+		}}), f.Schdl, f.Room, f.Simc)
+	})
+	if ee == nil || ee.Code != 1 {
+		t.Fatalf("buildVent(未定義のスケジュール) = %v, want *ExitError(1)", ee)
 	}
 }
 

@@ -179,8 +179,10 @@ func TestEntry_ExitErrorMessageGoesToWriter(t *testing.T) {
 	absEflPath := absBasePath(t)
 
 	cases := append([]exitCase(nil), entryExitCases...)
-	// 標準エラーに出る唯一のメッセージ(parseExsrf の r= 範囲外、C版に無い Go 独自の検査)
-	cases = append(cases, exitCase{name: "exsrf_r_out_of_range", wantCode: 1})
+	// parseExsrf の r= 範囲外(C版は標準エラーに出して続ける)。Go 版は他の入力エラーと同じく
+	// 標準出力に出して止める
+	cases = append(cases, exitCase{name: "exsrf_r_out_of_range", wantCode: 1,
+		wantInOut: []string{"xxx <Exsfdata> xxx r=1.5 の設置値が不適切です(地面の日射反射率は 0 以上 1 以下の数値にしてください)"}})
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -229,10 +231,8 @@ func TestEntry_ExitErrorMessageGoesToWriter(t *testing.T) {
 					t.Errorf("Stdout Writer does not contain %q\ntail: %q", want, tail(gotOut.String(), 400))
 				}
 			}
-			if tc.name == "exsrf_r_out_of_range" {
-				if want := "r=1.5 の設置値が不適切です"; gotErr.String() != want {
-					t.Errorf("Stderr Writer = %q, want %q", gotErr.String(), want)
-				}
+			if gotErr.Len() != 0 {
+				t.Errorf("Stderr Writer = %q, want empty", gotErr.String())
 			}
 		})
 	}

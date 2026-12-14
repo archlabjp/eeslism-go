@@ -53,8 +53,6 @@ func TestBuilding_ValidateFuzzRegress(t *testing.T) {
 		"062_Windowschdlr":                   {"walls[0].layers required"},
 		"050_Sysupv":                         {"walls[0].layers required"},
 		"068_buildRoom":                      {"rooms[E].surfaces[0].kind required"},
-		"069_buildRoom":                      {"rooms[6].surfaces[0].windowSwitch dangling-ref"},
-		"070_buildRoom":                      {"rooms[LivingRoom].surfaces[0].wall required"},
 		"071_buildRoom":                      {"rooms[R].surfaces[0].nextRoom dangling-ref"},
 		"GDAT_missing":                       {"run required"},
 		"GDAT_no_RUN":                        {"run.run required"},
@@ -69,7 +67,6 @@ func TestBuilding_ValidateFuzzRegress(t *testing.T) {
 		"065_buildPath":  {"run required"},
 		"150_pflowstrct": {"run required"},
 		"063_buildAppl":  {"lift"},
-		"067_buildResi":  {"lift"},
 		"076_buildVent":  {"lift"},
 	}
 	// 機器・系統・制御(building_system_*.go)で検出するもの

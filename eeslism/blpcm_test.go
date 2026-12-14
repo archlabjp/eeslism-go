@@ -8,8 +8,8 @@ import (
 
 func TestPCMdata(t *testing.T) {
 	t.Run("valid PCM data", func(t *testing.T) {
-		input := `ParaffinWax28 Condl=0.15 Conds=0.20 Ql=180000 Ts=26 Tl=30 Tp=28 ;
-				  PCM_HighPerf Condl=0.18 Conds=0.22 Ql=200000 Ts=24 Tl=26 Tp=25 -iterate ;
+		input := `ParaffinWax28 Condl=0.15 Conds=0.20 Crol=3.0e6 Cros=2.0e6 Ql=180000 Ts=26 Tl=30 Tp=28 ;
+				  PCM_HighPerf Condl=0.18 Conds=0.22 Crol=3.0e6 Cros=2.0e6 Ql=200000 Ts=24 Tl=26 Tp=25 -iterate ;
 *`
 		fi := NewEeTokens(input)
 
@@ -296,15 +296,10 @@ func TestTableRead(t *testing.T) {
 			tabletype: 'e',
 		}
 
-		// This should not panic and should handle the error gracefully
-		TableRead(ct, nil, os.DirFS("."), msgOut{})
-
-		// Check that arrays are not allocated when file doesn't exist
-		if ct.T != nil {
-			t.Errorf("T should be nil when file doesn't exist")
-		}
-		if ct.Chara != nil {
-			t.Errorf("Chara should be nil when file doesn't exist")
+		// テーブルが無いときは入力エラーで止める(C版はメッセージを出して続ける)
+		ee := catchExitError(t, func() { TableRead(ct, nil, os.DirFS("."), msgOut{}) })
+		if ee == nil || ee.Code != 1 {
+			t.Fatalf("TableRead(存在しないファイル) = %v, want *ExitError(1)", ee)
 		}
 	})
 }

@@ -251,15 +251,12 @@ func TestParseWall_ApmaxKeyMatchesCVersion(t *testing.T) {
 		t.Errorf("PVwallcat: Apmax=%v Ap=%v", walls[0].PVwallcat.Apmax, walls[0].PVwallcat.Ap)
 	}
 
-	// 旧綴り `apamax=` は C版に無いキーなので、未知キーとして警告される
-	out = captureMsg(func(o msgOut) {
-		in = parseWall(wallSection(t, "WALL\n\t-R:PVRoof apamax=-0.41 RC-100 ;\n*\n"), o)
+	// 旧綴り `apamax=` は C版に無いキーなので、未知キーとして入力エラーで止める
+	out, ee := captureMsgExit(t, func(o msgOut) {
+		parseWall(wallSection(t, "WALL\n\t-R:PVRoof apamax=-0.41 RC-100 ;\n*\n"), o)
 	})
-	if !strings.Contains(out, "<Walldata>") || !strings.Contains(out, "apamax=-0.41") {
-		t.Errorf("旧綴り `apamax=` は未知キーとして警告されるべき: %q", out)
-	}
-	if in.Walls[0].Apmax != nil {
-		t.Errorf("旧綴り `apamax=` で Apmax が設定されている: %v", in.Walls[0].Apmax)
+	if ee == nil || !strings.Contains(out, "<Walldata>") || !strings.Contains(out, "apamax=-0.41") {
+		t.Errorf("旧綴り `apamax=` は未知キーとして止めるべき: %v %q", ee, out)
 	}
 }
 
@@ -302,20 +299,17 @@ func TestParseWall_DuplicateKeyIsLastWins(t *testing.T) {
 	}
 }
 
-// 未知のキー(既存の比較ケース qmeas にある `Kpm=0.05`)は
-// C版と同様に警告を出して読み飛ばす。DTO には残らない。
-func TestParseWall_UnknownKeyIsSkipped(t *testing.T) {
-	var in *WallInput
-	out := captureMsg(func(o msgOut) {
-		in = parseWall(wallSection(t, "WALL\n\t-F:Floor GPB-12 Kpm=0.05 ;\n*\n"), o)
+// 未知のキー(比較ケース qmeas にあった `Kpm=0.05`)は入力エラーで止める
+// (C版は警告を出して読み飛ばす)。
+func TestParseWall_UnknownKeyStops(t *testing.T) {
+	out, ee := captureMsgExit(t, func(o msgOut) {
+		parseWall(wallSection(t, "WALL\n\t-F:Floor GPB-12 Kpm=0.05 ;\n*\n"), o)
 	})
-
-	if !strings.Contains(out, "<Walldata>") || !strings.Contains(out, "Kpm=0.05") {
-		t.Errorf("未知キーの警告が出ていない: %q", out)
+	if ee == nil || ee.Code != 1 {
+		t.Fatalf("parseWall(未知キー) = %v, want *ExitError(1)", ee)
 	}
-	want := []WallDef{{Ble: "F", Name: "Floor", Layers: []WallLayer{WallMaterialLayer("GPB", 12)}}}
-	if diff := cmp.Diff(want, in.Walls); diff != "" {
-		t.Errorf("未知キー以外は読めているべき (-want +got):\n%s", diff)
+	if !strings.Contains(out, "<Walldata>") || !strings.Contains(out, "-F:Floor Kpm=0.05") {
+		t.Errorf("未知キーのメッセージが出ていない: %q", out)
 	}
 }
 

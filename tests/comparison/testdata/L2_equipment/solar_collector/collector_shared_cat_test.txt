@@ -15,7 +15,7 @@ EXSRF
 	west  a=270.0 ;
 	Hor ;
 	earth Z=1.5 ;
-	CollSurf a=0.0 w=30.0 ;
+	CollSurf a=0.0 ;
 *
 
 WALL

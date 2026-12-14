@@ -10,7 +10,7 @@ GDAT
 EXSRF
 	r=0.2 ;
 	south a=0.0 ;
-	CollSurf a=0.0 w=30.0 ;
+	CollSurf a=0.0 ;
 *
 
 EQPCAT

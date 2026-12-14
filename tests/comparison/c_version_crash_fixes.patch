@@ -62,10 +62,19 @@ index 0d824a1..128e22f 100644
  					RN = Sdn->rn;
  
 diff --git a/Source/bl/blrmdata.c b/Source/bl/blrmdata.c
-index aa92aad..52dca1b 100644
 --- a/Source/bl/blrmdata.c
 +++ b/Source/bl/blrmdata.c
-@@ -1688,7 +1688,12 @@ void Balloc (int N, RMSRF *Sd, WALL *Wall, MWALL **Mwall, int *Nmwall)
+@@ -666,7 +666,8 @@
+ 						}
+ 						// 当該部位への入射日射の隣接空間への日射分配（連続空間の隣室への日射分配）
+ 						else if (strncmp(s, "tnxt=", 5) == 0)
+-							Sd->tnxt = atoi(st + 1);
++							// 隣接空間への日射の分配率は 0〜1 の小数。atoi では 0.5 が 0 になる
++							Sd->tnxt = atof(st + 1);
+ 						else
+ 						{
+ 							sprintf ( err, "Room=%s ble=%c s=%s\n",
+@@ -1688,7 +1689,12 @@
  			ssd->mw = NULL;
  
  	}

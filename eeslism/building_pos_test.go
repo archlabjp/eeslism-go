@@ -32,8 +32,8 @@ func posLineOf(t *testing.T, text, re string, nth int) int {
 	return 0
 }
 
-// TestBuildingPos_FuzzRegress: ファジングの回帰ケースのうち Building の段階で検出する38件
-// (Validate 30件、*LiftError 8件。TestBuilding_ValidateFuzzRegress の一部)で、エラーの Pos が
+// TestBuildingPos_FuzzRegress: ファジングの回帰ケースのうち Building の段階で検出する35件
+// (Validate 28件、*LiftError 7件。TestBuilding_ValidateFuzzRegress の一部)で、エラーの Pos が
 // 問題の要素を書いた行を指す。期待する行は入力テキストから正規表現で求める(re が空なら 0 =
 // テキストに対応する行が無い)。機器・系統の要素(SYSCMP の要素・SYSPTH の経路)の Validate の
 // エラー、値・式の欄の名前の Validate のエラー(RESI・外表面・部位・カーテン)と、機器の
@@ -57,8 +57,6 @@ func TestBuildingPos_FuzzRegress(t *testing.T) {
 		"062_Windowschdlr":                   {"walls[0].layers required", `^WALL\s+0;`, 0},
 		"050_Sysupv":                         {"walls[0].layers required", `^WALL\s`, 0},
 		"068_buildRoom":                      {"rooms[E].surfaces[0].kind required", `^ROOM\s+E\s`, 0},
-		"069_buildRoom":                      {"rooms[6].surfaces[0].windowSwitch dangling-ref", `^ROOM\s+6\s`, 0},
-		"070_buildRoom":                      {"rooms[LivingRoom].surfaces[0].wall required", `^ROOM\s+LivingRoom\s`, 0},
 		"071_buildRoom":                      {"rooms[R].surfaces[0].nextRoom dangling-ref", `^ROOM\s+R\s`, 0},
 		"GDAT_missing":                       {"run required", "", 0},
 		"GDAT_no_RUN":                        {"run.run required", `^GDAT\s*$`, 0},
@@ -79,7 +77,6 @@ func TestBuildingPos_FuzzRegress(t *testing.T) {
 		"contrlif_unresolved_variable": {"rooms[TestRoom].surfaces[4].curtain.condition.right.element dangling-ref", `if \(east_Iw \(east_Iw`, 0},
 		// *LiftError: 未定義の室への APPL/VENT/RESI の行
 		"063_buildAppl": {"lift", `^APPL\s`, 0},
-		"067_buildResi": {"lift", `^EXSRF\s*$`, 1},
 		"076_buildVent": {"lift", `^VENT\s+m\b`, 0},
 		// 機器の *LiftError: 表せない値(STANK の -S の語)を書いた行
 	}

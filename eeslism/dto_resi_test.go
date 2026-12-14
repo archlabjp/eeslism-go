@@ -133,16 +133,14 @@ func TestParseResi_DuplicateKeyIsLastWins(t *testing.T) {
 	}
 }
 
-// 未知のキーは DTO に現れない(警告だけ出して読み飛ばす)。
-// 実際 samples/radiant_wall_heating.txt が `N=2` という未定義キーを使っている。
-func TestParseResi_UnknownKeyIsIgnored(t *testing.T) {
-	in := parseResi(resiTokens(t, "RESI\n\tLD\tN=2 ;\n*\n"), stderrMsg())
-
-	if len(in.Rooms) != 1 {
-		t.Fatalf("Rooms=%d, want 1", len(in.Rooms))
-	}
-	if in.Rooms[0].Human != nil || in.Rooms[0].Comfort != nil {
-		t.Errorf("未知キーが取り込まれている: %+v", in.Rooms[0])
+// 未知のキーは入力エラーで止める(C版は警告して読み捨てる。
+// samples/radiant_wall_heating.txt の `N=2` もこれに当たる)。
+func TestParseResi_UnknownKeyStops(t *testing.T) {
+	ee := catchExitError(t, func() {
+		parseResi(resiTokens(t, "RESI\n\tLD\tN=2 ;\n*\n"), stderrMsg())
+	})
+	if ee == nil || ee.Code != 1 {
+		t.Fatalf("parseResi(未知キー) = %v, want *ExitError(1)", ee)
 	}
 }
 

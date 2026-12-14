@@ -19,6 +19,7 @@ package eeslism
 
 import (
 	"fmt"
+	"math"
 )
 
 /* --------------------------------------------- */
@@ -119,17 +120,17 @@ func (Room *ROOM) Qischdlr(Simc *SIMCONTL) {
 	if Room.Hmsch != nil && *Room.Hmsch > 0.0 {
 		N := Room.Nhm * *Room.Hmsch
 
-		if N > 0 && Room.Hmwksch != nil && *Room.Hmwksch > 0.0 {
-			wk := int(*Room.Hmwksch - 1)
-
-			if wk < 0 || wk > 8 {
-				s := fmt.Sprintf("Room=%s wk=%d", Room.Name, wk)
-				Eprint(Simc.msg(), "<Qischdlr>", s)
-				// C版は警告のあと配列の範囲外(Hs24[wk] 等)を読んで続行する(未定義動作)。
-				// Go 版は同じ警告で停止する。
-				Preexit(Simc.stdout())
-				eeslismExit(1)
+		if N > 0 && Room.Hmwksch != nil {
+			// 作業強度は 1〜9 の整数(表の番号)。C版は `(int)値 - 1` を添字にし、値が 0 以下なら
+			// 人体発熱を 0 にして黙って続け、0<値<1 と 10 以上は警告のあと配列の範囲外を読み、
+			// 小数は切り捨てる。在室しているときの作業強度は、この範囲外をすべて入力エラーにする。
+			// 値はスケジュールを通した実行時の値なので、ここ(毎時刻)で検査する。
+			v := *Room.Hmwksch
+			if !(v >= 1.0 && v <= 9.0 && v == math.Trunc(v)) {
+				s := fmt.Sprintf("Room=%s 作業強度=%g 在室時の作業強度(RESI の H= の作業強度設定値)は 1〜9 の整数にしてください", Room.Name, v)
+				inputErrorExit(Simc.msg(), "<Qischdlr>", s, 1)
 			}
+			wk := int(v) - 1
 
 			if Simc.Debug {
 				fmt.Fprintf(Simc.stdout(), "wk=%d\n", wk)

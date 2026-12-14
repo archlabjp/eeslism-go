@@ -77,7 +77,8 @@ func Ventdata(fi *EeTokens, Schdl *SCHDL, Room []*ROOM, Simc *SIMCONTL) {
 // `%[^)]` は `)` 以外を貪欲に読むためスケジュール名にカンマを含められるが、
 // 現行 Go 版の `([^,]+)` は含められない。スケジュール名にカンマを書ける
 // 書式ではないので、分割にあたって挙動は変えていない。
-var ventAirFlowRegex = regexp.MustCompile(`\(([^,]+),([^,]+)\)`)
+// 値全体が `(...)` であることを求める(`0.3` や `(0.3,sch)x` は書式に合わないものとして止める)。
+var ventAirFlowRegex = regexp.MustCompile(`^\(([^,()]+),([^,()]+)\)$`)
 
 /*
 parseVent は RAICH/VENT セクションのトークン列を解釈して DTO を返す。
@@ -126,10 +127,9 @@ func parseVent(fi *EeTokens, ferr msgOut) *VentInput {
 		// 室名の次のトークンが `=` を含まなければ室間相互換気の行。
 		// C版の `c = *s` は連結記号(`-`)の1文字目だけを見る。
 		if len(line) >= 2 && line[1] != ";" && !strings.Contains(line[1], "=") {
-			if d, ok := parseInterRoomVent(line, ferr); ok {
-				in.InterRooms = append(in.InterRooms, d)
-				interLines = append(interLines, fi.lastLine())
-			}
+			d := parseInterRoomVent(line, ferr)
+			in.InterRooms = append(in.InterRooms, d)
+			interLines = append(interLines, fi.lastLine())
 			continue
 		}
 
@@ -150,16 +150,17 @@ func parseVent(fi *EeTokens, ferr msgOut) *VentInput {
 				case "Vent":
 					// 換気量
 					// Vent=(基準値[kg/s],換気量設定値名)
-					vd.Vent = parseVentAirFlow(valstr, ferr)
+					vd.Vent = parseVentAirFlow(name1, s, valstr, ferr)
 
 				case "Inf":
 					// すきま風
 					// Inf=(基準値[kg/s],隙間風量設定値名)
-					vd.Inf = parseVentAirFlow(valstr, ferr)
+					vd.Inf = parseVentAirFlow(name1, s, valstr, ferr)
 
 				default:
-					err := fmt.Sprintf("Room=%s  %s", name1, key)
-					Eprint(ferr, "<Ventedata>", err)
+					// C版は警告して読み捨てる
+					err := fmt.Sprintf("Room=%s  %s 不明なキーです(Vent= か Inf=)", name1, s)
+					inputErrorExit(ferr, "<Ventedata>", err, 1)
 				}
 			}
 		}
@@ -172,20 +173,20 @@ func parseVent(fi *EeTokens, ferr msgOut) *VentInput {
 	return in
 }
 
-// parseVentAirFlow は `(<基準値>,<設定値名>)` を読む。
-// 書式に合わない場合は分割前と同じく "No match found." を表示して nil を返す。
-func parseVentAirFlow(valstr string, ferr msgOut) *VentAirFlow {
+// parseVentAirFlow は `(<基準値>,<設定値名>)` を読む。room は室名、tok は `Vent=...` のトークン。
+// 書式に合わない場合は入力エラーで止める(旧 Go 版は "No match found." と出して読み捨てていた)。
+func parseVentAirFlow(room, tok, valstr string, ferr msgOut) *VentAirFlow {
 	match := ventAirFlowRegex.FindStringSubmatch(valstr)
 	if len(match) != 3 {
-		fmt.Fprintln(ferr.stdout(), "No match found.")
-		return nil
+		key := tok[:strings.Index(tok, "=")]
+		inputErrorExit(ferr, "<Ventedata>", fmt.Sprintf("Room=%s  %s 書式は %s=(<基準値[kg/s]>,<設定値名>)", room, tok, key), 1)
 	}
 
 	// 基準値[kg/s]
 	rate, err := readFloat(match[1])
 	if err != nil {
 		// C版は sscanf の読み損ねを検査せず続行する
-		inputErrorExit(ferr, "<Ventedata>", valstr, 1)
+		inputErrorExit(ferr, "<Ventedata>", fmt.Sprintf("Room=%s  %s 基準値が数値ではありません", room, tok), 1)
 	}
 
 	// 設定値名
@@ -197,32 +198,32 @@ func parseVentAirFlow(valstr string, ferr msgOut) *VentAirFlow {
 // C版 blrmvent.c は `fscanf(fi, " %s v= %s ;", name2, s)` で読み、
 // 連結記号については `switch (c)` の `case '-'` だけを処理する
 // (`'>'` `'<'` はコメントアウトされており、その他の記号は黙って無視される)。
-// Go 版は不正な連結記号を黙って捨てず警告を出す(Windowdata の未知キーと同じ方針)。
-func parseInterRoomVent(line []string, ferr msgOut) (InterRoomVentDef, bool) {
+// Go 版は不正な連結記号・書式に合わない行を入力エラーで止める。
+func parseInterRoomVent(line []string, ferr msgOut) InterRoomVentDef {
 	E := fmt.Sprintf(ERRFMT, "RAICH or VENT")
 
-	if len(line) < 4 {
-		Eprint(ferr, "<Ventedata>", E+strings.Join(line, " "))
-		return InterRoomVentDef{}, false
+	// 書式は `<室名1> - <室名2> v=<設定値名> ;`(line は終端の `;` を含む)
+	// C版は fscanf で読み、合わない行は読み違えたまま続ける・不正な連結記号は黙って無視する。
+	const form = " (室間相互換気の書式は <室名1> - <室名2> v=<設定値名> ;)"
+	if len(line) != 5 || line[4] != ";" {
+		inputErrorExit(ferr, "<Ventedata>", E+strings.Join(line, " ")+form, 1)
 	}
 
-	// 連結記号。C版は1文字目しか見ない
-	if line[1][0] != '-' {
-		Eprint(ferr, "<Ventedata>", E+line[1])
-		return InterRoomVentDef{}, false
+	// 連結記号
+	if line[1] != "-" {
+		inputErrorExit(ferr, "<Ventedata>", E+line[1]+form, 1)
 	}
 
 	// 室間相互換気量の設定値名 `v=<設定値名>`
-	if !strings.HasPrefix(line[3], "v=") {
-		Eprint(ferr, "<Ventedata>", E+line[3])
-		return InterRoomVentDef{}, false
+	if !strings.HasPrefix(line[3], "v=") || len(line[3]) == len("v=") {
+		inputErrorExit(ferr, "<Ventedata>", E+line[3]+form, 1)
 	}
 
 	return InterRoomVentDef{
 		RoomName1:    line[0],
 		RoomName2:    line[2],
 		ScheduleName: line[3][len("v="):],
-	}, true
+	}
 }
 
 /*
@@ -299,8 +300,8 @@ func buildVent(b *Building, Schdl *SCHDL, Room []*ROOM, Simc *SIMCONTL) {
 		v, err := idsch(schName, Schdl.Sch, E+schName, Simc.msg())
 		if err != nil {
 			// C版は -1 のまま結線して実行時に範囲外参照する。
-			// ここでは結線せず、警告(idsch が出力済み)だけにとどめる。
-			continue
+			// idsch がメッセージを出し済み。入力エラーで止める。
+			inputErrorExit(Simc.msg(), "<Ventedata>", fmt.Sprintf("%s - %s v=%s 設定値スケジュール %s が SCHTB/SCHNM にありません", name1, name2, schName, schName), 1)
 		}
 
 		// C版 blrmvent.c `case '-'` と同じ順序(室2 → 室1)で追加する

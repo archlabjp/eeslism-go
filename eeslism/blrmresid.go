@@ -27,9 +27,10 @@ import (
 // C版 blrmresid.c は `sscanf` の `%[^,]` / `%[^)]` で読む。`%[^)]` は `)` 以外を
 // 貪欲に読むため最後の要素にカンマを含められるが、Go 版の `([^,]+)` は含められない。
 // スケジュール名にカンマを書ける書式ではないので、分割にあたって挙動は変えていない。
+// 値全体が `(...)` であることを求める(`(1,a,b)x` や `(1,a,b))` は書式に合わないものとして止める)。
 var (
-	rmresidTuple3Regex = regexp.MustCompile(`\(([^,]+),([^,]+),([^,]+)\)`)
-	rmresidTuple2Regex = regexp.MustCompile(`\(([^,]+),([^,]+)\)`)
+	rmresidTuple3Regex = regexp.MustCompile(`^\(([^,()]+),([^,()]+),([^,()]+)\)$`)
+	rmresidTuple2Regex = regexp.MustCompile(`^\(([^,()]+),([^,()]+)\)$`)
 )
 
 /* --------------------------------------------------------- */
@@ -122,7 +123,8 @@ func parseResi(fi *EeTokens, ferr msgOut) *ResiInput {
 						WorkLevelScheduleName: match[3], // 作業強度設定値名
 					}
 				} else {
-					fmt.Fprintln(ferr.stdout(), "No match found.")
+					// 旧 Go 版は "No match found." と出して読み捨てていた
+					inputErrorExit(ferr, "<Residata>", errMsg+" 書式は H=(<基準人数>,<在室率設定値名>,<作業強度設定値名>)", 1)
 				}
 			case "comfrt":
 				// 熱環境条件
@@ -135,11 +137,13 @@ func parseResi(fi *EeTokens, ferr msgOut) *ResiInput {
 						WindVelocityScheduleName: match[3], // 室内風速設定値名
 					}
 				} else {
-					fmt.Fprintln(ferr.stdout(), "No match found.")
+					// 旧 Go 版は "No match found." と出して読み捨てていた
+					inputErrorExit(ferr, "<Residata>", errMsg+" 書式は comfrt=(<代謝率設定値名>,<着衣量設定値名>,<室内風速設定値名>)", 1)
 				}
 
 			default:
-				Eprint(ferr, "<Residata>", errMsg)
+				// C版は警告して読み捨てる
+				inputErrorExit(ferr, "<Residata>", errMsg+" 不明なキーです(H= か comfrt=)", 1)
 			}
 		}
 
@@ -291,7 +295,8 @@ func parseAppl(fi *EeTokens, ferr msgOut) *ApplInput {
 						ScheduleName: match[3], // 照明入力設定値名
 					}
 				} else {
-					fmt.Fprintln(ferr.stdout(), "No match found.")
+					// 旧 Go 版は "No match found." と出して読み捨てていた
+					inputErrorExit(ferr, "<Appldata>", errMsg+" 書式は L=(<基準値>,<器具タイプ>,<照明入力設定値名>)", 1)
 				}
 
 			case "As":
@@ -319,26 +324,28 @@ func parseAppl(fi *EeTokens, ferr msgOut) *ApplInput {
 						ScheduleName: match[3], // 設定値名
 					}
 				} else {
-					fmt.Fprintln(ferr.stdout(), "No match found.")
+					// 旧 Go 版は "No match found." と出して読み捨てていた
+					inputErrorExit(ferr, "<Appldata>", errMsg+" 書式は As=(<対流成分基準値>,<放射成分基準値>,<設定値名>)", 1)
 				}
 
 			case "Al":
 				// 機器潜熱
 				// Al=(基準値[W],設定値名)
-				ad.LatentHeat = parseApplLoad(stVal, ferr)
+				ad.LatentHeat = parseApplLoad(stVal, errMsg, ferr)
 
 			case "AE":
 				// 電力に関する集計を行う
 				// AE=(基準値[W],電力設定値名)
-				ad.Electricity = parseApplLoad(stVal, ferr)
+				ad.Electricity = parseApplLoad(stVal, errMsg, ferr)
 
 			case "AG":
 				// ガスに関する集計を行う
 				// AG=(基準値[W],ガス設定値名)
-				ad.Gas = parseApplLoad(stVal, ferr)
+				ad.Gas = parseApplLoad(stVal, errMsg, ferr)
 
 			default:
-				Eprint(ferr, "<Appldata>", errMsg)
+				// C版は警告して読み捨てる
+				inputErrorExit(ferr, "<Appldata>", errMsg+" 不明なキーです(L= As= Al= AE= AG= のいずれか)", 1)
 			}
 		}
 
@@ -350,12 +357,16 @@ func parseAppl(fi *EeTokens, ferr msgOut) *ApplInput {
 }
 
 // parseApplLoad は `(<基準値[W]>,<設定値名>)` を読む(Al / AE / AG 共通)。
-// 書式に合わない場合は分割前と同じく "No match found." を表示して nil を返す。
-func parseApplLoad(stVal string, ferr msgOut) *ApplLoad {
+// 書式に合わない場合は入力エラーで止める(旧 Go 版は "No match found." と出して読み捨てていた)。
+// errMsg はエラー表示用の `xxxxx APPL xxxxx : <トークン>`。
+func parseApplLoad(stVal string, errMsg string, ferr msgOut) *ApplLoad {
 	match := rmresidTuple2Regex.FindStringSubmatch(stVal)
 	if len(match) != 3 {
-		fmt.Fprintln(ferr.stdout(), "No match found.")
-		return nil
+		key := errMsg[strings.LastIndex(errMsg, " ")+1:]
+		if st := strings.Index(key, "="); st >= 0 {
+			key = key[:st]
+		}
+		inputErrorExit(ferr, "<Appldata>", errMsg+" 書式は "+key+"=(<基準値>,<設定値名>)", 1)
 	}
 
 	// 基準値[W]

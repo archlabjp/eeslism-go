@@ -269,9 +269,9 @@ func TestBuildSunbrk_TypstrSelectsSideWallVariant(t *testing.T) {
 	}
 }
 
-// タイプに対して寸法の組み合わせが合っていないと警告が出る
-// (庇 type=H に B= を与えるなど)。
-func TestBuildSunbrk_TypstrMismatchIsReported(t *testing.T) {
+// タイプに対して寸法の組み合わせが合っていないと入力エラーで止める
+// (庇 type=H に B= を与えるなど。C版は警告して続ける)。
+func TestBuildSunbrk_TypstrMismatchStops(t *testing.T) {
 	// 一般の庇の正しいパターンは "HWDTLR."(B を与えない)
 	d := SunbrkDef{
 		Name: "BadEaves", Type: SunbrkTypeH,
@@ -282,40 +282,64 @@ func TestBuildSunbrk_TypstrMismatchIsReported(t *testing.T) {
 	}
 
 	var snbk []*SNBK
-	out := captureMsg(func(o msgOut) {
+	out, ee := captureMsgExit(t, func(o msgOut) {
 		buildSunbrk(liftedSunbrk(&SunbrkInput{Sunbreaks: []SunbrkDef{d}}), &snbk, o)
 	})
-
-	if !strings.Contains(out, "<Snbkdata>") || !strings.Contains(out, "HWDTLRB") {
-		t.Errorf("寸法の組み合わせ不一致の警告が出ていない: %q", out)
+	if ee == nil || ee.Code != 1 {
+		t.Fatalf("buildSunbrk(HWDTLRB) = %v, want *ExitError(1)", ee)
 	}
-	if snbk[0].Type != 1 {
-		t.Errorf("警告が出ても Type は 1 のまま: %d", snbk[0].Type)
+	if !strings.Contains(out, "<Snbkdata>") || !strings.Contains(out, "BadEaves  type=1 HWDTLRB") {
+		t.Errorf("寸法の組み合わせ不一致のメッセージが出ていない: %q", out)
 	}
 
-	// D を与えない(= "HW.TLR.")場合も警告
+	// D を与えない(= "HW.TLR.")場合も止める
 	d2 := d
 	d2.Bottom, d2.Depth = nil, nil
-	out = captureMsg(func(o msgOut) {
+	out, ee = captureMsgExit(t, func(o msgOut) {
 		buildSunbrk(liftedSunbrk(&SunbrkInput{Sunbreaks: []SunbrkDef{d2}}), &snbk, o)
 	})
-	if !strings.Contains(out, "HW.TLR.") {
-		t.Errorf("D 欠落の警告が出ていない: %q", out)
+	if ee == nil || !strings.Contains(out, "HW.TLR.") {
+		t.Errorf("D 欠落で止まっていない: %v %q", ee, out)
+	}
+
+	// 袖壁で L も R も無い(C版は警告も出さず両側の袖壁として計算していた)
+	d3 := SunbrkDef{
+		Name: "BadSide", Type: SunbrkTypeS,
+		WindowHeight: Float64Ptr(1.2), WindowWidth: Float64Ptr(1.5),
+		Depth: Float64Ptr(0.6), Top: Float64Ptr(0.0), Bottom: Float64Ptr(0.0),
+	}
+	out, ee = captureMsgExit(t, func(o msgOut) {
+		buildSunbrk(liftedSunbrk(&SunbrkInput{Sunbreaks: []SunbrkDef{d3}}), &snbk, o)
+	})
+	if ee == nil || !strings.Contains(out, "BadSide  type=2 HWDT..B") {
+		t.Errorf("袖壁の L・R 欠落で止まっていない: %v %q", ee, out)
 	}
 }
 
-// 不正なタイプ名は警告され、タイプは直前の値のまま(先頭なら 0)になる。
-func TestBuildSunbrk_InvalidTypeIsReported(t *testing.T) {
-	in := &SunbrkInput{Sunbreaks: []SunbrkDef{{Name: "X", Type: "Z"}}}
-
-	var snbk []*SNBK
-	out := captureMsg(func(o msgOut) { buildSunbrk(liftedSunbrk(in), &snbk, o) })
-
-	if !strings.Contains(out, "<Snbkdata>") || !strings.Contains(out, "Z") {
-		t.Errorf("不正なタイプの警告が出ていない: %q", out)
-	}
-	if snbk[0].Type != 0 {
-		t.Errorf("Type = %d, want 0", snbk[0].Type)
+// 不正なタイプ名と、先頭の日除けの type= 欠落は入力エラーで止める
+// (C版は警告して、直前のタイプ・先頭ならタイプ 0 で続ける)。
+func TestBuildSunbrk_InvalidOrMissingTypeStops(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		def  SunbrkDef
+		want string
+	}{
+		{"invalid", SunbrkDef{Name: "X", Type: "Z"}, "X `Z` is invalid"},
+		{"reverse_only", SunbrkDef{Name: "X", Reverse: true}, "X `` is invalid"},
+		{"missing", SunbrkDef{Name: "X", WindowHeight: Float64Ptr(1), WindowWidth: Float64Ptr(1), Depth: Float64Ptr(1)}, "X type= がありません"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var snbk []*SNBK
+			out, ee := captureMsgExit(t, func(o msgOut) {
+				buildSunbrk(liftedSunbrk(&SunbrkInput{Sunbreaks: []SunbrkDef{tc.def}}), &snbk, o)
+			})
+			if ee == nil || ee.Code != 1 {
+				t.Fatalf("buildSunbrk = %v, want *ExitError(1)", ee)
+			}
+			if !strings.Contains(out, "<Snbkdata>") || !strings.Contains(out, tc.want) {
+				t.Errorf("stdout does not contain %q: %q", tc.want, out)
+			}
+		})
 	}
 }
 

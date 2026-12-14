@@ -60,18 +60,15 @@ WALL
 WINDOW
 	! 南面大窓（日よけ付き）
 	SouthWindow
-		t=0.65 B=0.15 R=0.50
-		sunbrk=SouthShade ;
+		t=0.65 B=0.15 R=0.50 ;
 
 	! 東面窓（袖壁付き）
 	EastWindow
-		t=0.65 B=0.15 R=0.50
-		sunbrk=EastShade ;
+		t=0.65 B=0.15 R=0.50 ;
 
 	! 西面窓（ルーバー付き）
 	WestWindow
-		t=0.65 B=0.15 R=0.50
-		sunbrk=WestShade ;
+		t=0.65 B=0.15 R=0.50 ;
 *
 
 ! ========================================================================
@@ -82,7 +79,7 @@ SUNBRK
 	SouthShade
 		type=H
 		window=H1.8xW2.0
-		D=0.8 T=0.2 B=0.0 L=0.1 R=0.1 ;
+		D=0.8 T=0.2 L=0.1 R=0.1 ;
 
 	! 東面袖壁
 	EastShade

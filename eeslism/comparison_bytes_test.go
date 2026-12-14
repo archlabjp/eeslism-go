@@ -525,7 +525,7 @@ func TestComparisonBytes(t *testing.T) {
 
 	var timesMu sync.Mutex
 	times := map[string]time.Duration{}
-	ran := map[string]bool{} // 実行した基準値キー
+	ran := map[string]bool{} // 比較まで終えた基準値キー(-run で絞ったときに陳腐化を誤判定しないため)
 
 	t.Run("cases", func(t *testing.T) {
 		for _, in := range inputs {
@@ -545,10 +545,11 @@ func TestComparisonBytes(t *testing.T) {
 			if !all && comparisonSlowCases[in.Rel] {
 				continue
 			}
-			for _, b := range in.Baselines {
-				ran[b.Key] = true
-			}
 			t.Run(in.Rel, func(t *testing.T) {
+				for _, b := range in.Baselines {
+					// 0 バイトだけ等の比較不能な基準値: 既知なら SKIP、未知なら FAIL。
+					requireComparisonBaseline(t, filepath.Dir(b.COutDir))
+				}
 				t.Parallel()
 				start := time.Now()
 				out := NewMemOutput()
@@ -580,6 +581,11 @@ func TestComparisonBytes(t *testing.T) {
 				for _, b := range in.Baselines {
 					compareOneBaseline(t, b, files, allow)
 				}
+				timesMu.Lock()
+				for _, b := range in.Baselines {
+					ran[b.Key] = true
+				}
+				timesMu.Unlock()
 			})
 		}
 	})

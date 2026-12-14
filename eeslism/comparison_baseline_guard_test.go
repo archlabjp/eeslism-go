@@ -1,6 +1,6 @@
-// 比較テスト基準値(c_output / go_output)の欠落ガード
+// 比較テスト基準値(c_output)の欠落・退化ガード
 //
-// 背景: c_output/go_output の *.es は .gitignore 対象で git 管理外のため、ローカルで
+// 背景: c_output の *.es は .gitignore 対象で git 管理外のため、ローカルで
 // 基準値が失われても git status には現れない。それにもかかわらず比較テストは
 // 「c_output が無いケースは実行しない / variant は continue で読み飛ばす」実装だった
 // ため、基準値が消えるとそのケースは SKIP ですらなくテスト出力から丸ごと消え、
@@ -15,10 +15,15 @@
 //
 // とすることで「安全網が黙って縮む」ことを構造的に不可能にする。
 //
-// 使い方: 比較テストのヘルパーの冒頭で呼ぶ。
+// 使い方: 比較テスト(TestComparisonBytes)が各ケースの冒頭で requireComparisonBaseline を呼ぶ。
 //
-//	requireComparisonBaseline(t, caseDir, true)  // 保存済み go_output と静的比較する場合
-//	requireComparisonBaseline(t, caseDir, false) // Go版をその場で実行して比較する場合
+// go_output(保存済みの Go 版出力)は、それを読む静的比較(旧 TestComparison_*)を廃止したので
+// 検査しない(comparison_test.go 冒頭参照)。
+//
+// 退化の検査はもう1段ある。基準値のファイルが揃っていても、ケースの主対象の機器が一度も動かず、
+// その熱量の欄が c_output で全時刻 0 なら、C と Go が同じ「何もしない」出力を出して一致している
+// だけで、機器の移植は検証されていない。TestComparisonBaselineNonTrivial がこれを検知する
+// (comparisonTargetEquipment・knownTrivialBaselines)。
 package eeslism
 
 import (
@@ -36,7 +41,7 @@ const comparisonTestdataRel = "../tests/comparison/testdata"
 // comparisonTestdataMarker は任意のパス(相対/絶対)から登録簿キーを切り出す目印。
 const comparisonTestdataMarker = "tests/comparison/testdata/"
 
-// knownBaselineAnomalies は「c_output / go_output が正常に揃わないことが既知・意図的」な
+// knownBaselineAnomalies は「c_output が正常に揃わないことが既知・意図的」な
 // 比較テストケースの登録簿。
 //
 //	キー: tests/comparison/testdata/ からの相対パス
@@ -47,7 +52,7 @@ const comparisonTestdataMarker = "tests/comparison/testdata/"
 // まず基準値の再生成を試すこと(C版は入力待ちで固まるため `< /dev/null` 必須。
 // スクリプトは `echo "" | timeout 120` で対処済み):
 //
-//	./tests/comparison/regenerate_c_output.sh --both <レベル>/<ケース>
+//	./tests/comparison/regenerate_c_output.sh <レベル>/<ケース>
 //
 // C版が異常終了して基準値を作れないケースに限り、ここに登録する。
 //
@@ -82,7 +87,7 @@ var knownBaselineAnomalies = map[string]string{
 	"L2_equipment/vav_cooling/variants/simple_cooling_test": "経路の流量が未設定で決まらない病的な入力。C版・Go版とも Pflow でエラー終了(exit 9)。基準値は _bdh.es 以外すべて0バイト",
 }
 
-// baselineAnomaly は1ケースの c_output / go_output の異常を表す。
+// baselineAnomaly は1ケースの c_output の異常を表す。
 type baselineAnomaly struct {
 	// Blocking は比較そのものが成立しない異常(基準値が1件も無い等)。
 	// 該当すると登録済みなら SKIP、未登録なら FAIL になる。
@@ -142,10 +147,8 @@ func isDir(path string) bool {
 	return err == nil && info.IsDir()
 }
 
-// inspectBaseline はケースディレクトリの c_output / go_output を検査して異常を列挙する。
-// requireGoOutput=false のときは go_output を検査しない
-// (Go版をその場で実行して比較するテストは保存済み go_output を使わないため)。
-func inspectBaseline(caseDir string, requireGoOutput bool) baselineAnomaly {
+// inspectBaseline はケースディレクトリの c_output を検査して異常を列挙する。
+func inspectBaseline(caseDir string) baselineAnomaly {
 	var a baselineAnomaly
 
 	cDir := filepath.Join(caseDir, "c_output")
@@ -164,56 +167,18 @@ func inspectBaseline(caseDir string, requireGoOutput bool) baselineAnomaly {
 				len(cAll)-len(cNonEmpty), len(cAll)))
 	}
 
-	if !requireGoOutput {
-		return a
-	}
-
-	gDir := filepath.Join(caseDir, "go_output")
-	gAll, gNonEmpty := esFilesIn(gDir)
-	switch {
-	case !isDir(gDir):
-		a.Blocking = append(a.Blocking, "go_output ディレクトリが存在しない")
-	case len(gAll) == 0:
-		a.Blocking = append(a.Blocking, "go_output に .es が1件も無い")
-	case len(gNonEmpty) == 0:
-		a.Blocking = append(a.Blocking,
-			fmt.Sprintf("go_output の .es が全て0バイト(%d件)", len(gAll)))
-	}
-
-	// 中身のある基準値に対応するGo版出力が無い = その分の比較が黙って行われない。
-	if len(cNonEmpty) > 0 && len(gAll) > 0 {
-		have := make(map[string]bool, len(gAll))
-		for _, f := range gAll {
-			have[f] = true
-		}
-		var missing []string
-		for _, f := range cNonEmpty {
-			if !have[f] {
-				missing = append(missing, f)
-			}
-		}
-		if len(missing) > 0 {
-			a.Degraded = append(a.Degraded,
-				fmt.Sprintf("go_output に対応ファイルが無い基準値が %d/%d 件 (%s)",
-					len(missing), len(cNonEmpty), strings.Join(missing, " ")))
-		}
-	}
-
 	return a
 }
 
 // requireComparisonBaseline は比較テストの実行前に基準値の健全性を検査する。
 //
-//	requireGoOutput=true  … 保存済み go_output と静的比較するテスト用
-//	requireGoOutput=false … Go版をその場で実行して比較するテスト用
-//
 // 比較不能な欠落があれば、登録簿にあれば理由付き SKIP、無ければ FAIL する。
 // 必ず該当ケースの t.Run サブテスト内から呼ぶこと(親テスト全体を巻き込まないため)。
-func requireComparisonBaseline(t *testing.T, caseDir string, requireGoOutput bool) {
+func requireComparisonBaseline(t *testing.T, caseDir string) {
 	t.Helper()
 
 	key := baselineCaseKey(caseDir)
-	a := inspectBaseline(caseDir, requireGoOutput)
+	a := inspectBaseline(caseDir)
 	if len(a.Blocking) == 0 {
 		return
 	}
@@ -225,8 +190,8 @@ func requireComparisonBaseline(t *testing.T, caseDir string, requireGoOutput boo
 	}
 
 	t.Fatalf("比較基準値が欠落しています [%s]: %s\n"+
-		"  c_output/go_output の *.es は .gitignore 対象(git管理外)のため、消えても git status では気づけません。\n"+
-		"  再生成:  ./tests/comparison/regenerate_c_output.sh --both %s\n"+
+		"  c_output の *.es は .gitignore 対象(git管理外)のため、消えても git status では気づけません。\n"+
+		"  再生成:  ./tests/comparison/regenerate_c_output.sh %s\n"+
 		"  C版が異常終了して生成できない場合は、eeslism/comparison_baseline_guard_test.go の\n"+
 		"  knownBaselineAnomalies に理由(C版の終了コード・原因)付きで登録してください。",
 		key, detail, key)
@@ -275,9 +240,9 @@ func listComparisonCases(root string) ([]string, error) {
 // TestComparisonBaselineIntegrity は比較テストデータ全体を走査し、
 // 「基準値の異常」と「登録簿」が完全に一致していることを検証する。
 //
-// 個別の比較テスト(TestComparison_*)は自分が参照するケースしか見ないため、
-// バリアントディレクトリごと消えた場合など、テスト関数の配線から漏れた欠落は
-// 検出できない。本テストがテストデータ側から走査することでその穴を塞ぐ。
+// 比較テスト(TestComparisonBytes)は入力 .txt から基準値の置き場所を辿るため、
+// 入力に対応しないディレクトリ(出力だけ残った variants 等)の異常は見えない。
+// 本テストがテストデータ側からディレクトリを走査することでその穴を塞ぐ。
 func TestComparisonBaselineIntegrity(t *testing.T) {
 	cases, err := listComparisonCases(comparisonTestdataRel)
 	if err != nil {
@@ -291,7 +256,7 @@ func TestComparisonBaselineIntegrity(t *testing.T) {
 
 	for _, key := range cases {
 		caseDir := filepath.Join(comparisonTestdataRel, key)
-		problems := inspectBaseline(caseDir, true).all()
+		problems := inspectBaseline(caseDir).all()
 		reason, registered := knownBaselineAnomalies[key]
 		if registered {
 			registeredSeen[key] = true
@@ -300,15 +265,15 @@ func TestComparisonBaselineIntegrity(t *testing.T) {
 		switch {
 		case len(problems) > 0 && !registered:
 			t.Errorf("基準値が欠落/退化しています [%s]: %s\n"+
-				"  c_output/go_output の *.es は .gitignore 対象(git管理外)のため、消えても git status では気づけません。\n"+
-				"  再生成:  ./tests/comparison/regenerate_c_output.sh --both %s\n"+
+				"  c_output の *.es は .gitignore 対象(git管理外)のため、消えても git status では気づけません。\n"+
+				"  再生成:  ./tests/comparison/regenerate_c_output.sh %s\n"+
 				"  C版が異常終了して生成できない場合は、eeslism/comparison_baseline_guard_test.go の\n"+
 				"  knownBaselineAnomalies に理由(C版の終了コード・原因)付きで登録してください。",
 				key, strings.Join(problems, "; "), key)
 
 		case len(problems) == 0 && registered:
 			t.Errorf("登録簿が実態とズレています [%s]: %q として登録されていますが、"+
-				"現在 c_output/go_output は正常です。"+
+				"現在 c_output は正常です。"+
 				"eeslism/comparison_baseline_guard_test.go の knownBaselineAnomalies から削除してください。",
 				key, reason)
 

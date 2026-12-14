@@ -103,7 +103,7 @@ Go の可視性ルール上は private だが、C 版との関数名対応を保
 実行し、`.es` を C 版基準値（`c_output/`）とバイト比較する。
 
 - 差が出てよいファイルは区分付きの許可リストで管理する（同値ピークの時刻、`-0` の符号、0 近傍の時間数、
-  C 基準値の破損）。通常ビルドの許可は `comparison_bytes_allow_libm_test.go`（libm 由来）にある。
+  最終桁の 1 違い、相殺の残差（C・Go とも |値| < 1e-12）、C 基準値の破損）。通常ビルドの許可は `comparison_bytes_allow_libm_test.go`（libm 由来）にある。
   `-tags cmath` ではすべて C 版とバイト一致する（例外は 0 バイトの基準値 1 件だけ）。
 - 許可した差が消えた場合も FAIL になる（リストを古いまま残さない）。
 - `TestComparisonBaselineNonTrivial` は、主対象機器の熱量が全時刻 0 の自明な基準値を検知する。

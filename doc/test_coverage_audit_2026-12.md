@@ -44,7 +44,7 @@
    - → **standard_house・annual_test も済(2026-12-14)**。`annual_test.txt` の CONTL で `LDAC=OFF` 等の4行をコメントにし、`LDAC=ACSSNLD`・`MBAC=ACSSNMB`・`CBCAC=ACSSNCBC`・`CBEAC=ACSSNCBE` を有効にした(スケジュールは定義済み)。C版基準値2組(main と variants/annual_test。各 242MB、git 管理外)を作り直し、`knownTrivialBaselines` から2件を外した。旧基準値は同じ場所の `c_output.pre-hcld-2026-12-14/` に残した(`*.es` の規則で git には出ない)。vav_annual_test は別の入力(HCLD なし)なので基準値は変わらない
      - C版は exit 0(約37秒)。HCLD の運転(30分ステップ 17520 のうち): RMACLD 7834 ステップ(暖房 3454・冷房 2128)、RMACMB 1944(冷房のみ 564。冬は ACOFF)、RMACCBC 4716(暖房 1332・冷房 1238)、RMACCBE 4356(暖房 1104・冷房 1086)。1月の RMACLD は暖房 752 ステップ・Qsh 638.1kWh、8月は冷房 729 ステップ・Qsc -450.1kWh・Qlc -181.7kWh
      - `-tags cmath` では main・annual_test とも 22/22 ファイルが C版とバイト一致。通常ビルドは _dr・_mr・_rm・_sfq が libm の区分(同値ピークの時刻、-0 の符号、0 近傍の時間数、最終桁)に収まり、許可リストに 16 エントリ(main・annual_test 各8)を足した。`catLastDigit` を使うのはこれが初めて
-     - **未解決**: 通常ビルドの _dqr は LD_Qsto(日積算の蓄熱量)が、室温が日の始めと終わりで設定値 20℃/27℃ に張り付く日に相殺の残差(|値| < 1e-13。C `-8.882e-16`、Go `2.398e-14` など 86 日分)になり、許可リストのどの区分にも当てはまらない(下の 4〜5 の two_room_vent と同じ現象。`-tags cmath` では一致するので移植の不一致ではない)。このため `EESLISM_COMPARISON_ALL=1` の通常ビルドの `TestComparisonBytes` は annual_test の _dqr で FAIL する。区分を足すか(例: 両方の |値| が 1e-12 未満の相殺残差)、入力で避けるかは判断待ち
+     - → **済(2026-12-14)**: 通常ビルドの _dqr は LD_Qsto(日積算の蓄熱量)が、室温が日の始めと終わりで設定値 20℃/27℃ に張り付く日に相殺の残差(|値| < 1e-13。C `-8.882e-16`、Go `2.398e-14` など 86 日分)になる(下の 4〜5 の two_room_vent と同じ現象。`-tags cmath` では一致するので移植の不一致ではない)。許可リストに区分 `catCancelResidual`(相殺の残差: C・Go とも数値で |値| < 1e-12、字句が違う。他の区分が優先)を足し、main・annual_test の _dqr に各1エントリ(86 字句)を登録した。既存の許可ファイルの区分の内訳は変わらない(新区分は従来「区分に当てはまらない差」だった字句だけを拾う)。`EESLISM_COMPARISON_ALL=1` の通常ビルドの `TestComparisonBytes` は PASS
      - C版も Go 版も「収束しませんでした。 MAX=100」を 74 回出す(同じ回数。標準出力の allowlist に登録済みの通知)。温度と湿度の両方を LOAD している LD・MB は、`hcldschd` の制約(下記)で湿度の LOAD が効かない(入力はそのまま)
    - 許可リストは libm の `catPeakTime` だけを足した(fan、radiant_floor・radiant_floor_debug)
 7. ~~蓄熱槽のバッチ運転、内蔵熱交の指定、OMVAV の絞り~~ → **済(2026-12-14)**。追加したケース(すべて L2_equipment。C とバイト一致、許可リスト追加なし):
@@ -69,7 +69,7 @@
 - EXSRF の全体設定は、外表面名の位置に `alo=`・`r=` を書いた行で、定義した時点の既定値が外表面に入る(順序に意味がある)。1行に `r=0.2 alo=25 ;` のように2つ書くと、C版は2つ目を `Exs[-1]`(外表面配列の前)に書き込む(コードを読んで確認。範囲外の書き込み)。Go 版は両方を全体設定として読む
 - 室の LOAD を `-e HCLD` で給気に負わせると、室自身の負荷 `rmld->Qs` は給気を差し引いてほぼ 0 になるので、`rmloadreset` の符号反転は起きない(反転は HCLD の chmode で `chswreset` が受け持つ)。`contl_logic` は室自身の `LOAD:C`/`LOAD:H` で反転を通した
 - 室間の壁を `-i Partition 12.0 RoomN ;` のように書くと C版が SEGV する(Go 版は `<Roomdata> ... Undefined in <WALL>` の入力エラーで止まる)。`two_room_vent` は室間の壁を置かない
-- 日積算でちょうど 0 になる量(室温が日の始めと終わりで同じ設定値のときの RoomB の Qsto)は、相殺の残差が libm の最下位ビットで変わる(C `-7.105e-15`、Go `0`。`-tags cmath` では一致)。許可リストのどの区分にも当てはまらないので、`two_room_vent` は夜を自然室温にして避けた
+- 日積算でちょうど 0 になる量(室温が日の始めと終わりで同じ設定値のときの RoomB の Qsto)は、相殺の残差が libm の最下位ビットで変わる(C `-7.105e-15`、Go `0`。`-tags cmath` では一致)。当時は許可リストのどの区分にも当てはまらなかったので、`two_room_vent` は夜を自然室温にして避けた(その後、区分 `catCancelResidual` を足した)
 
 6〜7 の作業で分かった C版の問題とモデルの制約(入力で避けた):
 - QMEAS の `[H]`・`[C]` は直前の機器の出口温度を測る。経路の先頭に置くと2番目の機器の入口温度になり、最後の機器の後に置くと C版 `Qmeaselm` が `pelm[N]` を範囲外参照して SEGV する(Go 版は panic)

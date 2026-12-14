@@ -27,6 +27,7 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"path"
 	"path/filepath"
@@ -178,6 +179,12 @@ const (
 	catNegZero byteDiffCategory = "-0 sign"
 	// 値の最終桁が 1 だけ違う(libm の実装差による最下位ビットの差が丸めに現れたもの)。
 	catLastDigit byteDiffCategory = "libm last digit"
+	// ほぼ打ち消し合う和の残差(C・Go とも |値| < cancelResidualMax で、字句が違うもの)。
+	// 例: 室の蓄熱量 Qsto = MRM*(Trold-Tr)/dTM の日積算。日の始めと終わりの室温が設定値に
+	// 張り付くと和は 0 に近づき、残るのは丸め誤差だけ(C -8.882e-16 と Go 2.398e-14 等)。
+	// その残差に libm の最下位ビットの差が現れる。物理量としては 0 で、-tags cmath では一致する。
+	// 他の区分(-0 の符号・時間数・時刻・最終桁)に当たる差はそちらが優先する。
+	catCancelResidual byteDiffCategory = "cancellation residual"
 	// C版の基準値が 0 バイトの残骸(C版が異常終了した)。そのファイルは比べない。
 	catCBroken byteDiffCategory = "C baseline broken"
 )
@@ -240,6 +247,8 @@ func classifyESDiff(cData, goData []byte) (cats map[byteDiffCategory]int, unexpl
 				add(catPeakTime)
 			case isLastDigitPair(ct[k], gt[k]):
 				add(catLastDigit)
+			case isCancelResidualPair(ct[k], gt[k]):
+				add(catCancelResidual)
 			default:
 				bad("%d 行目 %d 字句目: C %q, Go %q", i+1, k+1, ct[k], gt[k])
 			}
@@ -354,6 +363,23 @@ func isLastDigitPair(a, b string) bool {
 		d = -d
 	}
 	return d > unit*0.5 && d < unit*1.5
+}
+
+// cancelResidualMax は catCancelResidual とみなす値の大きさの上限(C・Go の両方がこれ未満)。
+const cancelResidualMax = 1e-12
+
+// isCancelResidualPair は a と b がともに数値で、|a| < cancelResidualMax かつ
+// |b| < cancelResidualMax で、字句が違うかを返す(打ち消し合った和の丸め残差)。
+func isCancelResidualPair(a, b string) bool {
+	if a == b {
+		return false
+	}
+	va, err1 := strconv.ParseFloat(a, 64)
+	vb, err2 := strconv.ParseFloat(b, 64)
+	if err1 != nil || err2 != nil {
+		return false
+	}
+	return math.Abs(va) < cancelResidualMax && math.Abs(vb) < cancelResidualMax
 }
 
 func decimals(s string) int {
@@ -653,4 +679,36 @@ func lastLines(s string, n int) string {
 		ls = ls[len(ls)-n:]
 	}
 	return strings.Join(ls, "\n")
+}
+
+// TestIsCancelResidualPair は catCancelResidual の判定が狭い条件に留まることを確かめる。
+func TestIsCancelResidualPair(t *testing.T) {
+	cases := []struct {
+		a, b string
+		want bool
+	}{
+		{"-8.882e-16", "2.398e-14", true}, // annual_test_dqr.es の実例
+		{"0", "3.5e-13", true},
+		{"-9.9e-13", "9.9e-13", true},
+		{"1e-11", "2e-14", false},         // 片方が 1e-12 以上
+		{"2e-14", "-1e-11", false},        // 同上(Go 側)
+		{"1e-12", "1e-13", false},         // 境界(1e-12 ちょうど)は含めない
+		{"-1234.5", "1234.5", false},      // 大きな値の符号反転
+		{"2.398e-14", "2.398e-14", false}, // 同じ字句
+		{"abc", "1e-15", false},           // 数値でない
+	}
+	for _, c := range cases {
+		if got := isCancelResidualPair(c.a, c.b); got != c.want {
+			t.Errorf("isCancelResidualPair(%q, %q) = %v, want %v", c.a, c.b, got, c.want)
+		}
+	}
+	// 他の区分が優先する: "-0.00" と "0.00" は catNegZero、最終桁違いは catLastDigit。
+	cats, unexplained := classifyESDiff([]byte("x -0.00 1.23 1e-15\n"), []byte("x 0.00 1.24 -3e-14\n"))
+	if len(unexplained) != 0 || cats[catNegZero] != 1 || cats[catLastDigit] != 1 || cats[catCancelResidual] != 1 {
+		t.Errorf("classifyESDiff: cats=%v unexplained=%v", cats, unexplained)
+	}
+	// 1e-11 を含む差は区分に当てはまらない。
+	if _, unexplained := classifyESDiff([]byte("x 1e-11\n"), []byte("x 2e-14\n")); len(unexplained) != 1 {
+		t.Errorf("1e-11 の差が説明できない差になっていません: %v", unexplained)
+	}
 }

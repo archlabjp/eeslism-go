@@ -1,0 +1,80 @@
+! ========================================================================
+! L2: 蓄熱槽のバッチ運転(stank_batch)
+! ========================================================================
+!
+! 目的:
+! - 蓄熱槽のバッチ給水・排水(SYSPTH の Tank[B]/FillSch、escntlsch の lpathschbat)
+! - 初期状態に空の層を含む -Tinit (E E E 40 40)(TANK_EMPTY)
+! - 流入はバッチの1系統だけにする(C版 Stankene は給水時に全流入系統の batchcon を参照するが、
+!   batchcon はバッチ経路の系統しか設定されず、他の系統は未初期化のポインタを読む)
+!
+! 運転:
+! - FillSch が F の時刻: 空の層があれば給水(15℃)して満水にする(BTFILL)
+! - FillSch が D の時刻: 満水なら上の層から B の出口層(5)まで全部排水する(BTDRAW)
+! - 1/1 1時: 層1〜3が空なので給水。6時台に排水、7時台に給水、18時台に排水、19時台に給水
+! - 周囲は 30℃一定にして、満水の間は槽が周囲から熱を得る
+!
+! ========================================================================
+
+TITLE
+	L2 Storage Tank Batch Operation Test ;
+
+GDAT
+	FILE w=tokyo_3column_SI.has ;
+	RUN 1/1-1/2 ;	! 助走なし(初期の空の層からの給水を出力に出す)
+	PRINT 1/1-1/2 *wd ;
+*
+
+EXSRF
+	r=0.2 ;
+	south a=0.0 ;
+	north a=180.0 ;
+	east  a=90.0 ;
+	west  a=270.0 ;
+	Hor ;
+	earth Z=1.5 ;
+*
+
+WALL
+	-E:ExtWall  RC-150 FPS-50 GPB-12 ;
+	-R:Roof     FPS-100 GPB-12 ;
+	-F:Floor    GPB-12 FPS-100 RC-150 ;
+*
+
+ROOM
+	TestRoom  Vol=100.0
+		alc=4.6
+		south: -E ExtWall 20.0 ;
+		north: -E ExtWall 20.0 ;
+		east:  -E ExtWall 12.5 ;
+		west:  -E ExtWall 12.5 ;
+		Hor:   -R Roof 40.0 ;
+		earth: -F Floor 40.0 ;
+	*
+*
+
+EQPCAT
+	! B: バッチ給排水(層1に入り、排水は層1〜5)
+	STANK batchtank Vol=0.2 KAside=2.0 KAtop=1.0 KAbtm=1.0
+		-S N=5 B:1-5 * ;
+*
+
+SYSCMP
+	Tank -c batchtank -env 30 -Tinit (E E E 40 40) ;
+	CW -type FLI -V t=Twsup * ;
+*
+
+SYSPTH
+	! マニュアルではバッチ運転の経路に流量を与えないが、そうすると C版 pflowstrct がこの経路を
+	! 流量未知の末端経路に数え、分岐・合流が無いので Pflow が「流量が未設定の末端経路があります」で
+	! 止まる(パッチ前の C版は cbcmp の NULL 参照で落ちる。Go 版も同じ入力エラー)。そのため流量を
+	! 与える。槽の給水・排水は lpathschbat が決め(流入系統の cGwin は 0)、この流量は出力の G にだけ出る
+	BatchPath -sys D -f W
+		> (0.01) CW Tank[B]/FillSch > ;
+*
+
+CONTL
+	BatchPath=ON ;
+	%s -s FillSch 001-(F)-600 601-(D)-700 701-(F)-1800 1801-(D)-1900 1901-(F)-2400 ;
+*
+*

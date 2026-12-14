@@ -972,17 +972,17 @@ CONTL
 	WholeVentSys2F=ON ;                    ! 2階計画換気：常時ON
 	
 	! ★ルームエアコンの運転制御
-	! 詳細スケジュール制御（コメントアウト）
-	! LDAC=ACSSNLD ;                       ! リビング：詳細スケジュール制御
-	! MBAC=ACSSNMB ;                       ! 主寝室：詳細スケジュール制御
-	! CBCAC=ACSSNCBC ;                     ! 子供部屋C：詳細スケジュール制御
-	! CBEAC=ACSSNCBE ;                     ! 子供部屋E：詳細スケジュール制御
+	! 詳細スケジュール制御（2026-12: 比較テストで HCLD を検証するため OFF から切り替え）
+	LDAC=ACSSNLD ;                         ! リビング：詳細スケジュール制御
+	MBAC=ACSSNMB ;                         ! 主寝室：詳細スケジュール制御
+	CBCAC=ACSSNCBC ;                       ! 子供部屋C：詳細スケジュール制御
+	CBEAC=ACSSNCBE ;                       ! 子供部屋E：詳細スケジュール制御
 	
-	! 簡易制御（現在の設定）
-	LDAC=OFF ;                             ! リビング空調：OFF
-	MBAC=OFF ;                             ! 主寝室空調：OFF
-	CBCAC=OFF ;                            ! 子供部屋C空調：OFF
-	CBEAC=OFF ;                            ! 子供部屋E空調：OFF
+	! 簡易制御（旧設定。OFF だと HCLD 4台の熱量が通年 0 で基準値が自明になるため無効化）
+	! LDAC=OFF ;                           ! リビング空調：OFF
+	! MBAC=OFF ;                           ! 主寝室空調：OFF
+	! CBCAC=OFF ;                          ! 子供部屋C空調：OFF
+	! CBEAC=OFF ;                          ! 子供部屋E空調：OFF
 	
 	! ★温度制御（各室の設定温度制御）
 	LOAD	-e RMACLD	LD_Tr=Trset ;      ! リビング温度制御

@@ -4,15 +4,16 @@
 package eeslism
 
 // comparisonByteAllowLibm は Go の math と C の libm(exp・log・pow 等)の最下位ビットの差が
-// .es に現れたもの。物理量としての差は無い。現れ方は次の3通り:
+// .es に現れたもの。物理量としての差は無い。現れ方は次の4通り:
 //
 //   - catPeakTime: 同じ値が複数の時刻に現れた最大値・最小値の時刻(種別 h)の選び方
 //   - catNegZero: 0 に丸められる値の符号("-0.00" と "0.00")
 //   - catHourCount: 0 に丸められる程度の値を時間数(種別 H)に数えるかどうか
+//   - catLastDigit: 値の最終桁が 1 だけ違う(丸めの境目に当たった値)
 //
 // -tags cmath でビルドすると、ここにあるファイルはすべて C版とバイト一致する(2026-12 確認)。
 // そのため cmath 版の同名変数(comparison_bytes_allow_cmath_test.go)は空にしてある。
-// メインと variants に同じ入力の基準値があるケース(evpcooling・omvav・vav_cooling)は両方に登録する。
+// メインと variants に同じ入力の基準値があるケース(evpcooling・omvav・vav_cooling・L4_annual/standard_house)は両方に登録する。
 var comparisonByteAllowLibm = []byteAllowEntry{
 	// L2_equipment/air_collector
 	{"L2_equipment/air_collector", "air_collector_test_dc.es", catHourCount, "2 字句(2026-12 時点)"},
@@ -121,6 +122,25 @@ var comparisonByteAllowLibm = []byteAllowEntry{
 	// L3_system/radiant_floor/variants/radiant_simple
 	{"L3_system/radiant_floor/variants/radiant_simple", "radiant_simple_dc.es", catPeakTime, "3 字句(2026-12 時点)"},
 	{"L3_system/radiant_floor/variants/radiant_simple", "radiant_simple_mc.es", catPeakTime, "3 字句(2026-12 時点)"},
+	// L4_annual/standard_house(HCLD 4台を運転させた入力。室温が設定値に張り付くので、日・月の最大最小の時刻、
+	// 0 付近の符号と時間数が最下位ビットで分かれる。_sfq は 1 字句だけ最終桁が 1 違う)
+	{"L4_annual/standard_house", "annual_test_dr.es", catHourCount, "2240 字句(2026-12 時点)"},
+	{"L4_annual/standard_house", "annual_test_dr.es", catNegZero, "154 字句(2026-12 時点)"},
+	{"L4_annual/standard_house", "annual_test_dr.es", catPeakTime, "1722 字句(2026-12 時点)"},
+	{"L4_annual/standard_house", "annual_test_mr.es", catHourCount, "132 字句(2026-12 時点)"},
+	{"L4_annual/standard_house", "annual_test_mr.es", catNegZero, "4 字句(2026-12 時点)"},
+	{"L4_annual/standard_house", "annual_test_mr.es", catPeakTime, "102 字句(2026-12 時点)"},
+	{"L4_annual/standard_house", "annual_test_rm.es", catNegZero, "7873 字句(2026-12 時点)"},
+	{"L4_annual/standard_house", "annual_test_sfq.es", catLastDigit, "1 字句(2026-12 時点)"},
+	// L4_annual/standard_house/variants/annual_test(standard_house と同じ入力)
+	{"L4_annual/standard_house/variants/annual_test", "annual_test_dr.es", catHourCount, "2240 字句(2026-12 時点)"},
+	{"L4_annual/standard_house/variants/annual_test", "annual_test_dr.es", catNegZero, "154 字句(2026-12 時点)"},
+	{"L4_annual/standard_house/variants/annual_test", "annual_test_dr.es", catPeakTime, "1722 字句(2026-12 時点)"},
+	{"L4_annual/standard_house/variants/annual_test", "annual_test_mr.es", catHourCount, "132 字句(2026-12 時点)"},
+	{"L4_annual/standard_house/variants/annual_test", "annual_test_mr.es", catNegZero, "4 字句(2026-12 時点)"},
+	{"L4_annual/standard_house/variants/annual_test", "annual_test_mr.es", catPeakTime, "102 字句(2026-12 時点)"},
+	{"L4_annual/standard_house/variants/annual_test", "annual_test_rm.es", catNegZero, "7873 字句(2026-12 時点)"},
+	{"L4_annual/standard_house/variants/annual_test", "annual_test_sfq.es", catLastDigit, "1 字句(2026-12 時点)"},
 	// L4_annual/standard_house/variants/vav_annual_test
 	{"L4_annual/standard_house/variants/vav_annual_test", "vav_annual_test_dc.es", catHourCount, "128 字句(2026-12 時点)"},
 	{"L4_annual/standard_house/variants/vav_annual_test", "vav_annual_test_dc.es", catNegZero, "32 字句(2026-12 時点)"},

@@ -438,8 +438,6 @@ var comparisonTargetEquipment = map[string][]string{
 // どちらも FAIL にする。
 var knownTrivialBaselines = map[string]string{
 	"L2_equipment/pump_pipe/variants/solar_pump_test": "太陽電池ポンプ(type=P)の Q・E は C版で原理的に 0(Pumpflow が E=0 固定、ポンプの流量は Pflow で経路に反映されない)。経路は運転し PIPE は 0 でない",
-	"L4_annual/standard_house":                        "annual_test の HCLD 4台が全時刻 0",
-	"L4_annual/standard_house/variants/annual_test":   "standard_house と同じ入力。HCLD 4台が全時刻 0",
 }
 
 // esCatElements は .es の -cat 節から「種別 → 要素名」を取り出す。

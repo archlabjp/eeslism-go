@@ -12,7 +12,7 @@
    - 通常ビルドの許可リストは 50 エントリ(同値ピークの時刻 28、`-0` の符号 12、0 近傍の時間数 9、C版基準値の欠陥 1)。**`-tags cmath` では C版基準値の欠陥(simple_cooling_test)の1件だけになり、それ以外の全入力が C版とバイト一致する**。つまり 4.2 の差はすべて Go の math と C の libm の最下位ビットの差に由来する。libm 由来のエントリは `!cmath` のファイルに分けた。
 2. **solar_wall の再配線** — `TestComparisonBytes` が自動で比べる(main・variant とも 19/19 ファイルがバイト一致)。「温度が最大28℃乖離」という古い NOTE は削除した。
 3. **`TestCoverage_AllComparisonCases` の入力一覧** — 手書きをやめ、テストデータのディレクトリから集める(115入力。存在しない5件を指し、実在する22件を漏らしていた問題を解消)。
-4. **自明な基準値の検知** — `TestComparisonBaselineNonTrivial`(`comparison_baseline_guard_test.go`)。ケースごとに主対象の機器(`comparisonTargetEquipment`。全ケースの宣言を必須にした)を決め、c_output の _sc/_dc/_mc でその熱量欄がすべて 0 なら自明と判定する。既知の14基準値は `knownTrivialBaselines` に理由付きで登録した(QMEAS 3件、radiant_ceiling と radiant_ceiling_cooling、duct と fan(各 main・variant)、solar_pump、radiant_floor の radiant_floor・radiant_floor_debug、standard_house の HCLD(main・annual_test))。登録外の自明・自明でなくなった登録・主対象が c_output に無い場合は FAIL する。
+4. **自明な基準値の検知** — `TestComparisonBaselineNonTrivial`(`comparison_baseline_guard_test.go`)。ケースごとに主対象の機器(`comparisonTargetEquipment`。全ケースの宣言を必須にした)を決め、c_output の _sc/_dc/_mc でその熱量欄がすべて 0 なら自明と判定する。既知の14基準値は `knownTrivialBaselines` に理由付きで登録した(QMEAS 3件、radiant_ceiling と radiant_ceiling_cooling、duct と fan(各 main・variant)、solar_pump、radiant_floor の radiant_floor・radiant_floor_debug、standard_house の HCLD(main・annual_test)。standard_house の2件は 2026-12-14 に入力を直して外した。B の 6 参照)。登録外の自明・自明でなくなった登録・主対象が c_output に無い場合は FAIL する。
 5. **`TestComparison` の廃止** — 保存済み go_output(2026-08)と比べる `TestComparison_*`・`TestPhysicsComparison_*` と、6系統だけを今の Go で比べる `TestSimulation_*` は `TestComparisonBytes` に包含されるので削除した(4.1 の緩さ: 失敗は実質 1% 以上、|C| ≤ 1 は不問、行数・字句数・制御記号・3字句以下の行は無視)。`compareFiles` は Building のテストが通常ビルドの許容差比較に使うので残し、緩さを `comparison_test.go` の冒頭に明記した。基準値ガードは go_output を検査しなくなった。
 
 ### B: 残っていること(新しい比較ケース。優先順)
@@ -40,7 +40,12 @@
    - `radiant_ceiling`(main・variant): 冷熱源 BOI が `Qo=5000`(加熱のみ)。`Qo=-5000`
    - `radiant_floor` の `radiant_floor`: 要素名 `LR_FloorPanel` の `_` で条件 `LivingRoom_LR_FloorPanel_Ts` が解決できず経路が動かなかった。`LRFloorPanel` に改名
    - `radiant_floor` の `radiant_floor_debug`: 経路の運転を `1`(切替の値ではない)で与えていた。`'-'` に
-   - 残すもの: `solar_pump_test` は経路を ON にして PIPE は 0 でなくなったが、太陽電池ポンプ(type=P)の Q・E は C版で原理的に 0(Pumpflow が E=0 固定、ポンプの流量は Pflow で経路に反映されない)。`standard_house`・`annual_test` の HCLD は入力の設計で止めてある(CONTL の `LDAC=OFF` 等。詳細スケジュール `LDAC=ACSSNLD` 等の4行がコメントアウト)。動かすにはこの4行を入れ替え、約240MB の基準値2組を作り直す(未実施。判断待ち)
+   - 残すもの: `solar_pump_test` は経路を ON にして PIPE は 0 でなくなったが、太陽電池ポンプ(type=P)の Q・E は C版で原理的に 0(Pumpflow が E=0 固定、ポンプの流量は Pflow で経路に反映されない)。`standard_house`・`annual_test` の HCLD は入力の設計で止めてあった(CONTL の `LDAC=OFF` 等。詳細スケジュール `LDAC=ACSSNLD` 等の4行がコメントアウト)
+   - → **standard_house・annual_test も済(2026-12-14)**。`annual_test.txt` の CONTL で `LDAC=OFF` 等の4行をコメントにし、`LDAC=ACSSNLD`・`MBAC=ACSSNMB`・`CBCAC=ACSSNCBC`・`CBEAC=ACSSNCBE` を有効にした(スケジュールは定義済み)。C版基準値2組(main と variants/annual_test。各 242MB、git 管理外)を作り直し、`knownTrivialBaselines` から2件を外した。旧基準値は同じ場所の `c_output.pre-hcld-2026-12-14/` に残した(`*.es` の規則で git には出ない)。vav_annual_test は別の入力(HCLD なし)なので基準値は変わらない
+     - C版は exit 0(約37秒)。HCLD の運転(30分ステップ 17520 のうち): RMACLD 7834 ステップ(暖房 3454・冷房 2128)、RMACMB 1944(冷房のみ 564。冬は ACOFF)、RMACCBC 4716(暖房 1332・冷房 1238)、RMACCBE 4356(暖房 1104・冷房 1086)。1月の RMACLD は暖房 752 ステップ・Qsh 638.1kWh、8月は冷房 729 ステップ・Qsc -450.1kWh・Qlc -181.7kWh
+     - `-tags cmath` では main・annual_test とも 22/22 ファイルが C版とバイト一致。通常ビルドは _dr・_mr・_rm・_sfq が libm の区分(同値ピークの時刻、-0 の符号、0 近傍の時間数、最終桁)に収まり、許可リストに 16 エントリ(main・annual_test 各8)を足した。`catLastDigit` を使うのはこれが初めて
+     - **未解決**: 通常ビルドの _dqr は LD_Qsto(日積算の蓄熱量)が、室温が日の始めと終わりで設定値 20℃/27℃ に張り付く日に相殺の残差(|値| < 1e-13。C `-8.882e-16`、Go `2.398e-14` など 86 日分)になり、許可リストのどの区分にも当てはまらない(下の 4〜5 の two_room_vent と同じ現象。`-tags cmath` では一致するので移植の不一致ではない)。このため `EESLISM_COMPARISON_ALL=1` の通常ビルドの `TestComparisonBytes` は annual_test の _dqr で FAIL する。区分を足すか(例: 両方の |値| が 1e-12 未満の相殺残差)、入力で避けるかは判断待ち
+     - C版も Go 版も「収束しませんでした。 MAX=100」を 74 回出す(同じ回数。標準出力の allowlist に登録済みの通知)。温度と湿度の両方を LOAD している LD・MB は、`hcldschd` の制約(下記)で湿度の LOAD が効かない(入力はそのまま)
    - 許可リストは libm の `catPeakTime` だけを足した(fan、radiant_floor・radiant_floor_debug)
 7. ~~蓄熱槽のバッチ運転、内蔵熱交の指定、OMVAV の絞り~~ → **済(2026-12-14)**。追加したケース(すべて L2_equipment。C とバイト一致、許可リスト追加なし):
    - `stank_batch`: `-Tinit (E E E 40 40)`、`Tank[B]/FillSch`(F/D)。1時に空の3層へ給水して 22.8℃、7時・19時に全層排水、8時・20時に再給水
@@ -161,7 +166,7 @@ EQPCAT のオプションは、その機器種別の文に限って照合した�
 | BOI | 69 | 36 | 外皮ケースの約30件はダミーのボイラで、常に 0。実質的な検証は boiler_heating 系、storage_tank、pump_pipe、valv 系など。**最小出力の分岐(Qmin)と過負荷の分岐(maxcapreset)の結果は1件も出ていない** |
 | COL/ACOL | 6 | 6 | 良好 |
 | HCC | 10 | 9 | qmeas_air_test は全時刻 0(系統が一度も ON にならない) |
-| HCLD/RMAC/RMACD | 12 | 10 | annual_test の HCLD 4台は全時刻 0(standard_house main と annual_test 変種の両方) |
+| HCLD/RMAC/RMACD | 12 | 10 | annual_test の HCLD 4台は全時刻 0(standard_house main と annual_test 変種の両方)。→ 2026-12-14 に入力を直して運転させた(冒頭 B の 6) |
 | HEX | 1 | 1(目視で NZ。欄名 `HeatExchanger:c_` のため自動判定から漏れた) | ケースは1件、eff 指定だけ |
 | PIPE/DUCT | 14 | 9 | **duct と fan の各ケースで DUCT の Q は全時刻 0**。solar_pump_test は全要素 0 |
 | PUMP/FAN | 44 | 6 | **毎時の E が 0 または -0 のケースが大半**。fan_test は日積算の E が負(-24 Wh)という不自然な値で、C と Go がそのまま一致している。ファンの動力はほぼ検証されていない。有意な値が出るのは pump_pipe 系と solar_wall だけ |

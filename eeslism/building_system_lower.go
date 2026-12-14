@@ -379,7 +379,7 @@ func initialTempTokens(t *InitialTemp) []string {
 	return nil
 }
 
-// paths は経路を名前の形にする(lower と構築が使う)。
+// paths は経路を名前の形にする(lower が使う)。
 func (l *lowerer) paths() *PathInput {
 	in := &PathInput{}
 	for _, p := range l.b.SystemPaths.items {

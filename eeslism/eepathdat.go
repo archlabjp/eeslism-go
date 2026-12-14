@@ -282,7 +282,8 @@ func parsePathElement(s string) PathElementDef {
 // buildPath は Building の経路(SystemPaths)から内部モデル(`M`/`Plst`/`Plm`)を構築する。
 //
 // テキスト経路(Pathdata・buildModel。SYSPTH の DTO を lift した Building)と Building 経路(Run)が
-// 共有する唯一の構築処理(building_build.go)。経路は1つずつ名前の形(lower と同じ)に戻し、C版と同じ規則で要素を名前で引く。
+// 共有する唯一の構築処理(building_build.go)。経路(SystemPath)の型付きの値を直接読み、参照(節点の要素・
+// 切替スケジュール・流量の変数)だけを名前に戻して(b.refs()。lower と同じ規則)C版と同じ規則で要素を名前で引く。
 // ここで行うこと:
 //   - MPATH / PLIST / PELM の生成と親子・逆参照の結線
 //   - 機器名の解決と機器種別ごとの相互参照(VALV/OMVAV/VAV/QMEAS/STANK)
@@ -317,7 +318,7 @@ func buildPath(
 		}
 	}
 
-	in := b.refs().paths()
+	refs := b.refs()
 
 	// C版の関数スコープ変数に対応する引き継ぎ状態。
 	//   iPlist … 末端経路の既定名 `Path<N>` の通し番号。SYSPTHセクション全体で通し
@@ -328,66 +329,65 @@ func buildPath(
 	id := 0
 	ci, co := ELIO_SPACE, ELIO_SPACE
 
-	for _, mpDef := range in.Paths {
+	for _, sp := range b.SystemPaths.items {
 		Mpath := NewMPATH()
 
-		Mpath.Name = mpDef.Name         // 経路名称
+		Mpath.Name = sp.Name            // 経路名称
 		Mpath.NGv = 0                   // ガス導管数
 		Mpath.Ncv = 0                   // 制御弁数
 		Mpath.Plist = make([]*PLIST, 0) // 末端経路
 
 		// システムの分類（A：空調・暖房システム、D：給湯システム）
-		if len(mpDef.Sys) > 0 {
-			Mpath.Sys = mpDef.Sys[0]
+		if len(sp.System) > 0 {
+			Mpath.Sys = sp.System[0]
 		}
 		// 循環、通過流体の種類（W：水系統、A：空気系統で温・湿度とも計算、a：空気系統で温度のみ計算）
-		if len(mpDef.Fluid) > 0 {
-			Mpath.Fluid = FliudType(mpDef.Fluid[0])
+		if len(sp.Fluid) > 0 {
+			Mpath.Fluid = FliudType(sp.Fluid[0])
 		}
 
-		for pi := range mpDef.Plists {
-			plDef := &mpDef.Plists[pi]
+		for _, br := range sp.Branches {
 
 			Plist := NewPLIST()
 			Plist.Plistname = fmt.Sprintf("Path%d", iPlist) // 末端経路名(既定)
 			Plist.Pelm = make([]*PELM, 0, 10)               // 機器のリスト
 			iPlist++
 
-			if plDef.Name != "" {
+			if br.Name != "" {
 				// 末端経路名称の指定で既定名を上書きする
-				Plist.Plistname = plDef.Name
+				Plist.Plistname = br.Name
 			}
 
 			// 流量の計算に使用される係数
-			if plDef.Flow != nil {
-				Plist.Go = resolvePathFlow(plDef.Flow, Simc, Compnt, Wd, Schdl)
+			if br.Flow != nil {
+				Plist.Go = resolvePathFlow(br.Flow, refs, Simc, Compnt, Wd, Schdl)
 				if Simc.Debug && Plist.Go != nil {
 					fmt.Fprintf(Simc.stdout(), "Go=%f\n", *Plist.Go)
 				}
 			}
 
 			// 流量比率
-			if plDef.Rate != nil {
+			if br.Rate != nil {
 				// 流量比率設定フラグのセット
 				Mpath.Rate = true
-				Plist.Rate = resolvePathFlow(plDef.Rate, Simc, Compnt, Wd, Schdl)
+				Plist.Rate = resolvePathFlow(br.Rate, refs, Simc, Compnt, Wd, Schdl)
 				if Simc.Debug && Plist.Rate != nil {
 					fmt.Fprintf(Simc.stdout(), "rate=%f\n", *Plist.Rate)
 				}
 			}
 
-			for ei := range plDef.Elements {
-				el := &plDef.Elements[ei]
+			for _, nd := range br.Nodes {
+				elName := refs.elementName(nd.Element) // SYSCMP の要素名
 
 				//
 				// 経路要素の入口・出口識別記号を決める(C版の carry-over を再現)
 				//
-				if el.Label != nil {
+				if nd.Label != nil {
 					// `LD:xxx` 形式。ci/co は代入されず直前の値を引き継ぐ。
-					Plist.Name = el.Name + ":" + *el.Label
-				} else if el.Ident != "" {
+					Plist.Name = elName + ":" + *nd.Label
+				} else if nd.Port != "" {
 					// `LD[r]` 形式
-					co, ci = ELIOType(el.Ident[0]), ELIOType(el.Ident[0])
+					co, ci = ELIOType(nd.Port[0]), ELIOType(nd.Port[0])
 				} else {
 					// `LD` 形式
 					co, ci = ELIOType(0), ELIOType(0)
@@ -399,11 +399,11 @@ func buildPath(
 				// Go版は FindComponent が error を返し panic する
 				// (DTO化前からの挙動を維持。dto_path.go「既知の差異」参照)。
 				err := 1
-				_, cmp, er := FindComponent(el.Name, Compnt)
+				_, cmp, er := FindComponent(elName, Compnt)
 				if er != nil {
 					// C版は Errprint(1, errkey, elm) を出してこの要素を捨てて続行する(後で落ちることがある)。
 					// Go 版は同じ文言を出して入力エラーとして打ち切る。
-					inputErrorExit(Simc.msg(), errkey, el.Name, 1)
+					inputErrorExit(Simc.msg(), errkey, elName, 1)
 				}
 				err = 0
 
@@ -444,16 +444,16 @@ func buildPath(
 						Qmeas.Nelmc = id
 					default:
 						// NOTE: オリジナルコードではこのelseはない(C版は未設定のまま続行して落ちる)。
-						inputErrorExit(Simc.msg(), errkey, el.Name, 1)
+						inputErrorExit(Simc.msg(), errkey, elName, 1)
 					}
 				} else if cmp.Eqptype == STANK_TYPE {
 					// 蓄熱槽が見つかった
-					if el.BatchSchedule != nil {
+					if nd.BatchSchedule != "" {
 						Plist.Batch = true
 						stank := cmp.Eqp.(*STANK)
 						for i := 0; i < stank.Nin; i++ {
 							if stank.Pthcon[i] == co {
-								if iswc, err := idscw(*el.BatchSchedule, Schdl.Scw, "", Simc.msg()); err == nil {
+								if iswc, err := idscw(refs.switchName(nd.BatchSchedule), Schdl.Scw, "", Simc.msg()); err == nil {
 									stank.Batchcon[i] = Schdl.Isw[iswc]
 								}
 							}
@@ -483,10 +483,10 @@ func buildPath(
 					id++
 				}
 
-				Errprint(Simc.msg(), err, errkey, el.Name)
+				Errprint(Simc.msg(), err, errkey, elName)
 
 				if Simc.Debug {
-					fmt.Fprintf(Simc.stdout(), "<<Pathdata>> Mp=%s  elm=%s Npelm=%d\n", Mpath.Name, el.Name, len(*Plm))
+					fmt.Fprintf(Simc.stdout(), "<<Pathdata>> Mp=%s  elm=%s Npelm=%d\n", Mpath.Name, elName, len(*Plm))
 				}
 			}
 
@@ -757,26 +757,32 @@ func buildPath(
 	}
 }
 
-// resolvePathFlow は `(<流量>)` / `[<流量比率>]` の DTO を値へのポインタに解決する。
+// resolvePathFlow は末端経路の `(<流量>)` / `[<流量比率>]` を値へのポインタに解決する。
 //
-// 数値ならその値を指す新しいポインタを作り、名前なら
+// 数値ならその値を指す新しいポインタを作り、参照なら名前に戻して(refs)
 // 設定値スケジュール(`&Schdl.Val[j]`)→ `envptr` の順に引き当てる(C版と同じ)。
-func resolvePathFlow(spec *PathFlowSpec, Simc *SIMCONTL, Compnt []*COMPNT, Wd *WDAT, Schdl *SCHDL) *float64 {
-	if spec == nil {
+// 値も参照も無い FlowSpec は空の名前として引く(lower が書く `()` と同じ)。
+func resolvePathFlow(f *FlowSpec, refs *lowerer, Simc *SIMCONTL, Compnt []*COMPNT, Wd *WDAT, Schdl *SCHDL) *float64 {
+	if f == nil {
 		return nil
 	}
 
-	if spec.Kind == PathFlowValue {
-		return CreateConstantValuePointer(spec.Value)
+	if f.Value != nil {
+		return CreateConstantValuePointer(*f.Value)
+	}
+
+	var name string
+	if f.Ref != nil {
+		name = refs.varName(*f.Ref)
 	}
 
 	// 設定値スケジュールの検索
-	if j, err := idsch(spec.Name, Schdl.Sch, "", Simc.msg()); err == nil {
+	if j, err := idsch(name, Schdl.Sch, "", Simc.msg()); err == nil {
 		// 設定値スケジュールが見つかったので、スケジュール設定値へのポインタを指定
 		return &Schdl.Val[j]
 	}
 
-	return envptr(spec.Name, Simc, Compnt, Wd, nil)
+	return envptr(name, Simc, Compnt, Wd, nil)
 }
 
 /*

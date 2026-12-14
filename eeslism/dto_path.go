@@ -13,7 +13,9 @@ SYSPTH セクション(システム経路)の入力を、テキスト形式に�
 `;` で区切られた1エントリが1つのシステム経路(MPATH)に、その中の `>` … `>` が
 1つの末端経路(PLIST)に、末端経路に並ぶ機器名が経路要素(PELM)に対応します。
 対応する内部モデルは MPATH / PLIST / PELM (eepath.go)。
-変換は buildPath (eepathdat.go) が行います。
+DTO は lift で Building の経路(SystemPath)になり、buildPath (eepathdat.go) が Building から
+内部モデルを構築します(DTO は読みません)。下の表の DTO のフィールドは SystemPath・PathBranch・
+PathNode の対応するフィールド(参照は名前に戻したもの)と読み替えてください。
 
 # parse と build の割線
 

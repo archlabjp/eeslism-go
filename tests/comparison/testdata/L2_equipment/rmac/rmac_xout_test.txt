@@ -7,6 +7,10 @@
 ! - hcldptrのxout分岐カバレッジ向上
 ! - HCLOAD機器の湿度負荷制御検証
 !
+! 注: C版 hcldschd は温度の LOAD(loadt)があると湿度の LOAD(loadx)を見ない
+!     (else if)。このため本ケースの出力は湿度の指定が効かず、温度 LOAD だけの
+!     rmac_test と同じ運転になる(パーサの xout 分岐を通すためのケースとして残す)。
+!
 ! ========================================================================
 
 TITLE
@@ -47,8 +51,10 @@ ROOM
 	*
 *
 
+! 注: 冷房能力 Qc・Qcmax は負で与える(C版 rmacdat は Qc<0 のときだけ rc・Ec を設定する。
+!     正で与えると冷房の全時刻が能力不足・COP=nan になる)
 SYSCMP
-	RoomAC -type RMAC -V Qh=2500 Qhmax=5400 Qc=2800 Qcmax=5000 COPc=3.5 COPh=4.0 -wet * ;
+	RoomAC -type RMAC -V Qh=2500 Qhmax=5400 Qc=-2800 Qcmax=-5000 COPc=3.5 COPh=4.0 -wet * ;
 	TestRoom -Nin 1 ;
 *
 

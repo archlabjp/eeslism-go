@@ -69,9 +69,11 @@ ROOM
 ! SYSCMP: システム機器定義
 ! RMAC: ルームエアコン（事業主基準モデル RMACFlg='Y'）
 ! 注: rmacdat関数がパラメータを解析
+! 注: 冷房能力 Qc・Qcmax は負で与える(C版 rmacdat は Qc<0 のときだけ rc・Ec を設定する。
+!     正で与えると冷房の全時刻が能力不足・COP=nan になる)
 ! ========================================================================
 SYSCMP
-	RoomAC -type RMAC -V Qh=2500 Qhmax=5400 Qc=2800 Qcmax=5000 COPc=3.5 COPh=4.0 * ;
+	RoomAC -type RMAC -V Qh=2500 Qhmax=5400 Qc=-2800 Qcmax=-5000 COPc=3.5 COPh=4.0 * ;
 	TestRoom -Nin 1 ;
 *
 

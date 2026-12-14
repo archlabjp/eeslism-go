@@ -83,17 +83,10 @@ type ShadowOptions struct {
 	// MonteCarloRays は形態係数を求めるモンテカルロ法の射出数(`MONT`)。0 以下なら形態係数を
 	// 計算しない。nil なら 1000。
 	MonteCarloRays *int `json:"monteCarloRays,omitempty"`
-
-	// textCellMM は lift が読んだテキストの DE [mm](JSON には出ない。cellSizeMM)。
-	textCellMM *float64
 }
 
-// cellSizeMM は CellSize [mm](build 用。CellSize は nil でないこと)。lift が読んだテキストの値から
-// CellSize が変わっていなければその値、そうでなければ lower と同じ逆換算(mmFromM)。
+// cellSizeMM は CellSize [mm](build 用。CellSize は nil でないこと)。lower と同じ逆換算(mmFromM)。
 func (o *ShadowOptions) cellSizeMM() float64 {
-	if o.textCellMM != nil && *o.textCellMM/1000. == *o.CellSize {
-		return *o.textCellMM
-	}
 	return *mmFromM(o.CellSize)
 }
 

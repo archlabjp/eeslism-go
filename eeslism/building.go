@@ -634,19 +634,11 @@ type Layer struct {
 	Divisions *int `json:"divisions,omitempty"`
 	// PCM はこの層に含浸させた潜熱蓄熱材。
 	PCM *LayerPCM `json:"pcm,omitempty"`
-
-	// textMM は lift が読んだテキストの厚さ [mm](JSON には出ない)。build は分割数と入力エラーの
-	// 文言に mm の値を使うので、Thickness がそこから変わっていなければテキストの値をそのまま使う
-	// (thicknessMM)。
-	textMM *float64
 }
 
-// thicknessMM は層の厚さ [mm](build 用。Thickness は nil でないこと)。lift が読んだテキストの値から
-// Thickness が変わっていなければその値、そうでなければ lower と同じ逆換算(mmFromM)。
+// thicknessMM は層の厚さ [mm](build 用。Thickness は nil でないこと)。lower と同じ逆換算(mmFromM。
+// 有効数字15桁以下のテキストの値はそのまま戻る)。
 func (l *Layer) thicknessMM() float64 {
-	if l.textMM != nil && *l.textMM/1000.0 == *l.Thickness {
-		return *l.textMM
-	}
 	return *mmFromM(l.Thickness)
 }
 
@@ -814,11 +806,6 @@ type Surface struct {
 
 	PrintWallTemp bool `json:"printWallTemp,omitempty"` // 壁体内部温度の出力(*p)
 	PrintShadow   bool `json:"printShadow,omitempty"`   // 日除けの影面積の出力(*shd)
-
-	// exteriorByE は lift がテキストの `e=<外表面名>` から Exterior を決めたこと(JSON には出ない)。
-	// 外壁・屋根・外気床・窓は通常ラベル `<外表面名>:` で書くが、e= で書いた部位は、外表面が
-	// 1つも無いときに C版が e= の入力エラーを出す(buildRoom。roomSurfaceExterior)。
-	exteriorByE bool
 }
 
 // WindowUse は部位が使う窓の候補。
@@ -838,11 +825,6 @@ type Curtain struct {
 	// InitialResistance が true なら構築直後の部位の熱抵抗をこの窓の値にする
 	// (テキストで `if` を窓名より後ろに書いた場合。false なら最後の候補窓の値)。
 	InitialResistance bool `json:"initialResistance,omitempty"`
-
-	// text・textCode は lift が読んだテキストの条件式と、そのときの Condition の文字列表現
-	// (JSON には出ない)。Condition がそこから変わっていなければ build はテキストの条件式を
-	// そのまま使う(conditionText)。
-	text, textCode string
 }
 
 // Ventilation は外気導入・すきま風。実際の風量は Rate × スケジュール値。
@@ -954,9 +936,6 @@ type Schedule struct {
 	ID      ScheduleID      `json:"id"`
 	Name    string          `json:"name"`
 	Entries []ScheduleEntry `json:"entries,omitempty"`
-
-	// seq は lift が読んだ SCHNM での並び(1始まり。0 は不明。JSON には出ない。annualScheduleDefs)。
-	seq int
 }
 
 // ScheduleEntry は年間設定値スケジュールの1要素。
@@ -971,9 +950,6 @@ type SwitchSchedule struct {
 	ID      SwitchID      `json:"id"`
 	Name    string        `json:"name"`
 	Entries []SwitchEntry `json:"entries,omitempty"`
-
-	// seq は Schedule.seq と同じ。
-	seq int
 }
 
 // SwitchEntry は年間切替スケジュールの1要素。

@@ -17,8 +17,7 @@ DIVID・COORDNT・OBS・TREE・POLYGON・SHDSCHTB を Building に入れる。�
 // liftGeometry は日影計算の幾何を Building に入れる(外表面の後、室の前に呼ぶ)。
 func liftGeometry(b *Building, find func(string) *InputSection, src posTable) {
 	if s := find("DIVID"); s != nil && s.Divid != nil {
-		o := &ShadowOptions{CellSize: mmToM(s.Divid.WallDivision), MonteCarloRays: cloneI(s.Divid.MonteCarloRays),
-			textCellMM: cloneF(s.Divid.WallDivision)}
+		o := &ShadowOptions{CellSize: mmToM(s.Divid.WallDivision), MonteCarloRays: cloneI(s.Divid.MonteCarloRays)}
 		b.ShadowOptions = o
 		b.setPos(o, src[s.Divid])
 	}

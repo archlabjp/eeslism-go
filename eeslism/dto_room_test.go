@@ -811,7 +811,8 @@ func TestRoom_DynamicCurtain(t *testing.T) {
 	if got.Ctlif == nil {
 		t.Errorf("Ctlif が確保されていない")
 	}
-	if got.DynamicCode != " R_Tr > 27 " {
+	// 条件式は Building の Condition から lower と同じ書き方で作る(テキストの空白は残らない)
+	if got.DynamicCode != "R_Tr > 27" {
 		t.Errorf("DynamicCode = %q", got.DynamicCode)
 	}
 	if got.ifwin != f.Win[1] {

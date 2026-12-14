@@ -236,12 +236,10 @@ type pendingCurtain struct {
 	text    string
 }
 
-// liftCurtains はカーテンの条件式を Condition にする。読んだテキストも残す(Curtain.conditionText)。
+// liftCurtains はカーテンの条件式を Condition にする。
 func (b *Building) liftCurtains(curtains []pendingCurtain) {
 	for _, c := range curtains {
 		c.curtain.Condition = b.liftCondition(parseContlCond(c.text))
-		c.curtain.text = c.text
-		c.curtain.textCode = c.curtain.conditionCode(b.refs())
 	}
 }
 
@@ -332,7 +330,6 @@ func liftSchedules(b *Building, tb *SchtbInput, nm *SchnmInput, src posTable) {
 				}
 				s.Entries = append(s.Entries, se)
 			}
-			s.seq = di + 1
 			addAt(b, &b.Schedules, s, line)
 		case SchnmSwitch:
 			s := SwitchSchedule{Name: def.Name}
@@ -349,7 +346,6 @@ func liftSchedules(b *Building, tb *SchtbInput, nm *SchnmInput, src posTable) {
 				}
 				s.Entries = append(s.Entries, se)
 			}
-			s.seq = di + 1
 			addAt(b, &b.SwitchSchedules, s, line)
 		}
 	}
@@ -423,7 +419,7 @@ func liftWall(b *Building, in *WallInput, catalog []WallMaterial, src posTable) 
 		}
 		for _, l := range wallLayersIndoorFirst(wd.Ble, wd.Layers) {
 			ly := Layer{Panel: l.Panel, PanelEfficiency: cloneF(l.PanelEfficiency),
-				Thickness: mmToM(l.Thickness), Divisions: cloneI(l.Divisions), textMM: cloneF(l.Thickness)}
+				Thickness: mmToM(l.Thickness), Divisions: cloneI(l.Divisions)}
 			if !l.Panel {
 				ly.Material = resolveName(&b.Materials, l.Code)
 			}
@@ -597,10 +593,8 @@ func liftRoom(b *Building, in *RoomInput, src posTable) (curtains []pendingCurta
 			if sd.ExsName != "" {
 				if id, ok := b.ExteriorSurfaces.IDByName(sd.ExsName); ok {
 					s.Exterior = id
-					s.exteriorByE = true
 				} else if !surfaceUsesExsLabel(sd.Ble) || b.ExteriorSurfaces.Len() == 0 {
 					s.Exterior = ExteriorID(UnresolvedRef(sd.ExsName))
-					s.exteriorByE = true
 				}
 			}
 			if s.Exterior == "" && surfaceUsesExsLabel(sd.Ble) {

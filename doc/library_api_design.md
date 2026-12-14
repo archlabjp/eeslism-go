@@ -1815,6 +1815,7 @@ snapshot check 115 ケース / 3259 ファイル一致)を通した。
 
 テキストの書き方のうち入力エラーの文言・build の数値に効くものは、lift した Building に **非公開のフィールド**(JSON に出ない)で
 残し、Building のその値が変わっていないときだけ使う(変わっていれば lower と同じ戻し方)。
+(段階③(B)で撤去を進めている。下記「テキストを残す非公開フィールドの撤去」。)
 
 | フィールド | 中身 | 使う所 |
 |---|---|---|
@@ -1960,6 +1961,19 @@ SUNBRK・ROOM・EQPCAT・CONTL・COORDNT・TREE・POLYGON・SHDSCHTB。lift は 
 - 加工した入力: 06_vent_undefined_room・dupalt_APPL/VENT(`<idroom>` → `<Building> 行 N: APPL/VENT を Building で表せません: 室 ... が ROOM にありません`)、
   dup_SYSCMP_annual_house(`-Nin` 重複で見つかる室が変わった)、cw_vspec(`<flindat> _CW` → `<Building> ... _OAJ -V: "_CW" を表せません`。終了コード 11 のまま)、
   fli_t_twice(`Elmalloc` → `... t= が2回あります`)、room_nin_twice(`Compodata` → `... -Nin が2回あります`)。
+
+#### テキストを残す非公開フィールドの撤去(B)
+
+構築は Building の型付きの値だけを読む。lift が残していたテキストの書き方を順に撤去する。
+
+| フィールド | 撤去後の構築 | 影響 |
+|---|---|---|
+| `Layer.textMM`・`ShadowOptions.textCellMM`・`Desiccant.textR`/`textMs`/`textRows` | SI の値から lower と同じ逆換算(`unitInverse`) | 有効数字15桁以下のテキストの値は元の値に戻るので結果は不変。16桁以上の値は最も短い表記に丸まり、分割数・数値が変わりうる |
+| `Surface.exteriorByE` | 外壁・屋根・外気床・窓の外表面は常にラベルとして引く | 正常な入力は同じ外表面。`e=` の外表面が無いときの入力エラーが `<exsrf> e=名前` から `(名前)` の文言になる |
+| `Curtain.text`・`textCode` | Condition を lower と同じ書き方にした条件式(`DynamicCode` から前後の空白が消える) | 計算は不変 |
+| `Schedule.seq`・`SwitchSchedule.seq` | 設定値 → 切替の順に構築(lower の順) | 名前が見つからない入力エラーが複数あるとき、どれが先に出るかだけが変わる |
+
+検証: 変更前後で 423 入力 + SYSCMP の書き方 319 入力の終了コード・`.es`・メッセージが全部同じ。snapshot 一致。
 
 ## context による中断(完了)
 

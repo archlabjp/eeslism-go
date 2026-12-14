@@ -274,28 +274,14 @@ type Desiccant struct {
 	PackingDensity *float64 `json:"packingDensity,omitempty"`
 	Uad            *float64 `json:"uad,omitempty"` // 槽壁面の熱貫流率 [W/(m2·K)]
 	A              *float64 `json:"a,omitempty"`   // 槽表面積 [m2]
-
-	// textR・textMs・textRows は lift が読んだテキストの値(cm・g・g/cm3。JSON には出ない)。
-	// build はテキストの単位の値を使うので、SI の値がそこから変わっていなければテキストの値を
-	// そのまま使う(textUnits。Layer.textMM と同じ)。
-	textR, textMs, textRows *float64
 }
 
-// textUnits は build が使うテキストの単位の値(直径 cm・質量 g・充填密度 g/cm3)。lift が読んだ
-// テキストの値から SI の値が変わっていなければその値、そうでなければ lower と同じ逆換算。
+// textUnits は build が使うテキストの単位の値(直径 cm・質量 g・充填密度 g/cm3)。lower と同じ逆換算
+// (有効数字15桁以下のテキストの値はそのまま戻る)。
 func (d *Desiccant) textUnits() (r, ms, rows *float64) {
-	pick := func(text, si *float64, conv func(*float64) *float64, scale float64, f func(float64) float64) *float64 {
-		if si == nil {
-			return nil
-		}
-		if text != nil && *conv(text) == *si {
-			return cloneF(text)
-		}
-		return inverseUnit(si, scale, f)
-	}
-	r = pick(d.textR, d.ParticleDiameter, cmToM, 100, func(x float64) float64 { return x / 100.0 })
-	ms = pick(d.textMs, d.Mass, gToKg, 1000, func(x float64) float64 { return x / 1000.0 })
-	rows = pick(d.textRows, d.PackingDensity, gcm3ToKgm3, 0.001, func(x float64) float64 { return x * 1000.0 })
+	r = inverseUnit(d.ParticleDiameter, 100, func(x float64) float64 { return x / 100.0 })
+	ms = inverseUnit(d.Mass, 1000, func(x float64) float64 { return x / 1000.0 })
+	rows = inverseUnit(d.PackingDensity, 0.001, func(x float64) float64 { return x * 1000.0 })
 	return r, ms, rows
 }
 

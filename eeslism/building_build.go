@@ -21,7 +21,6 @@ package eeslism
 import (
 	"encoding/json"
 	"slices"
-	"sort"
 )
 
 // hasSection は Building にセクション k(liftSectionOrder の名前)があるか。lower はあるセクション
@@ -148,25 +147,19 @@ func liftedSchedules(tb *SchtbInput, nm *SchnmInput) *Building {
 	return b
 }
 
-// annualScheduleDefs は年間の設定値・切替スケジュールを、構築する順に名前の形で返す(buildSchnm)。
-// lift した Building(すべてに SCHNM での並びがある)はテキストの順、それ以外は設定値 → 切替の順
-// (lower が書く順)。
+// annualScheduleDefs は年間の設定値・切替スケジュールを、構築する順(設定値 → 切替。lower が書く順)に
+// 名前の形で返す(buildSchnm)。テキストの SCHNM での並びは残さない(構築の順は名前が見つからない
+// 入力エラーのどれが先に出るかだけに効く)。
 func (b *Building) annualScheduleDefs() []AnnualScheduleDef {
 	refs := b.refs()
-	type item struct {
-		def AnnualScheduleDef
-		seq int
-	}
-	var items []item
-	textOrder := true
+	var defs []AnnualScheduleDef
 	for _, s := range b.Schedules.items {
 		def := AnnualScheduleDef{Kind: SchnmValue, Name: s.Name}
 		for _, e := range s.Entries {
 			def.Entries = append(def.Entries, AnnualScheduleEntry{
 				Day: refs.dayScheduleName(e.Day), Season: refs.seasonName(e.Season), Weekday: refs.weekdayName(e.Weekdays)})
 		}
-		items = append(items, item{def, s.seq})
-		textOrder = textOrder && s.seq > 0
+		defs = append(defs, def)
 	}
 	for _, s := range b.SwitchSchedules.items {
 		def := AnnualScheduleDef{Kind: SchnmSwitch, Name: s.Name}
@@ -174,15 +167,7 @@ func (b *Building) annualScheduleDefs() []AnnualScheduleDef {
 			def.Entries = append(def.Entries, AnnualScheduleEntry{
 				Day: refs.daySwitchName(e.Day), Season: refs.seasonName(e.Season), Weekday: refs.weekdayName(e.Weekdays)})
 		}
-		items = append(items, item{def, s.seq})
-		textOrder = textOrder && s.seq > 0
-	}
-	if textOrder {
-		sort.SliceStable(items, func(i, j int) bool { return items[i].seq < items[j].seq })
-	}
-	defs := make([]AnnualScheduleDef, len(items))
-	for i, it := range items {
-		defs[i] = it.def
+		defs = append(defs, def)
 	}
 	return defs
 }
@@ -340,20 +325,10 @@ func liftedRoom(in *RoomInput, exs []*EXSF) *Building {
 	return liftedSection(&InputSection{Name: "ROOM", Room: in}, exs)
 }
 
-// conditionCode はカーテンの条件式の文字列表現(lower と同じ)。
-func (c *Curtain) conditionCode(refs *lowerer) string {
+// conditionText は build が使うカーテンの条件式のテキスト(lower と同じ文字列表現)。
+func (c *Curtain) conditionText(refs *lowerer) string {
 	cc := refs.cond(&c.Condition)
 	return contlCondString(&cc)
-}
-
-// conditionText は build が使うカーテンの条件式のテキスト。lift した条件式から変わっていなければ
-// 読んだテキスト、変わっていれば lower と同じ文字列表現。
-func (c *Curtain) conditionText(refs *lowerer) string {
-	code := c.conditionCode(refs)
-	if c.text != "" && code == c.textCode {
-		return c.text
-	}
-	return code
 }
 
 // refs は構築が参照を名前に戻すための表(lower と同じ規則。未解決の "?名前" はその名前)。

@@ -158,8 +158,7 @@ func liftEqcat(b *Building, sec *InputSection, src posTable) error {
 	}
 	for i, d := range in.Desiccants {
 		addAt(b, &b.Desiccants, Desiccant{Name: d.Name, ParticleDiameter: cmToM(d.R), Mass: gToKg(d.Ms),
-			PackingDensity: gcm3ToKgm3(d.Rows), Uad: cloneF(d.Uad), A: cloneF(d.A),
-			textR: cloneF(d.R), textMs: cloneF(d.Ms), textRows: cloneF(d.Rows)}, src[&in.Desiccants[i]])
+			PackingDensity: gcm3ToKgm3(d.Rows), Uad: cloneF(d.Uad), A: cloneF(d.A)}, src[&in.Desiccants[i]])
 	}
 	for i, d := range in.EvapCoolers {
 		addAt(b, &b.EvapCoolers, EvapCooler{EvacCatDef: EvacCatDef{Name: d.Name, N: cloneI(d.N), Nlayer: cloneI(d.Nlayer),

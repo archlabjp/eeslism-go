@@ -520,12 +520,12 @@ func roomSurfaceLabel(refs *lowerer, sd *Surface, nr int) string {
 // `<外表面名>:` ラベル(exsLabel)のどちらで書いたものとして構築するかを返す(buildRoom が
 // C版と同じ順に外表面を探し、同じ入力エラーを出すため)。
 //
-// 外壁・屋根・外気床・窓はラベル、それ以外の部位は e=(lower の書き方と同じ)。ただし
-// テキストで外壁等に e= を書いて lift がそれを外表面にした部位(exteriorByE)は e=。
+// 外壁・屋根・外気床・窓はラベル、それ以外の部位は e=(lower の書き方と同じ。テキストで外壁等に
+// e= を書いた部位もラベルとして構築する。見つからないときの入力エラーの文言だけが変わる)。
 // どちらも書かれていなければ ""。
 func roomSurfaceExterior(refs *lowerer, sd *Surface) (exsName, exsLabel string) {
 	name := lowerName(refs, &refs.b.ExteriorSurfaces, sd.Exterior, "外表面")
-	if !surfaceUsesExsLabel(sd.Kind) || sd.exteriorByE {
+	if !surfaceUsesExsLabel(sd.Kind) {
 		return name, ""
 	}
 	return "", name

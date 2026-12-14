@@ -123,12 +123,8 @@ func TestAddIdealHVAC_Format(t *testing.T) {
 //
 // バイト一致は -tags cmath のとき(既定のビルドは数学関数の末尾の差で "-0.00" と "0.00" 等が
 // 違うことがあるので、数値を表示桁の幅で比べる。日・月の集計 _dr・_mr は、その差で加熱・冷却の
-// 時間数や最大・最小の時刻が変わるので比べない)。
-//
-// 仮想空調機の出力(_sc・_mc・_dc の HCLD の熱量)は mchcload.go の Hcldene の修正までは C 版と違うので
-// hcldQFiles は比べない(室温などそれ以外はバイト一致)。
+// 時間数や最大・最小の時刻が変わるので比べない。仮想空調機の日・月の集計 _dc・_mc も同じ理由で比べない)。
 func TestAddIdealHVAC_MatchesC(t *testing.T) {
-	hcldQFiles := map[string]bool{"_sc.es": true, "_mc.es": true, "_dc.es": true}
 	for i, c := range hvacCases {
 		t.Run(c.name, func(t *testing.T) {
 			dir := filepath.Join("testdata", "building_hvac", c.name)
@@ -155,7 +151,7 @@ func TestAddIdealHVAC_MatchesC(t *testing.T) {
 			for _, cf := range cfiles {
 				name := filepath.Base(cf)
 				suffix := strings.TrimPrefix(name, c.name)
-				if hcldQFiles[suffix] || (!cmathBuild && (suffix == "_dr.es" || suffix == "_mr.es")) {
+				if !cmathBuild && (suffix == "_dr.es" || suffix == "_mr.es" || suffix == "_dc.es" || suffix == "_mc.es") {
 					continue
 				}
 				want, _ := os.ReadFile(cf)

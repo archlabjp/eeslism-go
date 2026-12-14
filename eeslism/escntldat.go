@@ -160,14 +160,16 @@ var errContlNotAssignable = errors.New("CONTL: left-hand side is not assignable"
 // buildContl は Building の制御(Controls)から内部モデル(`Ct`/`Ci`/`Cs`)を構築する。
 //
 // テキスト経路(Contrldata・buildModel。CONTL の DTO を lift した Building)と Building 経路(Run)が
-// 共有する唯一の構築処理(building_build.go)。制御は1つずつ名前の形(lower と同じ)に戻し、C版と同じ規則で名前を内部モデルに引く。
+// 共有する唯一の構築処理(building_build.go)。制御(Control)の型付きの値を直接読み、参照(変数・要素・
+// 切替スケジュール)だけを名前に戻して(b.refs()。lower と同じ規則)C版と同じ規則で名前を内部モデルに引く。
+// 条件式は名前の形の ContlCond(ctifdecode が条件式の文字列から作るものと同じ)にして buildContlCond に渡す。
 // ここで行うこと:
 //   - 条件式・設定式の左右辺の名前解決(dto_contl.go の表を参照)
 //   - `LOAD` の負荷モード決定と、負荷計算を行う機器への結線(loadptr)
 //   - 左辺が代入できる変数(VPTR.Assignable)かの検査(C版には無い)
 //   - `TVALV` の温調弁設定(buildValvControl)
 //
-// C 版は1エントリを記述順に処理するが、DTO は節の種類ごとにフィールドを持つため
+// C 版は1エントリを記述順に処理するが、Control は節の種類ごとにフィールドを持つため
 // 「条件節 → TVALV → 設定式」の固定順で処理する。名前解決に副作用の依存は無く、
 // 変わるのは診断メッセージの出力順だけ(WINDOW/SUNBRK 段で確認済みの規範)。
 func buildContl(b *Building, Ct *[]*CONTL, Ci *[]*CTLIF,
@@ -183,9 +185,8 @@ func buildContl(b *Building, Ct *[]*CONTL, Ci *[]*CTLIF,
 	*Cs = make([]*CTLST, 0)
 	*Ci = make([]*CTLIF, 0)
 
-	in := b.refs().controls()
-	for i := range in.Controls {
-		d := &in.Controls[i]
+	refs := b.refs()
+	for _, c := range b.Controls.items {
 
 		vptr, vpath := VPTR{}, CTLPATH{}
 		VPTRinit(&vptr)
@@ -208,43 +209,47 @@ func buildContl(b *Building, Ct *[]*CONTL, Ci *[]*CTLIF,
 			return ctlif
 		}
 
-		if d.If != nil {
+		if c.If != nil {
 			Contl.Cif = newCtlif()
-			buildContlCond(d.If, Contl.Cif, Simc, Compnt, Mpath, Wd, Exsf, Schdl)
+			cond := refs.cond(c.If)
+			buildContlCond(&cond, Contl.Cif, Simc, Compnt, Mpath, Wd, Exsf, Schdl)
 		}
-		for j := range d.And {
+		for j := range c.And {
 			ctlif := newCtlif()
 			if Contl.AndCif == nil {
 				Contl.AndCif = ctlif
 			} else {
 				Contl.AndAndCif = ctlif
 			}
-			buildContlCond(&d.And[j], ctlif, Simc, Compnt, Mpath, Wd, Exsf, Schdl)
+			cond := refs.cond(&c.And[j])
+			buildContlCond(&cond, ctlif, Simc, Compnt, Mpath, Wd, Exsf, Schdl)
 		}
-		if d.Or != nil {
+		if c.Or != nil {
 			Contl.OrCif = newCtlif()
-			buildContlCond(d.Or, Contl.OrCif, Simc, Compnt, Mpath, Wd, Exsf, Schdl)
+			cond := refs.cond(c.Or)
+			buildContlCond(&cond, Contl.OrCif, Simc, Compnt, Mpath, Wd, Exsf, Schdl)
 		}
 
-		if d.Valv != nil {
-			buildValvControl(d.Valv, Compnt, Schdl, Simc, Wd, &vptr)
+		if v := c.Valve; v != nil {
+			buildValvControl(refs.elementName(v.Valve), refs.varNamePtr(v.Init), refs.varNamePtr(v.Tout),
+				Compnt, Schdl, Simc, Wd, &vptr)
 		}
 
-		for j := range d.Sets {
-			set := &d.Sets[j]
+		for _, set := range c.Settings {
+			lft, rgt := refs.varName(set.Left), refs.varName(set.Right)
 			var err error
 
 			// `LOAD` が書かれていれば負荷計算機器の設定値、
 			// 書かれていなければ通常のシステム変数への代入。
 			var load *ControlSWType
 			if set.Load != nil {
-				load = resolveContlLoad(set.Load, Schdl, &HCload, Simc.msg())
+				load = resolveContlLoad(refs.loadSwitchName(set.Load), Schdl, &HCload, Simc.msg())
 			}
 
 			if load != nil {
-				vptr, err = loadptr(contlLoadComp(set.LoadComp, Compnt), load, set.Lft, Compnt, Simc.msg())
+				vptr, err = loadptr(contlLoadComp(refs.elementName(set.LoadElement), Compnt), load, lft, Compnt, Simc.msg())
 			} else {
-				vptr, vpath, err = ctlvptr(set.Lft, Simc, Compnt, Mpath, Wd, Exsf, Schdl)
+				vptr, vpath, err = ctlvptr(lft, Simc, Compnt, Mpath, Wd, Exsf, Schdl)
 			}
 
 			// 【C版との意図的な相違】左辺(代入先)は制御用の設定値・切替状態
@@ -262,7 +267,7 @@ func buildContl(b *Building, Ct *[]*CONTL, Ci *[]*CTLIF,
 				Eprint(Simc.msg(), "<Contrldata>", fmt.Sprintf(" %s は制御で代入できない変数です"+
 					"(代入できるのは 経路の切替 <経路名>[_control]、機器の運転切替 <機器名>[_control]、"+
 					"冷暖切替 <機器名>_chmode、弁開度 <弁名>[_value]、"+
-					"LOAD 指定時の負荷計算設定値 <機器名>_Tout 等 だけ)", set.Lft))
+					"LOAD 指定時の負荷計算設定値 <機器名>_Tout 等 だけ)", lft))
 				err = errContlNotAssignable
 			}
 
@@ -276,13 +281,13 @@ func buildContl(b *Building, Ct *[]*CONTL, Ci *[]*CTLIF,
 				} else {
 					cst.Lft.S = vptr.S
 				}
-				err = ctlrgtptr(set.Rgt, &cst.Rgt, Simc, Compnt, Mpath, Wd, Exsf, Schdl, cst.Type)
+				err = ctlrgtptr(rgt, &cst.Rgt, Simc, Compnt, Mpath, Wd, Exsf, Schdl, cst.Type)
 			}
 
 			if err != nil {
 				// C版 escntldat.c: `sprintf(Er, " %s = %s", s, st)` と
 				// **先頭に空白**が入る(実測: `xxx <Contrldata> xxx  Foo = 5`)。
-				Eprint(Simc.msg(), "<Contrldata>", fmt.Sprintf(" %s = %s", set.Lft, set.Rgt))
+				Eprint(Simc.msg(), "<Contrldata>", fmt.Sprintf(" %s = %s", lft, rgt))
 				// エラーがあった場合、Cstをnilにする
 				// これにより、Contlschdlrでif Contl.Cst != nilチェックを通過しない
 				Contl.Cst = nil
@@ -291,23 +296,24 @@ func buildContl(b *Building, Ct *[]*CONTL, Ci *[]*CTLIF,
 
 		// TVALV のエントリは CONTL を作らない
 		// (C版は `Contl--; Ctlst--;` でエントリを捨てる)。
-		if d.Valv == nil {
+		if c.Valve == nil {
 			*Ct = append(*Ct, Contl)
 			*Cs = append(*Cs, Contl.Cst)
 		}
 	}
 }
 
-// resolveContlLoad は `LOAD` 系トークンの DTO から負荷モードのポインタを作る。
+// resolveContlLoad は `LOAD` の負荷モード(`LOAD:` の後ろの切替スケジュール名・モード文字。
+// nil は `LOAD` 単独)から負荷モードのポインタを作る。
 // 名前解決に失敗したときは C版と同じく入力エラーを出して nil を返す
 // (その設定式は通常のシステム変数への代入として扱われる)。
-func resolveContlLoad(ld *ContlLoad, Schdl *SCHDL, hcload *ControlSWType, ferr msgOut) *ControlSWType {
-	if ld.Switch == nil {
+func resolveContlLoad(swName *string, Schdl *SCHDL, hcload *ControlSWType, ferr msgOut) *ControlSWType {
+	if swName == nil {
 		// `LOAD` 単独 → 冷暖房負荷
 		return hcload
 	}
 
-	sw := *ld.Switch
+	sw := *swName
 
 	// C版: strlen(s + 5) == 1 && *(s + 5) == HEATING_LOAD
 	if len(sw) == 1 && ControlSWType(sw[0]) == HEATING_LOAD {
@@ -325,7 +331,7 @@ func resolveContlLoad(ld *ContlLoad, Schdl *SCHDL, hcload *ControlSWType, ferr m
 		return &Schdl.Isw[i]
 	}
 
-	// C版は入力トークンそのもの(`LOAD:H` など)を出す。DTO には生トークンが
+	// C版は入力トークンそのもの(`LOAD:H` など)を出す。Building には生トークンが
 	// 無いので `LOAD:` + 切替名で再構成する(dto_contl.go の注意書き参照)。
 	Eprint(ferr, "<Contrldata>", "LOAD:"+sw)
 	return nil

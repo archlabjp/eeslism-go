@@ -14,7 +14,9 @@ Go の値として表現します。
 
 `;` で区切られた1エントリが1つの CONTL(制御ロジック)に対応します。
 対応する内部モデルは CONTL / CTLIF / CTLST (control.go)。
-変換は buildContl (escntldat.go) が行います。
+DTO は lift で Building の制御(Control)になり、buildContl (escntldat.go) が Building から
+内部モデルを構築します(DTO は読みません。条件式だけは名前の形の ContlCond にして buildContlCond に渡します)。
+下の表の DTO のフィールドは Control の対応するフィールド(参照は名前に戻したもの)と読み替えてください。
 
 # buildContl が持つ名前解決
 

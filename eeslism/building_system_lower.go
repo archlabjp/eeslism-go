@@ -422,7 +422,7 @@ func (l *lowerer) flowSpec(f *FlowSpec) *PathFlowSpec {
 	return &PathFlowSpec{}
 }
 
-// controls は制御を名前の形にする(lower と構築が使う)。
+// controls は制御を名前の形にする(lower が使う)。
 func (l *lowerer) controls() *ContlInput {
 	in := &ContlInput{}
 	for _, c := range l.b.Controls.items {
@@ -448,16 +448,7 @@ func (l *lowerer) controlDef(c *Control) ContlDef {
 	for _, s := range c.Settings {
 		st := ContlSet{Lft: l.varName(s.Left), Rgt: l.varName(s.Right)}
 		if s.Load != nil {
-			ld := &ContlLoad{}
-			switch {
-			case s.Load.Switch != "":
-				n := l.switchName(s.Load.Switch)
-				ld.Switch = &n
-			case s.Load.Mode != "":
-				m := s.Load.Mode
-				ld.Switch = &m
-			}
-			st.Load = ld
+			st.Load = &ContlLoad{Switch: l.loadSwitchName(s.Load)}
 			st.LoadComp = l.elementName(s.LoadElement)
 		}
 		d.Sets = append(d.Sets, st)
@@ -468,6 +459,20 @@ func (l *lowerer) controlDef(c *Control) ContlDef {
 	return d
 }
 
+// loadSwitchName は `LOAD:` の後ろの名前(切替スケジュール名・モード文字。`LOAD` 単独は nil)。
+func (l *lowerer) loadSwitchName(ld *LoadMode) *string {
+	switch {
+	case ld.Switch != "":
+		n := l.switchName(ld.Switch)
+		return &n
+	case ld.Mode != "":
+		m := ld.Mode
+		return &m
+	}
+	return nil
+}
+
+// cond は条件式を名前の形(ContlCond。lower が書く条件式・構築の buildContlCond・カーテンの条件式)にする。
 func (l *lowerer) cond(c *Condition) ContlCond {
 	out := ContlCond{Lft1: l.varName(c.Left), Op: c.Op, Rgt: l.varName(c.Right)}
 	if c.Left2 != nil {

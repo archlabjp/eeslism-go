@@ -327,8 +327,8 @@ buildGdat の分割(Go 独自。doc/library_api_design.md「建物モデル Buil
 テキスト経路はパース段(parseInputDocument)で GDAT を読んだ時点に、
 入力エラーの検査(checkGdat)・標準出力の通常メッセージ(printGdat)・ログファイルの
 作成(openGdatLog。後続セクションのパース時の診断出力の行き先)だけを行い、
-実行条件の Simc / Wd への適用(applyGdat)は applyInputDocument が InputDocument から行う。
-Building 経路(Run)はパースを通らないので、applyInputDocument がログファイルも作る。
+実行条件の Simc / Wd への適用(applyGdat)は applyBuilding が Building.Run から行う。
+Run はパースを通らないので、applyBuilding がログファイルも作る。
 buildGdat はこの4つを C版 Gdata と同じ順に行う(単体テスト・Gdata 用)。
 */
 

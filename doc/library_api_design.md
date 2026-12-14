@@ -855,7 +855,8 @@ InputDocument ─buildModel→ Model(内部) → 計算
   切り離し(`applyInputDocument`)、`Run(ctx, b, opts)`・`ParseBuilding`・`(*Building).Format` を足した。
   CLI もテキスト → InputDocument → (条件付きで)Building → InputDocument → 既存の `buildModel` を通す。
 - **段階3(機器・系統・制御。下記「Building の機器・系統・制御(段階3)」)**: EQPCAT・SYSCMP・SYSPTH・CONTL を型で表した。
-- **段階②(進行中)**: `buildModel` を Building 直受けに書き換える(下記「buildModel の Building 直受け(段階②)」)。
+- **段階②(完了)**: `buildModel` を Building 直受けに書き換えた(下記「buildModel の Building 直受け(段階②)」)。
+- **段階③**: CLI も含めて経路を「テキスト → InputDocument → Building → Model」の1本にした(下記「経路の一本化(段階③)」)。
 - **範囲**: GDAT、SCHTB/SCHNM、WEEK、EXSRF、WALL(wbmlist の材料カタログを含む)、WINDOW、SUNBRK、
   PCM、ROOM(室・部位・窓・隣室・カーテン)、RAICH/VENT、RESI、APPL、(段階3で)EQPCAT/SYSCMP/SYSPTH/CONTL。
   VCFILE・日影の幾何(VCFILE/COORDNT/OBS/POLYGON/TREE/SHDSCHTB 等)は `Raw` で素通し。
@@ -999,7 +1000,7 @@ godoc の `ExampleBuilding`(`building_example_test.go`)も参照。
 ```
 テキスト ─ParseBuilding→ Building ─Run→ 計算(.es は EntryOptions.Output へ)
                             └─Format→ テキスト(C版でも同じ入力を確かめられる)
-CLI: テキスト → parse → InputDocument →(viaBuilding: lift → Validate → lower)→ InputDocument → apply → build → 計算
+CLI: テキスト → parse → InputDocument → lift → Building → apply → build → 計算(段階③。Validate は Run だけ)
 ```
 
 ### 公開 API(`building_run.go`・`building_format.go`)
@@ -1085,6 +1086,8 @@ EQPCAT の reflist/pumpfanlst)を読む。
 `EntryContext` の本体は `runEntry(ctx, efl_path, opts, files, read)` に切り出した(read がテキスト/Building)。
 
 ### CLI の Building 経由(`viaBuilding`)
+
+(段階③で廃止。テキストはすべて Building を通る。下記「経路の一本化(段階③)」)
 
 `Eeinput` は parse の後に `viaBuilding(doc)` を呼び、lift → Validate → lower した文書で build する。
 ただし lower は表現を正規化する(ROOM のラベルの明示/省略位置、SCHNM の再グループ化、RESI/APPL の室順への
@@ -1749,6 +1752,9 @@ Format したテキストを C 版で計算した .es を `testdata/building_geo
 
 ## buildModel の Building 直受け(段階②)
 
+(段階③で、以下の「構築元の Building は2通り」・viaBuilding・`buildingFor`・`lowerForBuild` は無くなった。テキスト経路も
+Building 全体から構築する。下記「経路の一本化(段階③)」。)
+
 段階①(上記「Building の計算・読み込み・書き出し(段階2)」)では Run も CLI も Building → lower → InputDocument →
 buildModel で、build が読むのは InputDocument の DTO だった。段階②では **構築処理 buildXxx が Building の型を読む** ように
 セクションごとに書き換える。
@@ -1844,6 +1850,116 @@ snapshot check 115 ケース / 3259 ファイル一致)を通した。
   `Room.SupplyAirInlets` にまとめない。重複の入力エラー・`_CW` への `-type FLI` の副作用を C版どおりにするため)、
   表せない書き方(`-c` と `-type` の両方、解釈できない `-V`・`-Tinit` 等)も失敗にせず表せる所まで読む。
   EQPCAT だけの lift も STANK の `-S` で失敗しない。Building 全体の lift は従来どおりこれらを `*LiftError` にする。
+
+### 経路の一本化(段階③。2026-12-14)
+
+**方針(利用者の判断)**: (A) CLI もライブラリも「テキスト → InputDocument → Building(lift)→ Model」の1本にする。
+viaBuilding の条件付きの選択・`sameBuildOrder`/`canonCompnt` の比較・`sectionBuilding`(セクションだけの lift からの構築)・
+lowerForBuild の目印のセクションをなくし、buildModel は Building だけを受け取る。(B) その後、テキストの書き方を残す
+非公開フィールドをなくし、Building の型付きの値から構築する。壊れた入力のエラーメッセージの C との一致は緩める
+(文言・数値の書式は変わってよい。正常な入力の結果は一切変えない・壊れた入力は同じ終了コードで拒む・
+メッセージは問題の要素/セクションを示す・panic しない・C と Go が受け付けていた入力は受け付け続ける)。
+
+#### 調査: viaBuilding を通らなかった入力
+
+比較テスト114 + シード20 + 回帰(Core・A・B・C・Dup・Expr・Calc)173 = 307 入力で、変更前の viaBuilding の各段を当てた
+(`liftInputDocument` → `Validate` → `lowerInputDocument` → `sameBuildOrder`)。
+
+| 段 | 入力数 | 変更前の結果 | 内訳 |
+|---|---|---|---|
+| 通った(lower した文書で構築) | 141 | 正常 131・実行時エラー 10 | — |
+| パースで停止 | 71 | 全部入力エラー | パース段は変えないので影響なし |
+| lift の `*LiftError` | 30 | 全部入力エラー | STANK の `-S` の表せない語 14、SYSCMP の `-V` の表せない語・`t=` 無し・`x=` 2回 等 8、同じセクションの2回目 3、未定義の室への VENT/APPL 2、室の `-Nin` 2回 1、`-Tinit` の表せない語 1、依存先より前の ROOM 1 |
+| Validate の問題 | 54 | 全部入力エラー | 参照切れ・必須項目・範囲(外皮 30・機器系統 16・値/式の名前 4 等) |
+| `sameBuildOrder` が不一致 | 11 | 正常 2・入力エラー 9 | 正常の2件は標準住宅(比較テストとシード)の RESI/APPL の行の順(lower は室の順に並べる)。入力エラーの9件は RESI/APPL の整列・VENT の後勝ち等で最初のエラーが変わりうるもの |
+
+正常な入力で Building 全体を通らなかったのは標準住宅の2件だけで、どちらも lower の行の並べ替えは結果を変えない
+(snapshot で確認)。ほかに、回帰ケースには無いが C 版と変更前の Go 版が計算する書き方として次を探した
+(シードを加工した 80 入力。C 版でも実行して確かめた): **同じセクションの2回目**(TITLE・GDAT・EXSRF・PCM・WALL・WINDOW・
+SUNBRK・ROOM・EQPCAT・CONTL・COORDNT・TREE・POLYGON・SHDSCHTB。lift は `*LiftError`)、**依存先より前のセクション**
+(PCM が WALL・ROOM の後、CONTL が SYSCMP/SYSPTH の前、COORDNT が EXSRF の前、GDAT が RESI の後。lift は `*LiftError`)、
+**SYSCMP の `-c` と `-type` の両方・室の行の `-Nin` 以外の指定・FLI の `t`/`x` 以外の名前・`-Tinit` と `-V` の両方**
+(lift は `*LiftError`)。いずれも C 版は計算し(終了コード 0)、変更前の Go 版も 25 入力で計算していた。
+
+#### 方式
+
+- **CLI(`Eeinput`)**: parse → `liftInputDocument` → `eeinputBuilding`(`applyBuilding` → `buildModel(b, env, ...)`)。
+  lift が拒む入力は入力エラー(`buildingInputErrorExit`: `xxx <Building> xxx 行 N: <セクション> を Building で表せません: ...`、
+  終了コード 1。構築が C 版の終了コードで止めていたもの(FLI の `t=` 無し・`=` の無い語 = `EXIT_FLIN`)はその終了コード
+  (`LiftError.code`))。**CLI は Validate を呼ばない**(Validate は C 版より厳しい検査 — 負の窓の高さ等 — を含み、C 版が
+  計算する入力を拒んでしまう。入力エラーは従来どおり構築が C 版の規則で見つける)。Run は従来どおり Validate を呼ぶ。
+  CLI も元の入力の行番号を記録する(`eesprera`/`eespre` の行の表。`.ewk` 等の出力は変わらない)。
+- **buildModel(b, env, Ipath, Simc, M)**: InputDocument を受け取らない。構築の順は `b.sectionOrder()`(既定は
+  `liftSectionOrder`。Building に無いセクションは `hasSection` で飛ばす)、VCFILE は `Raw` の `After` の位置。
+  `env`(`buildEnv`)は `applyBuilding` が作る GDAT の適用結果と、Run で Building に材料・圧縮機特性・ポンプ特性が
+  無いときにカタログから読んだもの。題目・GDAT・WEEK は Building(`Title`・`Run`・`WeekStart`)から `applyBuilding` が適用する。
+- **セクションの順と2回目のセクション**: lift はセクションの重複・順序で拒まない。テキストの順が既定と違うか、同じセクションが
+  2回以上あるときだけ、構築の順を非公開の `Building.buildOrder`(`[]buildStep`。JSON に出ない、Clone は引き継ぐ)に記録する。
+  Building が表すのは最後のセクションで、前のセクションは DTO のまま構築の順に残し、その位置でそのセクションだけを lift して
+  構築する(`liftedSection`)。構築はどれも参照を名前に戻して C 版の規則でその時点の内部モデルを引くので、テキストどおりに
+  「前のセクションを構築してから後のセクションで置き換える(WALL は Go 版の従来どおり追加)」「依存先より前のセクションは
+  その時点で構築済みのものだけを引く」になる。lower(Format)は最後のセクションだけを書く。
+- **SYSCMP**: 室の行に `-Nin` 以外も書いた行は(テキストと同じく)組込み要素と同じ名前の要素として残す。`-c` と `-type` の
+  両方・`-Tinit` と `-V` の両方は両方を残す(構築はカタログ → `-type`、`-Tinit` を優先)。FLI の `t`・`x` 以外の名前は捨てる
+  (`flindat` も読み捨てる)。
+- 削除: `viaBuilding`・`sameBuildOrder`・`canonCompnt`・`lowerForBuild`・`builtFromBuilding`・`InputDocument.building`・
+  `buildingFor`/`buildingForRoom`・`scheduleBuilding`・`applyInputDocument`・`eeinputDocument`・テスト専用の
+  `EntryOptions.directDoc` と `TestEntry_ViaBuildingMatchesDirect`。`sectionBuilding` は `liftedSection` に改名し、C 版の
+  関数名の読み込み関数(Exsfdata 等。テスト用)と2回目のセクションの前のものだけが使う。
+- `FuzzEntryBuilding` の不変条件は「CLI と、lift → lower で正規化した文書を CLI と同じく計算した結果が、正常な入力では
+  .es・標準出力まで一致し、入力エラーではどちらも `*ExitError`、panic しない」にした(Building を通らない経路が無くなったため)。
+
+#### 検証
+
+変更前(03e0c24)と変更後で、307 入力と上の 80 入力 + SYSCMP の書き方 9 入力の全部について終了コード・`.es` の
+ハッシュ・`xxx` のメッセージを比べた。**新たに受け付けた入力・新たに拒んだ入力は無い**。正常に終わる入力の `.es` はすべて一致
+(2回目のセクション・依存先より前のセクションの入力も)。終了コードは全入力で同じ。メッセージが変わったのは入力エラーの
+回帰ケース 32 件と加工した入力 6 件(下表)。snapshot check は 116 ケース 3283 ファイル完全一致。
+
+回帰ケース(`entry_fuzz_regress*_test.go` の `wantOut`。終了コードはすべて同じ):
+
+| ケース | 変更前 | 変更後 |
+|---|---|---|
+| 001_Qischdlr | `xxxx  CBEResi` | `xxxx  MBResi` |
+| 035_Roomvar | `xxx <Roomvar> xxx Room=TestRoom 給気の入口 1 が経路(SYSPTH)に接続されていません` | `xxx <Roomelm> xxx Room=TestRoom 給気の入口 1 が経路(SYSPTH)に接続されていません` |
+| 036_Roomvar | `xxx <Roomvar> xxx SolarPanel 放射パネルが経路(SYSPTH)に接続されていません` | `xxx <Roomelm> xxx SolarPanel 放射パネルが経路(SYSPTH)に接続されていません` |
+| 063_buildAppl | `xxx <idroom> xxx Room== xxxxx APPL xxxxx : =` | `xxx <Building> xxx 行 1: APPL を Building で表せません: 室 \"=\" が ROOM にありません` |
+| 067_buildResi | `xxx <idroom> xxx Room=EXSRF xxxxx RESI xxxxx : EXSRF` | `xxx <Building> xxx 行 29: RESI を Building で表せません: 室 \"EXSRF\" が ROOM にありません` |
+| 076_buildVent | `xxx <idroom> xxx Room=m xxxxx RAICH or VENT xxxxx : m` | `xxx <Building> xxx 行 1: VENT を Building で表せません: 室 \"m\" が ROOM にありません` |
+| FLI_without_t | `xxx <flindat> xxx _OAJ t=\n` | `xxx <Building> xxx 行 517: SYSCMP を Building で表せません: _OAJ -V: t= がありません` |
+| 015_Elmalloc | `xxx Elmalloc xxx _OAK -V t=Ta x=xa x=xa\n` | `xxx <Building> xxx 行 515: SYSCMP を Building で表せません: _OAK -V: x= が2回あります` |
+| 037_Stankcfv | `<*envptr> \n` | `xxx <Building> xxx 行 100: EQPCAT を Building で表せません: STANK testtank: 内蔵熱交換器 \"C:1_d=\\x80\" を表せません` |
+| 038_Stankint | `xxx <Stankint> xxx Name=Tank Tinit=\xdd\xaa\x16\xba\x88g1\xe4\xee\n` | `xxx <Building> xxx 行 29: EQPCAT を Building で表せません: STANK testtank: 流入出口 \"DSc-1\" を表せません` |
+| 039_Stankmemloc | `xxx <Stankmemloc> xxx Name=Tank :1����_D:5-oo1\n` | `xxx <Building> xxx 行 28: EQPCAT を Building で表せません: STANK testtank: 流入出口 \":1\\xfc\\xfc\\xfc\\xfc_D:5-oo1\" を表せません` |
+| 040_Stankmemloc | `xxx <Stankmemloc> xxx Name=Tank :1����_\n` | `xxx <Building> xxx 行 28: EQPCAT を Building で表せません: STANK testtank: 流入出口 \":1\\xfc\\xfc\\xfc\\xfc_\" を表せません` |
+| 041_Stankmemloc | `xxx <Stankmemloc> xxx Name=r N=.\n` | `xxx <Building> xxx 行 1: EQPCAT を Building で表せません: STANK testtank: 槽分割 \"N=.\" を表せません` |
+| 042_Stankmemloc | `xxx <Stankmemloc> xxx Name=Tank :-oo1\n` | `xxx <Building> xxx 行 28: EQPCAT を Building で表せません: STANK testtank: 流入出口 \":-oo1\" を表せません` |
+| 043_Stankmemloc | `xxx <Stankmemloc> xxx Name=Tank :5-o\n` | `xxx <Building> xxx 行 28: EQPCAT を Building で表せません: STANK testtank: 流入出口 \":5-o\" を表せません` |
+| 044_Stankmemloc | `xxx <Stankmemloc> xxx Name=Tank :1����_\n` | `xxx <Building> xxx 行 28: EQPCAT を Building で表せません: STANK testtank: 流入出口 \":1\\xfc\\xfc\\xfc\\xfc_\" を表せません` |
+| 045_Stankmemloc | `xxx <Stankmemloc> xxx Name=Tank :1_d=��_\n` | `xxx <Building> xxx 行 28: EQPCAT を Building で表せません: STANK testtank: 流入出口 \":1_d=\\xfb\\xf0_\" を表せません` |
+| 046_Stankmemloc | `xxx <Stankmemloc> xxx Name=Tank C:1_d=0.025_\x10.5\n` | `xxx <Building> xxx 行 504: EQPCAT を Building で表せません: STANK testtank: 内蔵熱交換器 \"C:1_d=0.025_\\x10.5\" を表せません` |
+| 049_Stheatint | `xxx Stheatinit xxx Name=StorageHeater  Tinit=TestRoom\n` | `xxx <Building> xxx 行 13: SYSCMP を Building で表せません: StorageHeater: -Tinit \"TestRoom\" を表せません` |
+| 050_Sysupv | `xxx <Sysupv> xxx Room=6 放射パネル(0)が未定義です\n` | `xxx <Roomelm> xxx  放射パネルが経路(SYSPTH)に接続されていません` |
+| 051_Sysvar | `xxx Compodata xxx TestRoom -Nin 1\n` | `xxx <Building> xxx 行 43: SYSCMP を Building で表せません: 室 TestRoom の -Nin が2回あります` |
+| 066_buildPath | `xxx <Stankmemloc> xxx Name=Tank N=0\n` | `xxx <Building> xxx 行 100: EQPCAT を Building で表せません: STANK testtank: 流入出口 \"5\" を表せません` |
+| 147_pelmci | `xxx Pathdata <pelmci> xxx TestRoom\n` | `xxx <Building> xxx 行 9: APPL を Building で表せません: 室 \"TestRoom\" が ROOM にありません` |
+| 148_pelmco | `xxx <Stankmemloc> xxx Name=Tank -S\n` | `xxx <Building> xxx 行 29: EQPCAT を Building で表せません: STANK testtank: 流入出口 \"1_d=0.025_3.5\" を表せません` |
+| 155_rmacdat | `xxx <rmacdat> xxx Qc=1/0\n` | `xxx <Building> xxx 行 41: SYSCMP を Building で表せません: RoomAC -V: \"Qc=1/0\" を表せません` |
+| 156_rmacdat | `xxx <rmacdat> xxx Qcmax=50\x7f\xff\n` | `xxx <Building> xxx 行 41: SYSCMP を Building で表せません: RoomAC -V: \"Qcmax=50\\x7f\\xff\" を表せません` |
+| 157_rmacdat | `xxx <rmacdat> xxx Qh=2500T\n` | `xxx <Building> xxx 行 9: APPL を Building で表せません: 室 \"TestRoom\" が ROOM にありません` |
+| 158_rmacdat | `xxx <rmacdat> xxx Qhmax=abc\n` | `xxx <Building> xxx 行 41: SYSCMP を Building で表せません: RoomAC -V: \"Qhmax=abc\" を表せません` |
+| 159_rmacdat | `xxx <rmacdat> xxx COPc=1/0\n` | `xxx <Building> xxx 行 41: SYSCMP を Building で表せません: RoomAC -V: \"COPc=1/0\" を表せません` |
+| 160_rmacdat | `xxx <rmacdat> xxx COPh=FPS-50\n` | `xxx <Building> xxx 行 41: SYSCMP を Building で表せません: RoomAC -V: \"COPh=FPS-50\" を表せません` |
+| 165_stofc | `xxx <Boicaint> xxx BOI testboi Qo=\n` | `xxx <Building> xxx 行 39: EQPCAT を Building で表せません: STANK testtank: 流入出口 \";\" を表せません` |
+| 168_stoint | `xxx <Stankmemloc> xxx Name=Tank N=0\n` | `xxx <Building> xxx 行 1: EQPCAT を Building で表せません: STANK testtank: 流入出口 \"5\" を表せません` |
+| Compodata_type_ROOM | `xxx Compodata xxx ROOM\n` | `xxx <Building> xxx 行 41: SYSCMP を Building で表せません: RoomAC -V: 種類 \"ROOM\" の -V/-S は表せません` |
+
+- 001_Qischdlr: RESI の行を室の順に構築するので、最初に見つかる名前の誤りが別の行になった。
+- 035/036_Roomvar・050_Sysupv: 2回目の SYSPTH/ROOM の前のものをテキストの位置で構築するようになり、C 版より前の
+  検査(`Roomelm`)で止まる。
+- 加工した入力: 06_vent_undefined_room・dupalt_APPL/VENT(`<idroom>` → `<Building> 行 N: APPL/VENT を Building で表せません: 室 ... が ROOM にありません`)、
+  dup_SYSCMP_annual_house(`-Nin` 重複で見つかる室が変わった)、cw_vspec(`<flindat> _CW` → `<Building> ... _OAJ -V: "_CW" を表せません`。終了コード 11 のまま)、
+  fli_t_twice(`Elmalloc` → `... t= が2回あります`)、room_nin_twice(`Compodata` → `... -Nin が2回あります`)。
 
 ## context による中断(完了)
 

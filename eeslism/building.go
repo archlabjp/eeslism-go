@@ -55,6 +55,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"iter"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -288,6 +289,12 @@ type Building struct {
 	// lower はこれをそのまま使う(`foo;` のように titleToC で同じ形に戻らない題目も保つ)。
 	titleC string
 
+	// buildOrder はテキストのセクションの順が lower の既定の順(liftSectionOrder)と違うとき、または
+	// 同じセクションが2回以上あるときに lift が記録した構築の順(JSON には出ない。Clone は引き継ぐ)。
+	// buildModel・lower はこの順にする(sectionOrder)。依存先より前に書いたセクションは、C版と同じく
+	// その時点で構築済みのものだけを引く。
+	buildOrder []buildStep
+
 	// Run は計算条件(GDAT)。nil は GDAT が無いことを表す(計算できない)。
 	// 単位は RunOptions の各フィールドの doc を参照(時間間隔 [s]、開始時刻 [時]、初期温度 [℃])。
 	Run *RunOptions `json:"run,omitempty"`
@@ -445,6 +452,7 @@ func (b *Building) Clone() *Building {
 		panic(fmt.Sprintf("eeslism: Building.Clone: %v", err))
 	}
 	c.titleC = b.titleC
+	c.buildOrder = slices.Clone(b.buildOrder) // 前のセクションの DTO は共有(変更しない)
 	// カタログから読んだ Compressors・PumpFanCurves(JSON に出ない。Format が使う)
 	c.eqcatOrigin = b.eqcatOrigin.clone()
 	b.clonePos(c) // 元の入力テキストの位置(JSON に出ない)

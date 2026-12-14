@@ -322,10 +322,15 @@ func (l *sysLifter) components(in *CompntInput) error {
 		line := l.src[d] // 要素の行(SYSCMP の各行の先頭の名前の行)
 		if d.PairName == "" && !l.section {
 			if r, ok := b.isBuiltinName(d.Name); ok {
-				if err := liftBuiltinEntry(r, d, line); err != nil {
+				err := liftBuiltinEntry(r, d, line)
+				if err == nil {
+					continue
+				}
+				if err != errBuiltinOther {
 					return err
 				}
-				continue
+				// -Nin 以外も書いた行は、テキストと同じく組込み要素と同じ名前の要素として残す
+				// (buildCompo は組込み要素への追記として扱い、-Nin 以外は Eqsys への副作用だけが残る)
 			}
 		}
 		c := Component{Name: d.Name, PairName: d.PairName, Type: d.Type,
@@ -339,11 +344,7 @@ func (l *sysLifter) components(in *CompntInput) error {
 		if d.OutPorts == nil {
 			c.OutPorts = nil
 		}
-		if d.Catalog != "" && d.Type != "" {
-			if err := fail(&LiftError{Section: "SYSCMP", Msg: fmt.Sprintf("%s: -c と -type の両方があります", d.Name), Pos: line}); err != nil {
-				return err
-			}
-		}
+		// -c と -type の両方: buildCompo はカタログで種類を決めてから -type で上書きする(両方を残す)
 		if d.Catalog != "" {
 			if e, ok := b.catalogByName(d.Catalog); ok {
 				c.Catalog = e.id
@@ -351,12 +352,8 @@ func (l *sysLifter) components(in *CompntInput) error {
 				c.Catalog = CatalogID(UnresolvedRef(d.Catalog))
 			}
 		}
-		if d.Params != nil && d.TInit != nil {
-			if err := fail(&LiftError{Section: "SYSCMP", Msg: fmt.Sprintf("%s: -V/-S と -Tinit の両方があります", d.Name), Pos: line}); err != nil {
-				return err
-			}
-		}
-		if d.Params != nil {
+		// -V/-S と -Tinit の両方: 構築は -Tinit だけを読む(COMPNT.tparmTokens。-V/-S は使われない)
+		if d.Params != nil && d.TInit == nil {
 			if err := fail(liftComponentParams(b, &c, d, l.src, line)); err != nil {
 				return err
 			}
@@ -425,6 +422,10 @@ func (l *sysLifter) elementRefKind(name string, kinds ...EqpType) ElementID {
 	return l.elementRef(name)
 }
 
+// errBuiltinOther は組込み要素と同じ名前の SYSCMP の行に、Room.SupplyAirInlets で表せない指定
+// (室の -Nin 以外)があること(liftBuiltinEntry)。その行は要素として残す。
+var errBuiltinOther = errors.New("builtin entry with other options")
+
 // liftBuiltinEntry は組込み要素と同じ名前の SYSCMP の行(buildCompo は既存の要素への追記として
 // 扱う)を読む。室の `-Nin` だけが効く。`_CW`/`_OA` に `-type FLI`(と `-V`)だけを書いた行は
 // C版でも捨てられるので落とす。それ以外は表せない。
@@ -439,7 +440,7 @@ func liftBuiltinEntry(r *Room, d *CompntDef, line int) error {
 		}
 	}
 	if !isZeroCompntDef(&rest) || (r == nil && d.Nin != nil) {
-		return &LiftError{Section: "SYSCMP", Msg: fmt.Sprintf("組込み要素 %s への指定は -Nin(室)だけを表せます", d.Name), Pos: line}
+		return errBuiltinOther
 	}
 	if r != nil && d.Nin != nil {
 		if r.SupplyAirInlets != nil {
@@ -480,7 +481,10 @@ func liftComponentParams(b *Building, c *Component, d *CompntDef, src posTable, 
 		for i, t := range d.Params {
 			k := strings.IndexByte(t, '=')
 			if k < 0 {
-				return badAt(i, "%q を表せません", t)
+				// 構築(flindat)と同じ終了コードで打ち切る
+				err := badAt(i, "%q を表せません", t)
+				err.(*LiftError).code = EXIT_FLIN
+				return err
 			}
 			v := t[k+1:]
 			switch t[:k] {
@@ -495,11 +499,14 @@ func liftComponentParams(b *Building, c *Component, d *CompntDef, src posTable, 
 				}
 				xv = &v
 			default:
-				return badAt(i, "%q を表せません", t)
+				// t・x 以外の名前は flindat が読み捨てる
 			}
 		}
 		if tv == nil {
-			return bad("t= がありません")
+			// 構築(flindat)と同じ終了コードで打ち切る
+			err := bad("t= がありません")
+			err.(*LiftError).code = EXIT_FLIN
+			return err
 		}
 		l := &sysLifter{b: b}
 		p := &InflowParams{Temperature: l.varRef(*tv, varCtxEnv)}

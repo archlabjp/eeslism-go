@@ -77,12 +77,12 @@ func TestBuildingPos_FuzzRegress(t *testing.T) {
 		"020_Htrcf":                    {"exteriorSurfaces[sroof].alo.ref.expr dangling-ref", `^\s*sroof\s.*alo=abc`, 0},
 		"029_Rmexct":                   {"rooms[LD].surfaces[2].fsol.expr dangling-ref", `fsol=x1`, 0},
 		"contrlif_unresolved_variable": {"rooms[TestRoom].surfaces[4].curtain.condition.right.element dangling-ref", `if \(east_Iw \(east_Iw`, 0},
-		// *LiftError: 未定義の室への APPL/VENT の行、依存先より後にあるセクション・2回目のセクションの名前の行
+		// *LiftError: 未定義の室への APPL/VENT/RESI の行
 		"063_buildAppl": {"lift", `^APPL\s`, 0},
-		"067_buildResi": {"lift", `^ROOM\s*$`, 1},
+		"067_buildResi": {"lift", `^EXSRF\s*$`, 1},
 		"076_buildVent": {"lift", `^VENT\s+m\b`, 0},
-		"147_pelmci":    {"lift", `^EXSRF\b`, 2},
-		"157_rmacdat":   {"lift", `^EXSRF\b`, 2},
+		"147_pelmci":    {"lift", `^APPL\s+TestRoom\b`, 0},
+		"157_rmacdat":   {"lift", `^APPL\s+TestRoom\b`, 0},
 		// 機器の *LiftError: 表せない値(STANK の -S の語)を書いた行
 		"038_Stankint":    {"lift", `^\s*-S\s+N=5\s.*\sDSc-1\s`, 0},
 		"041_Stankmemloc": {"lift", `^EQPCAT\s+STANK\s+testtank\s.*-S\s+N=\.`, 0},
@@ -587,23 +587,22 @@ func TestBuildingPos_AllCases(t *testing.T) {
 				check("controls "+strconv.Itoa(i), c, w)
 			}
 
-			// CLI の経路(Eeinput)は位置を記録しない
+			// CLI の経路(Eeinput)も位置を記録する(lift のエラーの行番号)
 			doc := parseCaseDocument(t, rel)
-			if doc.srcPos != nil {
-				t.Error("CLI path recorded positions")
+			if doc.srcPos == nil {
+				t.Error("CLI path did not record positions")
 			}
 		})
 	}
 }
 
 // TestBuildingPos_SystemLiftErrors: 機器・系統の *LiftError の Pos が表せない値を書いた行
-// (-V・-Tinit・-S は表せない語の行、それ以外は要素の行)を指す。`! @x` の行を期待する行とする。
+// (-V・-Tinit・-S は表せない語の行)を指す。`! @x` の行を期待する行とする。
 func TestBuildingPos_SystemLiftErrors(t *testing.T) {
 	cases := []struct{ name, input string }{
 		{"-V の語", "SYSCMP\n\tIn -type FLI\n\t\t-V t=10\n\t\tbogus * ;   ! @x\n*\n"},
 		{"-Tinit の語", "EQPCAT\n\tSTANK T Vol=1 -S N=2 C:1-2 * ;\n*\nSYSCMP\n\tTk -c T -Tinit (10\n\t\tabc) ;   ! @x\n*\n"},
 		{"-S の語", "EQPCAT\n\tSTANK T Vol=1\n\t\t-S N=2\n\t\tC:1-2 Z ;   ! @x\n\t\t* ;\n*\n"},
-		{"-c と -type", "SYSCMP\n\tA -c X ;\n\tB -c X   ! @x\n\t\t-type FLI ;\n*\n"},
 	}
 	for _, tc := range cases {
 		want := posLineOf(t, strings.ReplaceAll(tc.input, "!", "#"), `#\s*@x\s*$`, 1)

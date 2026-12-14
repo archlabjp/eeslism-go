@@ -109,7 +109,7 @@ var fuzzRegressCasesCore = []fuzzRegressCase{
 		seed:     "rmac.txt",
 		replace:  [][2]string{{"RoomAC -type RMAC -V", "RoomAC -type RMAC ROOM -V"}},
 		wantCode: 1,
-		wantOut:  "xxx Compodata xxx ROOM\n",
+		wantOut:  "xxx <Building> xxx 行 41: SYSCMP を Building で表せません: RoomAC -V: 種類 \"ROOM\" の -V/-S は表せません\n",
 		cNote:    "C は同じ Eprint のあとセグメンテーション違反(終了コード 139)",
 	},
 	{

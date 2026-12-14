@@ -162,14 +162,9 @@ type EntryOptions struct {
 	testHook func(stage string)
 
 	// docHook はパッケージ内テスト専用の差し込み口(非公開)。nil でなければ
-	// parseInputDocument の結果を置き換えてから buildModel に渡す
+	// parseInputDocument の結果を置き換えてから lift する
 	// (Building 経路 lift→lower の検証用。building_roundtrip_test.go)。
 	docHook func(*InputDocument) *InputDocument
-
-	// directDoc はパッケージ内テスト専用(非公開)。true なら Eeinput で Building を経由せず
-	// (viaBuilding を呼ばず)、パースした InputDocument をそのまま build する
-	// (CLI の Building 経由が結果を変えないことの比較用)。
-	directDoc bool
 }
 
 /*
@@ -325,7 +320,6 @@ func runEntry(ctx context.Context, efl_path string, opts EntryOptions, files *ru
 	// 標準出力・標準エラー相当の出力先(nil は出力しない)。
 	Simc.Stdout, Simc.Stderr = opts.Stdout, opts.Stderr
 	Simc.docHook = opts.docHook
-	Simc.directDoc = opts.directDoc
 	if Simc.Stdout == nil {
 		Simc.Stdout = io.Discard
 	}
@@ -428,17 +422,18 @@ func eeReadInput(Simc *SIMCONTL, InFile string, efl_path string) (M *Model, Flou
 	Ifile = filepath.Dir(Ifile)
 
 	// 注釈文の除去
-	bdata0 := Eesprera(s, Simc.files, Simc.msg())
+	// (lineMap・src は元の入力の行番号。lift・Validate の入力エラーの行番号に使う)
+	bdata0, lineMap := eesprera(s, Simc.files, Simc.msg())
 
 	// スケジュ－ルデ－タの作成
 	EWKFile := strings.TrimSuffix(s, filepath.Ext(s))
-	bdata, schtba, schnma, week := Eespre(Simc, bdata0, EWKFile, &key) //key=`WEEK`が含まれているかどうか
+	bdata, schtba, schnma, week, src := eespre(Simc, bdata0, lineMap, EWKFile, &key) //key=`WEEK`が含まれているかどうか
 
 	Simc.File = InFile
 	Simc.Loc = Loc
 
 	// 建築・設備システムデータ入力
-	M, Flout = Eeinput(EWKFile, efl_path, bdata, week, schtba, schnma, Simc, key)
+	M, Flout = eeinputText(EWKFile, efl_path, bdata, week, schtba, schnma, Simc, key, src)
 
 	// 動的カーテンの展開
 	expandDynamicCurtains(Simc, M)

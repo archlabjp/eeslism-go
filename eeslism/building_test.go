@@ -347,33 +347,58 @@ func TestUnitInverseRoundTrip(t *testing.T) {
 	}
 }
 
-// TestBuilding_LiftErrors は Building で表せない InputDocument の並びを lift が
-// *LiftError で拒むことを確かめる。
+// TestBuilding_LiftErrors は Building で表せない InputDocument を lift が *LiftError で拒み、
+// 同じセクションの2回目・依存先より前のセクションは拒まずに構築の順(buildOrder)に記録することを確かめる。
 func TestBuilding_LiftErrors(t *testing.T) {
 	doc := parseCaseDocument(t, "L1_basic/simple_room_vent/simple_room_vent_test.txt")
 	var idx = map[string]int{}
 	for i, s := range doc.Sections {
 		idx[s.Name] = i
 	}
-	cases := map[string]func(d *InputDocument){
-		"duplicate EXSRF": func(d *InputDocument) {
-			d.Sections = append(d.Sections, d.Sections[idx["EXSRF"]])
-		},
-		"ROOM before WALL": func(d *InputDocument) {
-			d.Sections[idx["WALL"]], d.Sections[idx["ROOM"]] = d.Sections[idx["ROOM"]], d.Sections[idx["WALL"]]
-		},
-		"VENT unknown room": func(d *InputDocument) {
-			d.Sections = append(d.Sections, InputSection{Name: "VENT", Vent: &VentInput{Rooms: []VentDef{{RoomName: "Nowhere"}}}})
-		},
+	type want struct {
+		lift  bool     // *LiftError
+		order []string // 構築の順(前のセクションは "-名前")
 	}
-	for name, mut := range cases {
+	cases := map[string]struct {
+		mut  func(d *InputDocument)
+		want want
+	}{
+		"duplicate EXSRF": {func(d *InputDocument) {
+			d.Sections = append(d.Sections, d.Sections[idx["EXSRF"]])
+		}, want{order: []string{"TITLE", "GDAT", "-EXSRF", "WALL", "WINDOW", "ROOM", "VENT", "EQPCAT", "SYSCMP", "SYSPTH", "EXSRF"}}},
+		"ROOM before WALL": {func(d *InputDocument) {
+			d.Sections[idx["WALL"]], d.Sections[idx["ROOM"]] = d.Sections[idx["ROOM"]], d.Sections[idx["WALL"]]
+		}, want{order: []string{"TITLE", "GDAT", "EXSRF", "ROOM", "WINDOW", "WALL", "VENT", "EQPCAT", "SYSCMP", "SYSPTH"}}},
+		"VENT unknown room": {func(d *InputDocument) {
+			d.Sections = append(d.Sections, InputSection{Name: "VENT", Vent: &VentInput{Rooms: []VentDef{{RoomName: "Nowhere"}}}})
+		}, want{lift: true}},
+	}
+	for name, tc := range cases {
 		d := *doc
 		d.Sections = append([]InputSection(nil), doc.Sections...)
-		mut(&d)
-		_, err := liftInputDocument(&d)
+		tc.mut(&d)
+		b, err := liftInputDocument(&d)
 		var le *LiftError
-		if !errors.As(err, &le) {
-			t.Errorf("%s: err = %v, want *LiftError", name, err)
+		if tc.want.lift {
+			if !errors.As(err, &le) {
+				t.Errorf("%s: err = %v, want *LiftError", name, err)
+			}
+			continue
+		}
+		if err != nil {
+			t.Errorf("%s: err = %v", name, err)
+			continue
+		}
+		var got []string
+		for _, st := range b.buildOrder {
+			k := st.kind
+			if st.sec != nil {
+				k = "-" + k
+			}
+			got = append(got, k)
+		}
+		if strings.Join(got, " ") != strings.Join(tc.want.order, " ") {
+			t.Errorf("%s: buildOrder = %v, want %v", name, got, tc.want.order)
 		}
 	}
 }

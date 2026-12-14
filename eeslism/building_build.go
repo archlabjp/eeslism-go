@@ -1,45 +1,142 @@
 /*
 building_build.go (buildModel の構築元。Go 独自)
 
-buildModel は移行済みのセクション(builtFromBuilding)を Building の型から直接構築する
+buildModel は Building の型から直接 Model を構築する
 (doc/library_api_design.md「buildModel の Building 直受け(段階②)」)。
 
-	Run・CLI(viaBuilding が通したとき): Building 全体 ─buildXxx(b)→ Model
-	CLI(それ以外): InputSection ─lift(そのセクションだけ)→ Building ─buildXxx(b)→ Model
+	テキスト(CLI・EntryContext): テキスト ─parse→ InputDocument ─lift→ Building ─buildXxx(b)→ Model
+	Run:                          Building ─Validate→ Building ─buildXxx(b)→ Model
 
 構築処理 buildXxx(b *Building, ...) はセクションごとに1つだけで、両方の経路が共有する。
-テキスト経路で Building 全体を作れない入力(lift・Validate が拒む壊れた入力)は、そのセクションだけを
-lift した Building から構築する。セクションの lift はセクション内の書き方(ラベルの引き継ぎ・単位)を
-解くだけで失敗しない。他のセクションへの参照は未解決の "?名前" のまま残る。
 
-構築は参照を必ず名前に戻してから、C版と同じ規則で内部モデルを名前で引く(refs)。ID で直接
-引かないので、セクションだけの Building(参照が "?名前")と Building 全体(参照が ID)で同じ
-内部モデルになり、入力エラーの文言・終了コードも C版と同じになる。Validate を通った Building は
+構築は参照を名前に戻してから、C版と同じ規則で内部モデルを名前で引く(refs)。未解決の参照
+("?名前")はその名前のまま引くので、C版と同じ入力エラーになる。Validate を通った Building は
 名前が重複しないので、名前で引いても ID と同じ要素になる。
+
+C版の関数名の読み込み関数(Exsfdata・Walldata 等。テスト用)は、そのセクションの DTO だけを
+lift した Building(liftedSection)から構築する。
 */
 package eeslism
 
 import (
 	"encoding/json"
+	"slices"
 	"sort"
 )
 
-// builtFromBuilding は buildModel が Building から直接構築するセクション。
-// それ以外のセクションは InputDocument の DTO から構築する(移行中)。
-var builtFromBuilding = map[string]bool{
-	"EXSRF": true, "PCM": true, "WINDOW": true, "SUNBRK": true, "WALL": true,
-	"ROOM": true, "RAICH": true, "VENT": true, "RESI": true, "APPL": true,
-	"DIVID": true, "COORDNT": true, "OBS": true, "TREE": true, "POLYGON": true, "SHDSCHTB": true,
-	"EQPCAT": true, "SYSCMP": true, "SYSPTH": true, "CONTL": true,
+// hasSection は Building にセクション k(liftSectionOrder の名前)があるか。lower はあるセクション
+// だけを書き、buildModel はあるセクションだけを構築する。
+func (b *Building) hasSection(k string) bool {
+	switch k {
+	case "TITLE":
+		return b.Title != ""
+	case "GDAT":
+		return b.Run != nil
+	case "EXSRF":
+		return b.Exterior != nil || b.ExteriorSurfaces.Len() > 0
+	case "PCM":
+		return b.PCMs.Len() > 0 || len(b.PCMTables) > 0
+	case "WALL":
+		return b.Walls.Len() > 0
+	case "WINDOW":
+		return b.Windows.Len() > 0
+	case "SUNBRK":
+		return b.Sunbreaks.Len() > 0
+	case "ROOM":
+		return b.Rooms.Len() > 0
+	case "RESI":
+		for _, r := range b.Rooms.items {
+			if r.Occupants != nil {
+				return true
+			}
+		}
+		return false
+	case "APPL":
+		for _, r := range b.Rooms.items {
+			if r.Appliances != nil {
+				return true
+			}
+		}
+		return false
+	case "VENT":
+		for _, r := range b.Rooms.items {
+			if r.Ventilation != nil {
+				return true
+			}
+		}
+		return b.InterRoomVents.Len() > 0
+	case "EQPCAT":
+		return len(b.catalogs()) > 0 || b.Compressors.Len() > 0 || len(b.PumpFanCurves) > 0
+	case "SYSCMP":
+		// 室の要素(SYSCMP)と室の結線(SYSPTH の Roomelm)は機器が無くても必要
+		return b.Rooms.Len() > 0 || b.Components.Len() > 0
+	case "SYSPTH":
+		return b.Rooms.Len() > 0 || b.SystemPaths.Len() > 0
+	case "CONTL":
+		return b.Controls.Len() > 0
+	case "DIVID":
+		return b.ShadowOptions != nil
+	case "COORDNT":
+		return b.Facades.Len() > 0
+	case "OBS":
+		return b.Obstacles.Len() > 0
+	case "TREE":
+		return b.Trees.Len() > 0
+	case "POLYGON":
+		return b.Polygons.Len() > 0
+	case "SHDSCHTB":
+		return b.ShadingSchedules.Len() > 0
+	}
+	return false
 }
 
-// scheduleBuilding はスケジュール(SCHTB・SCHNM)の構築元の Building を返す。文書が Building を
-// lower したものならその Building 全体、そうでなければスケジュールだけを lift した Building。
-func (doc *InputDocument) scheduleBuilding() *Building {
-	if doc.building != nil {
-		return doc.building
+// buildStep は構築の順の1つ(Building.buildOrder)。sec が nil なら Building のセクション kind、
+// nil でなければ同じセクションが2回以上あるテキストの前のセクション(後のもので置き換わる)の DTO で、
+// 構築の時点でそのセクションだけを lift して構築する(liftedSection。C版と同じくテキストの位置で
+// 構築し、入力エラーもテキストと同じに出る)。
+type buildStep struct {
+	kind string
+	sec  *InputSection
+}
+
+// sectionOrder は構築(buildModel)・lower の順(liftSectionOrder の名前。Building に無いものも含む)。
+// 既定は liftSectionOrder。テキストから lift した Building でテキストの順が既定と違えばテキストの順
+// (buildOrder)で、そこに無いセクションは既定の順の直前のセクションの後に置く。
+func (b *Building) sectionOrder() []buildStep {
+	var order []buildStep
+	if b.buildOrder == nil {
+		for _, k := range liftSectionOrder {
+			order = append(order, buildStep{kind: k})
+		}
+		return order
 	}
-	return liftedSchedules(doc.Schtb, doc.Schnm)
+	order = slices.Clone(b.buildOrder)
+	index := func(k string) int {
+		return slices.IndexFunc(order, func(s buildStep) bool { return s.kind == k && s.sec == nil })
+	}
+	for i, k := range liftSectionOrder {
+		if index(k) >= 0 {
+			continue
+		}
+		at := 0
+		for j := i - 1; j >= 0; j-- {
+			if p := index(liftSectionOrder[j]); p >= 0 {
+				at = p + 1
+				break
+			}
+		}
+		order = slices.Insert(order, at, buildStep{kind: k})
+	}
+	return order
+}
+
+// titleText は C版の形の題目(Simc.Title・TITLE セクション)。読んだ題目から Title が変わっていなければ
+// 読んだ C版の形、変わっていれば cTitleText と同じ形(titleToC)。
+func (b *Building) titleText() string {
+	if b.titleC != "" && titleFromC(b.titleC) == b.Title {
+		return b.titleC
+	}
+	return titleToC(b.Title)
 }
 
 // liftedSchedules は SCHTB・SCHNM の DTO だけを lift した Building(Schtable・Schdata・テスト用。
@@ -90,26 +187,10 @@ func (b *Building) annualScheduleDefs() []AnnualScheduleDef {
 	return defs
 }
 
-// buildingFor は sec の構築元の Building を返す。文書が Building を lower したもの
-// (Run・viaBuilding)ならその Building 全体、そうでなければ sec だけを lift した Building。
-func (doc *InputDocument) buildingFor(sec *InputSection) *Building {
-	return doc.buildingForRoom(sec, nil)
-}
-
-// buildingForRoom は buildingFor と同じ。ROOM のセクションだけを lift するときは、構築済みの
-// 外表面 exs の名前で部位の e= を解く(C版 buildRoom と同じく、e= の外表面が無ければ
-// ラベルの外表面を使う。liftRoom)。
-func (doc *InputDocument) buildingForRoom(sec *InputSection, exs []*EXSF) *Building {
-	if doc.building != nil {
-		return doc.building
-	}
-	return sectionBuilding(sec, exs)
-}
-
-// sectionBuilding は sec だけを lift した Building を返す(テキスト経路の構築元)。
-// 他のセクションへの参照は未解決の "?名前" になる。exs は ROOM のときの構築済みの外表面
-// (buildingForRoom)。
-func sectionBuilding(sec *InputSection, exs []*EXSF) *Building {
+// liftedSection は sec だけを lift した Building を返す(C版の関数名の読み込み関数 Exsfdata 等と
+// DTO の単体テスト用。buildModel の経路ではない)。他のセクションへの参照は未解決の "?名前" になる。
+// exs は ROOM のときの構築済みの外表面(C版 Roomdata と同じく、e= の外表面が無ければラベルの外表面を使う)。
+func liftedSection(sec *InputSection, exs []*EXSF) *Building {
 	b := &Building{}
 	b.init()
 	switch sec.Name {
@@ -179,7 +260,7 @@ func sectionBuilding(sec *InputSection, exs []*EXSF) *Building {
 	return b
 }
 
-// rowRoom は VENT・RESI・APPL の1行のための仮の室を足す(sectionBuilding)。
+// rowRoom は VENT・RESI・APPL の1行のための仮の室を足す(liftedSection)。
 func (b *Building) rowRoom(name string) *Room {
 	return b.Rooms.Get(b.Rooms.Add(Room{Name: name}))
 }
@@ -187,76 +268,76 @@ func (b *Building) rowRoom(name string) *Room {
 // liftedDivid・liftedCoordnt・liftedObs・liftedTree・liftedPolygon・liftedShdschtb は日影計算の
 // 幾何の DTO だけを lift した Building(dividdata 等・テスト用)。
 func liftedDivid(in *DividInput) *Building {
-	return sectionBuilding(&InputSection{Name: "DIVID", Divid: in}, nil)
+	return liftedSection(&InputSection{Name: "DIVID", Divid: in}, nil)
 }
 
 func liftedCoordnt(in *CoordntInput) *Building {
-	return sectionBuilding(&InputSection{Name: "COORDNT", Coordnt: []*CoordntInput{in}}, nil)
+	return liftedSection(&InputSection{Name: "COORDNT", Coordnt: []*CoordntInput{in}}, nil)
 }
 
 func liftedObs(in *ObsInput) *Building {
-	return sectionBuilding(&InputSection{Name: "OBS", Obs: in}, nil)
+	return liftedSection(&InputSection{Name: "OBS", Obs: in}, nil)
 }
 
 func liftedTree(in *TreeInput) *Building {
-	return sectionBuilding(&InputSection{Name: "TREE", Tree: in}, nil)
+	return liftedSection(&InputSection{Name: "TREE", Tree: in}, nil)
 }
 
 func liftedPolygon(in *PolygonInput) *Building {
-	return sectionBuilding(&InputSection{Name: "POLYGON", Polygon: in}, nil)
+	return liftedSection(&InputSection{Name: "POLYGON", Polygon: in}, nil)
 }
 
 func liftedShdschtb(in *ShdschtbInput) *Building {
-	return sectionBuilding(&InputSection{Name: "SHDSCHTB", Shdschtb: in}, nil)
+	return liftedSection(&InputSection{Name: "SHDSCHTB", Shdschtb: in}, nil)
 }
 
 // liftedEqcat は EQPCAT の DTO と参照カタログだけを lift した Building(Eqcadata・テスト用)。
 func liftedEqcat(in *EqcatInput, compressors []RefCompressorSpec, curves []PumpFanCurveSpec) *Building {
-	return sectionBuilding(&InputSection{Name: "EQPCAT", Eqcat: in, RefCompressors: compressors, PumpFanCurves: curves}, nil)
+	return liftedSection(&InputSection{Name: "EQPCAT", Eqcat: in, RefCompressors: compressors, PumpFanCurves: curves}, nil)
 }
 
 // liftedExsrf は EXSRF の DTO だけを lift した Building(Exsfdata・テスト用)。
 func liftedExsrf(in *ExsrfInput) *Building {
-	return sectionBuilding(&InputSection{Name: "EXSRF", Exsrf: in}, nil)
+	return liftedSection(&InputSection{Name: "EXSRF", Exsrf: in}, nil)
 }
 
 // liftedPCM は PCM の DTO だけを lift した Building(PCMdata・テスト用)。
 func liftedPCM(in *PCMInput) *Building {
-	return sectionBuilding(&InputSection{Name: "PCM", PCM: in}, nil)
+	return liftedSection(&InputSection{Name: "PCM", PCM: in}, nil)
 }
 
 // liftedWindow は WINDOW の DTO だけを lift した Building(Windowdata・テスト用)。
 func liftedWindow(in *WindowInput) *Building {
-	return sectionBuilding(&InputSection{Name: "WINDOW", Window: in}, nil)
+	return liftedSection(&InputSection{Name: "WINDOW", Window: in}, nil)
 }
 
 // liftedSunbrk は SUNBRK の DTO だけを lift した Building(Snbkdata・テスト用)。
 func liftedSunbrk(in *SunbrkInput) *Building {
-	return sectionBuilding(&InputSection{Name: "SUNBRK", Sunbrk: in}, nil)
+	return liftedSection(&InputSection{Name: "SUNBRK", Sunbrk: in}, nil)
 }
 
 // liftedWall は WALL の DTO と材料カタログだけを lift した Building(Walldata・テスト用)。
 func liftedWall(in *WallInput, catalog []WallMaterial) *Building {
-	return sectionBuilding(&InputSection{Name: "WALL", Wall: in, WallCatalog: catalog}, nil)
+	return liftedSection(&InputSection{Name: "WALL", Wall: in, WallCatalog: catalog}, nil)
 }
 
 // liftedVent・liftedResi・liftedAppl は VENT・RESI・APPL の DTO だけを lift した Building
 // (Ventdata・Residata・Appldata・テスト用)。
 func liftedVent(in *VentInput) *Building {
-	return sectionBuilding(&InputSection{Name: "VENT", Vent: in}, nil)
+	return liftedSection(&InputSection{Name: "VENT", Vent: in}, nil)
 }
 
 func liftedResi(in *ResiInput) *Building {
-	return sectionBuilding(&InputSection{Name: "RESI", Resi: in}, nil)
+	return liftedSection(&InputSection{Name: "RESI", Resi: in}, nil)
 }
 
 func liftedAppl(in *ApplInput) *Building {
-	return sectionBuilding(&InputSection{Name: "APPL", Appl: in}, nil)
+	return liftedSection(&InputSection{Name: "APPL", Appl: in}, nil)
 }
 
 // liftedRoom は ROOM の DTO だけを lift した Building(Roomdata・テスト用)。exs は構築済みの外表面。
 func liftedRoom(in *RoomInput, exs []*EXSF) *Building {
-	return sectionBuilding(&InputSection{Name: "ROOM", Room: in}, exs)
+	return liftedSection(&InputSection{Name: "ROOM", Room: in}, exs)
 }
 
 // conditionCode はカーテンの条件式の文字列表現(lower と同じ)。
@@ -315,15 +396,15 @@ func jsonCode(v any) string {
 
 // liftedContl は CONTL の DTO だけを lift した Building(Contrldata・テスト用)。
 func liftedContl(in *ContlInput) *Building {
-	return sectionBuilding(&InputSection{Name: "CONTL", Contl: in}, nil)
+	return liftedSection(&InputSection{Name: "CONTL", Contl: in}, nil)
 }
 
 // liftedPath は SYSPTH の DTO だけを lift した Building(Pathdata・テスト用)。
 func liftedPath(in *PathInput) *Building {
-	return sectionBuilding(&InputSection{Name: "SYSPTH", Path: in}, nil)
+	return liftedSection(&InputSection{Name: "SYSPTH", Path: in}, nil)
 }
 
 // liftedCompnt は SYSCMP の DTO だけを lift した Building(Compodata・テスト用)。
 func liftedCompnt(in *CompntInput) *Building {
-	return sectionBuilding(&InputSection{Name: "SYSCMP", Compnt: in}, nil)
+	return liftedSection(&InputSection{Name: "SYSCMP", Compnt: in}, nil)
 }

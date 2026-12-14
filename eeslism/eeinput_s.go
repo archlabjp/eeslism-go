@@ -751,43 +751,55 @@ Eeinput (Energy Simulation Input Data Processing)
     入力データの不備を早期に発見し、シミュレーションの信頼性を確保します。
 
 Go 版は C 版と異なり、全セクションのパース(parseInputDocument: テキスト → InputDocument)を
-先に済ませてから、実行条件(TITLE/GDAT/曜日設定)の適用(applyInputDocument)と
-DTO からのモデル構築(buildModel: InputDocument → Model)を行う(InputDocument のコメント参照)。
+先に済ませ、lift した Building(liftInputDocument)から実行条件(TITLE/GDAT/曜日設定)の適用
+(applyBuilding)とモデル構築(buildModel: Building → Model)を行う(InputDocument のコメント参照)。
 
 この関数は、建物のエネルギーシミュレーションのデータ準備とモデル構築の全体を統括し、
 シミュレーションの正確性、効率性、および再現性を確保するための重要な役割を果たします。
 */
 func Eeinput(Ipath string, efl_path string, bdata, week, schtba, schnma string, Simc *SIMCONTL, key int) (*Model, []*FLOUT) {
+	return eeinputText(Ipath, efl_path, bdata, week, schtba, schnma, Simc, key, nil)
+}
+
+// eeinputText は Eeinput の本体(Go 独自)。src は Eespre の出力と元の入力の行の対応
+// (eespre が返すもの。nil なら行番号は不明)で、lift・Validate のエラーの行番号に使う。
+//
+// テキストはすべて公開モデル Building を通して計算する: parse(テキスト → InputDocument)→
+// lift(InputDocument → Building)→ 構築(Building → Model)。lift が拒む入力(Building で
+// 表せない書き方)は入力エラー(buildingInputErrorExit)。
+func eeinputText(Ipath string, efl_path string, bdata, week, schtba, schnma string, Simc *SIMCONTL, key int, src *inputSrc) (*Model, []*FLOUT) {
 
 	if Simc == nil {
 		panic("Simc is nil")
 	}
 
 	// 全セクションのパース(テキスト → InputDocument。Simc の実行条件には触らない)
-	doc := parseInputDocument(efl_path, bdata, week, schtba, schnma, Simc, key, nil)
+	doc := parseInputDocument(efl_path, bdata, week, schtba, schnma, Simc, key, src)
 	if Simc.docHook != nil {
 		doc = Simc.docHook(doc) // テスト専用(EntryOptions.docHook)
 	}
 
-	// 公開モデル Building を経由する(lift → Validate → lower。入力エラーのある文書は
-	// そのまま。building_run.go)。
-	if !Simc.directDoc {
-		doc = viaBuilding(doc)
+	// Validate は呼ばない: テキストの入力エラーは C版と同じく構築が見つける(Validate は C版より
+	// 厳しい検査を含むので、C版が計算する入力を拒まないように。Run は Validate を呼ぶ)。
+	b, err := liftInputDocument(doc)
+	if err != nil {
+		buildingInputErrorExit(Simc.msg(), err)
 	}
-
-	return eeinputDocument(doc, Ipath, efl_path, Simc, true)
+	// パース段で読んだ曜日設定カタログ(読み直さない)
+	return eeinputBuilding(b, Ipath, efl_path, Simc, true, doc.dayweek)
 }
 
 /*
-eeinputDocument は Eeinput の後半で、InputDocument から実行条件の適用・モデル構築・
+eeinputBuilding は Eeinput の後半で、Building から実行条件の適用・モデル構築・
 計算期間と出力ファイルの設定を行う(Go 独自の関数。テキスト経路の Eeinput と
 Building 経路の Run が共有する)。
 
-parsed はテキストをパースした InputDocument か(parseInputDocument が GDAT を読んだ
-時点でログファイルを作り、カタログを読み込み済み)。false(Building 経路)なら
-applyInputDocument がログファイルを作り、足りないカタログを efl_path から読む。
+parsed はテキストをパースした Building か(parseInputDocument が GDAT を読んだ
+時点でログファイルを作り、カタログを読み込み済み)。false(Run)なら
+applyBuilding がログファイルを作り、足りないカタログを efl_path から読む。
+dayweek はパース段が読んだ曜日設定カタログ(nil なら applyBuilding が読む)。
 */
-func eeinputDocument(doc *InputDocument, Ipath string, efl_path string, Simc *SIMCONTL, parsed bool) (*Model, []*FLOUT) {
+func eeinputBuilding(b *Building, Ipath string, efl_path string, Simc *SIMCONTL, parsed bool, dayweek *DayweekTable) (*Model, []*FLOUT) {
 	M := newModel()
 	Rmvls := M.Rmvls
 
@@ -802,17 +814,17 @@ func eeinputDocument(doc *InputDocument, Ipath string, efl_path string, Simc *SI
 	Nshdpri := 0 // 日よけの影面積出力 (壁体の数)
 
 	// 実行条件(曜日表・題目・GDAT)の Simc / Wd への適用
-	applyInputDocument(doc, efl_path, Simc, &M.Wd, parsed)
+	env := applyBuilding(b, efl_path, Simc, &M.Wd, parsed, dayweek)
 
-	// DTO からのモデル構築
-	b := buildModel(doc, Ipath, Simc, M)
+	// Building からのモデル構築
+	r := buildModel(b, env, Ipath, Simc, M)
 	if Simc.DTm == 0 {
 		// GDAT が無い(計算期間・時間間隔・気象データが未指定)。buildGdat が
 		// 既定値 dTime=3600 を入れるので 0 は GDAT 欠落を意味する。C版は気象データ名が
 		// NULL のまま・時間間隔 0 で落ちる。Go 版は入力エラーとする。
 		inputErrorExit(Simc.msg(), "<Eeinput>", "GDAT", 1)
 	}
-	if b.daystart == 0 || b.dayend == 0 {
+	if r.daystart == 0 || r.dayend == 0 {
 		// GDAT に計算期間(RUN の mm/dd-mm/dd)が無い。C版は月 0 のまま
 		// 気象データの配列を範囲外参照して落ちる。Go 版は入力エラーとする。
 		inputErrorExit(Simc.msg(), "<Gdata>", "RUN", 1)
@@ -822,9 +834,9 @@ func eeinputDocument(doc *InputDocument, Ipath string, efl_path string, Simc *SI
 		// C版は空の気象データを参照して落ちる。Go 版は入力エラーとする。
 		inputErrorExit(Simc.msg(), "<Gdata>", "FILE w=", 1)
 	}
-	dtm := b.dtm
-	daystartx, daystart, dayend := b.daystartx, b.daystart, b.dayend
-	wdpri, pmvpri := b.wdpri, b.pmvpri
+	dtm := r.dtm
+	daystartx, daystart, dayend := r.daystartx, r.daystart, r.dayend
+	wdpri, pmvpri := r.wdpri, r.pmvpri
 
 	/*--------------higuchi 070918-------------------start-*/
 	if len(M.BDP) != 0 {
@@ -985,10 +997,10 @@ parseInputDocument は Eeinput の前段で、入力ファイルの全セクシ�
 (Go 独自の関数。C 版 eeinput_s.c は Eeinput の1つのループでパースと構築を交互に行う)。
 
 モデルにも実行条件(Simc の TITLE/GDAT/曜日表、Wd)にも触らない。適用は
-applyInputDocument が InputDocument から行う。パースが Simc に対して行うのは診断出力の
+applyBuilding が InputDocument から行う。パースが Simc に対して行うのは診断出力の
 準備だけで、GDAT を読んだ時点でログファイル(Simc.Ferr)を作る(後続セクションのパース時の
 診断メッセージがログに入るため。C版と同じ)。`*debug` もパース中の診断出力(parseRoom)に
-読んだ時点から効かせる(Simc.Debug には applyInputDocument が適用する)。
+読んだ時点から効かせる(Simc.Debug には applyBuilding が適用する)。
 カタログ(dayweek.efl・wbmlist.efl・reflist.efl・pumpfanlst.efl)はパース段で読み込んで
 InputDocument に入れる(読めないときの入力エラーを従来と同じ時点で出すため)。
 
@@ -1016,7 +1028,7 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 	debug := Simc.Debug
 
 	// -------------------------------------------------------
-	// 曜日設定ファイルの読み取り(曜日表 Simc.Daywk への適用は applyInputDocument)
+	// 曜日設定ファイルの読み取り(曜日表 Simc.Daywk への適用は applyBuilding)
 	// -------------------------------------------------------
 	// カタログ(efl_path。EntryOptions.CatalogFS)。OS の efl_path では従来どおり
 	// 絶対パスはそのまま、相対パスは efl_path 起点(osDirFS)。
@@ -1027,7 +1039,7 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 		rec.set(doc.Week, src.week)
 	}
 	// 曜日表の入力エラー(WEEK の月日の範囲等)は C版と同じくここで出す
-	// (作った表は捨てる。Simc.Daywk への適用は applyInputDocument)。
+	// (作った表は捨てる。Simc.Daywk への適用は applyBuilding)。
 	buildDayweek(doc.Week, doc.dayweek, make([]int, len(Simc.Daywk)), Simc.msg())
 
 	// -------------------------------------------------------
@@ -1086,12 +1098,12 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 			// Simc.Title に設定済み。ここでは `;` までを読み飛ばすだけ。
 			tokens.GetLogicalLine()
 			fmt.Fprintf(Simc.stdout(), "%s\n", Simc.Title)
-			sec.Title = Simc.Title // 適用(Simc.Title)は applyInputDocument
+			sec.Title = Simc.Title // 適用(Simc.Title)は applyBuilding
 		case "GDAT":
 			section := tokens.GetSection()
 			sec.Gdat = parseGdat(section, Simc.msg())
 			// C版 Gdata が読んだ時点で行う入力エラーの検査・通常メッセージ・ログファイルの作成。
-			// Simc / Wd への適用(applyGdat)は applyInputDocument。
+			// Simc / Wd への適用(applyGdat)は applyBuilding。
 			checkGdat(sec.Gdat, Simc.msg())
 			printGdat(Simc.stdout(), sec.Gdat)
 			ofname := gdatOfname(Simc.File, sec.Gdat)
@@ -1242,77 +1254,77 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 }
 
 /*
-applyInputDocument は InputDocument の実行条件を Simc と Wd に適用する(Go 独自の関数)。
-テキスト経路(Eeinput)と Building 経路(Run)が共有し、InputDocument だけから
+applyBuilding は Building の実行条件を Simc と Wd に適用する(Go 独自の関数)。
+テキスト経路(Eeinput)と Building 経路(Run)が共有し、Building だけから
 計算に必要な実行条件の状態を作る。
 
-  - 曜日表 Simc.Daywk: WEEK(doc.Week)と曜日設定カタログ dayweek.efl
-  - 題目 Simc.Title: TITLE
-  - GDAT: 計算期間・時間間隔・気象データ名・出力名・出力指定(applyGdat)、気象データの種別
-    (Wd.RNtype/Intgtsupw、Simc.Wdtype)、単位。結果(室の初期温度・出力指定)は各 GDAT
-    セクションの gdatApplied に入れ、buildModel が C版と同じ位置で反映する。
+  - 曜日表 Simc.Daywk: WEEK(b.WeekStart)と曜日設定カタログ dayweek.efl
+  - 題目 Simc.Title: TITLE(b.Title)
+  - GDAT(b.Run): 計算期間・時間間隔・気象データ名・出力名・出力指定(applyGdat)、気象データの種別
+    (Wd.RNtype/Intgtsupw、Simc.Wdtype)、単位。結果(室の初期温度・出力指定)は buildEnv.gdat に入れ、
+    buildModel が C版と同じ位置で反映する。
 
-parsed はテキストをパースした InputDocument か。パース段は GDAT を読んだ時点でログファイルを
-作り(診断出力の行き先)、カタログを読み込んでいるので、ここでは作り直さない。false
-(Building 経路)ならログファイルをここで作り、InputDocument に無いカタログ
+parsed はテキストをパースした Building か。パース段は GDAT を読んだ時点でログファイルを
+作り(診断出力の行き先)、カタログを読み込んで lift が Building に入れているので、ここでは
+作り直さない。false(Run)ならログファイルをここで作り、Building に無いカタログ
 (dayweek.efl、材料の無い WALL の wbmlist.efl、EQPCAT の reflist.efl・pumpfanlst.efl)を
-efl_path から読む。標準出力にはパース段の通常メッセージ(`<<Gdata>>` 等)を出さない。
+efl_path から読んで buildEnv に入れる。標準出力にはパース段の通常メッセージ(`<<Gdata>>` 等)を出さない。
 */
-func applyInputDocument(doc *InputDocument, efl_path string, Simc *SIMCONTL, Wd *WDAT, parsed bool) {
+func applyBuilding(b *Building, efl_path string, Simc *SIMCONTL, Wd *WDAT, parsed bool, dayweek *DayweekTable) buildEnv {
 	efl := Simc.files.catalogFS(efl_path)
+	var env buildEnv
 
 	// 曜日表(C版 Eeinput の先頭。GDAT より前なので Simc.Debug はまだ立たない)
-	tbl := doc.dayweek
+	tbl := dayweek
 	if tbl == nil {
 		tbl = readDayweekCatalog(efl, Simc)
 	}
-	buildDayweek(doc.Week, tbl, Simc.Daywk, Simc.msg())
+	buildDayweek(b.WeekStart, tbl, Simc.Daywk, Simc.msg())
 	if Simc.Debug {
 		dprdayweek(Simc.stdout(), Simc.Daywk)
 	}
 
-	for i := range doc.Sections {
-		sec := &doc.Sections[i]
-		switch sec.Name {
-		case "TITLE":
-			Simc.Title = sec.Title
+	if b.hasSection("TITLE") {
+		Simc.Title = b.titleText()
+	}
 
-		case "GDAT":
-			if sec.Gdat == nil {
-				sec.Gdat = new(RunOptions)
-			}
-			Wd.RNtype = 'C'
-			Wd.Intgtsupw = 'N'
-			Simc.Perio = false // 周期定常計算フラグを false に初期化
-			sec.gdatApplied = applyGdat(sec.Gdat, Simc, &Simc.Daytm, Wd)
-			if !parsed {
-				openGdatLog(Simc, Simc.Ofname, sec.Gdat.Print.Log)
-			}
+	if b.Run != nil {
+		Wd.RNtype = 'C'
+		Wd.Intgtsupw = 'N'
+		Simc.Perio = false // 周期定常計算フラグを false に初期化
+		gdat := cloneRunOptions(b.Run)
+		env.gdat = applyGdat(gdat, Simc, &Simc.Daytm, Wd)
+		env.hasGdat = true
+		if !parsed {
+			openGdatLog(Simc, Simc.Ofname, gdat.Print.Log)
+		}
 
-			// 気象データファイル名からファイル種別を判定
-			if Simc.Wfname == "" {
-				Simc.Wdtype = 'E'
-			} else {
-				Simc.Wdtype = 'H'
-			}
+		// 気象データファイル名からファイル種別を判定
+		if Simc.Wfname == "" {
+			Simc.Wdtype = 'E'
+		} else {
+			Simc.Wdtype = 'H'
+		}
 
-			Simc.Unit = "t_C x_kg/kg r_% q_W e_W"
-			Simc.Unitdy = "Q_kWh E_kWh"
+		Simc.Unit = "t_C x_kg/kg r_% q_W e_W"
+		Simc.Unitdy = "Q_kWh E_kWh"
+	}
 
-		case "WALL":
-			if !parsed && sec.WallCatalog == nil {
-				sec.WallCatalog = readWallCatalog(efl, Simc)
-			}
-
-		case "EQPCAT":
-			if !parsed && sec.RefCompressors == nil {
-				sec.RefCompressors = Refcmpdat(efl, Simc.msg())
-			}
-			if !parsed && sec.PumpFanCurves == nil {
-				sec.PumpFanCurves = PFcmpdata(efl, Simc.msg())
-			}
+	if !parsed && b.hasSection("WALL") && (b.Materials.Len() == 0 || b.needsCatalogAli()) {
+		// 材料が Building に無い("ali" が無いときもカタログから引く: Format のテキストを
+		// C 版が計算するときと同じ)
+		env.wallCatalog = readWallCatalog(efl, Simc)
+	}
+	if !parsed && b.hasSection("EQPCAT") {
+		// 標準圧縮機特性・ポンプの特性が Building に無ければカタログから読む
+		if b.Compressors.Len() == 0 {
+			env.compressors = Refcmpdat(efl, Simc.msg())
+		}
+		if len(b.PumpFanCurves) == 0 {
+			env.curves = PFcmpdata(efl, Simc.msg())
 		}
 	}
+	return env
 }
 
 // readDayweekCatalog は曜日設定カタログ dayweek.efl を読む。読めなければ C版と同じく
@@ -1429,18 +1441,30 @@ type buildModelResult struct {
 	pmvpri                      int // 室内のPMVの出力指定
 }
 
+// buildEnv は Building の外から buildModel に渡すもの(applyBuilding が作る)。
+type buildEnv struct {
+	// gdat は GDAT(b.Run)を適用した結果(hasGdat のときだけ)。
+	gdat    GdatResult
+	hasGdat bool
+
+	// Run で Building に材料・標準圧縮機特性・ポンプの特性が無いときにカタログから読んだもの
+	// (テキスト経路では lift が Building に入れているので nil)。
+	wallCatalog []WallMaterial
+	compressors []RefCompressorSpec
+	curves      []PumpFanCurveSpec
+}
+
 /*
-buildModel は Eeinput の後段で、InputDocument から Model を構築する
+buildModel は Eeinput の後段で、Building から Model を構築する
 (Go 独自の関数。各セクションの buildXxx と、セクションをまたぐ結線
-Balloc/Elmalloc/Roomelm/Hclelm 等を、C 版 eeinput_s.c と同じく入力に現れた順に呼ぶ)。
+Balloc/Elmalloc/Roomelm/Hclelm 等を、C 版 eeinput_s.c と同じ順に呼ぶ)。
+
+構築の順は lower がテキストに書く順(sectionOrder。既定は liftSectionOrder、テキストから lift した
+Building でテキストの順が違えばテキストの順。Building に無いセクションは飛ばす。hasSection)で、
+Raw(VCFILE)は lift が記録した位置(RawSection.After の直後)で構築する。
 */
-func buildModel(doc *InputDocument, Ipath string, Simc *SIMCONTL, M *Model) buildModelResult {
-	Exsf := &M.Exsf
-	Rmvls := M.Rmvls
-	Eqcat := M.Eqcat
-	Eqsys := M.Eqsys
+func buildModel(b *Building, env buildEnv, Ipath string, Simc *SIMCONTL, M *Model) buildModelResult {
 	Schdl := M.Schdl
-	Wd := &M.Wd
 
 	// 出力フラグ (GDAT.PRINT)
 	// 中) 熱負荷要素の出力指定だけ変則的なことに注意
@@ -1451,138 +1475,156 @@ func buildModel(doc *InputDocument, Ipath string, Simc *SIMCONTL, M *Model) buil
 	// -------------------------------------------------------
 	// スケジュ－ル表の構築
 	// -------------------------------------------------------
-	sb := doc.scheduleBuilding()
-	buildSchtb(sb, Schdl)
+	buildSchtb(b, Schdl)
 	Schname(Schdl)
 
 	// -------------------------------------------------------
 	//  季節、曜日によるスケジュ－ル表の組み合わせの構築
 	// -------------------------------------------------------
-	buildSchnm(sb, Simc.Daywk, Schdl, Simc.msg())
+	buildSchnm(b, Simc.Daywk, Schdl, Simc.msg())
 
-	for i := range doc.Sections {
-		sec := &doc.Sections[i]
-
-		switch sec.Name {
-		case "TITLE":
-			// パース段で Simc.Title に適用済み
-
-		case "GDAT":
-			// Simc への適用はパース段で済んでいる。ここでは C 版と同じ位置で
-			// 室の初期温度と出力指定を反映する(RESI が pmvpri を書き換えるため順序が要る)。
-			g := sec.gdatApplied
-			r.daystartx, r.daystart, r.dayend = g.Dayxs, g.Days, g.Daye
-			r.wdpri, r.pmvpri = g.Wdpri, g.Pmvpri // g.Revpri (*rev) は C版同様どこからも参照されない
-
-			// 初期温度 (15[deg])
-			Rmvls.Twallinit = g.Tini
-
-			// 計算時間間隔 [s](Gdata が Simc.DTm に設定済み)
-			r.dtm = Simc.DTm
-
-		case "EXSRF":
-			if len(Rmvls.Sd) > 0 {
-				// ROOM の後に(2つ目の) EXSRF がある。室の壁体は前の外表面の番号を指したまま
-				// 外表面が作り直され、C版は範囲外の外表面を参照して落ちる。Go 版は入力エラー。
-				inputErrorExit(Simc.msg(), "<Eeinput>", "EXSRF", 1)
+	raw := func(after string) {
+		for i := range b.Raw {
+			if sec := &b.Raw[i].Section; b.Raw[i].After == after && sec.Name == "VCFILE" {
+				buildVcfile(sec.Vcfile, Simc.files.vcfileFS(), Simc)
 			}
-			buildExsrf(doc.buildingFor(sec), Exsf, Schdl, Simc)
-
-		case "SUNBRK":
-			buildSunbrk(doc.buildingFor(sec), &Rmvls.Snbk, Simc.msg())
-
-		case "PCM":
-			buildPCM(doc.buildingFor(sec), Simc.files.pcmTableFS(Ipath), &Rmvls.PCM, &Rmvls.Pcmiterate, Simc.msg())
-
-		case "WALL":
-			// Building に材料が無い Building 経路では apply が読んだカタログ(wbmlist)を使う。
-			// セクションだけの lift はカタログを Materials に入れている。
-			var catalog []WallMaterial
-			if doc.building != nil {
-				catalog = sec.WallCatalog
-			}
-			buildWall(doc.buildingFor(sec), catalog, &Rmvls.Wall, &dfwl, Rmvls.PCM, Simc.msg())
-
-		case "WINDOW":
-			buildWindow(doc.buildingFor(sec), &Rmvls.Window, Simc.msg())
-
-		case "ROOM":
-			buildRoom(doc.buildingForRoom(sec, Exsf.Exs), Exsf.Exs, &dfwl, Rmvls, Schdl, Simc)
-			Balloc(Rmvls.Sd, Rmvls.Wall, &Rmvls.Mw, Simc.msg())
-
-		case "RAICH", "VENT":
-			buildVent(doc.buildingFor(sec), Schdl, Rmvls.Room, Simc)
-
-		case "RESI":
-			buildResi(doc.buildingFor(sec), Schdl, Rmvls.Room, &r.pmvpri, Simc)
-
-		case "APPL":
-			buildAppl(doc.buildingFor(sec), Schdl, Rmvls.Room, Simc)
-
-		case "VCFILE":
+		}
+	}
+	raw("")
+	for _, st := range b.sectionOrder() {
+		switch {
+		case st.sec != nil:
+			// 同じセクションが2回以上あるテキストの前のセクション(後のもので置き換わる)
+			liftedSection(st.sec, M.Exsf.Exs).buildSection(st.kind, env, &r, &dfwl, Ipath, Simc, M)
+			continue
+		case b.hasSection(st.kind):
+			b.buildSection(st.kind, env, &r, &dfwl, Ipath, Simc, M)
+		}
+		raw(st.kind)
+	}
+	known := map[string]bool{"": true}
+	for _, k := range liftSectionOrder {
+		known[k] = true
+	}
+	for i := range b.Raw {
+		if sec := &b.Raw[i].Section; !known[b.Raw[i].After] && sec.Name == "VCFILE" {
 			buildVcfile(sec.Vcfile, Simc.files.vcfileFS(), Simc)
-
-		case "EQPCAT":
-			// Building に標準圧縮機特性・ポンプの特性が無い Building 経路では apply が読んだ
-			// カタログを使う。セクションだけの lift はカタログを Compressors・PumpFanCurves に入れている。
-			var comps []RefCompressorSpec
-			var curves []PumpFanCurveSpec
-			if doc.building != nil {
-				comps, curves = sec.RefCompressors, sec.PumpFanCurves
-			}
-			buildEqcat(doc.buildingFor(sec), comps, curves, Eqcat, Simc.msg())
-
-		case "SYSCMP": // 接続用のノードを設定している
-			buildCompo(doc.buildingFor(sec), Rmvls, Eqcat, &M.Compnt, Eqsys, Simc.msg())
-			Elmalloc(M.Compnt, Eqcat, Eqsys, &M.Elout, &M.Elin, Simc.msg())
-
-		case "SYSPTH": // 接続パスの設定をしている
-			buildPath(doc.buildingFor(sec), Simc, Wd, M.Compnt, Schdl, &M.Mpath, &M.Plist, &M.Pelm, Eqsys, &M.Elout, &M.Elin)
-			Roomelm(Rmvls.Room, Rmvls.Rdpnl)
-
-			// 変数の割り当て
-			Hclelm(Eqsys.Hcload)
-			Thexelm(Eqsys.Thex)
-			Desielm(Eqsys.Desi)
-			Evacelm(Eqsys.Evac)
-
-			Qmeaselm(Eqsys.Qmeas)
-
-		case "CONTL":
-			buildContl(doc.buildingFor(sec), &M.Contl, &M.Ctlif, &M.Ctlst, Simc, M.Compnt, M.Mpath, Wd, Exsf, Schdl)
-
-		/*--------------higuchi add-------------------start*/
-
-		// 20170503 higuchi add
-		case "DIVID":
-			buildDivid(doc.buildingFor(sec), &M.Monten, &M.DE)
-
-		/*--対象建物データ--*/
-		case "COORDNT":
-			M.BDP = make([]*BBDP, 0)
-			buildCoordnt(doc.buildingFor(sec), &M.BDP, Exsf, Simc.msg())
-
-		/*--障害物データ--*/
-		case "OBS":
-			buildObs(doc.buildingFor(sec), &M.Obs)
-
-		/*--樹木データ--*/
-		case "TREE":
-			buildTree(doc.buildingFor(sec), &M.Tree)
-
-		/*--多角形障害物直接入力分--*/
-		case "POLYGON":
-			buildPolygon(doc.buildingFor(sec), &M.Poly)
-
-		/*--落葉スケジュール--*/
-		case "SHDSCHTB":
-			buildShdschtb(doc.buildingFor(sec), &M.Shadtb)
-
-			/*----------higuchi add-----------------end-*/
 		}
 	}
 
 	return r
+}
+
+// buildSection は Building のセクション k を構築する(buildModel)。
+func (b *Building) buildSection(k string, env buildEnv, r *buildModelResult, dfwl *DFWL, Ipath string, Simc *SIMCONTL, M *Model) {
+	Exsf := &M.Exsf
+	Rmvls := M.Rmvls
+	Eqcat := M.Eqcat
+	Eqsys := M.Eqsys
+	Schdl := M.Schdl
+	Wd := &M.Wd
+
+	switch k {
+	case "TITLE":
+		// applyBuilding で Simc.Title に適用済み
+
+	case "GDAT":
+		// Simc への適用は applyBuilding で済んでいる。ここでは C 版と同じ位置で
+		// 室の初期温度と出力指定を反映する(RESI が pmvpri を書き換えるため順序が要る)。
+		g := env.gdat
+		r.daystartx, r.daystart, r.dayend = g.Dayxs, g.Days, g.Daye
+		r.wdpri, r.pmvpri = g.Wdpri, g.Pmvpri // g.Revpri (*rev) は C版同様どこからも参照されない
+
+		// 初期温度 (15[deg])
+		Rmvls.Twallinit = g.Tini
+
+		// 計算時間間隔 [s](Gdata が Simc.DTm に設定済み)
+		r.dtm = Simc.DTm
+
+	case "EXSRF":
+		if len(Rmvls.Sd) > 0 {
+			// ROOM の後に(2つ目の) EXSRF がある。室の壁体は前の外表面の番号を指したまま
+			// 外表面が作り直され、C版は範囲外の外表面を参照して落ちる。Go 版は入力エラー。
+			inputErrorExit(Simc.msg(), "<Eeinput>", "EXSRF", 1)
+		}
+		buildExsrf(b, Exsf, Schdl, Simc)
+
+	case "SUNBRK":
+		buildSunbrk(b, &Rmvls.Snbk, Simc.msg())
+
+	case "PCM":
+		buildPCM(b, Simc.files.pcmTableFS(Ipath), &Rmvls.PCM, &Rmvls.Pcmiterate, Simc.msg())
+
+	case "WALL":
+		buildWall(b, env.wallCatalog, &Rmvls.Wall, dfwl, Rmvls.PCM, Simc.msg())
+
+	case "WINDOW":
+		buildWindow(b, &Rmvls.Window, Simc.msg())
+
+	case "ROOM":
+		buildRoom(b, Exsf.Exs, dfwl, Rmvls, Schdl, Simc)
+		Balloc(Rmvls.Sd, Rmvls.Wall, &Rmvls.Mw, Simc.msg())
+
+	case "VENT":
+		buildVent(b, Schdl, Rmvls.Room, Simc)
+
+	case "RESI":
+		buildResi(b, Schdl, Rmvls.Room, &r.pmvpri, Simc)
+
+	case "APPL":
+		buildAppl(b, Schdl, Rmvls.Room, Simc)
+
+	case "EQPCAT":
+		buildEqcat(b, env.compressors, env.curves, Eqcat, Simc.msg())
+
+	case "SYSCMP": // 接続用のノードを設定している
+		buildCompo(b, Rmvls, Eqcat, &M.Compnt, Eqsys, Simc.msg())
+		Elmalloc(M.Compnt, Eqcat, Eqsys, &M.Elout, &M.Elin, Simc.msg())
+
+	case "SYSPTH": // 接続パスの設定をしている
+		buildPath(b, Simc, Wd, M.Compnt, Schdl, &M.Mpath, &M.Plist, &M.Pelm, Eqsys, &M.Elout, &M.Elin)
+		Roomelm(Rmvls.Room, Rmvls.Rdpnl)
+
+		// 変数の割り当て
+		Hclelm(Eqsys.Hcload)
+		Thexelm(Eqsys.Thex)
+		Desielm(Eqsys.Desi)
+		Evacelm(Eqsys.Evac)
+
+		Qmeaselm(Eqsys.Qmeas)
+
+	case "CONTL":
+		buildContl(b, &M.Contl, &M.Ctlif, &M.Ctlst, Simc, M.Compnt, M.Mpath, Wd, Exsf, Schdl)
+
+	/*--------------higuchi add-------------------start*/
+
+	// 20170503 higuchi add
+	case "DIVID":
+		buildDivid(b, &M.Monten, &M.DE)
+
+	/*--対象建物データ--*/
+	case "COORDNT":
+		M.BDP = make([]*BBDP, 0)
+		buildCoordnt(b, &M.BDP, Exsf, Simc.msg())
+
+	/*--障害物データ--*/
+	case "OBS":
+		buildObs(b, &M.Obs)
+
+	/*--樹木データ--*/
+	case "TREE":
+		buildTree(b, &M.Tree)
+
+	/*--多角形障害物直接入力分--*/
+	case "POLYGON":
+		buildPolygon(b, &M.Poly)
+
+	/*--落葉スケジュール--*/
+	case "SHDSCHTB":
+		buildShdschtb(b, &M.Shadtb)
+
+		/*----------higuchi add-----------------end-*/
+	}
 }
 
 /*

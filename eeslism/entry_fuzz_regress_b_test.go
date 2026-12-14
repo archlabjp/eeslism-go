@@ -166,7 +166,7 @@ var fuzzRegressCasesB = []fuzzRegressCase{
 		seed:     "annual_house.txt",
 		replace:  [][2]string{{"_OAJ\t-type FLI  -V t=Ta x=xa *", "_OAJ\t-type FLI  -V  x=xa *"}},
 		wantCode: EXIT_FLIN,
-		wantOut:  "xxx <flindat> xxx _OAJ t=\n",
+		wantOut:  "xxx <Building> xxx 行 517: SYSCMP を Building で表せません: _OAJ -V: t= がありません\n",
 		cNote:    "C は温度の参照名 NULL のまま Contlschdlr で NULL 参照(SIGSEGV)",
 	},
 	{

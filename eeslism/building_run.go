@@ -4,9 +4,9 @@ building_run.go (Building の計算・テキストからの読み込み。Go 独
 	入力テキスト ─ParseBuilding→ Building ─Run→ 計算(.es は EntryOptions.Output へ)
 	                                 └─Format→ 入力テキスト
 
-Run は Building を lower して InputDocument にし、テキスト経路と同じ applyInputDocument
-(実行条件の適用)・buildModel(モデル構築)・計算を行う。テキスト経路(CLI・EntryContext)も
-parse の後に lift → lower を通して同じ InputDocument から計算する(viaBuilding)。
+Run は Building からテキスト経路と同じ applyBuilding(実行条件の適用)・buildModel(モデル構築)・
+計算を行う。テキスト経路(CLI・EntryContext)も parse → lift した Building から同じ処理で計算する
+(eeinputText → eeinputBuilding)。
 doc/library_api_design.md「建物モデル Building」参照。
 */
 package eeslism
@@ -14,11 +14,9 @@ package eeslism
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"io"
 	"path/filepath"
-	"strconv"
 	"strings"
 )
 
@@ -46,9 +44,9 @@ var errNilBuilding = errors.New("eeslism: nil Building")
 //	rm, _ := out.File("case_rm.es")
 //
 // 最初に b.Validate() を呼び、問題があれば計算せずにその ValidationErrors を返す。
-// b は変更しない(移行したセクションは b から直接、それ以外は lower した InputDocument から構築する。lowerForBuild)。
+// b は変更しない(内部モデルは b から直接構築する。buildModel)。
 //
-// 計算はテキスト経路(EntryContext)と同じ「InputDocument → 実行条件の適用 → モデル構築 →
+// 計算はテキスト経路(EntryContext)と同じ「Building → 実行条件の適用 → モデル構築 →
 // 計算」で、同じ内容のテキストを EntryContext で計算した結果と .es は一致する
 // (テキストを読む段の通常メッセージ "=== ..." 等は出さない。中間ファイル .ewk も作らない)。
 //
@@ -80,11 +78,6 @@ func Run(ctx context.Context, b *Building, opts EntryOptions) error {
 	if cerr := ctx.Err(); cerr != nil {
 		return &InterruptedError{Err: cerr, Func: "Run"}
 	}
-	doc, err := b.lowerForBuild()
-	if err != nil {
-		return err
-	}
-
 	name := opts.Name
 	if name == "" {
 		name = defaultBuildingName
@@ -95,7 +88,7 @@ func Run(ctx context.Context, b *Building, opts EntryOptions) error {
 	}
 
 	return runEntry(ctx, efl_path, opts, files, func(Simc *SIMCONTL) (*Model, []*FLOUT, string) {
-		return readBuildingDocument(Simc, doc, name, efl_path)
+		return readBuilding(Simc, b, name, efl_path)
 	})
 }
 
@@ -116,16 +109,15 @@ func buildingRunFiles(opts EntryOptions) (*runFiles, string, error) {
 	return files, efl_path, nil
 }
 
-// readBuildingDocument は Run の入力読み込み・モデル構築(テキスト経路の eeReadInput に当たる。
+// readBuilding は Run の入力読み込み・モデル構築(テキスト経路の eeReadInput に当たる。
 // 注釈の除去・前処理・パースは無い)。
-func readBuildingDocument(Simc *SIMCONTL, doc *InputDocument, name, efl_path string) (*Model, []*FLOUT, string) {
+func readBuilding(Simc *SIMCONTL, b *Building, name, efl_path string) (*Model, []*FLOUT, string) {
 	Psyint()
 	Simc.File = name
 	Simc.Loc = NewLOCAT()
 
 	Ipath := strings.TrimSuffix(name, filepath.Ext(name))
-	ensureSystemSections(doc)
-	M, Flout := eeinputDocument(doc, Ipath, efl_path, Simc, false)
+	M, Flout := eeinputBuilding(b, Ipath, efl_path, Simc, false, nil)
 	expandDynamicCurtains(Simc, M)
 	return M, Flout, name
 }
@@ -159,6 +151,30 @@ func ensureSystemSections(doc *InputDocument) {
 	if !hasPth {
 		doc.Sections = append(doc.Sections, InputSection{Name: "SYSPTH", Path: new(PathInput)})
 	}
+}
+
+// buildingInputErrorExit はテキストを Building にできない入力(lift の *LiftError・Validate の
+// ValidationErrors)を入力エラーとして打ち切る(終了コード 1)。メッセージは Eprint の形式で、
+// 問題の要素(パスと元の入力の行番号)を1件1行で出す。
+func buildingInputErrorExit(ferr msgOut, err error) {
+	var ves ValidationErrors
+	var le *LiftError
+	code := 1
+	switch {
+	case errors.As(err, &ves):
+		for _, e := range ves {
+			Eprint(ferr, "<Building>", e.Error())
+		}
+	case errors.As(err, &le):
+		Eprint(ferr, "<Building>", strings.TrimPrefix(le.Error(), "eeslism: "))
+		if le.code != 0 {
+			code = le.code
+		}
+	default:
+		Eprint(ferr, "<Building>", strings.TrimPrefix(err.Error(), "eeslism: "))
+	}
+	Preexit(ferr.stdout())
+	eeslismExit(code)
 }
 
 // ParseError は ParseBuilding の入力エラー(テキストの解析で C版が exit する入力)。
@@ -297,171 +313,3 @@ func (discardOutput) Create(string) (io.WriteCloser, error) { return nopWriteClo
 type nopWriteCloser struct{ io.Writer }
 
 func (nopWriteCloser) Close() error { return nil }
-
-// viaBuilding はテキスト経路(Eeinput)で、パースした InputDocument を公開モデル Building に
-// lift し、lower し直した InputDocument を返す(CLI も Building を通す。段階的移行の一歩)。
-//
-// lower は表現を正規化する(ROOM のラベルの明示/省略位置、SCHNM の再グループ化、RESI/APPL の
-// 室順への整列、同じ室の VENT 行の後勝ちの解消、セクション順の固定)ので、壊れた入力では build の
-// 最初のエラー(= CLI のメッセージ)が変わりうる。例えば RESI の行に未定義のスケジュール名が2つ
-// あると、Validate はそれを内部変数名(Expr)と区別できずに通し、整列で先に評価される行が
-// 入れ替わる(ファジング回帰 001_Qischdlr)。C版との一致を守るため、lower した文書を使うのは
-// 次をすべて満たすときだけで、それ以外は元の InputDocument をそのまま返す(Building を通さない):
-//
-//   - lift が成功する(*LiftError でない。表すセクションの重複・依存順の違反等は通さない)
-//   - Validate が問題を報告しない(入力エラーのある Building は build が出す C版のメッセージを使う)
-//   - lower した文書のセクションの並びが元と同じで、ROOM 以外のセクション(SCHTB/SCHNM/WEEK を
-//     含む)の内容が元と同じ(JSON で比べる)。違ってよいのは ROOM の表現の正規化だけ
-//     (室・部位の並びは変わらず、参照先の外表面・壁体・隣室・窓・スケジュールは Validate が
-//     すべて解決済みなので、build の評価順もエラーも変わらない)
-//   - lift/lower/Validate が panic しない(Go 版のバグ。CLI を落とさない)
-//
-// 正常な入力で lower した InputDocument が元と同じ Model・出力になることは比較テストの全入力で
-// 確かめている(TestBuilding_RoundTripOutputs・snapshot check)。CLI の結果・メッセージが
-// Building を通さない場合と同じであることは TestEntry_ViaBuildingMatchesDirect と
-// FuzzEntryViaBuilding(ファジング)で確かめる。
-func viaBuilding(doc *InputDocument) (out *InputDocument) {
-	defer func() {
-		if recover() != nil {
-			out = doc
-		}
-	}()
-	b, err := liftInputDocument(doc)
-	if err != nil {
-		return doc
-	}
-	if b.Validate() != nil || b.needsCatalogAli() {
-		// "ali" の無い材料カタログ(wbmlist=)は C版と同じ build のエラーにする
-		// (Building 経路はカタログの wbmlist.efl から "ali" を引き直すので)
-		return doc
-	}
-	lowered, err := b.lowerInputDocument()
-	if err != nil {
-		return doc
-	}
-	if !sameBuildOrder(doc, lowered) {
-		return doc
-	}
-	// 移行済みのセクションは Building から構築する(building_build.go)
-	if lowered, err = b.lowerForBuild(); err != nil {
-		return doc
-	}
-	lowered.dayweek = doc.dayweek // パース段で読んだカタログ(読み直さない)
-	return lowered
-}
-
-// sameBuildOrder は lower した文書 b が元の文書 a と、ROOM の表現以外で同じか
-// (セクションの並びが同じで、ROOM 以外の各セクションとスケジュール・WEEK の JSON が一致する)を返す。
-//
-// 制御の無い CONTL は Building に残らない(lower が書かない)。buildContl は空の制御表を作るだけで
-// 計算に効かないので、元の文書の空の CONTL は無いものとして比べる。
-func sameBuildOrder(a, b *InputDocument) bool {
-	as := a.Sections[:0:0]
-	for _, s := range a.Sections {
-		if s.Name == "CONTL" && (s.Contl == nil || len(s.Contl.Controls) == 0) {
-			continue
-		}
-		as = append(as, s)
-	}
-	a = &InputDocument{Schtb: a.Schtb, Schnm: a.Schnm, Week: a.Week, Sections: as}
-	if len(a.Sections) != len(b.Sections) {
-		return false
-	}
-	same := func(x, y any) bool {
-		jx, err := json.Marshal(x)
-		if err != nil {
-			return false
-		}
-		jy, err := json.Marshal(y)
-		return err == nil && bytes.Equal(jx, jy)
-	}
-	if !same(a.Schtb, b.Schtb) || !same(a.Schnm, b.Schnm) || !same(a.Week, b.Week) {
-		return false
-	}
-	rooms := map[string]bool{}
-	for i := range a.Sections {
-		if r := a.Sections[i].Room; a.Sections[i].Name == "ROOM" && r != nil {
-			for _, rd := range r.Rooms {
-				rooms[rd.Name] = true
-			}
-		}
-	}
-	for i := range a.Sections {
-		sa, sb := &a.Sections[i], &b.Sections[i]
-		if sa.Name != sb.Name {
-			return false
-		}
-		switch sa.Name {
-		case "ROOM":
-		case "SYSCMP":
-			if !same(canonCompnt(sa.Compnt, rooms), canonCompnt(sb.Compnt, rooms)) {
-				return false
-			}
-		default:
-			if !same(sa, sb) {
-				return false
-			}
-		}
-	}
-	return true
-}
-
-// canonCompnt は SYSCMP の build に効かない書き方の違いを除いた形(sameBuildOrder 用)。
-//   - 組込み要素(_CW・_OA・室)と同じ名前の行: buildCompo は室の -Nin 以外を捨てるので、
-//     室ごとの -Nin だけを取り出す(行の位置も効かない)。_CW・_OA の行は -type FLI の
-//     使われない流入境界条件を1つ足すだけなので除く。
-//   - -V・-Tinit の数値の書き方("4.0" と "4" 等。build は数値として読む)。
-func canonCompnt(in *CompntInput, rooms map[string]bool) any {
-	if in == nil {
-		return nil
-	}
-	type canon struct {
-		Components []CompntDef
-		Rooms      map[string]CompntDef
-	}
-	out := canon{Rooms: map[string]CompntDef{}}
-	num := func(toks []string) []string {
-		if toks == nil {
-			return nil
-		}
-		r := make([]string, len(toks))
-		for i, t := range toks {
-			prefix, v := "", t
-			if k := strings.IndexByte(t, '='); k >= 0 {
-				prefix, v = t[:k+1], t[k+1:]
-			} else if strings.HasPrefix(t, "(") {
-				prefix, v = "(", t[1:]
-			}
-			if f, err := strconv.ParseFloat(v, 64); err == nil && !strings.ContainsAny(v, "xXpP_") {
-				v = strconv.FormatFloat(f, 'g', -1, 64)
-			}
-			r[i] = prefix + v
-		}
-		return r
-	}
-	for _, d := range in.Components {
-		if d.PairName == "" && rooms[d.Name] {
-			if rest := d; func() bool { rest.Name = ""; return isZeroCompntDef(&rest) }() {
-				continue // 室名だけの行(何もしない)
-			}
-			if _, dup := out.Rooms[d.Name]; dup {
-				return in // 同じ室の行が2回(-Nin の重複は入力エラー)は並びのまま比べる
-			}
-			out.Rooms[d.Name] = d
-			continue
-		}
-		if d.PairName == "" && (d.Name == CITYWATER_NAME || d.Name == OUTDRAIR_NAME) {
-			rest := d
-			rest.Name, rest.Params = "", nil
-			if rest.Type == FLIN_TYPE {
-				rest.Type = ""
-			}
-			if isZeroCompntDef(&rest) {
-				continue
-			}
-		}
-		d.Params, d.TInit = num(d.Params), num(d.TInit)
-		out.Components = append(out.Components, d)
-	}
-	return out
-}

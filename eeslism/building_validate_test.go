@@ -161,7 +161,7 @@ var wantExpr = map[string][]string{
 // 検出する回帰ケース(段階3で検出できるようになったもの)。
 var wantSystem = map[string][]string{
 	"Compodata_type_ROOM":     {"lift"},
-	"031_Roomelm":             {"lift"},
+	"031_Roomelm":             {"systemPaths[FloorHeatingPath].branches[0].nodes[0].element dangling-ref"},
 	"032_Roomelm":             {"systemPaths[SolarPath=SolarSchedule].fluid range"},
 	"034_Roomene":             {"boilers[testboi].rating required"},
 	"036_Roomvar":             {"components[OMController].controlledPanels[0] dangling-ref"},

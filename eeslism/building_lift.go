@@ -34,6 +34,10 @@ type LiftError struct {
 	// その要素・制御の行)の元の入力テキストの行番号(1始まり)。0 は不明(ParseBuilding 以外で作った
 	// InputDocument)。
 	Pos int
+
+	// code は CLI(テキスト経路)が打ち切るときの終了コード(0 は 1)。構築が同じ入力を C版の
+	// 終了コードで止めていたもの(FLI の t= が無い = EXIT_FLIN 等)は、その終了コードを保つ。
+	code int
 }
 
 // Error は "eeslism: 行 N: セクション を Building で表せません: 説明" を返す(Pos が 0 なら "行 N: " を付けない)。
@@ -50,19 +54,21 @@ var liftSectionOrder = []string{"TITLE", "GDAT", "EXSRF", "PCM", "WALL", "WINDOW
 	"ROOM", "RESI", "APPL", "VENT",
 	"EQPCAT", "SYSCMP", "SYSPTH", "CONTL"}
 
-// liftDeps は「キーのセクションは値のセクションより後になければならない」依存関係。
-// build が前のセクションで構築された内容を名前で引く(または上書きする)ためのもの。
+// liftDeps は「キーのセクションの構築が値のセクションで構築したものを引く」依存関係
+// (build が前のセクションで構築された内容を名前で引く、または上書きする。記録用)。
+// テキストの順がこれに反しても lift は拒まず、構築はテキストの順に行う(Building.buildOrder)。
 var liftDeps = map[string][]string{
-	"WALL": {"PCM"},
-	"ROOM": {"EXSRF", "PCM", "WALL", "WINDOW", "SUNBRK"},
-	"RESI": {"ROOM", "GDAT"}, // RESI の comfrt= が GDAT の PMV 出力指定を上書きする
-	"APPL": {"ROOM"},
-	"VENT": {"ROOM"},
+	"WALL":   {"PCM"},
+	"EQPCAT": {"PCM"}, // STHEAT の PCM=
+	"ROOM":   {"EXSRF", "PCM", "WALL", "WINDOW", "SUNBRK"},
+	"RESI":   {"ROOM", "GDAT"}, // RESI の comfrt= が GDAT の PMV 出力指定を上書きする
+	"APPL":   {"ROOM"},
+	"VENT":   {"ROOM"},
 	// SYSCMP は室・放射パネル(ROOM・WALL)と機器カタログ(EQPCAT)を名前で引き、
 	// SYSPTH は要素(SYSCMP)を、CONTL は要素・経路を引く
 	"SYSCMP": {"ROOM", "WALL", "EQPCAT"},
-	"SYSPTH": {"SYSCMP"},
-	"CONTL":  {"SYSCMP", "SYSPTH"},
+	"SYSPTH": {"SYSCMP", "ROOM"},
+	"CONTL":  {"SYSCMP", "SYSPTH", "EXSRF", "ROOM"},
 	// COORDNT の BDP は -exs で外表面を名前で引く
 	"COORDNT": {"EXSRF"},
 }
@@ -87,8 +93,13 @@ func liftInputDocument(doc *InputDocument) (*Building, error) {
 	b.init()
 	src := doc.srcPos // DTO の要素 → 元の行(ParseBuilding のときだけ。nil の表は常に 0)
 
-	// --- セクションの出現と順序の検査、Raw の位置 ---
-	pos := map[string]int{}
+	// --- セクションの出現、Raw の位置、構築の順 ---
+	// 同じセクションが2回以上あれば Building は最後のものを表す。前のものは C版と同じく
+	// テキストの位置で構築してから後のもので置き換える(構築の順 buildOrder に前のセクションの
+	// DTO を残す。前のものの入力エラーもテキストと同じに出る)。VENT・RESI・APPL は何回あっても
+	// よい(行ごとに室に加える。構築は最初の位置で1回)。
+	last := map[string]int{}
+	first := map[string]int{}
 	after := ""
 	for i := range doc.Sections {
 		sec := &doc.Sections[i]
@@ -97,34 +108,45 @@ func liftInputDocument(doc *InputDocument) (*Building, error) {
 			b.Raw = append(b.Raw, RawSection{After: after, Section: *sec})
 			continue
 		}
-		if _, dup := pos[k]; dup && k != "VENT" && k != "RESI" && k != "APPL" {
-			return nil, &LiftError{Section: sec.Name, Msg: "同じセクションが2回以上あります", Pos: src[sec]}
+		if _, seen := first[k]; !seen {
+			first[k] = i
 		}
-		if _, seen := pos[k]; !seen {
-			pos[k] = i
-		}
+		last[k] = i
 		after = k
 	}
-	for k, deps := range liftDeps {
-		pk, ok := pos[k]
-		if !ok {
-			continue
-		}
-		for _, d := range deps {
-			if pd, ok := pos[d]; ok && pd > pk {
-				return nil, &LiftError{Section: d, Msg: fmt.Sprintf("%s より後にあります", k), Pos: src[&doc.Sections[pd]]}
-			}
-		}
-		// VENT/RESI/APPL のすべての出現が依存先より後であること
+	// 構築の順(テキストの順)。lower の既定の順と違うとき、または前のセクションがあるときだけ
+	// 記録する(Building.buildOrder)。依存先より前に書いたセクションは、C版と同じくその時点で
+	// 構築済みのものだけを名前で引く(見つからない参照の扱いも C版と同じ)。
+	{
+		var steps []buildStep
+		superseded := false
 		for i := range doc.Sections {
-			if liftKind(doc.Sections[i].Name) != k {
-				continue
-			}
-			for _, d := range deps {
-				if pd, ok := pos[d]; ok && pd > i {
-					return nil, &LiftError{Section: d, Msg: fmt.Sprintf("%s より後にあります", k), Pos: src[&doc.Sections[pd]]}
+			k := liftKind(doc.Sections[i].Name)
+			switch {
+			case k == "":
+			case k == "VENT" || k == "RESI" || k == "APPL":
+				if first[k] == i {
+					steps = append(steps, buildStep{kind: k})
 				}
+			case last[k] == i:
+				steps = append(steps, buildStep{kind: k})
+			default:
+				steps = append(steps, buildStep{kind: k, sec: &doc.Sections[i]})
+				superseded = true
 			}
+		}
+		var canon []string
+		for _, k := range liftSectionOrder {
+			if _, ok := last[k]; ok {
+				canon = append(canon, k)
+			}
+		}
+		same := len(steps) == len(canon)
+		for i := 0; same && i < len(steps); i++ {
+			same = steps[i].kind == canon[i]
+		}
+		if superseded || !same {
+			b.buildOrder = steps
 		}
 	}
 
@@ -137,11 +159,9 @@ func liftInputDocument(doc *InputDocument) (*Building, error) {
 	}
 
 	// --- 依存関係の順に各セクション ---
-	find := func(k string) *InputSection {
-		for i := range doc.Sections {
-			if liftKind(doc.Sections[i].Name) == k {
-				return &doc.Sections[i]
-			}
+	find := func(k string) *InputSection { // 同じセクションが2回以上あれば最後のもの
+		if i, ok := last[k]; ok {
+			return &doc.Sections[i]
 		}
 		return nil
 	}

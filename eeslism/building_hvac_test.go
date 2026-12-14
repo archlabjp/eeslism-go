@@ -421,15 +421,6 @@ func TestBuilding_DefaultAli(t *testing.T) {
 		t.Errorf("FormatMaterials の ali が 1 つでない\n%s", buf.String())
 	}
 
-	// "ali" の無い材料カタログのテキストは Building を通さない(viaBuilding)
-	b, _ := hvacTestBuilding(t, "jan")
-	doc, err := b.lowerInputDocument()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := viaBuilding(doc); got != doc {
-		t.Error("viaBuilding used the Building without ali")
-	}
 }
 
 func errString(err error) string {

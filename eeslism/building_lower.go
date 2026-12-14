@@ -28,24 +28,15 @@ lift が解決したテキストの都合は、build が同じ値を得る明示
 // lowerInputDocument は Building を InputDocument にする。参照先の ID が Building に
 // 無い(未解決の "?名前" ではない)場合はエラー。
 func (b *Building) lowerInputDocument() (*InputDocument, error) {
-	return b.lower(false)
+	return b.lower()
 }
 
-// lowerForBuild は buildModel に渡す InputDocument にする(Run)。Building から直接構築する
-// セクション(builtFromBuilding)は中身の無いセクション(構築の位置だけ)にし、文書の building に b を置く。
-func (b *Building) lowerForBuild() (*InputDocument, error) {
-	return b.lower(true)
-}
-
-func (b *Building) lower(forBuild bool) (*InputDocument, error) {
+func (b *Building) lower() (*InputDocument, error) {
 	l := &lowerer{b: b}
 	doc := &InputDocument{}
-	if forBuild {
-		doc.building = b
-	}
 
-	// スケジュール(buildModel に渡す文書では Building から構築するので書かない)
-	if !forBuild {
+	// スケジュール
+	{
 		doc.Schtb = &SchtbInput{}
 		for _, s := range b.Seasons.items {
 			doc.Schtb.Seasons = append(doc.Schtb.Seasons, SeasonDef{Name: s.Name, Periods: append([]SeasonPeriod(nil), s.Periods...)})
@@ -90,7 +81,15 @@ func (b *Building) lower(forBuild bool) (*InputDocument, error) {
 		}
 	}
 	emitRaw("")
-	for _, k := range liftSectionOrder {
+	for _, st := range b.sectionOrder() {
+		k := st.kind
+		if st.sec != nil {
+			continue // 同じセクションの前のもの(Building は最後のものを表す)
+		}
+		if !b.hasSection(k) {
+			emitRaw(k)
+			continue
+		}
 		var sec InputSection
 		var ok bool
 		switch k {
@@ -100,22 +99,6 @@ func (b *Building) lower(forBuild bool) (*InputDocument, error) {
 			sec, ok = l.geometrySection(k)
 		default:
 			sec, ok = l.section(k)
-		}
-		if ok && forBuild && builtFromBuilding[k] {
-			sec = InputSection{Name: k}
-			if k == "WALL" && b.Materials.Len() > 0 && !b.needsCatalogAli() {
-				// 材料は Building にある(nil なら applyInputDocument が wbmlist を読む。
-				// "ali" が無いときもカタログから引く: Format のテキストを C 版が計算するときと同じ)
-				sec.WallCatalog = []WallMaterial{}
-			}
-			// 標準圧縮機特性・ポンプの特性は Building にある(nil なら applyInputDocument が
-			// reflist.efl・pumpfanlst.efl を読む)
-			if k == "EQPCAT" && b.Compressors.Len() > 0 {
-				sec.RefCompressors = []RefCompressorSpec{}
-			}
-			if k == "EQPCAT" && len(b.PumpFanCurves) > 0 {
-				sec.PumpFanCurves = []PumpFanCurveSpec{}
-			}
 		}
 		if ok {
 			doc.Sections = append(doc.Sections, sec)
@@ -239,17 +222,12 @@ func (l *lowerer) section(k string) (InputSection, bool) {
 		if b.Title == "" {
 			return sec, false
 		}
-		if b.titleC != "" && titleFromC(b.titleC) == b.Title {
-			sec.Title = b.titleC // 読んだ題目から変わっていない
-		} else {
-			sec.Title = titleToC(b.Title)
-		}
+		sec.Title = b.titleText()
 	case "GDAT":
 		if b.Run == nil {
 			return sec, false
 		}
 		sec.Gdat = cloneRunOptions(b.Run)
-		sec.gdatApplied = gdatResultOf(sec.Gdat)
 	case "EXSRF":
 		if b.Exterior == nil && b.ExteriorSurfaces.Len() == 0 {
 			return sec, false
@@ -532,56 +510,6 @@ func (l *lowerer) room() *RoomInput {
 		in.Rooms = append(in.Rooms, rd)
 	}
 	return in
-}
-
-// ---------------------------------------------------------------------------
-// GDAT の構築段の値
-// ---------------------------------------------------------------------------
-
-// gdatResultOf は buildGdat が返す GdatResult(構築段が使う計算期間・初期温度・出力指定)を、
-// Simc に触らずに計算する。buildGdat と同じ規則(TestGdatResultOfMatchesBuildGdat で検査)。
-// 不正な月日は 0 とする(テキスト経路では buildGdat がパース段で入力エラーにしている)。
-func gdatResultOf(in *RunOptions) GdatResult {
-	var out GdatResult
-	nday := func(d MonthDay) int {
-		if d.Month < 1 || d.Day < 1 || d.Month > 13 || d.Day > 31 {
-			return 0
-		}
-		return FNNday(d.Month, d.Day)
-	}
-	if r := in.Run; r != nil {
-		out.Tini = 15.0
-		if r.InitialTemp != nil {
-			out.Tini = *r.InitialTemp
-		}
-		if r.WarmupStart != nil {
-			out.Dayxs = nday(*r.WarmupStart)
-		}
-		if r.Start != nil && r.End != nil {
-			out.Days = nday(*r.Start)
-			out.Daye = nday(*r.End)
-			if r.WarmupStart == nil {
-				out.Dayxs = out.Days
-			}
-		}
-		if r.Periodic != nil {
-			out.Days = nday(*r.Periodic)
-			out.Dayxs = out.Days
-		}
-		if r.RepeatDays != nil {
-			out.Daye = out.Days + *r.RepeatDays - 1
-		}
-	}
-	if in.Print.Weather {
-		out.Wdpri = 1
-	}
-	if in.Print.RoomEnvironment {
-		out.Revpri = 1
-	}
-	if in.Print.PMV {
-		out.Pmvpri = 1
-	}
-	return out
 }
 
 // ---------------------------------------------------------------------------

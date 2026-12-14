@@ -10,7 +10,7 @@ import (
 building_system_lower.go (EQPCAT/SYSCMP/SYSPTH/CONTL の Building → InputDocument)
 
   - カタログは機種ごとの並び(EqcatInput の各リスト)。標準圧縮機特性は Compressors をすべて
-    RefCompressors に置く(空なら nil。applyInputDocument がカタログの reflist.efl を読む)。
+    RefCompressors に置く(空なら nil。Run の applyBuilding がカタログの reflist.efl を読む)。
   - 要素は Components の並び。室の給気口(Room.SupplyAirInlets)は要素の後に `<室名> -Nin n` で書く
     (buildCompo は室への追記の位置に依らない)。
   - `-V`/`-Tinit`/STANK の `-S` は型の値から build が読むトークン列にする(数値は最短の10進表記)。

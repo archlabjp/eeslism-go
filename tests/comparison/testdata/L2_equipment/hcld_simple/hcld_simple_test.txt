@@ -1,0 +1,72 @@
+! ========================================================================
+! L2-HCLD_SIMPLE: 仮想空調機(HCLD)の単純な暖房負荷計算テスト
+! ========================================================================
+!
+! 目的：
+! - ルームエアコン指定(-type RMAC/RMACD)の無い素の HCLD で、
+!   Qs/Ql/Qt が出力されることを検証する(Hcldene の RMACFlg 分岐)
+!
+! 構成：
+! - 単室(外壁・窓・屋根・土間床)、すきま風と機器発熱を常時
+! - 室 → HCLD → 室 の空気経路、7〜22 時に室温 20℃ を保つ LOAD
+! - chmode=HEAT で加熱のみ
+! - eeslism/example_building_test.go の Building を Format() した入力
+!   (グラスウールはカタログの G16 を使用)
+!
+! ========================================================================
+TITLE
+	simple room ;
+GDAT
+	FILE w=tokyo_3column_SI.has ;
+	RUN (1/1) 1/8-1/10 ;
+	PRINT 1/8-1/10 *wd ;
+*
+SCHTB
+	%s -v Tset 700-(20)-2200 ;
+	%s -s HeatSch 700-(-)-2200 ;
+*
+EXSRF
+	r=0.2 ;
+	south a=0 ;
+	north a=180 ;
+	Hor ;
+	earth Z=1.5 ;
+*
+WALL
+	-E:ExtWall GPB-12.5 G16-100 RC-150 ;
+	-R:Roof G16-200 GPB-9.5 ;
+	-F:Floor GPB-12 G16-100 RC-150 ;
+*
+WINDOW
+	PairGlass t=0.7 R=0.3 ;
+*
+ROOM
+Living
+	Vol=72 south: -E ExtWall 10.4 ;
+	-W PairGlass 4 ;
+	north: -E ExtWall 14.4 ;
+	Hor: -R Roof 30 ;
+	earth: -F Floor 30 ;
+*
+*
+APPL
+	Living As=(100,100,1) ;
+*
+VENT
+	Living Inf=(0.01,1) ;
+*
+SYSCMP
+	Heater -type HCLD ;
+	Living -Nin 1 ;
+*
+SYSPTH
+	AirPath -sys A -f A
+	> (0.1) Living Heater >
+	;
+*
+CONTL
+	AirPath=HeatSch ;
+	LOAD -e Heater Living_Tr=Tset ;
+	Heater_chmode=HEAT ;
+*
+*

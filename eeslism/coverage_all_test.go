@@ -96,6 +96,7 @@ func TestCoverage_AllComparisonCases(t *testing.T) {
 		"L2_equipment/pv/pv_test.txt",
 		"L2_equipment/qmeas/qmeas_test.txt",
 		"L2_equipment/qmeas/qmeas_air_test.txt",
+		"L2_equipment/hcld_simple/hcld_simple_test.txt",
 		"L2_equipment/rmac/rmac_test.txt",
 		"L2_equipment/rmac/rmac_heating_test.txt",
 		"L2_equipment/rmac/rmac_xout_test.txt",

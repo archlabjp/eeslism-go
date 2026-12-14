@@ -700,13 +700,8 @@ func Hcldene(_Hcload []*HCLOAD, LDrest *int, Wd *WDAT, ferr msgOut) {
 						}
 					}
 				}
-			default:
-				Hcload.Qs = 0.0
-				Hcload.Ql = 0.0
-				Hcload.Qt = 0.0
-				Hcload.Ele = 0.0
-				Hcload.COP = 0.0
-				Hcload.Qfusoku = 0.0
+				// C版は if (RMACFlg=='Y') … else if (=='y') … で else 節が無い。
+				// ルームエアコンでない HCLD は Qs/Ql/Qt をそのまま残す(ゼロにしない)。
 			}
 		} else {
 			Hcload.Qs = 0.0

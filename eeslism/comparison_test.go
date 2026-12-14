@@ -1060,6 +1060,11 @@ func TestComparison_L2_Qmeas(t *testing.T) {
 	runComparisonTestWithVariants(t, "qmeas", baseDir)
 }
 
+func TestComparison_L2_HcldSimple(t *testing.T) {
+	baseDir := "../tests/comparison/testdata/L2_equipment/hcld_simple"
+	runComparisonTestWithVariants(t, "hcld_simple", baseDir)
+}
+
 func TestComparison_L2_Rmac(t *testing.T) {
 	baseDir := "../tests/comparison/testdata/L2_equipment/rmac"
 	runComparisonTestWithVariants(t, "rmac", baseDir)

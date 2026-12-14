@@ -921,7 +921,7 @@ type ValidationError struct {
 
 - 検査: 計算条件(GDAT/RUN、気象データか VCFILE、月日、時間間隔)、名前の空・重複、参照切れ
   (`"?name"` を含む)、参照先の種類(部位と壁体の部位、年間スケジュールの日)、相対方位は前の外表面のみ、
-  反射率・放射率・日射吸収率の範囲、材料 `ali` の有無、壁体の層(材料層が1つ以上、発熱面の目印は材料層に
+  反射率・放射率・日射吸収率の範囲、壁体の層(材料層が1つ以上、発熱面の目印は材料層に
   挟まれる、厚さ・分割数、節点数の上限)、日除けのタイプと必要な寸法、PCM の特性曲線ごとの必須項目、
   室(部位がある、面積か共用内壁の相手、壁体か既定壁体、窓の部位に窓、窓の候補が複数なら切替スケジュール、
   外部に面する部位の外表面)、`ValueRef` の曖昧さ(内部変数名と同名のスケジュール)、値・式の欄の名前
@@ -1424,6 +1424,108 @@ Base の reflist.efl・pumpfanlst.efl を書き直して読むと同じ内容に
   `FormatCompressors`・`FormatPumpFanCurves` でカタログ側に書き、編集を Format が検出してエラーにする)。
 - **buildModel の Building 直受け**: 段階2の申し送りのまま。
 - **式の中の名前**: 下記「値・式の欄の名前の検査」で対応した。
+
+## Building をコードで組み立てるヘルパ(理想空調・カタログ材料)
+
+`Example_buildingSimpleRoom` のように 1 室に暖冷房を付けるだけでも、HCLD・経路・設定値スケジュール・
+LOAD・chmode・`-Nin` を手で組む必要があり、材料の値も手で書き写していた(しかも `GW` のように
+カタログに無い名前だと Format したテキストが C 版で計算できない)。次のヘルパを足した。どれも Building の
+既存の要素を作るだけで、専用のセクション・JSON の欄は増やしていない(Format のテキストは C 版で計算できる)。
+
+### API
+
+| API | ファイル | 内容 |
+|:---|:---|:---|
+| `(*Building).AddIdealHVAC(room RoomID, spec IdealHVAC) (IdealHVACIDs, error)` | `building_hvac.go` | 理想空調(能力上限の無い HCLD)を普通の要素に展開 |
+| `IdealHVAC{Name, Heating, Cooling *float64, Hours []HourRange, Operation SwitchID, Airflow}` | | 指定。Heating・Cooling の有無で暖房だけ/冷房だけ/冷暖房 |
+| `IdealHVACIDs{Unit, Path, HeatingSetpoint, CoolingSetpoint, Controls}` | | 加えた要素のハンドル |
+| `(*Building).RoomPathInlets(room) int` | | 経路が室に入る数(`SupplyAirInlets` に設定する値) |
+| `LoadMaterials(fsys, name) ([]Material, error)` | `building_catalog.go` | wbmlist.efl 書式のカタログを読む(Building には加えない) |
+| `(*Building).AddCatalogMaterials(fsys, names...) ([]MaterialID, error)` | | wbmlist.efl の材料を名前で加える(空なら全部。既存の同名は再利用) |
+| `Ptr[T](v) *T` | `building_helpers.go` | Optional 項目用(`Float64Ptr`・`IntPtr` はそのまま) |
+| `Const(v) ValueRef`、`ScheduleRef(id) ValueRef` | | `ConstValue`・`ScheduleValue` の値版(`AirFlow.Schedule` 等に直接書ける) |
+| `SwitchState`(`SwitchOn`/`SwitchOff`)、`OperatingMode`(`ModeHeat`/`ModeCool`)、`.Var() VarRef` | | 制御の右辺 ON/OFF/HEAT/COOL の型付きの値 |
+| `LoadHeatingOnly`/`LoadCoolingOnly` | | `LoadMode.Mode` の "H"/"C" |
+| `PathSetting(path, s)`、`ModeSetting(e, m)`、`LoadSetting(unit, target, value)` | | `<経路>=ON`、`<機器>_chmode=HEAT`、`LOAD -e <機器> <target>=<value>` の Setting |
+
+```go
+cat := os.DirFS("Base")
+m, _ := b.AddCatalogMaterials(cat, "GPB", "GWL", "RC")   // "ali" は不要(下記)
+living := b.Rooms.Add(eeslism.Room{Name: "Living", Volume: eeslism.Ptr(72.0), /* 部位 */
+	Ventilation: &eeslism.Ventilation{Infiltration: &eeslism.AirFlow{Rate: 0.01, Schedule: eeslism.Const(1)}}})
+ids, err := b.AddIdealHVAC(living, eeslism.IdealHVAC{
+	Heating: eeslism.Ptr(20.0), Cooling: eeslism.Ptr(26.0), Hours: []eeslism.HourRange{{From: 7, To: 22}}})
+```
+
+完全な例は `ExampleBuilding_AddIdealHVAC`(`example_hvac_test.go`)。
+
+### AddIdealHVAC の展開
+
+名前は `Name`(既定 `<室名>AC`)から作る。冷暖房(20〜26℃、7〜22 時)の Format:
+
+```
+SCHTB
+	%s -v LivingACTheat 700-(20)-2200 ;
+	%s -v LivingACTcool 700-(26)-2200 ;
+SYSCMP
+	LivingAC -type HCLD ;
+	Living -Nin 1 ;
+SYSPTH
+	LivingACPath -sys A -f A
+	> (0.12) Living LivingAC >
+	;
+CONTL
+	LivingACPath=ON ;
+	LOAD -e LivingAC Living_Tr=LivingACTheat ;
+	LivingAC_chmode=HEAT ;
+	if (Living_Tr > 23) LOAD -e LivingAC Living_Tr=LivingACTcool ;
+	if (Living_Tr > 23) LivingAC_chmode=COOL ;
+```
+
+- **暖房だけ**: `LOAD -e 機器 室_Tr=暖房設定` と `機器_chmode=HEAT`。冷却が要る時刻は chswreset が機器を止めて
+  自然室温(サンプルの `RMACLD_chmode=ACMode`、比較テストの `RoomAC_chmode=HEAT` と同じ表し方)。
+  `LOAD:H` でも暖房だけにできるが、こちらは室の負荷計算を外すだけで機器は止まらない。既存の入力に合わせて chmode にした。
+- **冷房だけ**: 同じく `=COOL`。
+- **冷暖房(不感帯)**: C 版の書式で表せる方法を選んだ。室温の目標(LOAD)は 1 つの室に負荷計算の相手を 1 つしか
+  結べない(`roomldptr`・`Eldobj`。2 台の HCLD にそれぞれ LOAD を書くと後のものだけが効く)ので、1 台の目標値と
+  モードを条件付きの制御で切り替える。条件は前時刻の室温が暖房・冷房設定の中点を超えるか。中点は定数なので
+  室温が設定値ちょうどで止まっていても判定が揺れない。設定の間では、どちらのモードでも機器が止まり自然室温になる。
+  モードが前時刻の室温で決まるので、急な変化では 1 時刻だけ遅れることがある(ドキュメントに記載)。
+  CTLST は 1 行に 1 つなので、条件付きの 2 つの設定は別の行にする(1 行に並べると後の 1 つだけが効く)。
+- **運転時刻**: `Hours` は設定値スケジュールの時間帯(値の無い時刻は負荷計算をしない)。`Operation`(切替スケジュール)
+  を指定すると経路の運転をそれにする(`<経路>=<スケジュール>`。季節・曜日で変えるとき)。
+- **風量**: 既定は室容積の 5 回/h(`Volume/600` kg/s、容積が無ければ 0.1)。能力の上限が無いので負荷には効かない。
+- **給気口**: `SupplyAirInlets` が書いてあれば 1 増やし、nil なら `RoomPathInlets`(加えた経路を含む)にする。
+- 湿度は制御しない(HCLD は乾きコイル。`LOAD -e 機器 室_RH=…` を自分で足せば制御できる)。
+- 不正な指定(室が無い、設定温度が無い、暖房 >= 冷房、時間帯、名前の重なり・`_` 等を含む名前)はエラーで b を変えない。
+
+C 版との一致(`TestAddIdealHVAC_MatchesC`): 暖房だけ(1 月)・冷房だけ(7 月)・冷暖房(1 月)の Format を
+`testdata/building_hvac/<case>/<case>.txt` に保存し、C 版の出力(`c_output`)と Run の出力を比べる。`-tags cmath` で
+バイト一致(既定のビルドは表示桁の幅で比べ、日・月の集計は比べない)。HCLD の熱量の列を含む `_sc`・`_mc`・`_dc` は
+mchcload.go の Hcldene の `default:` 分岐(RMAC でない HCLD の熱量を 0 にしている)を直すまで Go 版が 0 になるので
+比べていない。その修正を手元で当てて確かめた結果は、3 ケースと運転スケジュール付きの冷暖房(`Operation`・終日の
+設定値)で、全 12 ファイルが `-tags cmath` でバイト一致した。修正が入ったら `hcldQFiles` を空にすること。
+
+### 材料のカタログと "ali"
+
+- `AddCatalogMaterials` の値は lift と同じ換算(容積比熱 kJ → J の `croToSI`)なので、lower がカタログと同じ値を
+  書き戻し、Format したテキスト(wbmlist= を書かない)を C 版がカタログで計算しても同じ値になる
+  (`TestAddCatalogMaterials` はテキストを lift した材料と比べる)。
+- **"ali" の既定**: Validate の「壁体があるなら "ali" が必要」を外した。Building に "ali" が無ければ、Run は lowerForBuild で
+  `WallCatalog` を nil にして、applyInputDocument にカタログの wbmlist.efl を読ませる(buildWall は Building の材料を先に、
+  カタログを後に引くので、Building にある名前は Building の値。"ali" だけがカタログから来る。他の名前は Validate が
+  参照切れにするのでカタログから来ることは無い)。Format のテキストを C 版が計算するときと同じ値になる。
+  - テキスト経路: lift した Building に "ali" が無い(wbmlist= のカタログに無い)ときは viaBuilding が Building を通さない
+    (C 版と同じく buildWall の「Material not found」で止める)。
+  - `FormatMaterials` は "ali" が無ければ標準カタログと同じ `ali 9.3 0` を書き足す。
+
+### SupplyAirInlets を自動で数えない理由
+
+`Room.SupplyAirInlets` が nil のとき経路から自動で数えることを試したが、採らなかった。C 版は給気口の足りない室を経路に
+置いても止まらず(pelmci が入口を割り当てないだけ)、その空気は室に入らない。比較テストの入力にもこの形がある
+(`L3_system/pcm_wall`: `> (0.01) PCMroom _OA >` で `-Nin` 無し)。自動で数えると、lift した Building を Run した結果が
+変わる(`TestBuilding_RoundTripOutputs` の pcm_wall が `PCMroom 5 4 4 0 0 0` → `5 9 4 0 5 0` 等)。代わりに
+`RoomPathInlets` で数を求められるようにし、`AddIdealHVAC` は自分の経路の分を設定する。
 
 ## 値・式の欄の名前の検査(完了)
 

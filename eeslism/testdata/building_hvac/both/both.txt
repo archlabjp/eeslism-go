@@ -1,0 +1,58 @@
+TITLE
+	ideal hvac ;
+GDAT
+	FILE w=tokyo_3column_SI.has ;
+	RUN (1/1) 1/8-1/10 ;
+	PRINT 1/10 ;
+*
+SCHTB
+	%s -v LivingACTheat 700-(20)-2200 ;
+	%s -v LivingACTcool 700-(26)-2200 ;
+*
+EXSRF
+	r=0.2 ;
+	south a=0 ;
+	north a=180 ;
+	Hor ;
+	earth Z=1.5 ;
+*
+WALL
+	-E:ExtWall GPB-12.5 GWL-100 RC-150 ;
+	-R:Roof GWL-200 GPB-9.5 ;
+	-F:Floor GPB-12 GWL-100 RC-150 ;
+*
+WINDOW
+	PairGlass t=0.7 R=0.3 ;
+*
+ROOM
+Living
+	Vol=72 south: -E ExtWall 10.4 ;
+	-W PairGlass 4 ;
+	north: -E ExtWall 14.4 ;
+	Hor: -R Roof 30 ;
+	earth: -F Floor 30 ;
+*
+*
+APPL
+	Living As=(100,100,1) ;
+*
+VENT
+	Living Inf=(0.01,1) ;
+*
+SYSCMP
+	LivingAC -type HCLD ;
+	Living -Nin 1 ;
+*
+SYSPTH
+	LivingACPath -sys A -f A
+	> (0.12) Living LivingAC >
+	;
+*
+CONTL
+	LivingACPath=ON ;
+	LOAD -e LivingAC Living_Tr=LivingACTheat ;
+	LivingAC_chmode=HEAT ;
+	if (Living_Tr > 23) LOAD -e LivingAC Living_Tr=LivingACTcool ;
+	if (Living_Tr > 23) LivingAC_chmode=COOL ;
+*
+*

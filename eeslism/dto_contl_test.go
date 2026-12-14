@@ -1026,3 +1026,21 @@ func TestBuildContl_NonAssignableNamesCanStillBeRead(t *testing.T) {
 		t.Errorf("設定式の右辺で `Ta` が読めない")
 	}
 }
+
+// CONTL だけを lift した Building の構築はテキストの書き方を使う(Control.text)。名前の形への戻し方
+// (`Foo_` → `Foo`)は末尾の `_` を残さないが、制御を変えていなければテキストのまま構築する。
+// 制御を変えたら名前の形(lower と同じ)になる。
+func TestBuildContl_KeepsTextUntilChanged(t *testing.T) {
+	in := &ContlInput{Controls: []ContlDef{{Sets: []ContlSet{{Lft: "Foo_", Rgt: "1.50"}}}}}
+	b := liftedContl(in)
+	if got := b.refs().controls(true).Controls[0].Sets[0]; got.Lft != "Foo_" || got.Rgt != "1.50" {
+		t.Fatalf("変えていない制御 = %+v, want テキストの Foo_ = 1.50", got)
+	}
+	if got := b.refs().controls(false).Controls[0].Sets[0].Lft; got != "Foo" {
+		t.Fatalf("lower = %q, want Foo", got)
+	}
+	b.Controls.items[0].Settings[0].Right = ExprVar("2")
+	if got := b.refs().controls(true).Controls[0].Sets[0]; got.Lft != "Foo" || got.Rgt != "2" {
+		t.Fatalf("変えた制御 = %+v, want Foo = 2", got)
+	}
+}

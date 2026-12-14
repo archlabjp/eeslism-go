@@ -381,6 +381,9 @@ type Component struct {
 	RoomACDetail *RoomACDetailParams `json:"roomACDetail,omitempty"`
 	// InitialTemp は蓄熱槽・電気蓄熱暖房器の初期温度(`-Tinit`)。
 	InitialTemp *InitialTemp `json:"initialTemp,omitempty"`
+
+	// text は lift が読んだテキストの要素(JSON には出ない。textDef)。
+	text *textDef[CompntDef]
 }
 
 // InflowParams は流入境界条件の温度・湿度。Humidity が nil なら水(温度だけ)、
@@ -494,6 +497,9 @@ type SystemPath struct {
 	// Fluid は FluidWater / FluidAir / FluidAirTemp(`-f`)。
 	Fluid    string        `json:"fluid,omitempty"`
 	Branches []*PathBranch `json:"branches,omitempty"`
+
+	// text は lift が読んだテキストの経路(JSON には出ない。textDef)。
+	text *textDef[MainPathDef]
 }
 
 // PathBranch は末端経路(`>` … `>`)。Nodes を上流から順に流れる。分岐・合流は

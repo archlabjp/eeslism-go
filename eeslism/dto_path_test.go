@@ -96,7 +96,7 @@ func newPathFixture(t *testing.T) *pathFixture {
 
 	eqsys := new(EQSYS)
 	var compnt []*COMPNT
-	buildCompo(parseCompo(compntSection(t, pathFixtureSyscmp), stderrMsg()), rmvls, eqcat, &compnt, eqsys, stderrMsg())
+	buildCompo(liftedCompnt(parseCompo(compntSection(t, pathFixtureSyscmp), stderrMsg())), rmvls, eqcat, &compnt, eqsys, stderrMsg())
 
 	var elout []*ELOUT
 	var elin []*ELIN
@@ -124,7 +124,7 @@ func buildPathFrom(in *PathInput, f *pathFixture) ([]*MPATH, []*PLIST, []*PELM) 
 	var mpath []*MPATH
 	var plist []*PLIST
 	var pelm []*PELM
-	buildPath(in, f.Simc, f.Wd, f.Compnt, f.Schdl, &mpath, &plist, &pelm,
+	buildPath(liftedPath(in), f.Simc, f.Wd, f.Compnt, f.Schdl, &mpath, &plist, &pelm,
 		f.Eqsys, &f.Elout, &f.Elin)
 	return mpath, plist, pelm
 }

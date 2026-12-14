@@ -30,7 +30,7 @@ var builtFromBuilding = map[string]bool{
 	"EXSRF": true, "PCM": true, "WINDOW": true, "SUNBRK": true, "WALL": true,
 	"ROOM": true, "RAICH": true, "VENT": true, "RESI": true, "APPL": true,
 	"DIVID": true, "COORDNT": true, "OBS": true, "TREE": true, "POLYGON": true, "SHDSCHTB": true,
-	"EQPCAT": true, "CONTL": true,
+	"EQPCAT": true, "SYSCMP": true, "SYSPTH": true, "CONTL": true,
 }
 
 // scheduleBuilding はスケジュール(SCHTB・SCHNM)の構築元の Building を返す。文書が Building を
@@ -148,6 +148,20 @@ func sectionBuilding(sec *InputSection, exs []*EXSF) *Building {
 	// STANK の `-S` で表せない語はテキストのまま残す(Tank.textSpec。lift のエラーは捨てる)。
 	case "EQPCAT":
 		_ = liftEqcat(b, sec, nil)
+	// 要素。組込み要素(_CW・_OA・室)と同じ名前の行も要素にし、表せない書き方も読み続ける
+	// (構築はテキストの DTO を使う。Component.text)。
+	case "SYSCMP":
+		if sec.Compnt != nil {
+			l := &sysLifter{b: b, section: true}
+			_ = l.components(sec.Compnt)
+			l.resolveComponentRefs()
+			l.sealComponentTexts()
+		}
+	// 経路。要素の名前は未解決の "?名前" になり、構築はテキストの DTO を使う(SystemPath.text)。
+	case "SYSPTH":
+		if sec.Path != nil {
+			(&sysLifter{b: b}).paths(sec.Path)
+		}
 	// 制御。名前は未解決の "?名前" になり、構築はテキストの DTO を使う(Control.text)。
 	case "CONTL":
 		if sec.Contl != nil {
@@ -302,4 +316,14 @@ func jsonCode(v any) string {
 // liftedContl は CONTL の DTO だけを lift した Building(Contrldata・テスト用)。
 func liftedContl(in *ContlInput) *Building {
 	return sectionBuilding(&InputSection{Name: "CONTL", Contl: in}, nil)
+}
+
+// liftedPath は SYSPTH の DTO だけを lift した Building(Pathdata・テスト用)。
+func liftedPath(in *PathInput) *Building {
+	return sectionBuilding(&InputSection{Name: "SYSPTH", Path: in}, nil)
+}
+
+// liftedCompnt は SYSCMP の DTO だけを lift した Building(Compodata・テスト用)。
+func liftedCompnt(in *CompntInput) *Building {
+	return sectionBuilding(&InputSection{Name: "SYSCMP", Compnt: in}, nil)
 }

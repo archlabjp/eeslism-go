@@ -33,12 +33,12 @@ func (l *lowerer) systemSection(k string) (InputSection, bool) {
 		if b.Rooms.Len() == 0 && b.Components.Len() == 0 {
 			return sec, false
 		}
-		sec.Compnt = l.components()
+		sec.Compnt = l.components(false)
 	case "SYSPTH":
 		if b.Rooms.Len() == 0 && b.SystemPaths.Len() == 0 {
 			return sec, false
 		}
-		sec.Path = l.paths()
+		sec.Path = l.paths(false)
 	case "CONTL":
 		if b.Controls.Len() == 0 {
 			return sec, false
@@ -248,62 +248,15 @@ func (l *lowerer) varNamePtr(v *VarRef) string {
 	return l.varName(*v)
 }
 
-func (l *lowerer) components() *CompntInput {
+// components は要素(と室の給気口)を名前の形にする。useText なら lift したときから変わっていない
+// 要素はテキストの DTO(構築用。textDef)。
+func (l *lowerer) components(useText bool) *CompntInput {
 	b := l.b
 	in := &CompntInput{}
 	for _, c := range b.Components.items {
-		d := CompntDef{Name: c.Name, PairName: c.PairName, Catalog: l.catalogName(c.Catalog), Type: c.Type,
-			Nin: cloneI(c.Inlets), Nout: cloneI(c.Outlets), Length: cloneF(c.Length),
-			RoomHeatEff: cloneF(c.RoomHeatEff), Wet: c.Wet, WetRHout: cloneF(c.WetRHout),
-			PCMWeight: cloneF(c.PCMWeight), Ac: cloneF(c.Ac), PVcap: cloneF(c.PVcap), Area: cloneF(c.Area)}
-		if c.InPorts != nil {
-			d.InPorts = append([]string{}, c.InPorts...)
-		}
-		if c.OutPorts != nil {
-			d.OutPorts = append([]string{}, c.OutPorts...)
-		}
-		if c.Env != nil {
-			d.Env = l.varName(*c.Env)
-		}
-		d.Room = lowerName(l, &b.Rooms, c.Room, "室")
-		d.Exs = lowerName(l, &b.ExteriorSurfaces, c.Exterior, "外表面")
-		d.HccName = l.elementName(c.ControlledCoil)
-		d.PanelName = l.elementName(c.ControlledPanel)
-		if len(c.ControlledPanels) > 0 {
-			names := make([]string, len(c.ControlledPanels))
-			for i, p := range c.ControlledPanels {
-				names[i] = l.elementName(p)
-			}
-			d.Control = strings.Join(names, "-")
-		}
-		if c.Monitor != "" {
-			if n, ok := unresolvedName(string(c.Monitor)); ok {
-				d.Monitor = n
-			} else if n, ok := b.branchPlistName(c.Monitor); ok {
-				d.Monitor = n
-			} else {
-				l.fail("末端経路 %s がありません", c.Monitor)
-			}
-		}
-		switch {
-		case c.Inflow != nil:
-			d.Params = []string{"t=" + l.varName(c.Inflow.Temperature)}
-			if c.Inflow.Humidity != nil {
-				d.Params = append(d.Params, "x="+l.varName(*c.Inflow.Humidity))
-			}
-		case c.RoomAC != nil:
-			p := c.RoomAC
-			d.Params = keyValueTokens([]string{"Qh", "Qhmax", "Qc", "Qcmax", "COPc", "COPh"},
-				[]*float64{p.Qh, p.Qhmax, p.Qc, p.Qcmax, p.COPc, p.COPh}, p.Extra)
-		case c.RoomACDetail != nil:
-			p := c.RoomACDetail
-			d.Params = keyValueTokens(
-				[]string{"Qc", "Qcmax", "Qcmin", "Ec", "Ecmax", "Ecmin", "Qh", "Qhmax", "Qhmin", "Eh", "Ehmax", "Ehmin", "Gi", "Go"},
-				[]*float64{p.Qc, p.Qcmax, p.Qcmin, p.Ec, p.Ecmax, p.Ecmin, p.Qh, p.Qhmax, p.Qhmin, p.Eh, p.Ehmax, p.Ehmin, p.Gi, p.Go},
-				p.Extra)
-		}
-		if t := c.InitialTemp; t != nil {
-			d.TInit = initialTempTokens(t)
+		d := l.componentDef(c)
+		if useText {
+			d = c.text.pick(d)
 		}
 		in.Components = append(in.Components, d)
 	}
@@ -313,6 +266,65 @@ func (l *lowerer) components() *CompntInput {
 		}
 	}
 	return in
+}
+
+// componentDef は要素1つを名前の形(SYSCMP の DTO)にする。
+func (l *lowerer) componentDef(c *Component) CompntDef {
+	b := l.b
+	d := CompntDef{Name: c.Name, PairName: c.PairName, Catalog: l.catalogName(c.Catalog), Type: c.Type,
+		Nin: cloneI(c.Inlets), Nout: cloneI(c.Outlets), Length: cloneF(c.Length),
+		RoomHeatEff: cloneF(c.RoomHeatEff), Wet: c.Wet, WetRHout: cloneF(c.WetRHout),
+		PCMWeight: cloneF(c.PCMWeight), Ac: cloneF(c.Ac), PVcap: cloneF(c.PVcap), Area: cloneF(c.Area)}
+	if c.InPorts != nil {
+		d.InPorts = append([]string{}, c.InPorts...)
+	}
+	if c.OutPorts != nil {
+		d.OutPorts = append([]string{}, c.OutPorts...)
+	}
+	if c.Env != nil {
+		d.Env = l.varName(*c.Env)
+	}
+	d.Room = lowerName(l, &b.Rooms, c.Room, "室")
+	d.Exs = lowerName(l, &b.ExteriorSurfaces, c.Exterior, "外表面")
+	d.HccName = l.elementName(c.ControlledCoil)
+	d.PanelName = l.elementName(c.ControlledPanel)
+	if len(c.ControlledPanels) > 0 {
+		names := make([]string, len(c.ControlledPanels))
+		for i, p := range c.ControlledPanels {
+			names[i] = l.elementName(p)
+		}
+		d.Control = strings.Join(names, "-")
+	}
+	if c.Monitor != "" {
+		if n, ok := unresolvedName(string(c.Monitor)); ok {
+			d.Monitor = n
+		} else if n, ok := b.branchPlistName(c.Monitor); ok {
+			d.Monitor = n
+		} else {
+			l.fail("末端経路 %s がありません", c.Monitor)
+		}
+	}
+	switch {
+	case c.Inflow != nil:
+		d.Params = []string{"t=" + l.varName(c.Inflow.Temperature)}
+		if c.Inflow.Humidity != nil {
+			d.Params = append(d.Params, "x="+l.varName(*c.Inflow.Humidity))
+		}
+	case c.RoomAC != nil:
+		p := c.RoomAC
+		d.Params = keyValueTokens([]string{"Qh", "Qhmax", "Qc", "Qcmax", "COPc", "COPh"},
+			[]*float64{p.Qh, p.Qhmax, p.Qc, p.Qcmax, p.COPc, p.COPh}, p.Extra)
+	case c.RoomACDetail != nil:
+		p := c.RoomACDetail
+		d.Params = keyValueTokens(
+			[]string{"Qc", "Qcmax", "Qcmin", "Ec", "Ecmax", "Ecmin", "Qh", "Qhmax", "Qhmin", "Eh", "Ehmax", "Ehmin", "Gi", "Go"},
+			[]*float64{p.Qc, p.Qcmax, p.Qcmin, p.Ec, p.Ecmax, p.Ecmin, p.Qh, p.Qhmax, p.Qhmin, p.Eh, p.Ehmax, p.Ehmin, p.Gi, p.Go},
+			p.Extra)
+	}
+	if t := c.InitialTemp; t != nil {
+		d.TInit = initialTempTokens(t)
+	}
+	return d
 }
 
 func keyValueTokens(keys []string, vals []*float64, extra []string) []string {
@@ -351,29 +363,40 @@ func initialTempTokens(t *InitialTemp) []string {
 	return nil
 }
 
-func (l *lowerer) paths() *PathInput {
+// paths は経路を名前の形にする。useText なら lift したときから変わっていない経路は
+// テキストの DTO(構築用。textDef)。
+func (l *lowerer) paths(useText bool) *PathInput {
 	in := &PathInput{}
 	for _, p := range l.b.SystemPaths.items {
-		mp := MainPathDef{Name: p.Name, Sys: p.System, Fluid: p.Fluid}
-		for _, br := range p.Branches {
-			pl := PathListDef{Name: br.Name, Flow: l.flowSpec(br.Flow), Rate: l.flowSpec(br.Rate)}
-			for _, nd := range br.Nodes {
-				e := PathElementDef{Name: l.elementName(nd.Element), Ident: nd.Port}
-				if nd.BatchSchedule != "" {
-					s := l.switchName(nd.BatchSchedule)
-					e.BatchSchedule = &s
-				}
-				if nd.Label != nil {
-					s := *nd.Label
-					e.Label = &s
-				}
-				pl.Elements = append(pl.Elements, e)
-			}
-			mp.Plists = append(mp.Plists, pl)
+		mp := l.pathDef(p)
+		if useText {
+			mp = p.text.pick(mp)
 		}
 		in.Paths = append(in.Paths, mp)
 	}
 	return in
+}
+
+// pathDef は経路1つを名前の形(SYSPTH の DTO)にする。
+func (l *lowerer) pathDef(p *SystemPath) MainPathDef {
+	mp := MainPathDef{Name: p.Name, Sys: p.System, Fluid: p.Fluid}
+	for _, br := range p.Branches {
+		pl := PathListDef{Name: br.Name, Flow: l.flowSpec(br.Flow), Rate: l.flowSpec(br.Rate)}
+		for _, nd := range br.Nodes {
+			e := PathElementDef{Name: l.elementName(nd.Element), Ident: nd.Port}
+			if nd.BatchSchedule != "" {
+				s := l.switchName(nd.BatchSchedule)
+				e.BatchSchedule = &s
+			}
+			if nd.Label != nil {
+				s := *nd.Label
+				e.Label = &s
+			}
+			pl.Elements = append(pl.Elements, e)
+		}
+		mp.Plists = append(mp.Plists, pl)
+	}
+	return mp
 }
 
 func (l *lowerer) flowSpec(f *FlowSpec) *PathFlowSpec {

@@ -1533,11 +1533,11 @@ func buildModel(doc *InputDocument, Ipath string, Simc *SIMCONTL, M *Model) buil
 			buildEqcat(doc.buildingFor(sec), comps, curves, Eqcat, Simc.msg())
 
 		case "SYSCMP": // 接続用のノードを設定している
-			buildCompo(sec.Compnt, Rmvls, Eqcat, &M.Compnt, Eqsys, Simc.msg())
+			buildCompo(doc.buildingFor(sec), Rmvls, Eqcat, &M.Compnt, Eqsys, Simc.msg())
 			Elmalloc(M.Compnt, Eqcat, Eqsys, &M.Elout, &M.Elin, Simc.msg())
 
 		case "SYSPTH": // 接続パスの設定をしている
-			buildPath(sec.Path, Simc, Wd, M.Compnt, Schdl, &M.Mpath, &M.Plist, &M.Pelm, Eqsys, &M.Elout, &M.Elin)
+			buildPath(doc.buildingFor(sec), Simc, Wd, M.Compnt, Schdl, &M.Mpath, &M.Plist, &M.Pelm, Eqsys, &M.Elout, &M.Elin)
 			Roomelm(Rmvls.Room, Rmvls.Rdpnl)
 
 			// 変数の割り当て

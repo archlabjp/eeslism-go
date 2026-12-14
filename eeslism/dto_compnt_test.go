@@ -193,7 +193,7 @@ func TestBuildCompo_FromHandBuiltDTO(t *testing.T) {
 	var cmpnt []*COMPNT
 	var eqsys EQSYS
 
-	buildCompo(compntSampleInput(), rmvls, eqcat, &cmpnt, &eqsys, stderrMsg())
+	buildCompo(liftedCompnt(compntSampleInput()), rmvls, eqcat, &cmpnt, &eqsys, stderrMsg())
 
 	byName := func(n string) *COMPNT {
 		t.Helper()
@@ -358,9 +358,9 @@ func TestBuildCompo_RoomEntryDoesNotCreateComponent(t *testing.T) {
 	var cmpnt []*COMPNT
 	var eqsys EQSYS
 
-	buildCompo(&CompntInput{Components: []CompntDef{
+	buildCompo(liftedCompnt(&CompntInput{Components: []CompntDef{
 		{Name: "LivingRoom", Nin: IntPtr(2)},
-	}}, rmvls, eqcat, &cmpnt, &eqsys, stderrMsg())
+	}}), rmvls, eqcat, &cmpnt, &eqsys, stderrMsg())
 
 	// _CW, _OA, LivingRoom, Bedroom, Panel1 の 5 個だけ
 	if len(cmpnt) != 5 {
@@ -382,9 +382,9 @@ func TestBuildCompo_UnknownNameFallsBackToNewComponent(t *testing.T) {
 	var cmpnt []*COMPNT
 	var eqsys EQSYS
 
-	buildCompo(&CompntInput{Components: []CompntDef{
+	buildCompo(liftedCompnt(&CompntInput{Components: []CompntDef{
 		{Name: "NotARoom", Nin: IntPtr(2)},
-	}}, rmvls, eqcat, &cmpnt, &eqsys, stderrMsg())
+	}}), rmvls, eqcat, &cmpnt, &eqsys, stderrMsg())
 
 	c := FindCOMPNTByName("NotARoom", cmpnt)
 	if c == nil {
@@ -402,12 +402,12 @@ func TestBuildCompo_PortTokensBecomeIOMarks(t *testing.T) {
 	var cmpnt []*COMPNT
 	var eqsys EQSYS
 
-	buildCompo(&CompntInput{Components: []CompntDef{{
+	buildCompo(liftedCompnt(&CompntInput{Components: []CompntDef{{
 		Name:     "Node",
 		InPorts:  []string{"t", "x", "Wtr"},
 		OutPorts: []string{"C", "H"},
 		Env:      "Ta",
-	}}}, rmvls, eqcat, &cmpnt, &eqsys, stderrMsg())
+	}}}), rmvls, eqcat, &cmpnt, &eqsys, stderrMsg())
 
 	c := FindCOMPNTByName("Node", cmpnt)
 	if c == nil {
@@ -431,9 +431,9 @@ func TestBuildCompo_CatalogErrorOnlyWhenNotFound(t *testing.T) {
 		var cmpnt []*COMPNT
 		var eqsys EQSYS
 		return captureMsg(func(o msgOut) {
-			buildCompo(&CompntInput{Components: []CompntDef{
+			buildCompo(liftedCompnt(&CompntInput{Components: []CompntDef{
 				{Name: "X", Catalog: catalog},
-			}}, rmvls, eqcat, &cmpnt, &eqsys, o)
+			}}), rmvls, eqcat, &cmpnt, &eqsys, o)
 		})
 	}
 
@@ -482,7 +482,7 @@ func TestCompo_TextAndProgrammaticPathsAgree(t *testing.T) {
 	rmDTO, eqcatDTO := compntFixture(t)
 	var cmpDTO []*COMPNT
 	var eqsysDTO EQSYS
-	buildCompo(compntSampleInput(), rmDTO, eqcatDTO, &cmpDTO, &eqsysDTO, stderrMsg())
+	buildCompo(liftedCompnt(compntSampleInput()), rmDTO, eqcatDTO, &cmpDTO, &eqsysDTO, stderrMsg())
 
 	if diff := cmp.Diff(cmpText, cmpDTO, compntCmpOptions()); diff != "" {
 		t.Errorf("テキスト経路と DTO 経路で COMPNT が一致しない (-text +dto):\n%s", diff)
@@ -516,14 +516,30 @@ func TestCompntInput_JSONRoundTrip(t *testing.T) {
 	rmA, eqcatA := compntFixture(t)
 	var cmpA []*COMPNT
 	var eqsysA EQSYS
-	buildCompo(orig, rmA, eqcatA, &cmpA, &eqsysA, stderrMsg())
+	buildCompo(liftedCompnt(orig), rmA, eqcatA, &cmpA, &eqsysA, stderrMsg())
 
 	rmB, eqcatB := compntFixture(t)
 	var cmpB []*COMPNT
 	var eqsysB EQSYS
-	buildCompo(&back, rmB, eqcatB, &cmpB, &eqsysB, stderrMsg())
+	buildCompo(liftedCompnt(&back), rmB, eqcatB, &cmpB, &eqsysB, stderrMsg())
 
 	if diff := cmp.Diff(cmpA, cmpB, compntCmpOptions()); diff != "" {
 		t.Errorf("JSON 往復前後で COMPNT が一致しない (-before +after):\n%s", diff)
+	}
+}
+
+// SYSCMP だけの lift は組込み要素(_CW・_OA・室)と同じ名前の行も要素にし、Building で表せない
+// 書き方でも失敗しない。構築はテキストの DTO をそのまま使う(Component.text)。
+func TestLiftedCompnt_KeepsUnrepresentableRows(t *testing.T) {
+	nin := 2
+	in := &CompntInput{Components: []CompntDef{
+		{Name: CITYWATER_NAME, Type: FLIN_TYPE, Params: []string{"t=Twsup"}},
+		{Name: "Room1", Nin: &nin},
+		{Name: "B", Catalog: "boi", Type: VALV_TYPE, Params: []string{"??"}, TInit: []string{"(1"}},
+	}}
+	b := liftedCompnt(in)
+	got := b.refs().components(true)
+	if d := cmp.Diff(in.Components, got.Components); d != "" {
+		t.Fatalf("構築に使う要素がテキストと違う (-want +got):\n%s", d)
 	}
 }

@@ -46,11 +46,12 @@ Compodata (Component Data Input and Initialization)
 */
 // 処理は次の2つに分割されている(doc/library_api_design.md 判断1)。
 //
-//	parseCompo : SYSCMP セクションのトークン列 → CompntInput (DTO)
-//	buildCompo : DTO → []*COMPNT と EQSYS の機器種別リスト
+//	parseCompo   : SYSCMP セクションのトークン列 → CompntInput (DTO)
+//	liftedCompnt : DTO → Building(組込み要素と同じ名前の行も要素。名前は未解決の "?名前")
+//	buildCompo   : Building → []*COMPNT と EQSYS の機器種別リスト
 //
 // buildCompo は組込みシステム要素(`_CW`/`_OA`)・室・放射パネルの COMPNT を
-// 先に並べてから DTO のエントリを処理する。DTO から直接モデルを組み立てたい
+// 先に並べてから Building の要素を処理する。Building から直接モデルを組み立てたい
 // 場合は buildCompo を単独で呼べばよい。
 //
 // 注意: 室の COMPNT の入口数は `2*len(ROOM.achr) + len(ROOM.trnx) + len(ROOM.rmpnl)` で決まるため、
@@ -64,7 +65,7 @@ func Compodata(f *EeTokens, Rmvls *RMVLS, Eqcat *EQCAT, Cmp *[]*COMPNT, Eqsys *E
 		eeslismExit(EXIT_BDATA)
 	}
 
-	buildCompo(parseCompo(f, ferr), Rmvls, Eqcat, Cmp, Eqsys, ferr)
+	buildCompo(liftedCompnt(parseCompo(f, ferr)), Rmvls, Eqcat, Cmp, Eqsys, ferr)
 }
 
 // parseCompo は SYSCMP セクションのトークン列を解釈して DTO を返す。
@@ -406,10 +407,13 @@ func parseCompo(f *EeTokens, ferr msgOut) *CompntInput {
 	return in
 }
 
-// buildCompo は SYSCMP の DTO から内部モデル(`Cmp` と `Eqsys` の機器種別リスト)を
-// 構築する。
+// buildCompo は Building の要素(Components と室の給気口 Room.SupplyAirInlets)から内部モデル
+// (`Cmp` と `Eqsys` の機器種別リスト)を構築する。
 //
-// テキスト経路(Compodata)とプログラマティック経路が共有する唯一の構築処理。
+// テキスト経路(Compodata・buildModel。SYSCMP の DTO を lift した Building)と Building 経路(Run)が
+// 共有する唯一の構築処理(building_build.go)。要素は1つずつ名前の形(lower と同じ。lift したときから
+// 変わっていなければテキストの DTO。textDef)に戻し、C版と同じ規則で名前を引く。室の給気口は
+// 要素の後に `<室名> -Nin n` の行として処理する(位置に依らない)。
 // ここで行うこと:
 //   - 組込みシステム要素(`_CW`/`_OA`)・室・放射パネルの COMPNT の生成
 //   - 3方向の名前解決(dto_compnt.go の表を参照)
@@ -421,8 +425,9 @@ func parseCompo(f *EeTokens, ferr msgOut) *CompntInput {
 // (実データ・書式仕様のどちらにも併記の例は無い)。
 //
 //	-c → -type → -in/-out → -Nin/-Nout → -L → 名前系 → -V/-S → -Tinit → -wet → Ac=/PVcap=/Area=
-func buildCompo(in *CompntInput, Rmvls *RMVLS, Eqcat *EQCAT, Cmp *[]*COMPNT, Eqsys *EQSYS, ferr msgOut) {
+func buildCompo(b *Building, Rmvls *RMVLS, Eqcat *EQCAT, Cmp *[]*COMPNT, Eqsys *EQSYS, ferr msgOut) {
 	errkey := "Compodata"
+	in := b.refs().components(true)
 
 	Room := Rmvls.Room
 	Rdpnl := Rmvls.Rdpnl

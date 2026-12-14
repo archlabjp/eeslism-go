@@ -47,8 +47,9 @@ Pathdata (System Path Data Input)
 */
 // 処理は次の2つに分割されている(doc/library_api_design.md 判断1)。
 //
-//	parsePath : SYSPTH セクションのトークン列 → PathInput (DTO)
-//	buildPath : DTO → []*MPATH / []*PLIST / []*PELM (経路グラフ)
+//	parsePath  : SYSPTH セクションのトークン列 → PathInput (DTO)
+//	liftedPath : DTO → Building(要素の名前は未解決の "?名前")
+//	buildPath  : Building → []*MPATH / []*PLIST / []*PELM (経路グラフ)
 //
 // buildPath は SYSCMP(`Compnt`)と SCHNM/SCHTB(`Schdl`)を名前解決に使うため、
 // **これらのセクションを読み終え `Elmalloc` が端子を確保した後**でしか呼べない。
@@ -66,7 +67,7 @@ func Pathdata(
 	Elout *[]*ELOUT,
 	Elin *[]*ELIN,
 ) {
-	buildPath(parsePath(f, Simc.msg()), Simc, Wd, Compnt, Schdl, M, Plst, Plm, Eqsys, Elout, Elin)
+	buildPath(liftedPath(parsePath(f, Simc.msg())), Simc, Wd, Compnt, Schdl, M, Plst, Plm, Eqsys, Elout, Elin)
 }
 
 // pathErrkey は SYSPTH の入力エラー出力に使うキー(C版 Pathdata の errkey 引数)。
@@ -278,9 +279,11 @@ func parsePathElement(s string) PathElementDef {
 /*  build: DTO → 経路グラフ                                            */
 /* ------------------------------------------------------------------ */
 
-// buildPath は SYSPTH の DTO から内部モデル(`M`/`Plst`/`Plm`)を構築する。
+// buildPath は Building の経路(SystemPaths)から内部モデル(`M`/`Plst`/`Plm`)を構築する。
 //
-// テキスト経路(Pathdata)とプログラマティック経路が共有する唯一の構築処理。
+// テキスト経路(Pathdata・buildModel。SYSPTH の DTO を lift した Building)と Building 経路(Run)が
+// 共有する唯一の構築処理(building_build.go)。経路は1つずつ名前の形(lower と同じ。lift したときから
+// 変わっていなければテキストの DTO。textDef)に戻し、C版と同じ規則で要素を名前で引く。
 // ここで行うこと:
 //   - MPATH / PLIST / PELM の生成と親子・逆参照の結線
 //   - 機器名の解決と機器種別ごとの相互参照(VALV/OMVAV/VAV/QMEAS/STANK)
@@ -291,7 +294,7 @@ func parsePathElement(s string) PathElementDef {
 //   - 温調弁が監視する末端経路の探索(Valvinit)
 //   - 未知流量等の構造解析(pflowstrct)
 func buildPath(
-	in *PathInput,
+	b *Building,
 	Simc *SIMCONTL,
 	Wd *WDAT,
 	Compnt []*COMPNT,
@@ -315,9 +318,7 @@ func buildPath(
 		}
 	}
 
-	if in == nil {
-		in = new(PathInput)
-	}
+	in := b.refs().paths(true)
 
 	// C版の関数スコープ変数に対応する引き継ぎ状態。
 	//   iPlist … 末端経路の既定名 `Path<N>` の通し番号。SYSPTHセクション全体で通し

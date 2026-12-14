@@ -44,6 +44,7 @@ func liftSystem(b *Building, eq, cmp, pth, ctl *InputSection, src posTable) erro
 		l.paths(pth.Path)
 	}
 	l.resolveComponentRefs()
+	l.sealComponentTexts()
 	if ctl != nil && ctl.Contl != nil {
 		l.controls(ctl.Contl)
 	}
@@ -255,6 +256,26 @@ type sysLifter struct {
 	errLine int
 	// 要素の名前の参照(全要素を登録した後に解決する)
 	pending []func()
+	// section はセクションだけの lift(sectionBuilding)。組込み要素(_CW・_OA・室)と同じ名前の行も
+	// 要素にし、Building で表せない書き方も失敗にせず表せる所まで読む(構築はテキストの DTO を使う)。
+	section bool
+	// compTexts は要素とそのテキストの DTO(参照を解決した後に textDef にする。sealComponentTexts)。
+	compTexts []compText
+}
+
+type compText struct {
+	id ComponentID
+	d  *CompntDef
+}
+
+// sealComponentTexts は要素にテキストの DTO を記録する(参照をすべて解決した後に呼ぶ)。
+func (l *sysLifter) sealComponentTexts() {
+	refs := l.b.refs()
+	for _, t := range l.compTexts {
+		c := l.b.Components.Get(t.id)
+		c.text = newTextDef(*t.d, refs.componentDef(c))
+	}
+	l.compTexts = nil
 }
 
 func (l *sysLifter) fail(section, format string, a ...any) {
@@ -289,10 +310,17 @@ func (l *sysLifter) components(in *CompntInput) error {
 		id ComponentID
 	}
 	var items []item
+	// fail は表せない書き方のエラー(セクションだけの lift では読み続ける)
+	fail := func(err error) error {
+		if l.section {
+			return nil
+		}
+		return err
+	}
 	for i := range in.Components {
 		d := &in.Components[i]
 		line := l.src[d] // 要素の行(SYSCMP の各行の先頭の名前の行)
-		if d.PairName == "" {
+		if d.PairName == "" && !l.section {
 			if r, ok := b.isBuiltinName(d.Name); ok {
 				if err := liftBuiltinEntry(r, d, line); err != nil {
 					return err
@@ -312,7 +340,9 @@ func (l *sysLifter) components(in *CompntInput) error {
 			c.OutPorts = nil
 		}
 		if d.Catalog != "" && d.Type != "" {
-			return &LiftError{Section: "SYSCMP", Msg: fmt.Sprintf("%s: -c と -type の両方があります", d.Name), Pos: line}
+			if err := fail(&LiftError{Section: "SYSCMP", Msg: fmt.Sprintf("%s: -c と -type の両方があります", d.Name), Pos: line}); err != nil {
+				return err
+			}
 		}
 		if d.Catalog != "" {
 			if e, ok := b.catalogByName(d.Catalog); ok {
@@ -322,23 +352,29 @@ func (l *sysLifter) components(in *CompntInput) error {
 			}
 		}
 		if d.Params != nil && d.TInit != nil {
-			return &LiftError{Section: "SYSCMP", Msg: fmt.Sprintf("%s: -V/-S と -Tinit の両方があります", d.Name), Pos: line}
+			if err := fail(&LiftError{Section: "SYSCMP", Msg: fmt.Sprintf("%s: -V/-S と -Tinit の両方があります", d.Name), Pos: line}); err != nil {
+				return err
+			}
 		}
 		if d.Params != nil {
-			if err := liftComponentParams(b, &c, d, l.src, line); err != nil {
+			if err := fail(liftComponentParams(b, &c, d, l.src, line)); err != nil {
 				return err
 			}
 		}
 		if d.TInit != nil {
 			t, err := parseInitialTemp(d.TInit)
 			if err != nil {
-				return &LiftError{Section: "SYSCMP", Msg: fmt.Sprintf("%s: -Tinit %v", d.Name, err),
-					Pos: tokenPos(l.src, d.TInit, err, line)}
+				if err := fail(&LiftError{Section: "SYSCMP", Msg: fmt.Sprintf("%s: -Tinit %v", d.Name, err),
+					Pos: tokenPos(l.src, d.TInit, err, line)}); err != nil {
+					return err
+				}
+			} else {
+				c.InitialTemp = t
 			}
-			c.InitialTemp = t
 		}
 		id := addAt(b, &b.Components, c, line)
 		items = append(items, item{d, id})
+		l.compTexts = append(l.compTexts, compText{id, d})
 	}
 	// 名前の参照は全要素(室・パネル・SYSCMP)が揃ってから解決する
 	for _, it := range items {
@@ -609,7 +645,9 @@ func (l *sysLifter) paths(in *PathInput) {
 			}
 			p.Branches = append(p.Branches, br)
 		}
-		addAt(b, &b.SystemPaths, p, l.src[mp])
+		id := addAt(b, &b.SystemPaths, p, l.src[mp])
+		pp := b.SystemPaths.Get(id)
+		pp.text = newTextDef(*mp, b.refs().pathDef(pp))
 	}
 }
 

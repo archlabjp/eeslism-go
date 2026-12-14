@@ -4,7 +4,7 @@ This program is a port of "EESLISM", a general-purpose simulation program for bu
 control systems consisting of both buildings and facilities, to the Go language.
 
 The original EESLISM is written in C and is available at https://github.com/satoh-er/open_eeslism.
-Although the Go language version still needs to be tested, it is not inferior to the C language version in terms of execution speed.
+The Go version is checked against the C version on about 150 comparison cases (`tests/comparison/testdata/`): the `.es` output files are compared byte by byte (see "Accuracy of porting" below). It is not inferior to the C language version in terms of execution speed.
 
 ## Why porting to Go ?
 
@@ -18,8 +18,10 @@ sudo apt install golang # if you didnot install golang
 git clone https://github.com/archlabjp/eeslism-go
 cd eeslism-go
 go build
-./eeslism
+./eeslism-go samples/standard-plan-no-hcap-PCM-CM-fsolm.txt
 ```
+
+`go build` creates the executable `eeslism-go`. Give it the input file. The weather data and catalog files are read from the `Base` directory under the current directory; use `--efl <dir>` to read them from another directory (for example `./eeslism-go doc/samples/simple_room.txt --efl Base`). Output files (`*.es`) are written next to the input file.
 
 ## How to build
 
@@ -77,11 +79,11 @@ sys     0m1.442s
 
 In porting from C to Go language, we keep the changes to a minimum. We also try to keep the source code names as one-to-one as possible. For example, if the original source code name is name.c, the ported source code name is name.go. This is to facilitate verification in case of mistakes by maintaining the correspondence.
 
-All code is stored in the main module, which is a private function in the Go language if the function name starts with a lowercase letter. In order to maintain identity with the original function name, it was necessary to store all code in the main module.
+All simulation code is stored in a single package, `eeslism` (`eeslism/` directory). In Go, a function whose name starts with a lowercase letter is private to its package. In order to keep the original C function names, all code is kept in this one package.
 
 ### Accuracy of porting
 
-We have confirmed that the same calculation results are obtained for a minimum sample. However, EESLISM is a very versatile program with a long history and requires much validation.
+`TestComparisonBytes` (`eeslism/comparison_bytes_test.go`) runs the current Go version on every comparison case and compares each `.es` file with the C version's output byte by byte. In a normal build, the only differences are those registered in an allow list with a reason (e.g. the sign of `-0`, a 1 in the last digit caused by the math library); built with `-tags cmath`, which uses the same math library as C, all files are byte-identical (except one C baseline that is 0 bytes). See the "Testing Strategy" section of [CLAUDE.md](CLAUDE.md). EESLISM is a very versatile program with a long history, and features not covered by the comparison cases still need validation.
 
 ## Internal Structure
 

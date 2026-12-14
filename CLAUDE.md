@@ -58,8 +58,8 @@ go test -cover ./eeslism/...
 
 ### Entry Point & Main Loop
 
-- `main.go` → `eeslism.Entry()` (`eeslism/e79.go`)
-- `Entry()` は入力データ読み込み → モデル初期化 → 時間ステップループ（太陽位置・日射量計算 → 外皮計算 → 室熱収支 → 設備運転シミュレーション → 結果出力）を担う
+- `main.go` → `eeslism.EntryContext()` (`eeslism/e79.go`)。`Entry()` / `EntryWithOptions()` も同じ処理の入口で、`EntryContext` は Ctrl-C(SIGINT)・SIGTERM による中断(終了コード 130)に対応する
+- `EntryContext()` は入力データ読み込み → モデル初期化 → 時間ステップループ（太陽位置・日射量計算 → 外皮計算 → 室熱収支 → 設備運転シミュレーション → 結果出力）を担う
 
 ### Code Organization
 
@@ -79,22 +79,23 @@ Go の可視性ルール上は private だが、C 版との関数名対応を保
 ### Key Data Structures
 
 - `eeslism/simcon.go`: `SIMCONTL`（シミュレーション制御）、`DAYTM`（日時）
-- `eeslism/MODEL.go`: 建物・設備モデルの構造体群（`ROOM`, `MADO`, `OBS`, `TREE` 等）
-- `eeslism/eqlst.go` 系: 設備リスト定義
+- `eeslism/build.go`: 室 `ROOM` ほか建物の構造体
+- `eeslism/MODEL.go`: 窓・障害物・樹木などの構造体（`MADO`, `OBS`, `TREE` 等）
+- `eeslism/eqptyp.go`: 機器カタログ `EQCAT`・機器システム `EQSYS`
 
 データ構造の全体像は `eeslism_data_structure.png` を参照。
 
 ### Input/Output
 
 - 入力ファイル: `.txt` 形式（フォーマット仕様は `format/README.md`）
-- 第2引数 `efl_path`（通常 `./Base`）にカタログデータ（材料・設備特性）が格納される
+- `--efl <dir>` オプション（既定 `Base`。実行時のカレントディレクトリからの相対パス）で、気象データ・材料リスト `wbmlist.efl`・曜日 `dayweek.efl` などの基礎データのディレクトリを指定する（コード上の名前は `efl_path`）
 - 出力ファイル: `.es` 形式（CSV ライク、フィールドタイプ文字 H/T/Q/E 等で種別を区別）
 
 ## Testing Strategy
 
 ### Unit Tests（`eeslism/` 内）
 
-各コンポーネントに対応する `*_test.go` が存在（94ファイル超）。
+各コンポーネントに対応する `*_test.go` が存在（150ファイル超）。
 `eeslism/testdata/` に PCM 等の特殊条件入力ファイルがある。
 
 ### Integration Tests（C 版との比較テスト）
@@ -108,7 +109,10 @@ Go の可視性ルール上は private だが、C 版との関数名対応を保
 - 許可した差が消えた場合も FAIL になる（リストを古いまま残さない）。
 - `TestComparisonBaselineNonTrivial` は、主対象機器の熱量が全時刻 0 の自明な基準値を検知する。
   新しいケースには、`comparisonTargetEquipment` に主対象機器を宣言する必要がある。
-- `c_output/` は git 管理外。無い環境ではこれらのテストは SKIP する。
+- `c_output/` の `.es` は git で追跡している（新しい clone でも比較できる）。例外は年間計算の2件
+  （`tests/comparison/testdata/L4_annual/standard_house/c_output/` と `.../standard_house/variants/annual_test/c_output/`、
+  各約240MB）で、`.gitignore` で除外し、`comparison_baseline_guard_test.go` の `untrackedBaselines` に登録している。
+  この2件は `c_output/` が無ければ理由を表示して SKIP する。
 
 ```bash
 # C 版との比較(既定は年間計算 annual_test を除く。約3秒)

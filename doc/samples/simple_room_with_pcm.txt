@@ -1,90 +1,72 @@
-! PCM（潜熱蓄熱材）付き1室モデル - チュートリアル用サンプル
-
-WEEK
-    1/1=Sun ;
+! PCM(潜熱蓄熱材)付き1室モデル - チュートリアル用サンプル(doc/7_tutorial.md の 7.6)
+!
+! simple_room.txt の室の外壁の室内側に、PCM を含浸させた石膏ボードを張ったもの。
+! 冷暖房なしの中間期に、PCM の融解・凝固で室温の振れがどう変わるかを見る。
+! 実行: eeslism-go simple_room_with_pcm.txt --efl <Base のパス>
 
 TITLE
-    Simple Room with PCM Wall ;
+	Simple Room with PCM Wall ;
 
 GDAT
-    FILE    w=tokyo_3column_SI.has ;
-    RUN     7/1-7/7 dTime=1800 ;
-    PRINT   7/1-7/7 *wd ;
+	FILE w=tokyo_3column_SI.has ;
+	RUN (5/1) 5/8-5/14 ;
+	PRINT 5/8-5/14 *wd ;
 *
 
 SCHTB
-    %s -s    AllDay   001-(1)-2400 ;
-    %s -ssn  Summer   7/1-8/31 ;
+	%s -v Occupied 700-(1)-2200 ;
 *
 
 EXSRF
-    r=0.1 ;
-    south   a=0. alo=35.7 ;
-    west    a=90. alo=35.7 ;
-    north   a=180. alo=35.7 ;
-    east    a=270. alo=35.7 ;
-    Hor     alo=35.7 ;
+	r=0.2 ;
+	south a=0 ;
+	west a=90 ;
+	north a=180 ;
+	east a=270 ;
+	Hor ;
+	earth Z=1.5 ;
 *
 
 PCM
-    ParaffinWax28
-    Ql=200000000
-    Condl=0.15
-    Conds=0.20
-    Crol=1000000
-    Cros=1000000
-    Ts=26.0
-    Tl=30.0
-    Tp=28.0
-    -iterate
-    ;
+	PCM24	Ql=170500000
+		Condl=0.25
+		Conds=0.25
+		Crol=1364000
+		Cros=1364000
+		Ts=22
+		Tl=25
+		-iterate
+		DivTemp=10
+		;
 *
 
 WALL
-    exterior_wall
-    3
-    concrete    0.15
-    insulation  0.10
-    gypsum      0.012
-    ;
-    
-    pcm_wall
-    4
-    concrete        0.15
-    insulation      0.05
-    ParaffinWax28   0.02
-    gypsum          0.012
-    ;
-    
-    interior_wall
-    1
-    gypsum      0.012
-    ;
+	-E:ExtWall GPB(PCM24_0.5)-12 GPB-12 G16-100 RC-150 ;
+	-R:Roof G16-200 GPB-9.5 ;
+	-F:Floor GPB-12 G16-100 RC-150 ;
 *
 
 WINDOW
-    single_glass
-    glass=6 frame=20 ;
+	PairGlass t=0.7 B=0.1 R=0.3 ;
 *
 
 ROOM
-    SimpleRoom
-    Rg=500.0 Cg=1000000 Ag=50.0
-    
-    south   pcm_wall        10.0    single_glass    5.0     south
-    west    pcm_wall        8.0     -               -       west
-    north   exterior_wall   10.0    -               -       north
-    east    interior_wall   8.0     -               -       -
-    roof    exterior_wall   50.0    -               -       Hor
-    floor   interior_wall   50.0    -               -       -
-    ;
+	SimpleRoom Vol=10*5*2.7
+		*s
+		south: -E ExtWall 22.0 ;
+			-W PairGlass 5.0 ;
+		west:  -E ExtWall 13.5 ;
+		north: -E ExtWall 27.0 ;
+		east:  -E ExtWall 13.5 ;
+		Hor:   -R Roof 50.0 ;
+		earth: -F Floor 50.0 ;
+	*
 *
 
-SCHNM
-    Room_Schedule   SimpleRoom  ;
+APPL
+	SimpleRoom As=(150,150,Occupied) ;
 *
 
-VCFILE
-    Room_Schedule
-    %v -t   RoomTemp    AllDay  -999    ;
+VENT
+	SimpleRoom Inf=(0.0225,1) ;
 *

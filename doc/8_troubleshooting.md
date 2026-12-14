@@ -10,29 +10,31 @@
 
 #### 問題: 実行ファイルが見つからない
 ```bash
-$ ./eeslism
-bash: ./eeslism: No such file or directory
+$ ./eeslism-go
+bash: ./eeslism-go: No such file or directory
 ```
+
+`go build` が作る実行ファイルの名前は `eeslism-go` です(`eeslism` ではありません)。
 
 **原因と解決方法:**
 1. **ビルドされていない**
    ```bash
-   # Go言語でビルド
+   # Go言語でビルド(リポジトリのルートで)
    go build
    ```
 
 2. **実行権限がない**
    ```bash
    # 実行権限を付与
-   chmod +x eeslism
+   chmod +x eeslism-go
    ```
 
 3. **パスが間違っている**
    ```bash
    # 現在のディレクトリを確認
-   ls -la eeslism
+   ls -la eeslism-go
    # フルパスで実行
-   /path/to/eeslism input.txt
+   /path/to/eeslism-go input.txt
    ```
 
 #### 問題: Go言語がインストールされていない
@@ -59,8 +61,9 @@ bash: go: command not found
 2. **バージョン確認**
    ```bash
    go version
-   # go version go1.23.0 linux/amd64 (推奨: 1.18以上)
+   # go version go1.23.0 linux/amd64 (1.23.0 以上が必要。go.mod の go 1.23.0)
    ```
+   パッケージマネージャーの Go が古い場合は、公式サイトから新しい版を入れてください。
 
 ### 8.2.2 依存関係の問題
 
@@ -84,12 +87,29 @@ go build
 
 ## 8.3 入力ファイルの問題
 
+### 8.3.0 エラーメッセージの読み方
+
+EESLISM のエラーメッセージは、C 版と同じく標準出力に次の形で出ます。
+
+```
+xxx <関数名> xxx 内容
+Press Hit Return Key .......
+```
+
+- `<関数名>` はエラーを見つけた処理(C 版の関数名)、その後ろが問題の名前やトークンです。
+- 致命的なエラーでは `Press Hit Return Key .......` を表示して、0 以外の終了コードで終わります。C 版はここでキー入力を待ちますが、Go 版は待たずにすぐ終了します。
+- 終了コードは C 版と同じです(例: 入力ファイルが開けない 18、気象データが開けない 3、壁体の材料が見つからない 8)。シェルでは `echo $?` で確かめられます。
+- メッセージを出しても計算を続けるもの(終了コード 0)もあります。結果がおかしいときは、標準出力に `xxx` で始まる行が無いかを確認してください。
+
 ### 8.3.1 ファイルが見つからない
 
 #### 問題: 入力ファイルが見つからない
 ```
-Error: Cannot open input file: input.txt
+$ ./eeslism-go input.txt
+xxx <eesprera> xxx input.txt
+Press Hit Return Key .......
 ```
+終了コードは 18 です。入力ファイル名を省略したときも同じ形(名前が空)で終了します。
 
 **解決方法:**
 1. **ファイル存在確認**
@@ -99,22 +119,36 @@ Error: Cannot open input file: input.txt
 
 2. **パス指定**
    ```bash
-   # 相対パス
-   ./eeslism samples/simple_room.txt
+   # 相対パス(チュートリアルのサンプル)
+   ./eeslism-go doc/samples/simple_room.txt
    
    # 絶対パス
-   ./eeslism /full/path/to/input.txt
+   ./eeslism-go /full/path/to/input.txt
    ```
+
+#### 問題: 基礎データのディレクトリ(Base)が見つからない
+```
+xxx <Eeinput> xxx dayweek.efl
+Press Hit Return Key .......
+```
+終了コードは 5 です。`--efl` を省略すると、カレントディレクトリの `Base` から `dayweek.efl` などを読むため、リポジトリのルート以外で実行するとこうなります。
+
+**解決方法:**
+```bash
+./eeslism-go input.txt --efl /path/to/eeslism-go/Base
+```
 
 #### 問題: 気象データファイルが見つからない
 ```
-Error: Cannot open weather file: tokyo_3column_SI.has
+xxx <eeflopen> xxx tokyo_3column_SI.has
+Press Hit Return Key .......
 ```
+終了コードは 3 です。
 
 **解決方法:**
-1. **EFLディレクトリの指定**
+1. **EFLディレクトリの指定**: 気象データ(GDAT の `FILE w=`)の相対パスは、`--efl` のディレクトリから探します。
    ```bash
-   ./eeslism input.txt --efl Base
+   ./eeslism-go input.txt --efl Base
    ```
 
 2. **ファイル存在確認**
@@ -122,82 +156,103 @@ Error: Cannot open weather file: tokyo_3column_SI.has
    ls Base/tokyo_3column_SI.has
    ```
 
-3. **入力ファイルでのパス修正**
+3. **入力ファイルでのパス修正**: `--efl` のディレクトリの外にある気象データは、絶対パスで書きます(`w=Base/...` と書くと `Base/Base/...` を探すことになります)。
    ```
    GDAT
-       FILE    w=Base/tokyo_3column_SI.has ;
+       FILE    w=/path/to/weather/tokyo_3column_SI.has ;
    ```
 
 ### 8.3.2 構文エラー
 
 #### 問題: セクション終了記号の不備
+データセットの最後の `*` を書き忘れると、次のデータセットの名前や中身が前のデータセットの一部として読まれ、そこでエラーになります。例えば EXSRF の `*` が無いと、次の WALL の内容を外表面として読もうとして止まります。
 ```
-Error: Syntax error in line 25: Expected '*' to close section
+xxx <Exsfdata> xxx -E:ExtWall
+Press Hit Return Key .......
 ```
 
 **解決方法:**
-各セクションの最後に `*` を追加:
+エラーに出たトークン(`-E:ExtWall`)の直前のデータセットの最後に `*` を追加します:
 ```
-WALL
-    exterior_wall
-    3
-    concrete    0.15
-    insulation  0.10
-    gypsum      0.012
-    ;
+EXSRF
+	r=0.2 ;
+	south a=0 ;
+	...
+	earth Z=1.5 ;
 *  ← この行が必要
 ```
 
-#### 問題: パラメータの不備
+#### 問題: データセット名の誤り
+データセット名を誤る(例: `WINDOW` を `WINDOWX`)と、次のような行が続けて出ます。
 ```
-Error: Invalid parameter in ROOM definition: line 45
+xxx <Eeinput> xxx xxxxx (Eeinput) xxxxx :   WINDOWX
+xxx <Eeinput> xxx xxxxx (Eeinput) xxxxx :   WINDOWX  PairGlass
+...
+```
+この場合、計算は止まらず終了コード 0 で終わることがありますが、その後ろのデータセットが読まれていないことがあります。標準出力の `=== ROOM` のような行で、書いたデータセットがすべて読まれたかを確認してください。
+
+#### 問題: パラメータの不備
+パラメータ名の誤り(例: ROOM の `Vol=` を `Vl=`)は、次のように表示されますが、計算は続きます(終了コード 0)。
+```
+xxx <Roomdata> xxx Room=SimpleRoom s=Vl=135
 ```
 
 **解決方法:**
-1. **必須パラメータの確認**
+1. **パラメータ名の確認**: `format/` の各データセットの説明(例: [ROOM](../format/ROOM.md))と見比べます。
    ```
    ROOM
-       RoomName
-       Rg=1.0 Cg=1000000 Ag=50.0  ← 必須パラメータ
-       ...
+   	SimpleRoom Vol=10*5*2.7   ← 室容積 [m3]
+   		...
    ```
 
-2. **数値フォーマットの確認**
+2. **数値フォーマットの確認**: 小数点はピリオドです。カンマを書いてもエラーにならず、違う値として計算されることがあります。
    ```
    # 正しい例
-   Rg=1.0
+   south: -E ExtWall 22.0 ;
    
    # 間違った例
-   Rg=1,0  ← カンマではなくピリオド
+   south: -E ExtWall 22,0 ;  ← カンマではなくピリオド
    ```
 
 ### 8.3.3 データ定義の問題
 
-#### 問題: 未定義の材料・機器
+#### 問題: 未定義の材料
 ```
-Error: Undefined wall material: unknown_material
+xxx <Walli> xxx Material not found: XYZ
 ```
+終了コードは 8 です。
 
 **解決方法:**
-1. **材料定義の確認**
+1. **材料定義の確認**: WALL の層は `材料コード-厚さ[mm]` で、材料コードは `--efl` のディレクトリの `wbmlist.efl` に定義されたもの(`RC`・`GPB`・`G16` など)です。
    ```
    WALL
-       wall_name
-       2
-       concrete    0.15  ← wbmlist.eflで定義済みの材料名
-       insulation  0.10
-       ;
+   	-E:ExtWall GPB-12 G16-100 RC-150 ;
+   *
    ```
 
-2. **カスタム材料の定義**
+2. **独自の材料の追加**: `Base` をコピーし、コピーした `wbmlist.efl` の最後の `*` の行より前に `材料コード 熱伝導率[W/mK] 容積比熱[kJ/m3K]` の行を足して、`--efl` でそのディレクトリを指定します。
    ```
-   WALL
-       wall_name
-       2
-       concrete    0.15
-       my_material 0.10 cond=0.04 dens=50 spht=1000
-       ;
+   MYINS	3.000E-02	2.000E+01	!	独自の断熱材
+   *
    ```
+   ```bash
+   ./eeslism-go input.txt --efl mybase
+   ```
+
+#### 問題: 未定義の窓・スケジュール
+ROOM で引用した窓の名前が WINDOW に無いとき:
+```
+xxx <Roomdata> xxx Room=SimpleRoom <window> PairGlas
+Press Hit Return Key .......
+```
+APPL・VENT などで引用したスケジュール名が無いとき:
+```
+xxx <kynameptr> xxx Ocupied
+<*envptr> Ocupied
+xxxx  Ocupied
+Press Hit Return Key .......
+```
+**解決方法:** 表示された名前を、WINDOW・SCHTB などで定義した名前と見比べます(大文字・小文字も区別します)。SCHTB の各行の先頭には `%s` が必要です。
 
 ## 8.4 計算実行時の問題
 
@@ -205,105 +260,95 @@ Error: Undefined wall material: unknown_material
 
 #### 問題: 計算が収束しない
 ```
-Warning: Calculation did not converge after 100 iterations
+収束しませんでした。 MAX=5
 ```
+機器・室の連成計算が最大収束計算回数(既定 5)で収束しなかったときに、標準出力に出ます。
 
 **解決方法:**
-1. **最大反復回数の増加**
+1. **最大収束計算回数の増加**
    ```
    GDAT
-       RUN 1/1-12/31 MaxIterate=200 dTime=1800 ;
+       RUN (12/1) 1/1-12/31 MaxIterate=20 ;
    ```
 
 2. **時間間隔の短縮**
    ```
    GDAT
-       RUN 1/1-12/31 dTime=900 ;  ← 30分→15分
+       RUN (12/1) 1/1-12/31 dTime=900 ;  ← 既定 3600 秒 → 15分
    ```
 
-3. **PCM収束計算の調整**
+3. **PCM収束計算の調整**: PCM の収束計算は `-iterate` を指定したときに行います。`nWeight`(現在ステップ温度の重み係数。既定 0.5)・`IterateJudge`(収束判定。既定 0.05)で調整できます([PCM](../format/PCM.md) 参照)。
    ```
    PCM
        PCM_name
        ...
-       nWeight=0.5     ← 重み係数を大きく（0.1→0.5）
+       nWeight=0.5
        -iterate
        ;
    ```
 
 #### 問題: VAVシステムで収束しない
+VAV の風量の繰り返し計算の回数の上限も、GDAT の RUN の `MaxIterate` です。OMVAV では次のように表示されます。
 ```
-Warning: VAV system did not converge
+<OMVAV名>  風量が収束しませんでした。 G=...
 ```
 
 **解決方法:**
-1. **風量範囲の調整**
-   ```
-   EQPCAT
-       VAV
-       VAV_name A 0.5 0.05  ← 最小風量を大きく
-   ```
-
-2. **制御設定の見直し**
-   ```
-   CONTL
-       VAV_name
-       %v -t SetTemp Summer 26.0 ;  ← 設定温度を現実的に
-   ```
+1. **`MaxIterate` を増やす**(上記)
+2. **風量範囲・制御設定の見直し**: 最小・最大風量や設定温度が現実的かを確認します([VAV](../format/VAV.md)・[CONTL](../format/CONTL.md) 参照)。
 
 ### 8.4.2 異常な計算結果
 
 #### 問題: 室温が異常に高い/低い
-```
-Room temperature: 150.5°C  ← 異常値
-```
 
 **原因と解決方法:**
-1. **熱容量の確認**
+1. **室容積・熱容量の確認**
    ```
    ROOM
-       RoomName
-       Rg=100.0 Cg=10000000 Ag=50.0  ← Cgが小さすぎる場合は増加
+   	RoomName Vol=10*5*2.7   ← 室容積 [m3]。Hcap= で空気に熱容量 [J/K] を足せる
+   		...
    ```
 
-2. **壁体構成の確認**
+2. **壁体構成の確認**: 層の厚さの単位は mm です。
    ```
    WALL
-       wall_name
-       3
-       concrete    0.15  ← 厚さが現実的か確認
-       insulation  0.10
-       gypsum      0.012
-       ;
+   	-E:ExtWall GPB-12 G16-100 RC-150 ;  ← 12 mm + 100 mm + 150 mm
    ```
 
-3. **境界条件の確認**
+3. **内部発熱・換気量の確認**: VENT の風量の単位は kg/s です(m3/h ではありません)。
    ```
-   VCFILE
-       Schedule
-       %v -t RoomTemp AllDay 20.0 ;  ← 設定温度が現実的か
+   APPL
+   	RoomName As=(150,150,Occupied) ;   ← 対流 [W]・放射 [W]・スケジュール
+   *
+   VENT
+   	RoomName Inf=(0.0225,1) ;          ← すきま風 [kg/s]・スケジュール
+   *
+   ```
+
+4. **設定値の確認**: 負荷計算の設定室温が現実的かを確認します。
+   ```
+   SCHTB
+   	%s -v Tset 700-(20)-2200 ;  ← 設定温度が現実的か
+   *
    ```
 
 #### 問題: 負荷が異常に大きい
-```
-Heating load: 50000W  ← 異常に大きい
-```
 
 **原因と解決方法:**
-1. **断熱性能の確認**
+1. **断熱性能の確認**: `wbmlist.efl` の材料の熱伝導率 [W/mK]・容積比熱 [kJ/m3K] と、WALL の層の厚さを確認します。
    ```
-   # wbmlist.eflで断熱材の熱伝導率を確認
-   insulation  dens=50  cond=0.04  ← 適切な値か確認
+   G16	4.501E-02	1.340E+01	!	住宅用グラスウール断熱材 16K相当
    ```
 
 2. **窓面積の確認**
    ```
    ROOM
-       RoomName
-       ...
-       south exterior_wall 10.0 single_glass 5.0 south
-       #                                    ↑ 窓面積が適切か
+   	RoomName Vol=...
+   		south: -E ExtWall 22.0 ;
+   			-W PairGlass 5.0 ;   ← 窓面積が適切か
    ```
+
+3. **換気量の確認**: VENT の `Vent=`・`Inf=` の単位(kg/s)を確認します。
 
 ## 8.5 出力ファイルの問題
 
@@ -311,20 +356,20 @@ Heating load: 50000W  ← 異常に大きい
 
 #### 問題: 出力ファイルが作成されない
 **解決方法:**
-1. **出力設定の確認**
+1. **出力場所の確認**: 出力ファイルは入力ファイルと同じディレクトリにできます(カレントディレクトリではありません)。GDAT の FILE に `out=` を書くと出力名を変えられます。
+
+2. **出力設定の確認**: 時刻別の出力(`_rm.es` など)に値が書かれるのは、GDAT の PRINT に書いた日だけです。
    ```
    GDAT
-       PRINT 1/1-12/31 *wd ;  ← 出力期間と項目を確認
+       PRINT 1/8-1/14 *wd ;  ← 出力期間と項目を確認
    ```
 
-2. **ディスク容量の確認**
-   ```bash
-   df -h .  # 現在のディスクの空き容量を確認
-   ```
+3. **計算が最後まで終わったかの確認**: `.es` は計算の最後にまとめて書くので、エラーや Ctrl-C で途中で止まったときは作られません。終了コードを確認してください。
 
-3. **書き込み権限の確認**
+4. **ディスク容量・書き込み権限の確認**
    ```bash
-   ls -la .  # 現在のディレクトリの権限を確認
+   df -h .   # ディスクの空き容量を確認
+   ls -la .  # ディレクトリの権限を確認
    ```
 
 ### 8.5.2 出力データが異常
@@ -334,15 +379,13 @@ Heating load: 50000W  ← 異常に大きい
 1. **計算期間の確認**
    ```
    GDAT
-       RUN 1/1-1/7 dTime=3600 ;     ← 実行期間
-       PRINT 1/1-1/7 *wd ;          ← 出力期間（一致させる）
+       RUN (1/1) 1/8-1/14 ;     ← 助走計算の開始日・本計算の期間
+       PRINT 1/8-1/14 *wd ;     ← 時刻別出力の期間(本計算の期間内にする)
    ```
 
-2. **出力項目の確認**
-   ```
-   GDAT
-       PRINT 1/1-1/7 rm sf wd ;  ← 必要な項目のみ指定
-   ```
+2. **出力項目の確認**: PRINT の `*wd`(気象データ)・`*rev`・`*helm`・`*pmv`・`*log`・`*debug`、ROOM の `*s`(表面温度)・`*q`(熱取得要素)などで、出すものを選べます([GDAT](../format/GDAT.md)・[ROOM](../format/ROOM.md) 参照)。
+
+3. **データセットの読み落としの確認**: 8.3.2 のとおり、データセット名の誤りでは計算が止まらないことがあります。標準出力の `=== <データセット名>` の行を確認してください。
 
 ## 8.6 性能・メモリの問題
 
@@ -353,40 +396,36 @@ Heating load: 50000W  ← 異常に大きい
 1. **時間間隔の調整**
    ```
    GDAT
-       RUN 1/1-12/31 dTime=3600 ;  ← 30分→1時間
+       RUN (12/1) 1/1-12/31 dTime=3600 ;  ← 30分→1時間
    ```
 
-2. **出力項目の削減**
+2. **出力の削減**: 時刻別出力の期間(PRINT)を必要な日だけにする、ROOM の `*s`・`*q` など使わない出力指定を外す。
    ```
    GDAT
-       PRINT 1/1-12/31 rm ;  ← 必要最小限の出力
+       PRINT 7/1-7/7 ;  ← 必要な期間だけ時刻別に出力
    ```
 
 3. **計算期間の短縮**
    ```
    GDAT
-       RUN 1/1-1/31 dTime=1800 ;  ← テスト用に短期間
+       RUN (12/25) 1/1-1/31 ;  ← テスト用に短期間
    ```
+
+4. **並行実行**: パラメータを変えた複数の計算は、別々のプロセス、または Go の API(`Run`・`EntryWithOptions`)を別々のゴルーチンから呼んで同時に実行できます([6. Go言語版特有の機能](./6_go_features.md) 参照)。
 
 ### 8.6.2 メモリ不足
 
 #### 問題: メモリ不足エラー
-```
-Error: Out of memory
-```
+Go のプログラムがメモリを確保できないと、`fatal error: runtime: out of memory` などと表示して終了します。
 
 **解決方法:**
 1. **計算条件の調整**
    ```
    GDAT
-       RUN 1/1-3/31 dTime=3600 ;  ← 期間短縮
+       RUN (3/25) 4/1-4/30 ;  ← 期間短縮
    ```
 
-2. **出力の最適化**
-   ```
-   GDAT
-       PRINT 1/1-3/31 rm ;  ← 出力項目削減
-   ```
+2. **出力の最適化**: 時刻別出力の期間を短くする(上記)。
 
 3. **システムメモリの確認**
    ```bash
@@ -416,11 +455,13 @@ Error: Out of memory
 
 ### 8.8.1 段階的なデバッグ
 
-1. **最小構成から開始**
+1. **最小構成から開始**: [チュートリアル](./7_tutorial.md)の `doc/samples/simple_room.txt` のような1室・短期間・1時間間隔の入力から始めます。
    ```
-   # 1室、1日、1時間間隔から開始
    GDAT
-       RUN 1/1-1/1 dTime=3600 ;
+       FILE w=tokyo_3column_SI.has ;
+       RUN (1/1) 1/8-1/8 ;
+       PRINT 1/8 *wd ;
+   *
    ```
 
 2. **徐々に複雑化**
@@ -430,16 +471,19 @@ Error: Out of memory
 
 3. **ログの活用**
    ```bash
-   # 詳細ログの出力
-   ./eeslism input.txt 2>&1 | tee debug.log
+   # 標準出力・標準エラーをファイルにも残す
+   ./eeslism-go input.txt 2>&1 | tee debug.log
    ```
+   GDAT の PRINT に `*log` を書くと、入力ファイルの隣にできる `<入力名>.log` にもエラーメッセージが書かれます(書かないときは空のファイルになります)。`*debug` を書くと計算の経過も出力します。
 
 ### 8.8.2 入力ファイルの検証
 
 1. **構文チェック**
    ```bash
    # セクション終了記号の確認
-   grep -n "\*" input.txt
+   grep -n '^\*' input.txt
+   # 読み込んだデータセットの確認(書いたものがすべて出ているか)
+   ./eeslism-go input.txt | grep '^==='
    ```
 
 2. **文字コードの確認**
@@ -457,13 +501,13 @@ Error: Out of memory
 ## 8.9 よくある質問（FAQ）
 
 ### Q1: 計算結果がC言語版と異なる
-**A:** Go言語版はC言語版と同じアルゴリズムを使用していますが、浮動小数点演算の微小な差により、わずかな違いが生じる場合があります。実用上問題のない範囲です。
+**A:** Go 版は、比較ケース(`tests/comparison/testdata/`)の出力 `.es` を C 版の出力とバイト単位で比べて検証しています(`TestComparisonBytes`)。通常のビルドでの差は、数学ライブラリ(libm)の違いによる最終桁の 1 違いや `-0` の符号など、理由を付けて許可リストに登録したものだけです。`-tags cmath` を付けて C と同じ数学ライブラリでビルドすると、すべてバイト単位で一致します(0 バイトの C 版基準値1件を除く)。これらと違う差が出た場合は、移植の誤りの可能性があるので、入力ファイルを添えて報告してください。なお、C 版にも未定義動作による誤り(PCM の相変化時など)が見つかっており、C 版がいつも正しいとは限りません。
 
 ### Q2: 大規模モデルの計算時間を短縮したい
 **A:** 以下の方法を試してください：
 - 時間間隔を大きくする（30分→1時間）
-- 出力項目を必要最小限にする
-- 並列計算（将来実装予定）
+- 時刻別出力の期間・出力項目を必要最小限にする
+- 複数の計算を同時に実行する（Go 版は再入可能で、Go の API の `Run`・`EntryWithOptions` を別々のゴルーチンから同時に呼べる。1つの計算の内部を並列化する機能は無い）
 
 ### Q3: 独自の機器モデルを追加したい
 **A:** 現在はソースコード修正が必要です。将来的にはプラグイン機能の実装を検討しています。

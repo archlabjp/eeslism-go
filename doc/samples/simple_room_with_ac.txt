@@ -1,91 +1,78 @@
-! 空調システム付き1室モデル - チュートリアル用サンプル
-
-WEEK
-    1/1=Sun ;
+! 空調付き1室モデル - チュートリアル用サンプル(doc/7_tutorial.md の 7.4)
+!
+! simple_room.txt の室に、仮想空調機 HCLD(能力無制限の理想的な冷暖房機)を付けたもの。
+! 7〜22 時に室温を 20 ℃ に保つよう暖房し、必要な熱量を求める。
+! 実行: eeslism-go simple_room_with_ac.txt --efl <Base のパス>
 
 TITLE
-    Simple Room with Air Conditioning ;
+	Simple Room with Air Conditioner ;
 
 GDAT
-    FILE    w=tokyo_3column_SI.has ;
-    RUN     1/1-1/31 dTime=3600 ;
-    PRINT   1/1-1/31 *wd ;
+	FILE w=tokyo_3column_SI.has ;
+	RUN (1/1) 1/8-1/14 ;
+	PRINT 1/8-1/14 *wd ;
 *
 
 SCHTB
-    %s -s    AllDay   001-(1)-2400 ;
-    %s -ssn  Winter   12/1-2/28 ;
-    %s -ssn  Summer   6/1-9/30 ;
-    %s -ssn  Inter    3/1-5/31 10/1-11/30 ;
+	%s -v Occupied 700-(1)-2200 ;
+	%s -v Tset 700-(20)-2200 ;
+	%s -s ACSch 700-(-)-2200 ;
 *
 
 EXSRF
-    r=0.1 ;
-    south   a=0. alo=35.7 ;
-    west    a=90. alo=35.7 ;
-    north   a=180. alo=35.7 ;
-    east    a=270. alo=35.7 ;
-    Hor     alo=35.7 ;
+	r=0.2 ;
+	south a=0 ;
+	west a=90 ;
+	north a=180 ;
+	east a=270 ;
+	Hor ;
+	earth Z=1.5 ;
 *
 
 WALL
-    exterior_wall
-    3
-    concrete    0.15
-    insulation  0.10
-    gypsum      0.012
-    ;
-    
-    interior_wall
-    1
-    gypsum      0.012
-    ;
+	-E:ExtWall GPB-12 G16-100 RC-150 ;
+	-R:Roof G16-200 GPB-9.5 ;
+	-F:Floor GPB-12 G16-100 RC-150 ;
 *
 
 WINDOW
-    single_glass
-    glass=6 frame=20 ;
+	PairGlass t=0.7 B=0.1 R=0.3 ;
 *
 
 ROOM
-    SimpleRoom
-    Rg=100.0 Cg=1000000 Ag=50.0
-    
-    south   exterior_wall   10.0    single_glass    5.0     south
-    west    exterior_wall   8.0     -               -       west
-    north   exterior_wall   10.0    -               -       north
-    east    interior_wall   8.0     -               -       -
-    roof    exterior_wall   50.0    -               -       Hor
-    floor   interior_wall   50.0    -               -       -
-    ;
+	SimpleRoom Vol=10*5*2.7
+		*s
+		south: -E ExtWall 22.0 ;
+			-W PairGlass 5.0 ;
+		west:  -E ExtWall 13.5 ;
+		north: -E ExtWall 27.0 ;
+		east:  -E ExtWall 13.5 ;
+		Hor:   -R Roof 50.0 ;
+		earth: -F Floor 50.0 ;
+	*
 *
 
-EQPCAT
-    HCLOAD
-    SimpleAC D 5000 3.0 ;
+APPL
+	SimpleRoom As=(150,150,Occupied) ;
+*
+
+VENT
+	SimpleRoom Inf=(0.0225,1) ;
 *
 
 SYSCMP
-    HCLOAD  AC_SimpleRoom   SimpleAC ;
+	AC -type HCLD ;
+	SimpleRoom -Nin 1 ;
 *
 
 SYSPTH
-    AC_SimpleRoom   SimpleRoom ;
-*
-
-SCHNM
-    Room_Schedule   SimpleRoom  ;
-    AC_Schedule     AC_SimpleRoom ;
-*
-
-VCFILE
-    Room_Schedule
-    %v -t   RoomTemp    AllDay  20.0    ;
+	ACPath -sys A -f A
+	> (0.1) SimpleRoom AC >
+	;
 *
 
 CONTL
-    AC_SimpleRoom
-    %v -t   SetTemp_Cool    Summer  26.0    ;
-    %v -t   SetTemp_Heat    Winter  20.0    ;
-    %v -t   SetTemp_Off     Inter   -999    ;
+	ACPath=ACSch ;
+	LOAD -e AC SimpleRoom_Tr=Tset ;
+	AC_chmode=HEAT ;
 *

@@ -395,7 +395,8 @@ var comparisonTargetEquipment = map[string][]string{
 	"L2_equipment/hex":                        {"HEX"},
 	"L2_equipment/obs":                        nil,
 	"L2_equipment/obs_triangle":               nil,
-	"L2_equipment/omvav":                      {"RPNL"}, // OMVAV 自体は _sc に出ないので集熱面(RPNL)で見る
+	"L2_equipment/omvav":                      {"RPNL"},         // OMVAV 自体は _sc に出ないので集熱面(RPNL)で見る
+	"L2_equipment/omvav_throttle":             {"RPNL", "PUMP"}, // 集熱面とポンプで見る(風量の絞りは OMflowcalc 修正の確認用)
 	"L2_equipment/polygon":                    nil,
 	"L2_equipment/polygon_rmp":                nil,
 	"L2_equipment/pump_pipe":                  {"PUMP", "PIPE"},

@@ -94,6 +94,8 @@ var allowedStdoutPatterns = []*regexp.Regexp{
 	// VWVユニットの通知 (mcvav.go:105, 213)
 	regexp.MustCompile(`^xxxxxxxxx .* xxxxxxxxxxx$`),
 	regexp.MustCompile(`^<VAVene> VWV SetDifferencialTemp\.=-?[0-9.]+$`),
+	// OMVAV の風量反復が Gmax まで収束しなかったときの通知 (mcomvav.go:189、C版 mcomvav.c:191)
+	regexp.MustCompile(`^\S+  風量が収束しませんでした。 G=-?[0-9.]+$`),
 
 	// --- 異常終了 ---
 	// 致命的エラー時の案内 (u_ees3lb.go Preexit、C版 u_ees3lb.c preexit)

@@ -282,8 +282,7 @@ func parsePathElement(s string) PathElementDef {
 // buildPath は Building の経路(SystemPaths)から内部モデル(`M`/`Plst`/`Plm`)を構築する。
 //
 // テキスト経路(Pathdata・buildModel。SYSPTH の DTO を lift した Building)と Building 経路(Run)が
-// 共有する唯一の構築処理(building_build.go)。経路は1つずつ名前の形(lower と同じ。lift したときから
-// 変わっていなければテキストの DTO。textDef)に戻し、C版と同じ規則で要素を名前で引く。
+// 共有する唯一の構築処理(building_build.go)。経路は1つずつ名前の形(lower と同じ)に戻し、C版と同じ規則で要素を名前で引く。
 // ここで行うこと:
 //   - MPATH / PLIST / PELM の生成と親子・逆参照の結線
 //   - 機器名の解決と機器種別ごとの相互参照(VALV/OMVAV/VAV/QMEAS/STANK)
@@ -318,7 +317,7 @@ func buildPath(
 		}
 	}
 
-	in := b.refs().paths(true)
+	in := b.refs().paths()
 
 	// C版の関数スコープ変数に対応する引き継ぎ状態。
 	//   iPlist … 末端経路の既定名 `Path<N>` の通し番号。SYSPTHセクション全体で通し

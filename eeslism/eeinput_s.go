@@ -1495,7 +1495,11 @@ func buildModel(b *Building, env buildEnv, Ipath string, Simc *SIMCONTL, M *Mode
 		switch {
 		case st.sec != nil:
 			// 同じセクションが2回以上あるテキストの前のセクション(後のもので置き換わる)
-			liftedSection(st.sec, M.Exsf.Exs).buildSection(st.kind, env, &r, &dfwl, Ipath, Simc, M)
+			sb, err := liftSection(st.sec, M.Exsf.Exs)
+			if err != nil {
+				buildingInputErrorExit(Simc.msg(), err)
+			}
+			sb.buildSection(st.kind, env, &r, &dfwl, Ipath, Simc, M)
 			continue
 		case b.hasSection(st.kind):
 			b.buildSection(st.kind, env, &r, &dfwl, Ipath, Simc, M)

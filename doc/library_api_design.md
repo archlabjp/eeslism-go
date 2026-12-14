@@ -1975,6 +1975,24 @@ SUNBRK・ROOM・EQPCAT・CONTL・COORDNT・TREE・POLYGON・SHDSCHTB。lift は 
 
 検証: 変更前後で 423 入力 + SYSCMP の書き方 319 入力の終了コード・`.es`・メッセージが全部同じ。snapshot 一致。
 
+続いて機器・系統・制御のテキストを撤去した:
+
+| フィールド | 撤去後の構築 | 影響 |
+|---|---|---|
+| `Tank.textSpec`・`textLayout` | `-S` は Layout を lower と同じ書き方にした語(`N=05` → `N=5`) | 正常な入力は不変。表せない語は lift の `*LiftError`(段階③(A)と同じ) |
+| `Component.text`・`SystemPath.text`・`Control.text`(`textDef`) | 要素・経路・制御を lower と同じ名前の形(`componentDef`・`pathDef`・`controlDef`)に戻して構築 | 正常な入力は不変。`<名前>_` の末尾の `_` 等のテキストの書き方は残らない |
+
+構築は名前の形の DTO(CompntDef・MainPathDef・ContlDef)を経由したまま(C 版の構築処理が名前とトークンを読むため。
+型付きの値から直接内部モデルを作る書き換えは残り)。セクションだけの lift(`liftSection`。同じセクションが2回以上ある
+テキストの前の SYSCMP・CONTL)は、表せない書き方を捨てずに `*LiftError` を返し、buildModel は入力エラーにする
+(以前はテキストの DTO で構築して C 版の構築処理のエラーになっていた。終了コードは同じ 1)。前の EQPCAT の STANK の
+`-S` の表せない語は捨てる(後の EQPCAT がカタログを置き換えて使われないため。変更前も計算する)。
+
+検証: 742 入力で(B)前と全部同じ。2回目のセクションの前のものに表せない書き方を入れた 9 入力を 03e0c24 と比べ、
+新たに受け付けた・拒んだ入力は無し(メッセージが `<rmacdat>`・`<Stankint>`・`Compodata`・`<spcheat>` 等から
+`<Building> SYSCMP を Building で表せません: ...` に変わったもの 4 件)。snapshot 一致。
+`eqcatOrigin`(Format がカタログファイル由来の特性を書き戻さないための記録)は Format 用なので残す。
+
 ## context による中断(完了)
 
 ライブラリとして呼んだ計算を、呼び出し側の `context.Context` で途中で止められるようにした(`cancel.go`)。

@@ -820,15 +820,20 @@ func TestParseEqcat_NewlineIsNotDiagnosed(t *testing.T) {
 	}
 }
 
-// STANK の `-S` に TankLayout で表せない語があっても、EQPCAT だけの lift は失敗せず、
-// 構築はテキストの語をそのまま使う(Tank.textSpec)。Layout を変えれば lower と同じ書き方になる。
-func TestBuildEqcat_TankSpecKeepsText(t *testing.T) {
-	spec := []string{"N=05", "C:1-5", "X?"}
+// STANK の `-S` の構築は Layout を lower と同じ書き方にした語を使う。TankLayout で表せない語は
+// lift の *LiftError。
+func TestBuildEqcat_TankSpecFromLayout(t *testing.T) {
+	spec := []string{"N=05", "C:1-5"}
 	b := liftedEqcat(&EqcatInput{Tanks: []StankCatDef{{Name: "T", Spec: spec}}}, nil, nil)
 	var e EQCAT
 	buildEqcat(b, nil, nil, &e, msgOut{})
-	if got, want := e.Stankca[0].tparm, "N=05 C:1-5 X? *"; got != want {
+	if got, want := e.Stankca[0].tparm, "N=5 C:1-5 *"; got != want {
 		t.Fatalf("tparm = %q, want %q", got, want)
+	}
+	bad := &Building{}
+	bad.init()
+	if err := liftEqcat(bad, &InputSection{Name: "EQPCAT", Eqcat: &EqcatInput{Tanks: []StankCatDef{{Name: "T", Spec: []string{"N=5", "X?"}}}}}, nil); err == nil {
+		t.Fatalf("表せない語: err = nil, want *LiftError")
 	}
 	b.Tanks.items[0].Layout = &TankLayout{Divisions: 2, Ports: []TankPort{{Ident: "C", InLayer: 1, OutLayer: 2}}}
 	buildEqcat(b, nil, nil, &e, msgOut{})
@@ -837,7 +842,7 @@ func TestBuildEqcat_TankSpecKeepsText(t *testing.T) {
 	}
 }
 
-// DESICCANT の直径・質量・充填密度は、SI の値が変わっていなければテキストの単位の値をそのまま使う。
+// DESICCANT の直径・質量・充填密度は、SI の値をテキストの単位に逆換算して使う(元の値に戻る)。
 func TestBuildEqcat_DesiccantKeepsTextUnits(t *testing.T) {
 	r, ms, rows := 0.29, 3.3, 0.7
 	b := liftedEqcat(&EqcatInput{Desiccants: []DesiCatDef{{Name: "D", R: &r, Ms: &ms, Rows: &rows}}}, nil, nil)

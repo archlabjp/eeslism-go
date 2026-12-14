@@ -2,6 +2,7 @@ package eeslism
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -529,17 +530,24 @@ func TestCompntInput_JSONRoundTrip(t *testing.T) {
 }
 
 // SYSCMP だけの lift は組込み要素(_CW・_OA・室)と同じ名前の行も要素にし、Building で表せない
-// 書き方でも失敗しない。構築はテキストの DTO をそのまま使う(Component.text)。
-func TestLiftedCompnt_KeepsUnrepresentableRows(t *testing.T) {
+// 書き方は最初のものを *LiftError にして読み続ける(liftSection)。
+func TestLiftedCompnt_KeepsBuiltinRows(t *testing.T) {
 	nin := 2
 	in := &CompntInput{Components: []CompntDef{
 		{Name: CITYWATER_NAME, Type: FLIN_TYPE, Params: []string{"t=Twsup"}},
 		{Name: "Room1", Nin: &nin},
-		{Name: "B", Catalog: "boi", Type: VALV_TYPE, Params: []string{"??"}, TInit: []string{"(1"}},
+		{Name: "B", Catalog: "boi", Type: VALV_TYPE, Params: []string{"??"}},
 	}}
-	b := liftedCompnt(in)
-	got := b.refs().components(true)
-	if d := cmp.Diff(in.Components, got.Components); d != "" {
-		t.Fatalf("構築に使う要素がテキストと違う (-want +got):\n%s", d)
+	b, err := liftSection(&InputSection{Name: "SYSCMP", Compnt: in}, nil)
+	var le *LiftError
+	if !errors.As(err, &le) || !strings.Contains(le.Msg, "B -V") {
+		t.Fatalf("err = %v, want *LiftError for B -V", err)
+	}
+	var names []string
+	for _, d := range b.refs().components().Components {
+		names = append(names, d.Name)
+	}
+	if got, want := strings.Join(names, " "), CITYWATER_NAME+" Room1 B"; got != want {
+		t.Fatalf("要素 = %q, want %q", got, want)
 	}
 }

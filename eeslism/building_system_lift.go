@@ -44,7 +44,6 @@ func liftSystem(b *Building, eq, cmp, pth, ctl *InputSection, src posTable) erro
 		l.paths(pth.Path)
 	}
 	l.resolveComponentRefs()
-	l.sealComponentTexts()
 	if ctl != nil && ctl.Contl != nil {
 		l.controls(ctl.Contl)
 	}
@@ -124,7 +123,6 @@ func liftEqcat(b *Building, sec *InputSection, src posTable) error {
 			if err == nil {
 				c.Layout = lay
 			}
-			c.textSpec, c.textLayout = append([]string{}, d.Spec...), tankLayoutKey(c.Layout)
 		}
 		addAt(b, &b.Tanks, c, src[&in.Tanks[i]])
 	}
@@ -255,26 +253,9 @@ type sysLifter struct {
 	errLine int
 	// 要素の名前の参照(全要素を登録した後に解決する)
 	pending []func()
-	// section はセクションだけの lift(sectionBuilding)。組込み要素(_CW・_OA・室)と同じ名前の行も
-	// 要素にし、Building で表せない書き方も失敗にせず表せる所まで読む(構築はテキストの DTO を使う)。
+	// section はセクションだけの lift(liftedSection)。組込み要素(_CW・_OA・室)と同じ名前の行も
+	// 要素にし、Building で表せない書き方は最初のものを err に記録して表せる所まで読み続ける。
 	section bool
-	// compTexts は要素とそのテキストの DTO(参照を解決した後に textDef にする。sealComponentTexts)。
-	compTexts []compText
-}
-
-type compText struct {
-	id ComponentID
-	d  *CompntDef
-}
-
-// sealComponentTexts は要素にテキストの DTO を記録する(参照をすべて解決した後に呼ぶ)。
-func (l *sysLifter) sealComponentTexts() {
-	refs := l.b.refs()
-	for _, t := range l.compTexts {
-		c := l.b.Components.Get(t.id)
-		c.text = newTextDef(*t.d, refs.componentDef(c))
-	}
-	l.compTexts = nil
 }
 
 func (l *sysLifter) fail(section, format string, a ...any) {
@@ -309,9 +290,12 @@ func (l *sysLifter) components(in *CompntInput) error {
 		id ComponentID
 	}
 	var items []item
-	// fail は表せない書き方のエラー(セクションだけの lift では読み続ける)
+	// fail は表せない書き方のエラー(セクションだけの lift では l.err に記録して読み続ける)
 	fail := func(err error) error {
 		if l.section {
+			if l.err == nil {
+				l.err = err
+			}
 			return nil
 		}
 		return err
@@ -370,7 +354,6 @@ func (l *sysLifter) components(in *CompntInput) error {
 		}
 		id := addAt(b, &b.Components, c, line)
 		items = append(items, item{d, id})
-		l.compTexts = append(l.compTexts, compText{id, d})
 	}
 	// 名前の参照は全要素(室・パネル・SYSCMP)が揃ってから解決する
 	for _, it := range items {
@@ -651,9 +634,7 @@ func (l *sysLifter) paths(in *PathInput) {
 			}
 			p.Branches = append(p.Branches, br)
 		}
-		id := addAt(b, &b.SystemPaths, p, l.src[mp])
-		pp := b.SystemPaths.Get(id)
-		pp.text = newTextDef(*mp, b.refs().pathDef(pp))
+		addAt(b, &b.SystemPaths, p, l.src[mp])
 	}
 }
 
@@ -761,9 +742,7 @@ func (l *sysLifter) controls(in *ContlInput) {
 			vs.Tout = l.b.varRefPtrSchEnv(v.Tout)
 			c.Valve = vs
 		}
-		id := addAt(l.b, &l.b.Controls, c, line)
-		cc := l.b.Controls.Get(id)
-		cc.text = newTextDef(*d, l.b.refs().controlDef(cc))
+		addAt(l.b, &l.b.Controls, c, line)
 	}
 }
 

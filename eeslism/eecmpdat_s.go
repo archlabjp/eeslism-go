@@ -411,8 +411,7 @@ func parseCompo(f *EeTokens, ferr msgOut) *CompntInput {
 // (`Cmp` と `Eqsys` の機器種別リスト)を構築する。
 //
 // テキスト経路(Compodata・buildModel。SYSCMP の DTO を lift した Building)と Building 経路(Run)が
-// 共有する唯一の構築処理(building_build.go)。要素は1つずつ名前の形(lower と同じ。lift したときから
-// 変わっていなければテキストの DTO。textDef)に戻し、C版と同じ規則で名前を引く。室の給気口は
+// 共有する唯一の構築処理(building_build.go)。要素は1つずつ名前の形(lower と同じ)に戻し、C版と同じ規則で名前を引く。室の給気口は
 // 要素の後に `<室名> -Nin n` の行として処理する(位置に依らない)。
 // ここで行うこと:
 //   - 組込みシステム要素(`_CW`/`_OA`)・室・放射パネルの COMPNT の生成
@@ -427,7 +426,7 @@ func parseCompo(f *EeTokens, ferr msgOut) *CompntInput {
 //	-c → -type → -in/-out → -Nin/-Nout → -L → 名前系 → -V/-S → -Tinit → -wet → Ac=/PVcap=/Area=
 func buildCompo(b *Building, Rmvls *RMVLS, Eqcat *EQCAT, Cmp *[]*COMPNT, Eqsys *EQSYS, ferr msgOut) {
 	errkey := "Compodata"
-	in := b.refs().components(true)
+	in := b.refs().components()
 
 	Room := Rmvls.Room
 	Rdpnl := Rmvls.Rdpnl

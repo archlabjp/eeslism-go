@@ -161,32 +161,14 @@ type Tank struct {
 	Gxr    *float64  `json:"gxr,omitempty"`    // 温度分布逆転時の混合係数 [-]
 	// Layout は槽分割と流入出口(テキストの `-S N=5 C:1-5 D:5-1 *`)。
 	Layout *TankLayout `json:"layout,omitempty"`
-
-	// textSpec は lift が読んだテキストの `-S` の語の並び(JSON には出ない)。textLayout は
-	// そのときの Layout の書き方(tankLayoutKey)。build は Layout が変わっていなければテキストの
-	// 語をそのまま使う(specTokens。TankLayout で表せない語も入力エラー・計算をテキストどおりにする)。
-	textSpec   []string
-	textLayout string
 }
 
-// specTokens は build が使う `-S` の語の並び(無ければ nil)。lift が読んだテキストから Layout が
-// 変わっていなければテキストの語、そうでなければ lower と同じ書き方(tankLayoutTokens)。
+// specTokens は build が使う `-S` の語の並び(無ければ nil。lower と同じ書き方。tankLayoutTokens)。
 func (t *Tank) specTokens() []string {
-	if t.textSpec != nil && tankLayoutKey(t.Layout) == t.textLayout {
-		return t.textSpec
-	}
 	if t.Layout == nil {
 		return nil
 	}
 	return tankLayoutTokens(t.Layout)
-}
-
-// tankLayoutKey は Layout の書き方(nil は "")。
-func tankLayoutKey(l *TankLayout) string {
-	if l == nil {
-		return ""
-	}
-	return strings.Join(tankLayoutTokens(l), " ")
 }
 
 // TankLayout は蓄熱槽の槽分割数と流入出口。
@@ -367,9 +349,6 @@ type Component struct {
 	RoomACDetail *RoomACDetailParams `json:"roomACDetail,omitempty"`
 	// InitialTemp は蓄熱槽・電気蓄熱暖房器の初期温度(`-Tinit`)。
 	InitialTemp *InitialTemp `json:"initialTemp,omitempty"`
-
-	// text は lift が読んだテキストの要素(JSON には出ない。textDef)。
-	text *textDef[CompntDef]
 }
 
 // InflowParams は流入境界条件の温度・湿度。Humidity が nil なら水(温度だけ)、
@@ -483,9 +462,6 @@ type SystemPath struct {
 	// Fluid は FluidWater / FluidAir / FluidAirTemp(`-f`)。
 	Fluid    string        `json:"fluid,omitempty"`
 	Branches []*PathBranch `json:"branches,omitempty"`
-
-	// text は lift が読んだテキストの経路(JSON には出ない。textDef)。
-	text *textDef[MainPathDef]
 }
 
 // PathBranch は末端経路(`>` … `>`)。Nodes を上流から順に流れる。分岐・合流は
@@ -543,9 +519,6 @@ type Control struct {
 	Settings []Setting `json:"settings,omitempty"`
 	// Valve は温調弁 `TVALV`。これを持つ行は制御を作らない。
 	Valve *ValveSetting `json:"valve,omitempty"`
-
-	// text は lift が読んだテキストの制御(JSON には出ない。textDef)。
-	text *textDef[ContlDef]
 }
 
 // Condition は条件式 `<Left>[-<Left2>] <Op> <Right>`。

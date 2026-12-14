@@ -33,17 +33,17 @@ func (l *lowerer) systemSection(k string) (InputSection, bool) {
 		if b.Rooms.Len() == 0 && b.Components.Len() == 0 {
 			return sec, false
 		}
-		sec.Compnt = l.components(false)
+		sec.Compnt = l.components()
 	case "SYSPTH":
 		if b.Rooms.Len() == 0 && b.SystemPaths.Len() == 0 {
 			return sec, false
 		}
-		sec.Path = l.paths(false)
+		sec.Path = l.paths()
 	case "CONTL":
 		if b.Controls.Len() == 0 {
 			return sec, false
 		}
-		sec.Contl = l.controls(false)
+		sec.Contl = l.controls()
 	default:
 		return sec, false
 	}
@@ -248,17 +248,12 @@ func (l *lowerer) varNamePtr(v *VarRef) string {
 	return l.varName(*v)
 }
 
-// components は要素(と室の給気口)を名前の形にする。useText なら lift したときから変わっていない
-// 要素はテキストの DTO(構築用。textDef)。
-func (l *lowerer) components(useText bool) *CompntInput {
+// components は要素(と室の給気口)を名前の形にする(lower と構築が使う)。
+func (l *lowerer) components() *CompntInput {
 	b := l.b
 	in := &CompntInput{}
 	for _, c := range b.Components.items {
-		d := l.componentDef(c)
-		if useText {
-			d = c.text.pick(d)
-		}
-		in.Components = append(in.Components, d)
+		in.Components = append(in.Components, l.componentDef(c))
 	}
 	for _, r := range b.Rooms.items {
 		if r.SupplyAirInlets != nil {
@@ -363,16 +358,11 @@ func initialTempTokens(t *InitialTemp) []string {
 	return nil
 }
 
-// paths は経路を名前の形にする。useText なら lift したときから変わっていない経路は
-// テキストの DTO(構築用。textDef)。
-func (l *lowerer) paths(useText bool) *PathInput {
+// paths は経路を名前の形にする(lower と構築が使う)。
+func (l *lowerer) paths() *PathInput {
 	in := &PathInput{}
 	for _, p := range l.b.SystemPaths.items {
-		mp := l.pathDef(p)
-		if useText {
-			mp = p.text.pick(mp)
-		}
-		in.Paths = append(in.Paths, mp)
+		in.Paths = append(in.Paths, l.pathDef(p))
 	}
 	return in
 }
@@ -411,16 +401,11 @@ func (l *lowerer) flowSpec(f *FlowSpec) *PathFlowSpec {
 	return &PathFlowSpec{}
 }
 
-// controls は制御を名前の形にする。useText なら lift したときから変わっていない制御は
-// テキストの DTO(構築用。textDef)。
-func (l *lowerer) controls(useText bool) *ContlInput {
+// controls は制御を名前の形にする(lower と構築が使う)。
+func (l *lowerer) controls() *ContlInput {
 	in := &ContlInput{}
 	for _, c := range l.b.Controls.items {
-		d := l.controlDef(c)
-		if useText {
-			d = c.text.pick(d)
-		}
-		in.Controls = append(in.Controls, d)
+		in.Controls = append(in.Controls, l.controlDef(c))
 	}
 	return in
 }

@@ -160,8 +160,7 @@ var errContlNotAssignable = errors.New("CONTL: left-hand side is not assignable"
 // buildContl は Building の制御(Controls)から内部モデル(`Ct`/`Ci`/`Cs`)を構築する。
 //
 // テキスト経路(Contrldata・buildModel。CONTL の DTO を lift した Building)と Building 経路(Run)が
-// 共有する唯一の構築処理(building_build.go)。制御は1つずつ名前の形(lower と同じ。lift したときから
-// 変わっていなければテキストの DTO。textDef)に戻し、C版と同じ規則で名前を内部モデルに引く。
+// 共有する唯一の構築処理(building_build.go)。制御は1つずつ名前の形(lower と同じ)に戻し、C版と同じ規則で名前を内部モデルに引く。
 // ここで行うこと:
 //   - 条件式・設定式の左右辺の名前解決(dto_contl.go の表を参照)
 //   - `LOAD` の負荷モード決定と、負荷計算を行う機器への結線(loadptr)
@@ -184,7 +183,7 @@ func buildContl(b *Building, Ct *[]*CONTL, Ci *[]*CTLIF,
 	*Cs = make([]*CTLST, 0)
 	*Ci = make([]*CTLIF, 0)
 
-	in := b.refs().controls(true)
+	in := b.refs().controls()
 	for i := range in.Controls {
 		d := &in.Controls[i]
 

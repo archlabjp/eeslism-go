@@ -314,7 +314,7 @@ func (Plist *PLIST) lpathschbat(Simc *SIMCONTL) {
 			}
 			Stank = Pe.Cmp.Eqp.(*STANK)
 			Stank.Batchop = OFF_SW
-			batop = Stank.Batchcon[k]
+			batop = *Stank.Batchcon[k] // C版: batop = *Stank->batchcon[k]; (毎時の切替スケジュールの値)
 
 			if batop == BTFILL {
 				for i = 0; i < Stank.Ndiv; i++ {

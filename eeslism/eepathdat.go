@@ -454,7 +454,8 @@ func buildPath(
 						for i := 0; i < stank.Nin; i++ {
 							if stank.Pthcon[i] == co {
 								if iswc, err := idscw(refs.switchName(nd.BatchSchedule), Schdl.Scw, "", Simc.msg()); err == nil {
-									stank.Batchcon[i] = Schdl.Isw[iswc]
+									// C版: stank->batchcon[i] = Schdl->isw + iswc; (値ではなくポインタ。毎時の切替を読む)
+									stank.Batchcon[i] = &Schdl.Isw[iswc]
 								}
 							}
 						}

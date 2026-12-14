@@ -600,9 +600,9 @@ type STANK struct {
 	Jvb       int
 	Ncalcihex int // 内径と長さから計算される内蔵熱交のモデルの数
 	Pthcon    []ELIOType
-	Batchcon  []ControlSWType /* バッチ給水、排出スケジュール　'F':給水 'D':排出 */
-	Ihex      []bool          /* 内蔵熱交換器のある経路のとき ihex[i]=true */
-	Cfcalc    bool            /* cfcalc = true:要素モデル係数の計算する。
+	Batchcon  []*ControlSWType /* バッチ給水、排出スケジュール　'F':給水 'D':排出。C版と同じく切替スケジュールの現在値(Schdl.Isw[i])へのポインタで、バッチ経路の系統だけ設定される */
+	Ihex      []bool           /* 内蔵熱交換器のある経路のとき ihex[i]=true */
+	Cfcalc    bool             /* cfcalc = true:要素モデル係数の計算する。
 							false:要素モデル係数の計算しない。
 	(温度分布の逆転時再計算指定のときに使用*/
 	B   []float64

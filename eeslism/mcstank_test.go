@@ -211,7 +211,8 @@ func TestStankene(t *testing.T) {
 		stank.DtankF[0] = TANK_EMPTY
 		stank.DtankF[1] = TANK_EMPTY
 		stank.DtankF[2] = TANK_FULL
-		stank.Batchcon[0] = BTFILL
+		fill := BTFILL
+		stank.Batchcon[0] = &fill
 		stank.Twin[0] = 35.0 // Fill temperature
 		stanks := []*STANK{stank}
 
@@ -581,7 +582,7 @@ func createEnergyTestSTANK() *STANK {
 		Mdt:      []float64{10000.0, 10000.0, 10000.0},
 		Tenv:     &tenv,
 		Batchop:  0,
-		Batchcon: make([]ControlSWType, nin),
+		Batchcon: make([]*ControlSWType, nin),
 	}
 }
 

@@ -45,7 +45,7 @@ DTO 化にあたって次の位置で切りました。
 |---|---|---|---|
 | `PathElementDef.Name` | SYSCMP の機器(`Compnt`) | **ポインタ**(`PELM.Cmp`) | C 版と同じ `Errprint`(`xxx Pathdata xxx <名前>`)を出して入力エラーで打ち切る(C 版は要素を捨てて続行する。下記「既知の差異」) |
 | `PathListDef.Flow` / `.Rate` の `Name` | SCHDL 設定値(`Schdl.Sch`) → `envptr` | **ポインタ**(`&Schdl.Val[j]` または `envptr` の戻り値) | `envptr` 側の既定動作(`<envptr>` の入力エラー + nil) |
-| `PathElementDef.BatchSchedule` | SCHDL 切替(`Schdl.Scw`) | **値**(`Schdl.Isw[i]` を `STANK.Batchcon[i]` にコピー) | 何もしない(`Plist.Batch` だけ立つ) |
+| `PathElementDef.BatchSchedule` | SCHDL 切替(`Schdl.Scw`) | **ポインタ**(`&Schdl.Isw[i]` を `STANK.Batchcon[i]` に。C 版と同じく毎時の切替を読む) | 何もしない(`Plist.Batch` だけ立つ) |
 | `PathElementDef.Ident` | 機器の入出口識別記号 | **バイト値**(`PELM.Ci` / `PELM.Co`) | 該当端子が無ければ `pelmci`/`pelmco` が入力エラーを出す |
 
 **添字で持つものはありません**。SYSPTH は「順序が意味を持つリスト」を

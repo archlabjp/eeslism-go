@@ -686,7 +686,7 @@ func TestBuildPath_StankBatchSchedule(t *testing.T) {
 	stank := tank.Eqp.(*STANK)
 	hit := false
 	for i := 0; i < stank.Nin; i++ {
-		if stank.Pthcon[i] == ELIOType('C') && stank.Batchcon[i] == ON_SW {
+		if stank.Pthcon[i] == ELIOType('C') && stank.Batchcon[i] != nil && *stank.Batchcon[i] == ON_SW {
 			hit = true
 		}
 	}

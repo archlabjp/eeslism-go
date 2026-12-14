@@ -244,7 +244,7 @@ func Stankmemloc(errkey string, Stank *STANK, ferr msgOut) {
 	}
 
 	Stank.Pthcon = make([]ELIOType, np)
-	Stank.Batchcon = make([]ControlSWType, np)
+	Stank.Batchcon = make([]*ControlSWType, np)
 	Stank.Ihex = make([]bool, np)
 	Stank.Jin = make([]int, np)
 	Stank.Jout = make([]int, np)
@@ -781,7 +781,10 @@ func Stankene(Stank []*STANK) {
 				if stank.DtankF[k] == TANK_EMPTY {
 					stank.DtankF[k] = TANK_FULL
 					for j := 0; j < stank.Nin; j++ {
-						if stank.Batchcon[j] == BTFILL {
+						// C版は全系統の *batchcon[j] を読むが、batchcon はバッチ経路の系統しか
+						// 設定されず、他の系統は未初期化のポインタ(malloc のまま)を読む。
+						// Go 版は未設定(nil)の系統を給水でないものとして扱う。
+						if stank.Batchcon[j] != nil && *stank.Batchcon[j] == BTFILL {
 							stank.Tss[k] = stank.Twin[j]
 						}
 					}

@@ -15,7 +15,7 @@ ROOM
         [ MCAP=<mcap> ]
         [ CM=<cm> ]
         [ alc=<alc> ]
-        [ PCMFurn=<PCMFurn> ]
+        [ PCMFurn=(<pcmname>,<mpcm>) ]
         [ OTc=<otc> ]
         [ rsrnx ]
         [ *s ]
@@ -50,7 +50,7 @@ ROOM
 | Mxcap | kg/(kg/kg) | 室内空気に付加する湿気容量 | - |
 | MCAP | J/K | 室内に置かれた物体の熱容量（スケジュール名） | - |
 | CM | W/K | 室内物体と室内空気間の熱コンダクタンス（スケジュール名） | - |
-| PCMFurn | - | PCM家具の指定 | - |
+| PCMFurn | - | PCM を内蔵した家具の指定。`PCMFurn=(<pcmname>,<mpcm>)` と書き、`<pcmname>` は [PCM](PCM.md) で定義した PCM 名、`<mpcm>` は家具に含まれる PCM の容積 [m³] | - |
 
 #### 日射・表面特性パラメータ
 
@@ -77,7 +77,7 @@ ROOM
 
 ## 部位データ形式
 ```
-[<ename>:[<rmp>[-<wname>]]]
+[ <exsname>: | (<rmname>): ]
     -<ble>
     [ <name> ]
     [ alc=<schnamealc> ]
@@ -86,7 +86,6 @@ ROOM
     [ fsol=<fsol> ]
     [ alc=<alc> ]
     [ alr=<alr> ]
-    [ PVap=<pvap> ]
     [ PVcap=<pvcap> ]
     [ Wsu=<wsu> ]
     [ Wsd=<wsd> ]
@@ -111,9 +110,9 @@ ROOM
 
 | パラメータ | 単位 | 説明 | デフォルト値 |
 |:---|:---|:---|:---|
-| ename | - | 部位要素名 | - |
+| exsname | - | `<exsname>:` 外表面名（[EXSRF](EXSRF.md) で定義した名前）。書いた行以降の部位に引き継がれる | - |
+| rmname | - | `(<rmname>):` 隣室名。書いた行以降の部位に引き継がれる | - |
 | ble | - | 部位コード（E/R/F/i/c/f/W） | 必須 |
-| n | - | 部位番号 | - |
 | area | m² | 面積 | 必須 |
 | width | m | 幅 | - |
 | height | m | 高さ | - |
@@ -136,7 +135,7 @@ ROOM
 |:---|:---|:---|:---|
 | fsol | - | 部位室内表面の日射吸収比率 | - |
 | alc | W/m²K | 室内側熱伝達率（スケジュール名） | - |
-| alr | W/m²K | 室外側熱伝達率 | - |
+| alr | W/m²K | 室内側放射熱伝達率（スケジュール名） | - |
 
 #### 隣接・境界条件パラメータ
 
@@ -151,7 +150,6 @@ ROOM
 
 | パラメータ | 単位 | 説明 | デフォルト値 |
 |:---|:---|:---|:---|
-| PVap | - | 太陽電池関連パラメータ | - |
 | PVcap | W | 太陽電池アレイの定格発電量 | - |
 | Wsu | m | 屋根一体型空気集熱器の通気層上面幅 | - |
 | Wsd | m | 屋根一体型空気集熱器の通気層下面幅 | - |
@@ -185,17 +183,15 @@ ROOM
         fsolm=furniture_schedule
         *s *q
         
-        wall_south:
+        south:
             -E 15.0
-            fsol=0.7 e=south_wall ;
+            fsol=0.7 ;
         
-        wall_north:
-            -E 10.0
-            r=Kitchen ;
+        (Kitchen):
+            -i 10.0 ;
         
-        window_south:
-            -W 8.0
-            rmp=double_glass ;
+        south:
+            -W double_glass 8.0 ;
     *
 *
 ```
@@ -207,7 +203,7 @@ ROOM
         Vol=50.0
         *s
         
-        roof_collector:
+        Hor:
             -R 25.0
             PVcap=3000 Wsu=1.5 Wsd=1.2 Ndiv=5
             i=roof_panel ;
@@ -220,7 +216,7 @@ ROOM
 ROOM
     Bedroom
         Vol=4.0*3.0*2.5
-        PCMFurn=PCM_furniture
+        PCMFurn=(PCM_furniture,0.05)
         MCAP=furniture_capacity
         CM=furniture_conductance
         *sfe

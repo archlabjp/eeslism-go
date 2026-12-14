@@ -7,48 +7,58 @@ STHEAT（Storage Heater：電気蓄熱暖房器）は、夜間の安価な電力
 
 ### 機器仕様（EQPCAT）
 ```
-*EQPCAT
-STHEAT
-カタログ名 電気ヒーター容量 熱容量 熱損失係数 温風吹出効率 [PCM名称]
+EQPCAT
+    STHEAT <カタログ名> Q=<ヒーター容量> KA=<熱損失係数> eff=<温度効率> Hcap=<熱容量> [ PCM=<PCM名称> ] ;
+*
 ```
 
 ### システム構成要素（SYSCMP）
 ```
-*SYSCMP
-STHEAT 機器名 カタログ名
+SYSCMP
+    <機器名> -c <カタログ名> -room <室名> [ -Tinit <初期蓄熱体温度> ] [ -PCMweight <PCM重量> ] ;
+    <機器名> -c <カタログ名> -env <周囲温度> [ -Tinit <初期蓄熱体温度> ] [ -PCMweight <PCM重量> ] ;
+*
 ```
+
+`-room` と `-env` のどちらかが必要です。
 
 ## パラメータ説明
 
 | パラメータ | 単位 | 説明 |
 |------------|------|------|
 | カタログ名 | - | 電気蓄熱暖房器の識別名 |
-| 電気ヒーター容量 | W | 電気ヒーターの定格容量 |
-| 熱容量 | J/K | 蓄熱体の熱容量 |
-| 熱損失係数 | W/K | 筐体からの熱損失係数 |
-| 温風吹出効率 | - | 温風吹出時の効率（0-1.0） |
-| PCM名称 | - | 内蔵PCMの名称（省略可） |
+| Q | W | 電気ヒーター容量 |
+| KA | W/K | 蓄熱暖房器表面の熱損失係数 |
+| eff | - | 送風経路の温度効率（0-1.0） |
+| Hcap | J/K | 蓄熱体の熱容量（PCM を指定したときは使わない） |
+| PCM | - | 内蔵PCMの名称（[PCM](PCM.md) で定義した名前。省略可） |
+| -room | - | 設置室名。表面からの熱損失がこの室の内部発熱になる |
+| -env | - | 周囲温度。数値、または `Ta`（外気温度）などの変数名 |
+| -Tinit | ℃ | 初期蓄熱体温度 |
+| -PCMweight | kg | 内蔵PCMの重量（PCM内蔵型のとき） |
 
 ## 使用例
 
 ### 基本的な電気蓄熱暖房器
 ```
-*EQPCAT
-STHEAT
-StorageHeater_5kW 5000 50000000 5.0 0.85
+EQPCAT
+    STHEAT shtcat Q=2000 eff=0.95 Hcap=10000000 KA=5.0 ;
+*
 
-*SYSCMP
-STHEAT SH_LivingRoom StorageHeater_5kW
+SYSCMP
+    StorageHeater -c shtcat -room TestRoom -Tinit 40 ;
+*
 ```
 
 ### PCM内蔵型蓄熱暖房器
 ```
-*EQPCAT
-STHEAT
-StorageHeater_PCM 4000 40000000 4.0 0.90 ParaffinWax28
+EQPCAT
+    STHEAT shtpcmcat Q=2000 eff=0.95 KA=5.0 PCM=StoragePCM ;
+*
 
-*SYSCMP
-STHEAT SH_Bedroom StorageHeater_PCM
+SYSCMP
+    StorageHeaterPCM -c shtpcmcat -room TestRoom -Tinit 40 -PCMweight 50 ;
+*
 ```
 
 ## 運転原理
@@ -87,7 +97,7 @@ Hcap × dTs/dt = E - Q_out - Q_loss
 - Hcap: 蓄熱体熱容量 [J/K]
 - Ts: 蓄熱体温度 [℃]
 - E: 電気ヒーター入力 [W]
-- Q_out: 室内への放熱量 [W]
+- Q_out: 送風空気への放熱量 [W]（= eff × c × G × (Ts - Tin)）
 - Q_loss: 熱損失 [W]
 
 ### 熱損失の計算
@@ -107,15 +117,14 @@ Q_loss = KA × (Ts - Tenv)
 - **放熱特性改善**: 長時間の安定した放熱
 
 ### PCM容量の計算
-PCM内蔵時の実効熱容量：
+PCM内蔵時の熱容量は、前時刻の蓄熱体温度での PCM の見かけの比熱から求めます（カタログの Hcap は使いません）：
 ```
-Hcap_total = Hcap_sensible + MPCM × L_pcm / ΔT_pcm
+Hcap = MPCM × cPCM(Ts)
 ```
 
 ここで：
-- MPCM: PCM容量 [m³]
-- L_pcm: PCMの潜熱 [J/kg]
-- ΔT_pcm: PCMの相変化温度幅 [K]
+- MPCM: PCM重量 [kg]（SYSCMP の `-PCMweight`）
+- cPCM(Ts): PCM データ（Crol・Cros・Ql 等）から求めた、蓄熱体温度 Ts における見かけの比熱（潜熱を含む）
 
 ## 制御方法
 
@@ -132,13 +141,14 @@ Hcap_total = Hcap_sensible + MPCM × L_pcm / ΔT_pcm
 ## 出力データ
 
 電気蓄熱暖房器の状態として以下が出力されます：
-- 蓄熱体温度
-- 入口・出口空気温度
-- 電気ヒーター消費電力
-- 室内供給熱量
-- 熱損失量
-- 蓄熱量
-- PCM状態（PCM内蔵型の場合）
+- 運転状態 `_c`、風量 `_G` [kg/s]
+- 蓄熱体温度 `_Ts` [℃]
+- 入口・出口空気温度 `_Ti` / `_To` [℃]
+- 供給熱量 `_Q` [W]
+- 蓄熱量 `_Qsto` [W]
+- 熱損失量 `_Qls` [W]
+- ヒーターの運転状態 `_Ec`、電気ヒーター消費電力 `_E` [W]
+- 熱容量 `_Hcap` [J/K]
 
 ## 蓄熱体の種類
 

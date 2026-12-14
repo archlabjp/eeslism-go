@@ -1,93 +1,127 @@
 # VAV（Variable Air Volume：変風量ユニット）
 
 ## 概要
-VAV（Variable Air Volume：変風量ユニット）は、空調システムにおいて室内の熱負荷変動に応じて給気風量を制御することで、快適性と省エネルギー性を両立させる機器です。EESLISM Go版では、通常のVAVと集熱屋根用のOMVAV（Outside Mount VAV）の両方をサポートしています。
+VAV（Variable Air Volume：変風量ユニット）は、空調システムにおいて室内の熱負荷変動に応じて給気風量を制御することで、快適性と省エネルギー性を両立させる機器です。EESLISM Go版では、空気系統の VAV、水系統の変水量ユニット VWV、屋根一体型空気集熱器用の OMVAV（`OAVAV` とも書ける）をサポートしています。
 
 ## データ形式
 
 ### 機器仕様（EQPCAT）
 
-#### 通常のVAV
+#### VAV（空気）・VWV（温水・冷水）
 ```
-*EQPCAT
-VAV
-カタログ名 タイプ 最大風量 最小風量 [設定温度差]
+EQPCAT
+    VAV <カタログ名> Gmin=<最小風量> Gmax=<最大風量> ;
+    VWV <カタログ名> Gmin=<最小流量> Gmax=<最大流量> [ dTset=<設定温度差> ] ;
+*
 ```
 
-#### 集熱屋根用OMVAV
+VAV と VWV の区別は、タイプ文字ではなく先頭のキーワード（`VAV` / `VWV`）で行います。
+
+#### 屋根一体型空気集熱器用 OMVAV
 ```
-*EQPCAT
-OMVAV
-カタログ名 最大風量 最小風量
+EQPCAT
+    OMVAV <カタログ名> Gmin=<最小風量> Gmax=<最大風量> ;
+*
 ```
 
 ### システム構成要素（SYSCMP）
 
-#### 通常のVAV
+#### VAV
 ```
-*SYSCMP
-VAV 機器名 カタログ名 制御対象種別 制御対象名
+SYSCMP
+    <機器名> -c <カタログ名> ;
+*
 ```
 
-#### 集熱屋根用OMVAV
+#### VWV
 ```
-*SYSCMP
-OMVAV 機器名 カタログ名 制御対象屋根名
+SYSCMP
+    <機器名> -c <カタログ名> -hcc <冷温水コイル名> ;
+    <機器名> -c <カタログ名> -pfloor <放射パネル名> ;
+*
+```
+
+#### OMVAV
+```
+SYSCMP
+    <機器名> -c <カタログ名> -control <集熱器名1>[-<集熱器名2>-...] ;
+*
 ```
 
 ## パラメータ説明
 
-### VAV
+### VAV / VWV
 
 | パラメータ | 単位 | 説明 |
 |------------|------|------|
-| カタログ名 | - | VAVユニットの識別名 |
-| タイプ | - | 'A': 変風量、'W': 変水量 |
-| 最大風量 | kg/s | 最大風量 |
-| 最小風量 | kg/s | 最小風量 |
-| 設定温度差 | ℃ | 変水量制御時の設定温度差（省略可） |
-| 制御対象種別 | - | 'c': コイル、'h': 仮想空調機、'f': 床暖房 |
-| 制御対象名 | - | 制御対象機器の名称 |
+| カタログ名 | - | VAV / VWV ユニットの識別名 |
+| Gmin | kg/s | 最小風量（VWV は最小流量） |
+| Gmax | kg/s | 最大風量（VWV は最大流量） |
+| dTset | ℃ | VWV の設定温度差。`-pfloor` のときと、`-hcc` に HCLDW を指定したときに使う |
+| -hcc | - | VWV の制御対象。冷温水コイル（HCC）または仮想空調機（HCLDW）の機器名 |
+| -pfloor | - | VWV の制御対象。放射パネル（床暖房等）の名前 |
 
 ### OMVAV
 
 | パラメータ | 単位 | 説明 |
 |------------|------|------|
 | カタログ名 | - | OMVAVユニットの識別名 |
-| 最大風量 | kg/s | 最大風量 |
-| 最小風量 | kg/s | 最小風量 |
-| 制御対象屋根名 | - | 制御対象となる集熱屋根の名称 |
+| Gmin | kg/s | 最小風量 |
+| Gmax | kg/s | 最大風量 |
+| -control | - | 制御対象の集熱器（建材一体型空気集熱器）の名前。直列接続のときは外気入口側から順に `-` でつなぐ |
 
 ## 使用例
 
 ### VAV（変風量制御）
 ```
-*EQPCAT
-VAV
-VAV_Standard A 0.5 0.1
+EQPCAT
+    VAV vavcat Gmin=0.01 Gmax=0.3 ;
+*
 
-*SYSCMP
-VAV VAV_Room1 VAV_Standard h AHU_Room1
+SYSCMP
+    VAVUnit -c vavcat ;
+*
+
+SYSPTH
+    ACPath -sys A -f A
+        > RoomAC VAVUnit TestRoom > ;
+*
+
+CONTL
+    LOAD:H -e VAVUnit TestRoom_Tot=22 ;
+    VAVUnit_chmode=HEAT ;
+*
 ```
 
-### VAV（変水量制御）
+### VWV（変水量制御）
 ```
-*EQPCAT
-VAV
-VAV_Water W 0.2 0.05 5.0
+EQPCAT
+    VWV vwvcat Gmin=0.01 Gmax=0.3 dTset=5 ;
+*
 
-*SYSCMP
-VAV VAV_Coil1 VAV_Water c Coil_Room1
+SYSCMP
+    VWVUnit -c vwvcat -hcc Coil ;
+*
 ```
 
 ### OMVAV（集熱屋根用）
 ```
-*EQPCAT
-OMVAV
-OMVAV_Roof 0.3 0.05
+EQPCAT
+    OMVAV omvavcat Gmin=0.05 Gmax=0.3 ;
+*
 
-*SYSCMP
-OMVAV OMVAV_South OMVAV_Roof SouthRoof
+SYSCMP
+    OMController -c omvavcat -control SolarPanel ;
+*
+
+SYSPTH
+    SolarPath -sys A -f A
+        > _OA SolarPanel OMController SupplyFan TestRoom > ;
+*
+
+CONTL
+    LOAD -e OMController SolarPanel_Tout=55 ;
+*
 ```
 
 ## 制御方法
@@ -98,35 +132,41 @@ OMVAV OMVAV_South OMVAV_Roof SouthRoof
 - **最小風量制御**: 負荷が小さい場合でも最小風量を維持
 - **最大風量制御**: 負荷が大きい場合でも最大風量を超えない
 
-### OMVAVの制御モード
-- **集熱モード**: 屋根温度に応じて風量を制御
-- **最適集熱**: 集熱効率が最大になるよう風量を調整
-- **過熱防止**: 屋根温度が高すぎる場合に風量を増加
+冷暖房の別は CONTL の `<機器名>_chmode=HEAT|COOL` で指定します。
+
+### OMVAVの制御
+- 集熱器出口温度（棟温度）が CONTL の `LOAD -e <OMVAV名> <集熱器名>_Tout=<設定温度>` で与えた設定温度になるよう風量を決める
+- 最小風量でも設定温度に届かなければ最小風量、最大風量でも設定温度を超えるなら最大風量とする
 
 ## 計算方法
 
 ### 風量計算（VAV）
-室内負荷と設定温度に基づいて必要風量を計算：
+吹出し温度 Tout、室温 Tr、入口温度 Tin、前回の風量 Go から次式で風量を更新し、収束するまで繰り返す：
 ```
-G = Q / (Cp * (Tin - Tset))
+G = (Tout - Tr) / (Tin - Tr) × Go
 ```
 ただし、最小風量 ≤ G ≤ 最大風量 の範囲に制限
 
+### 流量計算（VWV）
+- `-pfloor` または `-hcc` に HCLDW を指定したとき: `G = Q / (c × dTset)`（冷房時は dTset の符号を反転）
+- `-hcc` に HCC を指定したとき: コイルの交換熱量に見合う流量を反復計算で求める
+
+ただし、最小流量 ≤ G ≤ 最大流量 の範囲に制限
+
 ### 風量計算（OMVAV）
-集熱屋根温度と外気温に基づいて最適風量を計算：
+外気温度を入口温度として、直列につないだ集熱器の出口温度を順に計算し、最終出口温度が設定温度になる風量を求める：
 ```
-G = f(Troof, Tout, Solar)
+G = f(Tout_set, Tout, 集熱器の状態)
 ```
 ただし、最小風量 ≤ G ≤ 最大風量 の範囲に制限
 
 ## 出力データ
 
-VAV/OMVAVの運転状態として以下が出力されます：
-- 制御風量
-- 入口温度
-- 出口温度
-- 処理熱量
-- 制御モード
+VAV/VWV の運転状態として以下が出力されます：
+- 運転状態 `_c`
+- 風量（流量） `_G` [kg/s]
+
+OMVAV には出力項目はありません。
 
 ## EESLISM 7.0での改良点
 

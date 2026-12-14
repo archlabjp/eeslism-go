@@ -49,7 +49,7 @@
 - [POLYGON](POLYGON.md) 多角形障害物
 - [TREE](TREE.md) 樹木
 - [SHDSCHTB](SHDSCHTB.md) 落葉
-- [DIVID](DIVID.md) (Ver7.2時点では未定義)
+- [DIVID](DIVID.md) 日影・形態係数の計算精度
 
 
 # 基礎データファイル
@@ -57,6 +57,6 @@
 - [wbmlist.efl](wbmlist.md)
 - [reflist.efl](reflist.md)
 - [dayweek.efl](dayweek.md)
-- [supwfile.efl](supwfile.md)
+- [supw.efl](supwfile.md)
 
 

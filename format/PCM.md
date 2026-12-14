@@ -94,7 +94,7 @@ PCM
 ```
 PCM
     PCM_HighPerf
-        Condl=0.18 Conds=0.22 Ql=200000
+        Condl=0.18 Conds=0.22 Crol=2000000 Cros=1800000 Ql=200000
         Ts=24 Tl=26 Tp=25
         -iterate ;
 *
@@ -102,16 +102,16 @@ PCM
 
 ## 壁体での使用方法
 
-PCMを壁体に組み込む場合は、WALL定義でPCM名称を指定します：
+PCMを壁体に組み込む場合は、WALL定義の層を `<code>(<PCM名称>_<体積含有率>)[-<厚さ>[/<分割数>]]` の形で書きます（[WALL](WALL.md) 参照）。
+次の例は、せっこうボード 12mm に `ParaffinWax28` を体積含有率 0.5 で含浸させた層を室内側に持つ壁体です。
 
 ```
 WALL
-    wall_with_pcm
-    3
-    concrete 0.15
-    PCM_layer ParaffinWax28 0.02
-    insulation 0.10
+    -E:wall_with_pcm  GPB(ParaffinWax28_0.5)-12  FPS-100  RC-150 ;
+*
 ```
+
+家具に PCM を含める場合は、ROOM の `PCMFurn=(<PCM名称>,<容積[m³]>)` で指定します（[ROOM](ROOM.md) 参照）。
 
 ## 計算方法
 

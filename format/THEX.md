@@ -7,95 +7,106 @@ THEX（Total Heat Exchanger：全熱交換器）は、排気と外気の間で�
 
 ### 機器仕様（EQPCAT）
 ```
-*EQPCAT
-THEX
-カタログ名 温度効率 エンタルピ効率
+EQPCAT
+    THEX <カタログ名> et=<温度効率> [ eh=<エンタルピ効率> ] ;
+*
 ```
 
 ### システム構成要素（SYSCMP）
 ```
-*SYSCMP
-THEX 機器名 カタログ名 交換器タイプ
+SYSCMP
+    <機器名> -c <カタログ名> ;
+*
 ```
+
+### システム経路（SYSPTH）
+全熱交換器は排気側と給気（外気）側の2つの経路にまたがるので、経路識別子を付けて接続します。
+- `<機器名>[E]`: 排気側
+- `<機器名>[O]`: 給気（外気）側
 
 ## パラメータ説明
 
 | パラメータ | 単位 | 説明 |
 |------------|------|------|
 | カタログ名 | - | 全熱交換器の識別名 |
-| 温度効率 | - | 温度交換効率（0-1.0） |
-| エンタルピ効率 | - | エンタルピ交換効率（0-1.0） |
-| 機器名 | - | システムで使用する機器名 |
-| 交換器タイプ | - | 't': 顕熱交換型、'h': 全熱交換型 |
+| et | - | 温度効率（0-1.0）。必須 |
+| eh | - | エンタルピ効率（0-1.0）。0 より大きい値を指定すると全熱交換型、省略するか 0 以下にすると顕熱交換型になる |
+
+顕熱交換型か全熱交換型かは `eh` の値で決まり、SYSCMP で指定するタイプはありません。
 
 ## 使用例
 
 ### 顕熱交換器
 ```
-*EQPCAT
-THEX
-SensibleHEX 0.75 0.0
+EQPCAT
+    THEX sensiblehex et=0.7 ;
+*
 
-*SYSCMP
-THEX SensibleHX_01 SensibleHEX t
+SYSCMP
+    HeatExchanger -c sensiblehex ;
+*
 ```
 
 ### 全熱交換器
 ```
-*EQPCAT
-THEX
-TotalHEX 0.70 0.65
+EQPCAT
+    THEX testhex et=0.7 eh=0.6 ;
+*
 
-*SYSCMP
-THEX TotalHX_01 TotalHEX h
+SYSCMP
+    HeatExchanger -c testhex ;
+*
+
+SYSPTH
+    SupplyPath -sys A -f A
+        > (0.05) _OA HeatExchanger[O] SupplyFan TestRoom > ;
+    ExhaustPath -sys A -f A
+        > (0.05) TestRoom HeatExchanger[E] ExhaustFan > ;
+*
 ```
 
 ## 交換効率の定義
 
 ### 温度効率
-温度効率（ηt）は以下で定義されます：
+温度効率（ηt）は、排気側と給気側の風量が等しいとき以下で定義されます：
 ```
 ηt = (Teo - Tein) / (Toin - Tein)
 ```
 
 ここで：
-- Teo: 還気側出口温度 [℃]
-- Tein: 還気側入口温度 [℃]
-- Toin: 外気側入口温度 [℃]
+- Teo: 排気側出口温度 [℃]
+- Tein: 排気側入口温度 [℃]
+- Toin: 給気側入口温度 [℃]
 
 ### エンタルピ効率
-エンタルピ効率（ηh）は以下で定義されます：
+エンタルピ効率（ηh）は、排気側と給気側の風量が等しいとき以下で定義されます：
 ```
 ηh = (Heo - Hein) / (Hoin - Hein)
 ```
 
 ここで：
-- Heo: 還気側出口エンタルピ [J/kg]
-- Hein: 還気側入口エンタルピ [J/kg]
-- Hoin: 外気側入口エンタルピ [J/kg]
+- Heo: 排気側出口エンタルピ [J/kg]
+- Hein: 排気側入口エンタルピ [J/kg]
+- Hoin: 給気側入口エンタルピ [J/kg]
 
 ## 計算方法
 
-### 顕熱交換型（t）
+排気側の風量を Ge、給気側の風量を Go、Gmin = min(Ge, Go) とします。
+
+### 顕熱交換型
 温度のみを交換し、湿度は交換しません：
 ```
-Teo = Tein + ηt × (Toin - Tein)
-Toout = Toin - ηt × (Toin - Tein)
+Teo = Tein + ηt × (Gmin / Ge) × (Toin - Tein)
+Toout = Toin - ηt × (Gmin / Go) × (Toin - Tein)
 Xeo = Xein
 Xoout = Xoin
 ```
 
-### 全熱交換型（h）
-温度と湿度の両方を交換します：
+### 全熱交換型
+温度と湿度の両方を交換します。温度は顕熱交換型と同じ式（ηt）で求め、絶対湿度は次のエンタルピの式を満たすように求めます：
 ```
-Heo = Hein + ηh × (Hoin - Hein)
-Hoout = Hoin - ηh × (Hoin - Hein)
-```
-
-エンタルピから温度・湿度を逆算：
-```
-Teo, Xeo = f(Heo)
-Toout, Xoout = f(Hoout)
+Heo = Hein + ηh × (Gmin / Ge) × (Hoin - Hein)
+Hoout = Hoin - ηh × (Gmin / Go) × (Hoin - Hein)
 ```
 
 ## 熱交換素子の種類
@@ -144,16 +155,14 @@ Toout, Xoout = f(Hoout)
 
 ## 出力データ
 
-全熱交換器の運転状態として以下が出力されます：
-- 還気側入口・出口温度
-- 外気側入口・出口温度
-- 還気側入口・出口湿度
-- 外気側入口・出口湿度
-- 還気側入口・出口エンタルピ
-- 外気側入口・出口エンタルピ
-- 交換顕熱量
-- 交換潜熱量
-- 交換全熱量
+全熱交換器の運転状態として以下が出力されます（排気側は `_e`、給気側は `_o` を含む名前）：
+- 運転状態 `_ce` / `_co`、風量 `_Ge` / `_Go`
+- 排気側入口・出口温度 `_Tei` / `_Teo`、給気側入口・出口温度 `_Toi` / `_Too`
+- 排気側入口・出口絶対湿度 `_xei` / `_xeo`、給気側入口・出口絶対湿度 `_xoi` / `_xoo`
+- 排気側入口・出口エンタルピ `_hei` / `_heo`、給気側入口・出口エンタルピ `_hoi` / `_hoo`
+- 交換顕熱量 `_Qes` / `_Qos`
+- 交換潜熱量 `_Qel` / `_Qol`
+- 交換全熱量 `_Qet` / `_Qot`
 
 ## 設置・運用上の注意点
 

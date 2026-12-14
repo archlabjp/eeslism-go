@@ -97,7 +97,7 @@ if (A) AND (B) AND (C) OR (D)   →   (A かつ B かつ C) または D
 | 運転/停止（swkyname）、運転モード（_chmode） | `ON`、`OFF`、`HEAT`、`COOL`、切替スケジュール名、`'X'`（1 文字） |
 | 弁の開度（valvname）、LOAD の目標値（ldsname） | 定数、設定値スケジュール名、数値の検出値 |
 
-左辺と右辺の型（数値／切替値）が一致しない場合はエラーになり、その指定は無視されます。
+左辺と右辺の型（数値／切替値）が一致しない場合は入力エラーになり、計算は始まりません。右辺の定数は数として正しく書いてください（`1.2.3` や空の右辺は入力エラーです）。
 
 ## 左辺（代入先）の制限 — C 版との相違
 
@@ -155,7 +155,7 @@ TVALV vtname [-init 定数|スケジュール名] -Tout 定数|スケジュー�
 
 SYSCMP で `-type VT` として組にした 2 つの弁のうち一方の名前を `vtname` に書きます。`-init` は初回計算で使う vtname の開度（0〜1.0）、`-Tout` は混合後の目標温度です。混合前の温度と混合後の温度を検出して、混合後の温度が目標値になるように開度を決めます。
 
-- パーサが読むのは `-init` と `-Tout` だけです。C 版マニュアルの概要にある `-in`（各弁入口の検出温度）や `-out` などのほかの語は、エラーにならずに無視されます。混合前の温度は SYSPTH の経路から決まります。
+- 書けるのは `-init` と `-Tout` だけです。C 版マニュアルの概要にある `-in`（各弁入口の検出温度）や `-out` などのほかの語は入力エラーになります（C 版は無視します）。混合前の温度は SYSPTH の経路から決まります。
 - `-init` を省略すると初期開度は 1.0 です。
 - `-Tout` は省略できません。省略すると計算開始時に異常終了します（C 版も同じ）。
 
@@ -465,18 +465,21 @@ CONTL
 ## デバッグとテスト
 
 ### 入力エラーの確認
-CONTL の解釈に失敗した指定は無視され、計算は続行されます。実行時の標準出力に次のような行が出ていないか確認してください。
+CONTL の解釈に失敗すると入力エラーになり、計算は始まりません（C 版はその指定を無視して計算を続けます）。標準出力の最後に次のような行が出ます。
 
 ```
-xxx <Contrldata> xxx HeatingPath            ← `HeatingPath = ON`（= の前後に空白）
-xxx <Contrldata> xxx ON
-xxx <kynameptr> xxx SetTemp_Cooling        ← 存在しない名前
+xxx <Contrldata> xxx HeatingPath: CONTL に書けない語です(…)      ← `HeatingPath = ON`（= の前後に空白）
+
+xxx <kynameptr> xxx SetTemp_Cooling                                ← 存在しない名前
 xxx <ctlvptr> xxx SetTemp_Cooling
-xxx <Contrldata> xxx  SetTemp_Cooling = 26.0
-xxx <ctifdecode> xxx Ta>5.0                ← `if (Ta>5.0)`（比較演算子の前後に空白なし）
+xxx <Contrldata> xxx  SetTemp_Cooling = 26.0: 設定式の名前が解決できません
+
+xxx <kynameptr> xxx Ta>5.0                                         ← `if (Ta>5.0)`（比較演算子の前後に空白なし）
+xxx <ctlvptr> xxx Ta>5.0
+xxx <ctifdecode> xxx Ta>5.0: 条件式の左辺 Ta>5.0 の名前が解決できません
 ```
 
-`<Contrldata>` はトークンを解釈できなかったこと、`<kynameptr>`・`<ctlvptr>` は名前の解決に失敗したこと（要素名・経路名・項目名の誤り）、`<ctifdecode>` は条件式の比較演算子を認識できなかったこと、`<ctlrgtptr>` は右辺を解釈できなかったことを示します。
+`<Contrldata>` は設定式・語を解釈できなかったこと、`<kynameptr>`・`<ctlvptr>` は名前の解決に失敗したこと（要素名・経路名・項目名の誤り）、`<ctifdecode>` は条件式（左辺・比較演算子・右辺）を解釈できなかったこと、`<ctlrgtptr>` は右辺を解釈できなかったことを示します。
 
 ### 制御ロジックの検証
 1. **条件の網羅性**: すべての運転状況をカバー

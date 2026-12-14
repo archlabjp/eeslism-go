@@ -31,6 +31,13 @@ WINDOW
 		t=0.65 B=0.15 R=0.50 ;
 *
 
+COORDNT
+	BDP NorthWall -xyz 6.0 0.0 0.0 -WA 0.0 -WB 90.0 -WH 6.0 3.0 ;
+
+	RMP NorthRMP LivingRoom -xyb 0.0 0.0 -WH 6.0 3.0 ;
+	*
+*
+
 POLYGON
 	RMP 4 SouthPoly LivingRoom
 		-xyz 0.0 10.0 0.0  6.0 10.0 0.0  6.0 10.0 3.0  0.0 10.0 3.0
@@ -48,7 +55,7 @@ ROOM
 		south: -E ExtWall 18.0 rmp=SouthPoly ;
 			-W SouthWindow 3.0 rmp=SouthPoly ;
 
-		north: -E ExtWall 16.0 ;
+		north: -E ExtWall 16.0 rmp=NorthRMP ;
 
 		east:  -E ExtWall 10.0 ;
 

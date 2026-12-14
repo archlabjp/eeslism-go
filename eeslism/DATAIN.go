@@ -54,32 +54,32 @@ parse 側に属する。関数名は C 版との読み比べのために維持�
 //
 // 複合リテラルの中で GetFloat() を並べても Go の評価順は左から右で定まるが、
 // 「トークンを読む順序」がロジックの本体なので、明示的に読んでから組み立てる。
-func getPoint2D(fi *EeTokens) *Point2D {
-	x := fi.GetFloat()
-	y := fi.GetFloat()
+func getPoint2D(fi *EeTokens, ferr msgOut, key, what string) *Point2D {
+	x := fi.GetFloat(ferr, key, what)
+	y := fi.GetFloat(ferr, key, what)
 	return &Point2D{X: x, Y: y}
 }
 
 // getPoint3D は `<x> <y> <z>` の3トークンを読んで Point3D を返す。
-func getPoint3D(fi *EeTokens) *Point3D {
-	x := fi.GetFloat()
-	y := fi.GetFloat()
-	z := fi.GetFloat()
+func getPoint3D(fi *EeTokens, ferr msgOut, key, what string) *Point3D {
+	x := fi.GetFloat(ferr, key, what)
+	y := fi.GetFloat(ferr, key, what)
+	z := fi.GetFloat(ferr, key, what)
 	return &Point3D{X: x, Y: y, Z: z}
 }
 
 // getSizeWH は `<W> <H>` の2トークンを読んで SizeWH を返す。
-func getSizeWH(fi *EeTokens) *SizeWH {
-	w := fi.GetFloat()
-	h := fi.GetFloat()
+func getSizeWH(fi *EeTokens, ferr msgOut, key, what string) *SizeWH {
+	w := fi.GetFloat(ferr, key, what)
+	h := fi.GetFloat(ferr, key, what)
 	return &SizeWH{W: w, H: h}
 }
 
 // getColorRGB は `<r> <g> <b>` の3トークンを読んで ColorRGB を返す。
-func getColorRGB(fi *EeTokens) *ColorRGB {
-	r := fi.GetFloat()
-	g := fi.GetFloat()
-	b := fi.GetFloat()
+func getColorRGB(fi *EeTokens, ferr msgOut, key, what string) *ColorRGB {
+	r := fi.GetFloat(ferr, key, what)
+	g := fi.GetFloat(ferr, key, what)
+	b := fi.GetFloat(ferr, key, what)
 	return &ColorRGB{R: r, G: g, B: b}
 }
 
@@ -141,16 +141,16 @@ func HISASHI(fi *EeTokens, sb *SunbreakDef, ferr msgOut) {
 
 		switch NAME {
 		case "-xy":
-			sb.Origin = getPoint2D(fi)
+			sb.Origin = getPoint2D(fi, ferr, "<HISASHI>", "SBLK HISASI "+sb.Name+" -xy")
 		case "-DW":
-			D := fi.GetFloat()
-			W := fi.GetFloat()
+			D := fi.GetFloat(ferr, "<HISASHI>", "SBLK HISASI "+sb.Name+" -DW")
+			W := fi.GetFloat(ferr, "<HISASHI>", "SBLK HISASI "+sb.Name+" -DW")
 			sb.Size = &SunbreakSize{Depth: D, Width: W}
 		case "-a":
-			sb.Angle = Float64Ptr(fi.GetFloat())
+			sb.Angle = Float64Ptr(fi.GetFloat(ferr, "<HISASHI>", "SBLK HISASI "+sb.Name+" -a"))
 		case "-rgb":
 			// 色
-			sb.Color = getColorRGB(fi)
+			sb.Color = getColorRGB(fi, ferr, "<HISASHI>", "SBLK HISASI "+sb.Name+" -rgb")
 		default:
 			fmt.Fprintf(ferr.stdout(), "ERROR parameter----HISASI: %s\n", NAME)
 
@@ -211,19 +211,19 @@ func BARUKO(fi *EeTokens, sb *SunbreakDef, ferr msgOut) {
 
 		switch NAME {
 		case "-xy":
-			sb.Origin = getPoint2D(fi)
+			sb.Origin = getPoint2D(fi, ferr, "<BARUKO>", "SBLK BARUKONI "+sb.Name+" -xy")
 		case "-DHWh":
-			D := fi.GetFloat()
-			H := fi.GetFloat()
-			W := fi.GetFloat()
-			h := fi.GetFloat()
+			D := fi.GetFloat(ferr, "<BARUKO>", "SBLK BARUKONI "+sb.Name+" -DHWh")
+			H := fi.GetFloat(ferr, "<BARUKO>", "SBLK BARUKONI "+sb.Name+" -DHWh")
+			W := fi.GetFloat(ferr, "<BARUKO>", "SBLK BARUKONI "+sb.Name+" -DHWh")
+			h := fi.GetFloat(ferr, "<BARUKO>", "SBLK BARUKONI "+sb.Name+" -DHWh")
 			sb.Size = &SunbreakSize{Depth: D, Height: H, Width: W, FloorThickness: h}
 		case "-ref":
 			// 反射率
-			sb.Reflectance = Float64Ptr(fi.GetFloat())
+			sb.Reflectance = Float64Ptr(fi.GetFloat(ferr, "<BARUKO>", "SBLK BARUKONI "+sb.Name+" -ref"))
 		case "-rgb":
 			// 色
-			sb.Color = getColorRGB(fi)
+			sb.Color = getColorRGB(fi, ferr, "<BARUKO>", "SBLK BARUKONI "+sb.Name+" -rgb")
 		default:
 			fmt.Fprintf(ferr.stdout(), "ERROR parameter----WBARUKONI: %s\n", NAME)
 
@@ -278,16 +278,16 @@ func SODEK(fi *EeTokens, sb *SunbreakDef, ferr msgOut) {
 
 		switch NAME {
 		case "-xy":
-			sb.Origin = getPoint2D(fi)
+			sb.Origin = getPoint2D(fi, ferr, "<SODEK>", "SBLK SODEKABE "+sb.Name+" -xy")
 		case "-DH":
-			D := fi.GetFloat()
-			H := fi.GetFloat()
+			D := fi.GetFloat(ferr, "<SODEK>", "SBLK SODEKABE "+sb.Name+" -DH")
+			H := fi.GetFloat(ferr, "<SODEK>", "SBLK SODEKABE "+sb.Name+" -DH")
 			sb.Size = &SunbreakSize{Depth: D, Height: H}
 		case "-a":
-			sb.Angle = Float64Ptr(fi.GetFloat())
+			sb.Angle = Float64Ptr(fi.GetFloat(ferr, "<SODEK>", "SBLK SODEKABE "+sb.Name+" -a"))
 		case "-rgb":
 			// 色
-			sb.Color = getColorRGB(fi)
+			sb.Color = getColorRGB(fi, ferr, "<SODEK>", "SBLK SODEKABE "+sb.Name+" -rgb")
 		default:
 			fmt.Fprintf(ferr.stdout(), "ERROR parameter----SODEKABE: %s\n", NAME)
 
@@ -341,14 +341,14 @@ func SCREEN(fi *EeTokens, sb *SunbreakDef, ferr msgOut) {
 
 		switch NAME {
 		case "-xy":
-			sb.Origin = getPoint2D(fi)
+			sb.Origin = getPoint2D(fi, ferr, "<SCREEN>", "SBLK MADOHIYOKE "+sb.Name+" -xy")
 		case "-DHW":
-			D := fi.GetFloat()
-			H := fi.GetFloat()
-			W := fi.GetFloat()
+			D := fi.GetFloat(ferr, "<SCREEN>", "SBLK MADOHIYOKE "+sb.Name+" -DHW")
+			H := fi.GetFloat(ferr, "<SCREEN>", "SBLK MADOHIYOKE "+sb.Name+" -DHW")
+			W := fi.GetFloat(ferr, "<SCREEN>", "SBLK MADOHIYOKE "+sb.Name+" -DHW")
 			sb.Size = &SunbreakSize{Depth: D, Height: H, Width: W}
 		case "-rgb":
-			sb.Color = getColorRGB(fi)
+			sb.Color = getColorRGB(fi, ferr, "<SCREEN>", "SBLK MADOHIYOKE "+sb.Name+" -rgb")
 		default:
 			fmt.Fprintf(ferr.stdout(), "ERROR paramater---MADOHIYOKE: %s\n", NAME)
 
@@ -406,19 +406,19 @@ func rmpdata(fi *EeTokens, ferr msgOut) *RmpDef {
 		switch NAME {
 		case "-xyb":
 			// 左下頂点座標
-			rp.Origin = getPoint2D(fi)
+			rp.Origin = getPoint2D(fi, ferr, "<rmpdata>", "RMP "+rp.Name+" -xyb")
 		case "-WH":
 			// 巾、高さ
-			rp.Size = getSizeWH(fi)
+			rp.Size = getSizeWH(fi, ferr, "<rmpdata>", "RMP "+rp.Name+" -WH")
 		case "-ref":
 			// 反射率
-			rp.Reflectance = Float64Ptr(fi.GetFloat())
+			rp.Reflectance = Float64Ptr(fi.GetFloat(ferr, "<rmpdata>", "RMP "+rp.Name+" -ref"))
 		case "-grpx":
 			// 前面地面の代表点までの距離
-			rp.GroundDistance = Float64Ptr(fi.GetFloat())
+			rp.GroundDistance = Float64Ptr(fi.GetFloat(ferr, "<rmpdata>", "RMP "+rp.Name+" -grpx"))
 		case "-rgb":
 			// 色
-			rp.Color = getColorRGB(fi)
+			rp.Color = getColorRGB(fi, ferr, "<rmpdata>", "RMP "+rp.Name+" -rgb")
 		default:
 			fmt.Fprintf(ferr.stdout(), "ERROR parameter----RMP: %s\n", NAME)
 			Preexit(ferr.stdout())
@@ -480,19 +480,19 @@ func rmpdata(fi *EeTokens, ferr msgOut) *RmpDef {
 				switch NAME {
 				case "-xyr":
 					// 左下頂点座標
-					wp.Origin = getPoint2D(line)
+					wp.Origin = getPoint2D(line, ferr, "<rmpdata>", "RMP WD "+wp.Name+" -xyr")
 				case "-WH":
 					// 巾、高さ
-					wp.Size = getSizeWH(line)
+					wp.Size = getSizeWH(line, ferr, "<rmpdata>", "RMP WD "+wp.Name+" -WH")
 				case "-ref":
 					// 反射率
-					wp.Reflectance = Float64Ptr(line.GetFloat())
+					wp.Reflectance = Float64Ptr(line.GetFloat(ferr, "<rmpdata>", "RMP WD "+wp.Name+" -ref"))
 				case "-grpx":
 					// 前面地面の代表点までの距離
-					wp.GroundDistance = Float64Ptr(line.GetFloat())
+					wp.GroundDistance = Float64Ptr(line.GetFloat(ferr, "<rmpdata>", "RMP WD "+wp.Name+" -grpx"))
 				case "-rgb":
 					// 色
-					wp.Color = getColorRGB(line)
+					wp.Color = getColorRGB(line, ferr, "<rmpdata>", "RMP WD "+wp.Name+" -rgb")
 				default:
 					fmt.Fprintf(ferr.stdout(), "ERROR parameter----WD: %s\n", NAME)
 					Preexit(ferr.stdout())
@@ -592,23 +592,23 @@ func rectdata(fi *EeTokens, obs *ObsDef, ferr msgOut) {
 		switch NAME {
 		case "-xyz":
 			// 左下頂点座標
-			obs.Origin = getPoint3D(fi)
+			obs.Origin = getPoint3D(fi, ferr, "<rectdata>", "OBS "+obs.Shape+" "+obs.Name+" -xyz")
 		case "-WH":
 			// 巾、高さ
-			W := fi.GetFloat()
-			H := fi.GetFloat()
+			W := fi.GetFloat(ferr, "<rectdata>", "OBS "+obs.Shape+" "+obs.Name+" -WH")
+			H := fi.GetFloat(ferr, "<rectdata>", "OBS "+obs.Shape+" "+obs.Name+" -WH")
 			obs.Size = &ObsSize{Width: W, Height: H}
 		case "-WaWb":
 			// 方位角、傾斜角
-			Wa := fi.GetFloat()
-			Wb := fi.GetFloat()
+			Wa := fi.GetFloat(ferr, "<rectdata>", "OBS "+obs.Shape+" "+obs.Name+" -WaWb")
+			Wb := fi.GetFloat(ferr, "<rectdata>", "OBS "+obs.Shape+" "+obs.Name+" -WaWb")
 			obs.Orientation = &ObsOrientation{Azimuth: Wa, Tilt: Wb}
 		case "-ref":
 			// 反射率
-			obs.Reflectance = Float64Ptr(fi.GetFloat())
+			obs.Reflectance = Float64Ptr(fi.GetFloat(ferr, "<rectdata>", "OBS "+obs.Shape+" "+obs.Name+" -ref"))
 		case "-rgb":
 			// 色
-			obs.Color = getColorRGB(fi)
+			obs.Color = getColorRGB(fi, ferr, "<rectdata>", "OBS "+obs.Shape+" "+obs.Name+" -rgb")
 		default:
 			fmt.Fprintf(ferr.stdout(), "ERROR parameter----OBS->rect: %s\n", NAME)
 			Preexit(ferr.stdout())
@@ -665,31 +665,31 @@ func cubdata(fi *EeTokens, obs *ObsDef, ferr msgOut) {
 		switch NAME {
 		case "-xyz":
 			// 左下頂点座標
-			obs.Origin = getPoint3D(fi)
+			obs.Origin = getPoint3D(fi, ferr, "<cubdata>", "OBS "+obs.Shape+" "+obs.Name+" -xyz")
 		case "-WDH":
 			// 巾、奥行き、高さ
-			W := fi.GetFloat()
-			D := fi.GetFloat()
-			H := fi.GetFloat()
+			W := fi.GetFloat(ferr, "<cubdata>", "OBS "+obs.Shape+" "+obs.Name+" -WDH")
+			D := fi.GetFloat(ferr, "<cubdata>", "OBS "+obs.Shape+" "+obs.Name+" -WDH")
+			H := fi.GetFloat(ferr, "<cubdata>", "OBS "+obs.Shape+" "+obs.Name+" -WDH")
 			obs.Size = &ObsSize{Width: W, Depth: D, Height: H}
 		case "-Wa":
 			// 方位角
-			obs.Orientation = &ObsOrientation{Azimuth: fi.GetFloat()}
+			obs.Orientation = &ObsOrientation{Azimuth: fi.GetFloat(ferr, "<cubdata>", "OBS "+obs.Shape+" "+obs.Name+" -Wa")}
 		case "-ref0":
 			// 反射率
-			obs.FaceReflectance0 = Float64Ptr(fi.GetFloat())
+			obs.FaceReflectance0 = Float64Ptr(fi.GetFloat(ferr, "<cubdata>", "OBS "+obs.Shape+" "+obs.Name+" -ref0"))
 		case "-ref1":
 			// 反射率
-			obs.FaceReflectance1 = Float64Ptr(fi.GetFloat())
+			obs.FaceReflectance1 = Float64Ptr(fi.GetFloat(ferr, "<cubdata>", "OBS "+obs.Shape+" "+obs.Name+" -ref1"))
 		case "-ref2":
 			// 反射率
-			obs.FaceReflectance2 = Float64Ptr(fi.GetFloat())
+			obs.FaceReflectance2 = Float64Ptr(fi.GetFloat(ferr, "<cubdata>", "OBS "+obs.Shape+" "+obs.Name+" -ref2"))
 		case "-ref3":
 			// 反射率
-			obs.FaceReflectance3 = Float64Ptr(fi.GetFloat())
+			obs.FaceReflectance3 = Float64Ptr(fi.GetFloat(ferr, "<cubdata>", "OBS "+obs.Shape+" "+obs.Name+" -ref3"))
 		case "-rgb":
 			// 色
-			obs.Color = getColorRGB(fi)
+			obs.Color = getColorRGB(fi, ferr, "<cubdata>", "OBS "+obs.Shape+" "+obs.Name+" -rgb")
 		default:
 			fmt.Fprintf(ferr.stdout(), "ERROR parameter----OBS->cube: %s\n", NAME)
 			Preexit(ferr.stdout())
@@ -745,23 +745,23 @@ func tridata(fi *EeTokens, obs *ObsDef, ferr msgOut) {
 		switch NAME {
 		case "-xyz":
 			// 左下頂点座標
-			obs.Origin = getPoint3D(fi)
+			obs.Origin = getPoint3D(fi, ferr, "<tridata>", "OBS "+obs.Shape+" "+obs.Name+" -xyz")
 		case "-WH":
 			// 巾、高さ
-			W := fi.GetFloat()
-			H := fi.GetFloat()
+			W := fi.GetFloat(ferr, "<tridata>", "OBS "+obs.Shape+" "+obs.Name+" -WH")
+			H := fi.GetFloat(ferr, "<tridata>", "OBS "+obs.Shape+" "+obs.Name+" -WH")
 			obs.Size = &ObsSize{Width: W, Height: H}
 		case "-WaWb":
 			// 方位角、傾斜角
-			Wa := fi.GetFloat()
-			Wb := fi.GetFloat()
+			Wa := fi.GetFloat(ferr, "<tridata>", "OBS "+obs.Shape+" "+obs.Name+" -WaWb")
+			Wb := fi.GetFloat(ferr, "<tridata>", "OBS "+obs.Shape+" "+obs.Name+" -WaWb")
 			obs.Orientation = &ObsOrientation{Azimuth: Wa, Tilt: Wb}
 		case "-ref":
 			// 反射率
-			obs.Reflectance = Float64Ptr(fi.GetFloat())
+			obs.Reflectance = Float64Ptr(fi.GetFloat(ferr, "<tridata>", "OBS "+obs.Shape+" "+obs.Name+" -ref"))
 		case "-rgb":
 			// 色
-			obs.Color = getColorRGB(fi)
+			obs.Color = getColorRGB(fi, ferr, "<tridata>", "OBS "+obs.Shape+" "+obs.Name+" -rgb")
 		default:
 			fmt.Fprintf(ferr.stdout(), "ERROR parameter----OBS->triangle: %s\n", NAME)
 			Preexit(ferr.stdout())
@@ -1004,19 +1004,19 @@ func parseTree(section *EeTokens, ferr msgOut) *TreeInput {
 				switch NAME {
 				case "-xyz":
 					// 幹部下面の中心座標
-					tred.Origin = getPoint3D(line)
+					tred.Origin = getPoint3D(line, ferr, "<treedata>", "TREE "+tred.Name+" -xyz")
 				case "-WH1":
 					// 幹太さ、幹高さ
-					tred.Trunk = getSizeWH(line)
+					tred.Trunk = getSizeWH(line, ferr, "<treedata>", "TREE "+tred.Name+" -WH1")
 				case "-WH2":
 					// 葉部下面巾、葉部下側高さ
-					tred.CanopyLower = getSizeWH(line)
+					tred.CanopyLower = getSizeWH(line, ferr, "<treedata>", "TREE "+tred.Name+" -WH2")
 				case "-WH3":
 					// 葉部中央巾、葉部上側高さ
-					tred.CanopyUpper = getSizeWH(line)
+					tred.CanopyUpper = getSizeWH(line, ferr, "<treedata>", "TREE "+tred.Name+" -WH3")
 				case "-WH4", "-W4":
 					// 葉部上面巾
-					tred.CanopyTopWidth = Float64Ptr(line.GetFloat())
+					tred.CanopyTopWidth = Float64Ptr(line.GetFloat(ferr, "<treedata>", "TREE "+tred.Name+" -WH4"))
 				default:
 					fmt.Fprintf(ferr.stdout(), "ERROR parameter----TREE: %s %s\n", tred.Name, NAME)
 					Preexit(ferr.stdout())
@@ -1195,7 +1195,7 @@ func parsePolygon(section *EeTokens, ferr msgOut) *PolygonInput {
 		}
 
 		// 頂点数
-		polyd := line.GetInt()
+		polyd := line.GetInt(ferr, "<polydata>", "POLYGON "+polyp.Kind+" の頂点数")
 
 		// 名前
 		polyp.Name = line.GetToken()
@@ -1223,21 +1223,21 @@ func parsePolygon(section *EeTokens, ferr msgOut) *PolygonInput {
 			case "-xyz":
 				// 頂点座標
 				for i = 0; i < polyd; i++ {
-					polyp.Vertices[i] = *getPoint3D(line)
+					polyp.Vertices[i] = *getPoint3D(line, ferr, "<polydata>", "POLYGON "+polyp.Name+" -xyz")
 				}
 
 			case "-rgb":
 				// 色
-				polyp.Color = getColorRGB(line)
+				polyp.Color = getColorRGB(line, ferr, "<polydata>", "POLYGON "+polyp.Name+" -rgb")
 			case "-ref":
 				// 反射率
-				polyp.Reflectance = Float64Ptr(line.GetFloat())
+				polyp.Reflectance = Float64Ptr(line.GetFloat(ferr, "<polydata>", "POLYGON "+polyp.Name+" -ref"))
 			case "-refg":
 				// 前面地面の反射率
-				polyp.GroundReflectance = Float64Ptr(line.GetFloat())
+				polyp.GroundReflectance = Float64Ptr(line.GetFloat(ferr, "<polydata>", "POLYGON "+polyp.Name+" -refg"))
 			case "-grpx":
 				// 前面地面の代表点までの距離
-				polyp.GroundDistance = Float64Ptr(line.GetFloat())
+				polyp.GroundDistance = Float64Ptr(line.GetFloat(ferr, "<polydata>", "POLYGON "+polyp.Name+" -grpx"))
 			default:
 				fmt.Fprintf(ferr.stdout(), "ERROR parameter----POLYGON: %s\n", NAME)
 				Preexit(ferr.stdout())
@@ -1389,6 +1389,12 @@ func bdpFloat(section *EeTokens) (float64, bool) {
 	return f, true
 }
 
+// bdpValueError は BDP の `-xyz` / `-WH` の値が足りない・数値でないときに入力エラーで止める
+// (Go 独自の補助関数)。
+func bdpValueError(section *EeTokens, bdpName, key string, ferr msgOut) {
+	inputErrorExit(ferr, "<bdpdata>", numberTokenError("BDP "+bdpName+" "+key, section.PeekToken()), 1)
+}
+
 // parseCoordnt は COORDNT セクション(の BDP ブロック)のトークン列を解釈して
 // DTO を返す。
 //
@@ -1432,10 +1438,11 @@ func parseCoordnt(section *EeTokens, ferr msgOut) *CoordntInput {
 			// (`;` なら BDP の終わりになる)。bdpFloat で同じ読み方をする。
 			case "-xyz":
 				var p Point3D
-				ok := true
 				for _, v := range []*float64{&p.X, &p.Y, &p.Z} {
-					if ok {
-						*v, ok = bdpFloat(section)
+					var ok bool
+					if *v, ok = bdpFloat(section); !ok {
+						// 値が3つ揃っていない(C版は読めなかった値を 0 のまま続行する)
+						bdpValueError(section, bbdp.Name, NAME, ferr)
 					}
 				}
 				bbdp.Origin = &p
@@ -1449,9 +1456,12 @@ func parseCoordnt(section *EeTokens, ferr msgOut) *CoordntInput {
 				}
 			case "-WH":
 				var sz SizeWH
-				var ok bool
-				if sz.W, ok = bdpFloat(section); ok {
-					sz.H, _ = bdpFloat(section)
+				for _, v := range []*float64{&sz.W, &sz.H} {
+					var ok bool
+					if *v, ok = bdpFloat(section); !ok {
+						// 値が2つ揃っていない(C版は読めなかった値を 0 のまま続行する)
+						bdpValueError(section, bbdp.Name, NAME, ferr)
+					}
 				}
 				bbdp.Size = &sz
 			case "-exs":
@@ -1567,7 +1577,8 @@ func buildCoordnt(b *Building, bp *[]*BBDP, Exsf *EXSFS, ferr msgOut) {
 				}
 			}
 			if id == false {
-				fmt.Fprintf(ferr.stdout(), "BDP<%s> %s is not found in EXSRF\n", bbdp.bdpname, bbdp.exsfname)
+				// C版はメッセージを出して方位角・傾斜角 0 のまま続行する。Go 版は入力エラーで止める。
+				inputErrorExit(ferr, "<bdpdata>", fmt.Sprintf("BDP %s -exs %s: EXSRF にその名前の外表面がありません", bbdp.bdpname, bbdp.exsfname), 1)
 			}
 		}
 

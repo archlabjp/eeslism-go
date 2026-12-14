@@ -6,8 +6,8 @@
 //  2. buildContl: **手で組んだ DTO** から CONTL / CTLIF / CTLST が構築できること
 //     (= プログラマティック経路が動く証拠)。SCHDL / EXSF / MPATH・PLIST /
 //     COMPNT / WDAT の名前解決がすべて DTO 経由でできること
-//  3. 名前解決に失敗しても panic せず、C 版と同じく nil ポインタが入ること
-//     (コミット 4285af7 の回帰防止)
+//  3. 名前解決に失敗したら素の panic ではなく入力エラー(*ExitError)で止まること
+//     (コミット 4285af7 の回帰防止。C 版は nil ポインタのまま続ける)
 //  4. 往復の同値性: .txt をパースして得た DTO と手で組んだ DTO が一致し、
 //     どちらからも同一の CONTL が得られること。JSON 往復でも変わらないこと
 //
@@ -29,6 +29,7 @@ package eeslism
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -235,12 +236,23 @@ func TestParseContl_LoadIsConsumedByFirstSet(t *testing.T) {
 }
 
 // `LOAD` は `-e` を解除する(C版 `loadcmp = NULL`)。
-// したがって `-e` を `LOAD` より前に書いても効かない。
+// したがって `-e` を `LOAD` より前に書いても効かない。C版は黙って捨てるが、
+// Go 版は LOAD の無い `-e` を入力エラーにする。
 func TestParseContl_LoadResetsLoadComp(t *testing.T) {
-	in := parseContl(contlSection(t, "CONTL\n\t-e Boiler LOAD a=1 ;\n*\n"), stderrMsg())
+	var ee *ExitError
+	out := captureMsg(func(o msgOut) {
+		ee = catchExitError(t, func() {
+			parseContl(contlSection(t, "CONTL\n\t-e Boiler LOAD a=1 ;\n*\n"), o)
+		})
+	})
+	if ee == nil || !strings.Contains(out, "<Contrldata>") || !strings.Contains(out, "LOAD の後ろにだけ書けます") {
+		t.Errorf("LOAD より前の -e で止まらない(%v):\n%s", ee, out)
+	}
 
-	if got := in.Controls[0].Sets[0].LoadComp; got != "" {
-		t.Errorf("LOAD より前の -e が残っている: %q", got)
+	// LOAD の後ろの -e は使われる
+	in := parseContl(contlSection(t, "CONTL\n\tLOAD -e Boiler a=1 ;\n*\n"), stderrMsg())
+	if got := in.Controls[0].Sets[0].LoadComp; got != "Boiler" {
+		t.Errorf("LOAD の後ろの -e = %q, want Boiler", got)
 	}
 }
 
@@ -454,23 +466,25 @@ func TestParseContlCond_NoSpaceKeepsWholeStringAsLeftSide(t *testing.T) {
 	}
 }
 
-// 空白なしの条件式は CTLIF.Op が ' ' のままになり、条件が成立しなくなる。
-// 左辺だけは C版と同じく丸ごと ctlvptr に渡される。
-func TestBuildContlCond_NoSpaceLeavesOperatorUnset(t *testing.T) {
+// 空白なしの条件式 `Ta>10` は、左辺が丸ごと名前として ctlvptr に渡されて解決できない
+// (C版は CTLIF.Op が ' ' のまま条件が成立しなくなるだけで続ける)。Go 版は入力エラーで止める。
+func TestBuildContlCond_NoSpaceStops(t *testing.T) {
 	f := newContlFixture()
-	ctlif := NewCTLIF()
-	buildContlCond(parseContlCond("Ta>10"), ctlif, f.Simc, f.Compnt, f.Mpath, f.Wd, f.Exsf, f.Schdl)
+	out, ee := contlStop(t, f, func() {
+		buildContlCond(parseContlCond("Ta>10"), NewCTLIF(), f.Simc, f.Compnt, f.Mpath, f.Wd, f.Exsf, f.Schdl)
+	})
+	if ee == nil || !strings.Contains(out, "xxx <ctifdecode> xxx Ta>10") {
+		t.Errorf("空白なしの条件式で止まらない(%v):\n%s", ee, out)
+	}
+}
 
-	if ctlif.Op != ' ' {
-		t.Errorf("CTLIF.Op = %q, want ' '(演算子を解釈できない)", ctlif.Op)
-	}
-	if ctlif.Nlft != 1 {
-		t.Errorf("CTLIF.Nlft = %d, want 1 (C版は ctlvptr(lft) を必ず呼ぶ)", ctlif.Nlft)
-	}
-	// `Ta>10` は名前解決できないので nil のまま(C版もポインタ代入で NULL)。
-	if ctlif.Lft1.V != nil {
-		t.Errorf("CTLIF.Lft1.V = %v, want nil", ctlif.Lft1.V)
-	}
+// contlStop は f を実行し、入力エラー(*ExitError)と f.Simc への標準出力を返す。
+func contlStop(t *testing.T, f *contlFixture, fn func()) (string, *ExitError) {
+	t.Helper()
+	var sb strings.Builder
+	f.Simc.Stdout = &sb
+	ee := catchExitError(t, fn)
+	return sb.String(), ee
 }
 
 // 完全に空(空白のみ)の条件式だけはゼロ値になり、build は何もしない。
@@ -490,26 +504,26 @@ func TestParseContlCond_EmptyIsEmpty(t *testing.T) {
 	}
 }
 
-// 右辺が空文字列(`X= ;` や空白なし条件式の rgt)は C版の `atof("") == 0.0`
-// と同じく **0.0 として成功扱い**にする。
+// 右辺が空文字列(`X= ;`)や数として読めない語(`1.2.3`)はエラーを返す。
 //
 // C版 escntllb_s.c:418 は `if ((type == VAL_CTYPE) && isstrdigit(s))` で、
-// isstrdigit("") はループが1度も回らず 1 を返す。続く `atof("")` は 0.0 で
-// エラーにならない。実測でも C版の `LOAD -e Boiler Boiler_Tout= ;` は
-// 診断を1行も出さず、`Boiler_Tout=0 ;` と1バイトも違わない出力になる。
-// (旧 Go 版は strconv.ParseFloat("") がエラーになり、
-//
-//	`xxx <ctlrgtptr> xxx` と `xxx <Contrldata> xxx` を出したうえ
-//	CONTL.Cst を nil にして制御そのものを無効化していた。)
-func TestCtlrgtptr_EmptyValueIsZero(t *testing.T) {
+// isstrdigit("") はループが1度も回らず 1 を返し、続く `atof("")` は 0.0 になる
+// (`LOAD -e Boiler Boiler_Tout= ;` は診断なしで `=0` と同じ)。`1.2.3` も atof で 1.2 になる。
+// Go 版は書き誤りとして扱い、呼び出し元(buildContl)が入力エラーで止める。
+func TestCtlrgtptr_BadNumberIsError(t *testing.T) {
 	f := newContlFixture()
 
-	var rgt CTLTYP
-	if err := ctlrgtptr("", &rgt, f.Simc, f.Compnt, f.Mpath, f.Wd, f.Exsf, f.Schdl, VAL_CTYPE); err != nil {
-		t.Fatalf("空の右辺でエラーになった: %v", err)
+	for _, v := range []string{"", "1.2.3"} {
+		var rgt CTLTYP
+		var sb strings.Builder
+		f.Simc.Stdout = &sb
+		if err := ctlrgtptr(v, &rgt, f.Simc, f.Compnt, f.Mpath, f.Wd, f.Exsf, f.Schdl, VAL_CTYPE); err == nil {
+			t.Errorf("右辺 %q でエラーにならない(V=%v)", v, rgt.V)
+		}
 	}
-	if rgt.V == nil || *rgt.V != 0.0 {
-		t.Errorf("空の右辺 = %v, want 0.0", rgt.V)
+	var rgt CTLTYP
+	if err := ctlrgtptr("0", &rgt, f.Simc, f.Compnt, f.Mpath, f.Wd, f.Exsf, f.Schdl, VAL_CTYPE); err != nil || rgt.V == nil || *rgt.V != 0.0 {
+		t.Errorf("右辺 0 = %v (err %v), want 0.0", rgt.V, err)
 	}
 }
 
@@ -661,62 +675,62 @@ func TestBuildContl_LoadModeValues(t *testing.T) {
 	}
 }
 
-// `LOAD:<未定義の切替スケジュール名>` は入力エラーになり、
-// その設定式は通常のシステム変数への代入として扱われる(C版と同じ)。
-func TestBuildContl_UnknownLoadScheduleFallsBackToPlainSet(t *testing.T) {
+// `LOAD:<未定義の切替スケジュール名>` は入力エラーで止まる
+// (C版はエラーを出したうえ、その設定式を通常のシステム変数への代入として続ける)。
+func TestBuildContl_UnknownLoadScheduleStops(t *testing.T) {
 	f := newContlFixture()
-	ct, _, _ := buildContlFrom(&ContlInput{Controls: []ContlDef{{Sets: []ContlSet{{
-		Load: &ContlLoad{Switch: strptr("NoSuchSched")}, Lft: "HeatPath", Rgt: "ON",
-	}}}}}, f)
-
-	if ct[0].Cst == nil {
-		t.Fatalf("設定式が破棄されている")
-	}
-	if ct[0].Cst.Lft.S != &f.Mpath[0].Control {
-		t.Errorf("LOAD が無効化されず通常の代入になっていない")
+	out, ee := contlStop(t, f, func() {
+		buildContlFrom(&ContlInput{Controls: []ContlDef{{Sets: []ContlSet{{
+			Load: &ContlLoad{Switch: strptr("NoSuchSched")}, Lft: "HeatPath", Rgt: "ON",
+		}}}}}, f)
+	})
+	if ee == nil || !strings.Contains(out, "NoSuchSched") {
+		t.Errorf("未定義の切替スケジュールで止まらない(%v):\n%s", ee, out)
 	}
 	if boi := f.Compnt[0].Eqp.(*BOI); boi.Load != nil {
 		t.Errorf("負荷モードが設定されてしまっている: %v", boi.Load)
 	}
 }
 
-// 名前解決に失敗しても panic せず、C版と同じく nil ポインタが入る。
+// 名前解決に失敗したら入力エラーで止まる(素の panic にはならない)。
+// C版は nil ポインタのまま続け、その指定は効かない(条件は常に偽など)。
 // (コミット 4285af7「ctlvptr 失敗時に型アサーションで panic」の回帰防止)
-func TestBuildContl_UnresolvedNameLeavesNilWithoutPanic(t *testing.T) {
-	f := newContlFixture()
-
-	in := &ContlInput{Controls: []ContlDef{
-		{
+func TestBuildContl_UnresolvedNameStops(t *testing.T) {
+	cases := []struct {
+		name string
+		def  ContlDef
+		want string
+	}{
+		{"条件式の左辺", ContlDef{
 			If:   &ContlCond{Lft1: "NoSuchThing_Ts", Op: ">", Rgt: "25"},
+			Sets: []ContlSet{{Lft: "HeatPath", Rgt: "ON"}},
+		}, "xxx <ctifdecode> xxx"},
+		{"2変数条件の2つ目", ContlDef{
+			If:   &ContlCond{Lft1: "Ta", Lft2: strptr("NoSuchThing"), Op: ">", Rgt: "1"},
+			Sets: []ContlSet{{Lft: "HeatPath", Rgt: "ON"}},
+		}, "xxx <ctifdecode> xxx"},
+		{"設定式の左辺", ContlDef{
 			Sets: []ContlSet{{Lft: "NoSuchPath", Rgt: "1"}},
-		},
-		{
-			// 2変数条件の2つ目が解決できない場合
-			If: &ContlCond{Lft1: "Ta", Lft2: strptr("NoSuchThing"), Op: ">", Rgt: "1"},
-		},
-		{
-			// 右辺が解決できない場合
+		}, "xxx <Contrldata> xxx"},
+		{"設定式の右辺", ContlDef{
 			Sets: []ContlSet{{Lft: "HeatPath", Rgt: "NoSuchValue"}},
-		},
-	}}
-
-	ct, ci, _ := buildContlFrom(in, f)
-
-	if len(ct) != 3 || len(ci) != 2 {
-		t.Fatalf("CONTL/CTLIF の数 = %d/%d, want 3/2", len(ct), len(ci))
+		}, "xxx <Contrldata> xxx"},
 	}
-	if ci[0].Lft1.V != nil || ci[0].Lft1.S != nil {
-		t.Errorf("解決できなかった左辺に nil 以外が入っている: %+v", ci[0].Lft1)
-	}
-	if ct[0].Cst != nil {
-		t.Errorf("設定式の名前解決に失敗したのに Cst が nil でない")
-	}
-	// 2変数条件の2つ目が解決できないときは1変数条件のまま
-	if ci[1].Nlft != 1 {
-		t.Errorf("Nlft = %d, want 1", ci[1].Nlft)
-	}
-	if ct[2].Cst != nil {
-		t.Errorf("右辺の名前解決に失敗したのに Cst が nil でない")
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			f := newContlFixture()
+			var sb strings.Builder
+			f.Simc.Stdout = &sb
+			ee := catchExitError(t, func() {
+				buildContlFrom(&ContlInput{Controls: []ContlDef{c.def}}, f)
+			})
+			if ee == nil {
+				t.Fatalf("名前が解決できないのに止まらない")
+			}
+			if !strings.Contains(sb.String(), c.want) || !strings.Contains(sb.String(), "NoSuch") {
+				t.Errorf("出力に %q と名前が無い:\n%s", c.want, sb.String())
+			}
+		})
 	}
 }
 
@@ -945,7 +959,7 @@ func TestBuildContl_AssignableLeftSides(t *testing.T) {
 }
 
 // スケジュール現在値・気象値・計算状態は、名前が解決できても左辺に書くと
-// 構築時エラーになり(Cst=nil)、参照先は書き換わらない。
+// 入力エラーで止まる(C版は構築時エラーを出して Cst=nil のまま続ける)。
 func TestBuildContl_NonAssignableLeftSidesAreRejected(t *testing.T) {
 	cases := []struct {
 		name string
@@ -969,9 +983,6 @@ func TestBuildContl_NonAssignableLeftSidesAreRejected(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			f, room, _ := contlAssignFixture()
-			valBefore := append([]float64(nil), f.Schdl.Val...)
-			iswBefore := append([]ControlSWType(nil), f.Schdl.Isw...)
-			taBefore, xaBefore := f.Wd.T, f.Wd.X
 
 			rgt := "1"
 			if c.sw {
@@ -981,22 +992,14 @@ func TestBuildContl_NonAssignableLeftSidesAreRejected(t *testing.T) {
 			if c.load {
 				s.Load = &ContlLoad{}
 			}
-			ct, _, _ := buildContlFrom(&ContlInput{Controls: []ContlDef{{Sets: []ContlSet{s}}}}, f)
-
-			if len(ct) != 1 {
-				t.Fatalf("CONTL の数 = %d, want 1", len(ct))
+			out, ee := contlStop(t, f, func() {
+				buildContlFrom(&ContlInput{Controls: []ContlDef{{Sets: []ContlSet{s}}}}, f)
+			})
+			if ee == nil {
+				t.Fatalf("`%s` が左辺として受理された", c.lft)
 			}
-			if ct[0].Cst != nil {
-				t.Fatalf("`%s` が左辺として受理された: %+v", c.lft, ct[0].Cst)
-			}
-
-			// 実行しても何も書き換わらない(Cst=nil は Contlschdlr が読み飛ばす)
-			Contlschdlr(f.Simc, ct, f.Mpath, nil)
-			if !cmp.Equal(valBefore, f.Schdl.Val) || !cmp.Equal(iswBefore, f.Schdl.Isw) {
-				t.Errorf("スケジュール現在値が書き換わった")
-			}
-			if f.Wd.T != taBefore || f.Wd.X != xaBefore {
-				t.Errorf("気象値が書き換わった")
+			if !strings.Contains(out, "<Contrldata>") || !strings.Contains(out, c.lft) {
+				t.Errorf("メッセージに <Contrldata> と `%s` が無い:\n%s", c.lft, out)
 			}
 
 			if c.load {

@@ -94,10 +94,10 @@ func esondat(fi io.Reader, Estl *ESTL, ferr msgOut) {
 			}
 		case "-Ntime":
 			// 項目ごとの全データ数
-			Estl.Ntime, _ = esScanInt(rs)
+			Estl.Ntime = esondatInt(rs, s, ferr)
 		case "-dtm":
 			// 時間間隔 [s]
-			Estl.dtm, _ = esScanInt(rs)
+			Estl.dtm = esondatInt(rs, s, ferr)
 		case "-tmid":
 			// 時刻データの表示法(MDT 等)
 			s, _ = esScanToken(rs)
@@ -128,12 +128,12 @@ func esondat(fi io.Reader, Estl *ESTL, ferr msgOut) {
 				}
 				catnm.Name = s
 				catnm.Ncdata = 0
-				catnm.N, _ = esScanInt(rs)
+				catnm.N = esondatInt(rs, "-cat "+s, ferr)
 				for i = 0; i < catnm.N; i++ {
 					// fscanf(fi, "%s %d %d", s, &Nparm, &Ndat)
 					esScanToken(rs)
-					Nparm, _ = esScanInt(rs)
-					Ndat, _ = esScanInt(rs)
+					Nparm = esondatInt(rs, "-cat "+s, ferr)
+					Ndat = esondatInt(rs, "-cat "+s, ferr)
 					for j = 0; j < Nparm-1; j++ {
 						esScanToken(rs)
 					}
@@ -150,12 +150,13 @@ func esondat(fi io.Reader, Estl *ESTL, ferr msgOut) {
 			}
 		case "-Ndata":
 			// 各時刻ごとのデータ個数
-			Estl.Ndata, _ = esScanInt(rs)
+			Estl.Ndata = esondatInt(rs, s, ferr)
 		default:
 			if s[len(s)-1] == '#' {
 				Estl.Flid = s
 			} else {
-				Eprint(ferr, "<esondat>", s)
+				// C版は警告を出して読み捨てる。Go 版は入力エラー。
+				inputErrorExit(ferr, "<esondat>", fmt.Sprintf("%s: VCFILE のデータファイルの見出しに不明な指定があります", s), 1)
 			}
 		}
 	}
@@ -172,6 +173,16 @@ func esondat(fi io.Reader, Estl *ESTL, ferr msgOut) {
 	fmt.Fprintf(ferr.stdout(), "esondat  Ntime=%d\n", Estl.Ntime)
 	fmt.Fprintf(ferr.stdout(), "esondat  tmdt=%s\n", Estl.Timeid)
 	fmt.Fprintf(ferr.stdout(), "esondat  flid=%s\n", Estl.Flid)
+}
+
+// esondatInt は見出しの整数を読む。読めなければ入力エラーで止める(Go 独自の補助関数。
+// C版の fscanf("%d") は読めなくても検査せず、前の値・0 のまま続行する)。
+func esondatInt(rs io.RuneScanner, key string, ferr msgOut) int {
+	v, ok := esScanInt(rs)
+	if !ok {
+		inputErrorExit(ferr, "<esondat>", fmt.Sprintf("%s: VCFILE のデータファイルの見出しの値が整数として読めません", key), 1)
+	}
+	return v
 }
 
 /* ----------------------------------------------------------- */
@@ -273,8 +284,9 @@ func esoint(fi io.Reader, err string, Ntime int, Estl *ESTL, _Tlist []TLIST, fer
 			case 'm', 'h', 'e', 'p':
 				Tlist.Stype = 'm'
 			default:
-				s := fmt.Sprintf("xxxx %s xxx  %s %s %c %c %c\n", err, nm, id, last, Tlist.Vtype, Tlist.Ptype)
-				Eprint(ferr, "<esoint>", s)
+				// C版は警告を出して続行し、集計の種類が決まらないまま読む。Go 版は入力エラー。
+				s := fmt.Sprintf("%s_%s %c %c: VCFILE のデータファイルの項目の種類が分かりません", nm, id, Tlist.Vtype, Tlist.Ptype)
+				inputErrorExit(ferr, "<esoint>", s, 1)
 			}
 		}
 
@@ -557,7 +569,11 @@ esdatgt (Energy Simulation Data Get)
 省エネルギー設計、快適性評価、
 および運用改善のための意思決定を支援するための重要な役割を果たします。
 */
-func esdatgt(fi io.Reader, i int, Ndata int, Tlist []TLIST) {
+//
+// 戻り値は数値として読めなかった項目の説明(すべて読めたら "")。C版は atof / atoi で
+// 黙って 0 にし(欠測の表記は無い)、データが途中で終わっても前の値のまま続ける。
+// Go 版は呼び出し側(Vcfinput)が入力エラーとして止める。
+func esdatgt(fi io.Reader, i int, Ndata int, Tlist []TLIST) (bad string) {
 	// tmdata と同じく、読み位置は fi 自身が保持する(1トークンずつ読む)。
 	rs := esRuneScanner(fi)
 	for j := 0; j < Ndata; j++ {
@@ -565,19 +581,29 @@ func esdatgt(fi io.Reader, i int, Ndata int, Tlist []TLIST) {
 		// 前の値は持ち越さず、読めなければ何もしない。
 		s, ok := esScanToken(rs)
 		if !ok {
+			if bad == "" {
+				bad = fmt.Sprintf("%s_%s: データがありません(ファイルの終わり)", Tlist[j].Name, Tlist[j].Id)
+			}
 			continue
 		}
 		if Tlist[j].Req || Tlist[j].Vtype == 'h' || Tlist[j].Vtype == 'H' {
 			switch Tlist[j].Ptype {
 			case 'f':
+				if _, err := strconv.ParseFloat(s, 64); err != nil && bad == "" {
+					bad = fmt.Sprintf("%s_%s の値 %s が数値として読めません", Tlist[j].Name, Tlist[j].Id, s)
+				}
 				Tlist[j].Fval[i] = cAtof(s)
 			case 'd':
+				if _, err := strconv.Atoi(s); err != nil && bad == "" {
+					bad = fmt.Sprintf("%s_%s の値 %s が整数として読めません", Tlist[j].Name, Tlist[j].Id, s)
+				}
 				Tlist[j].Ival[i] = esAtoi(s)
 			case 'c':
 				Tlist[j].Cval[i] = rune(s[0])
 			}
 		}
 	}
+	return bad
 }
 
 // ----------------------------------------------------------------------------

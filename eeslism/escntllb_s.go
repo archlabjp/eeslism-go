@@ -19,6 +19,8 @@ package eeslism
 
 import (
 	"errors"
+	"fmt"
+	"strings"
 )
 
 /*  システム変数名、内部変数名、スケジュール名のポインター  */
@@ -239,7 +241,9 @@ func kynameptr(s string, Simc *SIMCONTL, _Compnt []*COMPNT,
 							case VALV_TYPE, TVALV_TYPE:
 								vptr, err = valv_vptr(key, Compnt.Eqp.(*VALV))
 							default:
-								Eprint(Simc.msg(), "CONTL", Compnt.Name)
+								// 内部変数を持たない機種(C版は "CONTL" と機器名を出して続行する)。
+								// Go 版は入力エラー。
+								inputErrorExit(Simc.msg(), "<kynameptr>", fmt.Sprintf("%s: 機器 %s (%s) には変数 %s がありません", s, Compnt.Name, Compnt.Eqptype, strings.Join(key[1:], "_")), 1)
 							}
 						}
 						break
@@ -280,6 +284,9 @@ func pathvptr(key []string, Mpath []*MPATH) (VPTR, CTLPATH, error) {
 					S:          &Mp.Control,
 					Assignable: true,
 				}
+			} else {
+				// 経路名の後ろが control 以外(C版は err=0 のまま空のポインタを返す)
+				err = errors.New("unknown path variable")
 			}
 			found = true
 			break
@@ -289,14 +296,12 @@ func pathvptr(key []string, Mpath []*MPATH) (VPTR, CTLPATH, error) {
 	if found == false {
 		// C版はここで err=1 になり、末端経路名に一致しても err を 0 に戻さない
 		// (`if (Plist == Plie) err = 1;` は「見つからなかった」ときの再代入にすぎない)。
-		// したがって末端経路名は vptr/vpath こそ設定されるものの、kynameptr/ctlvptr
-		// からは解決失敗(err!=0)として返り、`<kynameptr>`/`<ctlvptr>` の診断が出る。
-		//   - 条件式・右辺(buildContlCond / ctlrgtptr)は err を見ずに vptr を使うので、
-		//     `if (LD:xxx_G > 0.1)` のような読み出しは C版でも機能する。
-		//   - 左辺(buildContl)は err を見るので、末端経路名への代入は常に失敗する
-		//     (C版は失敗した Ctlst を未初期化のまま残し、実行時に NULL 参照で落ちる。
-		//     Go版は Contl.Cst=nil にして代入を捨てる)。
-		// C版の挙動どおりとし、err はリセットしない。
+		// そのため末端経路名は vptr/vpath こそ正しく設定されるのに、`<kynameptr>`/`<ctlvptr>`
+		// の診断が出ていた(`if (Boi1:L1_G > 0)` のような正しい読み出しでも出る偽の診断)。
+		// Go 版は名前が解決できたら err を戻す。
+		//   - 末端経路の切替 `<末端経路名>[_control]` は代入できない(C版は左辺で失敗し、
+		//     未初期化の Ctlst を残して実行時に NULL 参照で落ちる)ので Assignable=false とし、
+		//     左辺に書くと buildContl が入力エラーにする。読み出し(条件式・右辺)は C版と同じ。
 		err = errors.New("i == Nmpath")
 
 		// C版は末端経路を
@@ -326,15 +331,16 @@ func pathvptr(key []string, Mpath []*MPATH) (VPTR, CTLPATH, error) {
 
 				if len(key) == 1 || key[1] == "control" {
 					vptr = VPTR{
-						Type:       SW_CTYPE,
-						S:          &Plist.Control,
-						Assignable: true, // ただし err が残るので左辺では使えない(上記)
+						Type: SW_CTYPE,
+						S:    &Plist.Control,
 					}
+					err = nil
 				} else if key[1] == "G" {
 					vptr = VPTR{
 						Type: VAL_CTYPE,
 						V:    &Plist.G,
 					}
+					err = nil
 				}
 				foundInPlist = true
 				break plistSearch

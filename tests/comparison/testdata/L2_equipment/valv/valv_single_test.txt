@@ -73,7 +73,7 @@ SYSPTH
 CONTL
 	HeatPath=HeatSched ;
 	LOAD:H Boiler_Tout=60 ;
-	VALV Damper=Damper_X ;
+	Damper=Damper_X ;
 	%s -s HeatSched 800-(-)-2000 ;
 	%s -v Damper_X 000-(0.8)-2400 ;
 *

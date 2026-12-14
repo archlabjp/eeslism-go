@@ -482,10 +482,25 @@ GetFloat (Get Next Token as Float64)
 このメソッドは、建物のエネルギーシミュレーションにおいて、
 入力データの正確な解析と、シミュレーションモデルの構築を支援するための重要な役割を果たします。
 */
-func (t *EeTokens) GetFloat() float64 {
-	var f float64
-	fmt.Sscanf(t.GetToken(), "%f", &f)
+//
+// 数値として読めないトークン(区切りの `;` や行末で値が足りない場合を含む)は入力エラーとして
+// 打ち切る。key は C版の関数名(`<HISASHI>` など)、what はどの指定の値か(`SBLK HISASI 名前 -DW` など)。
+// C版の sscanf("%lf") は読み損ねを検査せず 0 のまま続行し、トークンも消費していた。
+func (t *EeTokens) GetFloat(ferr msgOut, key, what string) float64 {
+	s := t.GetToken()
+	f, err := readFloat(s)
+	if err != nil {
+		inputErrorExit(ferr, key, numberTokenError(what, s), 1)
+	}
 	return f
+}
+
+// numberTokenError は GetFloat / GetInt が数値を読めなかったときのメッセージ(Go 独自の補助関数)。
+func numberTokenError(what, s string) string {
+	if s == "" || s == "\n" || s == ";" || s == "*" {
+		return fmt.Sprintf("%s の値が足りません", what)
+	}
+	return fmt.Sprintf("%s の値 %s が数値として読めません", what, s)
 }
 
 /*
@@ -502,9 +517,15 @@ GetInt (Get Next Token as Integer)
 このメソッドは、建物のエネルギーシミュレーションにおいて、
 入力データの正確な解析と、シミュレーションモデルの構築を支援するための重要な役割を果たします。
 */
-func (t *EeTokens) GetInt() int {
+//
+// 整数として読めないトークンは GetFloat と同じく入力エラーとして打ち切る。
+func (t *EeTokens) GetInt(ferr msgOut, key, what string) int {
+	s := t.GetToken()
 	var i int
-	fmt.Sscanf(t.GetToken(), "%d", &i)
+	var rest string
+	if n, _ := fmt.Sscanf(s, "%d%s", &i, &rest); n != 1 {
+		inputErrorExit(ferr, key, numberTokenError(what, s), 1)
+	}
 	return i
 }
 
@@ -1681,6 +1702,13 @@ func parseShdschtb(section *EeTokens, ferr msgOut) *ShdschtbInput {
 			if _, err := fmt.Sscanf(s, "%d/%d-%f-%d/%d", &smonth, &sday, &shad, &emonth, &eday); err != nil {
 				// C版は sscanf の読み損ねを検査せず未初期化・前回の値のまま続行して落ちる
 				inputErrorExit(ferr, "<Eeinput>", "SHDSCHTB "+shdp.LpName+" "+s, 1)
+			}
+			if !validMonthDay(smonth, sday) || !validMonthDay(emonth, eday) {
+				// 存在しない月日(C版は通日に直せないまま黙って使う)
+				inputErrorExit(ferr, "<Eeinput>", "SHDSCHTB "+shdp.LpName+" "+s+" 月日が正しくありません", 1)
+			}
+			if shad < 0 || shad > 1 {
+				inputErrorExit(ferr, "<Eeinput>", "SHDSCHTB "+shdp.LpName+" "+s+" 日射遮蔽率は 0 以上 1 以下にしてください", 1)
 			}
 			if len(shdp.Periods) >= len(SHADTB{}.ndays) {
 				// 期間は1つの被受照面につき12個まで(C版は固定長配列を越えて書き込む)

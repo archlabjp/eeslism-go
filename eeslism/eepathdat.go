@@ -117,6 +117,10 @@ func parsePath(f *EeTokens, ferr msgOut) *PathInput {
 			if len(s) == 0 || s[0] == ';' {
 				break
 			}
+			if s == "\n" {
+				// 行区切り(C版の fscanf は空白として読み飛ばす)
+				continue
+			}
 
 			if s[0] == '-' {
 				//
@@ -127,13 +131,19 @@ func parsePath(f *EeTokens, ferr msgOut) *PathInput {
 				switch s[1:] {
 				case "sys":
 					// システムの分類（A：空調・暖房システム、D：給湯システム）
+					// C版は先頭の1文字だけを使う(値は出力にしか使わない)。値が無い・2文字以上は入力エラー。
+					if len(v) != 1 || v == ";" || v == ">" || v == "*" {
+						inputErrorExit(ferr, "<"+pathErrkey+">", fmt.Sprintf("%s -sys %s: システムの分類は1文字で書いてください(A:空調・暖房、D:給湯 など)", mp.Name, v), 1)
+					}
 					mp.Sys = v
 				case "f":
 					// 循環、通過流体の種類（水系統、空気系統の別）
 					//（W：水系統、A：空気系統で温・湿度とも計算、a：空気系統で温度のみ計算。
+					// 値の検査は buildPath(Building 経路と共通)。
 					mp.Fluid = v
 				default:
-					Errprint(ferr, 1, pathErrkey, s)
+					// C版は警告を出して次の語を読み捨てる。Go 版は入力エラー。
+					inputErrorExit(ferr, "<"+pathErrkey+">", fmt.Sprintf("%s %s: 不明な指定です(書けるのは -sys と -f だけです)", mp.Name, s), 1)
 				}
 			} else if s == ">" {
 				//
@@ -142,7 +152,8 @@ func parsePath(f *EeTokens, ferr msgOut) *PathInput {
 				plLines = append(plLines, f.prevLine())
 				mp.Plists = append(mp.Plists, *parsePathList(f))
 			} else {
-				Errprint(ferr, 1, pathErrkey, s)
+				// `>` … `>` の外にある語(C版は警告を出して読み捨てる)。Go 版は入力エラー。
+				inputErrorExit(ferr, "<"+pathErrkey+">", fmt.Sprintf("%s %s: 末端経路(> … >)の外に書かれています", mp.Name, s), 1)
 			}
 		}
 		// PLIST読み込み用ループ 終了
@@ -342,9 +353,15 @@ func buildPath(
 			Mpath.Sys = sp.System[0]
 		}
 		// 循環、通過流体の種類（W：水系統、A：空気系統で温・湿度とも計算、a：空気系統で温度のみ計算）
-		if len(sp.Fluid) > 0 {
-			Mpath.Fluid = FliudType(sp.Fluid[0])
+		// C版は先頭の1文字を使い、W・A・a 以外(-f の書き忘れを含む)でもそのまま続けて
+		// 比熱が -9999 の流体として計算する(spcheat)。Go 版は入力エラー。
+		if sp.Fluid != FluidWater && sp.Fluid != FluidAir && sp.Fluid != FluidAirTemp {
+			if sp.Fluid == "" {
+				inputErrorExit(Simc.msg(), "<"+errkey+">", fmt.Sprintf("%s: 流体の種類 -f がありません(W・A・a のどれか)", sp.Name), 1)
+			}
+			inputErrorExit(Simc.msg(), "<"+errkey+">", fmt.Sprintf("%s -f %s: 流体の種類は W・A・a のどれかにしてください", sp.Name, sp.Fluid), 1)
 		}
+		Mpath.Fluid = FliudType(sp.Fluid[0])
 
 		for _, br := range sp.Branches {
 
@@ -451,13 +468,24 @@ func buildPath(
 					if nd.BatchSchedule != "" {
 						Plist.Batch = true
 						stank := cmp.Eqp.(*STANK)
+						swName := refs.switchName(nd.BatchSchedule)
+						iswc, err := idscw(swName, Schdl.Scw, "", Simc.msg())
+						if err != nil {
+							// C版は切替スケジュールが無くても黙って続け、バッチ運転の時刻に NULL を読んで落ちる
+							// (Go 版の旧実装は Contlschdlr で panic)。
+							inputErrorExit(Simc.msg(), "<"+errkey+">", fmt.Sprintf("%s %s/%s: バッチ運転の切替スケジュール %s がありません", Mpath.Name, elName, swName, swName), 1)
+						}
+						set := false
 						for i := 0; i < stank.Nin; i++ {
 							if stank.Pthcon[i] == co {
-								if iswc, err := idscw(refs.switchName(nd.BatchSchedule), Schdl.Scw, "", Simc.msg()); err == nil {
-									// C版: stank->batchcon[i] = Schdl->isw + iswc; (値ではなくポインタ。毎時の切替を読む)
-									stank.Batchcon[i] = &Schdl.Isw[iswc]
-								}
+								// C版: stank->batchcon[i] = Schdl->isw + iswc; (値ではなくポインタ。毎時の切替を読む)
+								stank.Batchcon[i] = &Schdl.Isw[iswc]
+								set = true
 							}
+						}
+						if !set {
+							// 槽の流入出口の識別記号([r] など)が合わない。バッチ運転の切替が結び付かない
+							inputErrorExit(Simc.msg(), "<"+errkey+">", fmt.Sprintf("%s %s/%s: 蓄熱槽のバッチ運転を指定する流入出口[記号]が槽の -S の指定と合いません", Mpath.Name, elName, swName), 1)
 						}
 					}
 				}
@@ -783,7 +811,17 @@ func resolvePathFlow(f *FlowSpec, refs *lowerer, Simc *SIMCONTL, Compnt []*COMPN
 		return &Schdl.Val[j]
 	}
 
-	return envptr(name, Simc, Compnt, Wd, nil)
+	if strings.HasSuffix(name, "]") {
+		// `[<名前>]` の流量比率。C版は `)` までを名前として読む(`]` が名前に残る)ので
+		// スケジュールが見つからず、警告のあと流量比率なしで続ける。Go 版は入力エラー。
+		inputErrorExit(Simc.msg(), "<"+pathErrkey+">", fmt.Sprintf("流量比率 [%s: 流量比率にはスケジュール名を書けません(C版は ] まで名前として読むので見つかりません)。数値で書いてください", name), 1)
+	}
+	v := envptr(name, Simc, Compnt, Wd, nil)
+	if v == nil {
+		// 名前が解決できない(C版は envptr のメッセージのあと NULL のまま続行する)
+		inputErrorExit(Simc.msg(), "<"+pathErrkey+">", fmt.Sprintf("流量 (%s) / [%s]: 数値でも、設定値スケジュール・変数の名前でもありません", name, name), 1)
+	}
+	return v
 }
 
 /*

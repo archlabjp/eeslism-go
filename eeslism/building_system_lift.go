@@ -3,6 +3,7 @@ package eeslism
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -412,14 +413,15 @@ var errBuiltinOther = errors.New("builtin entry with other options")
 // 扱う)を読む。室の `-Nin` だけが効く。`_CW`/`_OA` に `-type FLI`(と `-V`)だけを書いた行は
 // C版でも捨てられるので落とす。それ以外は表せない。
 // line はその行の位置(エラーの Pos)。
+//
+// `_CW`/`_OA` の行は組込みと同じ `-V`(`t=Twsup` / `t=Ta x=xa`)のときだけ落とす。違う `-V` は
+// 要素として残し、buildCompo(compoBuiltinCheck)が入力エラーにする(C版は黙って捨てる)。
 func liftBuiltinEntry(r *Room, d *CompntDef, line int) error {
 	rest := *d
 	rest.Name, rest.Nin = "", nil
-	if r == nil {
+	if r == nil && rest.Type == FLIN_TYPE && slices.Equal(rest.Params, builtinFLIParams(d.Name)) {
 		rest.Params = nil
-		if rest.Type == FLIN_TYPE {
-			rest.Type = ""
-		}
+		rest.Type = ""
 	}
 	if !isZeroCompntDef(&rest) || (r == nil && d.Nin != nil) {
 		return errBuiltinOther
@@ -429,6 +431,17 @@ func liftBuiltinEntry(r *Room, d *CompntDef, line int) error {
 			return &LiftError{Section: "SYSCMP", Msg: fmt.Sprintf("室 %s の -Nin が2回あります", d.Name), Pos: line}
 		}
 		r.SupplyAirInlets = cloneI(d.Nin)
+	}
+	return nil
+}
+
+// builtinFLIParams は組込み要素 `_CW` / `_OA` の `-V` の中身(C版 CITYWATER_PARM / OUTDRAIR_PARM)。
+func builtinFLIParams(name string) []string {
+	switch name {
+	case CITYWATER_NAME:
+		return []string{"t=Twsup"}
+	case OUTDRAIR_NAME:
+		return []string{"t=Ta", "x=xa"}
 	}
 	return nil
 }

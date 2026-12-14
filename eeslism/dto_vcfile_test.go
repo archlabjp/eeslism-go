@@ -94,16 +94,19 @@ func TestParseVcfile(t *testing.T) {
 }
 
 // C版 eevcdat.c のキーは `-f` ただ1つ(strcmp の完全一致)。
-// それ以外のトークンは警告を出して読み飛ばす。
-func TestParseVcfile_UnknownKeyIsSkipped(t *testing.T) {
-	got := parseVcfile(vcfileSection(t, `VCFILE
+// それ以外のトークンは、C版は警告を出して読み飛ばすが、Go 版は入力エラーで止める。
+func TestParseVcfile_UnknownKeyStops(t *testing.T) {
+	var ee *ExitError
+	out := captureMsg(func(o msgOut) {
+		ee = catchExitError(t, func() {
+			parseVcfile(vcfileSection(t, `VCFILE
 	wd -x foo -f weather.es ;
 *
-`), stderrMsg())
-
-	want := &VcfileInput{Vcfiles: []VcfileDef{{Name: "wd", File: "weather.es"}}}
-	if diff := cmp.Diff(want, got); diff != "" {
-		t.Errorf("mismatch (-want +got):\n%s", diff)
+`), o)
+		})
+	})
+	if ee == nil || !strings.Contains(out, "xxx <Vcfdata> xxx Vcfile=wd (vcfileint) -x: 不明な指定です") {
+		t.Errorf("未知の -x で止まらない(%v):\n%s", ee, out)
 	}
 }
 

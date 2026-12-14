@@ -88,7 +88,7 @@ var fuzzRegressCasesA = []fuzzRegressCase{
 			{"00 ;\n*\n", "00 ;\n*\nSYSPTH\n"},
 		},
 		wantCode: 1,
-		wantOut:  "xxx Pathdata xxx SYSCMP",
+		wantOut:  "xxx <Pathdata> xxx SYSCMP Boiler: 末端経路(> … >)の外に書かれています\n",
 		cNote:    "C は終了コード 0。直前の出力: xxx <Contrldata> xxx  Boiler_Tout = 45",
 	},
 	{
@@ -101,7 +101,7 @@ var fuzzRegressCasesA = []fuzzRegressCase{
 			{"\t\t> _OA SolarPanel OMController SupplyFan TestRoom > ;\n", ""},
 		},
 		wantCode: 1,
-		wantOut:  "xxx Pathdata xxx SolarPath",
+		wantOut:  "xxx <Pathdata> xxx SolarPath *: 末端経路(> … >)の外に書かれています\n",
 		cNote:    "C はセグメンテーション違反(終了コード 139)",
 	},
 	{
@@ -138,7 +138,7 @@ var fuzzRegressCasesA = []fuzzRegressCase{
 			{"\nTITLE\n\tL3-03 PCM Wall Test ;\n\nGDAT\n\tFILE w=tokyo_3column_SI.has ;\n\tRUN (7/25) 7/25-7/25 ;\n\tPRINT 7/25-7/25 *wd ;\n", "GDAT\tFILE w=tokyo_3column_SI.has;\tRUN 4/2-4/2;\tPRINT 4/2-4/2;\n*\nEXSRF\t2;\tsouth =0;\tnorth =0;\teast =0;\twest =0;\tHor;\tearth =5;\n*\nWALL\t-E:ExtWall RC-5 FPS-0 GPB-2;\t-R:Roof GPB-2 FPS-0 RC-5;\t-F:Floor GPB-2 FPS-0 RC-5;\n*\nROOM\tTestRoom south: -E 6- -R\tearth -F Floor 2;\t*\n*\nAPPL\tTestRoom\t=;\t%s ;\n*\nEQPCAT\tVAV vavcat =;\n*\nSYSCMP\tRoomAC -type RMACD - -V 1 *;\tVAVUnit -c vavcat;\tTestRoom -Nin 1;\n*\nSYSPTHACPath -sys A -f A\n\t\t> RoomAC VAVUnit TestRoom > ;\n"},
 		},
 		wantCode: 1,
-		wantOut:  "xxx <Roomelm> xxx Room=TestRoom 給気の入口 1 が経路(SYSPTH)に接続されていません\n",
+		wantOut:  "xxx <Compodata> xxx Name=RoomAC -: 不明な指定です\n",
 		cNote:    "C はセグメンテーション違反(終了コード 139)",
 	},
 	{

@@ -1,4 +1,6 @@
 ! VAV version of VWV test (to isolate VWV issue)
+! VAV は空気の機器なので空気の経路に置き、室温で風量を制御する(LOAD:H -e VAVUnit)。
+! 以前は水の経路(WaterPath)に置いていて、入口・出口が無いまま計算していた(入力エラー)。
 
 TITLE
 	L2-10b VAV Test Version ;
@@ -53,14 +55,16 @@ SYSCMP
 
 SYSPTH
 	AirPath -sys A -f A
-		> (0.05) _OA SupplyFan TestRoom > ;
+		> (0.05) _OA SupplyFan VAVUnit TestRoom > ;
 	WaterPath -sys W -f W
-		> (0.01) Boiler VAVUnit > ;
+		> (0.01) Boiler > ;
 *
 
 CONTL
 	AirPath=ON ;
 	WaterPath=ON ;
 	LOAD -e Boiler Boiler_Tout=50 ;
+	LOAD:H -e VAVUnit TestRoom_Tot=22 ;
+	VAVUnit_chmode=HEAT ;
 *
 *

@@ -649,27 +649,30 @@ stankvptr (Storage Tank Internal Water Temperature Pointer Setting)
 func stankvptr(key []string, Stank *STANK) (VPTR, error) {
 	var err error
 	var vptr VPTR
-	var s string
-	if key[1] == "Ts" {
-		s = key[2]
-		if unicode.IsLetter(rune(s[0])) {
-			switch s[0] {
-			case 't':
+	// `<槽名>_Ts_<層>` の <層> は t(最上層)・b(最下層)・層番号(0 始まりの整数)だけ。
+	// C版は先頭の1文字だけを見る(`Ts_top`・`Ts_tabc` も最上層)うえ、英字で始まらない語は
+	// atoi で読めた分だけを使う(`Ts_3x` は 3、`Ts_-x` は 0 = 最上層)。`<槽名>_Ts` だけなら
+	// 範囲外を読む。Go 版は正しくない書き方を名前の解決失敗にする(呼び出し側が入力エラーにする)。
+	if len(key) == 3 && key[1] == "Ts" {
+		s := key[2]
+		if len(s) > 0 && unicode.IsLetter(rune(s[0])) {
+			switch s {
+			case "t":
 				vptr.V = &Stank.Tssold[0]
 				vptr.Type = VAL_CTYPE
-			case 'b':
+			case "b":
 				vptr.V = &Stank.Tssold[Stank.Ndiv-1]
 				vptr.Type = VAL_CTYPE
 			default:
 				err = errors.New("'t' or 'b' is expected")
 			}
 		} else {
-			i, _ := strconv.Atoi(s)
-			if i >= 0 && i < Stank.Ndiv {
+			i, aerr := strconv.Atoi(s)
+			if aerr == nil && i >= 0 && i < Stank.Ndiv {
 				vptr.V = &Stank.Tssold[i]
 				vptr.Type = VAL_CTYPE
 			} else {
-				err = errors.New("numeric value is expected")
+				err = errors.New("'t', 'b' or a layer number is expected")
 			}
 		}
 	} else {

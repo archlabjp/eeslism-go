@@ -70,7 +70,6 @@ func TestBuildingPos_FuzzRegress(t *testing.T) {
 		// 機器・系統(GDAT は無いが、要素の位置はある)
 		"016_Elmalloc":   {"components[-].catalog required", `^SYSCMP\s+-\s*$`, 0},
 		"064_buildPath":  {"systemPaths[A].branches[0].nodes[0].element dangling-ref", `^SYSPTH\s+A\s+>\s*$`, 0},
-		"065_buildPath":  {"systemPaths[A].branches[2].nodes required", `^SYSPTH\s+A\s`, 0},
 		"150_pflowstrct": {"systemPaths[A].branches[0].nodes required", `^SYSPTH\s+A\s+>\s+>\s*$`, 0},
 		// 値・式の欄の名前(RESI の行、外表面の行、部位の行、カーテンを書いた部位の行)
 		"001_Qischdlr":                 {"rooms[CBE].occupants.human.occupancy.expr dangling-ref", `^\s*CBE\s+H=`, 0},
@@ -81,8 +80,6 @@ func TestBuildingPos_FuzzRegress(t *testing.T) {
 		"063_buildAppl": {"lift", `^APPL\s`, 0},
 		"067_buildResi": {"lift", `^EXSRF\s*$`, 1},
 		"076_buildVent": {"lift", `^VENT\s+m\b`, 0},
-		"147_pelmci":    {"lift", `^APPL\s+TestRoom\b`, 0},
-		"157_rmacdat":   {"lift", `^APPL\s+TestRoom\b`, 0},
 		// 機器の *LiftError: 表せない値(STANK の -S の語)を書いた行
 		"038_Stankint":    {"lift", `^\s*-S\s+N=5\s.*\sDSc-1\s`, 0},
 		"041_Stankmemloc": {"lift", `^EQPCAT\s+STANK\s+testtank\s.*-S\s+N=\.`, 0},

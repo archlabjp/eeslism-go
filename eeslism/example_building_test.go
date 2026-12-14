@@ -5,7 +5,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"strconv"
 	"strings"
 
 	"github.com/archlabjp/eeslism-go/eeslism"
@@ -112,16 +111,30 @@ func Example_buildingSimpleRoom() {
 
 	// 9. 結果を読む。室温は _rm.es の列 Living_Tr [℃]、暖房機の吹出温度と顕熱の暖房量は
 	//    _sc.es の列 Heater_To [℃] と Heater_Qs [W]。どれも出力日 1/10 の 1 時〜24 時の 24 個。
-	rm, _ := out.File("simple_rm.es")
-	sc, _ := out.File("simple_sc.es")
-	tr, to, qs := esColumn(rm, "Living_Tr"), esColumn(sc, "Heater_To"), esColumn(sc, "Heater_Qs")
+	rm, err := out.Table("simple_rm.es")
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
+	sc, err := out.Table("simple_sc.es")
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
+	tr, _ := rm.Series("Living_Tr")
+	to, _ := sc.Series("Heater_To")
+	qs, _ := sc.Series("Heater_Qs")
 	for _, h := range []int{6, 7, 9, 12, 15, 22, 24} {
 		fmt.Printf("1/10 %2d時  室温 %4.1f℃  吹出 %4.1f℃  暖房 %5.1fW\n", h, tr[h-1], to[h-1], qs[h-1])
 	}
 	// 日積算は _dc.es(本計算の 1/8〜1/10 の 3 日分。最後が 1/10)。
 	// 列 Heater_Qsh が顕熱の加熱量の日合計 [kWh]。
-	dc, _ := out.File("simple_dc.es")
-	qsh := esColumn(dc, "Heater_Qsh")
+	dc, err := out.Table("simple_dc.es")
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
+	qsh, _ := dc.Series("Heater_Qsh")
 	fmt.Printf("1/10 の暖房量  %.1f kWh\n", qsh[len(qsh)-1])
 
 	// 10. 同じモデルは入力テキストにも書き出せる(C 版で同じ計算を確かめるときなど)。
@@ -148,41 +161,4 @@ func Example_buildingSimpleRoom() {
 	// > (0.1) Living Heater >
 	// LOAD -e Heater Living_Tr=Tset ;
 	// Heater_chmode=HEAT ;
-}
-
-// esColumn は毎時・日積算の .es ファイルから列 name の値を時刻順に返す(無ければ nil)。
-// .es は "#" の行の後に列名の行(「名前 単位種別 型」の 3 語ずつ。1 行に収まらなければ複数行)が続き、
-// その後は日時の行(毎時は「月 日 時」、日積算は「月 日」)と、全列の値を並べた行が交互に並ぶ。
-func esColumn(data []byte, name string) []float64 {
-	lines := strings.Split(string(data), "\n")
-	i := 0
-	for i < len(lines) && strings.TrimSpace(lines[i]) != "#" {
-		i++
-	}
-	col, n := -1, 0 // name の列番号、列の数
-	for i++; i < len(lines); i++ {
-		f := strings.Fields(lines[i])
-		if len(f) > 0 && len(f) <= 3 && f[0][0] >= '0' && f[0][0] <= '9' {
-			break // 最初の日時の行(毎時は「月 日 時」、日積算は「月 日」)
-		}
-		for j := 0; j+2 < len(f); j += 3 {
-			if f[j] == name {
-				col = n
-			}
-			n++
-		}
-	}
-	if col < 0 {
-		return nil
-	}
-	var vals []float64
-	for ; i+1 < len(lines); i += 2 {
-		v := strings.Fields(lines[i+1])
-		if len(v) != n {
-			break
-		}
-		x, _ := strconv.ParseFloat(v[col], 64)
-		vals = append(vals, x)
-	}
-	return vals
 }

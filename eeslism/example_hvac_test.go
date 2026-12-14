@@ -4,8 +4,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"strconv"
-	"strings"
 
 	"github.com/archlabjp/eeslism-go/eeslism"
 )
@@ -79,60 +77,44 @@ func ExampleBuilding_AddIdealHVAC() {
 		return
 	}
 
+	// 計算中のモニター: OnStep は毎時刻(助走期間も含む)に呼ばれる。値は .es の列と同じ名前で引ける。
+	// ここでは 1/10 のいくつかの時刻だけ、室温と空調機の顕熱(正: 暖房、負: 冷房)を表示する。
+	show := map[int]bool{6: true, 7: true, 10: true, 12: true, 14: true, 18: true, 22: true, 24: true}
+	onStep := func(s *eeslism.Step) error {
+		if s.Warmup || s.Month != 1 || s.Day != 10 || !show[s.Hour] {
+			return nil
+		}
+		tr, _ := s.Value("Living_Tr")
+		qs, _ := s.Value("LivingAC_Qs")
+		fmt.Printf("1/10 %2d時 室温 %4.1f℃ 空調 %6.1fW\n", s.Hour, tr, qs)
+		return nil // error を返すと計算はそこで止まる
+	}
+
 	out := eeslism.NewMemOutput()
-	if err := eeslism.Run(context.Background(), b, eeslism.EntryOptions{CatalogFS: catalog, Output: out, Name: "hvac"}); err != nil {
+	if err := eeslism.Run(context.Background(), b, eeslism.EntryOptions{
+		CatalogFS: catalog, Output: out, Name: "hvac", OnStep: onStep,
+	}); err != nil {
 		fmt.Println(err)
 		return
 	}
-	rm, _ := out.File("hvac_rm.es")
-	tr := hvacESColumn(rm, "Living_Tr")
-	for _, h := range []int{6, 7, 10, 12, 14, 18, 22, 24} {
-		fmt.Printf("1/10 %2d時 室温 %4.1f℃\n", h, tr[h-1])
-	}
-	// Output:
-	// 1/10  6時 室温 15.8℃
-	// 1/10  7時 室温 20.0℃
-	// 1/10 10時 室温 21.8℃
-	// 1/10 12時 室温 25.4℃
-	// 1/10 14時 室温 26.0℃
-	// 1/10 18時 室温 23.3℃
-	// 1/10 22時 室温 20.7℃
-	// 1/10 24時 室温 19.6℃
-}
 
-// hvacESColumn は毎時の .es ファイルから列 name の値を時刻順に返す(無ければ nil)。
-// .es は "#" の行の後に列名の行(「名前 単位種別 型」の 3 語ずつ)が続き、その後は
-// 「月 日 時」の行と全列の値の行が交互に並ぶ。
-func hvacESColumn(data []byte, name string) []float64 {
-	lines := strings.Split(string(data), "\n")
-	i := 0
-	for i < len(lines) && strings.TrimSpace(lines[i]) != "#" {
-		i++
+	// 計算後は .es を表で読むこともできる(日積算 _dc.es の最後の日が 1/10)。
+	dc, err := out.Table("hvac_dc.es")
+	if err != nil {
+		fmt.Println(err)
+		return
 	}
-	col, n := -1, 0
-	for i++; i < len(lines); i++ {
-		f := strings.Fields(lines[i])
-		if len(f) == 3 && f[0][0] >= '0' && f[0][0] <= '9' {
-			break
-		}
-		for j := 0; j+2 < len(f); j += 3 {
-			if f[j] == name {
-				col = n
-			}
-			n++
-		}
-	}
-	if col < 0 {
-		return nil
-	}
-	var vals []float64
-	for ; i+1 < len(lines); i += 2 {
-		v := strings.Fields(lines[i+1])
-		if len(v) != n {
-			break
-		}
-		x, _ := strconv.ParseFloat(v[col], 64)
-		vals = append(vals, x)
-	}
-	return vals
+	qsh, _ := dc.Series("LivingAC_Qsh")
+	qsc, _ := dc.Series("LivingAC_Qsc")
+	fmt.Printf("1/10 暖房 %.1f kWh 冷房 %.1f kWh\n", qsh[len(qsh)-1], qsc[len(qsc)-1])
+	// Output:
+	// 1/10  6時 室温 15.8℃ 空調    0.0W
+	// 1/10  7時 室温 20.0℃ 空調  646.4W
+	// 1/10 10時 室温 21.8℃ 空調    0.0W
+	// 1/10 12時 室温 25.4℃ 空調    0.0W
+	// 1/10 14時 室温 26.0℃ 空調 -254.5W
+	// 1/10 18時 室温 23.3℃ 空調    0.0W
+	// 1/10 22時 室温 20.7℃ 空調    0.0W
+	// 1/10 24時 室温 19.6℃ 空調    0.0W
+	// 1/10 暖房 0.9 kWh 冷房 -0.7 kWh
 }

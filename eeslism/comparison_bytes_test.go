@@ -176,7 +176,7 @@ const (
 	catNegZero byteDiffCategory = "-0 sign"
 	// 値の最終桁が 1 だけ違う(libm の実装差による最下位ビットの差が丸めに現れたもの)。
 	catLastDigit byteDiffCategory = "libm last digit"
-	// C版の基準値が壊れている(0 バイト等)。差の中身は検査しない。
+	// C版の基準値が 0 バイトの残骸(C版が異常終了した)。そのファイルは比べない。
 	catCBroken byteDiffCategory = "C baseline broken"
 )
 
@@ -441,7 +441,8 @@ func compareOneBaseline(t *testing.T, b comparisonBaseline, files map[string][]b
 		for _, i := range ids {
 			allowed[allow.entries[i].Category] = true
 		}
-		if allowed[catCBroken] {
+		if allowed[catCBroken] && len(cData) == 0 {
+			// C版の基準値が 0 バイトの残骸。Go 版の出力の有無・中身は問わない。
 			allow.markUsedCategory(ids, catCBroken)
 			continue
 		}

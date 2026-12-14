@@ -1,0 +1,116 @@
+! ========================================================================
+! L1-CONTL-LOGIC: CONTL の条件式と LOAD の種類
+! ========================================================================
+!
+! 目的(doc/test_coverage_audit_2026-12.md の B 4位):
+! - if の条件式: AND(2条件・3条件)、OR、比較演算子 >= <= != > <
+! - 条件の左辺: 気象(Ta xa RHa Ihol)、外表面の日射(south_Idre)、室温、
+!   2つの値の差(RoomN_Tr-Ta)
+! - LOAD:C / LOAD:H による室の負荷計算と、負荷の符号が逆転したときの
+!   自然室温への切替(rmloadreset)。春(4月)の朝晩と日中で符号が反転する
+!
+! 構成:
+! - RoomS(南窓あり。日中に日射で暖まる): 室自身の LOAD:C(Tr=21)。
+!   CoolPath の AC(HCLD、出口 18℃ 固定)が給気する
+! - RoomN(窓なし、内部発熱あり): 室自身の LOAD:H(Tr=20)。
+!   HeatPath の HT(HCLD、出口 30℃ 固定)が給気する
+! - 室の負荷の符号が hctype と逆になった時刻は rmloadreset で自然室温になる
+!   (RoomS は夜、RoomN は日中)。機器の運転/停止は条件式の結果が _sc の Ga に出る
+! - 経路は毎時刻 OFF に初期化され、条件が真のときだけ ON になる
+!
+! CONTL の条件(コメントは CONTL の外に書く。!= を含む行をコメントにしないため):
+!   CoolPath: (Ta >= 15 かつ RoomS の室温 > 20) または 南面の直達日射 > 150
+!   HeatPath: (夜: Ihol <= 0 かつ 室温と外気温の差 >= 3 かつ 外気 RH < 95)
+!             または(昼: Ihol が 0 でない かつ 外気の絶対湿度 < 0.006)
+!
+! ========================================================================
+
+TITLE
+	L1-CONTL logic ;
+
+GDAT
+	FILE w=tokyo_3column_SI.has ;
+	RUN (4/1) 4/10-4/16 ;
+	PRINT 4/10-4/16 *wd ;
+*
+
+SCHTB
+	%s -v Tc 000-(21)-2400 ;
+	%s -v Th 000-(20)-2400 ;
+	%s -v Gain 000-(0.2)-0800 0801-(1.0)-1800 1801-(0.2)-2400 ;
+*
+
+EXSRF
+	r=0.2 ;
+	south a=0 ;
+	north a=180 ;
+	east a=90 ;
+	west a=270 ;
+	Hor ;
+	earth Z=1.5 ;
+*
+
+WALL
+	-E:ExtWall GPB-12.5 G16-100 RC-150 ;
+	-R:Roof G16-200 GPB-9.5 ;
+	-F:Floor GPB-12 G16-100 RC-150 ;
+*
+
+WINDOW
+	PairGlass t=0.7 R=0.3 ;
+*
+
+ROOM
+	RoomS Vol=60
+		south: -E ExtWall 6.0 ;
+		-W PairGlass 6.0 ;
+		east: -E ExtWall 10.0 ;
+		north: -E ExtWall 12.0 ;
+		west: -E ExtWall 10.0 ;
+		Hor: -R Roof 25 ;
+		earth: -F Floor 25 ;
+	*
+	RoomN Vol=60
+		north: -E ExtWall 12.0 ;
+		west: -E ExtWall 10.0 ;
+		south: -E ExtWall 12.0 ;
+		east: -E ExtWall 10.0 ;
+		Hor: -R Roof 25 ;
+		earth: -F Floor 25 ;
+	*
+*
+
+APPL
+	RoomS As=(100,100,Gain) ;
+	RoomN As=(400,300,Gain) ;
+*
+
+VENT
+	RoomS Inf=(0.3,1) ;
+	RoomN Inf=(0.3,1) ;
+*
+
+SYSCMP
+	AC -type HCLD ;
+	HT -type HCLD ;
+	RoomS -Nin 1 ;
+	RoomN -Nin 1 ;
+*
+
+SYSPTH
+	CoolPath -sys A -f A
+		> (0.15) RoomS AC > ;
+	HeatPath -sys A -f A
+		> (0.15) RoomN HT > ;
+*
+
+CONTL
+	if (Ta >= 15) AND (RoomS_Tr > 20) OR (south_Idre > 150) CoolPath=ON ;
+	if (Ihol <= 0) AND (RoomN_Tr-Ta >= 3) AND (RHa < 95) HeatPath=ON ;
+	if (Ihol != 0) AND (xa < 0.006) HeatPath=ON ;
+	LOAD AC_Tout=18 ;
+	LOAD HT_Tout=30 ;
+	LOAD:C RoomS_Tr=Tc ;
+	LOAD:H RoomN_Tr=Th ;
+*
+*

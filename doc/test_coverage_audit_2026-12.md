@@ -2,7 +2,7 @@
 
 ## 対応状況(2026-12-14 追記)
 
-この監査を受けて、比較テストの**判定の仕組み**を直した(A)。比較ケースそのもの(入力)は B の 1〜3 位を足した(2026-12-14。L2_equipment に 7 ケース・12 入力)。4 位以降は残っている(B)。以下の 0〜6章と付録は監査時点の記録で、4.1 の `TestComparison` の記述は廃止前のものである。
+この監査を受けて、比較テストの**判定の仕組み**を直した(A)。比較ケースそのもの(入力)は B の 1〜3 位を足した(2026-12-14。L2_equipment に 7 ケース・12 入力)。続いて 4〜5 位を足し(2026-12-14。L1_basic に 3 ケース・4 入力、L2_equipment に 1 ケース・3 入力)、既存の rmac ケースの入力を直した。6 位以降は残っている(B)。以下の 0〜6章と付録は監査時点の記録で、4.1 の `TestComparison` の記述は廃止前のものである。
 
 ### A: 直したこと(テストの判定。シミュレーションのコードは変えていない)
 
@@ -25,8 +25,12 @@
    - `rmac_overload`(RMAC の冷房能力不足。Qc・Qcmax は負で与える)
 2. ~~VAV/VWV の風量が Gmin と Gmax の間で動くケース~~ → **済(2026-12-14)**。`vav_modulating`(VAV、暖房、G が Gmax・中間・Gmin)、`vwv_hcc_modulating`(VWV -hcc、冷房、FNVWVG と dTset の符号反転)、`vwv_panel`(VWV -pfloor、G=Q/(cw·dTset))。vwv_panel で、放射パネルの流量出力の書式の移植ミス(C の `%g` を Go の `%g` で書いていた)が見つかり修正した
 3. ~~ボイラ・熱源の容量オプション~~ → **済(2026-12-14)**。`boiler_qmin`(main: `Qmin=`・`blwQmin=OFF`・`eff=`・`p=`・`en=`・`Ph=`、変種 `boiler_qmin_on_test`: `blwQmin=ON`、`boiler_unlim_test`: BOI の `-U`、`refa_unlim_test`: REFA の `-U`・`p=`)
-4. CONTL の条件式(`contl_logic`: `AND`/`OR`、`>=` `<=` `!=`、`LOAD:C`、気象キー、負荷の符号反転)
-5. 室の付加機能(`two_room_vent` 室間換気、`room_humidity_load` 湿度の LOAD 制御、`exsrf_alo_calc`)
+4. ~~CONTL の条件式~~ → **済(2026-12-14)**。`L1_basic/contl_logic`: 2室に HCLD を1台ずつ置き、経路の運転を `if`・`AND`(2条件・3条件)・`OR` と `>=` `>` `<=` `<` `!=` で決める。左辺は気象(`Ta` `xa` `RHa` `Ihol`)、外表面の直達日射 `south_Idre`、室温、差 `RoomN_Tr-Ta`。室自身の `LOAD:C`・`LOAD:H` で、春(4月)に負荷の符号が逆転した時刻が `rmloadreset` で自然室温になる。C版の出力で、各条件が真偽の両方をとり、経路の運転が式の評価と全 168 時刻で一致することを確かめた
+5. ~~室の付加機能~~ → **済(2026-12-14)**。
+   - `L1_basic/two_room_vent`: `VENT` の `RoomA - RoomB v=Gab ;`(室間換気)と `Hcap=`。RoomB は室自身の `LOAD:H`
+   - `L2_equipment/room_humidity_load`: HCLD(-wet)による室の湿度の LOAD。main `Room_xr`、変種 `room_humidity_rh_test`(`Room_RH`)、`room_humidity_tdp_test`(`Room_Tdp`)
+   - `L1_basic/exsrf_alo_calc`: EXSRF の全体指定 `alo=Calc ;` と面ごとの alo(Calc・スケジュール・数値)、ROOM の `fsolm`・`OTc`・`MCAP`・`CM`、作用温度の LOAD(`Room_Tot`)。変種 `exsrf_alo_sch_test`: 全体指定を `alo=スケジュール名` にする
+   - 作業で見つかった Go 版の不具合(修正済み): EXSRF の全体設定(`alo=`・`r=`)を先頭行でしか読まず、2行目以降の `alo=Calc ;` を外表面にしていた(先頭行が外表面だと読み捨て、外表面の後の全体設定が前の外表面にも効いていた)。Building の Format が CONTL の `!=` を書けないとして拒否していた(4 位の作業で発見。計算には影響しない)
 6. 自明な14基準値の入力を直す(`knownTrivialBaselines` を空にする。QMEAS の温度差、冷房パネルの冷水温度、ファンの動力、ダクトの熱損失、solar_pump の運転、annual_test の HCLD)
 7. 蓄熱槽のバッチ運転と内蔵熱交の `_e=`/`_K=`(`stank_batch`、`stank_ihex`)、OMVAV が風量を絞るケース(`omvav_throttle`)
 8. 機器の細かなオプション(`hex_ka`、`pv_install_bc`、`pump_variable`、`evac_laminar`、`desiccant_env`)
@@ -36,10 +40,17 @@
 1〜3 の作業で分かった C版の問題とモデルの制約(入力で避けた。Go 版の不具合ではない):
 - HCLD に出口湿度だけの LOAD を掛けて `chmode=COOL` にすると、温度側の Qs が +0 付近の時刻に `chswreset` が NULL の `emonitr` を参照して C版が SEGV する(Go 版は入力エラーとして止まる)。`hcld_latent_xonly_test` は chmode を指定しない
 - C版 `hcldschd` は温度の LOAD(loadt)があると湿度の LOAD(loadx)を見ない(`else if`)。温度と湿度の両方を LOAD すると湿度の指定は効かない
-- RMAC の冷房能力 `Qc`・`Qcmax` は負で与えないと `rc`・`Ec` が未設定のまま計算される。既存の `rmac` ケース(main と2変種)は正で与えていて、冷房の全時刻が能力不足・COP が nan の基準値になっている
+- RMAC の冷房能力 `Qc`・`Qcmax` は負で与えないと `rc`・`Ec` が未設定のまま計算される。既存の `rmac` ケース(main と2変種)は正で与えていて、冷房の全時刻が能力不足・COP が nan の基準値になっていた → **入力を負に直して基準値を作り直した(2026-12-14)**。rmac_test・rmac_xout_test とも全 48 時刻で Qfusoku=0、COP 1.37〜1.44。rmac_heating_test は暖房だけなので基準値は変わらない。rmac_xout_test は上の `hcldschd` の制約で rmac_test と同じ運転になる(入力にコメントした)
 - 水の閉ループに温度を決める要素が無くなると(熱源が能力上限に張り付く、止まる)Syseqv が特異行列で止まる(C・Go とも)。`vwv_hcldw_test` が止まるのもこれ。ボイラ単独の閉ループ `> Boiler >` で blwQmin=OFF が働いた時刻も同じ
 - 熱源の LOAD と VWV の LOAD を同じ水の閉ループに置くと、条件によっては熱源が能力上限に張り付いて水温が発散する解に落ちる(C・Go とも)。`vwv_hcc_modulating`・`vwv_panel` はその解に入らない条件を選んだ
 - ボイラの Qmin 判定(OFF・ON とも)が働く時刻は再設定が反復ごとに起きて収束せず、「収束しませんでした。 MAX=5」が出る(C・Go とも同じ出力)
+
+4〜5 の作業で分かった C版の問題とモデルの制約(入力で避けた。Go 版の不具合ではない):
+- EXSRF の `alo=Calc` は、全体・面ごととも C版 Exsfdata が alotype を 'V' にするだけで、Htrcf は alotype を読まない。熱伝達率は既定値(23、または先に書いた全体指定)のまま(外しても出力は同じ)。面ごとの `alo=Calc` は全体指定のスケジュールを引き継ぐ
+- EXSRF の全体設定は、外表面名の位置に `alo=`・`r=` を書いた行で、定義した時点の既定値が外表面に入る(順序に意味がある)。1行に `r=0.2 alo=25 ;` のように2つ書くと、C版は2つ目を `Exs[-1]`(外表面配列の前)に書き込む(コードを読んで確認。範囲外の書き込み)。Go 版は両方を全体設定として読む
+- 室の LOAD を `-e HCLD` で給気に負わせると、室自身の負荷 `rmld->Qs` は給気を差し引いてほぼ 0 になるので、`rmloadreset` の符号反転は起きない(反転は HCLD の chmode で `chswreset` が受け持つ)。`contl_logic` は室自身の `LOAD:C`/`LOAD:H` で反転を通した
+- 室間の壁を `-i Partition 12.0 RoomN ;` のように書くと C版が SEGV する(Go 版は `<Roomdata> ... Undefined in <WALL>` の入力エラーで止まる)。`two_room_vent` は室間の壁を置かない
+- 日積算でちょうど 0 になる量(室温が日の始めと終わりで同じ設定値のときの RoomB の Qsto)は、相殺の残差が libm の最下位ビットで変わる(C `-7.105e-15`、Go `0`。`-tags cmath` では一致)。許可リストのどの区分にも当てはまらないので、`two_room_vent` は夜を自然室温にして避けた
 
 テストの仕組みで残っていること:
 - `TestCoverage_Quick` と `coverage_vptr_test.go` も手書きの一覧のまま(Quick は存在しない入力を指して SKIP する)。

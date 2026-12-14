@@ -1,0 +1,81 @@
+! ========================================================================
+! L2: 蓄熱槽の内蔵熱交換器(stank_ihex)
+! ========================================================================
+!
+! 目的:
+! - 内蔵熱交換器を温度効率で与える指定 C:5_eff=0.6(Stankmemloc の 'e' 分岐)
+! - 変種 stank_ihex_ka_test: 内蔵熱交換器を KA で与える C:5_KA=100(KAinput='Y')
+! - 変種 stank_ihex_gxr_test: 仮想分割槽間の循環比率 gxr=0.2(C版は gxr= の後に別の項目が
+!   あると 0 に戻すので、-S ... * の後に書く)
+!
+! 構成:
+! - ボイラ(出口 60℃)の温水が層5の内蔵熱交換器を通って槽を加熱する(1〜6時、13〜17時)
+! - 給湯: 給水(Twsup)が層5に入り層1から出る(7〜8時、19〜21時)
+!
+! ========================================================================
+
+TITLE
+	L2 Storage Tank Internal Heat Exchanger gxr Test ;
+
+GDAT
+	FILE w=tokyo_3column_SI.has ;
+	RUN (12/30) 1/1-1/2 ;
+	PRINT 1/1-1/2 *wd ;
+*
+
+EXSRF
+	r=0.2 ;
+	south a=0.0 ;
+	north a=180.0 ;
+	east  a=90.0 ;
+	west  a=270.0 ;
+	Hor ;
+	earth Z=1.5 ;
+*
+
+WALL
+	-E:ExtWall  RC-150 FPS-50 GPB-12 ;
+	-R:Roof     FPS-100 GPB-12 ;
+	-F:Floor    GPB-12 FPS-100 RC-150 ;
+*
+
+ROOM
+	TestRoom  Vol=100.0
+		alc=4.6
+		south: -E ExtWall 20.0 ;
+		north: -E ExtWall 20.0 ;
+		east:  -E ExtWall 12.5 ;
+		west:  -E ExtWall 12.5 ;
+		Hor:   -R Roof 40.0 ;
+		earth: -F Floor 40.0 ;
+	*
+*
+
+EQPCAT
+	BOI testboi Qo=5000 ;
+	! C: 層5の内蔵熱交換器(温度効率 0.6)、D: 給湯(層5に入り層1から出る)、gxr: 層間の循環比率(-S の後に書く)
+	STANK ihextank Vol=0.3 KAside=2.0 KAtop=1.0 KAbtm=1.0
+		-S N=5 C:5_eff=0.6 D:5-1 * gxr=0.2 ;
+*
+
+SYSCMP
+	Boiler -c testboi ;
+	Tank -c ihextank -env Ta -Tinit 20 ;
+	CW -type FLI -V t=Twsup * ;
+*
+
+SYSPTH
+	ChargePath -sys A -f W
+		> (0.05) Boiler Tank[C] > ;
+	DrawPath -sys D -f W
+		> (Gdraw) CW Tank[D] > ;
+*
+
+CONTL
+	ChargePath=ChargeSchedule ;
+	DrawPath=ON ;
+	LOAD -e Boiler Boiler_Tout=60 ;
+	%s -s ChargeSchedule 001-(-)-600 1201-(-)-1700 ;
+	%s -v Gdraw 601-(0.03)-800 1801-(0.02)-2100 ;
+*
+*

@@ -407,6 +407,7 @@ var comparisonTargetEquipment = map[string][]string{
 	"L2_equipment/solar_collector":            {"COL"},
 	"L2_equipment/stheat":                     {"STHEAT"},
 	"L2_equipment/stank_batch":                {"STANK"}, // バッチ系統の Q は C版で原理的に 0(cGwin=0)。Qls・Qst で判定される
+	"L2_equipment/stank_ihex":                 {"STANK"},
 	"L2_equipment/storage_tank":               {"STANK"},
 	"L2_equipment/sunbrk":                     nil,
 	"L2_equipment/sunbrk_type_hl":             nil,

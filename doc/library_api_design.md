@@ -1940,7 +1940,7 @@ SUNBRK・ROOM・EQPCAT・CONTL・COORDNT・TREE・POLYGON・SHDSCHTB。lift は 
 | 045_Stankmemloc | `xxx <Stankmemloc> xxx Name=Tank :1_d=��_\n` | `xxx <Building> xxx 行 28: EQPCAT を Building で表せません: STANK testtank: 流入出口 \":1_d=\\xfb\\xf0_\" を表せません` |
 | 046_Stankmemloc | `xxx <Stankmemloc> xxx Name=Tank C:1_d=0.025_\x10.5\n` | `xxx <Building> xxx 行 504: EQPCAT を Building で表せません: STANK testtank: 内蔵熱交換器 \"C:1_d=0.025_\\x10.5\" を表せません` |
 | 049_Stheatint | `xxx Stheatinit xxx Name=StorageHeater  Tinit=TestRoom\n` | `xxx <Building> xxx 行 13: SYSCMP を Building で表せません: StorageHeater: -Tinit \"TestRoom\" を表せません` |
-| 050_Sysupv | `xxx <Sysupv> xxx Room=6 放射パネル(0)が未定義です\n` | `xxx <Roomelm> xxx  放射パネルが経路(SYSPTH)に接続されていません` |
+| 050_Sysupv | `xxx <Sysupv> xxx Room=6 放射パネル(0)が未定義です\n` | `xxx <Roomelm> xxx Room=6 放射パネル(0)が経路(SYSPTH)に接続されていません(要素名 i= が未指定)` |
 | 051_Sysvar | `xxx Compodata xxx TestRoom -Nin 1\n` | `xxx <Building> xxx 行 43: SYSCMP を Building で表せません: 室 TestRoom の -Nin が2回あります` |
 | 066_buildPath | `xxx <Stankmemloc> xxx Name=Tank N=0\n` | `xxx <Building> xxx 行 100: EQPCAT を Building で表せません: STANK testtank: 流入出口 \"5\" を表せません` |
 | 147_pelmci | `xxx Pathdata <pelmci> xxx TestRoom\n` | `xxx <Building> xxx 行 9: APPL を Building で表せません: 室 \"TestRoom\" が ROOM にありません` |

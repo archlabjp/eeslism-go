@@ -159,9 +159,24 @@ func roomelmCheck(Room []*ROOM, _Rdpnl []*RDPNL) {
 	}
 	for _, Rdpnl := range _Rdpnl {
 		if Rdpnl.cmp == nil || len(Rdpnl.cmp.Elouts) == 0 || Rdpnl.cmp.Elouts[0].Lpath == nil {
-			bad(fmt.Sprintf("%s 放射パネルが経路(SYSPTH)に接続されていません", Rdpnl.Name))
+			bad(rdpnlUnconnectedMsg(Rdpnl))
 		}
 	}
+}
+
+// rdpnlUnconnectedMsg は放射パネルが経路に載っていないときのメッセージ(Go 独自)。
+// 要素名(`i=`)のないパネルは SYSPTH から参照できず名前も空になるため、
+// 設置室と室内での番号(Sysupv の「放射パネル(%d)」と同じ数え方)で示す。
+func rdpnlUnconnectedMsg(Rdpnl *RDPNL) string {
+	if Rdpnl.Name == "" && Rdpnl.rm[0] != nil {
+		for j, rmpnl := range Rdpnl.rm[0].rmpnl {
+			if rmpnl.pnl == Rdpnl {
+				return fmt.Sprintf("Room=%s 放射パネル(%d)が経路(SYSPTH)に接続されていません(要素名 i= が未指定)",
+					Rdpnl.rm[0].Name, j)
+			}
+		}
+	}
+	return fmt.Sprintf("%s 放射パネルが経路(SYSPTH)に接続されていません", Rdpnl.Name)
 }
 
 /*
@@ -274,7 +289,7 @@ func Roomvar(_Room []*ROOM, _Rdpnl []*RDPNL, ferr msgOut) {
 		compnt := Rdpnl.cmp
 		if compnt == nil || len(compnt.Elouts) == 0 || compnt.Elouts[0].Lpath == nil {
 			// 放射パネル・部位一体型集熱器が経路に載っていない(C版は NULL を参照して落ちる)
-			inputErrorExit(ferr, "<Roomvar>", fmt.Sprintf("%s 放射パネルが経路(SYSPTH)に接続されていません", Rdpnl.Name), 1)
+			inputErrorExit(ferr, "<Roomvar>", rdpnlUnconnectedMsg(Rdpnl), 1)
 		}
 		G := compnt.Elouts[0].Lpath.G
 		cG := spcheatWarn(ferr, compnt.Elouts[0].Fluid) * G

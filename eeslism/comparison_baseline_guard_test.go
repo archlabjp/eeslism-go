@@ -29,8 +29,10 @@ package eeslism
 import (
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -288,6 +290,279 @@ func TestComparisonBaselineIntegrity(t *testing.T) {
 				"ケースごと削除されたか、キーの綴りが誤っています。"+
 				"ケースを廃止したのであれば knownBaselineAnomalies から削除してください。",
 				key, reason)
+		}
+	}
+}
+
+// ---------------------------------------------------------------------------
+// 自明な基準値(主対象の機器の熱量が全時刻 0)の検知
+// ---------------------------------------------------------------------------
+
+// comparisonTargetEquipment はケースディレクトリ(<レベル>/<ケース>)ごとの主対象の機器。
+// 値は c_output の -cat に現れる種別名(BOI・HCC・PIPE 等。ファン・ダクトは PUMP・PIPE と
+// して出る)。nil は「機器を対象としないケース」(外皮・日影・PCM 壁など)。
+//
+// 全ケースディレクトリの宣言を必須にしている(宣言の無いケースは FAIL)。新しいケースを足したら
+// ここに主対象を書くこと。そうすれば、機器が一度も動かない入力を足したときに
+// TestComparisonBaselineNonTrivial が検知する。
+// 種別を複数書いたときは、c_output に現れたそれぞれについて判定し、1つでも全時刻 0 なら自明とする。
+var comparisonTargetEquipment = map[string][]string{
+	"L1_basic/simple_room_full":               nil,
+	"L1_basic/simple_room_internal_heat":      nil,
+	"L1_basic/simple_room_natural_convection": nil,
+	"L1_basic/simple_room_schedule":           nil,
+	"L1_basic/simple_room_vent":               nil,
+	"L1_basic/simple_room_vent_scheduled":     nil,
+	"L1_basic/simple_room_window_switch":      nil,
+	"L2_equipment/air_collector":              {"COL"},
+	"L2_equipment/boiler_heating":             {"BOI"},
+	"L2_equipment/comfort":                    nil,
+	"L2_equipment/cooling_coil":               {"HCC"},
+	"L2_equipment/coordnt":                    nil,
+	"L2_equipment/coordnt_sblk":               nil,
+	"L2_equipment/coordnt_wd":                 nil,
+	"L2_equipment/desiccant":                  {"DESICCANT"},
+	"L2_equipment/divid":                      nil,
+	"L2_equipment/duct":                       {"PIPE"}, // DUCT は -cat で PIPE として出る
+	"L2_equipment/evpcooling":                 {"EVPCOOLING"},
+	"L2_equipment/fan":                        {"PUMP", "PIPE"}, // FAN は PUMP、DUCT は PIPE として出る
+	"L2_equipment/hcld_simple":                {"HCLD"},
+	"L2_equipment/heat_pump":                  {"REFA"},
+	"L2_equipment/heat_pump_cooling":          {"REFA"},
+	"L2_equipment/helm":                       nil,
+	"L2_equipment/hex":                        {"HEX"},
+	"L2_equipment/obs":                        nil,
+	"L2_equipment/obs_triangle":               nil,
+	"L2_equipment/omvav":                      {"RPNL"}, // OMVAV 自体は _sc に出ないので集熱面(RPNL)で見る
+	"L2_equipment/polygon":                    nil,
+	"L2_equipment/polygon_rmp":                nil,
+	"L2_equipment/pump_pipe":                  {"PUMP", "PIPE"},
+	"L2_equipment/pv":                         {"PV"},
+	"L2_equipment/qmeas":                      {"QMEAS"},
+	"L2_equipment/rmac":                       {"HCLD"}, // RMAC/RMACD は HCLD として出る
+	"L2_equipment/solar_collector":            {"COL"},
+	"L2_equipment/stheat":                     {"STHEAT"},
+	"L2_equipment/storage_tank":               {"STANK"},
+	"L2_equipment/sunbrk":                     nil,
+	"L2_equipment/sunbrk_type_hl":             nil,
+	"L2_equipment/thex":                       {"THEX"},
+	"L2_equipment/tree_shadow":                nil,
+	"L2_equipment/tree_shadow_seasonal":       nil,
+	"L2_equipment/valv":                       {"BOI"},         // 弁は _sc に出ないので熱源で見る
+	"L2_equipment/vav":                        {"HCLD", "BOI"}, // VAV/VWV は熱量欄を持たないので熱源で見る
+	"L2_equipment/vav_cooling":                {"HCLD"},
+	"L2_equipment/vwv":                        {"HCC"},
+	"L3_system/pcm_wall":                      nil,
+	"L3_system/radiant_ceiling":               {"RPNL"},
+	"L3_system/radiant_floor":                 {"RPNL"},
+	"L3_system/solar_wall":                    {"RPNL"},
+	"L4_annual/standard_house":                {"HCLD"},
+}
+
+// knownTrivialBaselines は主対象の機器の熱量が c_output で全時刻 0 になっている(自明な)
+// 基準値の登録簿。キーは基準値のキー、値は理由。C と Go が同じ「何もしない」出力を出して
+// 一致しているだけで、機器の計算は検証されていない。入力を直して外すのが本来の対処
+// (doc/test_coverage_audit_2026-12.md の 6章 6位)。
+//
+// TestComparisonBaselineNonTrivial は、登録の無い自明な基準値と、自明でなくなった登録を
+// どちらも FAIL にする。
+var knownTrivialBaselines = map[string]string{
+	"L2_equipment/qmeas":                                         "QMEAS の H 端と C 端の温度が常に等しく Qt=0",
+	"L2_equipment/qmeas/variants/qmeas_air_simple":               "空気側の QMEAS。系統がファンだけで Qt=0",
+	"L2_equipment/qmeas/variants/qmeas_air_test":                 "空気側の QMEAS。系統が一度も ON にならず Qt=0(HCC も 0)",
+	"L3_system/radiant_ceiling":                                  "冷房パネル。冷水が室温より低くならずパネルの Q=0",
+	"L3_system/radiant_ceiling/variants/radiant_ceiling_cooling": "radiant_ceiling と同じ入力(メインの基準値と variants の両方がある)",
+	"L2_equipment/duct":                                          "DUCT の Q が全時刻 0",
+	"L2_equipment/duct/variants/duct_test":                       "duct と同じ入力。DUCT の Q が全時刻 0",
+	"L2_equipment/fan":                                           "DUCT の Q が全時刻 0(ファンの E は日積算が負の -24Wh という不自然な値)",
+	"L2_equipment/fan/variants/fan_test":                         "fan と同じ入力。DUCT の Q が全時刻 0",
+	"L2_equipment/pump_pipe/variants/solar_pump_test":            "PUMP・PIPE とも全時刻 0(集熱ポンプが一度も動かない)",
+	"L3_system/radiant_floor/variants/radiant_floor":             "床暖房パネルの Q が全時刻 0",
+	"L3_system/radiant_floor/variants/radiant_floor_debug":       "床暖房パネルの Q が全時刻 0(名前に反して *debug も使っていない)",
+	"L4_annual/standard_house":                                   "annual_test の HCLD 4台が全時刻 0",
+	"L4_annual/standard_house/variants/annual_test":              "standard_house と同じ入力。HCLD 4台が全時刻 0",
+}
+
+// esCatElements は .es の -cat 節から「種別 → 要素名」を取り出す。
+// 種別の行は字下げなしの「種別 台数」、要素の行はそれ以外(字下げあり、または
+// "RoomAC 4 36 14 14 8" のように3語以上)。
+func esCatElements(data []byte) map[string][]string {
+	out := map[string][]string{}
+	lines := strings.Split(string(data), "\n")
+	in := false
+	typ := ""
+	for _, l := range lines {
+		tl := strings.TrimSpace(l)
+		if !in {
+			if tl == "-cat" {
+				in = true
+			}
+			continue
+		}
+		if strings.HasPrefix(tl, "*") || tl == "#" {
+			break
+		}
+		f := strings.Fields(l)
+		if len(f) == 0 {
+			continue
+		}
+		if len(f) == 2 && !strings.HasPrefix(l, " ") && !strings.HasPrefix(l, "\t") {
+			if _, err := fmt.Sscanf(f[1], "%d", new(int)); err == nil {
+				typ = f[0]
+				continue
+			}
+		}
+		if typ != "" {
+			out[typ] = append(out[typ], f[0])
+		}
+	}
+	return out
+}
+
+// targetHeatState は1種別の判定結果。
+type targetHeatState struct {
+	seen    bool // 熱量の欄(種別 q・Q・e・E)を1つ以上読めた
+	nonZero bool // 0 でない値が1つでもあった
+}
+
+// inspectTargetHeat は c_output の _sc・_dc・_mc を読み、主対象の種別ごとに熱量の欄が
+// 0 でない値を持つかを調べる。要素 "Tank:2CD" の欄は "Tank:C_Q" のように書かれるので、
+// 要素名の ":" より前で前方一致させる。ReadES で読めないファイル(C版の _dc の欄数の
+// 食い違い等)は使わない。
+func inspectTargetHeat(cDir string, targets []string) map[string]*targetHeatState {
+	st := map[string]*targetHeatState{}
+	for _, typ := range targets {
+		st[typ] = &targetHeatState{}
+	}
+	files, _ := filepath.Glob(filepath.Join(cDir, "*.es"))
+	for _, f := range files {
+		if !(strings.HasSuffix(f, "_sc.es") || strings.HasSuffix(f, "_dc.es") || strings.HasSuffix(f, "_mc.es")) {
+			continue
+		}
+		data, err := os.ReadFile(f)
+		if err != nil || len(data) == 0 {
+			continue
+		}
+		cat := esCatElements(data)
+		tbl, err := ReadES(strings.NewReader(string(data)))
+		if err != nil {
+			continue
+		}
+		for _, typ := range targets {
+			for _, elm := range cat[typ] {
+				base, _, _ := strings.Cut(elm, ":")
+				for i, name := range tbl.names {
+					if !strings.HasPrefix(name, base+"_") && !strings.HasPrefix(name, base+":") {
+						continue
+					}
+					switch tbl.types[i] {
+					case "q", "Q", "e", "E":
+					default:
+						continue
+					}
+					st[typ].seen = true
+					for _, v := range tbl.cols[i] {
+						if x, err := strconv.ParseFloat(v, 64); err == nil && x != 0 {
+							st[typ].nonZero = true
+							break
+						}
+					}
+				}
+			}
+		}
+	}
+	return st
+}
+
+// TestComparisonBaselineNonTrivial は、各基準値で主対象の機器の熱量の欄が全時刻 0 になって
+// いないかを調べる(comparisonTargetEquipment・knownTrivialBaselines)。
+//
+//	登録なし + 自明         → FAIL(機器が一度も動かない入力が比較ケースに加わった)
+//	登録あり + 自明でない   → FAIL(入力を直したなら登録を外す)
+//	主対象が c_output に無い → FAIL(基準値の退化。C版パーサの取りこぼし等)
+//
+// c_output が1件も無い環境(新しい clone 等)では SKIP する(全消失は TestComparisonBaselineIntegrity が検知)。
+func TestComparisonBaselineNonTrivial(t *testing.T) {
+	inputs, _, err := discoverComparisonInputs(comparisonTestdataRel)
+	if err != nil {
+		t.Fatalf("比較テストデータを列挙できません(%s): %v", comparisonTestdataRel, err)
+	}
+	if !comparisonHaveCOutput(inputs) {
+		t.Skip("C版の基準値(c_output)が1件もありません(git 管理外。TestComparisonBytes 参照)")
+	}
+
+	// ケースディレクトリの宣言の過不足。
+	caseDirs := map[string]bool{}
+	for _, in := range inputs {
+		caseDirs[path.Dir(in.Rel)] = true
+	}
+	for cd := range caseDirs {
+		if _, ok := comparisonTargetEquipment[cd]; !ok {
+			t.Errorf("ケース %s の主対象の機器が comparisonTargetEquipment に宣言されていません"+
+				"(-cat の種別名。機器を対象としないケースなら nil)", cd)
+		}
+	}
+	for cd := range comparisonTargetEquipment {
+		if !caseDirs[cd] {
+			t.Errorf("comparisonTargetEquipment のケース %s がありません(ケースを消したのなら宣言も消す)", cd)
+		}
+	}
+
+	seenKey := map[string]bool{}
+	var keys []string
+	cdirOf := map[string]string{}
+	caseOf := map[string]string{}
+	for _, in := range inputs {
+		for _, b := range in.Baselines {
+			if !seenKey[b.Key] {
+				seenKey[b.Key] = true
+				keys = append(keys, b.Key)
+				cdirOf[b.Key] = b.COutDir
+				caseOf[b.Key] = path.Dir(in.Rel)
+			}
+		}
+	}
+	sort.Strings(keys)
+
+	for _, key := range keys {
+		if _, ok := knownBaselineAnomalies[key]; ok {
+			continue // 基準値そのものが壊れている(別の登録簿で管理)
+		}
+		targets := comparisonTargetEquipment[caseOf[key]]
+		if len(targets) == 0 {
+			continue
+		}
+		st := inspectTargetHeat(cdirOf[key], targets)
+		var zero, present []string
+		for _, typ := range targets {
+			s := st[typ]
+			if !s.seen {
+				continue
+			}
+			present = append(present, typ)
+			if !s.nonZero {
+				zero = append(zero, typ)
+			}
+		}
+		reason, known := knownTrivialBaselines[key]
+		switch {
+		case len(present) == 0:
+			t.Errorf("[%s] 主対象の機器 %v の熱量の欄が c_output の _sc/_dc/_mc にありません(基準値の退化か、宣言の誤り)",
+				key, targets)
+		case len(zero) > 0 && !known:
+			t.Errorf("[%s] 主対象の機器 %v の熱量の欄が c_output で全時刻 0 です。C と Go が同じ「何もしない」出力で"+
+				"一致しているだけで、機器の計算を検証していません。機器が動く入力にするか、"+
+				"knownTrivialBaselines に理由付きで登録してください", key, zero)
+		case len(zero) == 0 && known:
+			t.Errorf("[%s] knownTrivialBaselines に %q として登録されていますが、主対象 %v の熱量は 0 ではありません。"+
+				"登録を削除してください", key, reason, present)
+		case known:
+			t.Logf("[KNOWN TRIVIAL] %s: %v が全時刻 0 — %s", key, zero, reason)
+		}
+	}
+	for key, reason := range knownTrivialBaselines {
+		if !seenKey[key] {
+			t.Errorf("knownTrivialBaselines のキーに当たる基準値がありません [%s] (%q)", key, reason)
 		}
 	}
 }

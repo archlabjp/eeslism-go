@@ -1,0 +1,82 @@
+! ========================================================================
+! L2-HCLD_LATENT: 仮想空調機(HCLD)の湿りコイル冷房(潜熱処理)テスト
+! ========================================================================
+!
+! 目的(doc/test_coverage_audit_2026-12.md 6章 1位 (a)):
+! - HCLD -wet の冷房で、潜熱 Ql が 0 でない時刻を作る(Hcldcfv の湿りコイル
+!   出口湿度の一次式 f0/f1、chqlreset の湿りコイル分岐)
+! - 出口温度の LOAD と出口湿度の LOAD を両方書く。C版の hcldschd は
+!   loadt があると loadx を見ない(else if)ので、湿度は湿りコイルの式で決まる
+!
+! 構成:
+! - 単室(外壁・屋根・土間床)、顕熱・潜熱の内部発熱(日中だけ大きい)、すきま風
+! - 室 → HCLD → 室 の空気の閉ループ(0.3kg/s)、出口温度 18℃、chmode=COOL
+! - 変種 hcld_latent_xonly_test: 出口湿度の LOAD だけ(Hcldene の潜熱 LOAD 分岐)
+!
+! ========================================================================
+TITLE
+	L2-HCLD latent load ;
+
+GDAT
+	FILE w=tokyo_3column_SI.has ;
+	RUN (7/25) 8/1-8/3 ;
+	PRINT 8/1-8/3 *wd ;
+*
+
+EXSRF
+	r=0.2 ;
+	south a=0.0 ;
+	north a=180.0 ;
+	east a=90.0 ;
+	west a=270.0 ;
+	Hor ;
+	earth Z=1.5 ;
+*
+
+WALL
+	-E:ExtWall RC-150 FPS-50 GPB-12 ;
+	-R:Roof FPS-100 GPB-12 ;
+	-F:Floor GPB-12 FPS-100 RC-150 ;
+*
+
+ROOM
+	TestRoom Vol=100.0
+		*s
+		alc=4.6
+		south: -E ExtWall 20.0 ;
+		north: -E ExtWall 20.0 ;
+		east: -E ExtWall 12.5 ;
+		west: -E ExtWall 12.5 ;
+		Hor: -R Roof 40.0 ;
+		earth: -F Floor 40.0 ;
+	*
+*
+
+APPL
+	TestRoom As=(800,600,Gain) ;
+	%s -v Gain 000-(0.2)-0900 0901-(1.0)-1800 1801-(0.2)-2400 ;
+*
+
+VENT
+	TestRoom Inf=(0.5,1) ;
+*
+
+SYSCMP
+	Cooler -type HCLD -wet ;
+	TestRoom -Nin 1 ;
+*
+
+SYSPTH
+	ACPath -sys A -f A
+		> (0.3) Cooler TestRoom > ;
+*
+
+CONTL
+	ACPath=ON ;
+	LOAD -e Cooler Cooler_Tout=Toset ;
+	LOAD -e Cooler Cooler_xout=Xoset ;
+	Cooler_chmode=COOL ;
+	%s -v Toset 000-(18.0)-2400 ;
+	%s -v Xoset 000-(0.0105)-2400 ;
+*
+*

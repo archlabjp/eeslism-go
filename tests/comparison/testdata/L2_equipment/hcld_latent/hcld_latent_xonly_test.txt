@@ -1,0 +1,80 @@
+! ========================================================================
+! L2-HCLD_LATENT 変種: 出口湿度だけの LOAD 制御
+! ========================================================================
+!
+! 目的:
+! - LOAD -e Cooler Cooler_xout=Xoset だけを指定し、hcldschd の loadx 分岐と
+!   Hcldene の潜熱 LOAD(elo->sysld=='y' の Ql = ro*load)を通す
+! - 乾きコイル(-wet なし)。温度は LOAD しないので Qs は ±0
+!
+! 注意(C版の不具合):
+! - chmode=COOL を付けると、温度側の Qs が +0 付近のときに chswreset が
+!   温度出口の emonitr(LOAD 指定が無いので NULL)を参照して C版が SEGV する。
+!   Go 版は同じ場面を入力エラーとして打ち切る(escntlsch_s.go の chswreset)。
+!   そのため chmode は指定しない(冷暖房両用のまま)。
+!
+! ========================================================================
+TITLE
+	L2-HCLD xout only ;
+
+GDAT
+	FILE w=tokyo_3column_SI.has ;
+	RUN (7/25) 8/1-8/3 ;
+	PRINT 8/1-8/3 *wd ;
+*
+
+EXSRF
+	r=0.2 ;
+	south a=0.0 ;
+	north a=180.0 ;
+	east a=90.0 ;
+	west a=270.0 ;
+	Hor ;
+	earth Z=1.5 ;
+*
+
+WALL
+	-E:ExtWall RC-150 FPS-50 GPB-12 ;
+	-R:Roof FPS-100 GPB-12 ;
+	-F:Floor GPB-12 FPS-100 RC-150 ;
+*
+
+ROOM
+	TestRoom Vol=100.0
+		*s
+		alc=4.6
+		south: -E ExtWall 20.0 ;
+		north: -E ExtWall 20.0 ;
+		east: -E ExtWall 12.5 ;
+		west: -E ExtWall 12.5 ;
+		Hor: -R Roof 40.0 ;
+		earth: -F Floor 40.0 ;
+	*
+*
+
+APPL
+	TestRoom As=(800,600,Gain) ;
+	%s -v Gain 000-(0.2)-0900 0901-(1.0)-1800 1801-(0.2)-2400 ;
+*
+
+VENT
+	TestRoom Inf=(0.5,1) ;
+*
+
+SYSCMP
+	Cooler -type HCLD ;
+	TestRoom -Nin 1 ;
+*
+
+SYSPTH
+	ACPath -sys A -f A
+		> (0.3) Cooler TestRoom > ;
+*
+
+CONTL
+	ACPath=ON ;
+	LOAD -e Cooler Cooler_xout=Xoset ;
+	%s -v Toset 000-(18.0)-2400 ;
+	%s -v Xoset 000-(0.0105)-2400 ;
+*
+*

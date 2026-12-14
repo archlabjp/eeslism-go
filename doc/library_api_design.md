@@ -57,6 +57,9 @@ GB 級になる(`annual_test_rm.es` はテキストで 22MB)。
 日積算・月積算(`SVDAY`/`QDAY`/`EDAY`)は現状 print 経路の副産物として計算されている
 ため、射影の対象に含めるか別途持つかを別途判断する。
 
+→ 実装: `EntryOptions.OnStep`(毎ステップのフック)と、計算後の `.es` を表として読む `ReadES`。
+下記「計算結果の取り出し」参照。日積算・月積算は射影に含めず、`_dr.es`・`_dc.es` 等を `ReadES` で読む。
+
 ## DTO の設計原則
 
 - **内部構造体を公開 API にしない。** `RMSRF` は182フィールド中83が private で、
@@ -2006,3 +2009,129 @@ if errors.As(err, &ie) {
 (`slow-*`: `SHADOW`・`FNPCMStatefun` で中断)で、いずれも期限で止まりゴルーチンは残らなかった。中断できないハング(`hang-*`)は
 ゼロ、ワーカーの異常終了による再起動もゼロ。別に `*PanicError` が1種見つかった(`Boiene` (mcboiler.go:338) の nil 参照。
 SYSCMP に同じ名前のボイラを2つ書いた入力。変更前のバイナリでも CLI で同じ panic になるので中断とは無関係。未対応)。
+
+## 計算結果の取り出し(OnStep・ReadES)(完了)
+
+計算結果を `.es` の手書きの解析なしに取り出す。利用者の判断で、監視は**毎ステップのコールバック**とした(判断3)。
+
+### API
+
+```go
+type EntryOptions struct {
+	// ...
+	OnStep func(*Step) error // nil なら費用なし
+}
+
+type Step struct {
+	Month, Day, DayOfYear int
+	Hour, Minute          int
+	Time                  float64 // .es の時刻の欄と同じ(時 + 分/100。日の最後は 24.00)
+	Warmup                bool    // 助走計算のステップ(.es に書かれない)
+	Printed               bool    // このステップの値が時刻別 .es に書かれたか
+}
+func (s *Step) Names() []string
+func (s *Step) Value(name string) (float64, bool) // 数値でない欄("F"・"-")は NaN, true
+func (s *Step) Text(name string) (string, bool)   // .es に書かれる文字列そのもの
+
+type StepError struct { Err error; Month, Day int; Time float64 } // Unwrap で Err
+
+func ReadES(r io.Reader) (*ESTable, error)            // 読めない書式は ErrESFormat を包む
+func (m *MemOutput) Table(name string) (*ESTable, error) // 無ければ fs.ErrNotExist を包む
+type ESTable struct{ Kind, Title, TimeMode string }
+func (t *ESTable) Names() []string
+func (t *ESTable) Len() int
+func (t *ESTable) Times() []ESTime // ESTime{Month, Day int; Time float64}
+func (t *ESTable) Series(name string) ([]float64, bool)
+func (t *ESTable) Strings(name string) ([]string, bool)
+func (t *ESTable) SeriesAt(i int) []float64 // 同じ名前の欄が複数あるとき
+func (t *ESTable) StringsAt(i int) []string
+func (t *ESTable) Unit(name string) string  // -u の単位("C"・"W"・"kWh" 等)
+```
+
+```go
+out := eeslism.NewMemOutput()
+err := eeslism.Run(ctx, b, eeslism.EntryOptions{
+	Output: out, Name: "case",
+	OnStep: func(s *eeslism.Step) error {
+		if s.Warmup {
+			return nil
+		}
+		if tr, _ := s.Value("Living_Tr"); tr > 35 {
+			return errTooHot // 計算を止める。err は *StepError、errors.Is(err, errTooHot)
+		}
+		return nil
+	},
+})
+rm, _ := out.Table("case_rm.es")
+tr, _ := rm.Series("Living_Tr")
+```
+
+### OnStep の呼ぶ位置と範囲
+
+- `dayLoop` の時刻ループで `timeStep`(室・設備の連成計算、時刻別 `.es` の書き出し `Eeprinth`、日集計・月集計への積算)の
+  直後、時刻を進める前。`ctx` の中断確認(ステップの先頭)とは別。
+- 助走計算(RUN の開始日より前、周期定常計算の最終日以外。`Daytm.Ddpri == 0`)のステップも呼ぶ(`Warmup`)。
+  本計算の期間は、時刻別出力の日(`Dayprn`)かどうかに関わらず全ステップで呼ぶ(`Printed` で区別)。
+- 名前は時刻別の `_rm.es`(室・`rmqaprint`)・`_sc.es`(機器 `hcmpprintTable` と放射パネル `panelprint`)・`_wd.es`(気象。
+  `Wd_T` 等と外表面の `<名前>[S]`)の欄。気象 → 室 → 機器の順で、同じ名前は先のものだけ。その他の時刻別出力
+  (`_re`・`_sf`・`_rq`・`_sp`・`_tk` 等)は含まない(計算後に `ReadES` で読む)。
+- error を返すとそのステップで止め、`*StepError` を返す。後始末と出力は context による中断と同じ
+  (`.es` は `Eeflclose` で一括して書くので残らない)。コールバック内の panic は `*PanicError`(`PropagatePanics` を除く)。
+
+### 値の作り方(判断)
+
+依頼は「名前 → アクセサ(モデルへのクロージャ・ポインタ)の表を1回作る」だったが、値の式をクロージャとして
+書き起こすことはしなかった。機器ごとに印字の中で単位換算・クリップ(相対湿度の 999/-99 等)・制御の文字があり、
+30 余りの印字関数を二重に持つと `.es` と食い違っても気づけない。代わりに:
+
+- 名前の表は最初の呼び出しで1回、各印字関数の**見出しの出力**(`id=1`。`.es` の「名前 種別 書式」の宣言)から作る。
+  欄の組(気象・室ごと・機器の種別ごと)の「印字する関数(モデルを指すクロージャ)」と組の中の位置を名前に対応させる。
+- 値は `Value`/`Text` で**その組に初めて触れたとき**だけ、同じ印字関数の値の出力(`id=2`)を組ごとのバッファに
+  印字して空白で切り分ける(ステップごとに1回。遅延評価)。名前に触れないコールバックは印字の費用を払わない。
+- 結果、値は `.es` と**文字列として一致**する(丸めも同じ)。精度は `.es` の書式どおり(`%.2f` 等)。
+- `Wdtprint` は見出しと値の部分を `wdtprintNames`・`wdtprintValues` に切り出した(出力はバイト単位で不変)。
+- 印字関数は状態を書き換えない(値の分岐に代入が無いことを確認。`TestOnStep_DoesNotChangeOutputs` で、全名前を
+  毎ステップ読んでも全出力がバイト一致)。コールバックへ渡すのは写しだけで、返った後の `Step` からは値を読めない。
+
+### 性能
+
+`BenchmarkOnStep`(`go test ./eeslism -run '^$' -bench BenchmarkOnStep -benchtime 1x`)。コールバックの中で使った時間
+(値の印字・切り分けを含む)をステップ数で割った `cb-ns/step` を報告する。計測は他の作業と並行したマシン
+(load average 9〜13)で、全体の壁時計は同条件で ±30% 揺れるため、負荷は `cb-ns/step` で見る。
+
+| 年間計算 `annual_test.txt`(17,520 ステップ、19 室) | 全体の壁時計 | コールバック内 |
+|---|---|---|
+| `OnStep` nil | 20.6〜26.0 秒 | — (ステップごとに nil 判定1回) |
+| 何もしないコールバック | 15.1〜24.2 秒 | 0.4〜0.6 µs/ステップ(名前の表の作成を含む。計 0.01 秒) |
+| 室温を1つ読む(その室の組だけ印字) | 14.4〜15.4 秒 | 7.8〜8.7 µs/ステップ(計 0.15 秒 ≒ 1%) |
+| 全名前を毎ステップ読む | 20.1〜21.1 秒 | 114〜123 µs/ステップ(計 2.1 秒 ≒ 10%) |
+
+nil のときの追加は時刻ループの nil 判定だけで、`TestOnStep_*` 以外の出力・計算経路は変わらない。
+室は室ごとに組にしたので(当初は全室で1組だった。室温1つで 50〜89 µs/ステップ)、室温を見る程度の監視の負荷は小さい。
+機器は種別ごと(`hcmpprintTable` の1行)の組。
+
+### ReadES の対応書式
+
+- ES 形式(1行目が `_rm#` 等): `_rm`・`_sc`(宣言・値とも複数行)・`_dr`/`_dc`(日別、時刻は `MD`)・`_mr`/`_mc`・
+  `_mt`(月-時刻別、`MT`)・`_dqe`/`_rqe`。レコードは「時刻の行 + 値(複数行可)」で、値の数が宣言と合わなければ
+  `ErrESFormat`。C版の宣言の書式と次の名前が空白なしでつながる出力(HCLD 水系統 `X_Ql q fX_cw c c`)は分けて読む。
+- 表形式(タブ区切りの見出し行 `Mon Day Time ...` / `Mo Nd ...`): `_wd`・`_dwd`・`_mwd`・`_sf`・`_dsf`・`_sfa`・`_sfq`・
+  `_rq`・`_dqr` 等。見出しの区切りの欄(`_sf` の室名)は値が空の欄として残す。
+- 読まない(欄の名前が無い): `_re`・`_sp`・`_tk`・`_pm`・`_wl`・`_wk`・`_bdh`。
+- 欄の名前は一意とは限らない(C版の出力のまま。`_sf` の室ごとの `0-E_Ts`、DESI の日集計の `_Ht`)。`Series` は最初の欄、
+  2つ目以降は `SeriesAt`。
+- 既知の C版の不整合: DESI の日集計 `_dc.es` は宣言 68 欄・値 70 個で、`ErrESFormat` になる(C版と一致させる出力なので
+  直さない)。室が無いケースの `_dr`・`_mr` は見出しが無く日付の行だけで、これも `ErrESFormat`。
+
+### テスト(`step_test.go`・`esread_test.go`)
+
+- `TestOnStep_MatchesHourlyES`: 比較テストの全ケース(`*_test.txt` 90 本。入力エラーの2本を除く。年間計算は `-short` で除く)で、
+  `Printed` のステップの全名前の `Text` が同じ実行の `_rm.es`・`_sc.es`・`_wd.es`(`ReadES`)の値と文字列として一致し、
+  時刻も一致し、名前の一覧と欄が一致する(約 574 万値)。
+- `TestOnStep_Steps`(助走 5 日・本計算 3 日の回数と時刻)・`TestOnStep_StepFields`・`TestOnStep_StopError`(`errors.Is`/`As`、
+  止めた後は呼ばない)・`TestOnStep_Panic`・`TestOnStep_ViaRun`(Building 経路)。
+- `TestOnStep_DoesNotChangeOutputs`(5 ケース。全名前を読んでも全出力がバイト一致)、`TestOnStep_Concurrent`(`-race`)。
+- `TestReadES_VAV`(既知の値・時刻・単位・制御の欄・各書式)・`TestReadES_AllGenerated`(全ケースの全 `.es`)・
+  `TestReadES_ComparisonOutputs`(`c_output`・`go_output` があれば全部。無ければ skip)・`TestReadES_Synthetic`。
+- OnStep が nil の実行は従来とバイト一致(`snapshot.sh check`、115 ケース)。
+

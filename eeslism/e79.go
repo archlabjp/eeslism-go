@@ -141,6 +141,20 @@ type EntryOptions struct {
 	// 空なら "building"。EntryContext / EntryWithOptions / Entry は使わない(InFile を使う)。
 	Name string
 
+	// OnStep は時間ステップごとのコールバック。nil でなければ、各時間ステップの計算
+	// (室・設備の連成計算、時刻別 .es の書き出し、日集計への積算)を終えた直後に1回呼ぶ。
+	// 助走計算のステップも呼び(Step.Warmup が true)、本計算の期間は時刻別の .es を
+	// 書く日かどうかに関わらず全ステップで呼ぶ(書いたかは Step.Printed)。
+	// 値は Step.Value(".es の欄の名前") で読む(室温 "<室名>_Tr" 等。.es に書かれる値と同じ)。
+	//
+	// Step はコールバックの間だけ有効な読み取り専用の写しで、コールバックから計算結果は
+	// 変えられない。nil でない error を返すとそのステップで計算を止め、Run / EntryContext は
+	// それを包んだ *StepError を返す(errors.Is / errors.As で元の error に届く)。
+	// コールバック内の panic は計算内の panic と同じく *PanicError になる(PropagatePanics 参照)。
+	// コールバックは計算と同じ goroutine で呼ばれる(並行実行では実行ごとに別々の goroutine)。
+	// nil なら費用はかからない。doc/library_api_design.md「計算結果の取り出し」参照。
+	OnStep func(*Step) error
+
 	// testHook はパッケージ内テスト専用の差し込み口(非公開)。nil でなければ
 	// 入力読み込みの直後("input")と日ループの先頭("day")で呼ぶ。壊れた入力の
 	// panic はファジングでほぼ入力エラーに直したので、*PanicError の回収・FD の後始末・
@@ -361,14 +375,17 @@ func runEntry(ctx context.Context, efl_path string, opts EntryOptions, files *ru
 		Datintvl: 10,
 
 		testHook: opts.testHook,
+		onStep:   newStepMonitor(opts.OnStep),
 	}
 
 	// 初期化(出力ファイルのオープン、壁体温度・機器の初期設定)
 	Simc.cancel.check()
 	r.initModel(efl_path)
 
-	// 日・時刻ループ
-	r.dayLoop()
+	// 日・時刻ループ(OnStep が止めたときは *StepError)
+	if err := r.dayLoop(); err != nil {
+		return err
+	}
 
 	// 月－時刻別集計値の出力
 	Eeprintmt(Simc, Flout, M.Eqsys, M.Rmvls.Rdpnl)
@@ -669,6 +686,7 @@ func newShadowCalc(Simc *SIMCONTL, M *Model, s string) (*shadowCalc, error) {
 // C版 e79.c の main() のローカル変数に相当する(Go 独自の型)。
 type simRun struct {
 	testHook func(stage string) // EntryOptions.testHook(テスト専用)
+	onStep   *stepMonitor       // EntryOptions.OnStep(nil なら呼ばない。step.go)
 
 	Simc  *SIMCONTL
 	M     *Model
@@ -787,8 +805,9 @@ func (r *simRun) initModel(efl_path string) {
 
 // dayLoop は日ループと時刻ループを回す。C版 e79.c の main() の
 // `for (nday = Simc.daystartx; ...)` に相当する(Go 独自の補助関数)。
-// 時刻ステップ1回分の計算は timeStep。
-func (r *simRun) dayLoop() {
+// 時刻ステップ1回分の計算は timeStep。EntryOptions.OnStep が error を返せば
+// そのステップで止めて *StepError を返す。
+func (r *simRun) dayLoop() error {
 	if r.testHook != nil {
 		r.testHook("day")
 	}
@@ -886,6 +905,13 @@ func (r *simRun) dayLoop() {
 
 			r.timeStep(nday, day, mt, mta)
 
+			// 時間ステップごとのコールバック(Go 独自。step.go)
+			if r.onStep != nil {
+				if err := r.onStep.call(r, day); err != nil {
+					return err
+				}
+			}
+
 			mm += r.dminute
 
 			// 時刻ループの最後
@@ -905,6 +931,7 @@ func (r *simRun) dayLoop() {
 		}
 
 	}
+	return nil
 }
 
 // timeStep は時刻ステップ1回分の計算(気象データ・日射・日影・スケジュール・制御・

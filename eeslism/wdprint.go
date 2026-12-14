@@ -245,8 +245,7 @@ Wdtprint (Weather Data Time Series Print)
 および省エネルギー対策の検討を行うための重要なデータ出力機能を提供します。
 */
 func Wdtprint(Simc *SIMCONTL, fo io.Writer, title string, Mon, Day int, time float64, Wd *WDAT, Exsfst *EXSFS) {
-	var Nexs, i int
-	Nexs = len(Exsfst.Exs)
+	Nexs := len(Exsfst.Exs)
 
 	if Simc.Debug {
 		fmt.Fprintf(Simc.stdout(), "N=%d\t%d/%d\t%.2f\n", Nexs, Mon, Day, time)
@@ -257,29 +256,44 @@ func Wdtprint(Simc *SIMCONTL, fo io.Writer, title string, Mon, Day int, time flo
 	if Simc.Runtime.WdtprintState.ic == 0 {
 		Simc.Runtime.WdtprintState.ic++
 		cfprintf(fo, "%s;\n %d\n", title, Nexs)
-		cfprintf(fo, "Mon\tDay\tTime\tWd_T\tWd_x\tWd_RH\tWd_Wv\t")
-		cfprintf(fo, "Wd_Wdre\tWd_RN\tWd_Idn\tWd_Isky\tsolh\tsolA\t")
-
-		for i = 0; i < Nexs; i++ {
-			e := Exsfst.Exs[i]
-			if Simc.Debug {
-				fmt.Fprintf(Simc.stdout(), "%s[%c]\t", e.Name, e.Typ)
-			}
-
-			cfprintf(fo, "%s[%c]\t", e.Name, e.Typ)
-		}
-		cfprintf(fo, "\n")
+		cfprintf(fo, "Mon\tDay\tTime\t")
+		wdtprintNames(fo, Exsfst, Simc)
 	}
 
 	// 月・日・時刻の出力
 	cfprintf(fo, "%d\t%d\t%.2f\t", Mon, Day, time)
 
+	wdtprintValues(fo, Wd, Exsfst)
+}
+
+// wdtprintNames は Wdtprint の見出し行のうち、月・日・時刻の欄より後(気象データと
+// 外表面の欄の名前)を出力する。Wdtprint から切り出した Go 独自の補助関数で、
+// EntryOptions.OnStep(step.go)の名前表もこれで作る。Simc は C版と同じデバッグ出力用。
+func wdtprintNames(fo io.Writer, Exsfst *EXSFS, Simc *SIMCONTL) {
+	cfprintf(fo, "Wd_T\tWd_x\tWd_RH\tWd_Wv\t")
+	cfprintf(fo, "Wd_Wdre\tWd_RN\tWd_Idn\tWd_Isky\tsolh\tsolA\t")
+
+	for i := range Exsfst.Exs {
+		e := Exsfst.Exs[i]
+		if Simc != nil && Simc.Debug {
+			fmt.Fprintf(Simc.stdout(), "%s[%c]\t", e.Name, e.Typ)
+		}
+
+		cfprintf(fo, "%s[%c]\t", e.Name, e.Typ)
+	}
+	cfprintf(fo, "\n")
+}
+
+// wdtprintValues は Wdtprint の1時刻分の行のうち、月・日・時刻より後(気象データと
+// 外表面の全日射・地中温度)を出力する。Wdtprint から切り出した Go 独自の補助関数で、
+// EntryOptions.OnStep の値もこれで作る(.es と同じ値になるように)。
+func wdtprintValues(fo io.Writer, Wd *WDAT, Exsfst *EXSFS) {
 	// 気象データの出力
 	cfprintf(fo, "%.2f\t%.4f\t%.0f\t%.1f\t%.0f\t%.0f\t%.0f\t%.0f\t%.1f\t%.1f\t",
 		Wd.T, Wd.X, Wd.RH, Wd.Wv, Wd.Wdre, Wd.RN, Wd.Idn, Wd.Isky, Wd.Solh, Wd.SolA)
 
 	// 外表面の全日射・地中温度の出力
-	for i = 0; i < Nexs; i++ {
+	for i := range Exsfst.Exs {
 		e := Exsfst.Exs[i]
 		if e.Typ != EXSFType_E && e.Typ != EXSFType_e {
 			// 一般外表面

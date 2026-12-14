@@ -2,7 +2,7 @@
 
 ## 対応状況(2026-12-14 追記)
 
-この監査を受けて、比較テストの**判定の仕組み**を直した(A)。比較ケースそのもの(入力)はまだ足していない(B)。以下の 0〜6章と付録は監査時点の記録で、4.1 の `TestComparison` の記述は廃止前のものである。
+この監査を受けて、比較テストの**判定の仕組み**を直した(A)。比較ケースそのもの(入力)は B の 1〜3 位を足した(2026-12-14。L2_equipment に 7 ケース・12 入力)。4 位以降は残っている(B)。以下の 0〜6章と付録は監査時点の記録で、4.1 の `TestComparison` の記述は廃止前のものである。
 
 ### A: 直したこと(テストの判定。シミュレーションのコードは変えていない)
 
@@ -19,9 +19,12 @@
 
 どれも C版で c_output を作り、`TestComparisonBytes` で今の Go とバイト一致することを確かめ、`comparisonTargetEquipment` に主対象を宣言して足す。詳細は 6章。
 
-1. HCLD の潜熱・湿度 LOAD 制御(`hcld_latent`)、HCLDW の水側(`hcldw_boiler`。唯一の vwv_hcldw は C版が特異行列で落ちる)、RMAC の冷房過負荷(`rmac_overload`)
-2. VAV/VWV の風量が Gmin と Gmax の間で動くケース(`vav_modulating`、`vwv_hcc_modulating`、`vwv_panel`)。今は G が Gmin に張り付いている
-3. ボイラ・熱源の容量オプション(`boiler_qmin`: `Qmin=`・`blwQmin=ON/OFF`・`-U`・`p=`・`en=`、REFA の `-U`・`p=`)
+1. ~~HCLD の潜熱・湿度 LOAD 制御、HCLDW の水側、RMAC の冷房過負荷~~ → **済(2026-12-14)**。追加したケース(すべて L2_equipment):
+   - `hcld_latent`(main: 湿りコイル冷房・出口温度と湿度の LOAD、変種 `hcld_latent_xonly_test`: 出口湿度だけの LOAD)
+   - `hcldw_boiler`(main: BOI→HCLDW の温水閉ループ・暖房、変種 `hcldw_boiler_cooling_test`: BOI Qo<0 の冷水・-wet・冷房)
+   - `rmac_overload`(RMAC の冷房能力不足。Qc・Qcmax は負で与える)
+2. ~~VAV/VWV の風量が Gmin と Gmax の間で動くケース~~ → **済(2026-12-14)**。`vav_modulating`(VAV、暖房、G が Gmax・中間・Gmin)、`vwv_hcc_modulating`(VWV -hcc、冷房、FNVWVG と dTset の符号反転)、`vwv_panel`(VWV -pfloor、G=Q/(cw·dTset))。vwv_panel で、放射パネルの流量出力の書式の移植ミス(C の `%g` を Go の `%g` で書いていた)が見つかり修正した
+3. ~~ボイラ・熱源の容量オプション~~ → **済(2026-12-14)**。`boiler_qmin`(main: `Qmin=`・`blwQmin=OFF`・`eff=`・`p=`・`en=`・`Ph=`、変種 `boiler_qmin_on_test`: `blwQmin=ON`、`boiler_unlim_test`: BOI の `-U`、`refa_unlim_test`: REFA の `-U`・`p=`)
 4. CONTL の条件式(`contl_logic`: `AND`/`OR`、`>=` `<=` `!=`、`LOAD:C`、気象キー、負荷の符号反転)
 5. 室の付加機能(`two_room_vent` 室間換気、`room_humidity_load` 湿度の LOAD 制御、`exsrf_alo_calc`)
 6. 自明な14基準値の入力を直す(`knownTrivialBaselines` を空にする。QMEAS の温度差、冷房パネルの冷水温度、ファンの動力、ダクトの熱損失、solar_pump の運転、annual_test の HCLD)
@@ -29,6 +32,14 @@
 8. 機器の細かなオプション(`hex_ka`、`pv_install_bc`、`pump_variable`、`evac_laminar`、`desiccant_env`)
 9. GDAT の計算モードと出力オプション(`gdat_periodic`、`gdat_options`)
 10. PCM の残りの物性モデル(`Ctype=1`、`conducttable`、`table=h`、`minTempChange`)
+
+1〜3 の作業で分かった C版の問題とモデルの制約(入力で避けた。Go 版の不具合ではない):
+- HCLD に出口湿度だけの LOAD を掛けて `chmode=COOL` にすると、温度側の Qs が +0 付近の時刻に `chswreset` が NULL の `emonitr` を参照して C版が SEGV する(Go 版は入力エラーとして止まる)。`hcld_latent_xonly_test` は chmode を指定しない
+- C版 `hcldschd` は温度の LOAD(loadt)があると湿度の LOAD(loadx)を見ない(`else if`)。温度と湿度の両方を LOAD すると湿度の指定は効かない
+- RMAC の冷房能力 `Qc`・`Qcmax` は負で与えないと `rc`・`Ec` が未設定のまま計算される。既存の `rmac` ケース(main と2変種)は正で与えていて、冷房の全時刻が能力不足・COP が nan の基準値になっている
+- 水の閉ループに温度を決める要素が無くなると(熱源が能力上限に張り付く、止まる)Syseqv が特異行列で止まる(C・Go とも)。`vwv_hcldw_test` が止まるのもこれ。ボイラ単独の閉ループ `> Boiler >` で blwQmin=OFF が働いた時刻も同じ
+- 熱源の LOAD と VWV の LOAD を同じ水の閉ループに置くと、条件によっては熱源が能力上限に張り付いて水温が発散する解に落ちる(C・Go とも)。`vwv_hcc_modulating`・`vwv_panel` はその解に入らない条件を選んだ
+- ボイラの Qmin 判定(OFF・ON とも)が働く時刻は再設定が反復ごとに起きて収束せず、「収束しませんでした。 MAX=5」が出る(C・Go とも同じ出力)
 
 テストの仕組みで残っていること:
 - `TestCoverage_Quick` と `coverage_vptr_test.go` も手書きの一覧のまま(Quick は存在しない入力を指して SKIP する)。

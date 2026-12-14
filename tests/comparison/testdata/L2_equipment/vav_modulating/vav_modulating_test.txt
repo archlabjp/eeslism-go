@@ -1,0 +1,86 @@
+! ========================================================================
+! L2-VAV_MODULATING: VAV の風量が Gmin と Gmax の間で動くテスト(暖房)
+! ========================================================================
+!
+! 目的(doc/test_coverage_audit_2026-12.md 6章 2位 (a)):
+! - 既存の vav/ の変種は G が Gmin に張り付いている。内部発熱を時間で大きく
+!   変えて(0〜6kW)、VAVene の風量計算 G=(Tout-Tr)/(Tin-Tr)*Go が
+!   Gmax(夜間)・中間値(日中)・Gmin(発熱最大時)をとるようにする
+!
+! 構成:
+! - 単室、すきま風。HCLD(出口 35℃ の LOAD)→ VAV → 室 の空気の閉ループ
+! - VAV Gmin=0.02 Gmax=0.5、LOAD:H -e VAVUnit TestRoom_Tr=22、chmode=HEAT
+!
+! ========================================================================
+TITLE
+	L2-VAV modulating airflow ;
+
+GDAT
+	FILE w=tokyo_3column_SI.has ;
+	RUN (1/1) 1/8-1/10 Tinit=20 ;
+	PRINT 1/8-1/10 *wd ;
+*
+
+EXSRF
+	r=0.2 ;
+	south a=0.0 ;
+	north a=180.0 ;
+	east a=90.0 ;
+	west a=270.0 ;
+	Hor ;
+	earth Z=1.5 ;
+*
+
+WALL
+	-E:ExtWall RC-150 FPS-50 GPB-12 ;
+	-R:Roof FPS-100 GPB-12 ;
+	-F:Floor GPB-12 FPS-100 RC-150 ;
+*
+
+ROOM
+	TestRoom Vol=100.0
+		*s
+		alc=4.6
+		south: -E ExtWall 20.0 ;
+		north: -E ExtWall 20.0 ;
+		east: -E ExtWall 12.5 ;
+		west: -E ExtWall 12.5 ;
+		Hor: -R Roof 40.0 ;
+		earth: -F Floor 40.0 ;
+	*
+*
+
+APPL
+	TestRoom As=(6000,0,Gain) ;
+	%s -v Gain 000-(0.0)-0800 0801-(0.3)-1000 1001-(1.0)-1500 1501-(0.5)-1900 1901-(0.0)-2400 ;
+*
+
+VENT
+	TestRoom Inf=(0.5,1) ;
+*
+
+EQPCAT
+	VAV vavcat Gmin=0.02 Gmax=0.5 ;
+*
+
+SYSCMP
+	Heater -type HCLD ;
+	VAVUnit -c vavcat ;
+	TestRoom -Nin 1 ;
+*
+
+SYSPTH
+	ACPath -sys A -f A
+		> Heater VAVUnit TestRoom > ;
+*
+
+CONTL
+	ACPath=ON ;
+	LOAD -e Heater Heater_Tout=Toutset ;
+	LOAD:H -e VAVUnit TestRoom_Tr=Trset ;
+	VAVUnit_chmode=HEAT ;
+	Heater_chmode=HEAT ;
+	%s -v Toutset 000-(35.0)-2400 ;
+	%s -v Trset 000-(22.0)-2400 ;
+*
+*

@@ -74,6 +74,13 @@ var comparisonByteAllowLibm = []byteAllowEntry{
 	{"L2_equipment/vav_cooling/variants/vav_cooling_test", "vav_cooling_test_mc.es", catPeakTime, "1 字句(2026-12 時点)"},
 	{"L2_equipment/vav_cooling/variants/vav_cooling_test", "vav_cooling_test_mr.es", catPeakTime, "2 字句(2026-12 時点)"},
 	{"L2_equipment/vav_cooling/variants/vav_cooling_test", "vav_cooling_test_sc.es", catNegZero, "1 字句(2026-12 時点)"},
+	// L2_equipment/vav_modulating
+	{"L2_equipment/vav_modulating", "vav_modulating_test_dc.es", catHourCount, "4 字句(2026-12 時点)"},
+	{"L2_equipment/vav_modulating", "vav_modulating_test_dc.es", catPeakTime, "5 字句(2026-12 時点)"},
+	{"L2_equipment/vav_modulating", "vav_modulating_test_dr.es", catPeakTime, "1 字句(2026-12 時点)"},
+	{"L2_equipment/vav_modulating", "vav_modulating_test_mc.es", catHourCount, "1 字句(2026-12 時点)"},
+	{"L2_equipment/vav_modulating", "vav_modulating_test_mc.es", catPeakTime, "2 字句(2026-12 時点)"},
+	{"L2_equipment/vav_modulating", "vav_modulating_test_sc.es", catNegZero, "4 字句(2026-12 時点)"},
 	// L3_system/radiant_floor
 	{"L3_system/radiant_floor", "radiant_floor_test_dc.es", catPeakTime, "6 字句(2026-12 時点)"},
 	{"L3_system/radiant_floor", "radiant_floor_test_mc.es", catPeakTime, "3 字句(2026-12 時点)"},

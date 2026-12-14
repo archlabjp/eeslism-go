@@ -1,0 +1,95 @@
+! ========================================================================
+! L2-BOILER_QMIN: ボイラの最小出力(Qmin・blwQmin=OFF)と補機・燃料の指定
+! ========================================================================
+!
+! 目的(doc/test_coverage_audit_2026-12.md 6章 3位):
+! - Boiene の最小出力の分岐(負荷 < Qmin で停止)と能力上限(maxcapreset)を
+!   同じ日に通す。EQPCAT の Qmin=・blwQmin=OFF・eff=・p=・en=・Ph= を読む
+! - 出口温度の設定を 12/30/50/15℃ と変え、負荷が Qmin 未満(停止)・
+!   Qmin〜Qo(LOAD どおり)・Qo 超(最大能力 5000W)になる時間帯を作る
+!
+! 構成:
+! - 外気 → 温水コイル(HCC et=0.7)→ 室 の空気経路(0.2kg/s)
+! - BOI → コイル → BOI の水の閉ループ(0.1kg/s)。コイルが水温を決めるので
+!   ボイラが止まっても特異行列にならない
+!   (ボイラ単独の閉ループ `> Boiler >` だと、停止したボイラの式が 0=0 になり
+!   C版・Go版とも Syseqv が止まる)
+!
+! 注意: 停止(blwQmin=OFF)や最小出力運転(ON)の時刻は、ボイラの再設定が反復の
+! たびに起きるので、C版・Go版とも「収束しませんでした。 MAX=5」を出す
+!
+! 変種:
+! - boiler_qmin_on_test: blwQmin=ON(負荷 < Qmin の時刻を Qmin=1500W で運転)
+! - boiler_unlim_test: -U(能力無制限。50℃の時間帯も設定どおり)
+! - refa_unlim_test: REFA の -U と p=
+!
+! ========================================================================
+
+TITLE
+	L2-BOI Qmin blwQmin=OFF ;
+
+GDAT
+	FILE w=tokyo_3column_SI.has ;
+	RUN (12/25) 1/1-1/3 ;
+	PRINT 1/1-1/3 *wd ;
+*
+
+EXSRF
+	r=0.2 ;
+	south a=0.0 ;
+	north a=180.0 ;
+	east  a=90.0 ;
+	west  a=270.0 ;
+	Hor ;
+	earth Z=1.5 ;
+*
+
+WALL
+	-E:ExtWall  RC-150 FPS-50 GPB-12 ;
+
+	-R:Roof     FPS-100 GPB-12 ;
+
+	-F:Floor    GPB-12 FPS-100 RC-150 ;
+*
+
+ROOM
+	TestRoom  Vol=100.0
+		*s
+		alc=4.6
+
+		south: -E ExtWall 20.0 ;
+		north: -E ExtWall 20.0 ;
+		east:  -E ExtWall 12.5 ;
+		west:  -E ExtWall 12.5 ;
+
+		Hor:   -R Roof 40.0 ;
+
+		earth: -F Floor 40.0 ;
+	*
+*
+
+EQPCAT
+	BOI testboi Qo=5000 Qmin=1500 blwQmin=OFF eff=0.85 p=60 en=G Ph=80 ;
+	HCC testhcc et=0.7 ;
+*
+
+SYSCMP
+	Boiler -c testboi ;
+	HeatingCoil -c testhcc ;
+	TestRoom -Nin 1 ;
+*
+
+SYSPTH
+	AirPath -sys A -f A
+		> (0.2) _OA HeatingCoil TestRoom > ;
+	WaterPath -sys W -f W
+		> (0.1) Boiler HeatingCoil > ;
+*
+
+CONTL
+	AirPath=ON ;
+	WaterPath=ON ;
+	LOAD -e Boiler Boiler_Tout=Tbo ;
+	%s -v Tbo 000-(12.0)-0600 0601-(30.0)-1200 1201-(50.0)-1800 1801-(15.0)-2400 ;
+*
+*

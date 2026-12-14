@@ -372,6 +372,7 @@ var comparisonTargetEquipment = map[string][]string{
 	"L1_basic/simple_room_window_switch":      nil,
 	"L2_equipment/air_collector":              {"COL"},
 	"L2_equipment/boiler_heating":             {"BOI"},
+	"L2_equipment/boiler_qmin":                {"BOI", "REFA"}, // refa_unlim_test は REFA だけ
 	"L2_equipment/comfort":                    nil,
 	"L2_equipment/cooling_coil":               {"HCC"},
 	"L2_equipment/coordnt":                    nil,

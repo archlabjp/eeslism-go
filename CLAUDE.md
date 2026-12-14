@@ -99,15 +99,37 @@ Go の可視性ルール上は private だが、C 版との関数名対応を保
 
 ### Integration Tests（C 版との比較テスト）
 
-**最重要**: `eeslism/comparison_test.go` が C 版出力と Go 版出力を数値比較する。
+**最重要**: `eeslism/comparison_bytes_test.go` の `TestComparisonBytes` が、今の Go 版を全比較ケースで
+実行し、`.es` を C 版基準値（`c_output/`）とバイト比較する。
+
+- 差が出てよいファイルは区分付きの許可リストで管理する（同値ピークの時刻、`-0` の符号、0 近傍の時間数、
+  C 基準値の破損）。通常ビルドの許可は `comparison_bytes_allow_libm_test.go`（libm 由来）にある。
+  `-tags cmath` ではすべて C 版とバイト一致する（例外は 0 バイトの基準値 1 件だけ）。
+- 許可した差が消えた場合も FAIL になる（リストを古いまま残さない）。
+- `TestComparisonBaselineNonTrivial` は、主対象機器の熱量が全時刻 0 の自明な基準値を検知する。
+  新しいケースには、`comparisonTargetEquipment` に主対象機器を宣言する必要がある。
+- `c_output/` は git 管理外。無い環境ではこれらのテストは SKIP する。
 
 ```bash
-# 比較テストのみ実行
-go test ./eeslism -run TestCompar
+# C 版との比較(既定は年間計算 annual_test を除く。約3秒)
+go test ./eeslism -run 'TestComparisonBytes|TestComparisonBaseline'
 
-# カバレッジ用統合テスト（全比較ケースを通過させる）
+# 全ケース(約22秒)
+EESLISM_COMPARISON_ALL=1 go test ./eeslism -run TestComparisonBytes
+
+# libm を C と同じにして比較(差はすべて消えるはず)
+go test -tags cmath ./eeslism -run TestComparisonBytes
+
+# カバレッジ用統合テスト（全比較ケースをテストデータから自動で集めて通過させる）
 go test ./eeslism -run TestCoverage_AllComparisonCases
+
+# Go 版の全出力(.es・中間ファイル・標準出力・終了コード)を前回の保存と比べる回帰チェック
+./tests/comparison/snapshot.sh check
 ```
+
+旧 `TestComparison_*`（保存済み `go_output/` との許容誤差比較）は今の Go を実行せず判定も緩かったため、
+2026-12 に廃止した。`comparison_test.go` の `compareFiles` は許容差比較の補助として残っているだけで、
+C 版との一致の判定に新しく使わないこと。網羅性の監査結果は `doc/test_coverage_audit_2026-12.md`。
 
 テストデータは `tests/comparison/testdata/` に階層構造で格納:
 - `L1_basic/`: 単純室モデル（制御・換気・スケジュール等）
@@ -115,8 +137,8 @@ go test ./eeslism -run TestCoverage_AllComparisonCases
 - `L3_system/`: システム複合（PCM 壁、ふく射床暖房等）
 - `L4_annual/`: 年間計算（標準住宅）
 
-各ケースに `c_output/`（C 版基準値）と `go_output/`（Go 版実行結果）が入っており、
-数値比較は許容相対誤差 0.1%、温度は絶対誤差 0.1°C を基準とする（`DefaultCompareConfig()`）。
+各ケースの `c_output/` が C 版基準値。`go_output/` は過去の Go 版実行結果で、テストの判定には使っていない。
+新しいケースを追加するときは、主対象の出力が 0 や定数でなく実際に変動することを確かめてから基準値にする。
 
 **C/Go 版出力を再生成する場合:**
 

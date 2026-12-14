@@ -603,12 +603,13 @@ func Evacprint(fo io.Writer, id int, Evac []*EVAC) {
 	default:
 		for _, evac := range Evac {
 			// Wet側出力
+			// C版の "%g" は有効数字6桁。Go の "%g" は最短表現になるので "%.6g" で書く。
 			elo := evac.Cmp.Elouts[2]
-			cfprintf(fo, "%c %g %.1f %.1f %.3f %.3f %.1f %.1f %.1f\n",
+			cfprintf(fo, "%c %.6g %.1f %.1f %.3f %.3f %.1f %.1f %.1f\n",
 				elo.Control, elo.G, evac.Tweti, evac.Tweto, evac.Xweti, evac.Xweto, evac.Qswet, evac.Qlwet, evac.Qtwet)
 			// Dry側出力
 			elo = evac.Cmp.Elouts[0]
-			cfprintf(fo, "%c %g %.1f %.1f %.3f %.3f %.1f %.1f %.1f\n",
+			cfprintf(fo, "%c %.6g %.1f %.1f %.3f %.3f %.1f %.1f %.1f\n",
 				elo.Control, elo.G, evac.Tdryi, evac.Tdryo, evac.Xdryi, evac.Xdryo, evac.Qsdry, evac.Qldry, evac.Qtdry)
 			// 内部変数
 			Tdry := evac.Tdry

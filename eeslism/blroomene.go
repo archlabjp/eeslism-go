@@ -735,8 +735,9 @@ func panelprint(fo io.Writer, id int, Rdpnl []*RDPNL) {
 		for i := range Rdpnl {
 			Sd := Rdpnl[i].sd[0]
 			Wall = Sd.mw.wall
+			// C版の "%g" は有効数字6桁。Go の "%g" は最短表現(最大17桁)になるので "%.6g" で書く。
 			if Sd.mw.wall.WallType == WallType_P {
-				cfprintf(fo, "%c %g  %4.1f %4.1f %3.0f\n", Rdpnl[i].cmp.Elouts[0].Control,
+				cfprintf(fo, "%c %.6g  %4.1f %4.1f %3.0f\n", Rdpnl[i].cmp.Elouts[0].Control,
 					Rdpnl[i].cmp.Elouts[0].G, Rdpnl[i].Tpi, Rdpnl[i].cmp.Elouts[0].Sysv, Rdpnl[i].Q)
 			} else {
 				Eo := Rdpnl[i].cmp.Elouts[0]
@@ -746,7 +747,7 @@ func panelprint(fo io.Writer, id int, Rdpnl []*RDPNL) {
 					G = Eo.G
 				}
 
-				cfprintf(fo, "%c %g  %4.1f %4.1f %4.1f %4.1f %3.0f %3.0f  ", Eo.Control,
+				cfprintf(fo, "%c %.6g  %4.1f %4.1f %4.1f %4.1f %3.0f %3.0f  ", Eo.Control,
 					G, Rdpnl[i].Tpi, Eo.Sysv, Sd.Tcole, Sd.Tf, Rdpnl[i].Q, Sd.Iwall*Sd.A)
 
 				if Sd.PVwallFlg {

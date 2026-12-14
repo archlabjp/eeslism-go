@@ -1613,6 +1613,16 @@ func LP_COORDNT(
 		}
 	}
 
+	// 受照面の多角形(POLYGON の RMP)も法線(HOUSEN2)に頂点が3つ要る。OP_COORDNT は出力先を
+	// 持たないので、同じ段のここで検査する(C版は頂点配列の外を読む未定義動作。旧 Go は panic)。
+	for i := range poly {
+		if poly[i].polyknd == polyKind_RMP && len(poly[i].P) < 3 {
+			fmt.Fprintf(ferr.stdout(), "error--**COORDNT-lp RMP %s 多角形の頂点が3つ未満です N=%d\n", poly[i].polyname, len(poly[i].P))
+			Preexit(ferr.stdout())
+			eeslismExit(1)
+		}
+	}
+
 	/*-------多角形の障害物の直接入力----------------------*/
 	for i := range poly {
 

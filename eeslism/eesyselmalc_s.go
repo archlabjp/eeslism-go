@@ -803,7 +803,8 @@ func Elmalloc(
 				Compnt.Elins = append(Compnt.Elins, Elout.Elins...)
 			}
 		} else {
-			Errprint(ferr, 1, "Elmalloc ", string(c))
+			// 種類の分からない要素(C版は Errprint のあと出口の無いまま続行し、後で落ちる)
+			inputErrorExit(ferr, "<Elmalloc>", fmt.Sprintf("Name=%s type=%s: 要素の種類が分かりません(SYSCMP で -c のカタログか -type を指定してください)", name, c), 1)
 		}
 
 		if len(Compnt.Elouts) < Compnt.Nout {

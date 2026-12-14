@@ -39,25 +39,37 @@ wdflinit (Weather Data File Initialization)
 および省エネルギー対策の検討を行うための重要な役割を果たします。
 */
 func wdflinit(Simc *SIMCONTL, Estl *ESTL, Tlist []TLIST) {
-	var s, ss, Err string
+	var s, ss string
 	var dt float64
-	var id, N, m int
+	var N, m int
 
 	if s = Estl.Wdloc; s == "" {
 		return
 	}
 
-	Err = fmt.Sprintf(ERRFMT, "(wdflinit)")
 	Simc.Loc = NewLOCAT()
 	loc := Simc.Loc
 
 	m = -1
 
+	// C版は不明なキーを "(wdflinit)" と表示するだけで続け、数値の読み損ねは 0 にしていた。
+	// Go 版はどちらも入力エラーで止める。
+	bad := func(msg string) {
+		inputErrorExit(Simc.msg(), "<wdflinit>", "VCFILE "+Simc.Wfname+" -wdloc "+msg, 1)
+	}
 	for _, field := range strings.Fields(s) {
+		if field == ";" {
+			// C版と同じく `;` で終わる(Wdloc の末尾は esondat が付けた " ;")
+			break
+		}
 		N = len(field)
 		if st := strings.Index(field, "="); st >= 0 {
 			ss = field[:st]
-			dt, _ = strconv.ParseFloat(field[st+1:], 64)
+			var err error
+			dt, err = strconv.ParseFloat(field[st+1:], 64)
+			if err != nil {
+				bad(field + ": 値が数値として読めません")
+			}
 			switch ss {
 			case "Lat":
 				loc.Lat = dt
@@ -72,34 +84,34 @@ func wdflinit(Simc *SIMCONTL, Estl *ESTL, Tlist []TLIST) {
 			case "daymx":
 				loc.Daymxert = int(dt)
 			default:
-				id = 1
+				bad(field + ": 不明な指定です")
 			}
+		} else if m >= 0 {
+			// -Twsup の後ろの月別給水温度(12個)
+			v, err := strconv.ParseFloat(field, 64)
+			if err != nil {
+				bad(fmt.Sprintf("-Twsup の %d 月の値 %s が数値として読めません", m+1, field))
+			}
+			loc.Twsup[m] = v
+			m++
+			if m > 11 {
+				m = -1
+			}
+		} else if field == "-Twsup" {
+			m = 0
+		} else if strings.HasPrefix(field, "-") {
+			bad(field + ": 不明な指定です")
 		} else {
-			if field == "-" || m >= 0 {
-				switch field {
-				case "-Twsup":
-					m = 0
-				default:
-					loc.Twsup[m], _ = strconv.ParseFloat(field, 64)
-					m++
-					if m > 11 {
-						m = -1
-					}
-				}
-			} else {
-				loc.Name = field
-			}
+			loc.Name = field
 		}
 		s = s[N:]
 		for len(s) > 0 && unicode.IsSpace(rune(s[0])) {
 			s = s[1:]
 		}
 	}
-
-	if id != 0 {
-		fmt.Fprintf(Simc.stdout(), "%s %s\n", Err, ss)
+	if m >= 0 {
+		bad(fmt.Sprintf("-Twsup の月別給水温度が %d 個しかありません(12 個必要です)", m))
 	}
-
 	Simc.Wdpt = NewWDPT(Estl, Tlist)
 }
 
@@ -142,10 +154,10 @@ func NewWDPT(Estl *ESTL, Tlist []TLIST) WDPT {
 			case "RN": // 夜間放射量
 				wp.Rn = val
 			default:
-				panic("Unknown TLIST.Id. TLIST.id allowed only 'T', 'x', 'Idn', 'Isky', 'Ihor', 'CC', 'Wdre', 'Wv', 'RH', 'RN'")
+				eeslismExitMsg(1, fmt.Sprintf(ERRFMTA, "<wdflinit>", fmt.Sprintf("気象データの VCFILE の項目 Wd_%s は使えません(T・x・Idn・Isky・Ihor・CC・Wdre・Wv・RH・RN のどれかにしてください)", s)))
 			}
 		} else {
-			panic("Unknown TLIST.Name. TLIST.NAME allowed only 'Wd'")
+			eeslismExitMsg(1, fmt.Sprintf(ERRFMTA, "<wdflinit>", fmt.Sprintf("気象データの VCFILE の項目 %s_%s は使えません(名前は Wd だけです)", t.Name, t.Id)))
 		}
 	}
 	return wp

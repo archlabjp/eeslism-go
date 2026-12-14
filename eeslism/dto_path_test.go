@@ -200,7 +200,7 @@ const pathSampleText = `SYSPTH
 	WaterPath -sys A -f W > (FlowSched) Boiler HotPipe Coil1 > ;
 	DryAirPath -sys A -f a > (0.03) _OA Fan2 Bedroom > ;
 	DHW -sys D -f W > name=Charge (0.01) CWsup HotPipe2 Tank1[C] > > Tank1[D]/BatchSched Meter[G] Pump1 > ;
-	Branched -sys A -f W > (0.02) Boiler BranchPt > > [0.4] BranchPt HotValv MixPoint > > [RateSched] BranchPt ColdValv MixPoint > > MixPoint:main Pump1 > ;
+	Branched -sys A -f W > (0.02) Boiler BranchPt > > [0.4] BranchPt HotValv MixPoint > > [0.6] BranchPt ColdValv MixPoint > > MixPoint:main Pump1 > ;
 *
 `
 
@@ -267,8 +267,9 @@ func pathSampleInput() *PathInput {
 					Elements: []PathElementDef{{Name: "BranchPt"}, {Name: "HotValv"}, {Name: "MixPoint"}},
 				},
 				{
-					// C版は `[` でも `)` までを読むので `]` が名前に残る(既知の差異)
-					Rate:     PathFlowRef("RateSched]"),
+					// `[<名前>]` は C版が `]` まで名前として読むので使えない(入力エラー。
+					// TestBuildPath_RateNameInBracketsStops)。テキストの例は数値にする。
+					Rate:     PathFlowConst(0.6),
 					Elements: []PathElementDef{{Name: "BranchPt"}, {Name: "ColdValv"}, {Name: "MixPoint"}},
 				},
 				{
@@ -370,15 +371,30 @@ func TestParsePath_PathListName(t *testing.T) {
 	}
 }
 
-// 未知の `-<キー>` は C版と同じく入力エラーになり、値トークンごと読み飛ばされる。
-func TestParsePath_UnknownAttributeIsSkippedWithItsValue(t *testing.T) {
-	in := parsePath(pathSection(t, "SYSPTH\n\tP -zzz W -f W > Boiler > ;\n*\n"), stderrMsg())
-
-	if got := in.Paths[0].Fluid; got != "W" {
-		t.Errorf("`-zzz W` の値トークンが読み飛ばされていない: Fluid = %q", got)
+// 未知の `-<キー>` は入力エラーで止まる(C版はエラーを出して値トークンごと読み飛ばし、続ける)。
+func TestParsePath_UnknownAttributeStops(t *testing.T) {
+	var ee *ExitError
+	out := captureMsg(func(o msgOut) {
+		ee = catchExitError(t, func() {
+			parsePath(pathSection(t, "SYSPTH\n\tP -zzz W -f W > Boiler > ;\n*\n"), o)
+		})
+	})
+	if ee == nil || !strings.Contains(out, "xxx <Pathdata> xxx P -zzz: 不明な指定です") {
+		t.Errorf("未知の -zzz で止まらない(%v):\n%s", ee, out)
 	}
-	if got := len(in.Paths[0].Plists); got != 1 {
-		t.Fatalf("末端経路の数 = %d, want 1", got)
+}
+
+// `[<名前>]` の流量比率は入力エラーで止まる。C版は `)` までを名前として読むので
+// `RateSched]` のスケジュールが見つからず、警告のあと流量比率なしで続ける。
+func TestBuildPath_RateNameInBracketsStops(t *testing.T) {
+	f := newPathFixture(t)
+	var sb strings.Builder
+	f.Simc.Stdout = &sb
+	ee := catchExitError(t, func() {
+		pathdataFrom(t, "SYSPTH\n\tP -sys A -f W > (0.02) Boiler BranchPt > > [RateSched] BranchPt HotValv MixPoint > ;\n*\n", f)
+	})
+	if ee == nil || !strings.Contains(sb.String(), "流量比率 [RateSched]: 流量比率にはスケジュール名を書けません") {
+		t.Errorf("[RateSched] で止まらない(%v):\n%s", ee, sb.String())
 	}
 }
 
@@ -695,22 +711,26 @@ func TestBuildPath_StankBatchSchedule(t *testing.T) {
 	}
 }
 
-// `/` だけ書いた場合も PLIST.Batch は立つ(スケジュール検索は失敗する)。
-func TestBuildPath_StankBatchWithEmptyScheduleStillSetsFlag(t *testing.T) {
+// `/` だけ書いた場合(切替スケジュール名が空)は入力エラーで止まる
+// (C版はスケジュールの検索に失敗したまま PLIST.Batch を立てて続ける)。
+func TestBuildPath_StankBatchWithEmptyScheduleStops(t *testing.T) {
 	f := newPathFixture(t)
-	mpath, _, _ := buildPathFrom(&PathInput{Paths: []MainPathDef{{
-		Name: "DHW", Sys: "D", Fluid: "W",
-		Plists: []PathListDef{{
-			Flow: PathFlowConst(0.01),
-			Elements: []PathElementDef{
-				{Name: "CWsup"},
-				{Name: "Tank1", Ident: "C", BatchSchedule: pathStrptr("")},
-			},
-		}},
-	}}}, f)
-
-	if !mpath[0].Plist[0].Batch {
-		t.Errorf("`Tank1[C]/` で PLIST.Batch が立っていない")
+	var sb strings.Builder
+	f.Simc.Stdout = &sb
+	ee := catchExitError(t, func() {
+		buildPathFrom(&PathInput{Paths: []MainPathDef{{
+			Name: "DHW", Sys: "D", Fluid: "W",
+			Plists: []PathListDef{{
+				Flow: PathFlowConst(0.01),
+				Elements: []PathElementDef{
+					{Name: "CWsup"},
+					{Name: "Tank1", Ident: "C", BatchSchedule: pathStrptr("")},
+				},
+			}},
+		}}}, f)
+	})
+	if ee == nil || !strings.Contains(sb.String(), "バッチ運転の切替スケジュール") {
+		t.Errorf("`Tank1[C]/` で止まらない(%v):\n%s", ee, sb.String())
 	}
 }
 

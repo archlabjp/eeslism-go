@@ -16,7 +16,9 @@
 !   与えており、法線が真南を向く。
 !
 ! 構成：
-! - COORDNT(BDP)を使わず、POLYGON だけで受照面と障害物を定義する
+! - 南面の受照面と障害物は POLYGON で定義する。日影計算は COORDNT の BDP があるときだけ
+!   行われる(C版 e79.c の bdpn != 0)ので、北面に BDP を1つ置く(以前は BDP が無く、
+!   POLYGON が計算に使われていなかった。今は入力エラーになる)
 ! - RMP 多角形: y=10 の鉛直面(幅6m×高さ3m)。室の南面外壁と窓が結合する
 ! - OBS 多角形: y=16 の鉛直面(幅8m×高さ5m)。上記受照面を日影にする
 !
@@ -73,6 +75,15 @@ WINDOW
 ! ========================================================================
 ! POLYGON: 受照面(RMP)と障害物(OBS)を多角形で直接入力
 ! ========================================================================
+COORDNT
+	! 日影計算は BDP があるときだけ行われる(POLYGON だけでは計算されない)ので、
+	! 北面の外形面を BDP で置く。北面外壁が rmp=NorthRMP で参照する
+	BDP NorthWall -xyz 6.0 0.0 0.0 -WA 0.0 -WB 90.0 -WH 6.0 3.0 ;
+
+	RMP NorthRMP LivingRoom -xyb 0.0 0.0 -WH 6.0 3.0 ;
+	*
+*
+
 POLYGON
 	! polyknd=RMP: 受照面。ROOM からは rmp=SouthPoly で参照する
 	RMP 4 SouthPoly LivingRoom
@@ -98,7 +109,7 @@ ROOM
 			-W SouthWindow 3.0 rmp=SouthPoly ;
 
 		! 北面外壁
-		north: -E ExtWall 16.0 ;
+		north: -E ExtWall 16.0 rmp=NorthRMP ;
 
 		! 東面外壁
 		east:  -E ExtWall 10.0 ;

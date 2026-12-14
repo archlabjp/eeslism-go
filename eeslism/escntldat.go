@@ -20,6 +20,7 @@ package eeslism
 import (
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 )
 
@@ -123,7 +124,14 @@ func parseContl(fi *EeTokens, ferr msgOut) *ContlInput {
 					pendingLoad.Switch = &sw
 				}
 			case s == "-e":
+				if pendingLoad == nil {
+					// `LOAD` の無い `-e`(C版は負荷計算の機器名として覚えるが使わない)
+					inputErrorExit(ferr, "<Contrldata>", "-e: -e <機器名> は LOAD の後ろにだけ書けます", 1)
+				}
 				pendingLoadComp = fi.GetToken()
+				if pendingLoadComp == "" || pendingLoadComp == ";" || strings.ContainsRune(pendingLoadComp, '=') {
+					inputErrorExit(ferr, "<Contrldata>", "LOAD -e "+pendingLoadComp+": -e の後ろに負荷計算をする機器の名前を書いてください", 1)
+				}
 			case strings.ContainsRune(s, '='):
 				st := strings.IndexRune(s, '=')
 				set := ContlSet{Lft: s[:st], Rgt: s[st+1:]}
@@ -134,15 +142,22 @@ func parseContl(fi *EeTokens, ferr msgOut) *ContlInput {
 				}
 				d.Sets = append(d.Sets, set)
 			case s == "TVALV":
-				d.Valv = parseValvControl(fi)
+				d.Valv = parseValvControl(fi, ferr)
+			case s == "\n":
+				// 行区切り(C版の fscanf では空白)
 			default:
-				Eprint(ferr, "<Contrldata>", s)
+				// C版は警告を出して読み捨てる。Go 版は入力エラー。
+				inputErrorExit(ferr, "<Contrldata>", s+": CONTL に書けない語です(if・AND・OR・LOAD・-e・TVALV・<変数>=<値> のどれか)", 1)
 			}
 
 			s = fi.GetToken()
 			if len(s) == 0 || s[0] == ';' {
 				break
 			}
+		}
+		if pendingLoad != nil {
+			// `LOAD` の後ろに設定式 `<変数>=<値>` が無い(C版は LOAD を黙って捨てる)
+			inputErrorExit(ferr, "<Contrldata>", "LOAD: LOAD の後ろに負荷計算の設定式 <機器名>_<変数>=<値> がありません", 1)
 		}
 
 		in.Controls = append(in.Controls, d)
@@ -264,11 +279,10 @@ func buildContl(b *Building, Ct *[]*CONTL, Ci *[]*CTLIF,
 			// 扱いは名前が解決できないときと同じ(`<Contrldata>` を出して
 			// Contl.Cst=nil、計算は続行)。条件式・右辺(読む側)は従来どおり何でも可。
 			if err == nil && !vptr.Assignable {
-				Eprint(Simc.msg(), "<Contrldata>", fmt.Sprintf(" %s は制御で代入できない変数です"+
+				inputErrorExit(Simc.msg(), "<Contrldata>", fmt.Sprintf(" %s は制御で代入できない変数です"+
 					"(代入できるのは 経路の切替 <経路名>[_control]、機器の運転切替 <機器名>[_control]、"+
 					"冷暖切替 <機器名>_chmode、弁開度 <弁名>[_value]、"+
-					"LOAD 指定時の負荷計算設定値 <機器名>_Tout 等 だけ)", lft))
-				err = errContlNotAssignable
+					"LOAD 指定時の負荷計算設定値 <機器名>_Tout 等 だけ)", lft), 1)
 			}
 
 			if err == nil {
@@ -285,12 +299,10 @@ func buildContl(b *Building, Ct *[]*CONTL, Ci *[]*CTLIF,
 			}
 
 			if err != nil {
-				// C版 escntldat.c: `sprintf(Er, " %s = %s", s, st)` と
-				// **先頭に空白**が入る(実測: `xxx <Contrldata> xxx  Foo = 5`)。
-				Eprint(Simc.msg(), "<Contrldata>", fmt.Sprintf(" %s = %s", lft, rgt))
-				// エラーがあった場合、Cstをnilにする
-				// これにより、Contlschdlrでif Contl.Cst != nilチェックを通過しない
-				Contl.Cst = nil
+				// 左辺・右辺の名前が解決できない。C版は `<Contrldata>  左辺 = 右辺` を出して
+				// その設定式を未初期化のまま続行する(実行時に NULL 参照で落ちることがある)。
+				// Go 版は入力エラー(C版と同じく先頭に空白を入れる)。
+				inputErrorExit(Simc.msg(), "<Contrldata>", fmt.Sprintf(" %s = %s: 設定式の名前が解決できません", lft, rgt), 1)
 			}
 		}
 
@@ -331,9 +343,10 @@ func resolveContlLoad(swName *string, Schdl *SCHDL, hcload *ControlSWType, ferr 
 		return &Schdl.Isw[i]
 	}
 
-	// C版は入力トークンそのもの(`LOAD:H` など)を出す。Building には生トークンが
-	// 無いので `LOAD:` + 切替名で再構成する(dto_contl.go の注意書き参照)。
-	Eprint(ferr, "<Contrldata>", "LOAD:"+sw)
+	// C版は入力トークンそのもの(`LOAD:H` など)を出し、通常の代入として続行する。
+	// Building には生トークンが無いので `LOAD:` + 切替名で再構成する(dto_contl.go の注意書き参照)。
+	// Go 版は入力エラー。
+	inputErrorExit(ferr, "<Contrldata>", "LOAD:"+sw+": H・C でも切替スケジュールの名前でもありません", 1)
 	return nil
 }
 
@@ -456,7 +469,11 @@ func buildContlCond(c *ContlCond, ctlif *CTLIF, Simc *SIMCONTL, Compnt []*COMPNT
 	}
 
 	// 演算対象の変数 その1を設定
-	vptr, _, _ := ctlvptr(c.Lft1, Simc, Compnt, Mpath, Wd, Exsf, Schdl)
+	vptr, _, err1 := ctlvptr(c.Lft1, Simc, Compnt, Mpath, Wd, Exsf, Schdl)
+	if err1 != nil {
+		// C版は NULL を入れたまま続行し、条件は常に不成立になる。Go 版は入力エラー。
+		inputErrorExit(Simc.msg(), "<ctifdecode>", fmt.Sprintf("%s: 条件式の左辺 %s の名前が解決できません", contlCondString(c), c.Lft1), 1)
+	}
 
 	ctlif.Type = vptr.Type // 演算の種類を設定
 	ctlif.Nlft = 1
@@ -472,20 +489,16 @@ func buildContlCond(c *ContlCond, ctlif *CTLIF, Simc *SIMCONTL, Compnt []*COMPNT
 
 	// 演算対象の変数 その2を設定
 	if c.Lft2 != nil {
-		vptr, _, _ = ctlvptr(*c.Lft2, Simc, Compnt, Mpath, Wd, Exsf, Schdl)
+		var err2 error
+		vptr, _, err2 = ctlvptr(*c.Lft2, Simc, Compnt, Mpath, Wd, Exsf, Schdl)
 
-		if vptr.Type == VAL_CTYPE && ctlif.Type == vptr.Type {
+		if err2 == nil && vptr.Type == VAL_CTYPE && ctlif.Type == vptr.Type {
 			ctlif.Nlft = 2
 			ctlif.Lft2.V = vptr.V
 		} else {
-			// C版は `Eprint("<ctifdecode>", st + 1)` と、`-` の直後(st)から
-			// さらに1文字進めた位置を出力している(C版側の off-by-one)。
-			// 出力を一致させるためそのまま再現する。
-			name := *c.Lft2
-			if len(name) > 0 {
-				name = name[1:]
-			}
-			Eprint(Simc.msg(), "<ctifdecode>", name)
+			// C版は `Eprint("<ctifdecode>", st + 1)` と1文字ずれた位置を出して続行する
+			// (左辺は1項だけの比較になる)。Go 版は入力エラー。
+			inputErrorExit(Simc.msg(), "<ctifdecode>", fmt.Sprintf("%s: 条件式の左辺2 %s の名前が解決できないか、数値の変数ではありません", contlCondString(c), *c.Lft2), 1)
 		}
 	}
 
@@ -508,9 +521,15 @@ func buildContlCond(c *ContlCond, ctlif *CTLIF, Simc *SIMCONTL, Compnt []*COMPNT
 		err = 1
 	}
 
-	Errprint(Simc.msg(), err, "<ctifdecode>", contlCondString(c))
+	if err != 0 {
+		// C版は警告を出して比較演算子 ' ' のまま続行し、条件は常に不成立になる。Go 版は入力エラー。
+		inputErrorExit(Simc.msg(), "<ctifdecode>", fmt.Sprintf("%s: 比較演算子 %q は使えません(> >= < <= == != のどれか。前後に空白が要ります)", contlCondString(c), c.Op), 1)
+	}
 
-	ctlrgtptr(c.Rgt, &ctlif.Rgt, Simc, Compnt, Mpath, Wd, Exsf, Schdl, ctlif.Type)
+	if ctlrgtptr(c.Rgt, &ctlif.Rgt, Simc, Compnt, Mpath, Wd, Exsf, Schdl, ctlif.Type) != nil {
+		// C版は NULL を入れたまま続行する。Go 版は入力エラー。
+		inputErrorExit(Simc.msg(), "<ctifdecode>", fmt.Sprintf("%s: 条件式の右辺 %s が解決できません", contlCondString(c), c.Rgt), 1)
+	}
 }
 
 /* ------------------------------------------------------ */
@@ -532,6 +551,12 @@ func ctlrgtptr(s string, rgt *CTLTYP, Simc *SIMCONTL, Compnt []*COMPNT, Mpath []
 		//
 		// 実測: C版で `LOAD -e Boiler Boiler_Tout= ;` は診断を出さず
 		// `Boiler_Tout=0` と 1 バイトも違わない出力になる。
+		// C版は atof で読める先頭部分だけを使う(`1.2.3` は 1.2、`` は 0)。Go 版は数として
+		// 正しくない書き方を入力エラーにする(呼び出し側がメッセージを出す)。
+		if _, perr := strconv.ParseFloat(s, 64); perr != nil {
+			Errprint(Simc.msg(), 1, "<ctlrgtptr>", s)
+			return perr
+		}
 		rgt.V = CreateConstantValuePointer(cAtof(s))
 	} else {
 		switch s {

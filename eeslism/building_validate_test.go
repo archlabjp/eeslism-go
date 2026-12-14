@@ -64,7 +64,6 @@ func TestBuilding_ValidateFuzzRegress(t *testing.T) {
 		// 以下は短く切ったシードで GDAT が無い(テキスト経路では別の入力エラーが先に出る)
 		"016_Elmalloc":   {"run required"},
 		"064_buildPath":  {"run required"},
-		"065_buildPath":  {"run required"},
 		"150_pflowstrct": {"run required"},
 		"063_buildAppl":  {"lift"},
 		"076_buildVent":  {"lift"},
@@ -155,7 +154,6 @@ var wantExpr = map[string][]string{
 // カタログの読み込み(<Eqcadata>)が入力エラーで止めるため、ここには入れない(parse で止まる)。
 var wantSystem = map[string][]string{
 	"Compodata_type_ROOM":     {"lift"},
-	"031_Roomelm":             {"systemPaths[FloorHeatingPath].branches[0].nodes[0].element dangling-ref"},
 	"FLI_without_t":           {"lift"},
 	"FLI_unresolved_variable": {"components[_OAK].inflow.humidity.element dangling-ref"},
 	"014_Elmalloc":            {"components[LD):].pairName unsupported"},

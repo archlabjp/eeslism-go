@@ -61,9 +61,13 @@ func parseVcfile(fi *EeTokens, ferr msgOut) *VcfileInput {
 			switch s {
 			case "-f":
 				d.File = vcfNextToken(fi)
+				if d.File == "" || d.File == ";" || d.File == "*" {
+					inputErrorExit(ferr, "<Vcfdata>", fmt.Sprintf("Vcfile=%s %s -f: ファイル名がありません", d.Name, errFmt), 1)
+				}
 			default:
-				e := fmt.Sprintf("Vcfile=%s %s %s", d.Name, errFmt, s)
-				Eprint(ferr, "<Vcfdata>", e)
+				// C版は警告を出して読み捨てる。Go 版は入力エラー。
+				e := fmt.Sprintf("Vcfile=%s %s %s: 不明な指定です(-f <ファイル名> だけを書けます)", d.Name, errFmt, s)
+				inputErrorExit(ferr, "<Vcfdata>", e, 1)
 			}
 		}
 
@@ -370,16 +374,18 @@ func Vcfinput(Simc *SIMCONTL, Daytm *DAYTM) {
 	var Tmdt TMDT
 	TMDTinit(&Tmdt)
 
-	var idend int
 	for i := 0; i < len(Vcfile); i++ {
 		iderr := 0
+		// C版は idend を呼び出しごとに 0 で始め、この時刻に読まないファイル(日別・月別データの
+		// 2時刻目以降)でも file-end を出していた。Go 版は読んだときの結果だけを見る。
+		idend := 1
 		vcfile := &Vcfile[i]
 
 		if vcfile.Estl.Tid == 'M' && Simc.Runtime.VcfinputState.Mon != Daytm.Mon {
 			idend = tmdata(vcfile, &Tmdt, Daytm, perio)
 			if idend != 0 {
 				if Daytm.Mon == Tmdt.Mon {
-					esdatgt(vcfile.Fi, 0, vcfile.Estl.Ndata, vcfile.Tlist)
+					vcfDataCheck(Simc, vcfile, Daytm, esdatgt(vcfile.Fi, 0, vcfile.Estl.Ndata, vcfile.Tlist))
 				} else {
 					iderr = 1
 				}
@@ -388,7 +394,7 @@ func Vcfinput(Simc *SIMCONTL, Daytm *DAYTM) {
 			idend = tmdata(vcfile, &Tmdt, Daytm, perio)
 			if idend != 0 {
 				if Daytm.Day == Tmdt.Day {
-					esdatgt(vcfile.Fi, 0, vcfile.Estl.Ndata, vcfile.Tlist)
+					vcfDataCheck(Simc, vcfile, Daytm, esdatgt(vcfile.Fi, 0, vcfile.Estl.Ndata, vcfile.Tlist))
 				} else {
 					iderr = 1
 				}
@@ -397,25 +403,34 @@ func Vcfinput(Simc *SIMCONTL, Daytm *DAYTM) {
 			idend = tmdata(vcfile, &Tmdt, Daytm, perio)
 			if idend != 0 {
 				if Daytm.Mon == Tmdt.Mon && Daytm.Day == Tmdt.Day && Daytm.Ttmm == Tmdt.Time {
-					esdatgt(vcfile.Fi, 0, vcfile.Estl.Ndata, vcfile.Tlist)
+					vcfDataCheck(Simc, vcfile, Daytm, esdatgt(vcfile.Fi, 0, vcfile.Estl.Ndata, vcfile.Tlist))
 				} else {
 					iderr = 1
 				}
 			}
 		}
+		// データが計算期間を覆っていない。C版は警告を出して前の時刻の値のまま続行する。
+		// どの時刻のデータが要るかは時刻ループの日時の進み方(助走期間・周期定常)で決まるため、
+		// 構築時には検査できず、最初に欠けた時刻で入力エラーとして止める。
 		if idend == 0 {
-			E := fmt.Sprintf("Vcfinput file-end: %s\n", vcfile.Fname)
-			Eprint(Simc.msg(), "<Vcfinput>", E)
+			inputErrorExit(Simc.msg(), "<Vcfinput>", fmt.Sprintf("VCFILE %s -f %s: データが %d/%d %d の前で終わっています(計算期間のデータがありません)",
+				vcfile.Name, vcfile.Fname, Daytm.Mon, Daytm.Day, Daytm.Ttmm), 1)
 		}
 
 		if iderr != 0 {
-			E := fmt.Sprintf("Vcfinput xxx file=%s prog_MM/DD/TM=%d/%d/%d file_MM/DD/TM=%d/%d/%d\n",
-				vcfile.Fname, Daytm.Mon, Daytm.Day, Daytm.Ttmm, Tmdt.Mon, Tmdt.Day, Tmdt.Time)
-			Eprint(Simc.msg(), "<Vcfinput>", E)
+			inputErrorExit(Simc.msg(), "<Vcfinput>", fmt.Sprintf("VCFILE %s -f %s: 計算の日時 %d/%d %d のデータがありません(ファイルから読めたのは %d/%d %d)",
+				vcfile.Name, vcfile.Fname, Daytm.Mon, Daytm.Day, Daytm.Ttmm, Tmdt.Mon, Tmdt.Day, Tmdt.Time), 1)
 		}
 	}
 
 	Simc.Runtime.VcfinputState.Mon, Simc.Runtime.VcfinputState.Day, Simc.Runtime.VcfinputState.Time = Daytm.Mon, Daytm.Day, Daytm.Ttmm
+}
+
+// vcfDataCheck は esdatgt が数値として読めなかった値(bad)があれば入力エラーで止める(Go 独自の補助関数)。
+func vcfDataCheck(Simc *SIMCONTL, vcfile *VCFILE, Daytm *DAYTM, bad string) {
+	if bad != "" {
+		inputErrorExit(Simc.msg(), "<Vcfinput>", fmt.Sprintf("VCFILE %s -f %s: %d/%d %d の %s", vcfile.Name, vcfile.Fname, Daytm.Mon, Daytm.Day, Daytm.Ttmm, bad), 1)
+	}
 }
 
 /********************************************************************/

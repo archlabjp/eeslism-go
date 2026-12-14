@@ -116,7 +116,11 @@ func pelmco(pflow FliudType, Pelm *PELM, errkey string, ferr msgOut) {
 		}
 	}
 
-	Errprint(ferr, err, errkey+" <pelmco>", cmp.Name)
+	if err != 0 {
+		// 経路の流体・識別記号に合う出口が無い(C版は警告を出して出口の無いまま続行する)
+		inputErrorExit(ferr, errkey+" <pelmco>", fmt.Sprintf("%s: 経路の流体に合う %s の出口がありません%s",
+			cmp.Name, cmp.Name, pelmHint(cmp, Pelm.Co)), 1)
+	}
 }
 
 /* ----------------------------------------------- */
@@ -289,7 +293,23 @@ func pelmci(pflow FliudType, Pelm *PELM, errkey string, ferr msgOut) {
 		}
 	}
 
-	Errprint(ferr, err, errkey+" <pelmci>", cmp.Name)
+	if err != 0 {
+		// 経路の流体・識別記号に合う入口が無い(C版は警告を出して入口の無いまま続行する)。
+		// 例: 流入境界 `_OA` を経路の途中・末尾に置いた(`> 室 _OA >`)、空気の機器を水の経路に置いた
+		inputErrorExit(ferr, errkey+" <pelmci>", fmt.Sprintf("%s: 経路の流体に合う %s の入口がありません%s",
+			cmp.Name, cmp.Name, pelmHint(cmp, Pelm.Ci)), 1)
+	}
+}
+
+// pelmHint は pelmci / pelmco のエラーに添える説明(Go 独自の補助関数)。
+func pelmHint(cmp *COMPNT, id ELIOType) string {
+	if cmp.Eqptype == FLIN_TYPE {
+		return "(流入境界 FLI は経路の先頭にしか置けません)"
+	}
+	if id != 0 && id != ELIO_SPACE {
+		return fmt.Sprintf("(識別記号 [%c] を確かめてください)", rune(id))
+	}
+	return "(経路の流体 -f と機器の種類が合っているか確かめてください)"
 }
 
 /* ----------------------------------------------- */

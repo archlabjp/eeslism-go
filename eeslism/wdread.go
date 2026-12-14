@@ -343,7 +343,11 @@ func hspwdread(Simc *SIMCONTL, fp io.ReadSeeker, nday int, Loc *LOCAT, dt *[7][2
 
 	if Simc.Runtime.HspwdreadState.ic == 0 {
 		// NOTE: 独自のHASPフォーマットになっている
-		fmt.Fscanf(fp, "%s %f %f %f %f %f %f ", &s, &Loc.Lat, &Loc.Lon, &Loc.Ls, &a, &b, &c)
+		if n, _ := fmt.Fscanf(fp, "%s %f %f %f %f %f %f ", &s, &Loc.Lat, &Loc.Lon, &Loc.Ls, &a, &b, &c); n < 7 {
+			// 先頭行(地名 緯度 経度 標準子午線 …)が読めない。C版は fscanf の結果を見ず、
+			// 読めなかった緯度・経度を 0 のまま太陽位置を計算する。Go 版は入力エラー。
+			inputErrorExit(Simc.msg(), "<hspwdread>", fmt.Sprintf("%s: 気象データの1行目(地名 緯度 経度 標準子午線 と数値3つ)が読めません", Simc.Wfname), 1)
+		}
 		Loc.Name = s
 
 		if Simc.Ferr != nil {

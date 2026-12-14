@@ -138,7 +138,7 @@ func Valvene(Simc *SIMCONTL, Valv []*VALV, Valvreset *int) {
 // CONTL の DTO 化に伴い、通常の入力経路は parseContl / buildContl から
 // それぞれを直接呼ぶ。この合成関数は C版 mcvalv.c との対応を残すためのもの。
 func ValvControl(fi *EeTokens, Compnt []*COMPNT, Schdl *SCHDL, Simc *SIMCONTL, Wd *WDAT, vptr *VPTR) {
-	in := parseValvControl(fi)
+	in := parseValvControl(fi, Simc.msg())
 	buildValvControl(in.Name, in.Init, in.Tout, Compnt, Schdl, Simc, Wd, vptr)
 }
 
@@ -146,7 +146,9 @@ func ValvControl(fi *EeTokens, Compnt []*COMPNT, Schdl *SCHDL, Simc *SIMCONTL, W
 //
 // C版と同じく `;` は消費せず、読み取り位置を「最後に読んだ値の直後」へ戻して
 // 呼び出し元(Contrldata の設定式ループ)に `;` を読ませる。
-func parseValvControl(fi *EeTokens) *ContlValv {
+//
+// `-init` / `-Tout` 以外の語は入力エラー(C版は黙って読み捨てる)。
+func parseValvControl(fi *EeTokens, ferr msgOut) *ContlValv {
 	in := new(ContlValv)
 
 	in.Name = fi.GetToken()
@@ -167,6 +169,9 @@ func parseValvControl(fi *EeTokens) *ContlValv {
 		case "-Tout":
 			in.Tout = fi.GetToken()
 			ad = fi.GetPos()
+		case "\n":
+		default:
+			inputErrorExit(ferr, "<Contrldata>", fmt.Sprintf("TVALV %s %s: 不明な指定です(書けるのは -init と -Tout だけです)", in.Name, s), 1)
 		}
 	}
 

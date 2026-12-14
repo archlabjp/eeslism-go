@@ -425,27 +425,32 @@ func TestBuildCompo_PortTokensBecomeIOMarks(t *testing.T) {
 
 // `-c` のカタログ名は、**見つからなかったとき**だけ入力エラーになる
 // (C 版 `if (eqpcat(...)) Eprint(errkey, s);` … eqpcat は一致で 0 を返す)。
+// C 版は警告して続けるが、Go 版は入力エラーで止める。
 func TestBuildCompo_CatalogErrorOnlyWhenNotFound(t *testing.T) {
-	run := func(t *testing.T, catalog string) string {
+	run := func(t *testing.T, catalog string) (string, *ExitError) {
 		t.Helper()
 		rmvls, eqcat := compntFixture(t)
 		var cmpnt []*COMPNT
 		var eqsys EQSYS
-		return captureMsg(func(o msgOut) {
-			buildCompo(liftedCompnt(&CompntInput{Components: []CompntDef{
-				{Name: "X", Catalog: catalog},
-			}}), rmvls, eqcat, &cmpnt, &eqsys, o)
+		var ee *ExitError
+		out := captureMsg(func(o msgOut) {
+			ee = catchExitError(t, func() {
+				buildCompo(liftedCompnt(&CompntInput{Components: []CompntDef{
+					{Name: "X", Catalog: catalog},
+				}}), rmvls, eqcat, &cmpnt, &eqsys, o)
+			})
 		})
+		return out, ee
 	}
 
 	// カタログにある名前 → 何も言わない
-	if out := run(t, "boi1"); strings.Contains(out, "Compodata") {
-		t.Errorf("既知のカタログ名でエラーが出た:\n%s", out)
+	if out, ee := run(t, "boi1"); strings.Contains(out, "Compodata") || ee != nil {
+		t.Errorf("既知のカタログ名でエラーが出た(%v):\n%s", ee, out)
 	}
-	// カタログに無い名前 → 入力エラー
-	out := run(t, "nosuchcat")
-	if !strings.Contains(out, "Compodata") || !strings.Contains(out, "nosuchcat") {
-		t.Errorf("未知のカタログ名でエラーが出ない:\n%s", out)
+	// カタログに無い名前 → 入力エラーで止まる
+	out, ee := run(t, "nosuchcat")
+	if ee == nil || !strings.Contains(out, "Compodata") || !strings.Contains(out, "nosuchcat") {
+		t.Errorf("未知のカタログ名で止まらない(%v):\n%s", ee, out)
 	}
 }
 

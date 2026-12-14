@@ -481,6 +481,8 @@ type shadowCalc struct {
 func newShadowCalc(Simc *SIMCONTL, M *Model, s string) (*shadowCalc, error) {
 	sh := new(shadowCalc)
 	if len(M.BDP) == 0 {
+		// 日影計算をしないのに部位に rmp= がある(C版は受照面の影を計算しないまま続行する)
+		checkRmpRefs(Simc, M.Rmvls, nil)
 		return sh, nil
 	}
 
@@ -542,6 +544,21 @@ func newShadowCalc(Simc *SIMCONTL, M *Model, s string) (*shadowCalc, error) {
 	lp = LP_COORDNT(M.Poly, M.Tree, M.Obs, M.BDP, Simc.msg())
 	op = OP_COORDNT(M.BDP, M.Poly)
 
+	// SHDSCHTB の被受照面名が被受照面(LP)を指しているか
+	// (C版は一致しない行を黙って捨てる。Go 版は入力エラー)
+	for _, _shadtb := range M.Shadtb {
+		found := false
+		for _, _lp := range lp {
+			if _lp.opname == _shadtb.lpname {
+				found = true
+				break
+			}
+		}
+		if !found {
+			inputErrorExit(Simc.msg(), "<SHDSCHTB>", fmt.Sprintf("%s: その名前の被受照面(日よけ・障害物・樹木・多角形)がありません", _shadtb.lpname), 1)
+		}
+	}
+
 	// LPの構造体に日毎の日射遮蔽率を代入
 	for _, _lp := range lp {
 		for _, _shadtb := range M.Shadtb {
@@ -570,6 +587,9 @@ func newShadowCalc(Simc *SIMCONTL, M *Model, s string) (*shadowCalc, error) {
 	//----OP,OPWの構造体をMPへ代入する----
 	// mp は OP面+OPW面(OP面 = 授照面、OPW面 = 受照窓面)
 	mp = DAINYUU_MP(op)
+
+	// 部位の rmp= が受照面(RMP)を指しているか
+	checkRmpRefs(Simc, Rmvls, mp)
 
 	// MP面の外部障害物に対する形態係数(MP面+LP面の数だけ)の領域確保
 	for _, _mp := range mp {
@@ -675,6 +695,36 @@ func newShadowCalc(Simc *SIMCONTL, M *Model, s string) (*shadowCalc, error) {
 	sh.fp1, sh.fp2, sh.fp3, sh.fp4 = fp1, fp2, fp3, fp4
 	handedOver = true
 	return sh, nil
+}
+
+// checkRmpRefs は部位(ROOM の外壁・窓)の rmp= が受照面(COORDNT の RMP・POLYGON の RMP)を
+// 指しているかを調べ、無ければ入力エラーで止める(Go 独自の補助関数)。
+// C版は一致しない名前を黙って無視し、その部位の日影面積率を 0 のまま計算を続ける
+// (時刻ループの Fsdw の代入が見つからずに終わる)。mp は受照面(nil は日影計算をしない)。
+func checkRmpRefs(Simc *SIMCONTL, Rmvls *RMVLS, mp []*P_MENN) {
+	for _, sd := range Rmvls.Sd {
+		if sd.Sname == "" {
+			continue
+		}
+		found := false
+		for _, m := range mp {
+			if m.opname == sd.Sname {
+				found = true
+				break
+			}
+		}
+		if found {
+			continue
+		}
+		roomName := ""
+		if sd.room != nil {
+			roomName = sd.room.Name
+		}
+		if mp == nil {
+			inputErrorExit(Simc.msg(), "<Roomdata>", fmt.Sprintf("Room=%s rmp=%s: COORDNT の BDP が無いので受照面がありません", roomName, sd.Sname), 1)
+		}
+		inputErrorExit(Simc.msg(), "<Roomdata>", fmt.Sprintf("Room=%s rmp=%s: その名前の受照面(COORDNT・POLYGON の RMP)がありません", roomName, sd.Sname), 1)
+	}
 }
 
 // simRun は Entry の初期化と日・時刻ループが使う状態を束ねたもの。

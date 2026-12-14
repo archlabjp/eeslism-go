@@ -68,7 +68,6 @@ func TestBuildingPos_FuzzRegress(t *testing.T) {
 		// 機器・系統(GDAT は無いが、要素の位置はある)
 		"016_Elmalloc":   {"components[-].catalog required", `^SYSCMP\s+-\s*$`, 0},
 		"064_buildPath":  {"systemPaths[A].branches[0].nodes[0].element dangling-ref", `^SYSPTH\s+A\s+>\s*$`, 0},
-		"065_buildPath":  {"systemPaths[A].branches[2].nodes required", `^SYSPTH\s+A\s`, 0},
 		"150_pflowstrct": {"systemPaths[A].branches[0].nodes required", `^SYSPTH\s+A\s+>\s+>\s*$`, 0},
 		// 値・式の欄の名前(RESI の行、外表面の行、部位の行、カーテンを書いた部位の行)
 		"001_Qischdlr":                 {"rooms[CBE].occupants.human.occupancy.expr dangling-ref", `^\s*CBE\s+H=`, 0},

@@ -74,3 +74,10 @@ func nennkann(M, D int) int {
 }
 
 /*-----------------------------------------------------*/
+
+// validMonthDay は月日 (M, D) が nennkann で通日に直せる日付(閏年でない年の 1/1〜12/31)かを返す
+// (Go 独自の補助関数。SHDSCHTB の入力検査に使う)。
+func validMonthDay(M, D int) bool {
+	mdays := [12]int{31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31}
+	return M >= 1 && M <= 12 && D >= 1 && D <= mdays[M-1]
+}

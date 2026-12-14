@@ -89,7 +89,7 @@ var fuzzRegressCasesA = []fuzzRegressCase{
 			{"00 ;\n*\n", "00 ;\n*\nSYSPTH\n"},
 		},
 		wantCode: 1,
-		wantOut:  "xxx Pathdata xxx SYSCMP",
+		wantOut:  "xxx <Pathdata> xxx SYSCMP Boiler: 末端経路(> … >)の外に書かれています\n",
 		cNote:    "C は終了コード 0。直前の出力: xxx <Contrldata> xxx  Boiler_Tout = 45",
 	},
 	{
@@ -138,7 +138,7 @@ var fuzzRegressCasesA = []fuzzRegressCase{
 		seed: "pcm_wall.txt",
 		replace: [][2]string{
 			{"\nTITLE\n\tL3-03 PCM Wall Test ;\n\nGDAT\n\tFILE w=tokyo_3column_SI.has ;\n\tRUN (7/25) 7/25-7/25 ;\n\tPRINT 7/25-7/25 *wd ;\n", "GDAT\tFILE w=tokyo_3column_SI.has;\tRUN 4/2-4/2;\tPRINT 4/2-4/2;\n*\nEXSRF\t2;\tsouth a=0;\tnorth a=0;\teast a=0;\twest a=0;\tHor;\tearth;\n*\nWALL\t-E:ExtWall RC-5 FPS-0 GPB-2;\t-R:Roof GPB-2 FPS-0 RC-5;\t-F:Floor GPB-2 FPS-0 RC-5;\n*\nROOM\tTestRoom south: -E 6 -R\tearth: -F Floor 2;\t*\n*\nAPPL\tTestRoom\t;\t%s ;\n*\nEQPCAT\tVAV vavcat =;\n*\nSYSCMP\tRoomAC -type RMACD - -V 1 *;\tVAVUnit -c vavcat;\tTestRoom -Nin 1;\n*\nSYSPTHACPath -sys A -f A\n\t\t> RoomAC VAVUnit TestRoom > ;\n"},
-			{"SYSPTHACPath -sys A -f A\n\t\t> RoomAC VAVUnit TestRoom > ;\n*\n\nEXSRF\n\tr=0.2 ;\n\tsouth a=0.0 ;\n\tnorth a=180.0 ;\n\teast  a=90.0 ;\n\twest  a=270.0 ;\n\tHor ;\n\tearth Z=1.5 ;\n*\n\nPCM\n\tPCMtest\tQl=170500000\n\t\t\tCondl=0.25\n\t\t\tConds=0.25\n\t\t\tCrol=1364000\n\t\t\tCros=1364000\n\t\t\tTs=22\n\t\t\tTl=25\n\t\t\t-iterate\n\t\t\tDivTemp=10\n\t\t\t;\n*\n\nWALL\n\t-E:ExtWall  RC-150 FPS-50 GPB-12 ;\n\n\t-i:PCMwall  GPB(PCMtest_0.5)-12 GPB(PCMtest_0.5)-12 GPB-12 ;\n\n\t-R:Roof  GPB-12 FPS-100 RC-150 ;\n\t-F:Floor  GPB-12 FPS-100 RC-150 ;\n*\n\nROOM\n\tPCMroom  Vol=80.0\n\t\t*s\n\t\talc=4.6\n\t\tPCMFurn=(PCMtest,0.5)\n\n\t\tsouth: -E ExtWall 16.0 ;\n\t\tnorth: -E ExtWall 16.0 ;\n\t\teast:  -E ExtWall 10.0 ;\n\t\twest:  -E ExtWall 10.0 ;\n\n\t\tF: -i PCMwall 20.0 c=0.0 ;\n\n\t\tHor: -R Roof 32.0 ;\n\t\tearth: -F Floor 32.0 ;\n\t*\n*\n\nSYSCMP\n\t_OA\t-type FLI  -V t=Ta x=xa * ;\n*\n\nSYSPTH\n\tVENT\t-sys A\t-f A\n\t> (0.01) PCMroom _OA >\n\t;\n*\n\n", ""}, // 綴りの誤った SYSPTH 以降を消す(以前は不明なデータセットとして読み捨てていた)
+			{"SYSPTHACPath -sys A -f A\n\t\t> RoomAC VAVUnit TestRoom > ;\n*\n\nEXSRF\n\tr=0.2 ;\n\tsouth a=0.0 ;\n\tnorth a=180.0 ;\n\teast  a=90.0 ;\n\twest  a=270.0 ;\n\tHor ;\n\tearth Z=1.5 ;\n*\n\nPCM\n\tPCMtest\tQl=170500000\n\t\t\tCondl=0.25\n\t\t\tConds=0.25\n\t\t\tCrol=1364000\n\t\t\tCros=1364000\n\t\t\tTs=22\n\t\t\tTl=25\n\t\t\t-iterate\n\t\t\tDivTemp=10\n\t\t\t;\n*\n\nWALL\n\t-E:ExtWall  RC-150 FPS-50 GPB-12 ;\n\n\t-i:PCMwall  GPB(PCMtest_0.5)-12 GPB(PCMtest_0.5)-12 GPB-12 ;\n\n\t-R:Roof  GPB-12 FPS-100 RC-150 ;\n\t-F:Floor  GPB-12 FPS-100 RC-150 ;\n*\n\nROOM\n\tPCMroom  Vol=80.0\n\t\t*s\n\t\talc=4.6\n\t\tPCMFurn=(PCMtest,0.5)\n\n\t\tsouth: -E ExtWall 16.0 ;\n\t\tnorth: -E ExtWall 16.0 ;\n\t\teast:  -E ExtWall 10.0 ;\n\t\twest:  -E ExtWall 10.0 ;\n\n\t\tF: -i PCMwall 20.0 c=0.0 ;\n\n\t\tHor: -R Roof 32.0 ;\n\t\tearth: -F Floor 32.0 ;\n\t*\n*\n\nSYSCMP\n\t_OA\t-type FLI  -V t=Ta x=xa * ;\n*\n", ""}, // 綴りの誤った SYSPTH 以降を消す(以前は不明なデータセットとして読み捨てていた)
 		},
 		wantCode: 1,
 		wantOut:  "xxx <Eqcadata> xxx VAV vavcat: = `=` の前にキーがありません\n",

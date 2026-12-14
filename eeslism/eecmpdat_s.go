@@ -2,6 +2,7 @@ package eeslism
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -222,7 +223,8 @@ func parseCompo(f *EeTokens, ferr msgOut) *CompntInput {
 					// 電気蓄熱暖房器の潜熱蓄熱材重量（kg）
 					cio = 'P'
 				default:
-					Eprint(ferr, errkey, s)
+					// C版は警告を出して読み捨て、直前のキーの値として次の語を読み続ける。Go 版は入力エラー。
+					inputErrorExit(ferr, "<"+errkey+">", fmt.Sprintf("Name=%s %s: 不明な指定です", d.Name, s), 1)
 				}
 			} else if cio != 'V' && cio != 'S' && (strings.ContainsRune(s, '-') || strings.ContainsRune(s, '=')) {
 				// PVcap-4000 または PVcap=4000 形式をサポート
@@ -260,9 +262,19 @@ func parseCompo(f *EeTokens, ferr msgOut) *CompntInput {
 						inputErrorExit(ferr, errkey, s, 1)
 					}
 					d.Area = &v
+				default:
+					// Ac= / PVcap= / Area= 以外の `名前=値`(`名前-値`)。C版は黙って読み捨てる。
+					inputErrorExit(ferr, "<"+errkey+">", fmt.Sprintf("Name=%s %s: 不明な指定です(書けるのは Ac= PVcap= Area= だけです)", d.Name, s), 1)
 				}
 			} else {
 				switch cio {
+				case ELIO_SPACE:
+					// 要素名の後ろ、最初の `-` の指定より前の語(C版は黙って読み捨てる)。
+					// 行区切りの "\n" は C版の fscanf では空白なので語ではない。
+					if s == "\n" {
+						break
+					}
+					inputErrorExit(ferr, "<"+errkey+">", fmt.Sprintf("Name=%s %s: 要素名の後ろには -c や -type などの指定を書いてください", d.Name, s), 1)
 				case 'c':
 					// `-c <カタログ名>`
 					d.Catalog = s
@@ -570,6 +582,9 @@ func buildCompo(b *Building, Rmvls *RMVLS, Eqcat *EQCAT, Cmp *[]*COMPNT, Eqsys *
 			// 組み込みの部屋要素を探す → 該当がなければ初期化 (必要性不明)
 			// 見つかった場合、comp 側の設定は捨てられる(Eqsys への副作用だけ残る)
 			Crm = FindCOMPNTByName(c.Name, (*Cmp)[:Ncrm])
+			if Crm != nil {
+				compoBuiltinCheck(c, Crm, refs.componentParams(c), errkey, ferr)
+			}
 			if Crm == nil {
 				comp.Name = c.Name
 				comp.Ivparm = nil
@@ -587,7 +602,8 @@ func buildCompo(b *Building, Rmvls *RMVLS, Eqcat *EQCAT, Cmp *[]*COMPNT, Eqsys *
 		//  一致で 0 を返すので条件が反転して見えることに注意)
 		if catalog := refs.catalogName(c.Catalog); catalog != "" {
 			if !eqpcat(catalog, comp, Eqcat, Eqsys) {
-				Eprint(ferr, errkey, catalog)
+				// C版は警告を出して機器の実体が無いまま続行する。Go 版は入力エラー。
+				inputErrorExit(ferr, "<"+errkey+">", fmt.Sprintf("Name=%s -c %s: EQPCAT にその名前のカタログがありません", c.Name, catalog), 1)
 			}
 		}
 
@@ -628,14 +644,11 @@ func buildCompo(b *Building, Rmvls *RMVLS, Eqcat *EQCAT, Cmp *[]*COMPNT, Eqsys *
 				Eqsys.Qmeas = append(Eqsys.Qmeas, NewQMEAS())
 			default:
 				if s != DIVERG_TYPE && s != DIVGAIR_TYPE {
-					Eprint(ferr, errkey, s)
-					if EqpType(s) == ROOM_TYPE {
-						// `-type ROOM` は室(ROOM データセットから自動で組み込まれる要素)の種別で、
-						// SYSCMP では指定できない。C版は同じ Eprint のあと室の実体が無いまま
-						// Elmalloc で室として扱い落ちる。Go 版はここで停止する(終了コード 1)。
-						Preexit(ferr.stdout())
-						eeslismExit(1)
-					}
+					// C版は警告を出して続行し、`-type ROOM` なら室の実体が無いまま Elmalloc で
+					// 室として扱い落ちる。Go 版はどの種類でも入力エラー(終了コード 1)。
+					// SYSCMP の -type に書けるのは C・CA・B・BA・FLI・HCLD・HCLDW・RMAC・RMACD・V・VT・QMEAS
+					// (機器は -c でカタログを指定する)。
+					inputErrorExit(ferr, "<"+errkey+">", fmt.Sprintf("Name=%s -type %s: SYSCMP の -type に書けない種類です", c.Name, s), 1)
 				}
 			}
 		}
@@ -867,6 +880,39 @@ func compoDupCheck(name, pairName string, Cmp []*COMPNT, Ncrm int, errkey string
 	}
 	if name == pairName {
 		dupExit(pairName)
+	}
+}
+
+// compoBuiltinCheck は組込み要素(`_CW`・`_OA`・室)と同じ名前の SYSCMP の行 c に、
+// 書いても効かない指定があれば入力エラーで停止する(Go 版独自)。
+// C版はその行の指定を捨て(Eqsys への副作用だけ残る)、黙って計算を続ける。
+// 効くのは室の `-Nin`(給気口の数)だけ。`_CW`/`_OA` は組込みと同じ定義
+// (`-type FLI -V t=Twsup *` / `-type FLI -V t=Ta x=xa *`)を書き直した行だけを受け付ける
+// (説明書に例があり、C版でも同じ結果になる)。
+func compoBuiltinCheck(c *Component, Crm *COMPNT, params []string, errkey string, ferr msgOut) {
+	// 名前と -Nin 以外に指定があるか(-type と -V は _CW/_OA の書き直しの判定に回す)
+	other := c.Catalog != "" || c.PairName != "" || c.Outlets != nil || c.InPorts != nil || c.OutPorts != nil ||
+		c.Length != nil || c.Env != nil || c.Room != "" || c.RoomHeatEff != nil || c.Exterior != "" ||
+		c.ControlledCoil != "" || c.ControlledPanel != "" || c.ControlledPanels != nil || c.Monitor != "" ||
+		c.Wet || c.WetRHout != nil || c.PCMWeight != nil || c.Ac != nil || c.PVcap != nil || c.Area != nil ||
+		c.RoomAC != nil || c.RoomACDetail != nil || c.InitialTemp != nil
+	typed := c.Type != "" || c.Inflow != nil
+	switch {
+	case Crm.Eqptype == FLIN_TYPE:
+		// _CW / _OA: 組込みと同じ定義の書き直しだけを受け付ける
+		if !other && c.Inlets == nil && c.Type == FLIN_TYPE && slices.Equal(params, Crm.Params) {
+			return
+		}
+		inputErrorExit(ferr, "<"+errkey+">", fmt.Sprintf("Name=%s: 組込みの要素 %s と同じ名前です。"+
+			"%s は -type FLI -V %s * としてあらかじめ組み込まれていて、変えられません(別の名前の FLI を定義してください)",
+			c.Name, c.Name, c.Name, strings.Join(Crm.Params, " ")), 1)
+	default:
+		// 室(・放射パネル): 効くのは室の -Nin だけ
+		if !other && !typed {
+			return
+		}
+		inputErrorExit(ferr, "<"+errkey+">", fmt.Sprintf("Name=%s: 室(ROOM)と同じ名前の要素です。"+
+			"室の行には -Nin(給気口の数)のほかは指定できません", c.Name), 1)
 	}
 }
 

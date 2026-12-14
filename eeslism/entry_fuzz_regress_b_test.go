@@ -190,7 +190,7 @@ var fuzzRegressCasesB = []fuzzRegressCase{
 		seed:     "window_switch.txt",
 		replace:  [][2]string{{"if (east_Iw > 100)", "if (east_Iw (east_Iw > 100)"}},
 		wantCode: 1,
-		wantOut:  "xxx <contrlif> xxx 条件式の変数が定義されていません\n",
+		wantOut:  "xxx <ctifdecode> xxx east_Iw (east_Iw >: 比較演算子 \"(east_Iw\" は使えません",
 		cNote:    "C は <ctlvptr>/<ctlrgtptr> を出したあと NULL 参照(SIGSEGV)",
 	},
 	// ---------------- 幾何・日影 ----------------

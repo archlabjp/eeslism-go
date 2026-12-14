@@ -1796,7 +1796,7 @@ snapshot check(115 ケース / 3259 ファイル)を通す。
 | 5 | VENT・RESI・APPL | `Rooms` の `Ventilation`・`Occupants`・`Appliances`、`InterRoomVents` | セクションだけの lift では行ごとに仮の室を作る(未定義の室の入力エラーは構築が出す) |
 | 6 | ROOM | `Rooms`(部位・窓・カーテン) | 最大(約900行)。ラベルの引き継ぎ・`*sfe` は lift が解いている |
 | 7 | SCHTB・SCHNM | `Seasons` 〜 `SwitchSchedules` | SCHNM は設定値と切替が1つの並びなので、評価順の扱いを決めてから |
-| 8 | EQPCAT・SYSCMP・SYSPTH・CONTL | 段階3の型 | 機器・系統・制御。要素ごとに名前の形に戻して構築(下記) |
+| 8 | EQPCAT・SYSCMP・SYSPTH・CONTL | 段階3の型 | 機器・系統・制御。当初は要素ごとに名前の形に戻して構築(下記)。段階③で型から直接構築(下記「SYSCMP・SYSPTH・CONTL の型からの直接構築」) |
 | 9 | 日影の幾何(DIVID・COORDNT・OBS・TREE・POLYGON・SHDSCHTB)・VCFILE | 段階4の型・Raw | VCFILE は Raw のまま |
 
 TITLE・GDAT・WEEK は applyInputDocument が適用する(Building の `Title`・`Run`(`RunOptions`)・`WeekStart` は InputDocument と
@@ -1840,7 +1840,8 @@ snapshot check 115 ケース / 3259 ファイル一致)を通した。
 - **EQPCAT**: Building に標準圧縮機特性・ポンプの特性(`Compressors`・`PumpFanCurves`)があれば Run の文書には空のカタログを
   置き、apply が reflist.efl・pumpfanlst.efl を読まないようにする。無ければ apply が読んだカタログを構築に渡す(WALL の材料と同じ)。
   テキスト経路ではカタログファイルの内容は lift が `Compressors`・`PumpFanCurves` に入れている。
-- **SYSCMP・SYSPTH・CONTL は要素ごとに名前の形に戻して構築する**: C版の構築(buildCompo・buildPath・buildContl と後段の
+- **SYSCMP・SYSPTH・CONTL は要素ごとに名前の形に戻して構築する**(段階③で廃止。下記「SYSCMP・SYSPTH・CONTL の
+  型からの直接構築」): C版の構築(buildCompo・buildPath・buildContl と後段の
   `*int`・Elmalloc・ctlvptr 等)は名前とトークン(`-V` の語、制御式の名前)を読むので、構築は要素1つずつを lower と同じ
   関数(`componentDef`・`pathDef`・`controlDef`)で名前の形にしてから、従来の処理に渡す(lower と構築で変換は1つ)。
   名前の形への戻し方はテキストの書き方を残さない(数値の書き方、`<名前>_` の末尾の `_`、Building で表せない `-V` の語、
@@ -1982,8 +1983,8 @@ SUNBRK・ROOM・EQPCAT・CONTL・COORDNT・TREE・POLYGON・SHDSCHTB。lift は 
 | `Tank.textSpec`・`textLayout` | `-S` は Layout を lower と同じ書き方にした語(`N=05` → `N=5`) | 正常な入力は不変。表せない語は lift の `*LiftError`(段階③(A)と同じ) |
 | `Component.text`・`SystemPath.text`・`Control.text`(`textDef`) | 要素・経路・制御を lower と同じ名前の形(`componentDef`・`pathDef`・`controlDef`)に戻して構築 | 正常な入力は不変。`<名前>_` の末尾の `_` 等のテキストの書き方は残らない |
 
-構築は名前の形の DTO(CompntDef・MainPathDef・ContlDef)を経由したまま(C 版の構築処理が名前とトークンを読むため。
-型付きの値から直接内部モデルを作る書き換えは残り)。セクションだけの lift(`liftSection`。同じセクションが2回以上ある
+構築は名前の形の DTO(CompntDef・MainPathDef・ContlDef)を経由したままだった(下記「SYSCMP・SYSPTH・CONTL の
+型からの直接構築」で撤去)。セクションだけの lift(`liftSection`。同じセクションが2回以上ある
 テキストの前の SYSCMP・CONTL)は、表せない書き方を捨てずに `*LiftError` を返し、buildModel は入力エラーにする
 (以前はテキストの DTO で構築して C 版の構築処理のエラーになっていた。終了コードは同じ 1)。前の EQPCAT の STANK の
 `-S` の表せない語は捨てる(後の EQPCAT がカタログを置き換えて使われないため。変更前も計算する)。
@@ -1992,6 +1993,42 @@ SUNBRK・ROOM・EQPCAT・CONTL・COORDNT・TREE・POLYGON・SHDSCHTB。lift は 
 新たに受け付けた・拒んだ入力は無し(メッセージが `<rmacdat>`・`<Stankint>`・`Compodata`・`<spcheat>` 等から
 `<Building> SYSCMP を Building で表せません: ...` に変わったもの 4 件)。snapshot 一致。
 `eqcatOrigin`(Format がカタログファイル由来の特性を書き戻さないための記録)は Format 用なので残す。
+
+#### SYSCMP・SYSPTH・CONTL の型からの直接構築
+
+buildCompo・buildPath・buildContl は Building の型(`Component`・`SystemPath`・`Control`)を直接読む。
+以前は要素1つずつを lower と同じ `componentDef`・`pathDef`・`controlDef` で名前の形の DTO
+(`CompntDef`・`MainPathDef`・`ContlDef`)に戻してから、DTO を読む構築処理に渡していた。いまは buildModel から
+これらの DTO を経由しない(DTO の型は parse・lift・lower/Format が使うので残す。`componentDef` 等は lower だけが使う)。
+
+- **参照だけを名前に戻す**: C版の構築と後段(Elmalloc・各機器の `*int`・ctlvptr・envptr・idsch 等)は名前で
+  内部モデルを引くので、参照(カタログ・室・外表面・要素・末端経路・切替スケジュール・`VarRef`)は従来どおり
+  `b.refs()`(lower と同じ規則。未解決の `"?名前"` はその名前)で名前に戻す。値(ポート数・長さ・効率・`-wet`・
+  面積等)は Component のフィールドをそのまま使う。
+- **lower と構築で共有する変換**: 名前・トークンの作り方が1つになるよう、lower の `componentDef`・`controlDef` から
+  次を切り出して両方が使う。`controlledPanelsName`(`-control` の `<名前>-<名前>`)・`monitorName`(`-monitor`)・
+  `componentParams`(`-V` の語。`COMPNT.Params` は C版と同じトークン列で後段の rmacdat 等が読む)・
+  `initialTempTokens`(`-Tinit`)・`loadSwitchName`(`LOAD:` の後ろの名前)・`cond`(条件式)。
+- **SYSCMP**: 要素は `b.Components` の順、続けて室の給気口(`Room.SupplyAirInlets`)を `<室名> -Nin n` の行と同じく
+  (`Component{Name, Inlets}` として)処理する(lower が書く順と同じ)。`compoDupCheck` は名前と対の名前を受け取る。
+- **SYSPTH**: 経路・末端経路・節点を `SystemPath`・`PathBranch`・`PathNode` から直接読む。流量・流量比率は
+  `resolvePathFlow(*FlowSpec, refs, ...)`(値ならその値、参照なら名前に戻して idsch → envptr。値も参照も無ければ
+  空の名前。lower が書く `()` と同じ)。
+- **CONTL**: 設定式・LOAD・`-e`・TVALV は Control から直接読む。`buildValvControl` は弁名・初期開度・目標温度の
+  名前を受け取る(C版名の `ValvControl` は parseValvControl の結果を渡す)。`resolveContlLoad` は `LOAD:` の後ろの
+  名前(nil は `LOAD` 単独)を受け取る。条件式だけは名前の形の `ContlCond` にして `buildContlCond` に渡す
+  (`ContlCond` は実行時に動的カーテンの条件式の文字列を解釈する `ctifdecode` と共有する名前の形)。
+- 同じセクションが2回以上あるテキストの前のセクション(`buildOrder` の `sec`)は従来どおりその位置で
+  セクションだけを lift して(`liftSection`)、その Building から同じ buildXxx で構築する。
+
+参照の名前への戻し方は純粋(Building を読むだけ)なので、要素をまとめて先に戻していた以前と1つずつ戻す今とで
+結果・メッセージの順は変わらない。
+
+検証: 14bc903 と変更後で、比較テストの入力・シード・回帰ケース・`entry_section_order_test.go` の入力・
+2回目/順序を変えたセクションと SYSCMP の書き方の入力(125)と、シードの SYSCMP・SYSPTH・CONTL の各行を
+削除・複製・語を置き換えた入力・セクションを複製/削除/末尾へ移動した入力(1878)の計 2315 入力で、
+結果(終了コード)・全出力ファイル(.es と中間ファイル)のハッシュ・標準出力のハッシュ・`xxx` のメッセージが全部同じ。
+メッセージの変更は無い。snapshot check は 116 ケース 3283 ファイル完全一致。
 
 ## context による中断(完了)
 

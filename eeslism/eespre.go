@@ -141,6 +141,10 @@ type inputSrc struct {
 	schnma  []int // schnma(`%sn` 行)の同上
 	week    int   // WEEK の行(無ければ 0)
 	wbmlist int   // `wbmlist=` の行(無ければ 0)
+
+	// wbmlistAt は各 `wbmlist=` の位置(その前にある bdata の改行以外のトークンの数)。
+	// parseInputDocument が、データセットの外に書かれているかを調べるのに使う。
+	wbmlistAt []int
 }
 
 // eespre は Eespre の本体で、トークンと元の入力の行の対応(inputSrc)も返す(Go 独自)。
@@ -265,16 +269,28 @@ func eespre(Simc *SIMCONTL, bdata0 string, lineMap []int, Ipath string, key *int
 			continue
 		}
 
-		// 壁体の材料定義リストを指定
+		// 壁体の材料定義リストを指定(論理行の先頭の `wbmlist=<ファイル名> ;`)。
+		// C版は `wbmlist=` の次の語を `;` とみなして読み捨てる(`;` が無いと次の語を失う)。
+		// Go 版は `wbmlist=<ファイル名>` の次が `;` でなければ入力エラー。データセットの中に
+		// 書かれたものは parseInputDocument が入力エラーにする(wbmlistAt)。
 		if strings.HasPrefix(s, "wbmlist=") {
 			if st = strings.IndexRune(s, ';'); st != -1 {
 				s = s[:st+1]
 			} else {
-				fmt.Fscanf(fi, "%*s")
+				p := tokens.GetPos()
+				next := tokens.GetToken()
+				for next == "\n" {
+					next = tokens.GetToken()
+				}
+				if next != ";" || len(s) == len("wbmlist=") {
+					inputErrorExit(Simc.msg(), "<eespre>", fmt.Sprintf("%s: 壁体材料リストは wbmlist=<ファイル名> ; と書いてください", s), 1)
+				}
+				tokens.RestorePos(p) // `;` は従来どおり本体に残す
 			}
 
 			Simc.Fbmlist = s[8:]
 			src.wbmlist = tokens.prevLine()
+			src.wbmlistAt = append(src.wbmlistAt, len(src.bdata))
 		} else if s == "WEEK" {
 			*key = 1
 			src.week = tokens.prevLine()
@@ -292,6 +308,15 @@ func eespre(Simc *SIMCONTL, bdata0 string, lineMap []int, Ipath string, key *int
 			tokens.RestorePos(pos)
 			line := tokens.GetLogicalLine()
 			src.bdata = append(src.bdata, tokens.lastLineTokens()...)
+
+			// 論理行の途中の `wbmlist=`(`WALL wbmlist=... ;` のように同じ論理行に続けた
+			// もの、`;` を忘れて前の文に続いたもの)。C版は語ごとに拾うが、Go 版はここでは
+			// 拾えず壁体名などとして読んでしまうので、入力エラーとする。
+			for _, item := range line {
+				if strings.HasPrefix(item, "wbmlist=") {
+					inputErrorExit(Simc.msg(), "<eespre>", fmt.Sprintf("%s: wbmlist= は WALL などのデータセットの中や文の途中には書けません。データセットの外(WALL の前など)に独立した文 wbmlist=<ファイル名> ; として書いてください", item), 1)
+				}
+			}
 
 			// `*` で終わる場合は空セクションを挿入
 			// SYSCMPでは `_OA101	-type FLI	-V t=Ta x=xa * ;`のように*で終端することがある

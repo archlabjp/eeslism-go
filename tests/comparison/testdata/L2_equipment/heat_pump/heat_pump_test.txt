@@ -91,5 +91,3 @@ CONTL
 	! 暖房スケジュール（6:00-22:00）
 	%s -s HeatingSchedule 600-(-)-2200 ;
 *
-
-END

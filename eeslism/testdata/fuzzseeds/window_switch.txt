@@ -64,5 +64,3 @@ SYSPTH
 	HeatPath -sys A -f W
 		> (0.01) Boiler1 > ;
 *
-
-END

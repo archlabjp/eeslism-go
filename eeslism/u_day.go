@@ -54,3 +54,22 @@ func FNNday(Mo int, Nd int) int {
 	}
 	return int((153*(Mo-1)+2*(Mo2)-9*(Mo3))/5 + Nd)
 }
+
+/*
+checkMonthDay は入力に書かれた月日 Mo/Nd が実在する日付かを調べる(Go 独自の関数)。
+月の日数は Building の検査(building_validate.go の monthDays)と同じで、2/29 は書ける
+(EESLISM は閏年を扱わないので 3/1 と同じ通日になる)。
+
+C版 FNNday は月日を検査しないので、月 13 や 2/30 のような日付を書いても別の通日
+(2/30 なら 3/2)として黙って計算を続ける。Go 版は入力エラーとして打ち切る。
+誤りなら月日の範囲を示すメッセージを返し、正しければ "" を返す。
+*/
+func checkMonthDay(Mo, Nd int) string {
+	if Mo < 1 || Mo > 12 {
+		return fmt.Sprintf("%d/%d: 月は 1〜12 で指定してください", Mo, Nd)
+	}
+	if Nd < 1 || Nd > monthDays[Mo] {
+		return fmt.Sprintf("%d/%d: %d月の日は 1〜%d で指定してください", Mo, Nd, Mo, monthDays[Mo])
+	}
+	return ""
+}

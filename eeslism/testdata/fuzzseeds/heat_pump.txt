@@ -67,5 +67,3 @@ CONTL
 
 	%s -s HeatingSchedule 600-(-)-2200 ;
 *
-
-END

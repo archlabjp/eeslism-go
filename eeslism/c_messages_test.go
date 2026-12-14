@@ -52,34 +52,60 @@ func TestCEespreTail(t *testing.T) {
 	}
 }
 
-// 入力が `END` で終わるときの C版の出力:
-//
-//	=== E
-//	xxx <Eeinput> xxx xxxxx (Eeinput) xxxxx :   E
-//	=== *
-//
+// データセット名の通常メッセージ "=== <名前>"。
 // 本体の SCHTB データセット(`%s` 行は振り分け済みで空)は警告を出さない。
 // ROOM の終端 `*` は Roomdata が消費するので "=== *" は末尾の1回だけ。
 func TestParseInputDocument_SectionMarkers(t *testing.T) {
 	Simc := NewSIMCONTL()
 	Simc.Title = "  Test   " // Eespre が設定する値
-	bdata := "TITLE\nTest ;\nSCHTB\n*\nROOM\nR1 Vol=1.0 ;\n*\n*\nEND\n"
+	bdata := "TITLE\nTest ;\nSCHTB\n*\nROOM\nR1 Vol=1.0 ;\n*\n*\n*\n"
 
 	var stdout strings.Builder
 	Simc.Stdout = &stdout
 	parseInputDocument("../Base", bdata, "", "*\n", "*\n", Simc, 0, nil)
 	out := stdout.String()
 
-	want := "=== TITLE\n  Test   \n=== SCHTB\n=== ROOM\n=== E\nxxx <Eeinput> xxx xxxxx (Eeinput) xxxxx :   E\n=== *\n"
+	want := "=== TITLE\n  Test   \n=== SCHTB\n=== ROOM\n=== *\n"
 	if out != want {
 		t.Errorf("stdout =\n%s\nwant\n%s", out, want)
 	}
 }
 
-// 入力が余分な `*` で終わるとき(多くの入力)、C版はそこで読み取りを終える。
+// データセットの並びの誤りは入力エラー。C版は
+//   - 入力末尾の `END` を eespre が `E` と `*` に書き換え、`<Eeinput> E` の警告を出して終える。
+//   - 不明なデータセット名(`AAPL` のような綴り誤り)は警告を出し、本体の語を1語ずつ
+//     データセット名として読み進める(本体中の `*` で入力が終わったとみなし、以降を黙って捨てる)。
+//   - `%s` / `%sn` を付けない旧書式の SCHTB / SCHNM は読み方が崩れる。
+func TestParseInputDocument_BadDatasetStops(t *testing.T) {
+	cases := []struct{ name, bdata, want string }{
+		{"END", "SCHTB\n*\nROOM\nR1 Vol=1.0 ;\n*\n*\nEND\n", "xxx <Eeinput> xxx END: 入力の最後に END は使えません"},
+		{"末尾の余分な語", "SCHTB\n*\nFOO\n", "xxx <Eeinput> xxx FOO: 入力の最後に余分な語があります"},
+		{"不明なデータセット名", "SCHTB\n*\nAAPL\nLight -room R1 ;\n*\n*\n", "xxx <Eeinput> xxx AAPL: 不明なデータセット名です"},
+		{"旧書式の SCHTB", "SCHTB\n-v X 0-(1)-2400 ;\n*\n*\n", "xxx <Eeinput> xxx SCHTB: SCHTB の中に %s で始まらない語 -v があります。定義は各行の先頭に %s を付けて"},
+		{"旧書式の SCHNM", "SCHNM\n-v X Y ;\n*\n*\n", "xxx <Eeinput> xxx SCHNM: SCHNM の中に %sn で始まらない語 -v があります。定義は各行の先頭に %sn を付けて"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			Simc := NewSIMCONTL()
+			var stdout strings.Builder
+			Simc.Stdout = &stdout
+			ee := catchExitError(t, func() {
+				parseInputDocument("../Base", c.bdata, "", "*\n", "*\n", Simc, 0, nil)
+			})
+			if ee == nil || ee.Code != 1 {
+				t.Fatalf("入力エラーで止まらない: %v (stdout=%q)", ee, stdout.String())
+			}
+			if !strings.Contains(stdout.String(), c.want) {
+				t.Errorf("stdout = %q, want %q を含む", stdout.String(), c.want)
+			}
+		})
+	}
+}
+
+// 入力の最後の `*`(データセット名の位置にある `*`)で読み取りを終える(多くの入力)。
 func TestParseInputDocument_StopsAtStar(t *testing.T) {
 	Simc := NewSIMCONTL()
-	bdata := "SCHTB\n*\n*\nNOSUCH\n"
+	bdata := "SCHTB\n*\n*\n"
 
 	var stdout strings.Builder
 	Simc.Stdout = &stdout
@@ -89,6 +115,31 @@ func TestParseInputDocument_StopsAtStar(t *testing.T) {
 	want := "=== SCHTB\n=== *\n"
 	if out != want {
 		t.Errorf("stdout =\n%s\nwant\n%s", out, want)
+	}
+}
+
+// 最後の `*` の後にデータがあれば入力エラー。C版はそこで読み取りを終え、後ろのデータセットを
+// 黙って捨てる(データセットの間に余分な `*` があると以降が読まれない)。
+func TestParseInputDocument_DataAfterEndStarStops(t *testing.T) {
+	cases := []struct{ name, bdata, want string }{
+		{"余分な * の後のデータセット", "SCHTB\n*\n*\nEXSRF\nr=0.2 ;\n*\n", "xxx <Eeinput> xxx EXSRF: 入力の終わりを示す * の後にデータがあります"},
+		{"最後の * の後の END", "SCHTB\n*\n*\nEND\n", "xxx <Eeinput> xxx END: 入力の最後に END は使えません"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			Simc := NewSIMCONTL()
+			var stdout strings.Builder
+			Simc.Stdout = &stdout
+			ee := catchExitError(t, func() {
+				parseInputDocument("../Base", c.bdata, "", "*\n", "*\n", Simc, 0, nil)
+			})
+			if ee == nil || ee.Code != 1 {
+				t.Fatalf("入力エラーで止まらない: %v (stdout=%q)", ee, stdout.String())
+			}
+			if !strings.Contains(stdout.String(), c.want) {
+				t.Errorf("stdout = %q, want %q を含む", stdout.String(), c.want)
+			}
+		})
 	}
 }
 

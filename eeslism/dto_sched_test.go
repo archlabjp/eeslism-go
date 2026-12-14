@@ -171,7 +171,7 @@ func schedCmpOptions() cmp.Options {
 // --------------------------------------------------------------------
 
 func TestParseSchtb(t *testing.T) {
-	got := parseSchtb(NewEeTokens(schtbSampleText))
+	got := parseSchtb(NewEeTokens(schtbSampleText), stderrMsg())
 
 	if diff := cmp.Diff(schtbSampleInput(), got); diff != "" {
 		t.Errorf("parseSchtb (-want +got):\n%s", diff)
@@ -188,7 +188,7 @@ func TestParseSchtb_UppercaseAliases(t *testing.T) {
 		"-s ", "SW ",
 	).Replace(schtbSampleText)
 
-	if diff := cmp.Diff(schtbSampleInput(), parseSchtb(NewEeTokens(upper))); diff != "" {
+	if diff := cmp.Diff(schtbSampleInput(), parseSchtb(NewEeTokens(upper), stderrMsg())); diff != "" {
 		t.Errorf("大文字別名で DTO が変わった (-want +got):\n%s", diff)
 	}
 }
@@ -199,7 +199,7 @@ func TestParseSchtb_UppercaseAliases(t *testing.T) {
 // 旧 Go 実装は GetLogicalLine() の戻り値をそのまま数えていたため、
 // `-v` / `-s` / `-wkd` の末尾に stime=etime=0 のダミー要素ができていた。
 func TestParseSchtb_TerminatorIsNotAnElement(t *testing.T) {
-	in := parseSchtb(NewEeTokens("-v A 0-(1.0)-2400 ;\n-s B 0-(H)-2400 ;\n-wkd C Mon ;\n*\n"))
+	in := parseSchtb(NewEeTokens("-v A 0-(1.0)-2400 ;\n-s B 0-(H)-2400 ;\n-wkd C Mon ;\n*\n"), stderrMsg())
 
 	if n := len(in.ValueSchedules[0].Periods); n != 1 {
 		t.Errorf("-v の時間帯数 = %d, want 1 (`;` が要素に混ざっている)", n)
@@ -224,7 +224,7 @@ func TestParseSchtb_TerminatorIsNotAnElement(t *testing.T) {
 
 // 時間帯を1つも持たない定義(`%s -s ACOFF ;` は実データにある)。
 func TestParseSchtb_EmptyDefinition(t *testing.T) {
-	in := parseSchtb(NewEeTokens("-v TrsetI ;\n-s ACOFF ;\n*\n"))
+	in := parseSchtb(NewEeTokens("-v TrsetI ;\n-s ACOFF ;\n*\n"), stderrMsg())
 
 	if len(in.ValueSchedules) != 1 || in.ValueSchedules[0].Name != "TrsetI" ||
 		len(in.ValueSchedules[0].Periods) != 0 {
@@ -250,7 +250,7 @@ func TestParseSchtb_EmptyDefinition(t *testing.T) {
 // C版は「`-` を含まない → 季節名」「`(` を含まない → 設定値名」で要素を分類するので、
 // 1つのブロックに複数の定義を書ける。**実データには無い形**。
 func TestParseSchtb_MultipleDefinitionsInOneBlock(t *testing.T) {
-	in := parseSchtb(NewEeTokens("-ssn A 1/1-3/31 B 4/1-6/30 ;\n-v X 0-(1.0)-1200 Y 1201-(2.0)-2400 ;\n*\n"))
+	in := parseSchtb(NewEeTokens("-ssn A 1/1-3/31 B 4/1-6/30 ;\n-v X 0-(1.0)-1200 Y 1201-(2.0)-2400 ;\n*\n"), stderrMsg())
 
 	want := &SchtbInput{
 		Seasons: []SeasonDef{
@@ -275,38 +275,53 @@ func TestParseSchtb_MultipleDefinitionsInOneBlock(t *testing.T) {
 	}
 }
 
-// 切替コードの読み取りに失敗したときは直前のコードが残る
-// (C版 eschdata.c の `char code` が関数スコープのローカルであることの再現)。
-func TestParseSchtb_SwitchCodeCarriesOverOnScanFailure(t *testing.T) {
-	in := parseSchtb(NewEeTokens("-s A 0-(H)-1200 (bogus 1201-(C)-2400 ;\n*\n"))
-
-	got := make([]string, 0, len(in.SwitchSchedules[0].Periods))
-	for _, p := range in.SwitchSchedules[0].Periods {
-		got = append(got, p.Mode)
+// 書式に合わない SCHTB の要素は入力エラー(C版は sscanf の読み損ねを検査せず、切替コードに
+// 直前の値を使う・時分を読み残すなどして黙って続行する)。
+func TestParseSchtb_BadElementsStop(t *testing.T) {
+	cases := []struct{ name, in, want string }{
+		{"切替コードが読めない", "-s A 0-(H)-1200 (bogus 1201-(C)-2400 ;\n*\n", "-s A (bogus: 時間帯は"},
+		{"最初の時間帯から読めない", "-s A (bogus ;\n*\n", "-s A (bogus: 時間帯は"},
+		{"切替コードが2文字", "-s A 0-(ON)-2400 ;\n*\n", "-s A 0-(ON)-2400: 時間帯は"},
+		{"設定値の小数点がカンマ", "-v Z 000-(21,5)-2400 ;\n*\n", "-v Z 000-(21,5)-2400: 時間帯は"},
+		{"設定値の後ろのゴミ", "-v Z 000-(21)-2400x ;\n*\n", "-v Z 000-(21)-2400x: 時間帯は"},
+		{"時刻 2500", "-v Z 000-(21)-2500 ;\n*\n", "-v Z 000-(21)-2500: 時分は"},
+		{"分が 60", "-s A 0860-(H)-2400 ;\n*\n", "-s A 0860-(H)-2400: 時分は"},
+		{"曜日名の誤り", "-wkd Weekday Mon Tues ;\n*\n", "-wkd Weekday Tues: 曜日名は"},
+		{"季節の期間の書式", "-ssn Summer 6/1-9/30x ;\n*\n", "-ssn Summer 6/1-9/30x: 季節の期間は"},
+		{"季節の存在しない日", "-ssn Summer 6/1-9/31 ;\n*\n", "-ssn Summer 6/1-9/31: 9/31: 9月の日は 1〜30"},
+		{"季節名の無い期間", "-ssn 6/1-9/30 ;\n*\n", "-ssn  6/1-9/30: 期間の前に季節名"},
+		{"設定値名の無い時間帯", "-v 0-(1)-2400 ;\n*\n", "-v  0-(1)-2400: 時間帯の前に設定値名"},
+		{"不明なブロック種別", "-x Y ;\n*\n", "-x: SCHTB の定義は"},
+		{"空の -wkd", "-wkd ;\n*\n", "-wkd  ;: 曜日設定名がありません"},
 	}
-	if diff := cmp.Diff([]string{"H", "H", "C"}, got); diff != "" {
-		t.Errorf("切替コードの引き継ぎ (-want +got):\n%s", diff)
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			var ee *ExitError
+			out := captureMsg(func(o msgOut) {
+				ee = catchExitError(t, func() { parseSchtb(NewEeTokens(c.in), o) })
+			})
+			if ee == nil || ee.Code != 1 {
+				t.Fatalf("入力エラーで止まらない: %v (out=%q)", ee, out)
+			}
+			if !strings.Contains(out, "<Schtable>") || !strings.Contains(out, c.want) {
+				t.Errorf("メッセージ = %q, want %q を含む", out, c.want)
+			}
+		})
 	}
 }
 
-// 最初の時間帯からコードが読めない場合は空(build で ControlSWType(0))。
-func TestParseSchtb_SwitchCodeUnreadableIsEmpty(t *testing.T) {
-	in := parseSchtb(NewEeTokens("-s A (bogus ;\n*\n"))
-
-	if got := in.SwitchSchedules[0].Periods[0].Mode; got != "" {
-		t.Errorf("Mode = %q, want \"\"", got)
-	}
-
-	var schdl SCHDL
-	buildSchtb(liftedSchedules(in, nil), &schdl)
-	if got := schdl.Dscw[0].mode[0]; got != ControlSWType(0) {
-		t.Errorf("mode[0] = %q, want NUL", got)
+// 時間帯の抜け(どの時間帯にも当たらない時刻)は「指定なし」として使う正しい入力がありうるので
+// 止めない(scwmode は 'x'、schval は -999 を返す)。
+func TestParseSchtb_GapIsAccepted(t *testing.T) {
+	in := parseSchtb(NewEeTokens("-v A 800-(1.0)-1200 1300-(2.0)-1800 ;\n-s B 800-(H)-1200 ;\n*\n"), stderrMsg())
+	if n := len(in.ValueSchedules[0].Periods); n != 2 {
+		t.Errorf("-v の時間帯数 = %d, want 2", n)
 	}
 }
 
 // 指数表記の設定値(`2.50E-02`)が読めること。実データ(標準住宅の換気量)にある。
 func TestParseSchtb_ExponentialValue(t *testing.T) {
-	in := parseSchtb(NewEeTokens("-v Kvent 601-(2.50E-02)-700 ;\n*\n"))
+	in := parseSchtb(NewEeTokens("-v Kvent 601-(2.50E-02)-700 ;\n*\n"), stderrMsg())
 
 	if got := in.ValueSchedules[0].Periods[0].Value; got != 2.50e-02 {
 		t.Errorf("Value = %v, want 0.025", got)
@@ -938,7 +953,7 @@ func TestSched_TextAndProgrammaticPathsAgree(t *testing.T) {
 
 // DTO は JSON にそのままシリアライズでき、往復しても構築結果が変わらない。
 func TestSchtbInput_JSONRoundTrip(t *testing.T) {
-	orig := parseSchtb(NewEeTokens(schtbSampleText))
+	orig := parseSchtb(NewEeTokens(schtbSampleText), stderrMsg())
 
 	b, err := json.Marshal(orig)
 	if err != nil {

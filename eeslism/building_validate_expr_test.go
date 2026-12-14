@@ -108,8 +108,6 @@ CONTL
 	TVALV HotValv -init 0.5 -Tout Tdhw ;
 	LOAD:H Boiler1_Tout=Tbo ;
 *
-
-END
 `
 
 func parseExprInput(t *testing.T, input string) *Building {

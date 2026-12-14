@@ -171,8 +171,8 @@ type DayweekTable struct {
 	// 該当日の曜日は 7(`Hol`)で上書きされる。
 	Holidays []MonthDay `json:"holidays,omitempty"`
 
-	// startErr は Start が nil になった理由。旧実装(および C版の fscanf 失敗)と
-	// panic 値を一致させるためだけに持つ非公開フィールド。
+	// startErr は Start が nil になった理由(fscanf の失敗)。buildDayweek は Start が nil なら
+	// 入力エラーで止める(旧実装はこの値で panic していた)。
 	startErr error
 }
 

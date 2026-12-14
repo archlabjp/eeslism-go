@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -387,13 +388,35 @@ func TestParseGdat_TinitPrefixMatchesCVersion(t *testing.T) {
 	}
 }
 
-// GDAT 直下の未知キーは、その論理行の先頭トークンを添えて警告する。
-// (旧 Go 版は関数先頭で宣言した使い回しの変数を出しており、
-// FILE/PRINT の中でシャドウされるため無関係の値が出ていた。)
-func TestParseGdat_UnknownSectionKeyIsIgnored(t *testing.T) {
-	in := parseGdat(gdatSection(t, "GDAT\n\tXXXX abc ;\n\tRUN 1/1-1/2 ;\n*\n"), stderrMsg())
-	if in.Run == nil || in.Run.Start == nil {
-		t.Fatalf("未知キーの後も RUN が読めるべき: %+v", in)
+// GDAT の誤った指定は入力エラー(C版は警告を出して続行する・黙って読み捨てる・
+// 読めなかった月日を 0 として使う)。
+func TestParseGdat_BadInputStops(t *testing.T) {
+	cases := []struct{ name, in, want string }{
+		{"不明な行キーワード", "GDAT\n\tXXXX abc ;\n\tRUN 1/1-1/2 ;\n*\n", "XXXX: GDAT の行は FILE / RUN / PRINT"},
+		{"FILE の不明キー", "GDAT\n\tFILE w=a.has wx=b ;\n*\n", "wx=b: FILE に指定できるのは"},
+		{"FILE の = の無い語", "GDAT\n\tFILE w=a.has bogus ;\n*\n", "bogus: FILE に指定できるのは"},
+		{"Tinit に = が無い", "GDAT\n\tRUN Tinit 1/1-1/2 ;\n*\n", "Tinit: 初期温度は Tinit=<温度>"},
+		{"RUN の未知の key=", "GDAT\n\tRUN 1/1-1/2 dtime=600 ;\n*\n", "dtime=600: RUN に指定できるキーは"},
+		{"RUN のその他の語", "GDAT\n\tRUN 1/1-1/2 fast ;\n*\n", "fast: RUN に指定できない語です"},
+		{"RUN の期間の後ろのゴミ", "GDAT\n\tRUN 1/1-1/2x ;\n*\n", "1/1-1/2x: 計算期間は"},
+		{"RUN の存在しない日付", "GDAT\n\tRUN 1/1-2/30 ;\n*\n", "RUN 2/30: 2月の日は 1〜29"},
+		{"RUN の月 13", "GDAT\n\tRUN (13/1) 1/1-1/2 ;\n*\n", "RUN 13/1: 月は 1〜12"},
+		{"PRINT の未知の語", "GDAT\n\tRUN 1/1-1/2 ;\n\tPRINT *wdd ;\n*\n", "*wdd: PRINT に指定できるのは"},
+		{"PRINT の存在しない日付", "GDAT\n\tRUN 1/1-1/2 ;\n\tPRINT 4/31 ;\n*\n", "PRINT 4/31: 4月の日は 1〜30"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			var ee *ExitError
+			out := captureMsg(func(o msgOut) {
+				ee = catchExitError(t, func() { checkGdat(parseGdat(gdatSection(t, c.in), o), o) })
+			})
+			if ee == nil || ee.Code != 1 {
+				t.Fatalf("入力エラーで止まらない: %v (out=%q)", ee, out)
+			}
+			if !strings.Contains(out, "<Gdata>") || !strings.Contains(out, c.want) {
+				t.Errorf("メッセージ = %q, want %q を含む", out, c.want)
+			}
+		})
 	}
 }
 

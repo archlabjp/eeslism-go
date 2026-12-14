@@ -328,11 +328,6 @@ func (v *validator) materialsAndWalls() {
 		v.positive(p+".conductivity", &c)
 		v.nonNegative(p+".volumetricHeatCapacity", &h)
 	}
-	if b.Walls.Len() > 0 {
-		if _, ok := b.Materials.IDByName("ali"); !ok {
-			v.add("materials", "required", "壁体の室内側に使う材料 \"ali\"(内表面熱伝達率)がありません")
-		}
-	}
 	for i, w := range b.Walls.items {
 		p := elemPath("walls", i, w.Name)
 		if w.Kind != "" && !strings.ContainsRune("ERFicf", rune(w.Kind[0])) || len(w.Kind) > 1 {

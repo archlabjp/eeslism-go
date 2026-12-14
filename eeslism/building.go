@@ -551,8 +551,9 @@ type ExteriorAzimuth struct {
 type Material struct {
 	ID MaterialID `json:"id"`
 	// Name は材料コード。同じコードが複数あると先に並んだものが使われる。
-	// 壁体の室内側先頭には必ずコード "ali"(内表面熱伝達率)の材料が使われるので、
-	// 壁体を使うなら "ali" が必要。
+	// 壁体の室内側先頭には必ずコード "ali"(内表面熱伝達率)の材料が使われる。Materials に
+	// "ali" が無ければ、計算(Run)はカタログ(EntryOptions.CatalogFS)の wbmlist.efl の "ali" を使う
+	// (Format のテキストを C 版が計算するときと同じ。標準カタログでは 9.3 W/(m2·K))。
 	Name string `json:"name"`
 	// Conductivity は熱伝導率 [W/(m·K)](厚さの無い層では熱コンダクタンス [W/(m2·K)])。
 	Conductivity float64 `json:"conductivity"`
@@ -1268,6 +1269,19 @@ func (b *Building) referrers(id string) []string {
 	}
 	return refs
 }
+
+// needsCatalogAli は、壁体があるのに材料 "ali"(室内側の表面熱伝達)が b.Materials に無いか。
+// そのとき計算はカタログの wbmlist.efl の "ali" を使う(Material の説明)。
+func (b *Building) needsCatalogAli() bool {
+	if b.Walls.Len() == 0 {
+		return false
+	}
+	_, ok := b.Materials.IDByName("ali")
+	return !ok
+}
+
+// defaultAli は FormatMaterials が "ali" の無い Building に書き足す値(Base/wbmlist.efl と同じ)。
+var defaultAli = WallMaterial{Code: "ali", Cond: 9.3, Cro: 0}
 
 // defaultWall は壁体を指定しない部位 kind が使う壁体を返す。名前が無く部位が kind の
 // 最後の壁体、それが無ければ最初の壁体(buildRoom の既定壁体番号 DFWL の初期値が 0 のため)。

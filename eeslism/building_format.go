@@ -94,6 +94,7 @@ func (b *Building) FormatWith(w io.Writer, opts FormatOptions) error {
 // 「名前 熱伝導率[W/(m·K)] 容積比熱[kJ/(m3·K)]」の行)で w に書く(Go 独自)。
 // FormatOptions.MaterialCatalog の名前でカタログに置けば、Format のテキストがこの材料で計算される。
 // 値は lower と同じ換算(容積比熱 J → kJ。build で元の値に戻る最短の10進表記)で書く。
+// 壁体があって材料 "ali" が無ければ、標準カタログ(Base/wbmlist.efl)と同じ "ali 9.3 0" を最後に書き足す。
 func (b *Building) FormatMaterials(w io.Writer) error {
 	if b == nil {
 		return errNilBuilding
@@ -101,6 +102,9 @@ func (b *Building) FormatMaterials(w io.Writer) error {
 	var catalog []WallMaterial
 	for _, m := range b.Materials.items {
 		catalog = append(catalog, WallMaterial{Code: m.Name, Cond: m.Conductivity, Cro: croFromSI(m.VolumetricHeatCapacity)})
+	}
+	if b.needsCatalogAli() {
+		catalog = append(catalog, defaultAli)
 	}
 	bw := bufio.NewWriter(w)
 	fmt.Fprintf(bw, "!\t材料名\t熱伝導率[W/mK]\t容積比熱[kJ/m3K]\n")

@@ -219,7 +219,6 @@ func TestBuilding_ValidateCodes(t *testing.T) {
 		{"thickness", func(b *Building) { b.Walls.At(0).Layers[1].Thickness = fptr(-1) }, "walls[ExtWall].layers[1].thickness range"},
 		{"divisions", func(b *Building) { d := 0; b.Walls.At(0).Layers[1].Divisions = &d }, "walls[ExtWall].layers[1].divisions range"},
 		{"too many nodes", func(b *Building) { d := 2000; b.Walls.At(0).Layers[1].Divisions = &d }, "walls[ExtWall].layers range"},
-		{"no ali", func(b *Building) { b.Materials.At(0).Name = "xx" }, "materials required"},
 		{"relative azimuth order", func(b *Building) {
 			b.ExteriorSurfaces.At(0).Azimuth = ExteriorAzimuth{Kind: AzimuthRelative, Ref: b.ExteriorSurfaces.At(1).ID}
 		}, "exteriorSurfaces[south].azimuth.ref order"},

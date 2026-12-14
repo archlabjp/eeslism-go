@@ -330,7 +330,9 @@ func viaBuilding(doc *InputDocument) (out *InputDocument) {
 	if err != nil {
 		return doc
 	}
-	if b.Validate() != nil {
+	if b.Validate() != nil || b.needsCatalogAli() {
+		// "ali" の無い材料カタログ(wbmlist=)は C版と同じ build のエラーにする
+		// (Building 経路はカタログの wbmlist.efl から "ali" を引き直すので)
 		return doc
 	}
 	lowered, err := b.lowerInputDocument()

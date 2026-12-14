@@ -1,0 +1,6 @@
+  L2-10b  EVPCOOLING  ON  State  Test   ;
+ 1
+Mo	Nd	TestRoom	0-E_Ts	0-E_Tsmax	0-E_Tsmin	0-E_Qih	0-E_Qic	1-E_Ts	1-E_Tsmax	1-E_Tsmin	1-E_Qih	1-E_Qic	2-E_Ts	2-E_Tsmax	2-E_Tsmin	2-E_Qih	2-E_Qic	3-E_Ts	3-E_Tsmax	3-E_Tsmin	3-E_Qih	3-E_Qic	4-R_Ts	4-R_Tsmax	4-R_Tsmin	4-R_Qih	4-R_Qic	5-F_Ts	5-F_Tsmax	5-F_Tsmin	5-F_Qih	5-F_Qic	
+7	20		24.43	24.89	23.94	0.323	0	24.42	24.88	23.92	0.253	-0.000293	24.44	24.91	23.94	0.22	-1.54e-05	24.44	24.89	23.95	0.232	0	24.29	24.78	23.78	0	-0.739	24.20	24.62	23.72	0	-1.56	
+7	21		25.31	25.82	24.89	0.455	0	25.29	25.81	24.88	0.382	0	25.34	25.90	24.90	0.381	0	25.34	25.83	24.89	0.383	0	25.22	25.73	24.78	0.114	-0.0941	25.03	25.49	24.62	0	-1.79	
+-999

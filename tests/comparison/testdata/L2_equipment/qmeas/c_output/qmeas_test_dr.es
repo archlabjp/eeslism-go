@@ -1,0 +1,56 @@
+_dr#
+-ver ES4.6
+-t   L2-12  QMEAS  Heat  Meter  Test    ;
+-dtf qmeas_test.txt
+-w tokyo_3column_SI.has
+-tid d
+-tmid MD
+-u t_C x_kg/kg r_% q_W e_W Q_kWh E_kWh ;
+-dtm 3600
+-Ntime 7
+-cat
+ROOM 1
+ TestRoom 5 26 24 0 0 2
+*
+#
+TestRoom_Ht H d TestRoom_Tr T f TestRoom_ttn h d TestRoom_Trn t f TestRoom_ttm h d TestRoom_Trm t f
+TestRoom_Hx H d TestRoom_xr X f TestRoom_txn h d TestRoom_xrn x f TestRoom_txm h d TestRoom_xrm x f
+TestRoom_Hr H d TestRoom_RH R f TestRoom_trn h d TestRoom_RHn r f TestRoom_trm h d TestRoom_RHm r f
+TestRoom_Hs H d TestRoom_Ts T f TestRoom_tsn h d TestRoom_Tsn t f TestRoom_tsm h d TestRoom_Tsm t f
+TestRoom:FloorPanel_Qh Q f TestRoom:FloorPanel_Qc Q f 
+01 01
+24 13.36 800 12.87 1600 13.75 24 0.0053 2400 0.0053 2400 0.0053
+24 56 1600 54 800 57 24 13.36 700 12.87 1600 13.76
+54.40 -0.00
+
+01 02
+24 13.39 800 13.06 1600 13.65 24 0.0053 2400 0.0053 2400 0.0053
+24 56 1600 55 800 57 24 13.39 800 13.06 1600 13.66
+54.40 -0.00
+
+01 03
+24 13.49 700 13.04 1800 13.86 24 0.0053 2400 0.0053 2400 0.0053
+24 55 1800 54 700 57 24 13.49 700 13.04 1800 13.86
+54.40 -0.00
+
+01 04
+24 13.79 700 13.29 1800 14.16 24 0.0053 2400 0.0053 2400 0.0053
+24 54 1800 53 700 56 24 13.79 700 13.29 1800 14.16
+54.40 -0.00
+
+01 05
+24 14.13 700 13.82 1600 14.43 24 0.0053 2400 0.0053 2400 0.0053
+24 53 1600 52 700 54 24 14.13 700 13.82 1600 14.43
+54.40 -0.00
+
+01 06
+24 13.73 2400 13.49 100 14.02 24 0.0053 2400 0.0053 2400 0.0053
+24 54 100 53 2400 55 24 13.73 2400 13.48 100 14.02
+54.40 -0.00
+
+01 07
+24 13.10 2400 12.83 100 13.40 24 0.0053 2400 0.0053 2400 0.0053
+24 57 100 55 2400 58 24 13.10 2400 12.83 100 13.39
+54.40 -0.00
+
+-999

@@ -1,0 +1,49 @@
+_dr#
+-ver ES4.6
+-t   L3-03b  PCM  Wall  Test  Phase  Change    ;
+-dtf pcm_wall_phase_change_test.txt
+-w tokyo_3column_SI.has
+-tid d
+-tmid MD
+-u t_C x_kg/kg r_% q_W e_W Q_kWh E_kWh ;
+-dtm 3600
+-Ntime 7
+-cat
+ROOM 1
+ PCMroom 5 24 24 0 0 0
+*
+#
+PCMroom_Ht H d PCMroom_Tr T f PCMroom_ttn h d PCMroom_Trn t f PCMroom_ttm h d PCMroom_Trm t f
+PCMroom_Hx H d PCMroom_xr X f PCMroom_txn h d PCMroom_xrn x f PCMroom_txm h d PCMroom_xrm x f
+PCMroom_Hr H d PCMroom_RH R f PCMroom_trn h d PCMroom_RHn r f PCMroom_trm h d PCMroom_RHm r f
+PCMroom_Hs H d PCMroom_Ts T f PCMroom_tsn h d PCMroom_Tsn t f PCMroom_tsm h d PCMroom_Tsm t f
+
+06 15
+24 21.46 100 20.88 2400 22.10 24 0.0053 2400 0.0053 2400 0.0053
+24 33 2400 32 100 35 24 21.46 100 20.88 2400 22.10
+
+06 16
+24 22.23 100 22.12 2200 22.37 24 0.0053 2400 0.0053 2400 0.0053
+24 32 2200 32 100 32 24 22.23 100 22.12 2200 22.37
+
+06 17
+24 22.50 800 22.26 2400 22.86 24 0.0053 2400 0.0053 2400 0.0053
+24 31 2400 31 800 32 24 22.50 800 22.26 2400 22.86
+
+06 18
+24 23.19 100 22.87 2400 23.63 24 0.0053 2400 0.0053 2400 0.0053
+24 30 2400 29 100 31 24 23.19 100 22.87 2400 23.63
+
+06 19
+24 24.00 100 23.66 1900 24.31 24 0.0053 2400 0.0053 2400 0.0053
+24 29 1900 28 100 29 24 24.01 100 23.66 1900 24.32
+
+06 20
+24 24.01 2400 23.75 100 24.23 24 0.0053 2400 0.0053 2400 0.0053
+24 29 100 28 2400 29 24 24.01 2400 23.75 100 24.23
+
+06 21
+24 23.49 2400 23.28 100 23.72 24 0.0053 2400 0.0053 2400 0.0053
+24 29 100 29 2400 30 24 23.49 2400 23.27 100 23.72
+
+-999

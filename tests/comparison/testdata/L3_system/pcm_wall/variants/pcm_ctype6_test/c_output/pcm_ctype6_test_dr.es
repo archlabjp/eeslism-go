@@ -1,0 +1,49 @@
+_dr#
+-ver ES4.6
+-t   L3-03f  PCM  Wall  Test  Ctype6    ;
+-dtf pcm_ctype6_test.txt
+-w tokyo_3column_SI.has
+-tid d
+-tmid MD
+-u t_C x_kg/kg r_% q_W e_W Q_kWh E_kWh ;
+-dtm 3600
+-Ntime 7
+-cat
+ROOM 1
+ PCMroom 5 24 24 0 0 0
+*
+#
+PCMroom_Ht H d PCMroom_Tr T f PCMroom_ttn h d PCMroom_Trn t f PCMroom_ttm h d PCMroom_Trm t f
+PCMroom_Hx H d PCMroom_xr X f PCMroom_txn h d PCMroom_xrn x f PCMroom_txm h d PCMroom_xrm x f
+PCMroom_Hr H d PCMroom_RH R f PCMroom_trn h d PCMroom_RHn r f PCMroom_trm h d PCMroom_RHm r f
+PCMroom_Hs H d PCMroom_Ts T f PCMroom_tsn h d PCMroom_Tsn t f PCMroom_tsm h d PCMroom_Tsm t f
+
+07 25
+24 25.93 600 25.49 1900 26.48 24 0.0053 2400 0.0053 2400 0.0053
+24 25 1900 25 600 26 24 25.94 600 25.49 1900 26.48
+
+07 26
+24 27.03 600 26.34 1900 27.71 24 0.0053 2400 0.0053 2400 0.0053
+24 24 1900 23 600 25 24 27.04 600 26.34 1900 27.71
+
+07 27
+24 28.02 500 27.37 1800 28.58 24 0.0053 2400 0.0053 2400 0.0053
+24 23 1800 22 500 23 24 28.02 500 27.37 1800 28.58
+
+07 28
+24 28.56 600 28.26 1800 28.94 24 0.0053 2400 0.0053 2400 0.0053
+24 22 1800 21 600 22 24 28.56 600 28.26 1800 28.94
+
+07 29
+24 28.78 700 28.55 1700 29.01 24 0.0053 2400 0.0053 2400 0.0053
+24 22 1700 21 700 22 24 28.78 700 28.55 1700 29.01
+
+07 30
+24 28.79 600 28.55 1800 28.99 24 0.0053 2400 0.0053 2400 0.0053
+24 22 1800 21 600 22 24 28.79 600 28.55 1800 28.99
+
+07 31
+24 28.95 600 28.49 1800 29.40 24 0.0053 2400 0.0053 2400 0.0053
+24 21 1800 21 600 22 24 28.95 600 28.49 1800 29.40
+
+-999

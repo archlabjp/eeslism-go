@@ -16,3 +16,8 @@
 
 # リファクタ用 Go 出力スナップショット (tests/comparison/snapshot.sh)
 .snapshot/
+
+# C版基準値(TestComparisonBytes が使う)は追跡する。ただし年間計算(標準住宅の本体と annual_test 変種、約490MB)は除く
+!tests/comparison/testdata/**/c_output/*.es
+tests/comparison/testdata/L4_annual/standard_house/c_output/
+tests/comparison/testdata/L4_annual/standard_house/variants/annual_test/c_output/

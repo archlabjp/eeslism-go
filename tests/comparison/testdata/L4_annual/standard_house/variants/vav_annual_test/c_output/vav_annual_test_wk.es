@@ -1,0 +1,367 @@
+Mo Nd Day Week
+ 1  1   1 Hol
+ 1  2   2 Tue
+ 1  3   3 Wed
+ 1  4   4 Thu
+ 1  5   5 Fri
+ 1  6   6 Sat
+ 1  7   7 Sun
+ 1  8   8 Mon
+ 1  9   9 Tue
+ 1 10  10 Wed
+ 1 11  11 Thu
+ 1 12  12 Fri
+ 1 13  13 Sat
+ 1 14  14 Sun
+ 1 15  15 Hol
+ 1 16  16 Tue
+ 1 17  17 Wed
+ 1 18  18 Thu
+ 1 19  19 Fri
+ 1 20  20 Sat
+ 1 21  21 Sun
+ 1 22  22 Mon
+ 1 23  23 Tue
+ 1 24  24 Wed
+ 1 25  25 Thu
+ 1 26  26 Fri
+ 1 27  27 Sat
+ 1 28  28 Sun
+ 1 29  29 Mon
+ 1 30  30 Tue
+ 1 31  31 Wed
+ 2  1  32 Thu
+ 2  2  33 Fri
+ 2  3  34 Sat
+ 2  4  35 Sun
+ 2  5  36 Mon
+ 2  6  37 Tue
+ 2  7  38 Wed
+ 2  8  39 Thu
+ 2  9  40 Fri
+ 2 10  41 Sat
+ 2 11  42 Hol
+ 2 12  43 Mon
+ 2 13  44 Tue
+ 2 14  45 Wed
+ 2 15  46 Thu
+ 2 16  47 Fri
+ 2 17  48 Sat
+ 2 18  49 Sun
+ 2 19  50 Mon
+ 2 20  51 Tue
+ 2 21  52 Wed
+ 2 22  53 Thu
+ 2 23  54 Fri
+ 2 24  55 Sat
+ 2 25  56 Sun
+ 2 26  57 Mon
+ 2 27  58 Tue
+ 2 28  59 Wed
+ 3  1  60 Thu
+ 3  2  61 Fri
+ 3  3  62 Sat
+ 3  4  63 Sun
+ 3  5  64 Mon
+ 3  6  65 Tue
+ 3  7  66 Wed
+ 3  8  67 Thu
+ 3  9  68 Fri
+ 3 10  69 Sat
+ 3 11  70 Sun
+ 3 12  71 Mon
+ 3 13  72 Tue
+ 3 14  73 Wed
+ 3 15  74 Thu
+ 3 16  75 Fri
+ 3 17  76 Sat
+ 3 18  77 Sun
+ 3 19  78 Mon
+ 3 20  79 Tue
+ 3 21  80 Hol
+ 3 22  81 Thu
+ 3 23  82 Fri
+ 3 24  83 Sat
+ 3 25  84 Sun
+ 3 26  85 Mon
+ 3 27  86 Tue
+ 3 28  87 Wed
+ 3 29  88 Thu
+ 3 30  89 Fri
+ 3 31  90 Sat
+ 4  1  91 Sun
+ 4  2  92 Mon
+ 4  3  93 Tue
+ 4  4  94 Wed
+ 4  5  95 Thu
+ 4  6  96 Fri
+ 4  7  97 Sat
+ 4  8  98 Sun
+ 4  9  99 Mon
+ 4 10 100 Tue
+ 4 11 101 Wed
+ 4 12 102 Thu
+ 4 13 103 Fri
+ 4 14 104 Sat
+ 4 15 105 Sun
+ 4 16 106 Mon
+ 4 17 107 Tue
+ 4 18 108 Wed
+ 4 19 109 Thu
+ 4 20 110 Fri
+ 4 21 111 Sat
+ 4 22 112 Sun
+ 4 23 113 Mon
+ 4 24 114 Tue
+ 4 25 115 Wed
+ 4 26 116 Thu
+ 4 27 117 Fri
+ 4 28 118 Sat
+ 4 29 119 Hol
+ 4 30 120 Mon
+ 5  1 121 Tue
+ 5  2 122 Wed
+ 5  3 123 Hol
+ 5  4 124 Hol
+ 5  5 125 Hol
+ 5  6 126 Sun
+ 5  7 127 Mon
+ 5  8 128 Tue
+ 5  9 129 Wed
+ 5 10 130 Thu
+ 5 11 131 Fri
+ 5 12 132 Sat
+ 5 13 133 Sun
+ 5 14 134 Mon
+ 5 15 135 Tue
+ 5 16 136 Wed
+ 5 17 137 Thu
+ 5 18 138 Fri
+ 5 19 139 Sat
+ 5 20 140 Sun
+ 5 21 141 Mon
+ 5 22 142 Tue
+ 5 23 143 Wed
+ 5 24 144 Thu
+ 5 25 145 Fri
+ 5 26 146 Sat
+ 5 27 147 Sun
+ 5 28 148 Mon
+ 5 29 149 Tue
+ 5 30 150 Wed
+ 5 31 151 Thu
+ 6  1 152 Fri
+ 6  2 153 Sat
+ 6  3 154 Sun
+ 6  4 155 Mon
+ 6  5 156 Tue
+ 6  6 157 Wed
+ 6  7 158 Thu
+ 6  8 159 Fri
+ 6  9 160 Sat
+ 6 10 161 Sun
+ 6 11 162 Mon
+ 6 12 163 Tue
+ 6 13 164 Wed
+ 6 14 165 Thu
+ 6 15 166 Fri
+ 6 16 167 Sat
+ 6 17 168 Sun
+ 6 18 169 Mon
+ 6 19 170 Tue
+ 6 20 171 Wed
+ 6 21 172 Thu
+ 6 22 173 Fri
+ 6 23 174 Sat
+ 6 24 175 Sun
+ 6 25 176 Mon
+ 6 26 177 Tue
+ 6 27 178 Wed
+ 6 28 179 Thu
+ 6 29 180 Fri
+ 6 30 181 Sat
+ 7  1 182 Sun
+ 7  2 183 Mon
+ 7  3 184 Tue
+ 7  4 185 Wed
+ 7  5 186 Thu
+ 7  6 187 Fri
+ 7  7 188 Sat
+ 7  8 189 Sun
+ 7  9 190 Mon
+ 7 10 191 Tue
+ 7 11 192 Wed
+ 7 12 193 Thu
+ 7 13 194 Fri
+ 7 14 195 Sat
+ 7 15 196 Sun
+ 7 16 197 Mon
+ 7 17 198 Tue
+ 7 18 199 Wed
+ 7 19 200 Thu
+ 7 20 201 Hol
+ 7 21 202 Sat
+ 7 22 203 Sun
+ 7 23 204 Mon
+ 7 24 205 Tue
+ 7 25 206 Wed
+ 7 26 207 Thu
+ 7 27 208 Fri
+ 7 28 209 Sat
+ 7 29 210 Sun
+ 7 30 211 Mon
+ 7 31 212 Tue
+ 8  1 213 Wed
+ 8  2 214 Thu
+ 8  3 215 Fri
+ 8  4 216 Sat
+ 8  5 217 Sun
+ 8  6 218 Mon
+ 8  7 219 Tue
+ 8  8 220 Wed
+ 8  9 221 Thu
+ 8 10 222 Fri
+ 8 11 223 Sat
+ 8 12 224 Sun
+ 8 13 225 Mon
+ 8 14 226 Tue
+ 8 15 227 Wed
+ 8 16 228 Thu
+ 8 17 229 Fri
+ 8 18 230 Sat
+ 8 19 231 Sun
+ 8 20 232 Mon
+ 8 21 233 Tue
+ 8 22 234 Wed
+ 8 23 235 Thu
+ 8 24 236 Fri
+ 8 25 237 Sat
+ 8 26 238 Sun
+ 8 27 239 Mon
+ 8 28 240 Tue
+ 8 29 241 Wed
+ 8 30 242 Thu
+ 8 31 243 Fri
+ 9  1 244 Sat
+ 9  2 245 Sun
+ 9  3 246 Mon
+ 9  4 247 Tue
+ 9  5 248 Wed
+ 9  6 249 Thu
+ 9  7 250 Fri
+ 9  8 251 Sat
+ 9  9 252 Sun
+ 9 10 253 Mon
+ 9 11 254 Tue
+ 9 12 255 Wed
+ 9 13 256 Thu
+ 9 14 257 Fri
+ 9 15 258 Hol
+ 9 16 259 Sun
+ 9 17 260 Mon
+ 9 18 261 Tue
+ 9 19 262 Wed
+ 9 20 263 Thu
+ 9 21 264 Hol
+ 9 22 265 Sat
+ 9 23 266 Sun
+ 9 24 267 Mon
+ 9 25 268 Tue
+ 9 26 269 Wed
+ 9 27 270 Thu
+ 9 28 271 Fri
+ 9 29 272 Sat
+ 9 30 273 Sun
+10  1 274 Mon
+10  2 275 Tue
+10  3 276 Wed
+10  4 277 Thu
+10  5 278 Fri
+10  6 279 Sat
+10  7 280 Sun
+10  8 281 Mon
+10  9 282 Tue
+10 10 283 Hol
+10 11 284 Thu
+10 12 285 Fri
+10 13 286 Sat
+10 14 287 Sun
+10 15 288 Mon
+10 16 289 Tue
+10 17 290 Wed
+10 18 291 Thu
+10 19 292 Fri
+10 20 293 Sat
+10 21 294 Sun
+10 22 295 Mon
+10 23 296 Tue
+10 24 297 Wed
+10 25 298 Thu
+10 26 299 Fri
+10 27 300 Sat
+10 28 301 Sun
+10 29 302 Mon
+10 30 303 Tue
+10 31 304 Wed
+11  1 305 Thu
+11  2 306 Fri
+11  3 307 Hol
+11  4 308 Sun
+11  5 309 Mon
+11  6 310 Tue
+11  7 311 Wed
+11  8 312 Thu
+11  9 313 Fri
+11 10 314 Sat
+11 11 315 Sun
+11 12 316 Mon
+11 13 317 Tue
+11 14 318 Wed
+11 15 319 Thu
+11 16 320 Fri
+11 17 321 Sat
+11 18 322 Sun
+11 19 323 Mon
+11 20 324 Tue
+11 21 325 Wed
+11 22 326 Thu
+11 23 327 Hol
+11 24 328 Sat
+11 25 329 Sun
+11 26 330 Mon
+11 27 331 Tue
+11 28 332 Wed
+11 29 333 Thu
+11 30 334 Fri
+12  1 335 Sat
+12  2 336 Sun
+12  3 337 Mon
+12  4 338 Tue
+12  5 339 Wed
+12  6 340 Thu
+12  7 341 Fri
+12  8 342 Sat
+12  9 343 Sun
+12 10 344 Mon
+12 11 345 Tue
+12 12 346 Wed
+12 13 347 Thu
+12 14 348 Fri
+12 15 349 Sat
+12 16 350 Sun
+12 17 351 Mon
+12 18 352 Tue
+12 19 353 Wed
+12 20 354 Thu
+12 21 355 Fri
+12 22 356 Sat
+12 23 357 Hol
+12 24 358 Mon
+12 25 359 Tue
+12 26 360 Wed
+12 27 361 Thu
+12 28 362 Fri
+12 29 363 Sat
+12 30 364 Sun
+12 31 365 Mon
+-999

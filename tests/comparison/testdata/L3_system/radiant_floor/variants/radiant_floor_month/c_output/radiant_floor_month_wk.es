@@ -1,0 +1,33 @@
+Mo Nd Day Week
+ 1  1   1 Hol
+ 1  2   2 Tue
+ 1  3   3 Wed
+ 1  4   4 Thu
+ 1  5   5 Fri
+ 1  6   6 Sat
+ 1  7   7 Sun
+ 1  8   8 Mon
+ 1  9   9 Tue
+ 1 10  10 Wed
+ 1 11  11 Thu
+ 1 12  12 Fri
+ 1 13  13 Sat
+ 1 14  14 Sun
+ 1 15  15 Hol
+ 1 16  16 Tue
+ 1 17  17 Wed
+ 1 18  18 Thu
+ 1 19  19 Fri
+ 1 20  20 Sat
+ 1 21  21 Sun
+ 1 22  22 Mon
+ 1 23  23 Tue
+ 1 24  24 Wed
+ 1 25  25 Thu
+ 1 26  26 Fri
+ 1 27  27 Sat
+ 1 28  28 Sun
+ 1 29  29 Mon
+ 1 30  30 Tue
+ 1 31  31 Wed
+-999

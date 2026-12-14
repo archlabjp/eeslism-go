@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 )
@@ -108,11 +109,9 @@ sectionLoop:
 		case "*":
 			break sectionLoop
 		default:
-			// C版 (`eegndata.c`) は現在のトークンを出す。旧 Go 版は
-			// 関数先頭で宣言した使い回しの変数 `s` を出していて、
-			// FILE/PRINT の中でシャドウされるため無関係の値が出ていた。
-			// DTO 化で「その論理行の先頭トークン」に置き換えた。
-			Eprint(ferr, "<Gdata>", line[0])
+			// C版 (`eegndata.c`) は現在のトークンを Eprint で出して読み進める
+			// (行の残りの語も1語ずつ同じ扱いになる)。Go 版は入力エラーとして打ち切る。
+			inputErrorExit(ferr, "<Gdata>", fmt.Sprintf("%s: GDAT の行は FILE / RUN / PRINT のいずれかで始めてください", line[0]), 1)
 		}
 	}
 
@@ -145,10 +144,13 @@ func parseGdatFile(line []string, f *RunFileOptions, ferr msgOut) {
 					}
 					f.Output = ss
 				default:
-					// C版は `=` の手前で切り詰めた `s1` を出すが、
-					// 旧 Go 版はトークン全体を出していたのでそれに従う。
-					Eprint(ferr, "<Gdata>", s)
+					// C版は `=` の手前で切り詰めた `s1` を Eprint で出して続行する。
+					// Go 版は入力エラーとして打ち切る。
+					inputErrorExit(ferr, "<Gdata>", fmt.Sprintf("%s: FILE に指定できるのは w= / out= / -skyrd / -intgtsupw です", s), 1)
 				}
+			} else {
+				// C版は `=` を含まない語を黙って読み飛ばす。Go 版は入力エラー。
+				inputErrorExit(ferr, "<Gdata>", fmt.Sprintf("%s: FILE に指定できるのは w= / out= / -skyrd / -intgtsupw です", s), 1)
 			}
 		}
 	}
@@ -176,10 +178,10 @@ func parseGdatRun(line []string, r *RunSpec, ferr msgOut) {
 			// C版は `s[0] == 'T'` という1文字判定。書式仕様上のキーは
 			// `Tinit=` だけなので Go 版は前方一致で受ける。
 			kv := strings.SplitN(s, "=", 2)
-			if len(kv) < 2 {
+			if len(kv) < 2 || kv[0] != "Tinit" {
 				// `=` が無い: C版は sscanf が失敗して Tinit=15.0(既定値)のまま黙って続行する。
-				// Go 版も同じく既定値のまま読み飛ばす。
-				continue
+				// Go 版は入力エラーとして打ち切る。
+				inputErrorExit(ferr, "<Gdata>", fmt.Sprintf("%s: 初期温度は Tinit=<温度> と書いてください", s), 1)
 			}
 			v, err := strconv.ParseFloat(kv[1], 64)
 			if err != nil {
@@ -224,38 +226,59 @@ func parseGdatRun(line []string, r *RunSpec, ferr msgOut) {
 				}
 				r.RepeatDays = &n
 			default:
-				// 未知のキー: C版は黙って無視する。Go 版も同じく読み飛ばす。
+				// 未知のキー: C版は黙って無視する。Go 版は入力エラーとして打ち切る。
+				inputErrorExit(ferr, "<Gdata>", fmt.Sprintf("%s: RUN に指定できるキーは Tinit= / dTime= / Stime= / MaxIterate= / RepeatDays= です", s), 1)
 			}
 		} else if s[0] == '(' {
 			// For `(1/1)` 助走計算開始日
-			var Mxs, Dxs int
-			if _, err := fmt.Sscanf(s, "(%d/%d)", &Mxs, &Dxs); err != nil {
-				inputErrorExit(ferr, "<Gdata>", s, 1)
+			m := gdatWarmupRe.FindStringSubmatch(s)
+			if m == nil {
+				// C版 sscanf は後ろの余分な文字を見ない。Go 版は書式どおりでなければ入力エラー。
+				inputErrorExit(ferr, "<Gdata>", fmt.Sprintf("%s: 助走計算開始日は (月/日) と書いてください", s), 1)
 			}
-			r.WarmupStart = &MonthDay{Month: Mxs, Day: Dxs}
+			r.WarmupStart = &MonthDay{Month: atoiDigits(m[1]), Day: atoiDigits(m[2])}
 		} else if s == "-periodic" { // 周期定常計算への対応
 			// For `-periodic 1/1`
 			i++ // 計算する日付の読み込み
 			if i >= len(line) {
 				inputErrorExit(ferr, "<Gdata>", s, 1)
 			}
-			var Ms, Ds int
-			if _, err := fmt.Sscanf(line[i], "%d/%d", &Ms, &Ds); err != nil {
-				inputErrorExit(ferr, "<Gdata>", s, 1)
+			m := gdatDayRe.FindStringSubmatch(line[i])
+			if m == nil {
+				inputErrorExit(ferr, "<Gdata>", fmt.Sprintf("%s %s: 周期定常計算の日は -periodic 月/日 と書いてください", s, line[i]), 1)
 			}
-			r.Periodic = &MonthDay{Month: Ms, Day: Ds}
+			r.Periodic = &MonthDay{Month: atoiDigits(m[1]), Day: atoiDigits(m[2])}
 		} else if strings.ContainsRune(s, '-') {
 			// For `1/1-12/31`
-			var Ms, Ds, Me, De int
-			if _, err := fmt.Sscanf(s, "%d/%d-%d/%d", &Ms, &Ds, &Me, &De); err != nil {
-				inputErrorExit(ferr, "<Gdata>", s, 1)
+			m := gdatPeriodRe.FindStringSubmatch(s)
+			if m == nil {
+				// C版 sscanf は後ろの余分な文字を見ない。Go 版は書式どおりでなければ入力エラー。
+				inputErrorExit(ferr, "<Gdata>", fmt.Sprintf("%s: 計算期間は 月/日-月/日 と書いてください", s), 1)
 			}
-			r.Start = &MonthDay{Month: Ms, Day: Ds}
-			r.End = &MonthDay{Month: Me, Day: De}
+			r.Start = &MonthDay{Month: atoiDigits(m[1]), Day: atoiDigits(m[2])}
+			r.End = &MonthDay{Month: atoiDigits(m[3]), Day: atoiDigits(m[4])}
 		} else {
-			Eprint(ferr, "<Gdata>", s)
+			// C版は Eprint で出して続行する。Go 版は入力エラーとして打ち切る。
+			inputErrorExit(ferr, "<Gdata>", fmt.Sprintf("%s: RUN に指定できない語です", s), 1)
 		}
 	}
+}
+
+// GDAT の月日の書式(`月/日`、`月/日-月/日`、`(月/日)`)。
+var (
+	gdatDayRe    = regexp.MustCompile(`^(\d+)/(\d+)$`)
+	gdatPeriodRe = regexp.MustCompile(`^(\d+)/(\d+)-(\d+)/(\d+)$`)
+	gdatWarmupRe = regexp.MustCompile(`^\((\d+)/(\d+)\)$`)
+)
+
+// atoiDigits は数字だけの文字列(正規表現で確かめたもの)を整数にする。
+// 桁が多すぎて int に入らないときは、月日として誤りになる大きな値を返す。
+func atoiDigits(s string) int {
+	n, err := strconv.Atoi(s)
+	if err != nil {
+		return 1 << 30
+	}
+	return n
 }
 
 // parseGdatPrint は GDAT の `PRINT` 行を解釈する。
@@ -275,19 +298,19 @@ func parseGdatPrint(line []string, p *RunPrintOptions, ferr msgOut) {
 		case "*debug":
 			p.Debug = true
 		default:
-			if !strings.ContainsRune(s, '-') {
+			// C版は sscanf の失敗を検査せず、読めなかった月日を 0 のまま(または前の値で)
+			// 使う。Go 版は書式どおりでなければ入力エラーとして打ち切る。
+			if m := gdatDayRe.FindStringSubmatch(s); m != nil {
 				// 単日指定 `mm/dd`
-				var Ms, Ds int
-				fmt.Sscanf(s, "%d/%d", &Ms, &Ds)
-				p.Days = append(p.Days, PrintDay{Start: MonthDay{Month: Ms, Day: Ds}})
-			} else {
+				p.Days = append(p.Days, PrintDay{Start: MonthDay{Month: atoiDigits(m[1]), Day: atoiDigits(m[2])}})
+			} else if m := gdatPeriodRe.FindStringSubmatch(s); m != nil {
 				// 範囲指定 `mm/dd-mm/dd`
-				var Ms, Ds, Me, De int
-				fmt.Sscanf(s, "%d/%d-%d/%d", &Ms, &Ds, &Me, &De)
 				p.Days = append(p.Days, PrintDay{
-					Start: MonthDay{Month: Ms, Day: Ds},
-					End:   &MonthDay{Month: Me, Day: De},
+					Start: MonthDay{Month: atoiDigits(m[1]), Day: atoiDigits(m[2])},
+					End:   &MonthDay{Month: atoiDigits(m[3]), Day: atoiDigits(m[4])},
 				})
+			} else {
+				inputErrorExit(ferr, "<Gdata>", fmt.Sprintf("%s: PRINT に指定できるのは 月/日、月/日-月/日、*wd / *rev / *pmv / *helm / *log / *debug です", s), 1)
 			}
 		}
 	}
@@ -370,15 +393,23 @@ func checkGdat(in *RunOptions, ferr msgOut) {
 		}
 		for _, d := range append(days, r.Periodic) {
 			if d != nil {
-				FNNday(d.Month, d.Day)
+				checkGdatDay(ferr, "RUN", *d)
 			}
 		}
 	}
 	for _, d := range in.Print.Days {
-		FNNday(d.Start.Month, d.Start.Day)
+		checkGdatDay(ferr, "PRINT", d.Start)
 		if d.End != nil {
-			FNNday(d.End.Month, d.End.Day)
+			checkGdatDay(ferr, "PRINT", *d.End)
 		}
+	}
+}
+
+// checkGdatDay は GDAT の RUN / PRINT に書かれた月日が実在するかを調べる
+// (C版 FNNday は検査せず、存在しない日付も別の通日として計算を続ける)。
+func checkGdatDay(ferr msgOut, kw string, d MonthDay) {
+	if msg := checkMonthDay(d.Month, d.Day); msg != "" {
+		inputErrorExit(ferr, "<Gdata>", kw+" "+msg, 1)
 	}
 }
 

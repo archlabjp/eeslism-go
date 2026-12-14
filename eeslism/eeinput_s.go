@@ -1022,8 +1022,6 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 		doc.srcPos = rec
 	}
 
-	Err := fmt.Sprintf(ERRFMT, "(Eeinput)")
-
 	// パース中の診断出力(parseRoom)の `*debug`。GDAT を読んだ時点から効く。
 	debug := Simc.Debug
 
@@ -1047,7 +1045,7 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 	// -------------------------------------------------------
 	schtbTokens := newEeTokensSrc(schtba, src.schtba)
 	schtbTokens.rec = rec
-	doc.Schtb = parseSchtb(schtbTokens)
+	doc.Schtb = parseSchtb(schtbTokens, Simc.msg())
 	schnmTokens := newEeTokensSrc(schnma, src.schnma)
 	schnmTokens.rec = rec
 	doc.Schnm = parseSchnm(schnmTokens, Simc.msg())
@@ -1062,18 +1060,35 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 	tailRewritten := false
 	endMarkSeen := false // 入力末尾の `*` に達したか
 
+	// データセットの外(データセット名を読む位置)にある、改行以外のトークンの数の集合。
+	// `wbmlist=` はここにしか書けない(checkWbmlistPos)。
+	outside := map[int]bool{}
+	nOut, posOut := 0, 0 // tokens の位置 posOut までの改行以外のトークンの数 nOut
+	markOutside := func() {
+		for ; posOut < tokens.GetPos() && posOut < len(tokens.tokens); posOut++ {
+			if tokens.tokens[posOut] != "\n" {
+				nOut++
+			}
+		}
+		outside[nOut] = true
+	}
+
 	for !tokens.IsEnd() {
+		markOutside()
 		s := tokens.GetToken()
 		if s == "\n" || s == ";" {
 			continue
 		}
 		if !tailRewritten && isLastToken(tokens) {
+			orig := s
 			var ok bool
 			if s, ok = cEespreTail(s); ok {
 				tailRewritten = true
-				if s == "" {
-					s = "*"
-				}
+				// C版 eespre は入力の最後の語の末尾2文字を ` *` に書き換える(`END` は `E` と `*`)。
+				// データセット名の位置にある最後の語は、どのデータセットにも属さない余分な語なので、
+				// Go 版は書き換え前の語を示して入力エラーとする。
+				fmt.Fprintf(Simc.stdout(), "=== %s\n", s)
+				extraTailError(Simc.msg(), orig)
 			}
 		}
 
@@ -1083,6 +1098,17 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 		fmt.Fprintf(Simc.stdout(), "=== %s\n", s)
 		if s[0] == '*' {
 			endMarkSeen = true
+			// C版はここで読み取りを終え、後ろに書かれたデータセットを黙って捨てる(データセットの
+			// 間に余分な `*` があると、以降が全部読まれない)。Go 版は後ろに語があれば入力エラー。
+			for _, rest := range tokens.tokens[tokens.GetPos():] {
+				if rest == "\n" || rest == ";" {
+					continue
+				}
+				if rest == "END" && isLastTokenText(tokens.tokens, rest) {
+					extraTailError(Simc.msg(), rest)
+				}
+				inputErrorExit(Simc.msg(), "<Eeinput>", fmt.Sprintf("%s: 入力の終わりを示す * の後にデータがあります。データセットの間に余分な * が無いか確かめてください(この語以降は読まれません)", rest), 1)
+			}
 			break
 		}
 
@@ -1221,19 +1247,30 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 			// C版 Eeinput は本体の SCHTB / SCHNM データセットを Schtable / Schdata で
 			// 読む。`%s` / `%sn` で始まる行は eespre が schtba.ewk / schnma.ewk に
 			// 振り分け済みで(Go版も同じ)、通常この位置のデータセットは空(`*` だけ)。
-			// 空でない場合(`%s` 等を付けずに書いた定義)は Go版では未対応なので、
-			// 従来どおり不明なデータセットとして警告を出す。
+			// 空でない場合(`%s` 等を付けずに書いた旧書式の定義)は Go版では扱わないので
+			// 入力エラーとする(C版は読み方が崩れて、定義の一部を黙って捨てる)。
 			section := tokens.GetSection()
 			if !isEmptySection(section) {
-				Err = Err + "  " + s
-				Eprint(Simc.msg(), "<Eeinput>", Err)
+				mark := "%s"
+				if s == "SCHNM" {
+					mark = "%sn"
+				}
+				first := ""
+				for _, t := range section.tokens {
+					if t != "*" && t != "\n" && t != ";" {
+						first = t
+						break
+					}
+				}
+				inputErrorExit(Simc.msg(), "<Eeinput>", fmt.Sprintf("%s: %s の中に %s で始まらない語 %s があります。定義は各行の先頭に %s を付けて書いてください(%s を付けない旧書式は使えません。データセット名 %s と * は省略できます)", s, s, mark, first, mark, mark, s), 1)
 			}
 			continue
 
 		default:
-			Err = Err + "  " + s
-			Eprint(Simc.msg(), "<Eeinput>", Err)
-			continue
+			// C版は不明なデータセット名を Eprint で出し、続く語を1語ずつデータセット名として
+			// 読み進める(本体中の `*` で入力が終わったとみなし、以降のデータセットを黙って
+			// 捨てる)。Go 版は入力エラーとして打ち切る。
+			inputErrorExit(Simc.msg(), "<Eeinput>", fmt.Sprintf("%s: 不明なデータセット名です", s), 1)
 		}
 
 		if !buildingRepresents(s) {
@@ -1243,7 +1280,17 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 		doc.Sections = append(doc.Sections, sec)
 		secLines = append(secLines, secLine)
 	}
+	markOutside()
 	markLines(tokens, doc.Sections, secLines)
+
+	// `wbmlist=` はデータセットの外に独立した文として書く(C版 eespre はどこに書いても
+	// 拾うが、書式はデータセットの外)。Go 版の eespre は論理行の先頭の `wbmlist=` を拾うので、
+	// WALL などのデータセットの中に書かれたものをここで入力エラーにする。
+	for _, at := range src.wbmlistAt {
+		if !outside[at] {
+			inputErrorExit(Simc.msg(), "<Eeinput>", "wbmlist=: wbmlist= は WALL などのデータセットの中や文の途中には書けません。データセットの外(WALL の前など)に独立した文 wbmlist=<ファイル名> ; として書いてください", 1)
+		}
+	}
 
 	// 最後の語が書き換えられた場合、C版ではその後に eespre が補った `*` を読んで終わる
 	if tailRewritten && !endMarkSeen {
@@ -1431,6 +1478,25 @@ func cEespreTail(last string) (string, bool) {
 		return "", true
 	}
 	return last[:len(last)-2], true
+}
+
+// extraTailError は、データセットの外(入力の最後)に書かれた余分な語 orig を入力エラーにする。
+// `END` は C版 eespre が `E` と `*` に書き換えて警告だけで済むが、Go 版は入力エラーとする。
+func extraTailError(ferr msgOut, orig string) {
+	if orig == "END" {
+		inputErrorExit(ferr, "<Eeinput>", "END: 入力の最後に END は使えません。END を削除してください(入力は最後のデータセットの * で終わります)", 1)
+	}
+	inputErrorExit(ferr, "<Eeinput>", fmt.Sprintf("%s: 入力の最後に余分な語があります(データセット名ではありません)", orig), 1)
+}
+
+// isLastTokenText は tokens の改行以外の最後のトークンが s かどうか。
+func isLastTokenText(tokens []string, s string) bool {
+	for i := len(tokens) - 1; i >= 0; i-- {
+		if tokens[i] != "\n" {
+			return tokens[i] == s
+		}
+	}
+	return false
 }
 
 // buildModelResult は buildModel が Eeinput の後段(計算期間・出力ファイルの設定)に返す値。

@@ -105,5 +105,3 @@ CONTL
 
 	%s -s CoolingSchedule 800-(-)-1800 ;
 *
-
-END

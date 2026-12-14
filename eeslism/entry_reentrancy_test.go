@@ -86,7 +86,9 @@ func TestEntry_TwiceProducesIdenticalOutput(t *testing.T) {
 // 書かせることで、ログの出力先が実行間で混ざらないことも確かめる。
 //
 // Eprint / Errprint のエラーメッセージも SIMCONTL.Ferr に書くので、それらを含めて
-// ログを全量比較する(このケースのログには ERRFMTA 形式の行が多数含まれる)。
+// ログを全量比較する。正しい入力では Eprint が出ない(入力の誤りは入力エラーで止める)ので、
+// 末尾に END を足して入力エラーで止まる入力でも、ログ(Eprint の行を含む)と標準出力が
+// 単独実行と一致することを確かめる。
 //
 // 作業ディレクトリはプロセスで共有されるため os.Chdir は使わず、
 // 入力ファイルを実行ごとの一時ディレクトリに置いて絶対パスで渡す
@@ -133,9 +135,6 @@ func TestEntry_ConcurrentRunsProduceIdenticalOutput(t *testing.T) {
 	if want[logName] == "" {
 		t.Fatal("single run: log file is empty (*log が効いていない)")
 	}
-	if !eprintLineRe.MatchString(want[logName]) {
-		t.Fatal("single run: log file has no Eprint / Errprint message (Eprint の出力先の検証にならない)")
-	}
 
 	// 並行実行
 	inputs := make([]string, runs)
@@ -170,6 +169,39 @@ func TestEntry_ConcurrentRunsProduceIdenticalOutput(t *testing.T) {
 		}
 		got := snapshotOutputFilesIn(t, filepath.Dir(inputs[i]))
 		assertSnapshotsEqual(t, want, got)
+	}
+
+	// Eprint の出力先: 入力エラー(末尾の END)で止まる入力を単独・並行で実行する
+	data = append(data, []byte("\nEND\n")...)
+	single = prepare()
+	singleOut, singleErr = entryStdout(single, absEflPath)
+	if singleErr == nil {
+		t.Fatal("single run (END): Entry succeeded, want input error")
+	}
+	wantErr := snapshotOutputFilesIn(t, filepath.Dir(single))
+	if !eprintLineRe.MatchString(wantErr[logName]) {
+		t.Fatal("single run (END): log file has no Eprint / Errprint message (Eprint の出力先の検証にならない)")
+	}
+	for i := range inputs {
+		inputs[i] = prepare()
+	}
+	for i := range inputs {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			outs[i], errs[i] = entryStdout(inputs[i], absEflPath)
+		}(i)
+	}
+	wg.Wait()
+	for i := range inputs {
+		if errs[i] == nil || errs[i].Error() != singleErr.Error() {
+			t.Errorf("concurrent run (END) %d: err = %v, want %v", i, errs[i], singleErr)
+			continue
+		}
+		if got, want := normDir(outs[i], inputs[i]), normDir(singleOut, single); got != want {
+			t.Errorf("concurrent run (END) %d: 標準出力が単独実行と一致しない\n got tail %q\nwant tail %q", i, tail(got, 300), tail(want, 300))
+		}
+		assertSnapshotsEqual(t, wantErr, snapshotOutputFilesIn(t, filepath.Dir(inputs[i])))
 	}
 }
 

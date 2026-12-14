@@ -91,7 +91,7 @@ var fuzzRegressCasesB = []fuzzRegressCase{
 		seed:     "annual_house.txt",
 		replace:  [][2]string{{"(1/1) 1/1-1/1", "(1/1) 0/0-1/1"}},
 		wantCode: 1,
-		wantOut:  "xxx <FNNday> xxx 適切な月日を指定してください。 0/0\n",
+		wantOut:  "xxx <Gdata> xxx RUN 0/0: 月は 1〜12 で指定してください\n",
 		cNote:    "C は月日を検査せず範囲外の通日から1年分を計算して終了(終了コード 0)。Go 版は入力エラー",
 	},
 	// ---------------- 前処理・WEEK ----------------
@@ -108,7 +108,7 @@ var fuzzRegressCasesB = []fuzzRegressCase{
 		seed:     "annual_house.txt",
 		replace:  [][2]string{{"1/1=Sun ;", "Sun ;"}},
 		wantCode: 1,
-		wantOut:  "xxx <Dayweek> xxx Sun ;",
+		wantOut:  "xxx <Dayweek> xxx WEEK Sun: WEEK は 月/日=曜日名 ; と書いてください",
 		cNote:    "C は月日の読み損ねを検査せず落ちる(SIGSEGV)",
 	},
 	// ---------------- SCHNM ----------------
@@ -248,23 +248,14 @@ func TestEntry_FuzzRegressB(t *testing.T) {
 	runFuzzRegressCases(t, fuzzRegressCasesB)
 }
 
-// TestEntry_FuzzGdatRunIgnored は、RUN 行の未知のキー・`=` の無い Tinit を C版と同じく
-// 黙って読み飛ばして計算を最後まで行うことを確かめる(旧 Go は panic、一時は入力エラーにしていた。
-// C版と Go 版の .es 22 ファイルがバイト一致することを確認済み)。
-func TestEntry_FuzzGdatRunIgnored(t *testing.T) {
-	catalog := fuzzCatalog(t)
-	for _, tc := range []fuzzRegressCase{
-		{name: "unknown_key", seed: "annual_house.txt", replace: [][2]string{{"MaxIterate=100", "Bogus=100"}}},
-		{name: "Tinit_without_equal", seed: "annual_house.txt", replace: [][2]string{{"MaxIterate=100", "Tinit"}}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			var out strings.Builder
-			if _, err := fuzzEntryMem(fuzzRegressInput(t, tc), catalog, EntryOptions{Stdout: &out}); err != nil {
-				t.Fatalf("Entry error = %v\nstdout:\n%s", err, out.String())
-			}
-			if strings.Contains(out.String(), "xxx <Gdata>") {
-				t.Errorf("unexpected xxx <Gdata> message:\n%s", out.String())
-			}
-		})
-	}
+// TestEntry_FuzzGdatRunStops は、RUN 行の未知のキー・`=` の無い Tinit を入力エラーにすることを
+// 確かめる(C版は黙って読み飛ばして計算を最後まで行う。旧 Go は panic、その後 C版に合わせて
+// 読み飛ばしていたが、入力の誤りは止める方針にした)。
+func TestEntry_FuzzGdatRunStops(t *testing.T) {
+	runFuzzRegressCases(t, []fuzzRegressCase{
+		{name: "unknown_key", seed: "annual_house.txt", replace: [][2]string{{"MaxIterate=100", "Bogus=100"}},
+			wantCode: 1, wantOut: "xxx <Gdata> xxx Bogus=100: RUN に指定できるキーは"},
+		{name: "Tinit_without_equal", seed: "annual_house.txt", replace: [][2]string{{"MaxIterate=100", "Tinit"}},
+			wantCode: 1, wantOut: "xxx <Gdata> xxx Tinit: 初期温度は Tinit=<温度> と書いてください"},
+	})
 }

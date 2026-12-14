@@ -20,17 +20,17 @@ package eeslism
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
 
 /* 曜日の設定  */
 
-// weekStartRe は WEEK セクションの `<月>/<日>=<曜日名>` を取り出す。
-// 非アンカーなのは、C版が `fscanf(fw, "%d/%d=%s", ...)` で week.ewk の
-// **先頭トークン**を読むのに対し、Go版は行頭の空白やタブを気にせず
-// 最初の該当箇所を拾うため。
-var weekStartRe = regexp.MustCompile(`(\d+)/(\d+)=(\S+)`)
+// weekStartFullRe は WEEK の語 `<月>/<日>=<曜日名>` の全体に一致する。
+// C版は `fscanf(fw, "%d/%d=%s", ...)` で week.ewk の先頭の語を読み、後ろの語は読み捨てる。
+// Go版は WEEK の中身がこの1語だけであることを求める(parseWeek)。
+var weekStartFullRe = regexp.MustCompile(`^(\d+)/(\d+)=(\S+)$`)
 
 // dayweekHolidayRe は dayweek.efl の祝日トークン `<月>/<日>` を判定する。
 // C版は `strchr(s,'/') != 0` という緩い判定だが、Go版は完全一致にすることで
@@ -61,16 +61,44 @@ func Dayweek(fi string, week string, daywk []int, key int, ferr msgOut) {
 //
 // C版 eschdata.c の `fscanf(fw, "%d/%d=%s", &M, &D, s)` に相当する。
 func parseWeek(week string, ferr msgOut) *WeekInput {
-	matches := weekStartRe.FindStringSubmatch(week)
+	// WEEK の中身は `<月>/<日>=<曜日名>` の1語だけ(`;` は除く)。
+	var words []string
+	for _, w := range strings.Fields(week) {
+		if w != ";" {
+			words = append(words, w)
+		}
+	}
+	var matches []string
+	if len(words) == 1 {
+		matches = weekStartFullRe.FindStringSubmatch(words[0])
+	}
 	if len(matches) != 4 {
-		// C版は fscanf("%d/%d=%s") の読み損ねを検査せず未初期化の月日で落ちる
-		inputErrorExit(ferr, "<Dayweek>", strings.TrimSpace(week), 1)
+		// C版は fscanf("%d/%d=%s") の読み損ねを検査せず未初期化の月日で落ちる。
+		// 後ろの余分な語は黙って読み捨てる。Go 版はどちらも入力エラー。
+		inputErrorExit(ferr, "<Dayweek>", fmt.Sprintf("WEEK %s: WEEK は 月/日=曜日名 ; と書いてください(曜日名は Mon Tue Wed Thu Fri Sat Sun Hol)", strings.Join(words, " ")), 1)
 	}
 
-	M, _ := strconv.Atoi(matches[1])
-	D, _ := strconv.Atoi(matches[2])
+	M := atoiDigits(matches[1])
+	D := atoiDigits(matches[2])
+	if msg := checkMonthDay(M, D); msg != "" {
+		inputErrorExit(ferr, "<Dayweek>", "WEEK "+msg, 1)
+	}
+	if weekdayIndex(matches[3]) < 0 {
+		inputErrorExit(ferr, "<Dayweek>", fmt.Sprintf("WEEK %s: 曜日名は Mon Tue Wed Thu Fri Sat Sun Hol のいずれかです", words[0]), 1)
+	}
 
 	return &WeekInput{Month: M, Day: D, Weekday: matches[3]}
+}
+
+// weekdayIndex は曜日名(Mon..Sun, Hol)の番号(0..7。DAYweek の添字)を返す。曜日名でなければ -1。
+// 起算日の曜日に `Hol` を書くと C版と同じくその日を祝日とし、翌日を Mon とする。
+func weekdayIndex(name string) int {
+	for d := 0; d < 8; d++ {
+		if name == DAYweek[d] {
+			return d
+		}
+	}
+	return -1
 }
 
 // parseDayweek は曜日設定カタログ `dayweek.efl` の内容を解釈して DTO を返す。
@@ -114,30 +142,25 @@ func parseDayweek(fi string) *DayweekTable {
 // 最後に祝日を 7(Hol)で上書きする。
 func buildDayweek(in *WeekInput, tbl *DayweekTable, daywk []int, ferr msgOut) {
 	start := in
+	where := "WEEK"
 	if start == nil {
+		where = "dayweek.efl の1行目"
 		if tbl == nil || tbl.Start == nil {
-			// C版は dayweek.efl の1行目を無条件に信頼する。
-			// 旧 Go 実装の `panic(err)` と同じ値で落とす。
-			var err error
-			if tbl != nil {
-				err = tbl.startErr
-			}
-			panic(err)
+			// C版は dayweek.efl の1行目を無条件に信頼する(読めなければ未初期化の月日で
+			// 落ちる)。Go 版は入力エラーとして打ち切る。
+			inputErrorExit(ferr, "<Dayweek>", where+": 月/日=曜日名 と書いてください(曜日名は Mon Tue Wed Thu Fri Sat Sun Hol)", 1)
 		}
 		start = tbl.Start
 	}
 
-	// 起算日の曜日番号
-	id := 0
-	for d := 0; d < 8; d++ {
-		if start.Weekday == DAYweek[d] {
-			id = d
-		}
+	// 起算日の曜日番号。C版は見つからない曜日名を黙って Mon(0)とする。
+	// Go 版は入力エラー(WEEK は parseWeek でも調べる。ここは Building 経路とカタログの分)。
+	id := weekdayIndex(start.Weekday)
+	if id < 0 {
+		inputErrorExit(ferr, "<Dayweek>", fmt.Sprintf("%s %d/%d=%s: 曜日名は Mon Tue Wed Thu Fri Sat Sun Hol のいずれかです", where, start.Month, start.Day, start.Weekday), 1)
 	}
-	if id == 8 {
-		// C版 eschdata.c と同じく到達しない(id は 0..7)。
-		// 「曜日名が見つからない」を検出したいなら別の書き方が要る。
-		Eprint(ferr, "<Dayweek>", start.Weekday)
+	if msg := checkMonthDay(start.Month, start.Day); msg != "" {
+		inputErrorExit(ferr, "<Dayweek>", where+" "+msg, 1)
 	}
 
 	// 開始日と終了日
@@ -161,6 +184,9 @@ func buildDayweek(in *WeekInput, tbl *DayweekTable, daywk []int, ferr msgOut) {
 	// 祝日の上書き
 	if tbl != nil {
 		for _, h := range tbl.Holidays {
+			if msg := checkMonthDay(h.Month, h.Day); msg != "" {
+				inputErrorExit(ferr, "<Dayweek>", "dayweek.efl の祝日 "+msg, 1)
+			}
 			daywk[FNNday(h.Month, h.Day)] = 7
 		}
 	}
@@ -183,7 +209,28 @@ func buildDayweek(in *WeekInput, tbl *DayweekTable, daywk []int, ferr msgOut) {
 // `schtba` は入力ファイルそのものではなく、前処理 `Eespre` が行頭 `%s` の論理行だけを
 // 集めた文字列(schtba.ewk 相当)である。詳細は dto_sched.go の冒頭コメントを参照。
 func Schtable(schtba string, Schdl *SCHDL) {
-	buildSchtb(liftedSchedules(parseSchtb(NewEeTokens(schtba)), nil), Schdl)
+	buildSchtb(liftedSchedules(parseSchtb(NewEeTokens(schtba), msgOut{}), nil), Schdl)
+}
+
+// SCHTB の要素の書式(C版 eschdata.c の sscanf の書式を、後ろの余分な文字を許さない形にしたもの)。
+var (
+	schtbSeasonRe = regexp.MustCompile(`^(\d+)/(\d+)-(\d+)/(\d+)$`) // `-ssn` の期間  月/日-月/日
+	schtbValueRe  = regexp.MustCompile(`^(\d+)-\((.+)\)-(\d+)$`)    // `-v` の時間帯  開始時分-(設定値)-終了時分
+	schtbSwitchRe = regexp.MustCompile(`^(\d+)-\((.)\)-(\d+)$`)     // `-s` の時間帯  開始時分-(切替コード1文字)-終了時分
+)
+
+// schtbTime は SCHTB の時分 hhmm(0〜2400、分は 0〜59)を読む。誤りなら ok=false。
+func schtbTime(s string) (int, bool) {
+	t := atoiDigits(s)
+	if t < 0 || t > 2400 || t%100 >= 60 {
+		return 0, false
+	}
+	return t, true
+}
+
+// schtbErr は SCHTB の入力エラーで打ち切る。
+func schtbErr(ferr msgOut, block, name, tok, msg string) {
+	inputErrorExit(ferr, "<Schtable>", fmt.Sprintf("%s %s %s: %s", block, name, tok, msg), 1)
 }
 
 // schtbEntryTokens は `;`(または行頭 `*`)までのトークンを返す。
@@ -229,13 +276,9 @@ func lineOfField(lines []int, k int) int {
 // `-ssn` / `-v` は1ブロックに複数の定義を書ける(C版どおり)。定義より先に
 // 期間・時間帯が現れた場合、C版は直前の定義(前のブロックのものを含む)に追記するので
 // それに合わせている。
-func parseSchtb(section *EeTokens) *SchtbInput {
+func parseSchtb(section *EeTokens, ferr msgOut) *SchtbInput {
 	in := new(SchtbInput)
 	var ssnLines, wkdLines, vlLines, swLines []int // 各定義の元の行
-
-	// C版 eschdata.c の `char code`(関数スコープのローカル)に相当。
-	// sscanf が切替コードの読み取りに失敗したときに直前の値が残るのを再現する。
-	var code rune
 
 	for section.IsEnd() == false {
 		s := section.GetToken()
@@ -251,6 +294,9 @@ func parseSchtb(section *EeTokens) *SchtbInput {
 			// 季節設定
 			fields := schtbEntryTokens(section)
 			lines := section.lastLineTokens() // fields の各トークンの元の行(fields は論理行の先頭部分)
+			if len(fields) == 0 {
+				schtbErr(ferr, s, "", ";", "季節名がありません")
+			}
 			for k, tok := range fields {
 				if !strings.ContainsRune(tok, '-') {
 					// 季節名
@@ -259,18 +305,39 @@ func parseSchtb(section *EeTokens) *SchtbInput {
 					continue
 				}
 				// 開始日・終了日
-				var p SeasonPeriod
-				fmt.Sscanf(tok, "%d/%d-%d/%d", &p.StartMonth, &p.StartDay, &p.EndMonth, &p.EndDay)
-				if n := len(in.Seasons); n > 0 {
-					in.Seasons[n-1].Periods = append(in.Seasons[n-1].Periods, p)
+				n := len(in.Seasons)
+				if n == 0 {
+					// C版は定義の無い期間を範囲外の要素に書き込む。Go 版は入力エラー。
+					schtbErr(ferr, s, "", tok, "期間の前に季節名を書いてください")
 				}
+				name := in.Seasons[n-1].Name
+				m := schtbSeasonRe.FindStringSubmatch(tok)
+				if m == nil {
+					// C版 sscanf は読み損ねを検査しない。Go 版は入力エラー。
+					schtbErr(ferr, s, name, tok, "季節の期間は 月/日-月/日 と書いてください")
+				}
+				p := SeasonPeriod{StartMonth: atoiDigits(m[1]), StartDay: atoiDigits(m[2]), EndMonth: atoiDigits(m[3]), EndDay: atoiDigits(m[4])}
+				if msg := checkMonthDay(p.StartMonth, p.StartDay); msg != "" {
+					schtbErr(ferr, s, name, tok, msg)
+				}
+				if msg := checkMonthDay(p.EndMonth, p.EndDay); msg != "" {
+					schtbErr(ferr, s, name, tok, msg)
+				}
+				in.Seasons[n-1].Periods = append(in.Seasons[n-1].Periods, p)
 			}
 
 		case "-wkd", "WKD":
 			// 曜日設定
 			fields := schtbEntryTokens(section)
 			if len(fields) == 0 {
-				continue
+				// C版は `;` を曜日設定名として読み、次の行を曜日名として読み進める。Go 版は入力エラー。
+				schtbErr(ferr, s, "", ";", "曜日設定名がありません")
+			}
+			for _, d := range fields[1:] {
+				// C版は曜日名でない語を黙って無視する。Go 版は入力エラー。
+				if !slices.Contains(DAYweek[:], d) {
+					schtbErr(ferr, s, fields[0], d, "曜日名は Mon Tue Wed Thu Fri Sat Sun Hol のいずれかです")
+				}
 			}
 			wkdLines = append(wkdLines, section.lastLine())
 			in.Weekdays = append(in.Weekdays, WeekdayDef{
@@ -282,6 +349,9 @@ func parseSchtb(section *EeTokens) *SchtbInput {
 			// 設定値スケジュール定義
 			fields := schtbEntryTokens(section)
 			lines := section.lastLineTokens()
+			if len(fields) == 0 {
+				schtbErr(ferr, s, "", ";", "設定値名がありません")
+			}
 			for k, tok := range fields {
 				if !strings.ContainsRune(tok, '(') {
 					// 設定値名
@@ -290,34 +360,64 @@ func parseSchtb(section *EeTokens) *SchtbInput {
 					continue
 				}
 				// 開始時分, 設定値, 終了時分
-				var p DayValuePeriod
-				fmt.Sscanf(tok, "%d-(%f)-%d", &p.Start, &p.Value, &p.End)
-				if n := len(in.ValueSchedules); n > 0 {
-					in.ValueSchedules[n-1].Periods = append(in.ValueSchedules[n-1].Periods, p)
+				n := len(in.ValueSchedules)
+				if n == 0 {
+					// C版は定義の無い時間帯を範囲外の要素に書き込む。Go 版は入力エラー。
+					schtbErr(ferr, s, "", tok, "時間帯の前に設定値名を書いてください")
 				}
+				name := in.ValueSchedules[n-1].Name
+				m := schtbValueRe.FindStringSubmatch(tok)
+				var p DayValuePeriod
+				var err error
+				if m != nil {
+					p.Value, err = strconv.ParseFloat(m[2], 64)
+				}
+				if m == nil || err != nil {
+					// C版 sscanf は読み損ねを検査しない(`000-(21,5)-2400` は終了時分が読めない)。
+					schtbErr(ferr, s, name, tok, "時間帯は 開始時分-(設定値)-終了時分 と書いてください(例: 800-(26.0)-1800)")
+				}
+				var ok1, ok2 bool
+				p.Start, ok1 = schtbTime(m[1])
+				p.End, ok2 = schtbTime(m[3])
+				if !ok1 || !ok2 {
+					schtbErr(ferr, s, name, tok, "時分は 0〜2400 の hhmm で書いてください(分は 0〜59)")
+				}
+				in.ValueSchedules[n-1].Periods = append(in.ValueSchedules[n-1].Periods, p)
 			}
 
 		case "-s", "SW":
 			// 切替設定スケジュール定義
 			fields := schtbEntryTokens(section)
 			if len(fields) == 0 {
-				continue
+				// C版は `;` を切替設定名として読む。Go 版は入力エラー。
+				schtbErr(ferr, s, "", ";", "切替設定名がありません")
 			}
 			sw := DaySwitchSchedule{Name: fields[0]} // 切り替え設定名
 			for _, tok := range fields[1:] {
 				// 開始時分, 切替コード, 終了時分
+				m := schtbSwitchRe.FindStringSubmatch(tok)
+				if m == nil {
+					// C版 sscanf は読み損ねを検査せず、読めなかった切替コード・時分に直前の値を使う。
+					// Go 版は入力エラー。
+					schtbErr(ferr, s, sw.Name, tok, "時間帯は 開始時分-(切替コード1文字)-終了時分 と書いてください(例: 800-(H)-1800)")
+				}
 				var p DaySwitchPeriod
-				var c rune
-				if n, _ := fmt.Sscanf(tok, "%d-(%c)-%d", &p.Start, &c, &p.End); n >= 2 {
-					code = c
+				var ok1, ok2 bool
+				p.Start, ok1 = schtbTime(m[1])
+				p.End, ok2 = schtbTime(m[3])
+				if !ok1 || !ok2 {
+					schtbErr(ferr, s, sw.Name, tok, "時分は 0〜2400 の hhmm で書いてください(分は 0〜59)")
 				}
-				if code != 0 {
-					p.Mode = string(code)
-				}
+				p.Mode = m[2]
 				sw.Periods = append(sw.Periods, p)
 			}
 			in.SwitchSchedules = append(in.SwitchSchedules, sw)
 			swLines = append(swLines, section.lastLine())
+
+		default:
+			// C版は不明なブロック種別の語を黙って読み飛ばす(続く語も1語ずつ同じ扱いになる)。
+			// Go 版は入力エラー。
+			inputErrorExit(ferr, "<Schtable>", fmt.Sprintf("%s: SCHTB の定義は -ssn / -wkd / -v / -s のいずれかで始めてください", s), 1)
 		}
 	}
 
@@ -452,7 +552,11 @@ func buildSchtb(b *Building, Schdl *SCHDL) {
 //	TrsetH:Winter           → dname=TrsetH  sname=Winter
 //	ACSWLDwd:Summer-Weekday → dname=ACSWLDwd sname=Summer wname=Weekday
 //	ACSWLDwd:-Weekday       → dname=ACSWLDwd sname=""     wname=Weekday
-var schnmEntryRe = regexp.MustCompile(`^(\w+)(?::(\w*))?(?:-(\w+))?`)
+//
+// 名前は `:` と `-` を含まない語。エントリ全体に一致しなければ入力エラー(旧版は英数字と `_` の
+// 名前を先頭だけ一致させて後ろを読み捨て、一致しなければ空のエントリにしていた)。
+// `:` の後には季節名か `-曜日設定名` の少なくとも一方が要る。
+var schnmEntryRe = regexp.MustCompile(`^([^:\-]+)(?::([^:\-]*))?(?:-([^:\-]+))?$`)
 
 // SCHNMデータセットの読み取り
 // SCHNMデータセット = 季節、曜日によるスケジュ－ル表の組み合わせ
@@ -508,7 +612,8 @@ func parseSchnm(section *EeTokens, ferr msgOut) *SchnmInput {
 
 		fields := schtbEntryTokens(section)
 		if len(fields) == 0 {
-			continue
+			// C版は `;` を名前として読み進める。Go 版は入力エラー。
+			inputErrorExit(ferr, "<Schdata>", fmt.Sprintf("%s ;: 設定値名・切替設定名がありません", s), 1)
 		}
 
 		def := AnnualScheduleDef{
@@ -517,11 +622,15 @@ func parseSchnm(section *EeTokens, ferr msgOut) *SchnmInput {
 		}
 		for _, tok := range fields[1:] {
 			var e AnnualScheduleEntry
-			if match := schnmEntryRe.FindStringSubmatch(tok); len(match) == 4 {
-				e.Day = match[1]     // 参照する1日の設定名     ex) TrsetC
-				e.Season = match[2]  // 季節設定名               ex) Summer
-				e.Weekday = match[3] // 曜日設定名               ex) Weekday
+			match := schnmEntryRe.FindStringSubmatch(tok)
+			if len(match) != 4 || strings.HasSuffix(tok, ":") {
+				// C版は書式に合わないエントリを sscanf で読めた所まで(前のエントリの値が残ることもある)
+				// 使って続行する。Go 版は入力エラー。
+				inputErrorExit(ferr, "<Schdata>", fmt.Sprintf("%s %s %s: 1日のスケジュール名[:季節名][-曜日設定名] と書いてください(例: TrsetC:Summer-Weekday、TrsetH:Winter、ACSW:-Weekend)", s, def.Name, tok), 1)
 			}
+			e.Day = match[1]     // 参照する1日の設定名     ex) TrsetC
+			e.Season = match[2]  // 季節設定名               ex) Summer
+			e.Weekday = match[3] // 曜日設定名               ex) Weekday
 			def.Entries = append(def.Entries, e)
 		}
 

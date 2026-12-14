@@ -131,5 +131,3 @@ CONTL
 	! 冷房スケジュール（8:00-18:00）
 	%s -s CoolingSchedule 800-(-)-1800 ;
 *
-
-END

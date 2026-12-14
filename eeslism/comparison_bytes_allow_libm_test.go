@@ -108,6 +108,11 @@ var comparisonByteAllowLibm = []byteAllowEntry{
 	// L3_system/radiant_floor
 	{"L3_system/radiant_floor", "radiant_floor_test_dc.es", catPeakTime, "6 字句(2026-12 時点)"},
 	{"L3_system/radiant_floor", "radiant_floor_test_mc.es", catPeakTime, "3 字句(2026-12 時点)"},
+	// L3_system/radiant_floor/variants/radiant_floor(ボイラは能力上限 3200W に張り付き、最大の時刻が最下位ビットで変わる)
+	{"L3_system/radiant_floor/variants/radiant_floor", "radiant_floor_dc.es", catPeakTime, "42 字句(2026-12 時点)"},
+	// L3_system/radiant_floor/variants/radiant_floor_debug
+	{"L3_system/radiant_floor/variants/radiant_floor_debug", "radiant_floor_debug_dc.es", catPeakTime, "6 字句(2026-12 時点)"},
+	{"L3_system/radiant_floor/variants/radiant_floor_debug", "radiant_floor_debug_mc.es", catPeakTime, "3 字句(2026-12 時点)"},
 	// L3_system/radiant_floor/variants/radiant_floor_month
 	{"L3_system/radiant_floor/variants/radiant_floor_month", "radiant_floor_month_dc.es", catPeakTime, "42 字句(2026-12 時点)"},
 	{"L3_system/radiant_floor/variants/radiant_floor_month", "radiant_floor_month_mc.es", catPeakTime, "3 字句(2026-12 時点)"},

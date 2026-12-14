@@ -65,8 +65,9 @@ SYSPTH
 *
 
 CONTL
+	! 経路の運転は切替記号で与える('1' は切替の値ではなく入力エラーで、経路が一度も動かなかった)
 	if (LivingRoom_FloorPanel_Ts < 25)
-		FloorHeatingPath=1 ;
+		FloorHeatingPath='-' ;
 	LOAD -e Boiler Boiler_Tout=45 ;
 *
 *

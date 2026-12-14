@@ -434,13 +434,9 @@ var comparisonTargetEquipment = map[string][]string{
 // TestComparisonBaselineNonTrivial は、登録の無い自明な基準値と、自明でなくなった登録を
 // どちらも FAIL にする。
 var knownTrivialBaselines = map[string]string{
-	"L3_system/radiant_ceiling":                                  "冷房パネル。冷水が室温より低くならずパネルの Q=0",
-	"L3_system/radiant_ceiling/variants/radiant_ceiling_cooling": "radiant_ceiling と同じ入力(メインの基準値と variants の両方がある)",
-	"L2_equipment/pump_pipe/variants/solar_pump_test":            "PUMP・PIPE とも全時刻 0(集熱ポンプが一度も動かない)",
-	"L3_system/radiant_floor/variants/radiant_floor":             "床暖房パネルの Q が全時刻 0",
-	"L3_system/radiant_floor/variants/radiant_floor_debug":       "床暖房パネルの Q が全時刻 0(名前に反して *debug も使っていない)",
-	"L4_annual/standard_house":                                   "annual_test の HCLD 4台が全時刻 0",
-	"L4_annual/standard_house/variants/annual_test":              "standard_house と同じ入力。HCLD 4台が全時刻 0",
+	"L2_equipment/pump_pipe/variants/solar_pump_test": "太陽電池ポンプ(type=P)の Q・E は C版で原理的に 0(Pumpflow が E=0 固定、ポンプの流量は Pflow で経路に反映されない)。経路は運転し PIPE は 0 でない",
+	"L4_annual/standard_house":                        "annual_test の HCLD 4台が全時刻 0",
+	"L4_annual/standard_house/variants/annual_test":   "standard_house と同じ入力。HCLD 4台が全時刻 0",
 }
 
 // esCatElements は .es の -cat 節から「種別 → 要素名」を取り出す。

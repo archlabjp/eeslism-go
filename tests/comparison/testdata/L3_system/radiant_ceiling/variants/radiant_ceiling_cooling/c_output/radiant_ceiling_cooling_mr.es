@@ -19,8 +19,8 @@ Office_Hr H d Office_RH R f Office_trn h d Office_RHn r f Office_trm h d Office_
 Office_Hs H d Office_Ts T f Office_tsn h d Office_Tsn t f Office_tsm h d Office_Tsm t f
 Office:CeilingPanel_Qh Q f Office:CeilingPanel_Qc Q f 
 07 31
-168 28.68 7250500 26.10 7311500 30.06 168 0.0053 7312400 0.0053 7312400 0.0053
-168 22 7311500 20 7250500 25 168 28.66 7250500 26.11 7311500 29.98
--0.0 -0.0
+168 27.13 7250400 25.09 7312300 28.07 168 0.0053 7312400 0.0053 7312400 0.0053
+168 24 7312300 22 7250400 27 168 27.13 7250500 25.09 7312300 28.06
+-0.0 -299.1
 
 -999

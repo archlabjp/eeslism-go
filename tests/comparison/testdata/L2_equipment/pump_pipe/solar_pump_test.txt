@@ -72,5 +72,10 @@ SYSPTH
 *
 
 CONTL
+	! 経路を運転する(CONTL が空だと全時刻停止で PIPE も 0 だった)。
+	! 太陽電池ポンプ(type=P)は C版で E=0 固定、流量も経路に反映されない(Pflow のポンプ流量設定が
+	! コメントアウト)ので、PUMP の Q・E は運転しても 0 のまま。流量は経路の (0.01) で決まる
+	HotWaterPath=ON ;
+	LOAD -e Boiler Boiler_Tout=60 ;
 *
 *

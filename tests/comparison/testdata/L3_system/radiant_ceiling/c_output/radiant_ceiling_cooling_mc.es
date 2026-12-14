@@ -23,6 +23,6 @@ Chiller_Hp H d Chiller_P E f Chiller_tp h d Chiller_Pm e f
 
 CeilingPanel_Hto H d CeilingPanel_To T f CeilingPanel_ttno h d CeilingPanel_Ton t f CeilingPanel_ttm h d CeilingPanel_Tom t f CeilingPanel_Ht H d CeilingPanel_T T f CeilingPanel_ttn h d CeilingPanel_Tn t f CeilingPanel_ttm h d CeilingPanel_Tm t f CeilingPanel_Hh H d CeilingPanel_Qh Q f CeilingPanel_Hc H d CeilingPanel_Qc Q fCeilingPanel_th h d CeilingPanel_qh q f CeilingPanel_tc h d CeilingPanel_qc q f
 07 31
-0 0.0 -1 999.0 -1 -999.0 0 0.0 0 0.0 -1  0 -1  0 0 0.0 -1  0 0 0.0 -1  0
-84 36.6 7252000 28.3 7311300 45.3 84 36.6 7252000 28.3 7311300 45.3 4 0.0 0 0.0 7311700  0 -1  0
+84 23.5 7252000 20.1 7311300 27.0 0 0.0 84 -299.1 -1  0 7311300 -5000 84 -299.1 -1  0 84 -83.9 -1  0
+84 23.5 7252000 20.1 7311300 27.0 84 15.0 7312000 15.0 7311300 15.1 84 299.1 0 0.0 7311300 5000 -1  0
 -999

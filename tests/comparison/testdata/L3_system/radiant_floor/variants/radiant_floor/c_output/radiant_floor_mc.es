@@ -12,7 +12,7 @@ _mc#
 BOI  1
  Boiler 1 22
 RPNL 1
- LR_FloorPanel 1 20
+ LRFloorPanel 1 20
 *
 #
 Boiler_Ht H d Boiler_T T f Boiler_ttn h d Boiler_Tn t f Boiler_ttm h d Boiler_Tm t f
@@ -21,8 +21,8 @@ Boiler_th h d Boiler_qh q f Boiler_tc h d Boiler_qc q f
 Boiler_He H d Boiler_E E f Boiler_te h d Boiler_Em e f
 Boiler_Hp H d Boiler_P E f Boiler_tp h d Boiler_Pm e f
 
-LR_FloorPanel_Hto H d LR_FloorPanel_To T f LR_FloorPanel_ttno h d LR_FloorPanel_Ton t f LR_FloorPanel_ttm h d LR_FloorPanel_Tom t f LR_FloorPanel_Ht H d LR_FloorPanel_T T f LR_FloorPanel_ttn h d LR_FloorPanel_Tn t f LR_FloorPanel_ttm h d LR_FloorPanel_Tm t f LR_FloorPanel_Hh H d LR_FloorPanel_Qh Q f LR_FloorPanel_Hc H d LR_FloorPanel_Qc Q fLR_FloorPanel_th h d LR_FloorPanel_qh q f LR_FloorPanel_tc h d LR_FloorPanel_qc q f
+LRFloorPanel_Hto H d LRFloorPanel_To T f LRFloorPanel_ttno h d LRFloorPanel_Ton t f LRFloorPanel_ttm h d LRFloorPanel_Tom t f LRFloorPanel_Ht H d LRFloorPanel_T T f LRFloorPanel_ttn h d LRFloorPanel_Tn t f LRFloorPanel_ttm h d LRFloorPanel_Tm t f LRFloorPanel_Hh H d LRFloorPanel_Qh Q f LRFloorPanel_Hc H d LRFloorPanel_Qc Q fLRFloorPanel_th h d LRFloorPanel_qh q f LRFloorPanel_tc h d LRFloorPanel_qc q f
 01 31
-0 0.0 -1 999.0 -1 -999.0 0 0.0 0 0.0 -1  0 -1  0 0 0.0 -1  0 0 0.0 -1  0
-0 0.0 -1 999.0 -1 -999.0 0 0.0 -1 999.0 -1 -999.0 0 0.0 0 0.0 -1  0 -1  0
+223 31.7 1160700 22.1 1302300 36.5 223 713.6 0 0.0 1312300 3200 -1  0 223 713.6 1312300 3200 223 -222.8 -1  0
+223 31.7 1160700 22.1 1302300 36.5 223 37.7 1160700 28.1 1302300 42.5 0 0.0 223 -713.6 -1  0 1312300 -3200
 -999

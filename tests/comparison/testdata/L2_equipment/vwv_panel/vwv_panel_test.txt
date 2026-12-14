@@ -1,0 +1,115 @@
+! ========================================================================
+! L2-VWV_PANEL: VWV を床暖房パネルに連動させるテスト(-pfloor)
+! ========================================================================
+!
+! 目的(doc/test_coverage_audit_2026-12.md 6章 2位 (c)):
+! - VWV を -pfloor で放射パネル(<P> 壁)に連動させ(VWVint の mon='f')、
+!   VAVene の G = Q / (cw * dTset) で流量を決める(dTset=10)
+! - 流量が 0.012〜0.07kg/s の間で時刻ごとに変わる
+! - パネルの流量出力(_sc の FloorPanel_G)は C版が "%g"(有効数字6桁)で書く。
+!   流量が経路の固定値でない初めてのケースで、Go 版の書式の違いが見つかった
+!
+! 構成:
+! - radiant_floor_simple と同じ居室・床下の2室、居室に日中の内部発熱
+! - BOI(出口 45℃ の LOAD)→ VWV → 床パネル → BOI の水の閉ループ(流量は書かない)
+! - LOAD:H -e VWVUnit LivingRoom_Tr=Trset(18/21℃)、chmode=HEAT
+!
+! 注意: vwv_hcc_modulating と同じく、2つの LOAD が水の閉ループにあるため
+! 条件によってはボイラが能力上限に張り付いて発散する解に落ちる。Qo を大きく取り、
+! その解に入らない Gmax・すきま風量を選んだ
+!
+! ========================================================================
+TITLE
+	L2-VWV floor panel (pfloor) ;
+
+GDAT
+	FILE w=tokyo_3column_SI.has ;
+	RUN Tinit=18 (1/1) 1/8-1/10 ;
+	PRINT 1/8-1/10 *wd ;
+*
+
+EXSRF
+	r=0.2 ;
+	south a=0.0 ;
+	north a=180.0 ;
+	east  a=90.0 ;
+	west  a=270.0 ;
+	Hor ;
+	earth Z=1.5 ;
+*
+
+WALL
+	-E:ExtWall  RC-150 FPS-50 GPB-12 ;
+
+	-E:Fnd  RC-120 ;
+
+	-R:Roof     FPS-100 GPB-12 ;
+
+	-f:FloorPanel  WDB-12 <P> WDB-9 FPS-100 ;
+
+	-c:CeilingPanel  WDB-12 <P> WDB-9 FPS-100 ;
+
+	-F:Floor    GPB-12 FPS-100 RC-150 ;
+*
+
+ROOM
+	LivingRoom  Vol=100.0
+		*s
+		alc=4.6
+
+		south: -E ExtWall 20.0 ;
+		north: -E ExtWall 20.0 ;
+		east:  -E ExtWall 12.5 ;
+		west:  -E ExtWall 12.5 ;
+
+		Hor:   -R Roof 40.0 ;
+
+		(Foundation): -f FloorPanel alc=6.6 40.0 i=FloorPanel ;
+	*
+
+	Foundation  Vol=40.0
+		alc=4.6
+
+		(LivingRoom): -c CeilingPanel alc=6.6 i=FloorPanel ;
+
+		south: -E Fnd 8.0 ;
+		north: -E Fnd 8.0 ;
+		east:  -E Fnd 5.0 ;
+		west:  -E Fnd 5.0 ;
+
+		earth: -F Floor alc=2.2 40.0 ;
+	*
+*
+
+APPL
+	LivingRoom As=(1500,0,Gain) ;
+	%s -v Gain 000-(0.0)-0900 0901-(1.0)-1700 1701-(0.0)-2400 ;
+*
+
+VENT
+	LivingRoom Inf=(0.1,1) ;
+*
+
+EQPCAT
+	BOI floorboiler Qo=50000 ;
+	VWV vwvcat Gmin=0.005 Gmax=0.2 dTset=10 ;
+*
+
+SYSCMP
+	Boiler -c floorboiler ;
+	VWVUnit -c vwvcat -pfloor FloorPanel ;
+*
+
+SYSPTH
+	FloorHeatingPath -sys W -f W
+		> Boiler VWVUnit FloorPanel > ;
+*
+
+CONTL
+	FloorHeatingPath=ON ;
+	LOAD -e Boiler Boiler_Tout=45 ;
+	LOAD:H -e VWVUnit LivingRoom_Tr=Trset ;
+	VWVUnit_chmode=HEAT ;
+	%s -v Trset 000-(18.0)-0700 0701-(21.0)-2200 2201-(18.0)-2400 ;
+*
+*

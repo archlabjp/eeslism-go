@@ -411,22 +411,23 @@ func parseCompo(f *EeTokens, ferr msgOut) *CompntInput {
 // (`Cmp` と `Eqsys` の機器種別リスト)を構築する。
 //
 // テキスト経路(Compodata・buildModel。SYSCMP の DTO を lift した Building)と Building 経路(Run)が
-// 共有する唯一の構築処理(building_build.go)。要素は1つずつ名前の形(lower と同じ)に戻し、C版と同じ規則で名前を引く。室の給気口は
-// 要素の後に `<室名> -Nin n` の行として処理する(位置に依らない)。
+// 共有する唯一の構築処理(building_build.go)。要素(Component)の型付きの値を直接読み、参照(カタログ・室・
+// 外表面・要素・末端経路・変数)だけを名前に戻して(b.refs()。lower と同じ規則)C版と同じ規則で名前を引く。
+// 室の給気口は要素の後に `<室名> -Nin n` の行と同じく処理する(位置に依らない)。
 // ここで行うこと:
 //   - 組込みシステム要素(`_CW`/`_OA`)・室・放射パネルの COMPNT の生成
 //   - 3方向の名前解決(dto_compnt.go の表を参照)
 //   - 既定値・番兵値(FNAN)の適用と入出力ポート数の決定
 //   - 空気系の分岐・合流要素の湿度用コピー(`.x`)の生成
 //
-// DTO はキーごとに1つの値しか持たないので、C 版が記述順で処理していた
+// Component はキーごとに1つの値しか持たないので、C 版が記述順で処理していた
 // 「同じ内部フィールドに書き込む複数のキー」は次の固定順で適用する
 // (実データ・書式仕様のどちらにも併記の例は無い)。
 //
 //	-c → -type → -in/-out → -Nin/-Nout → -L → 名前系 → -V/-S → -Tinit → -wet → Ac=/PVcap=/Area=
 func buildCompo(b *Building, Rmvls *RMVLS, Eqcat *EQCAT, Cmp *[]*COMPNT, Eqsys *EQSYS, ferr msgOut) {
 	errkey := "Compodata"
-	in := b.refs().components()
+	refs := b.refs()
 
 	Room := Rmvls.Room
 	Rdpnl := Rmvls.Rdpnl
@@ -523,8 +524,8 @@ func buildCompo(b *Building, Rmvls *RMVLS, Eqcat *EQCAT, Cmp *[]*COMPNT, Eqsys *
 
 	}
 
-	for ci := range in.Components {
-		d := &in.Components[ci]
+	// compo は要素 c を1つ処理する(C版の1行)。
+	compo := func(c *Component) {
 
 		var comp *COMPNT = NewCOMPNT()
 		var Crm *COMPNT = comp
@@ -536,19 +537,19 @@ func buildCompo(b *Building, Rmvls *RMVLS, Eqcat *EQCAT, Cmp *[]*COMPNT, Eqsys *
 		// Boiene などで NULL を参照して落ちる(ボイラ・VAV・蓄熱槽・全熱交換器・
 		// 弁・カロリーメータ・冷凍機など)。Go 版はここで停止する(終了コード 1)。
 		// 室名と同じ名前の要素は組込みの室要素への追記なので対象外。
-		compoDupCheck(d, *Cmp, Ncrm, errkey, ferr)
+		compoDupCheck(c.Name, c.PairName, *Cmp, Ncrm, errkey, ferr)
 
-		if d.PairName != "" {
+		if c.PairName != "" {
 			// 三方弁（二方弁で連動する弁）
 			Crm = nil
 
 			// 1つ目の2方弁
 			vc1 := NewCOMPNT()
-			vc1.Name = d.Name
+			vc1.Name = c.Name
 
 			// 2つ目の2方弁
 			vc2 := NewCOMPNT()
-			vc2.Name = d.PairName
+			vc2.Name = c.PairName
 
 			// 1つ目の2方弁から2つ目の2方弁を参照させる
 			// vc2からvc1への逆参照も設定（Eqptype 設定時にvc1.Eqptypeを設定するため）
@@ -568,9 +569,9 @@ func buildCompo(b *Building, Rmvls *RMVLS, Eqcat *EQCAT, Cmp *[]*COMPNT, Eqsys *
 		if Crm != nil {
 			// 組み込みの部屋要素を探す → 該当がなければ初期化 (必要性不明)
 			// 見つかった場合、comp 側の設定は捨てられる(Eqsys への副作用だけ残る)
-			Crm = FindCOMPNTByName(d.Name, (*Cmp)[:Ncrm])
+			Crm = FindCOMPNTByName(c.Name, (*Cmp)[:Ncrm])
 			if Crm == nil {
-				comp.Name = d.Name
+				comp.Name = c.Name
 				comp.Ivparm = nil
 				comp.Params = nil
 				comp.TInit = nil
@@ -584,15 +585,15 @@ func buildCompo(b *Building, Rmvls *RMVLS, Eqcat *EQCAT, Cmp *[]*COMPNT, Eqsys *
 		// カタログに無い名前だったときだけ入力エラーを報告する
 		// (C 版 `if (eqpcat(...)) Eprint(...)` と同じ。C 版の eqpcat は
 		//  一致で 0 を返すので条件が反転して見えることに注意)
-		if d.Catalog != "" {
-			if !eqpcat(d.Catalog, comp, Eqcat, Eqsys) {
-				Eprint(ferr, errkey, d.Catalog)
+		if catalog := refs.catalogName(c.Catalog); catalog != "" {
+			if !eqpcat(catalog, comp, Eqcat, Eqsys) {
+				Eprint(ferr, errkey, catalog)
 			}
 		}
 
 		// `-type <種類>` … 機器種別ごとの実体リストへの登録
-		if d.Type != "" {
-			s := d.Type
+		if c.Type != "" {
+			s := c.Type
 			comp.Eqptype = EqpType(s)
 
 			//  三方弁（二方弁で連動する弁）
@@ -641,19 +642,19 @@ func buildCompo(b *Building, Rmvls *RMVLS, Eqcat *EQCAT, Cmp *[]*COMPNT, Eqsys *
 
 		// `-in` / `-out` … 個数が Nin/Nout に、各トークンの先頭1文字が
 		// 入出力の識別記号 Idi/Ido になる(C 版 `idi[Ni] = *s`)
-		if d.InPorts != nil {
-			comp.Nin = len(d.InPorts)
+		if c.InPorts != nil {
+			comp.Nin = len(c.InPorts)
 			comp.Idi = make([]ELIOType, comp.Nin)
-			for i, p := range d.InPorts {
+			for i, p := range c.InPorts {
 				if p != "" {
 					comp.Idi[i] = ELIOType(p[0])
 				}
 			}
 		}
-		if d.OutPorts != nil {
-			comp.Nout = len(d.OutPorts)
+		if c.OutPorts != nil {
+			comp.Nout = len(c.OutPorts)
 			comp.Ido = make([]ELIOType, comp.Nout)
-			for i, p := range d.OutPorts {
+			for i, p := range c.OutPorts {
 				if p != "" {
 					comp.Ido[i] = ELIOType(p[0])
 				}
@@ -664,16 +665,16 @@ func buildCompo(b *Building, Rmvls *RMVLS, Eqcat *EQCAT, Cmp *[]*COMPNT, Eqsys *
 		}
 
 		// `-Nin <合流数>`
-		if d.Nin != nil {
+		if c.Inlets != nil {
 			if Crm != nil && SIMUL_BUILDG {
 				if Crm.Eqptype == ROOM_TYPE {
 					room := Crm.Eqp.(*ROOM)
 					if room.Nasup > 0 || room.Arsp != nil {
 						// 同じ室の -Nin を2回指定した。C版は Nin を二重に足し、確保していない
 						// 入口を参照したまま計算を続ける。Go 版は入力エラーとして打ち切る
-						inputErrorExit(ferr, errkey, fmt.Sprintf("%s -Nin %d", d.Name, *d.Nin), 1)
+						inputErrorExit(ferr, errkey, fmt.Sprintf("%s -Nin %d", c.Name, *c.Inlets), 1)
 					}
-					room.Nasup = *d.Nin
+					room.Nasup = *c.Inlets
 
 					N := room.Nasup
 					if N > 0 {
@@ -688,7 +689,7 @@ func buildCompo(b *Building, Rmvls *RMVLS, Eqcat *EQCAT, Cmp *[]*COMPNT, Eqsys *
 					Crm.Nin += 2 * room.Nasup
 				}
 			} else {
-				comp.Nin = *d.Nin
+				comp.Nin = *c.Inlets
 			}
 
 			comp.Idi = make([]ELIOType, comp.Nin)
@@ -698,8 +699,8 @@ func buildCompo(b *Building, Rmvls *RMVLS, Eqcat *EQCAT, Cmp *[]*COMPNT, Eqsys *
 		}
 
 		// `-Nout <分岐数>`
-		if d.Nout != nil {
-			comp.Nout = *d.Nout
+		if c.Outlets != nil {
+			comp.Nout = *c.Outlets
 			ido := make([]ELIOType, comp.Nout)
 			for i := 0; i < comp.Nout; i++ {
 				ido[i] = ELIO_SPACE
@@ -708,69 +709,82 @@ func buildCompo(b *Building, Rmvls *RMVLS, Eqcat *EQCAT, Cmp *[]*COMPNT, Eqsys *
 		}
 
 		// `-L <配管長>`
-		if d.Length != nil {
+		if c.Length != nil {
 			comp.Nivar = 1
-			comp.Ivparm = CreateConstantValuePointer(*d.Length)
+			comp.Ivparm = CreateConstantValuePointer(*c.Length)
 		}
 
 		// 名前で持ち、後段(Elmalloc や各機器の *int 関数)で解決するもの
-		if d.Env != "" {
-			comp.Envname = d.Env
+		if c.Env != nil {
+			if env := refs.varName(*c.Env); env != "" {
+				comp.Envname = env
+			}
 		}
-		if d.Room != "" {
-			comp.Roomname = d.Room
+		if room := lowerName(refs, &b.Rooms, c.Room, "室"); room != "" {
+			comp.Roomname = room
 		}
-		if d.RoomHeatEff != nil {
-			comp.Eqpeff = *d.RoomHeatEff
+		if c.RoomHeatEff != nil {
+			comp.Eqpeff = *c.RoomHeatEff
 		}
-		if d.HccName != "" {
-			comp.Hccname = d.HccName
+		if hcc := refs.elementName(c.ControlledCoil); hcc != "" {
+			comp.Hccname = hcc
 		}
-		if d.PanelName != "" {
-			comp.Rdpnlname = d.PanelName
+		if panel := refs.elementName(c.ControlledPanel); panel != "" {
+			comp.Rdpnlname = panel
 		}
-		if d.Exs != "" {
-			comp.Exsname = d.Exs
+		if exs := lowerName(refs, &b.ExteriorSurfaces, c.Exterior, "外表面"); exs != "" {
+			comp.Exsname = exs
 		}
-		if d.Control != "" {
-			comp.Omparm = d.Control
+		if control := refs.controlledPanelsName(c); control != "" {
+			comp.Omparm = control
 		}
-		if d.Monitor != "" {
-			comp.MonPlistName = d.Monitor
-			comp.Valvcmp.MonPlistName = d.Monitor
+		if monitor := refs.monitorName(c.Monitor); monitor != "" {
+			comp.MonPlistName = monitor
+			comp.Valvcmp.MonPlistName = monitor
 		}
-		if d.PCMWeight != nil {
-			comp.MPCM = *d.PCMWeight
+		if c.PCMWeight != nil {
+			comp.MPCM = *c.PCMWeight
 		}
 
 		// `-V` / `-S` と `-Tinit` は C 版では同じ tparm 欄を共有する。
-		// トークン列のまま渡し、どちらが有効かは COMPNT.tparmTokens が決める(TInit 優先)
-		comp.Params = d.Params
-		comp.TInit = d.TInit
+		// トークン列(lower が書く語と同じ)にして渡し、どちらが有効かは COMPNT.tparmTokens が決める(TInit 優先)
+		comp.Params = refs.componentParams(c)
+		if c.InitialTemp != nil {
+			comp.TInit = initialTempTokens(c.InitialTemp)
+		}
 
 		// `-wet`
-		if d.Wet {
+		if c.Wet {
 			comp.Wetparm = true
 			comp.Ivparm = CreateConstantValuePointer(90.0)
 		}
-		if d.WetRHout != nil {
-			comp.Ivparm = CreateConstantValuePointer(*d.WetRHout)
+		if c.WetRHout != nil {
+			comp.Ivparm = CreateConstantValuePointer(*c.WetRHout)
 		}
 
 		// カタログ値を上書きする数値
-		if d.Ac != nil {
-			comp.Ac = *d.Ac
+		if c.Ac != nil {
+			comp.Ac = *c.Ac
 		}
-		if d.PVcap != nil {
-			comp.PVcap = *d.PVcap
+		if c.PVcap != nil {
+			comp.PVcap = *c.PVcap
 		}
-		if d.Area != nil {
-			comp.Area = *d.Area
+		if c.Area != nil {
+			comp.Area = *c.Area
 		}
 
 		if Crm == nil && !pairValveProcessed {
 			// ペアバルブの場合は既に両方追加済みなのでスキップ
 			*Cmp = append(*Cmp, comp)
+		}
+	}
+	for _, c := range b.Components.items {
+		compo(c)
+	}
+	// 室の給気口(`<室名> -Nin n` の行)
+	for _, r := range b.Rooms.items {
+		if r.SupplyAirInlets != nil {
+			compo(&Component{Name: r.Name, Inlets: r.SupplyAirInlets})
 		}
 	}
 
@@ -831,28 +845,28 @@ FindCOMPNTByName (Find Component by Name)
 コンポーネント間の接続関係を確立し、
 システム全体の熱・空気・水の流れをモデル化するための重要な役割を果たします。
 */
-// compoDupCheck は SYSCMP の要素 d の名前(三方弁は対の名前も)が、既に定義した
+// compoDupCheck は SYSCMP の要素の名前 name(三方弁は対の名前 pairName も)が、既に定義した
 // システム要素と重複していれば入力エラーで停止する(Go 版独自。C版は検査しない)。
 // Cmp[:Ncrm] の組込み要素(_CW・_OA・室)と同名の単独要素は、C版どおり組込み要素への
 // 追記として扱うので重複としない。
-func compoDupCheck(d *CompntDef, Cmp []*COMPNT, Ncrm int, errkey string, ferr msgOut) {
+func compoDupCheck(name, pairName string, Cmp []*COMPNT, Ncrm int, errkey string, ferr msgOut) {
 	dupExit := func(nm string) {
 		inputErrorExit(ferr, "<"+errkey+">", fmt.Sprintf("Name=%s 同じ名前のシステム要素が既に定義されています", nm), 1)
 	}
-	if d.PairName == "" {
-		if FindCOMPNTByName(d.Name, Cmp[:Ncrm]) == nil && FindCOMPNTByName(d.Name, Cmp) != nil {
-			dupExit(d.Name)
+	if pairName == "" {
+		if FindCOMPNTByName(name, Cmp[:Ncrm]) == nil && FindCOMPNTByName(name, Cmp) != nil {
+			dupExit(name)
 		}
 		return
 	}
 	// 三方弁 (A B) は2つの要素を必ず新設する
-	for _, nm := range []string{d.Name, d.PairName} {
+	for _, nm := range []string{name, pairName} {
 		if FindCOMPNTByName(nm, Cmp) != nil {
 			dupExit(nm)
 		}
 	}
-	if d.Name == d.PairName {
-		dupExit(d.PairName)
+	if name == pairName {
+		dupExit(pairName)
 	}
 }
 

@@ -18,7 +18,9 @@ SYSCMP セクション(システム構成要素)の入力を、テキスト形�
   - 室・放射パネルなど**組込みシステム要素と同名**のエントリは新しい COMPNT を
     作らず、既存の COMPNT に対する追記になる(`-Nin` による給気口数の指定)
 
-対応する内部モデルは COMPNT (eepath.go)。変換は buildCompo (eecmpdat_s.go) が行う。
+対応する内部モデルは COMPNT (eepath.go)。DTO は lift で Building の要素(Component・室の
+Room.SupplyAirInlets)になり、buildCompo (eecmpdat_s.go) が Building から COMPNT を構築する(DTO は読まない)。
+下の表の DTO のフィールドは Component の対応するフィールド(参照は名前に戻したもの)と読み替える。
 
 # buildCompo が持つ3方向の名前解決
 

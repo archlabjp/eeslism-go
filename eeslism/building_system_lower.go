@@ -248,7 +248,7 @@ func (l *lowerer) varNamePtr(v *VarRef) string {
 	return l.varName(*v)
 }
 
-// components は要素(と室の給気口)を名前の形にする(lower と構築が使う)。
+// components は要素(と室の給気口)を名前の形にする(lower が使う)。
 func (l *lowerer) components() *CompntInput {
 	b := l.b
 	in := &CompntInput{}
@@ -283,43 +283,64 @@ func (l *lowerer) componentDef(c *Component) CompntDef {
 	d.Exs = lowerName(l, &b.ExteriorSurfaces, c.Exterior, "外表面")
 	d.HccName = l.elementName(c.ControlledCoil)
 	d.PanelName = l.elementName(c.ControlledPanel)
-	if len(c.ControlledPanels) > 0 {
-		names := make([]string, len(c.ControlledPanels))
-		for i, p := range c.ControlledPanels {
-			names[i] = l.elementName(p)
-		}
-		d.Control = strings.Join(names, "-")
-	}
-	if c.Monitor != "" {
-		if n, ok := unresolvedName(string(c.Monitor)); ok {
-			d.Monitor = n
-		} else if n, ok := b.branchPlistName(c.Monitor); ok {
-			d.Monitor = n
-		} else {
-			l.fail("末端経路 %s がありません", c.Monitor)
-		}
-	}
-	switch {
-	case c.Inflow != nil:
-		d.Params = []string{"t=" + l.varName(c.Inflow.Temperature)}
-		if c.Inflow.Humidity != nil {
-			d.Params = append(d.Params, "x="+l.varName(*c.Inflow.Humidity))
-		}
-	case c.RoomAC != nil:
-		p := c.RoomAC
-		d.Params = keyValueTokens([]string{"Qh", "Qhmax", "Qc", "Qcmax", "COPc", "COPh"},
-			[]*float64{p.Qh, p.Qhmax, p.Qc, p.Qcmax, p.COPc, p.COPh}, p.Extra)
-	case c.RoomACDetail != nil:
-		p := c.RoomACDetail
-		d.Params = keyValueTokens(
-			[]string{"Qc", "Qcmax", "Qcmin", "Ec", "Ecmax", "Ecmin", "Qh", "Qhmax", "Qhmin", "Eh", "Ehmax", "Ehmin", "Gi", "Go"},
-			[]*float64{p.Qc, p.Qcmax, p.Qcmin, p.Ec, p.Ecmax, p.Ecmin, p.Qh, p.Qhmax, p.Qhmin, p.Eh, p.Ehmax, p.Ehmin, p.Gi, p.Go},
-			p.Extra)
-	}
+	d.Control = l.controlledPanelsName(c)
+	d.Monitor = l.monitorName(c.Monitor)
+	d.Params = l.componentParams(c)
 	if t := c.InitialTemp; t != nil {
 		d.TInit = initialTempTokens(t)
 	}
 	return d
+}
+
+// controlledPanelsName は OMVAV の `-control` の名前(`<名前>-<名前>…`。無ければ "")。
+func (l *lowerer) controlledPanelsName(c *Component) string {
+	if len(c.ControlledPanels) == 0 {
+		return ""
+	}
+	names := make([]string, len(c.ControlledPanels))
+	for i, p := range c.ControlledPanels {
+		names[i] = l.elementName(p)
+	}
+	return strings.Join(names, "-")
+}
+
+// monitorName は `-monitor` の末端経路の名前(無ければ "")。
+func (l *lowerer) monitorName(id BranchID) string {
+	if id == "" {
+		return ""
+	}
+	if n, ok := unresolvedName(string(id)); ok {
+		return n
+	}
+	if n, ok := l.b.branchPlistName(id); ok {
+		return n
+	}
+	l.fail("末端経路 %s がありません", id)
+	return ""
+}
+
+// componentParams は要素の `-V` の語(流入境界条件・ルームエアコン。無ければ nil)。
+// lower が書く語と、構築が COMPNT.Params に渡すトークン列は同じ。
+func (l *lowerer) componentParams(c *Component) []string {
+	switch {
+	case c.Inflow != nil:
+		params := []string{"t=" + l.varName(c.Inflow.Temperature)}
+		if c.Inflow.Humidity != nil {
+			params = append(params, "x="+l.varName(*c.Inflow.Humidity))
+		}
+		return params
+	case c.RoomAC != nil:
+		p := c.RoomAC
+		return keyValueTokens([]string{"Qh", "Qhmax", "Qc", "Qcmax", "COPc", "COPh"},
+			[]*float64{p.Qh, p.Qhmax, p.Qc, p.Qcmax, p.COPc, p.COPh}, p.Extra)
+	case c.RoomACDetail != nil:
+		p := c.RoomACDetail
+		return keyValueTokens(
+			[]string{"Qc", "Qcmax", "Qcmin", "Ec", "Ecmax", "Ecmin", "Qh", "Qhmax", "Qhmin", "Eh", "Ehmax", "Ehmin", "Gi", "Go"},
+			[]*float64{p.Qc, p.Qcmax, p.Qcmin, p.Ec, p.Ecmax, p.Ecmin, p.Qh, p.Qhmax, p.Qhmin, p.Eh, p.Ehmax, p.Ehmin, p.Gi, p.Go},
+			p.Extra)
+	}
+	return nil
 }
 
 func keyValueTokens(keys []string, vals []*float64, extra []string) []string {

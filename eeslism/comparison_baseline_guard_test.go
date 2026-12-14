@@ -412,6 +412,7 @@ var comparisonTargetEquipment = map[string][]string{
 	"L2_equipment/vav_cooling":                {"HCLD"},
 	"L2_equipment/vav_modulating":             {"HCLD"}, // VAV は熱量欄を持たないので熱源で見る
 	"L2_equipment/vwv":                        {"HCC"},
+	"L2_equipment/vwv_hcc_modulating":         {"HCC", "BOI"},
 	"L3_system/pcm_wall":                      nil,
 	"L3_system/radiant_ceiling":               {"RPNL"},
 	"L3_system/radiant_floor":                 {"RPNL"},

@@ -1,0 +1,97 @@
+! ========================================================================
+! L2-VWV_HCC_MODULATING: VWV(冷水コイル連動)の流量が変わるテスト(冷房)
+! ========================================================================
+!
+! 目的(doc/test_coverage_audit_2026-12.md 6章 2位 (b)):
+! - VWV を -hcc で冷水コイル(HCC KA=600)に連動させ(VWVint の mon='c')、
+!   VAVene の FNVWVG(二分法の反復)で流量を決める。冷房時の dTset の符号反転も通す
+! - 流量が Gmin(夜間)と中間値(日中、0.01〜0.13kg/s)の間で動く
+!
+! 構成:
+! - 単室、内部発熱(日中 3.5kW)。室 → コイル → 室 の空気の閉ループ(0.3kg/s)
+! - 冷水: BOI(Qo<0、出口 7℃ の LOAD)→ VWV → コイル → BOI。水の経路に流量を
+!   書かない(VWV の G が流量になる)
+! - LOAD:C -e VWVUnit TestRoom_Tr=26、chmode=COOL、RUN Tinit=30
+!
+! 注意:
+! - 熱源と VWV の2つの LOAD が水の閉ループにあるため、条件によっては
+!   熱源が能力上限に張り付いて水温が発散する解(C版・Go版とも)に落ちる。
+!   内部発熱・KA・Gmax はその解に入らない範囲で選んだ
+!
+! ========================================================================
+TITLE
+	L2-VWV modulating (HCC, cooling) ;
+
+GDAT
+	FILE w=tokyo_3column_SI.has ;
+	RUN Tinit=30 (7/25) 8/1-8/3 ;
+	PRINT 8/1-8/3 *wd ;
+*
+
+EXSRF
+	r=0.2 ;
+	south a=0.0 ;
+	north a=180.0 ;
+	east a=90.0 ;
+	west a=270.0 ;
+	Hor ;
+	earth Z=1.5 ;
+*
+
+WALL
+	-E:ExtWall RC-150 FPS-50 GPB-12 ;
+	-R:Roof FPS-100 GPB-12 ;
+	-F:Floor GPB-12 FPS-100 RC-150 ;
+*
+
+ROOM
+	TestRoom Vol=100.0
+		*s
+		alc=4.6
+		south: -E ExtWall 20.0 ;
+		north: -E ExtWall 20.0 ;
+		east: -E ExtWall 12.5 ;
+		west: -E ExtWall 12.5 ;
+		Hor: -R Roof 40.0 ;
+		earth: -F Floor 40.0 ;
+	*
+*
+
+APPL
+	TestRoom As=(3500,400,Gain) ;
+	%s -v Gain 000-(0.1)-0900 0901-(1.0)-1800 1801-(0.1)-2400 ;
+*
+
+VENT
+	TestRoom Inf=(0.02,1) ;
+*
+
+EQPCAT
+	BOI chillcat Qo=-30000 ;
+	HCC coilcat KA=600 ;
+	VWV vwvcat Gmin=0.01 Gmax=0.3 dTset=5 ;
+*
+
+SYSCMP
+	Chiller -c chillcat ;
+	Coil -c coilcat ;
+	VWVUnit -c vwvcat -hcc Coil ;
+	TestRoom -Nin 1 ;
+*
+
+SYSPTH
+	AirPath -sys A -f A
+		> (0.3) Coil TestRoom > ;
+	WaterPath -sys W -f W
+		> Chiller VWVUnit Coil > ;
+*
+
+CONTL
+	AirPath=ON ;
+	WaterPath=ON ;
+	LOAD -e Chiller Chiller_Tout=7 ;
+	LOAD:C -e VWVUnit TestRoom_Tr=Trset ;
+	VWVUnit_chmode=COOL ;
+	%s -v Trset 000-(26.0)-2400 ;
+*
+*

@@ -27,8 +27,8 @@ AirMeter_Hht H d AirMeter_Qth Q f AirMeter_Hct H d AirMeter_Qtc Q f
 AirMeter_tht h d AirMeter_qth q f AirMeter_tct h d AirMeter_qtc q f
 
 01 01
-0 0.0 -1  0 0 0.0 -1  0 0 0.0 -1  0
-0 0.0 0 0.0 -1  0 -1  0
-0 0.0 0 0.0 -1  0 -1  0
-0 0.0 0 0.0 -1  0 -1  0
+24 4.8 1011300 200 24 4.8 1012400 200 24 0.0 1012400  0
+24 4.8 0 0.0 1011300 200 -1  0
+14 0.0 0 0.0 1012100  0 -1  0
+24 4.8 0 0.0 1011200 200 -1  0
 -999

@@ -24,6 +24,12 @@ var comparisonByteAllowLibm = []byteAllowEntry{
 	{"L2_equipment/evpcooling", "evpcooling_test_dr.es", catPeakTime, "1 字句(2026-12 時点)"},
 	// L2_equipment/evpcooling/variants/evpcooling_test
 	{"L2_equipment/evpcooling/variants/evpcooling_test", "evpcooling_test_dr.es", catPeakTime, "1 字句(2026-12 時点)"},
+	// L2_equipment/fan(ファンの Q は全時刻 150W。最大の時刻が最下位ビットで変わる)
+	{"L2_equipment/fan", "fan_test_dc.es", catPeakTime, "2 字句(2026-12 時点)"},
+	{"L2_equipment/fan", "fan_test_mc.es", catPeakTime, "1 字句(2026-12 時点)"},
+	// L2_equipment/fan/variants/fan_test
+	{"L2_equipment/fan/variants/fan_test", "fan_test_dc.es", catPeakTime, "2 字句(2026-12 時点)"},
+	{"L2_equipment/fan/variants/fan_test", "fan_test_mc.es", catPeakTime, "1 字句(2026-12 時点)"},
 	// L2_equipment/hcld_simple
 	{"L2_equipment/hcld_simple", "hcld_simple_test_dr.es", catHourCount, "8 字句(2026-12 時点)"},
 	{"L2_equipment/hcld_simple", "hcld_simple_test_dr.es", catPeakTime, "10 字句(2026-12 時点)"},

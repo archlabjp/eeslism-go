@@ -70,7 +70,7 @@ ROOM
 ! ========================================================================
 EQPCAT
 	! ファン
-	FAN testfan Qmax=100.0 ;
+	FAN testfan type=C Go=0.05 Wo=200 qef=1.0 ;
 	! 冷温水コイル
 	HCC testhcc et=0.7 ;
 	! ボイラー
@@ -108,5 +108,9 @@ SYSPTH
 ! CONTL: 制御設定
 ! ========================================================================
 CONTL
+	! 経路を運転し(CONTL が空だと全時刻停止)、ボイラ出口温度を決める
+	AirPath=ON ;
+	WaterPath=ON ;
+	LOAD -e Boiler Boiler_Tout=45 ;
 *
 *

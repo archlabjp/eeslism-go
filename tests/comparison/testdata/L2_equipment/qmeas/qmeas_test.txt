@@ -71,6 +71,11 @@ ROOM
 EQPCAT
 	! ボイラー
 	BOI boicat Qo=3200 ;
+
+	! 戻り配管（QMEAS の [H]・[C] は直前の機器の出口温度を測る。経路の先頭に置くと
+	! 2番目の機器の入口温度になり、最後の機器の後に置くと C版が範囲外を参照して SEGV する。
+	! パネルの出口温度を [C] で測るために、パネルの後にもう1つ機器を置く）
+	PIPE pipecat Ko=0.5 ;
 *
 
 ! ========================================================================
@@ -82,6 +87,9 @@ SYSCMP
 
 	! カロリーメータ（流量・温度測定用）
 	HeatMeter -type QMEAS ;
+
+	! 戻り配管
+	ReturnPipe -c pipecat -L 5 -env 15 ;
 *
 
 ! ========================================================================
@@ -90,9 +98,10 @@ SYSCMP
 SYSPTH
 	! 暖房温水経路
 	! QMEAS接続: [G]=流量測定位置, [H]=高温側温度, [C]=低温側温度
-	! 経路: Boiler -> FloorPanel
+	! 経路: Boiler -> [H] -> FloorPanel -> [C] -> ReturnPipe
+	! [H] はボイラ出口、[C] はパネル出口(戻り)の温度
 	HeatingPath -sys A -f W
-		> (0.05) HeatMeter[C] Boiler HeatMeter[H] FloorPanel HeatMeter[G] > ;
+		> (0.05) Boiler HeatMeter[H] FloorPanel HeatMeter[C] ReturnPipe HeatMeter[G] > ;
 *
 
 ! ========================================================================

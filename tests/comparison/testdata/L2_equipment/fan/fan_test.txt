@@ -56,7 +56,8 @@ EQPCAT
 	DUCT ductcat Ko=0.5 ;
 
 	! ファン（定風量）
-	FAN fancat_c Qmax=100.0 ;
+	! Go・Wo・qef を与える(Qmax は FAN の項目ではなく、動力が無いと Q・E が 0 になる)
+	FAN fancat_c type=C Go=0.1 Wo=150 qef=1.0 ;
 
 	! ファン（変風量インバータ制御）
 	FAN fancat_v Qmax=100.0 Pmax=500.0 ;
@@ -64,7 +65,8 @@ EQPCAT
 
 SYSCMP
 	! 給気ダクト
-	SupplyDuct -c ductcat -L 10 -env Ta ;
+	! 室内に置いたダクト(外気 Ta を周囲にすると入口の外気と同じ温度で Q が全時刻 0 になる)
+	SupplyDuct -c ductcat -L 10 -room TestRoom ;
 
 	! 給気ファン（定風量）
 	SupplyFan -c fancat_c ;

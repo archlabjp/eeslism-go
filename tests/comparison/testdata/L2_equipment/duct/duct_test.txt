@@ -57,7 +57,8 @@ EQPCAT
 
 SYSCMP
 	! 給気ダクト（長さ10m）
-	SupplyDuct -c ductcat -L 10 -env Ta ;
+	! 周囲温度は 20℃一定(外気 Ta にすると入口の外気と同じ温度で熱損失 Q が全時刻 0 になる)
+	SupplyDuct -c ductcat -L 10 -env 20 ;
 
 	! 給気ファン
 	SupplyFan -c testfan ;

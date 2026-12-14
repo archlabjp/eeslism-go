@@ -20,8 +20,8 @@ TestRoom_Hs H d TestRoom_Ts T f TestRoom_tsn h d TestRoom_Tsn t f TestRoom_tsm h
 TestRoom:(null)_Qash Q f TestRoom:(null)_Qasc Q f TestRoom:(null)_Qalh Q f TestRoom:(null)_Qalc Q f TestRoom:(null)_Qath Q f TestRoom:(null)_Qatc Q f
 
 07 26
-168 28.16 7200500 26.64 7261600 29.98 168 0.0182 7221100 0.0140 7241600 0.0225
-168 75 7221100 56 7241700 93 168 28.06 7200500 26.70 7261800 29.26
-20.0 -10.4 2.7 -2.7 19.9 -10.3 
+168 29.14 7200500 27.59 7261600 30.96 168 0.0182 7221100 0.0140 7241600 0.0225
+168 71 7221500 53 7241700 87 168 28.94 7200500 27.54 7261800 30.16
+24.3 -5.8 2.7 -2.7 24.3 -5.8 
 
 -999

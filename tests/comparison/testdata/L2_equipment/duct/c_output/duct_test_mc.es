@@ -24,6 +24,6 @@ SupplyFan_He H d SupplyFan_E E f SupplyFan_te h d SupplyFan_Em e f
 SupplyFan_Hg H d SupplyFan_G M f SupplyFan_tg h d SupplyFan_Gm m f
 
 01 03
-72 7.6 1010600 2.5 1011200 13.7 0 0.0 0 0.0 -1  0 -1  0
+72 7.6 1010600 2.5 1011200 13.7 72 4.4 0 0.0 1010600 85 -1  0
 72 0.0 1032400  0 72 -71.9 -1  0 72 -71.9 -1  0
 -999

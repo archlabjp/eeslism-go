@@ -22,16 +22,19 @@ WALL
 ROOM
 	TestRoom Vol=100.0 *s alc=4.6
 		south: -E ExtWall 20.0 ;
+		Hor: -E ExtWall 20.0 ;	! 面が1つだけだと室温が nan になる(C・Go とも)ので2面にする
 	*
 *
 
 EQPCAT
-	FAN testfan Go=100.0 ;
+	! ファンの動力(Wo)を全量空気に与え(qef=1)、QMEAS の H 端と C 端に温度差を作る
+	FAN testfan type=C Go=0.05 Wo=200 qef=1.0 ;
 *
 
 SYSCMP
 	SupplyFan -c testfan ;
 	AirMeter -type QMEAS ;
+	TestRoom -Nin 1 ;
 *
 
 SYSPTH
@@ -40,5 +43,6 @@ SYSPTH
 *
 
 CONTL
+	AirPath=ON ;
 *
 *

@@ -434,15 +434,8 @@ var comparisonTargetEquipment = map[string][]string{
 // TestComparisonBaselineNonTrivial は、登録の無い自明な基準値と、自明でなくなった登録を
 // どちらも FAIL にする。
 var knownTrivialBaselines = map[string]string{
-	"L2_equipment/qmeas":                                         "QMEAS の H 端と C 端の温度が常に等しく Qt=0",
-	"L2_equipment/qmeas/variants/qmeas_air_simple":               "空気側の QMEAS。系統がファンだけで Qt=0",
-	"L2_equipment/qmeas/variants/qmeas_air_test":                 "空気側の QMEAS。系統が一度も ON にならず Qt=0(HCC も 0)",
 	"L3_system/radiant_ceiling":                                  "冷房パネル。冷水が室温より低くならずパネルの Q=0",
 	"L3_system/radiant_ceiling/variants/radiant_ceiling_cooling": "radiant_ceiling と同じ入力(メインの基準値と variants の両方がある)",
-	"L2_equipment/duct":                                          "DUCT の Q が全時刻 0",
-	"L2_equipment/duct/variants/duct_test":                       "duct と同じ入力。DUCT の Q が全時刻 0",
-	"L2_equipment/fan":                                           "DUCT の Q が全時刻 0(ファンの E は日積算が負の -24Wh という不自然な値)",
-	"L2_equipment/fan/variants/fan_test":                         "fan と同じ入力。DUCT の Q が全時刻 0",
 	"L2_equipment/pump_pipe/variants/solar_pump_test":            "PUMP・PIPE とも全時刻 0(集熱ポンプが一度も動かない)",
 	"L3_system/radiant_floor/variants/radiant_floor":             "床暖房パネルの Q が全時刻 0",
 	"L3_system/radiant_floor/variants/radiant_floor_debug":       "床暖房パネルの Q が全時刻 0(名前に反して *debug も使っていない)",

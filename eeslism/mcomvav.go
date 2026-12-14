@@ -140,7 +140,7 @@ func OMflowcalc(OMvav *OMVAV, Wd *WDAT, ferr msgOut) float64 {
 		Tcin = Wd.T
 		for i := range OMvav.Rdpnl {
 			Sd := OMvav.Rdpnl[i].sd[0]
-			Tcout := CollTout(Tcin, G0, Sd)
+			Tcout = CollTout(Tcin, G0, Sd)
 
 			// 集熱器の入り口温度は上流集熱器の出口温度
 			Tcin = Tcout
@@ -151,7 +151,7 @@ func OMflowcalc(OMvav *OMVAV, Wd *WDAT, ferr msgOut) float64 {
 		Tcin = Wd.T
 		for i := range OMvav.Rdpnl {
 			Sd := OMvav.Rdpnl[i].sd[0]
-			Tcout := CollTout(Tcin, G2, Sd)
+			Tcout = CollTout(Tcin, G2, Sd)
 
 			// 集熱器の入り口温度は上流集熱器の出口温度
 			Tcin = Tcout
@@ -165,12 +165,14 @@ func OMflowcalc(OMvav *OMVAV, Wd *WDAT, ferr msgOut) float64 {
 			G = G2
 		} else {
 			// ニュートンラプソン法のループ
-			for loop := 0; loop < LoopMax; loop++ {
-				Tcin := Wd.T
-				G := G0 + float64(loop)*dGp*(G2-G0)
+			// C版と同じく Tcout・G・loop は関数の変数に代入する(:= で宣言し直すと、
+			// Tcoutmin・Tcoutmax が常に 0 になり風量が常に Gmin になっていた)
+			for loop = 0; loop < LoopMax; loop++ {
+				Tcin = Wd.T
+				G = G0 + float64(loop)*dGp*(G2-G0)
 				for i := range OMvav.Rdpnl {
 					Sd := OMvav.Rdpnl[i].sd[0]
-					Tcout := CollTout(Tcin, G, Sd)
+					Tcout = CollTout(Tcin, G, Sd)
 
 					// 集熱器の入り口温度は上流集熱器の出口温度
 					Tcin = Tcout

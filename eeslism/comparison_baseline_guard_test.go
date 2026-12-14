@@ -364,6 +364,7 @@ func TestComparisonBaselineIntegrity(t *testing.T) {
 // 種別を複数書いたときは、c_output に現れたそれぞれについて判定し、1つでも全時刻 0 なら自明とする。
 var comparisonTargetEquipment = map[string][]string{
 	"L1_basic/contl_logic":                    {"HCLD"},
+	"L1_basic/exsrf_alo_calc":                 nil, // 外表面熱伝達率・fsolm・OTc・家具。機器なし(室自身の作用温度 LOAD)
 	"L1_basic/simple_room_full":               nil,
 	"L1_basic/simple_room_internal_heat":      nil,
 	"L1_basic/simple_room_natural_convection": nil,

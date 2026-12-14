@@ -1,0 +1,78 @@
+! ========================================================================
+! L1-EXSRF-ALO-CALC: 外表面熱伝達率の指定(alo=Calc・スケジュール・数値)と
+!                    室の付加機能(fsolm・OTc・MCAP・CM、作用温度の LOAD)
+! ========================================================================
+!
+! 目的(doc/test_coverage_audit_2026-12.md の B 5位 (c)):
+! - EXSRF の全体指定 `alo=Calc ;` と、面ごとの alo=Calc・alo=スケジュール名・alo=数値
+!   (C版 Exsfdata は alo=Calc で alotype='V' を記録するだけで、熱伝達率は
+!    それまでの値(既定 23 または全体指定のスケジュール)のまま計算する)
+! - ROOM の fsolm=(家具の日射吸収割合)、OTc=(作用温度の対流成分の重み)、
+!   MCAP=・CM=(家具の熱容量とコンダクタンス。スケジュール名)
+! - 室自身の作用温度の LOAD(室名_Tot。OTc は Fotf で使われる)
+! - 変種 exsrf_alo_sch_test: 全体指定を alo=スケジュール名にし、alo=Calc の面が
+!   全体指定のスケジュールを引き継ぐことを比べる
+!
+! ========================================================================
+
+TITLE
+	L1-EXSRF alo Calc ;
+
+GDAT
+	FILE w=tokyo_3column_SI.has ;
+	RUN (1/25) 2/1-2/4 ;
+	PRINT 2/1-2/4 *wd ;
+*
+
+SCHTB
+	%s -v AloSch 000-(12)-0800 0801-(30)-1800 1801-(12)-2400 ;
+	%s -v Mcap 000-(400000)-2400 ;
+	%s -v Cm 000-(80)-2400 ;
+	%s -v Totset 0801-(21)-1900 ;
+*
+
+EXSRF
+	r=0.2 ;
+	alo=Calc ;
+	south a=0 alo=Calc ;
+	north a=180 alo=AloSch ;
+	east a=90 ;
+	west a=270 ;
+	Hor alo=15 ;
+	earth Z=1.5 ;
+*
+
+WALL
+	-E:ExtWall GPB-12.5 G16-100 RC-150 ;
+	-R:Roof G16-200 GPB-9.5 ;
+	-F:Floor GPB-12 G16-100 RC-150 ;
+*
+
+WINDOW
+	PairGlass t=0.7 R=0.3 ;
+*
+
+ROOM
+	Office Vol=80 fsolm=0.3 OTc=0.7 MCAP=Mcap CM=Cm *s
+		south: -E ExtWall 6.0 ;
+		-W PairGlass 8.0 ;
+		north: -E ExtWall 14.0 ;
+		east: -E ExtWall 10.0 ;
+		west: -E ExtWall 10.0 ;
+		Hor: -R Roof 30 ;
+		earth: -F Floor 30 ;
+	*
+*
+
+APPL
+	Office As=(200,100,1) ;
+*
+
+VENT
+	Office Inf=(0.02,1) ;
+*
+
+CONTL
+	LOAD Office_Tot=Totset ;
+*
+*

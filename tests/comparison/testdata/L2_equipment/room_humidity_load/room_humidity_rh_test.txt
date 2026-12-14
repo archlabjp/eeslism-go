@@ -1,0 +1,88 @@
+! ========================================================================
+! L2-ROOM-HUMIDITY-LOAD(RH): 室の相対湿度の負荷計算(LOAD -e HCLD 室名_RH)。room_humidity_load_test の変種
+! ========================================================================
+!
+! 目的(doc/test_coverage_audit_2026-12.md の B 5位 (b)):
+! - 室の湿度の LOAD(roomldptr の xr、roomldschd の hmopt='x')を HCLD で処理する
+! - 変種: room_humidity_rh_test(室名_RH。hmopt='r')、
+!         room_humidity_tdp_test(室名_Tdp。hmopt='d')
+!
+! 構成:
+! - 単室(内部発熱の顕熱・潜熱あり、隙間風で外気の湿気が入る)
+! - HCLD(-wet)が室温 26℃ と室の湿度を負荷計算で維持する(8〜20時)
+! - 夜は経路が停止し、室温・湿度とも成り行きになる
+!
+! ========================================================================
+
+TITLE
+	L2-room humidity load RH ;
+
+GDAT
+	FILE w=tokyo_3column_SI.has ;
+	RUN (7/25) 8/1-8/3 ;
+	PRINT 8/1-8/3 *wd ;
+*
+
+SCHTB
+	%s -v Gain 000-(0.2)-0800 0801-(1.0)-2000 2001-(0.2)-2400 ;
+	%s -s ACSch 0801-(-)-2000 ;
+	%s -v Tset 000-(26)-2400 ;
+	%s -v Xset 000-(50)-2400 ;
+*
+
+EXSRF
+	r=0.2 ;
+	south a=0 ;
+	north a=180 ;
+	east a=90 ;
+	west a=270 ;
+	Hor ;
+	earth Z=1.5 ;
+*
+
+WALL
+	-E:ExtWall GPB-12.5 G16-100 RC-150 ;
+	-R:Roof G16-200 GPB-9.5 ;
+	-F:Floor GPB-12 G16-100 RC-150 ;
+*
+
+WINDOW
+	PairGlass t=0.7 R=0.3 ;
+*
+
+ROOM
+	TestRoom Vol=100
+		south: -E ExtWall 14.0 ;
+		-W PairGlass 6.0 ;
+		north: -E ExtWall 20.0 ;
+		east: -E ExtWall 12.5 ;
+		west: -E ExtWall 12.5 ;
+		Hor: -R Roof 40 ;
+		earth: -F Floor 40 ;
+	*
+*
+
+APPL
+	TestRoom As=(500,300,Gain) Al=(600,Gain) ;
+*
+
+VENT
+	TestRoom Inf=(0.05,1) ;
+*
+
+SYSCMP
+	AC -type HCLD -wet ;
+	TestRoom -Nin 1 ;
+*
+
+SYSPTH
+	ACPath -sys A -f A
+		> (0.3) TestRoom AC > ;
+*
+
+CONTL
+	ACPath=ACSch ;
+	LOAD -e AC TestRoom_Tr=Tset ;
+	LOAD -e AC TestRoom_RH=Xset ;
+*
+*

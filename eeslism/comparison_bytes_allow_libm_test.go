@@ -56,6 +56,24 @@ var comparisonByteAllowLibm = []byteAllowEntry{
 	{"L2_equipment/rmac_overload", "rmac_overload_test_mr.es", catHourCount, "2 字句(2026-12 時点)"},
 	{"L2_equipment/rmac_overload", "rmac_overload_test_mr.es", catPeakTime, "4 字句(2026-12 時点)"},
 	{"L2_equipment/rmac_overload", "rmac_overload_test_rm.es", catNegZero, "4 字句(2026-12 時点)"},
+	// L2_equipment/room_humidity_load
+	{"L2_equipment/room_humidity_load", "room_humidity_load_test_dr.es", catHourCount, "9 字句(2026-12 時点)"},
+	{"L2_equipment/room_humidity_load", "room_humidity_load_test_dr.es", catPeakTime, "9 字句(2026-12 時点)"},
+	{"L2_equipment/room_humidity_load", "room_humidity_load_test_mr.es", catHourCount, "4 字句(2026-12 時点)"},
+	{"L2_equipment/room_humidity_load", "room_humidity_load_test_mr.es", catPeakTime, "4 字句(2026-12 時点)"},
+	{"L2_equipment/room_humidity_load", "room_humidity_load_test_rm.es", catNegZero, "20 字句(2026-12 時点)"},
+	// L2_equipment/room_humidity_load/variants/room_humidity_rh_test
+	{"L2_equipment/room_humidity_load/variants/room_humidity_rh_test", "room_humidity_rh_test_dr.es", catHourCount, "8 字句(2026-12 時点)"},
+	{"L2_equipment/room_humidity_load/variants/room_humidity_rh_test", "room_humidity_rh_test_dr.es", catPeakTime, "9 字句(2026-12 時点)"},
+	{"L2_equipment/room_humidity_load/variants/room_humidity_rh_test", "room_humidity_rh_test_mr.es", catHourCount, "4 字句(2026-12 時点)"},
+	{"L2_equipment/room_humidity_load/variants/room_humidity_rh_test", "room_humidity_rh_test_mr.es", catPeakTime, "4 字句(2026-12 時点)"},
+	{"L2_equipment/room_humidity_load/variants/room_humidity_rh_test", "room_humidity_rh_test_rm.es", catNegZero, "26 字句(2026-12 時点)"},
+	// L2_equipment/room_humidity_load/variants/room_humidity_tdp_test
+	{"L2_equipment/room_humidity_load/variants/room_humidity_tdp_test", "room_humidity_tdp_test_dr.es", catHourCount, "10 字句(2026-12 時点)"},
+	{"L2_equipment/room_humidity_load/variants/room_humidity_tdp_test", "room_humidity_tdp_test_dr.es", catPeakTime, "8 字句(2026-12 時点)"},
+	{"L2_equipment/room_humidity_load/variants/room_humidity_tdp_test", "room_humidity_tdp_test_mr.es", catHourCount, "4 字句(2026-12 時点)"},
+	{"L2_equipment/room_humidity_load/variants/room_humidity_tdp_test", "room_humidity_tdp_test_mr.es", catPeakTime, "4 字句(2026-12 時点)"},
+	{"L2_equipment/room_humidity_load/variants/room_humidity_tdp_test", "room_humidity_tdp_test_rm.es", catNegZero, "26 字句(2026-12 時点)"},
 	// L2_equipment/solar_collector
 	{"L2_equipment/solar_collector", "solar_collector_test_dc.es", catPeakTime, "1 字句(2026-12 時点)"},
 	// L2_equipment/vav_cooling

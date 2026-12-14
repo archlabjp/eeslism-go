@@ -2,7 +2,7 @@
 
 ## 対応状況(2026-12-14 追記)
 
-この監査を受けて、比較テストの**判定の仕組み**を直した(A)。比較ケースそのもの(入力)は B の 1〜3 位を足した(2026-12-14。L2_equipment に 7 ケース・12 入力)。続いて 4〜5 位を足し(2026-12-14。L1_basic に 3 ケース・4 入力、L2_equipment に 1 ケース・3 入力)、既存の rmac ケースの入力を直した。6 位以降は残っている(B)。以下の 0〜6章と付録は監査時点の記録で、4.1 の `TestComparison` の記述は廃止前のものである。
+この監査を受けて、比較テストの**判定の仕組み**を直した(A)。比較ケースそのもの(入力)は B の 1〜3 位を足した(2026-12-14。L2_equipment に 7 ケース・12 入力)。続いて 4〜5 位を足し(2026-12-14。L1_basic に 3 ケース・4 入力、L2_equipment に 1 ケース・3 入力)、既存の rmac ケースの入力を直した。6〜7 位も済ませ(2026-12-14。既存 9 入力の修正と L2_equipment に 3 ケース・5 入力)、8 位以降が残っている(B)。以下の 0〜6章と付録は監査時点の記録で、4.1 の `TestComparison` の記述は廃止前のものである。
 
 ### A: 直したこと(テストの判定。シミュレーションのコードは変えていない)
 
@@ -31,8 +31,22 @@
    - `L2_equipment/room_humidity_load`: HCLD(-wet)による室の湿度の LOAD。main `Room_xr`、変種 `room_humidity_rh_test`(`Room_RH`)、`room_humidity_tdp_test`(`Room_Tdp`)
    - `L1_basic/exsrf_alo_calc`: EXSRF の全体指定 `alo=Calc ;` と面ごとの alo(Calc・スケジュール・数値)、ROOM の `fsolm`・`OTc`・`MCAP`・`CM`、作用温度の LOAD(`Room_Tot`)。変種 `exsrf_alo_sch_test`: 全体指定を `alo=スケジュール名` にする
    - 作業で見つかった Go 版の不具合(修正済み): EXSRF の全体設定(`alo=`・`r=`)を先頭行でしか読まず、2行目以降の `alo=Calc ;` を外表面にしていた(先頭行が外表面だと読み捨て、外表面の後の全体設定が前の外表面にも効いていた)。Building の Format が CONTL の `!=` を書けないとして拒否していた(4 位の作業で発見。計算には影響しない)
-6. 自明な14基準値の入力を直す(`knownTrivialBaselines` を空にする。QMEAS の温度差、冷房パネルの冷水温度、ファンの動力、ダクトの熱損失、solar_pump の運転、annual_test の HCLD)
-7. 蓄熱槽のバッチ運転と内蔵熱交の `_e=`/`_K=`(`stank_batch`、`stank_ihex`)、OMVAV が風量を絞るケース(`omvav_throttle`)
+6. ~~自明な14基準値の入力を直す~~ → **11件済、3件は理由付きで残す(2026-12-14)**。入力を直して C版基準値を作り直した:
+   - `qmeas_test`: `[C]` が経路の先頭で 2番目の機器の入口温度(=ボイラ出口)を測り Th=Tc だった。`[C]` をパネルの後に移し、戻り配管 ReturnPipe を足した(Qt 3177 = パネルの Q)
+   - `qmeas_air_simple`: CONTL が空で停止、FAN に動力なし、室が1面で室温 nan。`AirPath=ON`、`FAN type=C Go Wo qef`、Hor 面と `-Nin`(Qt 200)
+   - `qmeas_air_test`: CONTL が空で停止。経路 ON、ボイラ出口の LOAD、FAN に動力(Qt 1403 = HCC の Qs)
+   - `duct`(main・variant): 周囲 `-env Ta` が入口の外気と同温で Q=0。`-env 20`
+   - `fan`(main・variant): `Qmax` は FAN の項目ではなく動力なし。`type=C Go=0.1 Wo=150 qef=1.0`、ダクトを `-room TestRoom`
+   - `radiant_ceiling`(main・variant): 冷熱源 BOI が `Qo=5000`(加熱のみ)。`Qo=-5000`
+   - `radiant_floor` の `radiant_floor`: 要素名 `LR_FloorPanel` の `_` で条件 `LivingRoom_LR_FloorPanel_Ts` が解決できず経路が動かなかった。`LRFloorPanel` に改名
+   - `radiant_floor` の `radiant_floor_debug`: 経路の運転を `1`(切替の値ではない)で与えていた。`'-'` に
+   - 残すもの: `solar_pump_test` は経路を ON にして PIPE は 0 でなくなったが、太陽電池ポンプ(type=P)の Q・E は C版で原理的に 0(Pumpflow が E=0 固定、ポンプの流量は Pflow で経路に反映されない)。`standard_house`・`annual_test` の HCLD は入力の設計で止めてある(CONTL の `LDAC=OFF` 等。詳細スケジュール `LDAC=ACSSNLD` 等の4行がコメントアウト)。動かすにはこの4行を入れ替え、約240MB の基準値2組を作り直す(未実施。判断待ち)
+   - 許可リストは libm の `catPeakTime` だけを足した(fan、radiant_floor・radiant_floor_debug)
+7. ~~蓄熱槽のバッチ運転、内蔵熱交の指定、OMVAV の絞り~~ → **済(2026-12-14)**。追加したケース(すべて L2_equipment。C とバイト一致、許可リスト追加なし):
+   - `stank_batch`: `-Tinit (E E E 40 40)`、`Tank[B]/FillSch`(F/D)。1時に空の3層へ給水して 22.8℃、7時・19時に全層排水、8時・20時に再給水
+   - `stank_ihex`(main `C:5_eff=0.6`、変種 `stank_ihex_ka_test`: `C:5_KA=100`、`stank_ihex_gxr_test`: `gxr=0.2`)。内蔵熱交の効率は 0.60 と 1-exp(-KA/cG)=0.379 を毎時値で確認
+   - `omvav_throttle`: omvav の設定値を 20℃にし、FAN を変風量(type=Vr)にした。7日間で Gmin 21時刻、Gmax 17時刻、中間の風量 約30時刻。反復が Gmax まで収束しない時刻が2回あり、C版と同じ「風量が収束しませんでした。 G=0.297500」が出るので、stdout の allowlist(`stdout_guard_test.go`)にこの通知を加えた
+   - 作業で見つかった Go 版の不具合(修正済み): 蓄熱槽の `Batchcon` が切替スケジュールの値のコピーで(C はポインタ)、バッチ給水・排水が一度も起きなかった。`OMflowcalc` が棟温度・風量・反復回数を `:=` で宣言し直していて、風量が常に Gmin だった
 8. 機器の細かなオプション(`hex_ka`、`pv_install_bc`、`pump_variable`、`evac_laminar`、`desiccant_env`)
 9. GDAT の計算モードと出力オプション(`gdat_periodic`、`gdat_options`)
 10. PCM の残りの物性モデル(`Ctype=1`、`conducttable`、`table=h`、`minTempChange`)
@@ -51,6 +65,16 @@
 - 室の LOAD を `-e HCLD` で給気に負わせると、室自身の負荷 `rmld->Qs` は給気を差し引いてほぼ 0 になるので、`rmloadreset` の符号反転は起きない(反転は HCLD の chmode で `chswreset` が受け持つ)。`contl_logic` は室自身の `LOAD:C`/`LOAD:H` で反転を通した
 - 室間の壁を `-i Partition 12.0 RoomN ;` のように書くと C版が SEGV する(Go 版は `<Roomdata> ... Undefined in <WALL>` の入力エラーで止まる)。`two_room_vent` は室間の壁を置かない
 - 日積算でちょうど 0 になる量(室温が日の始めと終わりで同じ設定値のときの RoomB の Qsto)は、相殺の残差が libm の最下位ビットで変わる(C `-7.105e-15`、Go `0`。`-tags cmath` では一致)。許可リストのどの区分にも当てはまらないので、`two_room_vent` は夜を自然室温にして避けた
+
+6〜7 の作業で分かった C版の問題とモデルの制約(入力で避けた):
+- QMEAS の `[H]`・`[C]` は直前の機器の出口温度を測る。経路の先頭に置くと2番目の機器の入口温度になり、最後の機器の後に置くと C版 `Qmeaselm` が `pelm[N]` を範囲外参照して SEGV する(Go 版は panic)
+- 面が1つだけの室は室温が nan になる(C・Go とも)
+- マニュアルどおりバッチ運転の経路に流量を与えないと、`pflowstrct` が流量未知の末端経路に数え、Pflow が「流量が未設定の末端経路があります」で止まる(パッチ前の C版は NULL 参照)。`stank_batch` は流量を与えた(出力の G にだけ出る)
+- C版 `Stankene` の給水は全流入系統の `*batchcon[j]` を読むが、バッチ経路以外の系統は未初期化のポインタ(UB)。`stank_batch` は流入を1系統にした
+- STANK の `gxr=` は、C版 `Stankdata` が項目ごとに 0 に戻すので `-S ... *` の後に書く必要がある(Go 版も同じ)。内蔵熱交の項目名は `_eff=`・`_KA=`(値の位置が固定のため `_e=` と書くと読み違える)
+- FLI の `t=Twsup` は組み込みの給水温度を読む(同名の `%s -v Twsup` は効かない)
+
+残っている Go の `%g`(C の `%g` は有効数字6桁、Go は最短表記): `.es` に出るものは無い。`blrmdata.go` の `PVcap=%g`(C も `%g`。標準出力の警告で、どのケースも通らないので未修正)。`blrmdata.go` の `Eo=%g` と `blinit.go` の `%s %s-%g` は Go 独自の入力エラーのメッセージ。
 
 テストの仕組みで残っていること:
 - `TestCoverage_Quick` と `coverage_vptr_test.go` も手書きの一覧のまま(Quick は存在しない入力を指して SKIP する)。

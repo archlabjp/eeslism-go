@@ -19,7 +19,10 @@ lift した Building から構築する。セクションの lift はセクシ�
 */
 package eeslism
 
-import "sort"
+import (
+	"encoding/json"
+	"sort"
+)
 
 // builtFromBuilding は buildModel が Building から直接構築するセクション。
 // それ以外のセクションは InputDocument の DTO から構築する(移行中)。
@@ -27,7 +30,7 @@ var builtFromBuilding = map[string]bool{
 	"EXSRF": true, "PCM": true, "WINDOW": true, "SUNBRK": true, "WALL": true,
 	"ROOM": true, "RAICH": true, "VENT": true, "RESI": true, "APPL": true,
 	"DIVID": true, "COORDNT": true, "OBS": true, "TREE": true, "POLYGON": true, "SHDSCHTB": true,
-	"EQPCAT": true,
+	"EQPCAT": true, "CONTL": true,
 }
 
 // scheduleBuilding はスケジュール(SCHTB・SCHNM)の構築元の Building を返す。文書が Building を
@@ -145,6 +148,11 @@ func sectionBuilding(sec *InputSection, exs []*EXSF) *Building {
 	// STANK の `-S` で表せない語はテキストのまま残す(Tank.textSpec。lift のエラーは捨てる)。
 	case "EQPCAT":
 		_ = liftEqcat(b, sec, nil)
+	// 制御。名前は未解決の "?名前" になり、構築はテキストの DTO を使う(Control.text)。
+	case "CONTL":
+		if sec.Contl != nil {
+			(&sysLifter{b: b}).controls(sec.Contl)
+		}
 	// 日影計算の幾何。BDP の外表面・SHDSCHTB の被受照面は未解決の名前になる(構築は名前で引く)。
 	case "DIVID", "COORDNT", "OBS", "TREE", "POLYGON", "SHDSCHTB":
 		liftGeometry(b, func(k string) *InputSection {
@@ -256,3 +264,42 @@ func (c *Curtain) conditionText(refs *lowerer) string {
 // refs は構築が参照を名前に戻すための表(lower と同じ規則。未解決の "?名前" はその名前)。
 // 構築元の Building は lift か Validate を通っているので、参照先が無い ID は現れない。
 func (b *Building) refs() *lowerer { return &lowerer{b: b} }
+
+// textDef は lift が読んだテキストの DTO(def)と、そのときに Building の要素を名前の形に戻した
+// 結果(code。JSON)。機器・系統・制御(SYSCMP・SYSPTH・CONTL)の要素が非公開で持つ(JSON には出ない)。
+//
+// 構築は要素を名前の形に戻して(lower と同じ)C版の規則で内部モデルを引くが、名前の形への戻し方は
+// テキストの書き方を残さない(数値の書き方、`<名前>_` の末尾の `_`、Building で表せない `-V` の語、
+// 組込み要素への指定など)。そこで要素が lift したときから変わっていなければテキストの DTO を使い、
+// 入力エラーの文言・数値をテキストと同じにする(Curtain.text と同じ考え方)。
+type textDef[T any] struct {
+	def  T
+	code string
+}
+
+// newTextDef は lift した要素のテキストの DTO def と、そのときの名前の形 lowered を記録する。
+func newTextDef[T any](def T, lowered T) *textDef[T] {
+	return &textDef[T]{def: def, code: jsonCode(lowered)}
+}
+
+// pick は構築に使う名前の形: 要素が lift したときから変わっていなければ(lowered が同じなら)
+// テキストの DTO、そうでなければ lowered。
+func (t *textDef[T]) pick(lowered T) T {
+	if t != nil && jsonCode(lowered) == t.code {
+		return t.def
+	}
+	return lowered
+}
+
+func jsonCode(v any) string {
+	j, err := json.Marshal(v)
+	if err != nil {
+		return "\x00" + err.Error()
+	}
+	return string(j)
+}
+
+// liftedContl は CONTL の DTO だけを lift した Building(Contrldata・テスト用)。
+func liftedContl(in *ContlInput) *Building {
+	return sectionBuilding(&InputSection{Name: "CONTL", Contl: in}, nil)
+}

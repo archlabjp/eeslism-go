@@ -1549,7 +1549,7 @@ func buildModel(doc *InputDocument, Ipath string, Simc *SIMCONTL, M *Model) buil
 			Qmeaselm(Eqsys.Qmeas)
 
 		case "CONTL":
-			buildContl(sec.Contl, &M.Contl, &M.Ctlif, &M.Ctlst, Simc, M.Compnt, M.Mpath, Wd, Exsf, Schdl)
+			buildContl(doc.buildingFor(sec), &M.Contl, &M.Ctlif, &M.Ctlst, Simc, M.Compnt, M.Mpath, Wd, Exsf, Schdl)
 
 		/*--------------higuchi add-------------------start*/
 

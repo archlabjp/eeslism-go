@@ -551,6 +551,9 @@ type Control struct {
 	Settings []Setting `json:"settings,omitempty"`
 	// Valve は温調弁 `TVALV`。これを持つ行は制御を作らない。
 	Valve *ValveSetting `json:"valve,omitempty"`
+
+	// text は lift が読んだテキストの制御(JSON には出ない。textDef)。
+	text *textDef[ContlDef]
 }
 
 // Condition は条件式 `<Left>[-<Left2>] <Op> <Right>`。

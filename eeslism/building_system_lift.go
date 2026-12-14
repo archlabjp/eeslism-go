@@ -717,7 +717,9 @@ func (l *sysLifter) controls(in *ContlInput) {
 			vs.Tout = l.b.varRefPtrSchEnv(v.Tout)
 			c.Valve = vs
 		}
-		addAt(l.b, &l.b.Controls, c, line)
+		id := addAt(l.b, &l.b.Controls, c, line)
+		cc := l.b.Controls.Get(id)
+		cc.text = newTextDef(*d, l.b.refs().controlDef(cc))
 	}
 }
 

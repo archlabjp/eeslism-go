@@ -61,8 +61,9 @@ func getConditionString(fi *EeTokens) string {
 
 // 処理は次の2つに分割されている(doc/library_api_design.md 判断1)。
 //
-//	parseContl : CONTL セクションのトークン列 → ContlInput (DTO)
-//	buildContl : DTO → []*CONTL / []*CTLIF / []*CTLST
+//	parseContl  : CONTL セクションのトークン列 → ContlInput (DTO)
+//	liftedContl : DTO → Building(名前は未解決の "?名前")
+//	buildContl  : Building → []*CONTL / []*CTLIF / []*CTLST
 //
 // buildContl は SYSCMP(`Compnt`)・SYSPTH(`Mpath`)・SCHNM/SCHTB(`Schdl`)・
 // EXSRF(`Exsf`)を名前解決に使うため、**これらのセクションを読み終えた後**でしか
@@ -71,7 +72,7 @@ func Contrldata(fi *EeTokens, Ct *[]*CONTL, Ci *[]*CTLIF,
 	Cs *[]*CTLST,
 	Simc *SIMCONTL, Compnt []*COMPNT,
 	Mpath []*MPATH, Wd *WDAT, Exsf *EXSFS, Schdl *SCHDL) {
-	buildContl(parseContl(fi, Simc.msg()), Ct, Ci, Cs, Simc, Compnt, Mpath, Wd, Exsf, Schdl)
+	buildContl(liftedContl(parseContl(fi, Simc.msg())), Ct, Ci, Cs, Simc, Compnt, Mpath, Wd, Exsf, Schdl)
 }
 
 // parseContl は CONTL セクションのトークン列を解釈して DTO を返す。
@@ -156,9 +157,11 @@ func parseContl(fi *EeTokens, ferr msgOut) *ContlInput {
 // 代入先として許されない変数(VPTR.Assignable=false)だったことを表す。
 var errContlNotAssignable = errors.New("CONTL: left-hand side is not assignable")
 
-// buildContl は CONTL の DTO から内部モデル(`Ct`/`Ci`/`Cs`)を構築する。
+// buildContl は Building の制御(Controls)から内部モデル(`Ct`/`Ci`/`Cs`)を構築する。
 //
-// テキスト経路(Contrldata)とプログラマティック経路が共有する唯一の構築処理。
+// テキスト経路(Contrldata・buildModel。CONTL の DTO を lift した Building)と Building 経路(Run)が
+// 共有する唯一の構築処理(building_build.go)。制御は1つずつ名前の形(lower と同じ。lift したときから
+// 変わっていなければテキストの DTO。textDef)に戻し、C版と同じ規則で名前を内部モデルに引く。
 // ここで行うこと:
 //   - 条件式・設定式の左右辺の名前解決(dto_contl.go の表を参照)
 //   - `LOAD` の負荷モード決定と、負荷計算を行う機器への結線(loadptr)
@@ -168,7 +171,7 @@ var errContlNotAssignable = errors.New("CONTL: left-hand side is not assignable"
 // C 版は1エントリを記述順に処理するが、DTO は節の種類ごとにフィールドを持つため
 // 「条件節 → TVALV → 設定式」の固定順で処理する。名前解決に副作用の依存は無く、
 // 変わるのは診断メッセージの出力順だけ(WINDOW/SUNBRK 段で確認済みの規範)。
-func buildContl(in *ContlInput, Ct *[]*CONTL, Ci *[]*CTLIF,
+func buildContl(b *Building, Ct *[]*CONTL, Ci *[]*CTLIF,
 	Cs *[]*CTLST,
 	Simc *SIMCONTL, Compnt []*COMPNT,
 	Mpath []*MPATH, Wd *WDAT, Exsf *EXSFS, Schdl *SCHDL) {
@@ -181,10 +184,7 @@ func buildContl(in *ContlInput, Ct *[]*CONTL, Ci *[]*CTLIF,
 	*Cs = make([]*CTLST, 0)
 	*Ci = make([]*CTLIF, 0)
 
-	if in == nil {
-		return
-	}
-
+	in := b.refs().controls(true)
 	for i := range in.Controls {
 		d := &in.Controls[i]
 

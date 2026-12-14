@@ -175,7 +175,7 @@ func buildContlFrom(in *ContlInput, f *contlFixture) ([]*CONTL, []*CTLIF, []*CTL
 	var ct []*CONTL
 	var ci []*CTLIF
 	var cs []*CTLST
-	buildContl(in, &ct, &ci, &cs, f.Simc, f.Compnt, f.Mpath, f.Wd, f.Exsf, f.Schdl)
+	buildContl(liftedContl(in), &ct, &ci, &cs, f.Simc, f.Compnt, f.Mpath, f.Wd, f.Exsf, f.Schdl)
 	return ct, ci, cs
 }
 

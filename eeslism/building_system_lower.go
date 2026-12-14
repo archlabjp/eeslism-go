@@ -43,7 +43,7 @@ func (l *lowerer) systemSection(k string) (InputSection, bool) {
 		if b.Controls.Len() == 0 {
 			return sec, false
 		}
-		sec.Contl = l.controls()
+		sec.Contl = l.controls(false)
 	default:
 		return sec, false
 	}
@@ -388,44 +388,55 @@ func (l *lowerer) flowSpec(f *FlowSpec) *PathFlowSpec {
 	return &PathFlowSpec{}
 }
 
-func (l *lowerer) controls() *ContlInput {
+// controls は制御を名前の形にする。useText なら lift したときから変わっていない制御は
+// テキストの DTO(構築用。textDef)。
+func (l *lowerer) controls(useText bool) *ContlInput {
 	in := &ContlInput{}
 	for _, c := range l.b.Controls.items {
-		d := ContlDef{}
-		if c.If != nil {
-			x := l.cond(c.If)
-			d.If = &x
-		}
-		for i := range c.And {
-			d.And = append(d.And, l.cond(&c.And[i]))
-		}
-		if c.Or != nil {
-			x := l.cond(c.Or)
-			d.Or = &x
-		}
-		for _, s := range c.Settings {
-			st := ContlSet{Lft: l.varName(s.Left), Rgt: l.varName(s.Right)}
-			if s.Load != nil {
-				ld := &ContlLoad{}
-				switch {
-				case s.Load.Switch != "":
-					n := l.switchName(s.Load.Switch)
-					ld.Switch = &n
-				case s.Load.Mode != "":
-					m := s.Load.Mode
-					ld.Switch = &m
-				}
-				st.Load = ld
-				st.LoadComp = l.elementName(s.LoadElement)
-			}
-			d.Sets = append(d.Sets, st)
-		}
-		if v := c.Valve; v != nil {
-			d.Valv = &ContlValv{Name: l.elementName(v.Valve), Init: l.varNamePtr(v.Init), Tout: l.varNamePtr(v.Tout)}
+		d := l.controlDef(c)
+		if useText {
+			d = c.text.pick(d)
 		}
 		in.Controls = append(in.Controls, d)
 	}
 	return in
+}
+
+// controlDef は制御1つを名前の形(CONTL の DTO)にする。
+func (l *lowerer) controlDef(c *Control) ContlDef {
+	d := ContlDef{}
+	if c.If != nil {
+		x := l.cond(c.If)
+		d.If = &x
+	}
+	for i := range c.And {
+		d.And = append(d.And, l.cond(&c.And[i]))
+	}
+	if c.Or != nil {
+		x := l.cond(c.Or)
+		d.Or = &x
+	}
+	for _, s := range c.Settings {
+		st := ContlSet{Lft: l.varName(s.Left), Rgt: l.varName(s.Right)}
+		if s.Load != nil {
+			ld := &ContlLoad{}
+			switch {
+			case s.Load.Switch != "":
+				n := l.switchName(s.Load.Switch)
+				ld.Switch = &n
+			case s.Load.Mode != "":
+				m := s.Load.Mode
+				ld.Switch = &m
+			}
+			st.Load = ld
+			st.LoadComp = l.elementName(s.LoadElement)
+		}
+		d.Sets = append(d.Sets, st)
+	}
+	if v := c.Valve; v != nil {
+		d.Valv = &ContlValv{Name: l.elementName(v.Valve), Init: l.varNamePtr(v.Init), Tout: l.varNamePtr(v.Tout)}
+	}
+	return d
 }
 
 func (l *lowerer) cond(c *Condition) ContlCond {

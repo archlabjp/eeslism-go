@@ -63,6 +63,12 @@ func Valvinit(Valv []*VALV, Mpath []*MPATH) {
 				}
 			}
 		} else {
+			if v.Plist == nil || len(v.Plist.Pelm) == 0 {
+				// 弁が SYSPTH のどの経路にも置かれていない。C版は NULL の経路を参照して
+				// セグメンテーション違反。Go 版は入力エラーで止める。
+				eeslismExitMsg(1, fmt.Sprintf(ERRFMTA, "<Valvinit>",
+					fmt.Sprintf("Name=%s 弁が SYSPTH のどの経路にも置かれていません", v.Name)))
+			}
 			Pelm := v.Plist.Pelm[len(v.Plist.Pelm)-1]
 			if len(Pelm.Cmp.Elouts) == 0 || Pelm.Cmp.Elouts[0].Lpath == nil {
 				// 弁のある末端経路の最後の要素(合流点など)の出口が、どの経路にも続いていない。
@@ -182,13 +188,34 @@ func buildValvControl(name, initName, toutName string, Compnt []*COMPNT, Schdl *
 
 	Vc = Compntptr(name, Compnt)
 	if Vc == nil {
-		Eprint(Simc.msg(), "<CONTRL>", name)
+		// C版は Eprint のあと NULL の Vc を参照して落ちる。Go 版は入力エラー(終了コード 1)。
+		inputErrorExit(Simc.msg(), "<CONTRL>",
+			fmt.Sprintf("%s (CONTL の TVALV %s: SYSCMP にその名前の機器がありません)", name, name), 1)
 	}
 
 	vptr.S = &Vc.Control
 	vptr.Type = SW_CTYPE
 
-	Valv = Vc.Eqp.(*VALV)
+	Valv, ok := Vc.Eqp.(*VALV)
+	if !ok || Vc.Eqptype != TVALV_TYPE {
+		// C版は他の機器の構造体を VALV として読み書きして落ちる。Go 版は入力エラー(終了コード 1)。
+		inputErrorExit(Simc.msg(), "<CONTRL>",
+			fmt.Sprintf("%s (CONTL の TVALV %s: 温調弁(SYSCMP の -type %s)ではありません。種類=%s)",
+				name, name, TVALV_TYPE, Vc.Eqptype), 1)
+	}
+	if _, ok = valvPair(Valv); !ok {
+		// 対になる弁・経路が無い(SYSCMP の `(弁1 弁2) -type VT`・SYSPTH の経路上にない)。
+		// C版は NULL の対の弁・経路を参照してセグメンテーション違反。Go 版は入力エラー(終了コード 1)。
+		inputErrorExit(Simc.msg(), "<CONTRL>",
+			fmt.Sprintf("%s (CONTL の TVALV %s: 温調弁は SYSCMP で `(%s 対の弁) -type %s` と2つ組で定義し、2つとも SYSPTH の経路に置いてください)",
+				name, name, name, TVALV_TYPE), 1)
+	}
+	if toutName == "" {
+		// 出口温度の設定値が無いと、合流後の出口温度・対の弁を結線できない。
+		// C版は NULL の対の弁(Vb)を参照してセグメンテーション違反。Go 版は入力エラー(終了コード 1)。
+		inputErrorExit(Simc.msg(), "<CONTRL>",
+			fmt.Sprintf("%s (CONTL の TVALV %s: 出口温度の設定値 -Tout <スケジュール名 または 値> がありません)", name, name), 1)
+	}
 	Valv.Org = true
 
 	if initName != "" {
@@ -237,6 +264,19 @@ func buildValvControl(name, initName, toutName string, Compnt []*COMPNT, Schdl *
 			Vb.Tin = &elins.Sysvin
 		}
 	}
+}
+
+// valvPair は温調弁 Valv の対の弁を返す(Go 独自の補助関数)。対の弁が無い・どちらかが
+// 経路(SYSPTH)に載っていないときは ok=false。
+func valvPair(Valv *VALV) (Vb *VALV, ok bool) {
+	if Valv.Cmb == nil || Valv.Plist == nil || len(Valv.Plist.Pelm) == 0 {
+		return nil, false
+	}
+	Vb, ok = Valv.Cmb.Eqp.(*VALV)
+	if !ok || Vb.Plist == nil {
+		return nil, false
+	}
+	return Vb, true
 }
 
 // バルブの内部変数へのポインタ

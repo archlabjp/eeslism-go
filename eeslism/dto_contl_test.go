@@ -723,12 +723,20 @@ func TestBuildContl_UnresolvedNameLeavesNilWithoutPanic(t *testing.T) {
 // TVALV のエントリは CONTL を作らない(C版が `Contl--; Ctlst--;` するのと同じ)。
 func TestBuildContl_TvalvEntryIsDropped(t *testing.T) {
 	f := newContlFixture()
-	valv := f.Compnt[2].Eqp.(*VALV)
-	// buildValvControl は末端経路の最終要素を辿るので最小限の結線を用意する。
-	valv.Plist = &PLIST{Pelm: []*PELM{{Cmp: &COMPNT{Name: "Pump", Nin: 0}}}}
+	// TVALV は温調弁(-type VT)の対と -Tout が要る(無ければ入力エラー)。
+	// buildValvControl は末端経路の最終要素(合流点)と、その下流の経路を辿るので最小限の結線を用意する。
+	hot := f.Compnt[2]
+	hot.Eqptype = TVALV_TYPE
+	valv := hot.Eqp.(*VALV)
+	cold := &COMPNT{Name: "ColdValv", Eqptype: TVALV_TYPE, Eqp: &VALV{Name: "ColdValv"}}
+	valv.Cmb = cold
+	down := &PLIST{Name: "Down", Go: Float64Ptr(0.1)}
+	mix := &COMPNT{Name: "Mix", Nin: 0, Elouts: []*ELOUT{{Lpath: down}}}
+	valv.Plist = &PLIST{Pelm: []*PELM{{Cmp: mix}}}
+	cold.Eqp.(*VALV).Plist = &PLIST{Pelm: []*PELM{{Cmp: mix}}}
 
 	ct, _, cs := buildContlFrom(&ContlInput{Controls: []ContlDef{
-		{Valv: &ContlValv{Name: "HotValv", Init: "0.5"}},
+		{Valv: &ContlValv{Name: "HotValv", Init: "0.5", Tout: "Tset"}},
 		{Sets: []ContlSet{{Lft: "HeatPath", Rgt: "ON"}}},
 	}}, f)
 

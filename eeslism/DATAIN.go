@@ -17,6 +17,7 @@ package eeslism
 
 import (
 	"fmt"
+	"math"
 	"strconv"
 )
 
@@ -807,9 +808,11 @@ func dividdata(fi *EeTokens, monten *int, DE *float64, ferr msgOut) {
 
 // parseDivid は DIVID セクションのトークン列を解釈して DTO を返す。
 //
-// 数値の解釈に失敗した場合、C 版の `fscanf` は変数を書き換えないが、
-// Go 版は移植時から `strconv` の戻り値(0)をそのまま代入している。
-// この挙動は変えずに DTO へ写す(0 が入った状態で警告を出す)。
+// 値が数値でない・DE が正の有限値でない場合は入力エラーで止める(Go 独自)。
+// C 版は数値でない値を次のキーワードとして読み直して "ERROR parameter----DIVID" で
+// 終了し、DE 0 では日影計算の分割数が無限大になって計算が終わらず、DE が負では
+// 分割が 0 個になって日影を計算しないまま続ける。MONT は 0 以下が「形態係数を
+// 計算しない」の指定なので範囲は検査しない。
 func parseDivid(section *EeTokens, ferr msgOut) *DividInput {
 	in := new(DividInput)
 
@@ -830,7 +833,10 @@ func parseDivid(section *EeTokens, ferr msgOut) *DividInput {
 			s := section.GetToken()
 			de, err := strconv.ParseFloat(s, 64)
 			if err != nil {
-				fmt.Fprintf(ferr.stdout(), "ERROR parameter----DIVID: %s\n", NAME)
+				dividInputError(ferr, fmt.Sprintf("DE(壁面の分割幅 [mm])の値 %q が数値ではありません", s))
+			}
+			if !(de > 0) || math.IsInf(de, 0) {
+				dividInputError(ferr, fmt.Sprintf("DE(壁面の分割幅 [mm])の値 %s は正の有限値にしてください", s))
 			}
 			in.WallDivision = &de
 		case "MONT":
@@ -838,7 +844,7 @@ func parseDivid(section *EeTokens, ferr msgOut) *DividInput {
 			s := section.GetToken()
 			mont, err := strconv.Atoi(s)
 			if err != nil {
-				fmt.Fprintf(ferr.stdout(), "ERROR parameter----DIVID: %s\n", NAME)
+				dividInputError(ferr, fmt.Sprintf("MONT(モンテカルロ法の射出数)の値 %q が整数ではありません", s))
 			}
 			in.MonteCarloRays = &mont
 		default:
@@ -850,6 +856,11 @@ func parseDivid(section *EeTokens, ferr msgOut) *DividInput {
 	}
 
 	return in
+}
+
+// dividInputError は DIVID の不正な値による入力エラー(Go 独自の補助関数)。
+func dividInputError(ferr msgOut, msg string) {
+	inputErrorExit(ferr, "<dividdata>", "DIVID: "+msg, 1)
 }
 
 // buildDivid は Building の日影計算の設定(ShadowOptions)を Entry() のローカル変数へ反映する。

@@ -236,40 +236,46 @@ gtsupw (Ground Temperature for Supply Water)
 および省エネルギー対策の検討を行うための重要な役割を果たします。
 */
 func gtsupw(Simc *SIMCONTL, loc string, nmx *int, Tgrav, DTgr *float64, Tsupw *[12]float64) {
-	var flg int
-	var s string
-
 	if Simc.Runtime.GtsupwState.ic == 0 {
 		reader := strings.NewReader(string(Simc.Ftsupw))
 		scanner := bufio.NewScanner(reader)
 		scanner.Split(bufio.ScanWords)
 
 		// Find location
+		// C版は地点名が見つからないまま EOF に達すると、メッセージを出すだけで
+		// 不定の給水温度のまま計算を続ける(終了コード 0)。Go 版は入力エラーとして止める。
+		// 地点名は気象データファイルの先頭行(hspwdread が読む Loc.Name)。
+		found := false
 		for scanner.Scan() {
-			s = scanner.Text()
+			s := scanner.Text()
+			if s == "end" {
+				// C版と同じく "end" で探索を打ち切る(C版の文言は s="end" を出すが、
+				// 利用者に分かるよう探した地点名を出す)。
+				gtsupwNotFound(Simc, loc, EXIT_GTSUPW)
+			}
 			if s == loc {
-				flg = 1
+				found = true
 				break
 			}
 		}
-
-		// Check error
-		if scanner.Err() != nil {
-			E := fmt.Sprintf("supw.eflに%sが登録されていません。\n", s)
-			Eprint(Simc.msg(), "<gtsupw>", E)
-			Preexit(Simc.stdout())
-			eeslismExit(EXIT_GTSUPW)
+		if !found {
+			gtsupwNotFound(Simc, loc, EXIT_GTSUPW)
 		}
 
 		// Read data of 12 months and nmx, Tgrav, DTgr
-		var err error
 		var values [15]float64
 		for i := 0; i < 15; i++ {
-			scanner.Scan()
-			values[i], err = strconv.ParseFloat(scanner.Text(), 64)
-			if err != nil {
-				panic(err)
+			var tok string
+			if scanner.Scan() {
+				tok = scanner.Text()
 			}
+			v, err := strconv.ParseFloat(tok, 64)
+			if err != nil {
+				inputErrorExit(Simc.msg(), "<gtsupw>",
+					fmt.Sprintf("supw.eflの地点 %s のデータが不正です(%d 番目の値 %q。月別給水温度12個と nmx Tgrav DTgr が必要です)",
+						loc, i+1, tok), EXIT_GTSUPW)
+			}
+			values[i] = v
 		}
 		copy(Tsupw[:], values[:12])
 		*nmx = int(values[12])
@@ -277,14 +283,14 @@ func gtsupw(Simc *SIMCONTL, loc string, nmx *int, Tgrav, DTgr *float64, Tsupw *[
 		*DTgr = values[14]
 
 		Simc.Runtime.GtsupwState.ic = 1
-
-		if flg == 0 {
-			E := fmt.Sprintf("supw.eflに%sが登録されていません。\n", s)
-			Eprint(Simc.msg(), "<gtsupw>", E)
-			Preexit(Simc.stdout())
-			eeslismExit(1)
-		}
 	}
+}
+
+// gtsupwNotFound は supw.efl に地点名が無いときの入力エラー(Go 独自の補助関数)。
+func gtsupwNotFound(Simc *SIMCONTL, loc string, code int) {
+	inputErrorExit(Simc.msg(), "<gtsupw>",
+		fmt.Sprintf("supw.eflに%sが登録されていません。(気象データファイル %s の先頭行の地点名)",
+			loc, Simc.Wfname), code)
 }
 
 /*   HASP標準気象デ－タファイルからの入力   */

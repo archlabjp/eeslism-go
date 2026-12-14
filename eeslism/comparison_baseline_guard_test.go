@@ -371,6 +371,7 @@ var comparisonTargetEquipment = map[string][]string{
 	"L1_basic/simple_room_vent":               nil,
 	"L1_basic/simple_room_vent_scheduled":     nil,
 	"L1_basic/simple_room_window_switch":      nil,
+	"L1_basic/two_room_vent":                  nil, // 室間換気と Hcap。機器なし(RoomB は室自身の LOAD:H)
 	"L2_equipment/air_collector":              {"COL"},
 	"L2_equipment/boiler_heating":             {"BOI"},
 	"L2_equipment/boiler_qmin":                {"BOI", "REFA"}, // refa_unlim_test は REFA だけ

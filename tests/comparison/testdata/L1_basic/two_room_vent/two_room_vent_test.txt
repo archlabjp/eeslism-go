@@ -1,0 +1,80 @@
+! ========================================================================
+! L1-TWO-ROOM-VENT: 室間換気(VENT の室間指定)と室の付加熱容量 Hcap
+! ========================================================================
+!
+! 目的(doc/test_coverage_audit_2026-12.md の B 5位 (a)):
+! - VENT の室間換気 `RoomA - RoomB v=<スケジュール> ;`(Ventdata の '-' 分岐、
+!   Aichschdlr、室の熱収支・負荷計算の achr 項)
+! - ROOM の Hcap=(室内空気に付加する熱容量)
+!
+! 構成:
+! - RoomA: 南窓あり、Hcap 付き、自然室温
+! - RoomB: 窓なし、室自身の LOAD:H(6〜22時に Tr=20。夜は自然室温)
+! - 室間換気量は日中に大きく、夜は小さい(深夜は 0)
+!
+! ========================================================================
+
+TITLE
+	L1-two room vent ;
+
+GDAT
+	FILE w=tokyo_3column_SI.has ;
+	RUN (1/1) 1/10-1/14 ;
+	PRINT 1/10-1/14 *wd ;
+*
+
+SCHTB
+	%s -v Th 0601-(20)-2200 ;
+	%s -v Gab 000-(0)-0600 0601-(0.02)-0900 0901-(0.12)-1700 1701-(0.03)-2400 ;
+*
+
+EXSRF
+	r=0.2 ;
+	south a=0 ;
+	north a=180 ;
+	east a=90 ;
+	west a=270 ;
+	Hor ;
+	earth Z=1.5 ;
+*
+
+WALL
+	-E:ExtWall GPB-12.5 G16-100 RC-150 ;
+	-R:Roof G16-200 GPB-9.5 ;
+	-F:Floor GPB-12 G16-100 RC-150 ;
+*
+
+WINDOW
+	PairGlass t=0.7 R=0.3 ;
+*
+
+ROOM
+	RoomA Vol=60 Hcap=300000 *q
+		south: -E ExtWall 4.0 ;
+		-W PairGlass 8.0 ;
+		east: -E ExtWall 10.0 ;
+		north: -E ExtWall 12.0 ;
+		west: -E ExtWall 10.0 ;
+		Hor: -R Roof 25 ;
+		earth: -F Floor 25 ;
+	*
+	RoomB Vol=60 *q
+		north: -E ExtWall 12.0 ;
+		west: -E ExtWall 10.0 ;
+		south: -E ExtWall 12.0 ;
+		east: -E ExtWall 10.0 ;
+		Hor: -R Roof 25 ;
+		earth: -F Floor 25 ;
+	*
+*
+
+VENT
+	RoomA Inf=(0.01,1) ;
+	RoomB Inf=(0.01,1) ;
+	RoomA - RoomB v=Gab ;
+*
+
+CONTL
+	LOAD:H RoomB_Tr=Th ;
+*
+*

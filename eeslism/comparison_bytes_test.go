@@ -17,8 +17,10 @@
 //   - 登録したのに差が消えた(または区分の一部が不要になった)エントリは FAIL にする
 //     (登録簿の陳腐化を放置しないため。knownBaselineAnomalies と同じ方針)。
 //
-// c_output は .gitignore 対象(git 管理外)なので、c_output が1件も無い環境(新しい clone・CI)
-// では理由を表示して SKIP する。基準値の作り方は tests/comparison/regenerate_c_output.sh を参照。
+// c_output の .es は git で追跡しているので、新しい clone・CI でも比べられる。ただし年間計算
+// annual_test.txt の基準値(約490MB)は容量のため追跡しておらず、c_output が無ければ
+// untrackedBaselines の理由を表示して SKIP する。c_output が1件も無い環境でも理由を表示して SKIP する。
+// 基準値の作り方は tests/comparison/regenerate_c_output.sh を参照。
 package eeslism
 
 import (
@@ -508,8 +510,7 @@ func TestComparisonBytes(t *testing.T) {
 		t.Fatalf("比較テストの入力が1件も見つかりません: %s", comparisonTestdataRel)
 	}
 	if !comparisonHaveCOutput(inputs) {
-		t.Skipf("C版の基準値(tests/comparison/testdata/**/c_output)がありません。c_output は git 管理外" +
-			"(.gitignore の *.es)のため、新しい clone や CI には無い。" +
+		t.Skipf("C版の基準値(tests/comparison/testdata/**/c_output)がありません。" +
 			"作り方: ./tests/comparison/regenerate_c_output.sh(open_eeslism の C版が必要)")
 	}
 	for _, o := range orphans {
@@ -534,6 +535,9 @@ func TestComparisonBytes(t *testing.T) {
 			if len(in.Baselines) == 0 {
 				// 基準値の無い入力: 既知(C版が異常終了・入力ではない)なら SKIP、未知なら FAIL。
 				t.Run(in.Rel, func(t *testing.T) {
+					if reason, absent := untrackedBaselineAbsent(filepath.Join(comparisonTestdataRel, in.Key), in.Key); absent {
+						t.Skipf("[UNTRACKED] %s: c_output が無いので比較しない(想定どおり) — %s", in.Key, reason)
+					}
 					if reason, ok := knownBaselineAnomalies[in.Key]; ok {
 						t.Skipf("known baseline gap [%s]: %s", in.Key, reason)
 					}

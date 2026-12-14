@@ -1,7 +1,8 @@
 // 比較テスト基準値(c_output)の欠落・退化ガード
 //
-// 背景: c_output の *.es は .gitignore 対象で git 管理外のため、ローカルで
-// 基準値が失われても git status には現れない。それにもかかわらず比較テストは
+// 背景: c_output の *.es はかつて .gitignore 対象で git 管理外だったため、ローカルで
+// 基準値が失われても git status には現れなかった(現在は年間計算の2件 untrackedBaselines を除き
+// 追跡している)。それにもかかわらず比較テストは
 // 「c_output が無いケースは実行しない / variant は continue で読み飛ばす」実装だった
 // ため、基準値が消えるとそのケースは SKIP ですらなくテスト出力から丸ごと消え、
 // 比較テストが空虚に PASS していた(L4_annual の基準値退化 = コミット 6c6cf4f と同型の穴。
@@ -87,6 +88,28 @@ var knownBaselineAnomalies = map[string]string{
 	//   "xxx <Pflow> xxx ACPath: 流量が未設定の末端経路があります NGv=1 i=0" → exit 9 (EXIT_PFLOW)。
 	// c_output の .es は 19件中18件が 0 バイト(実質 _bdh.es しか比較できないが一致する)。
 	"L2_equipment/vav_cooling/variants/simple_cooling_test": "経路の流量が未設定で決まらない病的な入力。C版・Go版とも Pflow でエラー終了(exit 9)。基準値は _bdh.es 以外すべて0バイト",
+}
+
+// untrackedBaselines は容量のため git で追跡していない C版基準値の登録簿(.gitignore と対応)。
+// キーは knownBaselineAnomalies と同じ形式、値は理由。
+//
+// c_output の .es は追跡しているので新しい clone(CI 等)でも比較できるが、ここに挙げた
+// 基準値だけは clone に無い。c_output ディレクトリが無いときに限り「想定どおりの欠落」として
+// 理由を表示して比較を外す。ディレクトリがあれば(基準値を再生成した手元の checkout)通常どおり
+// 検査するので、空・0バイトなどの退化は従来どおり検知する。
+var untrackedBaselines = map[string]string{
+	"L4_annual/standard_house":                      "年間計算 annual_test.txt の基準値(約240MB)。容量のため git 管理外(.gitignore)",
+	"L4_annual/standard_house/variants/annual_test": "standard_house と同じ入力の variants 側の基準値(約240MB)。容量のため git 管理外(.gitignore)",
+}
+
+// untrackedBaselineAbsent は key が git 管理外の基準値で、かつ caseDir に c_output ディレクトリが
+// 無い(新しい clone 等)ときに、その理由と true を返す。
+func untrackedBaselineAbsent(caseDir, key string) (string, bool) {
+	reason, ok := untrackedBaselines[key]
+	if !ok || isDir(filepath.Join(caseDir, "c_output")) {
+		return "", false
+	}
+	return reason, true
 }
 
 // baselineAnomaly は1ケースの c_output の異常を表す。
@@ -192,7 +215,7 @@ func requireComparisonBaseline(t *testing.T, caseDir string) {
 	}
 
 	t.Fatalf("比較基準値が欠落しています [%s]: %s\n"+
-		"  c_output の *.es は .gitignore 対象(git管理外)のため、消えても git status では気づけません。\n"+
+		"  c_output の *.es は git で追跡しています。git status で消えたファイルを確認し、git checkout で戻すか、\n"+
 		"  再生成:  ./tests/comparison/regenerate_c_output.sh %s\n"+
 		"  C版が異常終了して生成できない場合は、eeslism/comparison_baseline_guard_test.go の\n"+
 		"  knownBaselineAnomalies に理由(C版の終了コード・原因)付きで登録してください。",
@@ -254,10 +277,33 @@ func TestComparisonBaselineIntegrity(t *testing.T) {
 		t.Fatalf("比較テストデータが1件も見つかりません: %s", comparisonTestdataRel)
 	}
 
+	// 入力 .txt に対応する基準値キーも加える。c_output が無く go_output 等も無い variants
+	// ディレクトリ(C版が異常終了する既知の入力など)は git に無いので、新しい clone では
+	// ディレクトリ走査だけでは見えない。
+	inputs, _, err := discoverComparisonInputs(comparisonTestdataRel)
+	if err != nil {
+		t.Fatalf("比較テストの入力を列挙できません(%s): %v", comparisonTestdataRel, err)
+	}
+	caseSet := make(map[string]bool, len(cases))
+	for _, key := range cases {
+		caseSet[key] = true
+	}
+	for _, in := range inputs {
+		if !caseSet[in.Key] {
+			caseSet[in.Key] = true
+			cases = append(cases, in.Key)
+		}
+	}
+	sort.Strings(cases)
+
 	registeredSeen := make(map[string]bool, len(knownBaselineAnomalies))
 
 	for _, key := range cases {
 		caseDir := filepath.Join(comparisonTestdataRel, key)
+		if reason, absent := untrackedBaselineAbsent(caseDir, key); absent {
+			t.Logf("[UNTRACKED] %s: c_output が無いので検査しない(想定どおり) — %s", key, reason)
+			continue
+		}
 		problems := inspectBaseline(caseDir).all()
 		reason, registered := knownBaselineAnomalies[key]
 		if registered {
@@ -267,7 +313,7 @@ func TestComparisonBaselineIntegrity(t *testing.T) {
 		switch {
 		case len(problems) > 0 && !registered:
 			t.Errorf("基準値が欠落/退化しています [%s]: %s\n"+
-				"  c_output の *.es は .gitignore 対象(git管理外)のため、消えても git status では気づけません。\n"+
+				"  c_output の *.es は git で追跡しています。git status で消えたファイルを確認し、git checkout で戻すか、\n"+
 				"  再生成:  ./tests/comparison/regenerate_c_output.sh %s\n"+
 				"  C版が異常終了して生成できない場合は、eeslism/comparison_baseline_guard_test.go の\n"+
 				"  knownBaselineAnomalies に理由(C版の終了コード・原因)付きで登録してください。",
@@ -281,6 +327,16 @@ func TestComparisonBaselineIntegrity(t *testing.T) {
 
 		case len(problems) > 0:
 			t.Logf("[KNOWN] %s: %s (%s)", key, reason, strings.Join(problems, "; "))
+		}
+	}
+
+	// git 管理外の基準値は clone に variants ディレクトリごと無いことがあるので、
+	// 陳腐化はケース(<レベル>/<ケース>)の有無で判定する。
+	for key, reason := range untrackedBaselines {
+		caseKey, _, _ := strings.Cut(key, "/variants/")
+		if !caseSet[caseKey] {
+			t.Errorf("untrackedBaselines のケースがありません [%s] (%q)。"+
+				"ケースを消したのなら untrackedBaselines と .gitignore からも消してください", key, reason)
 		}
 	}
 
@@ -488,7 +544,7 @@ func TestComparisonBaselineNonTrivial(t *testing.T) {
 		t.Fatalf("比較テストデータを列挙できません(%s): %v", comparisonTestdataRel, err)
 	}
 	if !comparisonHaveCOutput(inputs) {
-		t.Skip("C版の基準値(c_output)が1件もありません(git 管理外。TestComparisonBytes 参照)")
+		t.Skip("C版の基準値(c_output)が1件もありません(TestComparisonBytes 参照)")
 	}
 
 	// ケースディレクトリの宣言の過不足。
@@ -562,6 +618,10 @@ func TestComparisonBaselineNonTrivial(t *testing.T) {
 	}
 	for key, reason := range knownTrivialBaselines {
 		if !seenKey[key] {
+			if why, absent := untrackedBaselineAbsent(filepath.Join(comparisonTestdataRel, key), key); absent {
+				t.Logf("[UNTRACKED] %s: c_output が無いので自明性を判定しない(想定どおり) — %s", key, why)
+				continue
+			}
 			t.Errorf("knownTrivialBaselines のキーに当たる基準値がありません [%s] (%q)", key, reason)
 		}
 	}

@@ -1685,7 +1685,7 @@ snapshot check(115 ケース / 3259 ファイル)を通す。
 | 5 | VENT・RESI・APPL | `Rooms` の `Ventilation`・`Occupants`・`Appliances`、`InterRoomVents` | セクションだけの lift では行ごとに仮の室を作る(未定義の室の入力エラーは構築が出す) |
 | 6 | ROOM | `Rooms`(部位・窓・カーテン) | 最大(約900行)。ラベルの引き継ぎ・`*sfe` は lift が解いている |
 | 7 | SCHTB・SCHNM | `Seasons` 〜 `SwitchSchedules` | SCHNM は設定値と切替が1つの並びなので、評価順の扱いを決めてから |
-| 8 | EQPCAT・SYSCMP・SYSPTH・CONTL | 段階3の型 | 機器・系統・制御 |
+| 8 | EQPCAT・SYSCMP・SYSPTH・CONTL | 段階3の型 | 機器・系統・制御。要素ごとに名前の形に戻して構築(下記) |
 | 9 | 日影の幾何(DIVID・COORDNT・OBS・TREE・POLYGON・SHDSCHTB)・VCFILE | 段階4の型・Raw | VCFILE は Raw のまま |
 
 TITLE・GDAT・WEEK は applyInputDocument が適用する(Building の `Title`・`Run`(`RunOptions`)・`WeekStart` は InputDocument と
@@ -1694,8 +1694,12 @@ TITLE・GDAT・WEEK は applyInputDocument が適用する(Building の `Title`�
 
 ### 進捗(2026-12)
 
-1〜7 と 9 の幾何(DIVID・COORDNT・OBS・TREE・POLYGON・SHDSCHTB)を移行した。残りは 8(EQPCAT・SYSCMP・SYSPTH・CONTL)と
-VCFILE(Raw のまま。移行しない予定)。各コミットで上記のゲート(go build・go vet・`go test ./eeslism/...`・`EESLISM_BUILDING_ALL=1`・
+1〜9 を移行した(9 の VCFILE は Raw のまま。移行しない)。buildModel で DTO から構築するセクションは VCFILE だけになった
+(TITLE・GDAT・WEEK は applyInputDocument)。残りは整理だけ: buildModel はまだ InputDocument を受け取る(構築順・
+GDAT の適用値・VCFILE・WALL/EQPCAT の apply が読んだカタログのため)。viaBuilding は lower した文書との比較
+(sameBuildOrder・canonCompnt)で「Building 全体から構築してよいか」を決めたままで、比較を「lift・Validate できたか」
+だけにするのは、Building 全体とセクションだけの lift で構築が変わらないこと(テキストの DTO の扱い)をファジングで
+確かめてからにする。各コミットで上記のゲート(go build・go vet・`go test ./eeslism/...`・`EESLISM_BUILDING_ALL=1`・
 snapshot check 115 ケース / 3259 ファイル一致)を通した。
 
 テキストの書き方のうち入力エラーの文言・build の数値に効くものは、lift した Building に **非公開のフィールド**(JSON に出ない)で
@@ -1708,6 +1712,9 @@ snapshot check 115 ケース / 3259 ファイル一致)を通した。
 | `Surface.exteriorByE` | 外壁等の外表面を `e=` で書いたか | 外表面が1つも無いときの `e=` の入力エラー(ラベルで引き継いだときは出ない) |
 | `Curtain.text`・`textCode` | カーテンの条件式のテキスト | 条件式を変えていなければテキストのまま使う |
 | `Schedule.seq`・`SwitchSchedule.seq` | SCHNM での並び | 設定値と切替をテキストの順に構築する(名前が見つからない入力エラーの順) |
+| `Tank.textSpec`・`textLayout` | STANK の `-S` の語 | TankLayout で表せない語も入力エラー・計算をテキストどおりにする(EQPCAT だけの lift が失敗しない) |
+| `Desiccant.textR`・`textMs`・`textRows` | DESICCANT の cm・g・g/cm3 の値 | SI からの逆換算が元の値に戻らないことがある |
+| `Component.text`・`SystemPath.text`・`Control.text` | SYSCMP・SYSPTH・CONTL の要素のテキストの DTO と、lift したときの名前の形(`textDef`) | 要素が変わっていなければテキストの DTO で構築する(下記) |
 
 その他の判断:
 
@@ -1718,6 +1725,20 @@ snapshot check 115 ケース / 3259 ファイル一致)を通した。
 - **WALL の材料**: Building に材料(`Materials`)があれば Run の文書には空のカタログを置き、apply が wbmlist を読まないようにする。
   材料の無い Building は従来どおり apply が読んだカタログ(`WallCatalog`)を構築に渡す。
 - **SCHNM**: Run(lift していない Building)は設定値 → 切替の順に構築する(lower が書く順と同じ)。
+- **EQPCAT**: Building に標準圧縮機特性・ポンプの特性(`Compressors`・`PumpFanCurves`)があれば Run の文書には空のカタログを
+  置き、apply が reflist.efl・pumpfanlst.efl を読まないようにする。無ければ apply が読んだカタログを構築に渡す(WALL の材料と同じ)。
+  テキスト経路ではカタログファイルの内容は lift が `Compressors`・`PumpFanCurves` に入れている。
+- **SYSCMP・SYSPTH・CONTL は要素ごとに名前の形に戻して構築する**: C版の構築(buildCompo・buildPath・buildContl と後段の
+  `*int`・Elmalloc・ctlvptr 等)は名前とトークン(`-V` の語、制御式の名前)を読むので、構築は要素1つずつを lower と同じ
+  関数(`componentDef`・`pathDef`・`controlDef`)で名前の形にしてから、従来の処理に渡す(lower と構築で変換は1つ)。
+  名前の形への戻し方はテキストの書き方を残さない(数値の書き方、`<名前>_` の末尾の `_`、Building で表せない `-V` の語、
+  組込み要素への指定等)ので、lift した要素にはテキストの DTO と、そのときの名前の形を非公開で残し(`textDef`)、
+  名前の形が変わっていなければテキストの DTO で構築する(カーテンの条件式と同じ考え方)。Building 全体(viaBuilding)は
+  sameBuildOrder で lower した文書が元と同じと確かめてあるので、どちらでも同じになる。
+- **SYSCMP だけの lift**(`sysLifter.section`)は組込み要素(`_CW`・`_OA`・室)と同じ名前の行も要素にし(室の `-Nin` を
+  `Room.SupplyAirInlets` にまとめない。重複の入力エラー・`_CW` への `-type FLI` の副作用を C版どおりにするため)、
+  表せない書き方(`-c` と `-type` の両方、解釈できない `-V`・`-Tinit` 等)も失敗にせず表せる所まで読む。
+  EQPCAT だけの lift も STANK の `-S` で失敗しない。Building 全体の lift は従来どおりこれらを `*LiftError` にする。
 
 ## context による中断(完了)
 

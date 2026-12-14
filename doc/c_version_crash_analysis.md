@@ -1,5 +1,13 @@
 # C版EESLISM クラッシュ解析レポート
 
+
+> **注記(2026-12-14 追記)**: この文書は 2025-12-22 時点の記録である(git への追加は 2026-07-30 の ba34fac)。
+> 末尾「パッチファイル」の `balloc_null_check.patch`・`eeinput_free_fix.patch` はリポジトリに無い。
+> 2件の修正(`blrmdata.c` の `Balloc` の NULL 参照、`eeinput_s.c` の不正な `free(File)`)は、
+> C版の修正パッチ `tests/comparison/c_version_crash_fixes.patch` に統合されている。
+> 「残る数値計算エラー」の対象だった `simple_room_full` は、いまは C版基準値と `.es` がバイト一致する(2026-12-14 確認)。
+> 現在の比較テストは `CLAUDE.md` の「Testing Strategy」節を参照すること。
+
 ## 実行日時
 2025-12-22
 

@@ -8,8 +8,9 @@
 
 1. **今の Go 版と C版の直接のバイト比較** — `eeslism/comparison_bytes_test.go` の `TestComparisonBytes`。
    - 全比較ケース(114入力、基準値 128 か所)を `MemOutput` でその場で計算し、c_output の全 .es とバイト比較する。既定は annual_test(約23秒)を除く全入力で約3秒、`EESLISM_COMPARISON_ALL=1` で全入力(約22秒)。c_output が無い環境では理由を出して SKIP する(c_output は git 管理外)。
+   - → その後 a769590(2026-12-14)で `c_output/*.es` を git で追跡するようにした(年間計算 `L4_annual/standard_house` の本体と `variants/annual_test` の2件は容量のため管理外のまま。`comparison_baseline_guard_test.go` の `untrackedBaselines`)。新しい clone でも年間計算以外は比較できる。ケースの追加で、2026-12-14 時点(2703ac9)の `TestComparisonBytes` は 138 入力・基準値 152 か所を比べる
    - 一致しないファイルは許可リスト(`comparison_bytes_allow*_test.go`)に「キー・ファイル・区分・説明」で登録する。登録したファイルも差を区分に分けて検査し、登録外の区分の差・どの区分にも当てはまらない差は FAIL、差が消えたエントリも FAIL(登録簿を縮めさせる)。
-   - 通常ビルドの許可リストは 50 エントリ(同値ピークの時刻 28、`-0` の符号 12、0 近傍の時間数 9、C版基準値の欠陥 1)。**`-tags cmath` では C版基準値の欠陥(simple_cooling_test)の1件だけになり、それ以外の全入力が C版とバイト一致する**。つまり 4.2 の差はすべて Go の math と C の libm の最下位ビットの差に由来する。libm 由来のエントリは `!cmath` のファイルに分けた。
+   - 通常ビルドの許可リストは 50 エントリ(同値ピークの時刻 28、`-0` の符号 12、0 近傍の時間数 9、C版基準値の欠陥 1)。→ その後のケース追加で、2026-12-14 時点(2703ac9)は 110 エントリ(同値ピークの時刻 53、`-0` の符号 25、0 近傍の時間数 27、最終桁 2、相殺の残差 2、C版基準値の欠陥 1。`go test ./eeslism -run TestComparisonBytes -v` のログに内訳が出る)。**`-tags cmath` では C版基準値の欠陥(simple_cooling_test)の1件だけになり、それ以外の全入力が C版とバイト一致する**。つまり 4.2 の差はすべて Go の math と C の libm の最下位ビットの差に由来する。libm 由来のエントリは `!cmath` のファイルに分けた。
 2. **solar_wall の再配線** — `TestComparisonBytes` が自動で比べる(main・variant とも 19/19 ファイルがバイト一致)。「温度が最大28℃乖離」という古い NOTE は削除した。
 3. **`TestCoverage_AllComparisonCases` の入力一覧** — 手書きをやめ、テストデータのディレクトリから集める(115入力。存在しない5件を指し、実在する22件を漏らしていた問題を解消)。
 4. **自明な基準値の検知** — `TestComparisonBaselineNonTrivial`(`comparison_baseline_guard_test.go`)。ケースごとに主対象の機器(`comparisonTargetEquipment`。全ケースの宣言を必須にした)を決め、c_output の _sc/_dc/_mc でその熱量欄がすべて 0 なら自明と判定する。既知の14基準値は `knownTrivialBaselines` に理由付きで登録した(QMEAS 3件、radiant_ceiling と radiant_ceiling_cooling、duct と fan(各 main・variant)、solar_pump、radiant_floor の radiant_floor・radiant_floor_debug、standard_house の HCLD(main・annual_test)。standard_house の2件は 2026-12-14 に入力を直して外した。B の 6 参照)。登録外の自明・自明でなくなった登録・主対象が c_output に無い場合は FAIL する。
@@ -83,8 +84,8 @@
 
 テストの仕組みで残っていること:
 - `TestCoverage_Quick` と `coverage_vptr_test.go` も手書きの一覧のまま(Quick は存在しない入力を指して SKIP する)。
-- `TestComparisonBaselineIntegrity` は c_output が1件も無い環境(新しい clone)では全ケースが FAIL する(以前からの挙動。全消失を検知するための意図的なもの)。
-- `CLAUDE.md` の「`comparison_test.go` が C 版出力と Go 版出力を数値比較する」という説明は古い(今は `TestComparisonBytes`)。
+- `TestComparisonBaselineIntegrity` は c_output が1件も無い環境(新しい clone)では全ケースが FAIL する(以前からの挙動。全消失を検知するための意図的なもの)。→ 前提が変わった: a769590 で `c_output/*.es` を追跡するようにしたので、新しい clone にも基準値がある。git 管理外の年間計算2件は `untrackedBaselines` に登録し、c_output が無くても FAIL にしない。
+- ~~`CLAUDE.md` の「`comparison_test.go` が C 版出力と Go 版出力を数値比較する」という説明は古い(今は `TestComparisonBytes`)。~~ → **済**(74ee887 で `CLAUDE.md` を `TestComparisonBytes` に合わせて更新)。
 
 ---
 

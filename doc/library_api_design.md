@@ -2,6 +2,12 @@
 
 策定日: 2026-07-31
 
+> **この文書の読み方(2026-12-14 追記)**: この文書は方針と、各段階の作業記録を追記で重ねたものである。前の節には、後の段階で
+> 変わった・済んだ記述がそのまま残っている。主なものには「(2026-12 注記)」を添えた。いまの入力の経路(テキストもすべて
+> `Building` を通る)は「buildModel の Building 直受け(段階②)」「経路の一本化(段階③)」、結果の取り出しは
+> 「計算結果の取り出し(OnStep・ReadES)」を参照。比較テストの現状は `CLAUDE.md` の「Testing Strategy」節と
+> `doc/test_coverage_audit_2026-12.md`。
+
 ## 目的
 
 ファイルやテキスト表現を介さず、**Go の構造体でモデルを渡し、結果も構造体で受け取る**
@@ -14,6 +20,20 @@ result, err := eeslism.Run(model)   // 結果も Go の構造体
 
 現状の唯一の入口は `Entry(inFile string, eflPath string) error` で、入力は `.txt`、
 出力は `.es` ファイル、結果を呼び出し側が受け取る手段がない。
+
+> (2026-12 注記)上の `eeslism.Run(model)` が result を返す例と「入口は `Entry` だけ」は、策定時(2026-07-31)の構想と現状である。
+> 2026-12-14 時点の入口は次のとおり(シグネチャは `eeslism/e79.go`・`eeslism/building_run.go` で確認):
+>
+> ```go
+> func Entry(InFile string, efl_path string) error                                          // 互換の入口
+> func EntryWithOptions(InFile string, efl_path string, opts EntryOptions) error
+> func EntryContext(ctx context.Context, InFile string, efl_path string, opts EntryOptions) error // CLI(main.go)が使う
+> func Run(ctx context.Context, b *Building, opts EntryOptions) error                         // Go の構造体 Building から計算
+> func ParseBuilding(r io.Reader, opts EntryOptions) (*Building, error)                      // テキストを Building に読む
+> ```
+>
+> `Run` は結果を戻り値では返さない。結果は `EntryOptions.Output`(`MemOutput` 等)に書かれた `.es` を `ReadES` で読むか、
+> 毎時間ステップのコールバック `EntryOptions.OnStep` で受け取る(下記「計算結果の取り出し(OnStep・ReadES)」)。
 
 ## 中核となる設計判断
 
@@ -174,6 +194,9 @@ WINDOW/SUNBRK/PCM(第2段の残り)で追加したもの:
   この安全網を素通りする**。`regenerate_c_output.sh --both --all-variants` で
   再生成し、変更前の `go_output` とバイト比較すること(第2段では1871ファイルの
   一致を確認した)。
+  (2026-12 注記)当時の記述。保存済み `go_output` と突き合わせる旧 `TestComparison_*` は 2026-12 に廃止した(db5c852)。
+  いまは `TestComparisonBytes` が今の Go 版を実行して C版基準値とバイト比較するので、構築経路の変更もそのまま検査される。
+  Go 版の全出力の回帰チェックは `tests/comparison/snapshot.sh check`。
 
 ROOM(第3段)で追加したもの:
 
@@ -272,6 +295,10 @@ EQPCAT/SYSCMP・CONTL・SYSPTH(第4〜6段)で追加したもの:
 
 #### VCFILE は現状まったく機能していない(未解決・別タスク)
 
+(2026-12 注記)**済**。VCFILE のデータファイルを C版 `fscanf` と同じ字句・読み位置で読むようにし(0d7cb07)、
+VCFILE の時刻別値でボイラの Qo と CONTL の条件式を与える比較ケース `L2_equipment/boiler_heating/vcfile_qo_test` を足した(f2c34a2)。
+以下は当時の記録。
+
 DTO 化の過程で判明。比較テストにも samples にも VCFILE を使う入力が1件も無いため
 誰も踏んでいなかった。原因は2つ:
 
@@ -334,6 +361,8 @@ Go 版は警告を出す。Go 版の方が安全なので追随しない)。
 触る対象は C版パリティに最も敏感なコードで、頼れる安全網は比較テストのみ。
 2026-07-31 に L4_annual の基準値が退化して空虚に PASS していた例が見つかっており
 ([[doc/data_flow.md]] §5-6、`6c6cf4f`)、安全網を過信しないこと。
+(2026-12 注記: この件の記録は `doc/c_initializer_audit.md` の「派生して発見・修正した問題」にある。`doc/data_flow.md` の §5-6 は
+Datintvl とデバッグ print の件で、L4_annual の基準値の退化は扱っていない。)
 
 一方、同日の修正で L4_annual の比較値が Physics 1,498万値規模に実質化したため、
 安全網の精度は以前より一桁上がっている。さらに `34dc336` で
@@ -341,6 +370,7 @@ Go 版は警告を出す。Go 版の方が安全なので追随しない)。
 **基準値が黙って消える/退化することを構造的に検知できる**ようにした
 (基準値は `.gitignore` の `*.es` により1件も git 管理されておらず、
 消えても `git status` に現れないため、この検知が唯一の防御になる)。
+(2026-12 注記: その後 a769590 で `c_output/*.es` を git で追跡するようにした。年間計算の2件だけは容量のため管理外。)
 
 ## 進捗
 
@@ -359,10 +389,10 @@ Go 版は警告を出す。Go 版の方が安全なので追随しない)。
 | 7-1. GDAT → `RunOptions` / VCFILE | 完了(`dto_gdat.go`/`dto_vcfile.go`) |
 | 7-2. SCHTB/SCHNM/WEEK | 完了(`dto_sched.go` + `eschdata.go`/`sched.go`) |
 | 7-3. 日影・幾何(DIVID/COORDNT/OBS/TREE/POLYGON/SHDSCHTB) | 完了(`dto_shadow.go` + `DATAIN.go`) |
-| `Model` 型・`Eeinput` の2段化 | 完了(`Model` = `eeinput_s.go`、`InputDocument` = `dto_document.go`。`parseInputDocument` → `applyInputDocument` → `buildModel`。GDAT/TITLE/WEEK の適用は段階2で parse から切り離した) |
+| `Model` 型・`Eeinput` の2段化 | 完了(`Model` = `eeinput_s.go`、`InputDocument` = `dto_document.go`。`parseInputDocument` → `applyInputDocument` → `buildModel`。GDAT/TITLE/WEEK の適用は段階2で parse から切り離した)。(2026-12 注記: `applyInputDocument` は段階③で廃止。いまの経路は `liftInputDocument` → `eeinputBuilding` → `applyBuilding` → `buildModel(b, env, ...)`) |
 | `Run(ctx, b, opts)` 入口 | 完了(`Run(ctx, *Building, EntryOptions)`・`ParseBuilding`・`(*Building).Format`。下記「Building の計算・読み込み・書き出し(段階2)」) |
 | `os.Exit`/`panic` のエラー化 | 完了(`*ExitError` / `*PanicError`。下記「`os.Exit` のエラー化」「panic のエラー化」) |
-| 結果 DTO / フック | 未 |
+| 結果 DTO / フック | 未(2026-12 注記: **済**。`EntryOptions.OnStep` と `ReadES`(7b31520)。下記「計算結果の取り出し(OnStep・ReadES)」) |
 | 標準出力・標準エラーの出力先 | 完了(`EntryOptions`/`EntryWithOptions`。下記「標準出力・標準エラーの出力先」) |
 | 壊れた入力のファジング | 完了(`FuzzEntry`/`FuzzEntryRaw`、見つかった panic を入力エラーに。下記「壊れた入力のファジング」) |
 | ファイル I/O 抽象化 | 完了(`EntryOptions.InputFS`/`Input`/`CatalogFS`/`Output`/`WriteWorkFiles`。下記「ファイル I/O 抽象化」) |
@@ -392,7 +422,7 @@ API のエラー契約を作り直すことになるため。
    `DIVID`/`COORDNT`/`OBS`/`TREE`/`POLYGON`/`SHDSCHTB`(日影・幾何、`DATAIN.go` 系)。
    日影グループは大きいが結線は薄く機械的。**`GDAT` は計算期間・出力指定という
    実行時パラメータなので、入力 DTO ではなく `RunOptions` に分けるべき**(設計判断が1つ必要)。
-2. **`Run(model)` 入口**: 最大の障害は「入力が13個の DTO に分かれたままで束ねる型が無い」こと。
+2. **`Run(model)` 入口**(2026-12 注記: **済**。`Run(ctx, *Building, EntryOptions)`。下記「Building の計算・読み込み・書き出し(段階2)」): 最大の障害は「入力が13個の DTO に分かれたままで束ねる型が無い」こと。
    `Model` は13個の `XxxInput` を持つ入れ物で足りるが、`Eeinput` は各 `buildXxx` を
    特定順序で呼び、間に `Balloc`/`Elmalloc`/`Roomelm`/`Hclelm` 等の非セクション処理を挟む。
    **`Eeinput` の switch を「テキスト→DTO を集める第1パス」と「DTO→内部モデルを
@@ -404,7 +434,7 @@ API のエラー契約を作り直すことになるため。
    (どのセクションのどのエントリか)を決めないと利用者体験は panic と大差ない。
    DTO 化で「どのエントリか」が構造として分かるようになったので索引付きの
    エラー収集を足す下地はできている。
-4. **結果 DTO / フック**: 判断3のとおり毎ステップフックが基本形。実装位置は
+4. **結果 DTO / フック**(2026-12 注記: **済**。`OnStep`・`ReadES`。下記「計算結果の取り出し(OnStep・ReadES)」): 判断3のとおり毎ステップフックが基本形。実装位置は
    `e79.go` のステップループ末尾1箇所で足りる。難所は「何を射影するか」の API 設計と、
    `SVDAY`/`QDAY`/`EDAY` が print 経路の副産物である問題。
 5. ~~**ファイル I/O 抽象化**~~: 完了(下記「ファイル I/O 抽象化」)。
@@ -471,7 +501,8 @@ C版が `exit(code)` していた致命的エラー(入力エラー・特異行�
 - **CLI との切り分け**: `EntryOptions.PropagatePanics bool`(既定 false)。true なら
   `eeslismExit` 以外の panic を recover しない(`*ExitError` は true でも error で返る)。
   `main.go` は `Entry` の代わりに `EntryWithOptions(..., EntryOptions{Stdout: os.Stdout, Stderr: os.Stderr,
-  PropagatePanics: true})` を呼ぶ。recover しないので Go ランタイムの表示
+  PropagatePanics: true})` を呼ぶ。(2026-12 注記: いまの `main.go` は同じ `EntryOptions` で
+  `EntryContext(ctx, ...)` を呼ぶ。下記「CLI(Ctrl-C による中断)」)recover しないので Go ランタイムの表示
   (`panic: runtime error: ...`、発生箇所を起点とする goroutine スタック、終了コード 2)は従来と同じ。
   recover して main で再 panic / 同等表示する案は、表示が `[recovered, repanicked]` になったり
   スタックの起点が変わったりするので採らなかった。スタック上の差は、`main.main` と
@@ -854,12 +885,14 @@ InputDocument ─buildModel→ Model(内部) → 計算
 - **段階2(完了。下記「Building の計算・読み込み・書き出し(段階2)」)**: 実行条件の適用を parse から
   切り離し(`applyInputDocument`)、`Run(ctx, b, opts)`・`ParseBuilding`・`(*Building).Format` を足した。
   CLI もテキスト → InputDocument → (条件付きで)Building → InputDocument → 既存の `buildModel` を通す。
+  (2026-12 注記: `applyInputDocument` と条件付きの Building 経由は段階③で廃止。いまの経路は `liftInputDocument` → `eeinputBuilding` → `applyBuilding` → `buildModel(b, env, ...)`。)
 - **段階3(機器・系統・制御。下記「Building の機器・系統・制御(段階3)」)**: EQPCAT・SYSCMP・SYSPTH・CONTL を型で表した。
 - **段階②(完了)**: `buildModel` を Building 直受けに書き換えた(下記「buildModel の Building 直受け(段階②)」)。
 - **段階③**: CLI も含めて経路を「テキスト → InputDocument → Building → Model」の1本にした(下記「経路の一本化(段階③)」)。
 - **範囲**: GDAT、SCHTB/SCHNM、WEEK、EXSRF、WALL(wbmlist の材料カタログを含む)、WINDOW、SUNBRK、
   PCM、ROOM(室・部位・窓・隣室・カーテン)、RAICH/VENT、RESI、APPL、(段階3で)EQPCAT/SYSCMP/SYSPTH/CONTL。
   VCFILE・日影の幾何(VCFILE/COORDNT/OBS/POLYGON/TREE/SHDSCHTB 等)は `Raw` で素通し。
+  (2026-12 注記: 段階3で機器・系統・制御、段階4で日影の幾何も型にした。いま `Raw` に残るのは VCFILE だけ。)
 
 ### 型
 
@@ -960,9 +993,9 @@ south := b.ExteriorSurfaces.Add(eeslism.ExteriorSurface{Name: "south", Azimuth: 
 b.Materials.Add(eeslism.Material{Name: "ali", Conductivity: 9.3})
 rc := b.Materials.Add(eeslism.Material{Name: "RC", Conductivity: 1.6, VolumetricHeatCapacity: 1896e3})
 wall := b.Walls.Add(eeslism.Wall{Kind: eeslism.SurfaceExternalWall, Name: "ExtWall",
-	Layers: []eeslism.Layer{{Material: rc, Thickness: f64(0.15)}}})
-living := b.Rooms.Add(eeslism.Room{Name: "Living", Volume: f64(50), Surfaces: []*eeslism.Surface{
-	{Kind: eeslism.SurfaceExternalWall, Exterior: south, Wall: wall, Area: f64(10)},
+	Layers: []eeslism.Layer{{Material: rc, Thickness: eeslism.Ptr(0.15)}}})
+living := b.Rooms.Add(eeslism.Room{Name: "Living", Volume: eeslism.Ptr(50.0), Surfaces: []*eeslism.Surface{
+	{Kind: eeslism.SurfaceExternalWall, Exterior: south, Wall: wall, Area: eeslism.Ptr(10.0)},
 }})
 if err := b.Validate(); err != nil {
 	var ves eeslism.ValidationErrors
@@ -972,6 +1005,10 @@ c := b.Clone()                          // 編集用の複製
 for r := range c.Rooms.All() { _ = r }  // 走査
 data, _ := json.Marshal(b)              // 参照は ID 文字列
 ```
+
+(2026-12 注記: 例の `f64` は未定義だったので、`eeslism.Ptr`(`building_helpers.go`)に直した。2026-12-14 に、この例と下の段階3の例を
+リポジトリを replace で参照する別モジュールに写して `go build`・`go vet` が通ることを確かめた。`living` は使わないと
+コンパイルエラーになるので、写すときは `_ = living` 等が要る。)
 
 godoc の `ExampleBuilding`(`building_example_test.go`)も参照。
 
@@ -1037,7 +1074,8 @@ err = eeslism.Run(ctx, c, eeslism.EntryOptions{CatalogFS: os.DirFS("Base"), Outp
 
 - **Run**: 最初に `b.Validate()` を呼び、問題があれば計算せずに `ValidationErrors` を返す。lower した
   InputDocument から、テキスト経路と同じ `applyInputDocument` → `buildModel` → 計算(`runEntry` を
-  `EntryContext` と共有)を行う。b は変更しない。
+  `EntryContext` と共有)を行う。b は変更しない。(2026-12 注記: 段階③以降は lower せず、Building から
+  `eeinputBuilding` → `applyBuilding` → `buildModel(b, env, ...)` を通る。テキスト経路と共有するのは同じ)
   - **Output は必須**(nil なら `errRunOutputRequired`)。Building には「入力ファイルの隣」が無いため
     (メモリ入力の `errOutputRequired` と同じ考え)。
   - **出力名は `opts.Name`**(テキスト経路の InFile に当たる。出力ファイル名・`.es` の見出し・PCM テーブルを
@@ -1061,6 +1099,9 @@ err = eeslism.Run(ctx, c, eeslism.EntryOptions{CatalogFS: os.DirFS("Base"), Outp
   ファイルは一切書かない(ログ・中間ファイルは捨てる)。Validate は呼ばない。
 
 ### 適用処理の切り離し(`applyInputDocument`)
+
+(2026-12 注記: 段階③で廃止。いまの経路は `liftInputDocument` → `eeinputBuilding` → `applyBuilding` → `buildModel(b, env, ...)`。`applyInputDocument` の役割は Building を読む `applyBuilding`
+(`eeslism/eeinput_s.go`)が、`eeinputDocument` の役割は `eeinputBuilding` が引き継いだ。下記「経路の一本化(段階③)」。以下は当時の記録)
 
 `parseInputDocument` は Simc の実行条件にも `Wd` にも触らず、InputDocument(とカタログ)だけを作る。
 `applyInputDocument(doc, efl_path, Simc, Wd, parsed)` が InputDocument だけから適用する:
@@ -1157,6 +1198,8 @@ DTO 構造体に非公開フィールドを足す案は、DTO の単体テスト
 比較(lower の不動点等)に位置が混ざるので採らなかった。JSON には出ない。JSON から作った Building・
 プログラムで追加した要素は表に無く Pos は 0。`Clone`(と `EffectiveDefaults`)は表を引き継ぐ(元と複製を同じ順で
 走査して要素を突き合わせる `clonePos`)。CLI の経路(Eeinput)は位置を記録しない(`parseInputDocument` の src が nil)。
+(2026-12 注記: 段階③で変わった。いまは CLI も元の入力の行番号を記録する(`eesprera`/`eespre` の行の表を `eeinputText` に渡す)。
+下記「経路の一本化(段階③)」の「方式」)
 
 **前処理での対応づけ**:
 
@@ -1209,6 +1252,9 @@ DTO 構造体に非公開フィールドを足す案は、DTO の単体テスト
 **Error()**: Pos があれば `"行 N: パス: 説明 (種類)"`、無ければ従来どおり `"パス: 説明 (種類)"`。
 `*LiftError` も同様に `"eeslism: 行 N: セクション を Building で表せません: 説明"`。CLI は Validate・lift の
 エラーを表示しない(viaBuilding は捨てる)ので、CLI の C 互換メッセージ・終了コードは変わらない。
+(2026-12 注記: 段階③で変わった。いまの CLI は Validate を呼ばないが、lift が拒む入力は `buildingInputErrorExit` で
+`xxx <Building> xxx 行 N: <セクション> を Building で表せません: ...` を出して止まる(終了コード 1、または `LiftError` が持つ
+C 版の終了コード)。下記「経路の一本化(段階③)」の「方式」)
 解析段の `*ParseError`・`*ExitError` には位置を付けていない。
 
 **機器・系統・制御への適用**(実装済み): 同じ方法で付ける。(1) parseXxx(parseEqcat・parseCompo・parsePath・
@@ -1216,6 +1262,7 @@ parseContl。STANK の `-S` は Stankdata)で要素の行を控えて `markLines
 (`liftSystem` に `src` を渡す)で `addAt`/`b.setPos(要素, src[&DTO要素])`、(3) `posElements` にその要素とパス
 (Validate のパスと同じ書き方)を足す。Validate・lift の検査そのものは変えていない(位置を足しただけ)。
 CLI の経路は位置を記録しない(`rec` が nil で `markLines` は何もしない)ので出力・メッセージは変わらない。
+(2026-12 注記: 段階③以降は CLI も位置を記録する。上の注記を参照)
 
 ### 検証(段階2)
 
@@ -1239,9 +1286,12 @@ CLI の経路は位置を記録しない(`rec` が nil で `markLines` は何も
 | `TestBuildingPos_AllCases` | 比較テストの入力(既定は代表、`EESLISM_BUILDING_ALL=1` で全114件)で材料・圧縮機以外の全要素が位置を持ち、その行に要素の名前(部位は `-X`)がある。機器カタログ(15種)・SYSCMP の要素・SYSPTH の経路(名前)・末端経路(`>`)・節点(要素名)・CONTL の制御(先頭の語)を含む(全114件で約1,500要素)。CLI の経路は位置を記録しない | 全件一致 |
 | `FuzzEntryBuilding` | 不変条件に「CLI 経路は Building を通さない経路と完全一致」を追加 | 5分(24,856 実行)で違反なし。途中で見つかった1件(`;` が語に付いた題目が lift → lower で空白1つ変わる)は題目の原形の保持で直し、`testdata/fuzz/FuzzEntryBuilding` に回帰入力として残した |
 
+(2026-12 注記: `TestEntry_ViaBuildingMatchesDirect` と `EntryOptions.directDoc` は段階③で削除した。Building を通さない経路が無くなったため。
+`FuzzEntryBuilding` の不変条件もそれに合わせて変えた(下記「経路の一本化(段階③)」))
+
 ### 段階3への申し送り
 
-- **buildModel の Building 直受け**: 今は Building → lower → InputDocument → buildModel。直受けにすると lower の正規化
+- **buildModel の Building 直受け**(2026-12 注記: **済**。段階②・段階③): 今は Building → lower → InputDocument → buildModel。直受けにすると lower の正規化
   (RESI/APPL の整列・VENT の後勝ち等)が build の評価順に直接効くので、壊れた入力のエラーメッセージを C と
   一致させる方針(`viaBuilding` の条件)をどう保つかを先に決める必要がある(テキスト経路は InputDocument の
   buildModel を残すのが安全)。
@@ -1253,7 +1303,8 @@ CLI の経路は位置を記録しない(`rec` が nil で `markLines` は何も
   書くので Raw の DTO 編集は反映されない。機器・系統を Building に表すときに解消する。
 - **Pos(行番号)**: 外皮・機器・系統・制御とも実装済み(上記「Pos(行番号)」)。
 - **Run の標準出力**: テキスト経路の解析段の通常メッセージ("=== ..."、`<<Gdata>>` 等)は出さない。
-  必要なら applyInputDocument の Building 経路で `printGdat` 等を出す。
+  必要なら applyInputDocument の Building 経路で `printGdat` 等を出す。(2026-12 注記: `applyInputDocument` は段階③で廃止し、
+  役割は `applyBuilding` に移った)
 - **ensureSystemSections**: 外皮だけの Building のために Run/Format が空の SYSCMP/SYSPTH を足す。機器・系統を
   Building に表すときは、その表現の既定値として扱うのがよい。
 
@@ -1261,6 +1312,7 @@ CLI の経路は位置を記録しない(`rec` が nil で `markLines` は何も
 
 EQPCAT(reflist・pumpfanlst を含む)・SYSCMP・SYSPTH・CONTL を Building の型で表し、`Raw` から外した。
 `Raw` に残るのは VCFILE と日影の幾何(DIVID/COORDNT/OBS/TREE/POLYGON/SHDSCHTB)だけ。
+(2026-12 注記: 日影の幾何は段階4で型にしたので、いまは VCFILE だけ)
 コードは `building_system.go`(型)・`building_system_lift.go`・`building_system_lower.go`・
 `building_system_validate.go`・`building_system_format.go`。
 
@@ -1270,7 +1322,7 @@ EQPCAT(reflist・pumpfanlst を含む)・SYSCMP・SYSPTH・CONTL を Building �
 |---|---|---|
 | `Coils`・`Boilers`・`Collectors`・`PVs`・`HeatPumps`・`Pipes`・`Tanks`・`HeatExchangers`・`Pumps`・`VAVs`・`OMVAVs`・`StorageHeaters`・`TotalHeatExchangers`・`Desiccants`・`EvapCoolers` | 機種ごとの `Collection`(ID は `CatalogID`) | EQPCAT の HCC・BOI・COL・PV・REFA・PIPE・STANK・HEX・PUMP・VAV・OMVAV・STHEAT・THEX・DESI・EVAC |
 | `Compressors` | `Collection[Compressor, CompressorID]` | reflist.efl(+ EQPCAT に書いた圧縮機) |
-| `PumpFanCurves` | `Collection[...]` | pumpfanlst.efl |
+| `PumpFanCurves` | `[]PumpFanCurveSpec`(`Collection` ではない。2026-12 注記で訂正) | pumpfanlst.efl |
 | `Components` | `Collection[Component, ComponentID]` | SYSCMP の行 |
 | `SystemPaths` | `Collection[SystemPath, SystemPathID]`(分岐は `[]*PathBranch`、ID は `BranchID`) | SYSPTH |
 | `Controls` | `Collection[Control, ControlID]` | CONTL |
@@ -1282,6 +1334,7 @@ EQPCAT(reflist・pumpfanlst を含む)・SYSCMP・SYSPTH・CONTL を Building �
   (未知のキーは `Extra` に順序付きで残す)。`-Tinit` は `InitialTemp`(単一値・`E`・層ごとのリスト)。
   STANK の `-S` は `Tank.Layout`(`TankLayout{Divisions, Ports}`。ポートの熱交換器も型付き)。
   これ以外の機種の `-V` 等、型にできない書き方は `*LiftError`(テキスト経路は元の文書で build するので CLI は不変)。
+  (2026-12 注記: 段階③以降は CLI でも `*LiftError` の入力は入力エラーで止まる。`buildingInputErrorExit`)
 - **単位**: SI。DESI の粒径(cm → m)・質量(g → kg)・充填密度(g/cm³ → kg/m³)を lift が換算し、lower が
   `unitInverse`(元の値に戻る最短表記)で戻す。
 - **組み込み要素**: 市水 `_CW`・外気 `_OA` は定数 `CityWater`・`OutdoorAir`(`ElementID`)、室は `ElementID(RoomID)`、
@@ -1303,19 +1356,26 @@ EQPCAT(reflist・pumpfanlst を含む)・SYSCMP・SYSPTH・CONTL を Building �
 
 ```go
 b := eeslism.NewBuilding()
-// ... 室・壁(床パネル FloorPanel を含む)を組む
-cat := b.Boilers.Add(eeslism.Boiler{BoilerCatDef: eeslism.BoilerCatDef{Name: "floorboiler", ...}, Rating: &eeslism.ValueRef{Value: &qo}})
+// ... 室・壁(床パネル FloorPanel を含む)を組む。living は床パネルを持つ室の RoomID
+cat := b.Boilers.Add(eeslism.Boiler{Name: "floorboiler", Rating: eeslism.ExprValue("3200")})
+pumpCat := b.Pumps.Add(eeslism.Pump{PumpCatDef: eeslism.PumpCatDef{Name: "circpump", Kind: "PUMP", Type: "C",
+	Go: eeslism.Ptr(0.128), Wo: eeslism.Ptr(60.0), Qef: eeslism.Ptr(0.1)}})
 boi := b.Components.Add(eeslism.Component{Name: "Boiler", Catalog: cat})
 pmp := b.Components.Add(eeslism.Component{Name: "CircPump", Catalog: pumpCat})
 panel := b.SurfaceElement(living, 5) // 室 living の 5 番目の部位(パネル)
-path := b.SystemPaths.Add(eeslism.SystemPath{Name: "FloorHeatingPath", Fluid: eeslism.FluidWater,
-	Branches: []*eeslism.PathBranch{{Rate: &eeslism.FlowSpec{Value: &g}, Nodes: []*eeslism.PathNode{
+path := b.SystemPaths.Add(eeslism.SystemPath{Name: "FloorHeatingPath", System: "A", Fluid: eeslism.FluidWater,
+	Branches: []*eeslism.PathBranch{{Flow: &eeslism.FlowSpec{Value: eeslism.Ptr(0.128)}, Nodes: []*eeslism.PathNode{
 		{Element: eeslism.ElementID(pmp)}, {Element: eeslism.ElementID(boi)}, {Element: panel}}}}})
+b.Controls.Add(eeslism.Control{Settings: []eeslism.Setting{{Left: eeslism.VarRef{Path: path}, Right: eeslism.ExprVar("ON")}}})
 b.Controls.Add(eeslism.Control{Settings: []eeslism.Setting{{Load: &eeslism.LoadMode{}, LoadElement: eeslism.ElementID(boi),
 	Left: eeslism.ElementVar(eeslism.ElementID(boi), "Tout"), Right: eeslism.ExprVar("45")}}})
 b.Components.ByName("Boiler").Name = "MainBoiler" // 経路・制御の参照は追随する
 err := b.Boilers.Remove(cat)                       // 要素が参照しているのでエラー(参照元のパス)
 ```
+
+(2026-12 注記: 元の例はコンパイルできなかった(`Boiler` に `BoilerCatDef` の埋め込みは無く `Name` を直接持つ、`ValueRef` に
+`Value` は無い、流量は比率の `Rate` ではなく `Flow`、`pumpCat`・`path` が未定義・未使用)。`building_system_example_test.go` を手本に
+直し、2026-12-14 に別モジュールで `go build`・`go vet` が通ることを確かめた。)
 
 完全な例は `building_system_example_test.go`(`radiantFloorSystem`)。
 
@@ -1326,6 +1386,8 @@ err := b.Boilers.Remove(cat)                       // 要素が参照してい�
 弁の要素は対の2つ目(`SecondValve`)への参照も数える。
 
 ### 並び順の正規化と `sameBuildOrder`
+
+(2026-12 注記: `sameBuildOrder`・`canonCompnt` は段階③で削除した。いまの経路は `liftInputDocument` → `eeinputBuilding` → `applyBuilding` → `buildModel(b, env, ...)`。以下は当時の記録)
 
 lower の SYSCMP は「要素の並び順 → 室の `-Nin` 行」。元のテキストで室の行が要素の間にあっても、build は室の行を
 `-Nin` にしか使わないので計算は変わらない。`sameBuildOrder` は SYSCMP を `canonCompnt`(室の行を名前で集める、
@@ -1351,6 +1413,8 @@ C 版が許す書き方(`-sys` の値、分岐の出口の数の不一致)は正
 検出していた 038/041/168 は、機器の lift が先に止める(`*LiftError`)。
 
 ### CLI の Building 経由(段階3後)
+
+(2026-12 注記: `viaBuilding`・`TestEntry_ViaBuildingMatchesDirect` は段階③で廃止。いまの経路は `liftInputDocument` → `eeinputBuilding` → `applyBuilding` → `buildModel(b, env, ...)`。以下は当時の記録)
 
 `viaBuilding` の条件は同じ(lift 成功・Validate nil・lower 成功・`sameBuildOrder`)。機器の入力も同じ条件で通す。
 
@@ -1421,6 +1485,8 @@ Base の reflist.efl・pumpfanlst.efl を書き直して読むと同じ内容に
 | snapshot check | 115 ケース 3259 ファイル完全一致 |
 | `FuzzEntryBuilding` 5分 | 15,587 実行で違反なし。途中で見つかった1件(室があるのに SYSCMP・SYSPTH の無い文書を強制 lift→lower 経路では lower が補って計算できてしまう。CLI は `sameBuildOrder` で元の文書)はテストの強制経路を元の文書のままにし、回帰入力として残した |
 
+(2026-12 注記: 表の `TestEntry_ViaBuildingMatchesDirect` は段階③で削除した。)
+
 ### 申し送り
 
 - **未接続のポート・分岐の出口の数**: C 版は許すので検査していない。検出するには pflowstrct の意味論(どの出口が
@@ -1428,7 +1494,7 @@ Base の reflist.efl・pumpfanlst.efl を書き直して読むと同じ内容に
 - **最大・最小の発生時刻**: 上記 `_dc.es`・`_mc.es` の差は Go 版の計算本体の問題として別途調べる。
 - **Compressors・PumpFanCurves の Format**: 対応した(上記「圧縮機・ポンプ/ファンの特性」。テキストには書けないので
   `FormatCompressors`・`FormatPumpFanCurves` でカタログ側に書き、編集を Format が検出してエラーにする)。
-- **buildModel の Building 直受け**: 段階2の申し送りのまま。
+- **buildModel の Building 直受け**: 段階2の申し送りのまま。(2026-12 注記: **済**。段階②・段階③)
 - **式の中の名前**: 下記「値・式の欄の名前の検査」で対応した。
 
 ## Building をコードで組み立てるヘルパ(理想空調・カタログ材料)
@@ -1511,6 +1577,7 @@ C 版との一致(`TestAddIdealHVAC_MatchesC`): 暖房だけ(1 月)・冷房だ�
 mchcload.go の Hcldene の `default:` 分岐(RMAC でない HCLD の熱量を 0 にしている)を直すまで Go 版が 0 になるので
 比べていない。その修正を手元で当てて確かめた結果は、3 ケースと運転スケジュール付きの冷暖房(`Operation`・終日の
 設定値)で、全 12 ファイルが `-tags cmath` でバイト一致した。修正が入ったら `hcldQFiles` を空にすること。
+(2026-12 注記: **済**。Hcldene を直し(1bb66a1)、`hcldQFiles` を撤去して HCLD の熱量の列も比べるようにした(7cc8d93))
 
 ### 材料のカタログと "ali"
 
@@ -1524,6 +1591,8 @@ mchcload.go の Hcldene の `default:` 分岐(RMAC でない HCLD の熱量を 0
   - テキスト経路: lift した Building に "ali" が無い(wbmlist= のカタログに無い)ときは viaBuilding が Building を通さない
     (C 版と同じく buildWall の「Material not found」で止める)。
   - `FormatMaterials` は "ali" が無ければ標準カタログと同じ `ali 9.3 0` を書き足す。
+  - (2026-12 注記: `lowerForBuild`・`applyInputDocument`・`viaBuilding` は段階③で廃止。いまの経路は `liftInputDocument` → `eeinputBuilding` → `applyBuilding` → `buildModel(b, env, ...)`。
+    材料の無いときのカタログは `applyBuilding` が読む)
 
 ### SupplyAirInlets を自動で数えない理由
 
@@ -1607,6 +1676,8 @@ C 版が名前の解決エラーを出しながら終了コード 0 で続行す
 | `TestEntry_ViaBuildingMatchesDirect`(全297入力) | 全件一致。lower した文書を使ったのは 139(段階3の 140 から、新しく検出する回帰の1件が元の文書の経路に移った) |
 | snapshot check | 115 ケース 3259 ファイル完全一致 |
 | `FuzzEntryBuilding` 5分 | 8,063 実行で違反なし |
+
+(2026-12 注記: 表の `TestEntry_ViaBuildingMatchesDirect` は段階③で削除した。)
 
 ### 申し送り
 
@@ -1715,6 +1786,7 @@ parse の `markLines`(COORDNT は BDP・SBLK・RMP・WD の行、OBS・TREE・PO
 `viaBuilding` の条件は同じ。幾何を含む比較テスト17件も lower した文書を使う。全297入力の per-input の状態
 (lower した文書を使ったか・どこで外れたか)は幾何を足す前と完全に同じ(段階3では 140、式の名前の検査を取り込んだ後は 139)。全297入力で CLI の出力は Building を
 通さない経路と一致(`TestEntry_ViaBuildingMatchesDirect`)。
+(2026-12 注記: `viaBuilding`・`TestEntry_ViaBuildingMatchesDirect` は段階③で廃止。いまの経路は `liftInputDocument` → `eeinputBuilding` → `applyBuilding` → `buildModel(b, env, ...)`。)
 
 ### 一から組んだ日影(`TestBuildingGeometry_FromScratchMatchesC`)
 
@@ -1736,9 +1808,11 @@ Format したテキストを C 版で計算した .es を `testdata/building_geo
 | `TestBuildingGeometry_Parts`・`_DOM`・`_ValidateCodes`・`_Pos`・`_Format`・`_WithExprRefs` | 部分の面の解決と改名の追随、参照のある Remove のエラー(幾何と制御の式の参照を両方数える)、Clone・JSON、各検査、エラーの行番号、種類ごとのキー、式に幾何の名前を書くと dangling-ref |
 | `TestBuildingGeometry_FromScratchMatchesC` | 全12 .es が C 版とバイト一致(通常ビルド・`-tags cmath`) |
 | `TestEntry_ViaBuildingMatchesDirect`(全297入力) | 全件一致、lower した文書を使ったのは 139(幾何を足す前の式の名前の検査の版と同じ) |
-| `TestCompar`・`EESLISM_BUILDING_ALL=1` の `TestBuilding`/`TestRun` | PASS |
+| `TestCompar`・`EESLISM_BUILDING_ALL=1` の `TestBuilding`/`TestRun` | PASS(2026-12 注記: 当時の `TestCompar*` は保存済み `go_output` との許容誤差比較で、2026-12 に廃止した。いまは `TestComparisonBytes`) |
 | snapshot check | 115 ケース 3259 ファイル完全一致 |
 | `FuzzEntryBuilding` 5分 | 9,353 実行で違反なし(panic・hang・crasher なし) |
+
+(2026-12 注記: 表の `TestEntry_ViaBuildingMatchesDirect` は段階③で削除した。)
 
 ### 申し送り
 
@@ -1802,8 +1876,12 @@ snapshot check(115 ケース / 3259 ファイル)を通す。
 TITLE・GDAT・WEEK は applyInputDocument が適用する(Building の `Title`・`Run`(`RunOptions`)・`WeekStart` は InputDocument と
 同じ型)。すべて移行したら buildModel は Building と構築順だけを受け取り、viaBuilding(lower した文書との比較)は
 「文書全体を lift・Validate できたか」の判定だけになる。
+(2026-12 注記: 段階③で済んだ。TITLE・GDAT・WEEK はいま `applyBuilding` が Building から適用し、viaBuilding は削除した)
 
 ### 進捗(2026-12)
+
+(2026-12-14 注記: この小節の「残り」は段階③で済んだ。buildModel は InputDocument を受け取らず `buildModel(b, env, Ipath, Simc, M)`、
+`applyInputDocument` は `applyBuilding` に、`viaBuilding`・`sameBuildOrder`・`canonCompnt` は削除した。下記「経路の一本化(段階③)」)
 
 1〜9 を移行した(9 の VCFILE は Raw のまま。移行しない)。buildModel で DTO から構築するセクションは VCFILE だけになった
 (TITLE・GDAT・WEEK は applyInputDocument)。残りは整理だけ: buildModel はまだ InputDocument を受け取る(構築順・
@@ -2043,6 +2121,7 @@ Go の慣習どおり ctx を第1引数で受ける入口 `EntryContext` を足�
 `EntryContext(context.Background(), ...)` を呼ぶだけになった(互換)。ctx を `EntryOptions` のフィールドに
 入れる形は、構造体に ctx を持たせない Go の慣習(`context` パッケージの文書)に反するので採らなかった。
 将来の `Run(model, opts)` 入口も同じく `Run(ctx, model, opts)` と ctx を第1引数で受けるのがよい。
+(2026-12 注記: **済**。`Run(ctx context.Context, b *Building, opts EntryOptions) error`)
 
 ```go
 func EntryContext(ctx context.Context, InFile, efl_path string, opts EntryOptions) error
@@ -2149,6 +2228,7 @@ if errors.As(err, &ie) {
 `EntryContext` に渡す(`os.Interrupt`・`syscall.SIGTERM` は linux・windows・js/wasm のいずれにもあるので
 ビルドタグで分けていない)。テキスト入力の経路はすべて `EntryContext` の中(Building 経由の `viaBuilding` も
 `eeReadInput` の中)なので、どの経路でも同じ確認箇所で止まる。
+(2026-12 注記: `viaBuilding` は段階③で廃止。いまはテキストがすべて `eeReadInput` → `eeinputText` の中で Building を通る)
 
 - **1回目の Ctrl-C / SIGTERM**: ctx が取り消され、計算の区切りで止まって開いたファイルを閉じ(ログ等はフラッシュ済み)、
   標準エラーに1行出して**終了コード 130**(128 + SIGINT。SIGTERM でも同じ値)で終わる。

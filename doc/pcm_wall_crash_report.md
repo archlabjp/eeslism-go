@@ -1,5 +1,12 @@
 # C版EESLISM pcm_wallテスト セグメンテーションフォルト分析
 
+
+> **注記(2026-12-14 追記)**: この文書は 2025-12-22 頃の C版のクラッシュ解析の記録である(本文に日付は無い。
+> `doc/comparison_test_status.md` 2.2(2025-12-22 更新)の問題1・2と同じ件。git への追加は 2026-07-30 の ba34fac)。
+> ここで扱った `eepathdat.c` の `Pelm->in`/`Pelm->out` の NULL 参照の修正は、C版の修正パッチ
+> `tests/comparison/c_version_crash_fixes.patch` に統合されている。いまの C版の再生成手順は `CLAUDE.md` の
+> 「Testing Strategy」節を参照すること。
+
 ## クラッシュ箇所
 
 **ファイル:** `/home/uda/ws/eeslism-go/open_eeslism/Source/ee/eepathdat.c`

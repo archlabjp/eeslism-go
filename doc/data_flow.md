@@ -2,6 +2,13 @@
 
 作成日: 2026-07-31(コミット bb2e451 時点のコード調査に基づく)
 
+> **注記(2026-12-14 追記)**: この文書は 2026-07-31 時点の調査記録である。その後、**入力段は
+> `doc/library_api_design.md` の段階②・段階③(2026-12)で作り直した**。セクションごとの旧パーサ(`Gdata`・`Roomdata`・
+> `Compodata` 等)を `Eeinput` の switch から呼ぶ形はもう無く、テキストはすべて公開モデル `Building` を通って構築される。
+> 全体像の図の入力段と §1 の表は、2026-12-14 のコードに合わせて書き直した(下記)。§2 以降の file:line は調査時点のままで、
+> いまのコードとはずれている。§5・§6 の問題と再発防止策には、その後の対応状況を書き足した。
+> 比較テストの現状は `CLAUDE.md` の「Testing Strategy」節と `doc/test_coverage_audit_2026-12.md` を参照すること。
+
 入力ファイルの読み込みからシミュレーション結果の出力まで、プログラム全体のデータの流れを
 「入力段 → 初期化段 → 時間ステップループ → 出力段」の4区間に分けて整理する。
 file:line 参照は調査時点のスナップショットであり、その後のリファクタでずれる可能性がある。
@@ -9,12 +16,17 @@ file:line 参照は調査時点のスナップショットであり、その後�
 ## 全体像
 
 ```
-入力.txt ──Eesprera──> コメント除去 ──Eespre──> 4分割(bdata/schtba/schnma/week)
+入力.txt ──eesprera──> コメント除去 ──eespre──> 4分割(bdata/schtba/schnma/week)
                                                    │ ※.ewk中間ファイルはC版互換の書き出し専用。
                                                    │   Go版はメモリ上の文字列渡しで完結
                                                    v
-                                              Eeinput(セクション別パース)
+                                  parseInputDocument(テキスト → InputDocument。セクションごとの DTO)
    Base/カタログ(dayweek/wbmlist/reflist/pumpfanlst) ──┘
+                                                   v
+                                  liftInputDocument(InputDocument → Building。表せない書き方は入力エラー)
+                                                   v
+                                  eeinputBuilding: applyBuilding(TITLE/GDAT/WEEK を Simc・Wd に適用)
+                                                   → buildModel(b, env, ...) → buildXxx(b, ...)(セクションごと)
                                                    │
         ┌──────────┬───────────┬──────┴────┬──────────┐
         v          v           v           v          v
@@ -43,35 +55,54 @@ file:line 参照は調査時点のスナップショットであり、その後�
 
 ---
 
-## 1. 入力段(Eespre → Eeinput)
+## 1. 入力段(eespre → parseInputDocument → lift → buildModel)
+
+(2026-12-14 に、いまのコードに合わせて書き直した節。行番号は 2026-12-14 時点)
 
 ### 1.1 起動と前処理
 
-- `main.go:42-68` — 位置引数 `filename`(入力.txt)とオプション `--efl`(デフォルト `Base`)を受け取り
-  `eeslism.Entry()`(`e79.go:50`)を呼ぶ。Entry 冒頭で `NewSIMCONTL()`/`NewRMVLS()`/`NewEQSYS()`/
-  `NewLOCAT()`/`NewEQCAT()` の空の器を生成し、湿り空気物性 `Psyint()` を初期化。
-- `Eesprera`(`eespre.go:17`) — `!` 以降のコメント除去(`!=` は演算子として温存)。
-- `Eespre`(`eespre.go:118`) — 論理行単位に走査して4系統に分割:
+- `main.go` — 位置引数 `filename`(入力.txt)とオプション `--efl`(デフォルト `Base`)を受け取り、
+  シグナルで取り消される ctx と `EntryOptions{Stdout, Stderr, PropagatePanics: true}` を付けて
+  `eeslism.EntryContext()`(`e79.go:247`)を呼ぶ。`EntryContext` は計算の本体 `runEntry`(`e79.go:272`。
+  Building からの `Run` と共有)に、テキストを読む関数 `eeReadInput`(`e79.go:404`)を渡す。
+  (2026-07-31 の調査時点は `main.go` → `eeslism.Entry()` だった。`Entry`・`EntryWithOptions` は互換の入口として残っている)
+- `eesprera`(`eespre.go:26`。C 版名の `Eesprera` はラッパー) — `!` 以降のコメント除去(`!=` は演算子として温存)。
+  出力の行と元の入力の行の対応表も返す(エラーの行番号に使う)。
+- `eespre`(`eespre.go:149`。`Eespre` はラッパー) — 論理行単位に走査して4系統に分割:
   `%s` 行→schtba(1日スケジュール)、`%sn` 行→schnma(年間割付)、`WEEK`→week、残り→bdata。
   `wbmlist=` 指定は `Simc.Fbmlist` へ。
 - 中間 `.ewk` ファイル(bdata0/bdata/schtba/schnma/week)は **C版互換のための書き出し専用**。
   Go版の後段はメモリ上の文字列を使い、再読込しない。
 
-### 1.2 Eeinput の主要セクションと格納先(eeinput_s.go:515-1078)
+### 1.2 入力の読み込みと主要セクションの格納先
 
-| セクション | 解析関数 | 格納先 |
-|---|---|---|
-| TITLE / GDAT | `Gdata`(eegndata.go:50) | `Simc.{Wfname,Ofname,DTm,期間,MaxIterate,Dayprn,Perio,Debug}`、`Rmvls.Twallinit`、`Wd.RNtype` |
-| EXSRF | `Exsfdata`(eebslib.go:11) | `EXSFS.Exs []*EXSF`(方位・傾斜の三角関数を事前計算) |
-| SUNBRK / PCM / WALL / WINDOW | `Snbkdata`/`PCMdata`/`Walldata`/`Windowdata` | `Rmvls.{Snbk,PCM,Wall,Window}`(WALL 時に wbmlist.efl の材料物性を併読) |
-| ROOM | `Roomdata`(blrmdata.go:33)→`Balloc`(blrmdata.go:1179) | `Rmvls.{Room,Sd(RMSRF),Rdpnl}`、Balloc が Sd×Wall から重量壁体 `Rmvls.Mw []*MWALL` を構築 |
-| RAICH/VENT / RESI / APPL | `Ventdata`/`Residata`/`Appldata` | ROOM 内の換気・発熱(スケジュールへのポインタ) |
-| VCFILE | `Vcfdata`(eevcdat.go:13) | `Simc.Vcfile []VCFILE`(.es を即オープンしヘッダ解析。気象VCFILEなら `Simc.Wdpt` に列割付) |
-| EQPCAT | `Eqcadata`(mceqcadat.go:59) | `EQCAT.*ca`(カタログ)。冒頭で reflist.efl→`Rfcmp`、pumpfanlst.efl→`Pfcmp` |
-| SYSCMP | `Compodata`(eecmpdat_s.go:48)→`Elmalloc`(eesyselmalc_s.go:10) | `Compnt []*COMPNT`(+組込み `_CW`/`_OA`/室/パネル自動生成)。機器実体を `Eqsys.*` に追加し、ELOUT/ELIN(入出力端子)を確保 |
-| SYSPTH | `Pathdata`(eepathdat.go:48) | `Mpath→Plist→Pelm` の3階層(空気系は温度+湿度に複製)。`ELIN.Upo` で上流接続 |
-| CONTL | `Contrldata`(escntldat.go:56) | `Contl/Ctlif/Ctlst`(監視・操作対象へのポインタ) |
-| DIVID/COORDNT/OBS/TREE/POLYGON/SHDSCHTB | `bdpdata` 等 | `BDP/obs/tree/poly/shadtb`(日影幾何入力) |
+`eeReadInput` は前処理の後 `eeinputText`(`eeinput_s.go:770`)を呼ぶ。テキストはすべて公開モデル `Building` を通る:
+
+1. `parseInputDocument`(`eeinput_s.go:1015`) — 全セクションをパースして `InputDocument`(セクションごとの DTO)を作る。
+   カタログ(dayweek.efl・wbmlist.efl・reflist.efl・pumpfanlst.efl)もここで読む。Simc の実行条件には触らない。
+2. `liftInputDocument`(`building_lift.go:91`) — InputDocument を `Building` にする。Building で表せない書き方は
+   入力エラー(`buildingInputErrorExit`。`xxx <Building> xxx 行 N: …`、終了コード 1)。CLI は Validate を呼ばない。
+3. `eeinputBuilding`(`eeinput_s.go:802`) — `applyBuilding`(`eeinput_s.go:1273`)が TITLE・GDAT・WEEK を
+   `Simc`・`Wd` に適用し(計算期間・時間間隔・気象データ名・出力指定、`Wd.RNtype`、`Simc.Wdtype` 等)、
+   `buildModel(b, env, Ipath, Simc, M)`(`eeinput_s.go:1466`)が構築の順(`b.sectionOrder()`)に
+   `(*Building).buildSection`(`eeinput_s.go:1523`)でセクションごとの `buildXxx(b, ...)` を呼ぶ。
+
+| セクション | 構築関数(2026-12-14) | 2026-07-31 時点の解析関数 | 格納先 |
+|---|---|---|---|
+| TITLE / GDAT | `applyBuilding`(`buildModel` が C版と同じ位置で反映) | `Gdata` | `Simc.{Wfname,Ofname,DTm,期間,MaxIterate,Dayprn,Perio,Debug}`、`Rmvls.Twallinit`、`Wd.RNtype` |
+| EXSRF | `buildExsrf(b, ...)` | `Exsfdata` | `EXSFS.Exs []*EXSF`(方位・傾斜の三角関数を事前計算) |
+| SUNBRK / PCM / WALL / WINDOW | `buildSunbrk`/`buildPCM`/`buildWall`/`buildWindow` | `Snbkdata`/`PCMdata`/`Walldata`/`Windowdata` | `Rmvls.{Snbk,PCM,Wall,Window}`(WALL の材料は Building の `Materials`、無ければ wbmlist.efl) |
+| ROOM | `buildRoom` → `Balloc` | `Roomdata` → `Balloc` | `Rmvls.{Room,Sd(RMSRF),Rdpnl}`、Balloc が Sd×Wall から重量壁体 `Rmvls.Mw []*MWALL` を構築 |
+| RAICH/VENT / RESI / APPL | `buildVent`/`buildResi`/`buildAppl` | `Ventdata`/`Residata`/`Appldata` | ROOM 内の換気・発熱(スケジュールへのポインタ) |
+| VCFILE | `buildVcfile`(Building の `Raw` に残る唯一のセクション) | `Vcfdata` | `Simc.Vcfile []VCFILE`(.es を開いてヘッダ解析。気象VCFILEなら `Simc.Wdpt` に列割付) |
+| EQPCAT | `buildEqcat`(圧縮機・ポンプ特性は Building の `Compressors`・`PumpFanCurves`) | `Eqcadata` | `EQCAT.*ca`(カタログ)、`Rfcmp`、`Pfcmp` |
+| SYSCMP | `buildCompo` → `Elmalloc` | `Compodata` → `Elmalloc` | `Compnt []*COMPNT`(+組込み `_CW`/`_OA`/室/パネル自動生成)。機器実体を `Eqsys.*` に追加し、ELOUT/ELIN(入出力端子)を確保 |
+| SYSPTH | `buildPath` | `Pathdata` | `Mpath→Plist→Pelm` の3階層(空気系は温度+湿度に複製)。`ELIN.Upo` で上流接続 |
+| CONTL | `buildContl` | `Contrldata` | `Contl/Ctlif/Ctlst`(監視・操作対象へのポインタ) |
+| DIVID/COORDNT/OBS/TREE/POLYGON/SHDSCHTB | `buildDivid`/`buildCoordnt`/`buildObs`/`buildTree`/`buildPolygon`/`buildShdschtb` | `bdpdata` 等 | `BDP/obs/tree/poly/shadtb`(日影幾何入力) |
+
+SCHTB・SCHNM(`buildSchtb`・`buildSchnm`)も `buildModel` が構築する。旧パーサ(`Gdata`・`Roomdata` 等の C 版名の関数)は
+単体テスト用に残っているが、本番の経路からは呼ばれない。
 
 ### 1.3 所有関係の要点
 
@@ -80,7 +111,8 @@ file:line 参照は調査時点のスナップショットであり、その後�
   ループ内で `Eeschdlr` が Val/Isw を書き換えると全参照先に即反映される(ポインタ共有が設計の要)。
 - カタログの読み込みタイミングは遅延型: dayweek.efl は Eeinput 冒頭(常に)、wbmlist.efl は
   WALLセクション到達時、reflist/pumpfanlst.efl は EQPCAT 到達時、supw.efl のパース(`gtsupw`)は
-  時間ループ初回の `Weatherdt` 内。
+  時間ループ初回の `Weatherdt` 内。(2026-07-31 時点の記述。いまはパース段 `parseInputDocument` が
+  セクションに到達した時点で読み、`Building` 経由の `Run` では `applyBuilding` が足りないカタログを読む)
 - 気象データ(.has)は2経路: HASP形式(`Wdtype=='H'`)は**ループ内で日単位キャッシュ読み**
   (`hspwdread`、wdread.go:327)、VCFILE形式(`Wdtype=='E'`)は初期化時に列割付・ループ内で逐次読み。
   いずれも **WDAT(Wd)への格納は毎ステップ**。初期化段で行うのはファイルオープン
@@ -213,10 +245,21 @@ file:line 参照は調査時点のスナップショットであり、その後�
   TSV簡易形式(`_wd`/`_sf` 系)。
 - 比較テスト(comparison_test.go)はこの .es を `c_output/` の同名ファイルとトークン単位で数値比較
   (相対誤差 0.1%、温度は絶対誤差 0.1°C。`H d`/`h d` は統計メタデータとして物理量と区別)。
+  → (2026-12 追記)この許容誤差の比較(旧 `TestComparison_*`)は廃止した(db5c852)。いまは
+  `TestComparisonBytes`(`comparison_bytes_test.go`)が今の Go 版を実行し、`.es` を C版基準値とバイト比較する
+  (差を許すのは区分付きの許可リストに登録したものだけ)。
 
 ---
 
 ## 5. 調査で発見された問題(2026-07-31、C版照合により確定)
+
+> **対応状況(2026-12-14 追記)**:
+> - 1. `Datintvl`: 直した(fe319b6)。いまは `e79.go:369` で `Datintvl: 10` と初期化している。
+> - 2. 無条件のデバッグ print: 除去した(dff8ec4、9箇所)。2026-12-14 時点で `eeslism/` の本番コードに残る
+>   `"DEBUG ...` の print は、すべて `const DEBUG_PANEL = false` 等で無効にしたものだけ(無条件のものは 0 件)。
+> - 3. の `wdtsumState/wdtprintState`: パッケージ変数ではなくなり、実行ごとの `SIMCONTL.Runtime`(`simcon.go` の
+>   `WdtsumState`・`WdtprintState`)に移した(d256375)。`ResetGlobalState()` はいまは空の関数である
+>   (`e79_var_and_consts.go`。リセットすべきパッケージ変数が無い)。
 
 1. **`Datintvl` 初期化子の移植漏れ【バグと確定】** — C版 `e79.c:188` は `int Datintvl = 10;`
    (コメント「110413 higuchi add 影計算の間隔(日)」)だが、Go版(e79.go:119)は `var Datintvl int`
@@ -258,7 +301,8 @@ file:line 参照は調査時点のスナップショットであり、その後�
 ### 6.2 DEBUG print(問題2)の場合
 
 - 比較テストの比較対象は `.es` ファイルのみ(comparison_test.go の拡張子フィルタ)で、
-  **stdout をアサートするテストがリポジトリに1つも存在しない**。実測でも BDP ケースの
+  **stdout をアサートするテストがリポジトリに1つも存在しない**(2026-07-31 時点。その後 0260804 で
+  `stdout_guard_test.go` を足した。§6.4 参照)。実測でも BDP ケースの
   テスト実行時に DEBUG 行が stdout に出るが PASS する。
 - 発火条件が稀(BDP入力のみ / 4月15日通過の年間ケースのみ)で、L1/L2 の大半では何も出ない。
   `go test` が PASS 時に stdout を隠すことも目視発見を妨げた。
@@ -278,6 +322,13 @@ file:line 参照は調査時点のスナップショットであり、その後�
    「一時コードの除去確認」が手順化されていない
 
 ### 6.4 再発防止の候補(未実施)
+
+> **対応状況(2026-12-14 追記)**: 4項目とも実施した。
+> - 季節をまたぐ BDP 比較ケース: `L2_equipment/tree_shadow_seasonal` を追加した(85bc782)。C版基準値と `.es` がバイト一致する。
+> - stdout のアサート: `eeslism/stdout_guard_test.go`(0260804)が、Entry を実行するテストの標準出力が既知の
+>   正規出力(C版由来の進捗表示・診断メッセージ等)だけであることを検証する。
+> - 初期化子の一括監査: `doc/c_initializer_audit.md`(2026-07-31)。
+> - Datintvl 修正時の数値検証: BDP ケースは `TestComparisonBytes` が C版基準値とバイト比較している。
 
 - BDP比較ケースに**季節をまたぐ期間**(例: 3月〜5月の45日間)の変種を追加し、影の再計算差を
   出力数値で判別可能にする

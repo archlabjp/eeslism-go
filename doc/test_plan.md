@@ -1,5 +1,27 @@
 # EESLISM Go版 vs Cオリジナル 比較テスト計画
 
+> **注記(2026-12-14 追記)**: この文書は 2025-12-11〜2025-12-16 時点の比較テストの計画と実施状況の記録である
+> (末尾の作成日・最終更新による。git への追加は 2026-07-30 の ba34fac)。現在の比較テストの手順・状態は
+> `CLAUDE.md` の「Testing Strategy」節と `doc/test_coverage_audit_2026-12.md` を参照すること。本文は当時のまま残している。
+>
+> その後変わった主な点:
+> - **判定方式**: 5章の「相対誤差と期待精度(±0.1%〜±2.0%)による PASS/WARN/FAIL」は採っていない。
+>   いまは `TestComparisonBytes`(`eeslism/comparison_bytes_test.go`)が今の Go 版を実行し、C版基準値
+>   `c_output/` の `.es` とバイト比較する。差を許すのは区分付きの許可リストに登録したファイルだけで、
+>   `-tags cmath` ではそれらもすべて C版とバイト一致する。保存済み出力との許容誤差比較(旧 `TestComparison_*`)は
+>   2026-12 に廃止した(db5c852)。
+> - **ケース数と結果**: 比較テストデータは 64 ケース(L1_basic 10、L2_equipment 49、L3_system 4、L4_annual 1)、
+>   入力 140(比較できるのは 138)。2026-12-14 の時点で全 138 入力が `TestComparisonBytes` を通る。
+>   11.4 の「L4 未検証」、11.6 の「pcm_wall ブロック」は解消している。
+> - **ディレクトリ**: 5.2・8章の `tests/comparison/reference/`・`result/`・`tests/comparison/scripts/` は無い。
+>   C版の出力は各ケースの `c_output/`、再生成は `tests/comparison/regenerate_c_output.sh`、
+>   C版のクラッシュ修正は `tests/comparison/c_version_crash_fixes.patch`。
+> - **C版のパス**: 2.1 の `/home/uda/ws/open_eeslism/build/eeslism` ではなく、`$PROJECT_ROOT/open_eeslism/build/eeslism`
+>   (リポジトリ内の `open_eeslism/`)を使う。9.1 の「Press Hit Return Key」は、再生成スクリプトが標準入力に空行を流して避けている。
+> - **9.2 の bltcomfrt の panic**: 修正済み(`eeslism/bltcomfrt.go` の `Rmotset` で `Room.cmp == nil` のときは飛ばす。
+>   423ba00)。設備システムの無い入力も実行できる。
+> - **ユニットテスト**: 10章の「93ファイル」は当時の数で、2026-12-14 時点の `eeslism/*_test.go` は 162 ファイル。
+
 ## 1. 目的
 
 Go版EESLISMとCオリジナル版の計算結果を比較し、移植の正確性を検証する。

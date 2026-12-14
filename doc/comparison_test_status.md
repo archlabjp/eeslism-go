@@ -1,6 +1,37 @@
 # 比較テスト現状と今後の作業メモ
 
-作成日: 2024-12-22
+> **注記(2026-12-14 追記)**: この文書は 2025-12-22 時点の比較テストの状況と作業メモの記録である。
+> 現在の比較テストの手順・状態は `CLAUDE.md` の「Testing Strategy」節と
+> `doc/test_coverage_audit_2026-12.md` を参照すること。本文は当時のまま残している。
+>
+> その後変わった主な点:
+> - **ケース数と結果**: 比較テストデータは 64 ケース(L1_basic 10、L2_equipment 49、L3_system 4、
+>   L4_annual 1)、入力 140(比較できるのは 138。`vwv_hcldw_test`(C版が exit 15)と
+>   データ表の `pcm_spc_table.txt` は SKIP)、基準値 152 か所。`TestComparisonBytes` は
+>   `EESLISM_COMPARISON_ALL=1` で全 138 入力が PASS(2026-12-14 に実行して確認)。
+>   本文 1章の「L3 一部 FAIL」「L4 main FAIL」は当時の状態で、いまは pcm_wall も年間計算も通る。
+> - **判定方式**: 当時の「保存済みの出力との許容誤差比較」(旧 `TestComparison_*`)は 2026-12 に廃止
+>   (db5c852)。いまは `eeslism/comparison_bytes_test.go` の `TestComparisonBytes` が今の Go 版を実行し、
+>   C版基準値 `c_output/` の `.es` とバイト比較する。一致しないファイルは区分付きの許可リスト
+>   (`comparison_bytes_allow_test.go` と `comparison_bytes_allow_libm_test.go`。2026-12-14 時点で 110 エントリ)
+>   に登録したものだけ許す。`-tags cmath` では許可リストの libm 由来の差がすべて消え、C版とバイト一致する。
+>   ほかに `TestComparisonBaselineNonTrivial`・`TestComparisonBaselineIntegrity`・`TestCoverage_AllComparisonCases` がある。
+> - **c_output の扱い**: `c_output/*.es` は git で追跡している(a769590。年間計算の2件は容量のため除外)。
+> - **C版のパス**: `regenerate_c_output.sh` の C版は `$PROJECT_ROOT/open_eeslism/build/eeslism` に固定
+>   (環境変数 `C_EESLISM` での上書きは無い)。C版のクラッシュ修正は `tests/comparison/c_version_crash_fixes.patch`
+>   にまとめてある。
+> - **`--efl` の記述の矛盾**: 本文 2.4 は「C版に `--efl` を実装した」、2.2・3章・7章は「C版は `--efl` 未対応」と
+>   食い違っている。いまのパッチ(`c_version_crash_fixes.patch`)に `--efl` の実装は含まれず、
+>   `regenerate_c_output.sh` は Base のファイルを入力のディレクトリにコピーして `--efl` なしで C版を実行する。
+> - **chqlreset の Q_EPSILON(2.1)**: Go 版に入れた Q_EPSILON の判定は、C版どおりの
+>   `Ql > 1.e-6 || Qs >= 0.0` に戻した(7df58b3)。C版側の Q_EPSILON の変更もパッチには含まれていない。
+>   いまの Q_EPSILON は C版 mcvav.c と同じく VAV の `chvavswreset` だけで使う。
+> - **pcm_wall の差の真因(5章)**: 「C版が気象データの RN を読めていない」という推定は誤りだった。
+>   C版は壁体面に `Qrn` を代入しない(窓だけ)のに Go 版が壁体にも代入していたのが原因で、
+>   Go 版を C版に合わせた(c86f66a)。
+> - 7章のファイル構成の「comparison_test.go」は、いまは `comparison_bytes_test.go` などが担う。
+
+作成日: 2025-12-22(原文は「2024-12-22」。関連コミット bc91660 が 2025-12-22 なので年を直した)
 更新日: 2025-12-22 (最終更新: pcm_wall差異調査、regenerate_c_output.shバグ修正)
 
 ## 1. 比較テスト概要
@@ -474,6 +505,9 @@ C版とGo版のpcm_wall出力に大きな差異が発生。
 #### `rn`計算の差異特定
 
 **根本原因**: 気象データ`RN`（夜間放射）の読み込み差異
+
+> (2026-12 追記)この推定は誤り。真因は Go 版が壁体面にも `Qrn = -Rab` を代入していたことで、
+> C版 `blrmaceqcf.c` は窓のブランチでしか代入しない。c86f66a で Go 版を C版に合わせた。
 
 | 項目 | Go版 | C版 |
 |------|------|-----|

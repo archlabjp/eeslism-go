@@ -5,6 +5,24 @@
 前提: 第1段階で抽出した「比較テスト84ケースで一度も実行されない疑わしい分岐」を、C版の対応コードと行単位で照合し
 **(A)確定バグ/仕様差 / (B)C版と論理一致・テスト欠如で未検証 / (C)対応不要** に判定する。
 
+> **注記(2026-12-14 追記)**: この文書は 2026-07-15 時点の監査記録である。本文は当時のまま残している。
+> 6章「今後の推奨」のその後の状況(コミット・コードで確認):
+> - **済 — 1. カテゴリA(Q_EPSILON)**: 方針(1)「Go 側を C版に戻す」を採った。`chqlreset`(A1/A2)、`eedayslib` の
+>   日・月集計(A3)、`Collene`(A4)の Q_EPSILON を C版どおりの判定に戻した(7df58b3)。いまの Q_EPSILON は
+>   C版 `mcvav.c` と同じく `chvavswreset` だけで使う。
+> - **済 — 3. `sfq.es` の `rn` の系統的な差**: 原因は Go 側で、壁体面にも `Qrn = -Rab` を代入していた
+>   (C版は窓のブランチだけ)。c86f66a で C版に合わせた。
+> - **済 — 4. 比較テストの強化**: 近傍ゼロの免除や許容誤差のある旧 `TestComparison_*` は廃止し(db5c852)、
+>   今の Go 版の出力を C版基準値とバイト比較する `TestComparisonBytes` にした。差を許すのは区分付きの許可リストに
+>   登録したものだけ(`H d` の時間数の差も区分 catHourCount として個別に登録する)。C版基準値はパッチ済みの C版から
+>   作り直し、`c_output/*.es` を git で追跡している(a769590)。詳細は `doc/test_coverage_audit_2026-12.md`。
+>   VWV・ボイラの分岐を通す比較ケース(`vav_modulating`・`vwv_hcc_modulating`・`boiler_qmin` など)も足した。
+>   推奨にある `FNVWVG`・`chqlreset`・`Boiene` の直接のユニットテストを足したかは、この注記では確かめていない。
+> - **未解決 — 2. Boiene の Qo の番兵値**: Go 版はいまも `FNAN`(-999.0)と比べている(`eeslism/mcboiler.go` の
+>   `Boicfv` と `Boiene` の過負荷分岐。2026-12-14 時点で 231 行・362 行付近)。C版は `-999.9` と比べる。
+>
+> また、ファイル末尾に紛れ込んでいた編集ツールの残骸(`</content>` `</invoke>` の2行)を 2026-12-14 に削除した。
+
 > **RZONE教訓の適用**: Go版だけを見て「バグ」と即断せず、必ずC版の対応行を読んで判定した。
 > その結果、当初「バグ候補」に見えた項目の多く（Wallfdc熱容量0分岐、RMwltdのpanic、hcld/roomld分岐等）は
 > C版と論理一致（＝テスト欠如または防御コード）であることが確定した。
@@ -367,5 +385,3 @@ C版が素の `>0.0` を使い続ける一方Go版がQ_EPSILONを使う「非対
 | FNVWVG（B11） | `open_eeslism/Source/mc/mcvav.c:371-448` |
 | Wallfdc（B12） | `open_eeslism/Source/bl/blwall.c:216-475`（Croa警告:296-297） |
 | RMwltd（B13） | `open_eeslism/Source/bl/blroom.c:583-630`（mwtype:598-602） |
-</content>
-</invoke>

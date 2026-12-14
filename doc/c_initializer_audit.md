@@ -119,3 +119,11 @@ Airpathcpy デフォルト逆転の2件が要精査。それ以外の439宣言+�
   この結果 **L4_annual と radiant_floor の C版基準値が退化**しており、
   比較テストが気象データしか見ずに空虚に PASS していた。修正後、L4_annual の比較値は
   Physics 14,981,674値(最大相対誤差 0.0096%)、radiant_floor は 0→128,397値(差異0件)になった。
+
+## 追記(2026-12-14)
+
+- **要精査C(円周率)は解消した**: 日影・座標計算(`EOP.go`・`CINC.go`・`GRPOINT.go` など)の円周率を C版の
+  `M_pai = 3.14159265` とマクロ展開どおりの演算順にした(767784f)。太陽位置・外表面の方位傾斜・地中温度などで
+  C版が使う `double PI = 3.141592654` も同じ値の変数で計算するようにした(a139242)。
+- **要精査Bで「比較テスト未参加」とした `qmeas_air_test` は、いまは比較に参加している**
+  (`tests/comparison/testdata/L2_equipment/qmeas/variants/qmeas_air_test` に C版基準値があり、`TestComparisonBytes` が比べる)。

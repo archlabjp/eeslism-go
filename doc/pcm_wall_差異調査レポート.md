@@ -1,5 +1,14 @@
 # PCM Wall Test 差異調査レポート
 
+
+> **注記(2026-12-14 追記)**: この文書は 2025-12-22 頃の調査記録である(本文に日付は無い。同じ表が
+> `doc/comparison_test_status.md` 5章(2025-12-22)にある。git への追加は 2026-07-30 の ba34fac)。
+> 現在の比較テストの状態は `CLAUDE.md` の「Testing Strategy」節と `doc/test_coverage_audit_2026-12.md` を参照すること。
+> 本文は当時のまま残している。その後わかったこと:
+> - `X-E_rn` が Go 版でだけ非ゼロだったのは、Go 版が壁体面にも `Qrn` を代入していたため(C版は窓だけ)。
+>   c86f66a で Go 版を C版に合わせた。「推定される原因」の初期値・PCM 計算・累積誤差は当たっていない。
+> - いまは pcm_wall の本体・全 variant が C版基準値と `.es` までバイト一致し、表の5ファイルの差も残っていない(2026-12-14 確認)。
+
 ## 調査対象
 - テストディレクトリ: `/home/uda/ws/eeslism-go/tests/comparison/testdata/L3_system/pcm_wall/`
 - 失敗しているファイル: 5個

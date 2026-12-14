@@ -104,8 +104,20 @@ func parsePCM(fi *EeTokens, ferr msgOut) *PCMInput {
 
 			if st := strings.IndexByte(s, '='); st >= 0 {
 				key := s[:st]
+				tok := s
 				s = s[st+1:]
-				dt, _ := strconv.ParseFloat(s, 64)
+				var dt float64
+				switch key {
+				case "spcheattable", "table", "conducttable":
+					// 文字列の値
+				default:
+					var err error
+					dt, err = strconv.ParseFloat(s, 64)
+					if err != nil {
+						// C版は atof で黙って 0(`22,0` なら 22)にする
+						inputErrorExit(ferr, "<PCMdata>", fmt.Sprintf("name=%s %s 値が数値ではありません", d.Name, tok), 1)
+					}
+				}
 				switch key {
 				case "Ql": // 潜熱量[J/m3]
 					d.Ql = &dt
@@ -119,7 +131,8 @@ func parsePCM(fi *EeTokens, ferr msgOut) *PCMInput {
 					case "h":
 						d.TableType = "h"
 					default:
-						Eprint(ferr, "<PCMdata>", s)
+						// C版は警告して既定値 e のまま続ける
+						inputErrorExit(ferr, "<PCMdata>", fmt.Sprintf("name=%s %s table= は e(エンタルピー)か h(見かけの比熱)にしてください", d.Name, tok), 1)
 					}
 				case "conducttable":
 					d.ConductivityTable = s
@@ -175,7 +188,8 @@ func parsePCM(fi *EeTokens, ferr msgOut) *PCMInput {
 				case "IterateJudge":
 					d.IterateJudge = &dt
 				default:
-					Eprint(ferr, "<PCMdata>", s)
+					// C版は警告して読み捨てる
+					inputErrorExit(ferr, "<PCMdata>", fmt.Sprintf("name=%s %s 不明なキーです", d.Name, tok), 1)
 				}
 			} else {
 				switch s {
@@ -184,7 +198,8 @@ func parsePCM(fi *EeTokens, ferr msgOut) *PCMInput {
 				case "-pcmnode":
 					d.PCMNode = true
 				default:
-					Eprint(ferr, "<PCMdata>", s)
+					// C版は警告して読み捨てる
+					inputErrorExit(ferr, "<PCMdata>", fmt.Sprintf("name=%s %s 不明な指定です", d.Name, s), 1)
 				}
 			}
 
@@ -312,6 +327,10 @@ func buildPCM(b *Building, tableFS fs.FS, pcm *[]*PCM, pcmiterate *bool, ferr ms
 			PCMa.Tp = *d.Tp
 		}
 		if d.Ctype != nil {
+			if *d.Ctype < 0 || *d.Ctype > 7 {
+				// 見かけの比熱の特性曲線は 0〜7(0 は潜熱なし。C版は該当なしで物性値 0 のまま計算を続ける)
+				inputErrorExit(ferr, "<PCMdata>", fmt.Sprintf("name=%s Ctype=%d 特性曲線番号は 0〜7 にしてください", d.Name, *d.Ctype), 1)
+			}
 			PCMa.Ctype = *d.Ctype
 		}
 		if d.DivTemp != nil {
@@ -400,44 +419,37 @@ func buildPCM(b *Building, tableFS fs.FS, pcm *[]*PCM, pcmiterate *bool, ferr ms
 			Tsin = dparaminit(PCMa.Ts)
 			Tpin = dparaminit(PCMa.Tp)
 
-			// 必須入力項目のチェック
+			// 必須入力項目のチェック(C版は値を表示して、FNAN(-999)のまま計算を続ける)
 			if Condlin+Condsin+Crolin+Crosin+Tlin+Tsin != 0 {
-				fmt.Fprintf(ferr.stdout(), "<PCMdata> name=%s Condl=%f Conds=%f Crol=%f Cros=%f Tl=%f Ts=%f\n",
-					PCMa.Name, PCMa.Condl, PCMa.Conds, PCMa.Crol, PCMa.Cros, PCMa.Tl, PCMa.Ts)
+				inputErrorExit(ferr, "<PCMdata>", fmt.Sprintf("name=%s Condl=%f Conds=%f Crol=%f Cros=%f Tl=%f Ts=%f (Condl Conds Crol Cros Tl Ts は必須です。-999 は未入力)",
+					PCMa.Name, PCMa.Condl, PCMa.Conds, PCMa.Crol, PCMa.Cros, PCMa.Tl, PCMa.Ts), 1)
 			}
 
 			// モデルごとに入力値をチェックする
+			missing := false
+			var vals string
 			switch PCMa.Ctype {
 			case 1, 2:
-				if Qlin+Tsin+Tlin != 0 {
-					fmt.Fprintf(ferr.stdout(), "<PCMdata> name=%s Ql=%f Ts=%f Tl=%f\n",
-						PCMa.Name, PCMa.Ql, PCMa.Ts, PCMa.Tl)
-				}
+				missing = Qlin+Tsin+Tlin != 0
+				vals = fmt.Sprintf("Ql=%f Ts=%f Tl=%f", PCMa.Ql, PCMa.Ts, PCMa.Tl)
 			case 3:
-				if Qlin+Tpin+Tin+Bin != 0 {
-					fmt.Fprintf(ferr.stdout(), "<PCMdata> name=%s Ql=%f Tp=%f T=%f B=%f\n",
-						PCMa.Name, PCMa.Ql, PCMa.Tp, PCMa.PCMp.T, PCMa.PCMp.B)
-				}
+				missing = Qlin+Tpin+Tin+Bin != 0
+				vals = fmt.Sprintf("Ql=%f Tp=%f T=%f B=%f", PCMa.Ql, PCMa.Tp, PCMa.PCMp.T, PCMa.PCMp.B)
 			case 4:
-				if Tpin+ain+bin != 0 {
-					fmt.Fprintf(ferr.stdout(), "<PCMdata> name=%s Tp=%f a=%f b=%f\n",
-						PCMa.Name, PCMa.Tp, PCMa.PCMp.a, PCMa.PCMp.b)
-				}
+				missing = Tpin+ain+bin != 0
+				vals = fmt.Sprintf("Tp=%f a=%f b=%f", PCMa.Tp, PCMa.PCMp.a, PCMa.PCMp.b)
 			case 5:
-				if Tpin+bsin+blin+ain != 0 {
-					fmt.Fprintf(ferr.stdout(), "<PCMdata> name=%s Tp=%f bs=%f bl=%f a=%f\n",
-						PCMa.Name, PCMa.Tp, PCMa.PCMp.bs, PCMa.PCMp.bl, PCMa.PCMp.a)
-				}
+				missing = Tpin+bsin+blin+ain != 0
+				vals = fmt.Sprintf("Tp=%f bs=%f bl=%f a=%f", PCMa.Tp, PCMa.PCMp.bs, PCMa.PCMp.bl, PCMa.PCMp.a)
 			case 6:
-				if Qlin+Tpin+skewin+omegain != 0 {
-					fmt.Fprintf(ferr.stdout(), "<PCMdata> name=%s Ql=%f Tp=%f skew=%f omega=%f\n",
-						PCMa.Name, PCMa.Ql, PCMa.Tp, PCMa.PCMp.skew, PCMa.PCMp.omega)
-				}
+				missing = Qlin+Tpin+skewin+omegain != 0
+				vals = fmt.Sprintf("Ql=%f Tp=%f skew=%f omega=%f", PCMa.Ql, PCMa.Tp, PCMa.PCMp.skew, PCMa.PCMp.omega)
 			case 7:
-				if ain+bin+cin+din+ein+fin != 0 {
-					fmt.Fprintf(ferr.stdout(), "<PCMdata> name=%s a=%f b=%f c=%f d=%f e=%f f=%f\n",
-						PCMa.Name, PCMa.PCMp.a, PCMa.PCMp.b, PCMa.PCMp.c, PCMa.PCMp.d, PCMa.PCMp.e, PCMa.PCMp.f)
-				}
+				missing = ain+bin+cin+din+ein+fin != 0
+				vals = fmt.Sprintf("a=%f b=%f c=%f d=%f e=%f f=%f", PCMa.PCMp.a, PCMa.PCMp.b, PCMa.PCMp.c, PCMa.PCMp.d, PCMa.PCMp.e, PCMa.PCMp.f)
+			}
+			if missing {
+				inputErrorExit(ferr, "<PCMdata>", fmt.Sprintf("name=%s Ctype=%d %s (このモデルで必須の値が未入力です。-999 は未入力)", PCMa.Name, PCMa.Ctype, vals), 1)
 			}
 		}
 
@@ -488,17 +500,21 @@ func TableRead(ct *CHARTABLE, tables []PCMTable, tableFS fs.FS, ferr msgOut) {
 
 	rows, ok := findPCMTable(tables, ct.filename)
 	if !ok {
+		// テーブルが無い(C版はメッセージを出して、テーブルの無いまま計算を続ける)
 		if tableFS == nil {
-			fmt.Fprintf(ferr.stdout(), "<PCMdata> xxxx file not found %s xxxx\n", ct.filename)
-			return
+			inputErrorExit(ferr, "<PCMdata>", fmt.Sprintf("xxxx file not found %s xxxx", ct.filename), 1)
 		}
 
 		data, err := fs.ReadFile(tableFS, ct.filename)
 		if err != nil {
-			fmt.Fprintf(ferr.stdout(), "<PCMdata> xxxx file not found %s xxxx\n", pcmTableErrPath(err, ct.filename))
-			return
+			inputErrorExit(ferr, "<PCMdata>", fmt.Sprintf("xxxx file not found %s xxxx", pcmTableErrPath(err, ct.filename)), 1)
 		}
-		rows = parsePCMTable(string(data))
+		var bad string
+		rows, bad = parsePCMTable(string(data))
+		if bad != "" {
+			// C版・旧 Go 版は数値として読めないところで黙って打ち切る
+			inputErrorExit(ferr, "<PCMdata>", fmt.Sprintf("%s: %q が数値ではありません(1行に <温度> <特性値> を書きます)", ct.filename, bad), 1)
+		}
 	}
 
 	buildPCMChartable(ct, rows, ferr)
@@ -528,24 +544,28 @@ func pcmTableErrPath(err error, name string) string {
 // parsePCMTable は物性値テーブル(テキスト)の内容を解釈して DTO を返す。
 //
 // 1行が `<温度> <特性値>` で、空白区切りの数値の対を順に読む。
-// 数値として読めないところで打ち切る(C版・旧 Go 版の fscanf ループと同じ)。
-func parsePCMTable(content string) []PCMTableRow {
+// 数値として読めない語があれば、その語を bad に返す(C版・旧 Go 版の fscanf ループは
+// そこで黙って打ち切っていた)。語の数が奇数(最後の対が欠けている)ときも最後の語を返す。
+func parsePCMTable(content string) (rows []PCMTableRow, bad string) {
 	fields := strings.Fields(content)
 
-	rows := make([]PCMTableRow, 0, len(fields)/2)
-	for i := 0; i+1 < len(fields); i += 2 {
+	rows = make([]PCMTableRow, 0, len(fields)/2)
+	for i := 0; i < len(fields); i += 2 {
 		T, err := strconv.ParseFloat(fields[i], 64)
 		if err != nil {
-			break
+			return rows, fields[i]
+		}
+		if i+1 >= len(fields) {
+			return rows, fields[i]
 		}
 		v, err := strconv.ParseFloat(fields[i+1], 64)
 		if err != nil {
-			break
+			return rows, fields[i+1]
 		}
 		rows = append(rows, PCMTableRow{Temp: T, Value: v})
 	}
 
-	return rows
+	return rows, ""
 }
 
 // buildPCMChartable はテーブルの行(DTO)から内部モデル CHARTABLE を組み立てる。
@@ -571,9 +591,9 @@ func buildPCMChartable(ct *CHARTABLE, rows []PCMTableRow, ferr msgOut) {
 			prevTemp = row.Temp
 			st = 1
 		}
-		// 昇順に並んでいないときのエラー表示
+		// 昇順に並んでいないときのエラー(C版は表示して計算を続ける)
 		if row.Temp <= prevTemp && tt == 1 {
-			fmt.Fprintf(ferr.stdout(), "i=%d 温度データが昇順に並んでいません T=%f preT=%f\n", i, row.Temp, prevTemp)
+			inputErrorExit(ferr, "<PCMdata>", fmt.Sprintf("%s i=%d 温度データが昇順に並んでいません T=%f preT=%f", ct.filename, i, row.Temp, prevTemp), 1)
 		}
 
 		ct.Chara[i] = row.Value
@@ -595,7 +615,8 @@ func buildPCMChartable(ct *CHARTABLE, rows []PCMTableRow, ferr msgOut) {
 
 	// 上下限温度範囲以外の線形回帰式を作成
 	if ct.itablerow < 2 {
-		panic(fmt.Sprintf("TableRead: insufficient data points (%d) in table %s. At least 2 points required for interpolation.", ct.itablerow, ct.filename))
+		// 外挿式を作れない(C版は配列の範囲外を読む)
+		inputErrorExit(ferr, "<PCMdata>", fmt.Sprintf("%s テーブルの行が %d 行しかありません(2行以上必要です)", ct.filename, ct.itablerow), 1)
 	}
 
 	// 下限以下

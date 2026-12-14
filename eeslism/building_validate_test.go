@@ -54,8 +54,6 @@ func TestBuilding_ValidateFuzzRegress(t *testing.T) {
 		"038_Stankint":                       {"lift"}, // 蓄熱槽の -Tinit(機器の lift が先に止める)
 		"050_Sysupv":                         {"walls[0].layers required"},
 		"068_buildRoom":                      {"rooms[E].surfaces[0].kind required"},
-		"069_buildRoom":                      {"rooms[6].surfaces[0].windowSwitch dangling-ref"},
-		"070_buildRoom":                      {"rooms[LivingRoom].surfaces[0].wall required"},
 		"071_buildRoom":                      {"rooms[R].surfaces[0].nextRoom dangling-ref"},
 		"GDAT_missing":                       {"run required"},
 		"GDAT_no_RUN":                        {"run.run required"},
@@ -72,7 +70,6 @@ func TestBuilding_ValidateFuzzRegress(t *testing.T) {
 		"150_pflowstrct":  {"run required"},
 		"168_stoint":      {"lift"}, // 蓄熱槽の -Tinit(機器の lift が先に止める)
 		"063_buildAppl":   {"lift"},
-		"067_buildResi":   {"lift"},
 		"076_buildVent":   {"lift"},
 		"147_pelmci":      {"lift"},
 		"157_rmacdat":     {"lift"},

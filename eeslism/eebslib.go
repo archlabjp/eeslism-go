@@ -80,8 +80,8 @@ func parseExsrf(section *EeTokens, ferr msgOut) *ExsrfInput {
 					// 全面地物の日射反射率[-]
 					dfrg, err := readFloat(s[2:])
 					if err != nil || dfrg < 0.0 || dfrg > 1.0 {
-						cfprintf(ferr.stderr(), "%s の設置値が不適切です", s)
-						eeslismExit(1)
+						// C版はメッセージを作るだけで出さずに preexit する(旧 Go 版は標準エラーに書いて止めていた)
+						inputErrorExit(ferr, "<Exsfdata>", fmt.Sprintf("%s の設置値が不適切です(地面の日射反射率は 0 以上 1 以下の数値にしてください)", s), 1)
 					}
 					for ; rgFixed < len(in.Surfaces); rgFixed++ {
 						sf := &in.Surfaces[rgFixed]
@@ -92,6 +92,9 @@ func parseExsrf(section *EeTokens, ferr msgOut) *ExsrfInput {
 						}
 					}
 					in.GroundReflectance = dfrg
+				} else if s != ";" && s != "*" {
+					// 全体の設定(alo= r=)の行に、それ以外の語がある(旧 Go 版は黙って読み捨てていた)
+					inputErrorExit(ferr, "<Exsfdata>", fmt.Sprintf("%s 全体の設定の行には alo= と r= だけを書いてください(外表面は別の行に <外表面名> ... ; と書きます)", s), 1)
 				}
 			}
 			continue
@@ -143,7 +146,8 @@ func parseExsrf(section *EeTokens, ferr msgOut) *ExsrfInput {
 					// 土の熱拡散率 [m2/s]
 					sf.SoilDiffusivity = &dt
 				default:
-					Eprint(ferr, "<Exsfdata>", s)
+					// C版は警告して読み捨てる
+					inputErrorExit(ferr, "<Exsfdata>", fmt.Sprintf("%s %s 不明なキーです(a= t= r= Z= d= alo= のいずれか)", sf.Name, s), 1)
 				}
 			}
 		}
@@ -288,7 +292,10 @@ func buildExsrf(b *Building, Exsf *EXSFS, Schdl *SCHDL, Simc *SIMCONTL) {
 				}
 			}
 			if !found_flag {
-				Eprint(Simc.msg(), "<Exsfdata>", Azimuth{Kind: AzimuthRelative, Ref: ref, Degrees: sf.Azimuth.Degrees}.token())
+				// 方位角が数値でも、先に定義した外表面名(+/-角度)でもない。
+				// C版は警告して方位角 0(南)のまま続ける。
+				inputErrorExit(Simc.msg(), "<Exsfdata>", fmt.Sprintf("%s %s 方位角は数値か、先に定義した外表面名(<外表面名>+<角度> など)で書いてください",
+					sf.Name, Azimuth{Kind: AzimuthRelative, Ref: ref, Degrees: sf.Azimuth.Degrees}.token()), 1)
 			}
 		}
 

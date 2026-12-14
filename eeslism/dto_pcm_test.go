@@ -180,10 +180,10 @@ func TestParsePCM_NWeightKeyMatchesCVersion(t *testing.T) {
 		t.Errorf("nWeight=0.1 が解釈されていない: %v (C版 blpcm.c は strncmp(s,\"nWeight\",7))", got)
 	}
 
-	// 綴り誤り側は C版と同様に未知キー扱い(警告のみ)で、値は設定されない。
-	bad := parsePCM(pcmSection(t, "PCM\n\tW nWieght=0.1 ;\n*\n"), stderrMsg())
-	if bad.PCMs[0].NWeight != nil {
-		t.Errorf("nWieght(綴り誤り)を受け付けてはいけない: %v", *bad.PCMs[0].NWeight)
+	// 綴り誤り側は未知キーとして入力エラーで止める(C版は警告して読み捨てる)。
+	ee := catchExitError(t, func() { parsePCM(pcmSection(t, "PCM\n\tW nWieght=0.1 ;\n*\n"), stderrMsg()) })
+	if ee == nil || ee.Code != 1 {
+		t.Errorf("nWieght(綴り誤り) = %v, want *ExitError(1)", ee)
 	}
 }
 
@@ -211,20 +211,27 @@ func TestParsePCM_LineBreaksAreIgnored(t *testing.T) {
 }
 
 func TestParsePCMTable(t *testing.T) {
-	got := parsePCMTable(pcmSampleTableText["enthalpy.txt"])
+	got, bad := parsePCMTable(pcmSampleTableText["enthalpy.txt"])
 	want := pcmSampleTables()[0].Rows
 
+	if bad != "" {
+		t.Errorf("parsePCMTable bad = %q, want \"\"", bad)
+	}
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("parsePCMTable の結果が想定と異なる (-want +got):\n%s", diff)
 	}
 
 	// 末尾に改行が無くても最後の行が読める(既存のテストデータがそう)。
-	if rows := parsePCMTable("1 10\n2 20"); len(rows) != 2 {
-		t.Errorf("末尾改行なしで行数 = %d, want 2", len(rows))
+	if rows, bad := parsePCMTable("1 10\n2 20"); len(rows) != 2 || bad != "" {
+		t.Errorf("末尾改行なしで行数 = %d, bad = %q, want 2, \"\"", len(rows), bad)
 	}
-	// 数値として読めないところで打ち切る(C版・旧実装の fscanf ループと同じ)。
-	if rows := parsePCMTable("1 10\n2 20\nEND\n"); len(rows) != 2 {
-		t.Errorf("不正行以降を読み飛ばせていない: %v", rows)
+	// 数値として読めない語は bad に返す(C版・旧実装の fscanf ループは黙って打ち切っていた)。
+	if _, bad := parsePCMTable("1 10\n2 20\nEND\n"); bad != "END" {
+		t.Errorf("不正な語 bad = %q, want END", bad)
+	}
+	// 最後の対が欠けている。
+	if _, bad := parsePCMTable("1 10\n2"); bad != "2" {
+		t.Errorf("欠けた対 bad = %q, want 2", bad)
 	}
 }
 
@@ -288,6 +295,9 @@ func TestBuildPCM_LowerAndUpperCaseParamsAreDistinct(t *testing.T) {
 		Name:   "Case",
 		Tp:     Float64Ptr(23.5),
 		Params: &PCMParams{B: Float64Ptr(1), CapB: Float64Ptr(2), CapT: Float64Ptr(3)},
+		// 必須の値(無いと入力エラーで止まる)
+		Condl: Float64Ptr(0.2), Conds: Float64Ptr(0.2), Crol: Float64Ptr(3e6), Cros: Float64Ptr(2e6),
+		Ql: Float64Ptr(2e8), Ts: Float64Ptr(22), Tl: Float64Ptr(25),
 	}}}
 
 	var pcm []*PCM

@@ -129,26 +129,22 @@ func TestParseWindow_KeyDispatchMatchesCVersion(t *testing.T) {
 	}
 }
 
-// 書式仕様(format/WINDOW.md)には `sunbrk=` の記載があるが、
-// C版・Go版とも WINDOW では解釈せず未知キーとして警告する
-// (日除けとの対応付けは ROOM の `sb=` が行う)。
-// 比較ケース sunbrk_type_hl の入力にこの書き方が実在する。
-func TestParseWindow_UnknownKeyIsSkipped(t *testing.T) {
+// `sunbrk=` などの未知のキーは入力エラーで止める(C版は警告して読み捨てる。
+// 日除けとの対応付けは ROOM の `sb=` が行う)。比較ケース sunbrk / sunbrk_type_hl の
+// 入力にあった `sunbrk=` は消した。
+func TestParseWindow_UnknownKeyStops(t *testing.T) {
 	cases := []string{"sunbrk=SouthShadeHL", "glass=6", "frame=20"}
 
 	for _, key := range cases {
 		t.Run(key, func(t *testing.T) {
-			var in *WindowInput
-			out := captureMsg(func(o msgOut) {
-				in = parseWindow(windowSection(t,
-					"WINDOW\n\tW t=0.65 "+key+" ;\n*\n"), o)
+			out, ee := captureMsgExit(t, func(o msgOut) {
+				parseWindow(windowSection(t, "WINDOW\n\tW t=0.65 "+key+" ;\n*\n"), o)
 			})
-			if !strings.Contains(out, "<Windowdata>") || !strings.Contains(out, key) {
-				t.Errorf("未知キーの警告が出ていない: %q", out)
+			if ee == nil || ee.Code != 1 {
+				t.Fatalf("parseWindow(%s) = %v, want *ExitError(1)", key, ee)
 			}
-			want := []WindowDef{{Name: "W", SolarTransmittance: Float64Ptr(0.65)}}
-			if diff := cmp.Diff(want, in.Windows); diff != "" {
-				t.Errorf("未知キー以外は読めているべき (-want +got):\n%s", diff)
+			if !strings.Contains(out, "<Windowdata>") || !strings.Contains(out, "W "+key) {
+				t.Errorf("未知キーのメッセージが出ていない: %q", out)
 			}
 		})
 	}
@@ -221,20 +217,20 @@ func TestBuildWindow_FromHandWrittenDTO(t *testing.T) {
 	}
 }
 
-// 同じ名前の窓が2つあると警告が出る。
-func TestBuildWindow_DuplicateNameIsReported(t *testing.T) {
+// 同じ名前の窓が2つあると入力エラーで止める(C版は警告して続ける)。
+func TestBuildWindow_DuplicateNameStops(t *testing.T) {
 	in := &WindowInput{Windows: []WindowDef{
 		{Name: "W1"}, {Name: "W2"}, {Name: "W1"},
 	}}
 
 	var windows []*WINDOW
-	out := captureMsg(func(o msgOut) { buildWindow(liftedWindow(in), &windows, o) })
+	out, ee := captureMsgExit(t, func(o msgOut) { buildWindow(liftedWindow(in), &windows, o) })
 
-	if !strings.Contains(out, "WindowName Already Defined") || !strings.Contains(out, "(W1)") {
-		t.Errorf("重複名の警告が出ていない: %q", out)
+	if ee == nil || ee.Code != 1 {
+		t.Fatalf("buildWindow(重複名) = %v, want *ExitError(1)", ee)
 	}
-	if len(windows) != 3 {
-		t.Errorf("警告を出しても窓は3つ作られるべき: %d", len(windows))
+	if !strings.Contains(out, "WindowName Already Defined") || !strings.Contains(out, "(W1)") {
+		t.Errorf("重複名のメッセージが出ていない: %q", out)
 	}
 }
 

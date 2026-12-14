@@ -125,14 +125,13 @@ func TestParseAppl_DuplicateKeyIsLastWins(t *testing.T) {
 }
 
 // 未知のキーは DTO に現れない(警告だけ出して読み飛ばす)。
-func TestParseAppl_UnknownKeyIsIgnored(t *testing.T) {
-	in := parseAppl(applTokens(t, "APPL\n\tLD\tAx=(30,LatSch) ;\n*\n"), stderrMsg())
-
-	if len(in.Rooms) != 1 {
-		t.Fatalf("Rooms=%d, want 1", len(in.Rooms))
-	}
-	if in.Rooms[0].LatentHeat != nil || in.Rooms[0].Light != nil {
-		t.Errorf("未知キーが取り込まれている: %+v", in.Rooms[0])
+func TestParseAppl_UnknownKeyStops(t *testing.T) {
+	// C版は警告して読み捨てる。Go 版は入力エラーで止める。
+	ee := catchExitError(t, func() {
+		parseAppl(applTokens(t, "APPL\n\tLD\tAx=(30,LatSch) ;\n*\n"), stderrMsg())
+	})
+	if ee == nil || ee.Code != 1 {
+		t.Fatalf("parseAppl(未知キー) = %v, want *ExitError(1)", ee)
 	}
 }
 

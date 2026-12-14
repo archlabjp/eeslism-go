@@ -43,12 +43,10 @@ WALL
 
 WINDOW
 	SouthWindow
-		t=0.65 B=0.15 R=0.50
-		sunbrk=SouthShadeHL ;
+		t=0.65 B=0.15 R=0.50 ;
 
 	EastWindow
-		t=0.65 B=0.15 R=0.50
-		sunbrk=EastShadeSL ;
+		t=0.65 B=0.15 R=0.50 ;
 *
 
 SUNBRK

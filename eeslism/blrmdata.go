@@ -72,8 +72,9 @@ parseRoom は ROOM セクションのトークン列を解釈して DTO を返�
 
 `;` で区切られた論理行ごとに部位を1つ作る。室への設定(`Vol=` など)は
 入力ファイル上で独立した行に書かれていても直後の部位行と同じ論理行になるため、
-「部位ラベル `<name>:` が現れたか」(compnameStart)で室への設定と
-部位への設定を振り分ける。この振り分けは字句解釈なので parse の担当である。
+C版と同じく「その論理行で部位の種類 `-X` を読んだか」(inSurface)で室への設定と
+部位への設定を振り分ける(`-X` より前の `key=value` は、部位ラベル `<name>:` の後でも
+室への設定)。この振り分けは字句解釈なので parse の担当である。
 */
 func parseRoom(tokens *EeTokens, debug bool, ferr msgOut) *RoomInput {
 	in := new(RoomInput)
@@ -125,6 +126,12 @@ func parseRoom(tokens *EeTokens, debug bool, ferr msgOut) *RoomInput {
 			// (内部モデル側の RMSRF.ble を論理行ごとに作り直すのと同じ)。
 			var ble BLEType
 
+			// この論理行で部位の種類 `-X` を読んだか。C版 blrmdata.c は `-X` から `;` までを
+			// 部位の記述として読み、それより前の語は(部位ラベル `<name>:` の後でも)室への設定
+			// として読む。`Vol=` などの室のキーを部位の行の後や `north: Vol=3 -E ...` のように
+			// 書いても室への設定になるのはこのため。
+			inSurface := false
+
 			for i := 0; i < len(line)-1; i++ {
 				s := line[i]
 				if debug {
@@ -170,17 +177,20 @@ func parseRoom(tokens *EeTokens, debug bool, ferr msgOut) *RoomInput {
 						sd.PrintShadow = true
 					} else if st = strings.Index(s, "*"); st != -1 {
 						// 面積の指定 (幅・高さ指定)
-						var X, Y float64
-						fmt.Sscanf(s, "%f*%f", &X, &Y)
+						// (C版は sscanf("%lf*%lf") の読み損ねを検査せず、`2*3x` は 6、`*abc` は不定値になる)
+						X, errX := readFloat(s[:st])
+						Y, errY := readFloat(s[st+1:])
+						if errX != nil || errY != nil {
+							inputErrorExit(ferr, "<Roomdata>", fmt.Sprintf("Room=%s s=%s 面積は <幅>*<高さ> の数値で書いてください(* で始まる出力指定は *s *q *sfe *p *shd のいずれか)", rd.Name, s), 1)
+						}
 						A := X * Y
 						sd.Area = &A
 					} else if unicode.IsDigit(rune(s[0])) {
 						// 面積の指定 (直接指定)
-						var A float64
-						_, err := fmt.Sscanf(s, "%f", &A)
+						// (C版は sscanf("%lf") で数値の後ろを読み捨てる。`6,5` は 6、`6.0.5` は 6)
+						A, err := readFloat(s)
 						if err != nil {
-							// C版は atof/atoi で黙って 0 にする
-							inputErrorExit(ferr, "<Roomdata>", fmt.Sprintf("Room=%s s=%s", rd.Name, s), 1)
+							inputErrorExit(ferr, "<Roomdata>", fmt.Sprintf("Room=%s s=%s 面積が数値ではありません", rd.Name, s), 1)
 						}
 						sd.Area = &A
 					} else if s == "if" {
@@ -281,7 +291,13 @@ func parseRoom(tokens *EeTokens, debug bool, ferr msgOut) *RoomInput {
 						// 部位の種類を設定
 						ble = BLEType(c)
 						sd.Ble = string(c)
-					} else if compnameStart {
+						inSurface = true
+					} else if !inSurface {
+						// 部位の種類 `-X` より前の、どの書き方にも当たらない語
+						// (C版は `=` の無い語を室のキーとして読もうとして落ちる。旧 Go 版は読み捨てていた)
+						inputErrorExit(ferr, "<Roomdata>", fmt.Sprintf("Room=%s s=%s 不明な語です(壁体名・窓名は部位の種類 -E などの後に書きます)", rd.Name, s), 1)
+					} else {
+						// 部位の種類 `-X` の後の語は窓名・壁体名
 						if debug {
 							fmt.Fprintf(ferr.stdout(), "Roomdata3  s=%s  c=%c\n", s, ble)
 						}
@@ -305,7 +321,7 @@ func parseRoom(tokens *EeTokens, debug bool, ferr msgOut) *RoomInput {
 				} else {
 					key, value := s[:st], s[st+1:]
 
-					if !compnameStart {
+					if !inSurface {
 						// -- 室への設定 --
 
 						switch key {
@@ -374,8 +390,9 @@ func parseRoom(tokens *EeTokens, debug bool, ferr msgOut) *RoomInput {
 							// 作用温度設定時の対流成分重み係数の設定
 							rd.OTcWeight = value
 						default:
-							Err := fmt.Sprintf("Room=%s s=%s", rd.Name, s)
-							Eprint(ferr, "<Roomdata>", Err)
+							// C版は警告して読み捨てる
+							Err := fmt.Sprintf("Room=%s s=%s 室の不明なキーです(部位のキーは部位の種類 -E などの後に書きます)", rd.Name, s)
+							inputErrorExit(ferr, "<Roomdata>", Err, 1)
 						}
 					} else {
 						// -- 部位設定 --
@@ -454,17 +471,19 @@ func parseRoom(tokens *EeTokens, debug bool, ferr msgOut) *RoomInput {
 							sd.Ndiv = &Ndiv
 						} else if strings.HasPrefix(s, "tnxt=") {
 							// 当該部位への入射日射の隣接空間への日射分配（連続空間の隣室への日射分配）
+							// 0〜1 の小数(C版は atoi で読むので小数が 0 になる。C版の修正パッチで atof にしてある)
 							tnxt, err := readFloat(value)
 							if err != nil {
 								// C版は atof/atoi で黙って 0 にする
 								inputErrorExit(ferr, "<Roomdata>", fmt.Sprintf("Room=%s s=%s", rd.Name, s), 1)
 							}
+							if !(tnxt >= 0.0 && tnxt <= 1.0) {
+								inputErrorExit(ferr, "<Roomdata>", fmt.Sprintf("Room=%s s=%s 隣接空間への日射の分配率は 0 以上 1 以下にしてください", rd.Name, s), 1)
+							}
 							sd.Tnxt = &tnxt
 						} else {
-							err := fmt.Sprintf("Room=%s ble=%c s=%s\n", rd.Name, ble, s)
-							Eprint(ferr, "<Roomdata>", err)
-							Preexit(ferr.stdout())
-							eeslismExit(1)
+							err := fmt.Sprintf("Room=%s ble=%c s=%s 部位の不明なキーです", rd.Name, ble, s)
+							inputErrorExit(ferr, "<Roomdata>", err, 1)
 						}
 					}
 				}
@@ -601,11 +620,13 @@ func buildRoom(b *Building, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHDL,
 		Rm.Name = rd.Name
 
 		// Check duplication of room names
-		for l := 0; l < i-1; l++ {
+		// (C版は直前の室を見ない `l < i - 1` で、見つけても警告して続ける。
+		// 室名で室を引くと先に定義した室が使われるので、Go 版は入力エラーで止める)
+		for l := 0; l < i; l++ {
 			Rmchk := Rmvls.Room[l]
 			if Rm.Name == Rmchk.Name {
 				RmnameEr := fmt.Sprintf("Room=%s is already defined name", Rm.Name)
-				Eprint(Simc.msg(), "<Roomdata>", RmnameEr)
+				inputErrorExit(Simc.msg(), "<Roomdata>", RmnameEr, 1)
 			}
 		}
 
@@ -1203,6 +1224,12 @@ func buildRoom(b *Building, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHDL,
 		}
 
 		if !flag {
+			if Rmvls.Wall[rsd.wd].Ip < 0 {
+				// 放射パネル・集熱器でない内壁の i= は、共用内壁の相手を探すためだけに使う。
+				// 相手が無いのは書き漏れ(C版は表示して、片側だけの内壁として計算を続ける)。
+				inputErrorExit(Simc.msg(), "<Roomdata>", fmt.Sprintf("Room=%s name=%s 共用内壁が片側しか定義されていません(隣室側に同じ i=%s の部位を面積なしで書いてください)", rsd.room.Name, rsd.Name, rsd.Name), 1)
+			}
+			// 放射パネル・集熱器の i= は SYSPTH の要素名でもあるので、片側だけでもよい
 			fmt.Fprintf(Simc.stdout(), "name=%s 共用内壁が片側しか定義されていません。\n", rsd.Name)
 		}
 
@@ -1211,6 +1238,19 @@ func buildRoom(b *Building, Exs []*EXSF, dfwl *DFWL, Rmvls *RMVLS, Schdl *SCHDL,
 			Eprint(Simc.msg(), "<Roomdata>", err)
 			Preexit(Simc.stdout())
 			eeslismExit(1)
+		}
+	}
+
+	// 隣接空間への日射の分配(tnxt)の検査
+	for _, rsd := range Rmvls.Sd {
+		if rsd.tnxt > 1.0 {
+			// 分配率は 0〜1(壁体の tnxt= は Walldata、部位の tnxt= は parse で検査済み。ここは Building 経路の保険)
+			inputErrorExit(Simc.msg(), "<Roomdata>", fmt.Sprintf("Room=%s ble=%c tnxt=%g 隣接空間への日射の分配率は 0 以上 1 以下にしてください", rsd.room.Name, rsd.ble, rsd.tnxt), 1)
+		}
+		if rsd.tnxt > 0.0 && rsd.nxrm < 0 {
+			// 隣室の無い部位(外壁など)に分配率を与えた。C版は隣室を参照せずに
+			// 当該室の透過日射熱取得から差し引くだけだが、Go 版は分配先が無い入力の誤りとして止める。
+			inputErrorExit(Simc.msg(), "<Roomdata>", fmt.Sprintf("Room=%s ble=%c tnxt=%g 隣室の無い部位に隣接空間への日射の分配率を指定しています(r= の隣室か共用内壁にしてください。壁体の tnxt= はその壁体を使うすべての部位に効きます)", rsd.room.Name, rsd.ble, rsd.tnxt), 1)
 		}
 	}
 

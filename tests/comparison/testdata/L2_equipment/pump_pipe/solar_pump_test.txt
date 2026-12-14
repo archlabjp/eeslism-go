@@ -28,7 +28,7 @@ EXSRF
 	Hor ;
 	earth Z=1.5 ;
 	! 太陽電池パネル用外表面
-	PVSurf a=0.0 w=30.0 ;
+	PVSurf a=0.0 ;
 *
 
 WALL

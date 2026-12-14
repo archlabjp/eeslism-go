@@ -99,8 +99,11 @@ var fuzzRegressCasesCore = []fuzzRegressCase{
 		replace: [][2]string{{"-R:SolarRoof FPS-100 <C> GPB-12",
 			"-R:SolarRoof FPS-100 <C> ; GPB-12"}},
 		wantCode: 1,
-		wantOut:  "xxx <Wallfdc> xxx Wall=SolarRoof 層構成が不正です M=3 mp=-1\n",
-		cNote:    "C は double free で abort(終了コード 134)",
+		// `;` の後ろの `GPB-12 type=A1 tra=...` が部位コードの無い壁体 GPB-12 になり、
+		// tra= があるのに <P> が無いので、その壁体で入力エラーになる(SolarRoof の層構成の誤りは
+		// Building の検査 walls[SolarRoof].layers[0] invalid が見つける)。
+		wantOut: "xxx <Walldata> xxx GPB-12 建築一体型空気集熱の空気流通層<P>が未定義です",
+		cNote:   "C は double free で abort(終了コード 134)",
 	},
 	{
 		// SYSCMP で `-type` を2つ書き、室の種別 ROOM になった: 旧 Go は

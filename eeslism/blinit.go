@@ -104,9 +104,19 @@ func parseWall(section *EeTokens, ferr msgOut) *WallInput {
 			}
 
 			// 部位コードの指定
+			// (C版は部位コードを検査せず、不正なコードの壁体は ROOM から参照できないまま読み進める)
+			switch s[1] {
+			case 'E', 'R', 'F', 'i', 'c', 'f':
+			default:
+				inputErrorExit(ferr, "<Walldata>", fmt.Sprintf("%s 部位コード %c は E R F i c f のいずれかにしてください", s, s[1]), 1)
+			}
 			wd.Ble = string(s[1])
 
-			if len(s) > 2 && s[2] == ':' {
+			if len(s) > 2 {
+				if s[2] != ':' || len(s) == 3 {
+					// `-Ex` や `-E:` のような書き方(C版は `-Ex` を部位のみの指定として読む)
+					inputErrorExit(ferr, "<Walldata>", fmt.Sprintf("%s 部位・壁体名は -<部位コード> または -<部位コード>:<壁体名> と書いてください", s), 1)
+				}
 				// 壁体名の指定(最初の1文字を必ず英字とする)
 				wd.Name = s[3:]
 			}
@@ -209,14 +219,15 @@ func parseWall(section *EeTokens, ferr msgOut) *WallInput {
 				// (この switch)だが、書式仕様上のキーはすべて C版の前方一致連鎖と
 				// 同じ分岐に落ちることを確認済みなので、有効な入力では等価。
 				// 差が出るのは `apmaxXXX=` のような不正キーだけで、C版は黙って
-				// apmax に代入し、Go 版は default で警告を出す。
+				// apmax に代入し、Go 版は default で入力エラーにする。
 				wd.Apmax = &dt
 			case "ap":
 				wd.Ap = &dt // 太陽電池裏面の対流熱伝達率
 			case "Rcoloff":
 				wd.Rcoloff = &dt // 太陽電池から集熱器裏面までの熱抵抗 (集熱板が太陽電池一体型のとき)
 			default:
-				Eprint(ferr, "<Walldata>", s)
+				// C版は警告して読み捨てる
+				inputErrorExit(ferr, "<Walldata>", fmt.Sprintf("%s %s 不明なキーです", wallDefLabel(wd), s), 1)
 			}
 		}
 
@@ -355,13 +366,19 @@ func parseWbmlist(fbmlist string, ferr msgOut) []WallMaterial {
 
 	for _, line := range wbmlistcount(fbmlist) {
 		s := strings.Fields(line)
+		if len(s) < 3 {
+			// 欄が足りない(C版は sscanf の読み損ねを検査せず不定値のまま続ける)
+			inputErrorExit(ferr, "<Walldata>", fmt.Sprintf("wbmlist.efl `%s` は <材料コード> <熱伝導率> <容積比熱> の3欄を書いてください", line), 1)
+		}
 
 		m := WallMaterial{Code: s[0]}
 
-		for j := 0; j < len(materials)-1; j++ {
+		// 材料コードの重複。壁体の層は先に定義した材料を引くので、後の行は使われない。
+		// (C版は警告を出して続ける。C版・旧 Go 版の検査は直前の行を見ていなかった)
+		for j := range materials {
 			if m.Code == materials[j].Code {
-				message := fmt.Sprintf("wbmlist.efl duplicate code=<%s>", m.Code)
-				Eprint(ferr, "<Walldata>", message)
+				message := fmt.Sprintf("wbmlist.efl duplicate code=<%s> (同じ材料コードが2回定義されています。後の定義は使われません)", m.Code)
+				inputErrorExit(ferr, "<Walldata>", message, 1)
 			}
 		}
 
@@ -369,12 +386,12 @@ func parseWbmlist(fbmlist string, ferr msgOut) []WallMaterial {
 		var err error
 		m.Cond, err = strconv.ParseFloat(s[1], 64)
 		if err != nil {
-			Eprint(ferr, "<Walldata>", "wbmlist.efl Cond error")
+			inputErrorExit(ferr, "<Walldata>", fmt.Sprintf("wbmlist.efl Cond error: code=<%s> 熱伝導率 %q が数値ではありません", m.Code, s[1]), 1)
 		}
 
 		m.Cro, err = strconv.ParseFloat(s[2], 64)
 		if err != nil {
-			Eprint(ferr, "<Walldata>", "wbmlist.efl Cro error")
+			inputErrorExit(ferr, "<Walldata>", fmt.Sprintf("wbmlist.efl Cro error: code=<%s> 容積比熱 %q が数値ではありません", m.Code, s[2]), 1)
 		}
 
 		materials = append(materials, m)
@@ -418,6 +435,18 @@ func buildWall(b *Building, catalog []WallMaterial, Wall *[]*WALL, dfwl *DFWL, p
 
 	for i, wd := range b.Walls.items {
 		Wa := NewWall()
+
+		// 部位・壁体名の重複。ROOM は部位コードと壁体名で壁体を引き、先に定義したものが
+		// 使われるので、後の定義は黙って使われない(C版は検査しない)。
+		for _, prev := range b.Walls.items[:i] {
+			if prev.Kind == wd.Kind && prev.Name == wd.Name {
+				inputErrorExit(ferr, "<Walldata>", fmt.Sprintf("%s 同じ部位・壁体名が2回定義されています", wallLabel(wd.Kind, wd.Name)), 1)
+			}
+		}
+		if wd.Tnxt != nil && !(*wd.Tnxt >= 0.0 && *wd.Tnxt <= 1.0) {
+			// 隣接空間への日射の分配率は 0〜1(C版は範囲を検査しない)
+			inputErrorExit(ferr, "<Walldata>", fmt.Sprintf("%s tnxt=%g 隣接空間への日射の分配率は 0 以上 1 以下にしてください", wallLabel(wd.Kind, wd.Name), *wd.Tnxt), 1)
+		}
 
 		// (1) 部位・壁体名
 		Wa.name = wd.Name
@@ -584,6 +613,13 @@ func buildWall(b *Building, catalog []WallMaterial, Wall *[]*WALL, dfwl *DFWL, p
 		}
 		jw := len(Wa.welm) - 1
 
+		if Wa.Ip < 0 && Wa.tra > 0. {
+			// τα を書いた建材一体型空気集熱器に空気流通層 <P> が無い。C版は検査が <P> のある
+			// 場合の分岐の中にあって働かず、集熱器ではない普通の壁体として計算を続ける。
+			s := fmt.Sprintf("%s 建築一体型空気集熱の空気流通層<P>が未定義です(tra= を書いた壁体には <P> を書いてください)", wallLabel(wd.Kind, wd.Name))
+			inputErrorExit(ferr, "<Walldata>", s, 1)
+		}
+
 		// (4) 建材一体型空気集熱器の総合熱貫流率の計算、データ入力状況のチェック
 		if Wa.Ip >= 0 {
 			if Wa.tra > 0. {
@@ -617,20 +653,14 @@ func buildWall(b *Building, catalog []WallMaterial, Wall *[]*WALL, dfwl *DFWL, p
 						PVwallPreCalc(&Wa.PVwallcat)
 					}
 				} else {
-					s := fmt.Sprintf("ble=%c name=%s 建築一体型空気集熱の熱貫流率Ku、Kdが未定義です", Wa.ble, Wa.name)
-					Eprint(ferr, "<Walldata>", s)
+					// C版は警告を出して、熱貫流率 0 のまま計算を続ける
+					s := fmt.Sprintf("%s 建築一体型空気集熱の熱貫流率Ku、Kdが未定義です(Ksu= と Ksd=、または Rd= と Ru= か ta= を書いてください)", wallLabel(wd.Kind, wd.Name))
+					inputErrorExit(ferr, "<Walldata>", s, 1)
 				}
 
 				if Wa.chrRinput == false && (Wa.Kc < 0. || Wa.Ksu < 0. || Wa.Ksd < 0.) {
-					s := fmt.Sprintf("ble=%c name=%s 建築一体型空気集熱の熱貫流率Kc、Kdd、Kudが未定義です",
-						Wa.ble, Wa.name)
-					Eprint(ferr, "<Walldata>", s)
-				}
-
-				if Wa.Ip == -1 {
-					s := fmt.Sprintf("ble=%c name=%s 建築一体型空気集熱の空気流通層<P>が未定義です",
-						Wa.ble, Wa.name)
-					Eprint(ferr, "<Walldata>", s)
+					s := fmt.Sprintf("%s 建築一体型空気集熱の熱貫流率Kc、Kdd、Kudが未定義です", wallLabel(wd.Kind, wd.Name))
+					inputErrorExit(ferr, "<Walldata>", s, 1)
 				}
 			} else {
 				// 壁種類 -> 床暖房等放射パネル
@@ -644,6 +674,23 @@ func buildWall(b *Building, catalog []WallMaterial, Wall *[]*WALL, dfwl *DFWL, p
 
 		*Wall = append(*Wall, Wa)
 	}
+}
+
+// wallLabel は入力エラーのメッセージ用に壁体を WALL の書き方(`-E:name` / `-E` / `name`)で表す。
+func wallLabel(kind, name string) string {
+	switch {
+	case kind == "":
+		return name
+	case name == "":
+		return "-" + kind
+	default:
+		return "-" + kind + ":" + name
+	}
+}
+
+// wallDefLabel は parseWall で読み取り中の壁体を wallLabel の形で表す。
+func wallDefLabel(wd WallDef) string {
+	return wallLabel(wd.Ble, wd.Name)
 }
 
 // newWELM は材料コード code・含浸させた PCM p の層から内部モデルの層 WELM を作る。
@@ -767,9 +814,8 @@ func parseWindow(section *EeTokens, ferr msgOut) *WindowInput {
 			case "t", "B", "R", "Ei", "Eo":
 				// 下で小数として読む
 			default:
-				Err := fmt.Sprintf("%s %s\n", E, s)
-				Eprint(ferr, "<Windowdata>", Err)
-				continue
+				// C版は警告して読み捨てる(日除けは WINDOW ではなく ROOM の窓の `sb=` で指定する)
+				inputErrorExit(ferr, "<Windowdata>", fmt.Sprintf("%s %s %s 不明なキーです", E, wd.Name, s), 1)
 			}
 
 			// 小数読み取り
@@ -825,16 +871,21 @@ func buildWindow(b *Building, Window *[]*WINDOW, ferr msgOut) {
 		W := NewWINDOW()
 		W.Name = wd.Name
 
-		// 名前の重複確認
+		// 名前の重複確認。ROOM は窓名で先に定義した窓を引くので、後の定義は使われない。
 		//
 		// 注意: C版 blinit.c は `for (k = 0; k < i - 1; k++)` と1つ手前までしか
-		// 見ないため、直前の窓と同名の場合を検出できない。Go版は既に全件を
-		// 見る実装になっており、警告が増えるだけなのでそのまま維持する。
+		// 見ないため、直前の窓と同名の場合を検出できず、検出しても警告して続ける。
+		// Go版は全件を見て、入力エラーで止める。
 		for _, Wc := range *Window {
 			if W.Name == Wc.Name {
 				ss := fmt.Sprintf("<WINDOW>  WindowName Already Defined  (%s)", W.Name)
-				Eprint(ferr, "<Windowdata>", ss)
+				inputErrorExit(ferr, "<Windowdata>", ss, 1)
 			}
+		}
+		if wd.Cidtype != "" && wd.Cidtype != "N" {
+			// 入射角特性は N(普通透明ガラス)だけ。C版は計算の毎時刻に
+			// "xxxxx <eebslib.c  CidType=..." を出して、入射角特性 0 のまま続ける。
+			inputErrorExit(ferr, "<Windowdata>", fmt.Sprintf("<WINDOW> %s Cidtype=%s 入射角特性の種類は N だけです", W.Name, wd.Cidtype), 1)
 		}
 
 		if wd.SolarTransmittance != nil {
@@ -1125,9 +1176,15 @@ func buildSunbrk(b *Building, Snbk *[]*SNBK, ferr msgOut) {
 			case SunbrkTypeK:
 				Type = 9 // 格子ルーバー
 			default:
-				E := fmt.Sprintf("`%s` is invalid", sd.Type)
-				Eprint(ferr, "<Snbkdata>", E)
+				// C版は警告して、直前の日除けのタイプのまま続ける
+				E := fmt.Sprintf("%s %s `%s` is invalid (日除けタイプ type= は H HL S SL K のいずれか。先頭の - は反転)", Er, sd.Name, sd.Type)
+				inputErrorExit(ferr, "<Snbkdata>", E, 1)
 			}
+		}
+		if Type == 0 {
+			// 先頭の日除けに type= が無い(C版はタイプ 0 として影を計算しない)
+			E := fmt.Sprintf("%s %s type= がありません(type= を省略できるのは、直前の日除けのタイプを引き継ぐ2つ目以降だけです)", Er, sd.Name)
+			inputErrorExit(ferr, "<Snbkdata>", E, 1)
 		}
 
 		// 寸法。どれが与えられたかを code に記録する(C版と同じ順序)。
@@ -1163,30 +1220,30 @@ func buildSunbrk(b *Building, Snbk *[]*SNBK, ferr msgOut) {
 		// 日除けの種類
 		S.Type = Type
 
-		// 日除けの種類ごとに入力チェック
+		// 日除けの種類ごとに入力チェック(C版は警告を出して続ける。袖壁で合わない
+		// ときの警告は C版でも働かず、黙って両側の袖壁として計算する)
+		codeStr := string(code[:])
+		bad := false
 		switch Type {
 		case 1, 5, 9:
 			// 庇 or ルーバー
-			if string(code[:]) != typstr[Type-1] {
-				E := fmt.Sprintf("%s %s  type=%d %s\n", Er, sd.Name, Type, string(code[:]))
-				Eprint(ferr, "<Snbkdata>", E)
-			}
+			bad = codeStr != typstr[Type-1]
 		case 2, 6:
 			// 袖壁
-			if string(code[:]) != typstr[Type-1] {
+			if codeStr != typstr[Type-1] {
+				bad = true
 				for j := 1; j < 3; j++ {
-					if string(code[:]) == typstr[Type+j-1] {
+					if codeStr == typstr[Type+j-1] {
 						S.Type = Type + j
+						bad = false
 						break
-					}
-					// NOTE: j は 3 にならないのでこの警告は出ない。C版 blinit.c の
-					// `for (j=1; j<3; j++) { ... if (j == 3) ... }` をそのまま写している。
-					if j == 3 {
-						E := fmt.Sprintf("%s %s  type=%d %s\n", Er, sd.Name, Type, string(code[:]))
-						Eprint(ferr, "<Snbkdata>", E)
 					}
 				}
 			}
+		}
+		if bad {
+			E := fmt.Sprintf("%s %s  type=%d %s (このタイプで書く寸法と合いません。format/SUNBRK.md の「タイプごとに書く寸法」を参照)", Er, sd.Name, Type, codeStr)
+			inputErrorExit(ferr, "<Snbkdata>", E, 1)
 		}
 
 		*Snbk = append(*Snbk, S)

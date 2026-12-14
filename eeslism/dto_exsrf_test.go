@@ -166,20 +166,17 @@ func TestParseExsrf_Azimuth(t *testing.T) {
 	}
 }
 
-// 未知のキー(既存の比較ケース solar_collector / pump_pipe にある `w=30.0`)は
-// C版と同様に警告を出して読み飛ばす。DTO には残らない。
-func TestParseExsrf_UnknownKeyIsSkipped(t *testing.T) {
-	var in *ExsrfInput
-	out := captureMsg(func(o msgOut) {
-		in = parseExsrf(exsrfSection(t, "EXSRF\n\tr=0.2 ;\n\tCollSurf a=0.0 w=30.0 ;\n*\n"), o)
+// 未知のキー(比較ケース solar_collector / pump_pipe にあった `w=30.0`)は入力エラーで止める
+// (C版は警告を出して読み飛ばす)。
+func TestParseExsrf_UnknownKeyStops(t *testing.T) {
+	out, ee := captureMsgExit(t, func(o msgOut) {
+		parseExsrf(exsrfSection(t, "EXSRF\n\tr=0.2 ;\n\tCollSurf a=0.0 w=30.0 ;\n*\n"), o)
 	})
-
-	if !strings.Contains(out, "<Exsfdata>") || !strings.Contains(out, "w=30.0") {
-		t.Errorf("未知キーの警告が出ていない: %q", out)
+	if ee == nil || ee.Code != 1 {
+		t.Fatalf("parseExsrf(未知キー) = %v, want *ExitError(1)", ee)
 	}
-	want := []ExsrfSurface{{Name: "CollSurf", Azimuth: AzimuthDeg(0.0)}}
-	if diff := cmp.Diff(want, in.Surfaces); diff != "" {
-		t.Errorf("未知キー以外は読めているべき (-want +got):\n%s", diff)
+	if !strings.Contains(out, "<Exsfdata>") || !strings.Contains(out, "CollSurf w=30.0") {
+		t.Errorf("未知キーのメッセージが出ていない: %q", out)
 	}
 }
 

@@ -23,16 +23,17 @@ func Spcheat(fluid FliudType) (float64, error) {
 	return C, nil
 }
 
-// spcheatWarn は Spcheat の値を返す。未知の流体なら入力エラー(終了コード 1)で止める。
+// spcheatWarn は Spcheat の値を返す。
 //
-// C版 spcheat は `xxx <spcheat> xxx xxx fluid='?'` を表示して比熱 -9999 で計算を続ける。
-// 未知の流体は SYSPTH の `-f` に W・A・a 以外を書いたときに起きる
-// (経路の要素の流体は SYSPTH の -f から決まる)。
+// C版 spcheat は未知の流体のとき `xxx <spcheat> xxx xxx fluid='?'` を表示して比熱 -9999 で
+// 計算を続ける。未知の流体は SYSPTH の `-f` に W・A・a 以外を書いたときに起きるが、Go 版は
+// その入力の誤りを経路の構築(buildPath)で入力エラーにして止める。ここに未知の流体が来るのは
+// 内部の不整合なので、計算を続けずに止める(入力の検査はしない)。
 func spcheatWarn(ferr msgOut, fluid FliudType) float64 {
 	C, err := Spcheat(fluid)
 	if err != nil {
 		inputErrorExit(ferr, "<spcheat>",
-			fmt.Sprintf("fluid='%c' 流体の種類が不明です(SYSPTH の -f には W(水)・A(空気。温度と湿度)・a(空気。温度のみ)のどれかを書きます)", fluid), 1)
+			fmt.Sprintf("fluid='%c' 流体の種類が不明です(内部エラー: 経路の流体 -f は buildPath で検査済みのはずです)", fluid), 1)
 	}
 	return C
 }

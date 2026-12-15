@@ -4,12 +4,43 @@ EESLISM は、建物と設備（空調機・ボイラー・ヒートポンプ・
 
 このリポジトリは、C 言語で書かれた原典 [open_eeslism](https://github.com/satoh-er/open_eeslism) を Go 言語に移植したものです。入力ファイルの書式は C 版と同じで、正しい入力に対する出力は C 版と一致することを比較テストで確かめています（[開発者向け](#開発者向け)）。原典を開発・公開された EESLISM 研究会の皆様に感謝します。
 
-## 必要なもの
+## 入手する
 
-- Go 1.23 以上（`go.mod` の `go 1.23.0`）。インストール方法は https://go.dev/doc/install を参照してください。OS のパッケージで入る Go は古いことがあるので、`go version` で版を確かめてください。
-- git（ソースの入手に使います）
+[Releases](https://github.com/archlabjp/eeslism-go/releases/latest) から、使う OS に合ったファイルをダウンロードして展開します。Go などのインストールは要りません。
 
-## 入手とビルド
+| OS | ファイル |
+|---|---|
+| Windows（64bit） | `eeslism-go_<版>_windows_amd64.zip` |
+| macOS（Apple シリコン、M1 以降） | `eeslism-go_<版>_darwin_arm64.tar.gz` |
+| macOS（Intel） | `eeslism-go_<版>_darwin_amd64.tar.gz` |
+| Linux（x86_64） | `eeslism-go_<版>_linux_amd64.tar.gz` |
+
+展開したフォルダには、実行ファイル `eeslism-go`（Windows は `eeslism-go.exe`）、基礎データと東京の気象データの入った `Base/`、入力のサンプル `samples/`、`LICENSE`、使い方の `README.txt` が入っています。
+
+```bash
+# Linux・macOS
+tar xzf eeslism-go_<版>_<OS>_<CPU>.tar.gz
+cd eeslism-go_<版>_<OS>_<CPU>
+./eeslism-go --version
+```
+
+```powershell
+# Windows(PowerShell。zip はエクスプローラーで展開してもよい)
+Expand-Archive eeslism-go_<版>_windows_amd64.zip -DestinationPath .
+cd eeslism-go_<版>_windows_amd64
+.\eeslism-go.exe --version
+```
+
+実行ファイルにはコード署名をしていないため、初めて実行するときに OS が警告を出すことがあります。
+
+- Windows（「Windows によって PC が保護されました」）: 「詳細情報」→「実行」を押します。展開する前に zip のプロパティで「許可する」にチェックを入れておくか、展開したフォルダで PowerShell の `Get-ChildItem -Recurse | Unblock-File` を実行しても警告は出なくなります。
+- macOS（「開発元を検証できないため開けません」など）: 展開したフォルダで `xattr -dr com.apple.quarantine .` を実行します。
+
+ダウンロードしたファイルは、Release に添付の `checksums.txt`（SHA-256）で確かめられます（Linux は `sha256sum -c checksums.txt --ignore-missing`）。
+
+### ソースからビルドする
+
+最新の開発版を使うときや、Go ライブラリとして使うときは、ソースからビルドします。Go 1.23 以上（`go.mod` の `go 1.23.0`）と git が要ります。Go のインストール方法は https://go.dev/doc/install を参照してください。OS のパッケージで入る Go は古いことがあるので、`go version` で版を確かめてください。
 
 ```bash
 git clone https://github.com/archlabjp/eeslism-go
@@ -17,22 +48,25 @@ cd eeslism-go
 go build
 ```
 
-`go build` で、リポジトリの直下に実行ファイル `eeslism-go` ができます（モジュール名 `github.com/archlabjp/eeslism-go` の末尾）。
+`go build` で、リポジトリの直下に実行ファイル `eeslism-go` ができます。基礎データはリポジトリの `Base/` に、サンプルは `samples/` と `doc/samples/` にあります。
 
 ## 計算してみる
 
-リポジトリの直下で、チュートリアル用の1室モデルを計算します。
+展開したフォルダで、1室モデルのサンプルを計算します。
 
 ```bash
-./eeslism-go doc/samples/simple_room.txt
+./eeslism-go samples/simple_room.txt          # Linux・macOS
+.\eeslism-go.exe samples\simple_room.txt      # Windows
 ```
 
+ソースからビルドした場合は、リポジトリの直下で `./eeslism-go doc/samples/simple_room.txt` です（配布物の `samples/simple_room.txt` と同じものです）。
+
 - 入力ファイル名を1つ渡します。
-- 気象データ（入力の GDAT の `FILE w=` に書いたファイル）と、材料リスト `wbmlist.efl`・曜日 `dayweek.efl` などの基礎データは、`--efl` で指定したディレクトリから読みます。省略するとカレントディレクトリの `Base` です。リポジトリの外で実行するときは `--efl /path/to/eeslism-go/Base` のように指定してください。`Base/` に入っている気象データは東京（`tokyo_3column_SI.has`）だけです。
-- 出力ファイルは入力ファイルと同じディレクトリに、入力ファイル名から `.txt` を除いた名前で作られます（この例では `doc/samples/simple_room_rm.es` など）。計算結果の `*.es` のほか、中間ファイル `*.ewk` とログ `*.log` もできます。
+- 気象データ（入力の GDAT の `FILE w=` に書いたファイル）と、材料リスト `wbmlist.efl`・曜日 `dayweek.efl` などの基礎データは、`--efl` で指定したディレクトリから読みます。省略するとカレントディレクトリの `Base` です。ほかのディレクトリで実行するときは `--efl /path/to/Base` のように指定してください。`Base/` に入っている気象データは東京（`tokyo_3column_SI.has`）だけです。
+- 出力ファイルは入力ファイルと同じディレクトリに、入力ファイル名から `.txt` を除いた名前で作られます（この例では `samples/simple_room_rm.es` など）。計算結果の `*.es` のほか、中間ファイル `*.ewk` とログ `*.log` もできます。
 - 標準出力には、読み込んだデータセット名（`=== ROOM` など）と計算の進み具合が出ます。
 
-標準住宅（19室の戸建住宅、1/1〜12/31 の年間計算、30分間隔、助走計算なし）のサンプルもあります。
+標準住宅（19室の戸建住宅、1/1〜12/31 の年間計算、30分間隔、助走計算なし）のサンプルもあります。出力は約 240MB です。
 
 ```bash
 ./eeslism-go samples/standard-plan-no-hcap-PCM-CM-fsolm.txt
@@ -40,7 +74,7 @@ go build
 
 計算時間は、2026-12 に Intel Core Ultra 7 258V（WSL2 上の Linux）で測って約6秒（`time` の real で 5.7〜6.1 秒）でした。
 
-`samples/` には、ほかに放射冷暖房（`radiant_floor_heating.txt`・`radiant_ceiling_cooling.txt`・`radiant_wall_heating.txt`）の例が、`doc/samples/` にはチュートリアルの例（冷暖房付き・PCM・PV）があります。
+配布物の `samples/` には、ほかに冷暖房付き・PCM・PV の1室モデルが入っています。リポジトリの `samples/` には、放射冷暖房（`radiant_floor_heating.txt`・`radiant_ceiling_cooling.txt`・`radiant_wall_heating.txt`）の例もあります。
 
 ## オプション
 

@@ -79,14 +79,24 @@ func main() {
 
 	// Ctrl-C(SIGINT)・SIGTERM で計算を中断する(Go 独自。C版は SIGINT で即終了)。
 	// 1回目のシグナルで ctx を取り消し、EntryContext は計算の区切りで止まって開いたファイルを
-	// 閉じてから *InterruptedError を返す。取り消しと同時に stop() でシグナルの横取りをやめるので、
+	// 閉じてから *InterruptedError を返す。取り消しと同時に signal.Stop でシグナルの横取りをやめるので、
 	// 2回目の Ctrl-C は Go の既定動作(即終了)になる。
 	// シグナルが来なければ計算・出力・終了コードは EntryWithOptions(context.Background())と同じ。
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
+	// 取り消しの理由(context.Cause)は自分で "<シグナル> signal received" にする。
+	// signal.NotifyContext の Cause は Go の版で変わる(1.23 は "context canceled"、1.26 は
+	// "interrupt signal received")ため使わない。
+	ctx, cancel := context.WithCancelCause(context.Background())
+	defer cancel(nil)
+	sigCh := make(chan os.Signal, 1)
+	signal.Notify(sigCh, os.Interrupt, syscall.SIGTERM)
+	defer signal.Stop(sigCh)
 	go func() {
-		<-ctx.Done()
-		stop()
+		select {
+		case sig := <-sigCh:
+			signal.Stop(sigCh)
+			cancel(fmt.Errorf("%v signal received", sig))
+		case <-ctx.Done():
+		}
 	}()
 
 	// Entry と同じく os.Stdout / os.Stderr に出す。PropagatePanics により、Go の panic

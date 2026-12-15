@@ -85,6 +85,16 @@ go mod download
 go build
 ```
 
+### 8.2.3 コマンドラインの誤り
+
+#### 問題: 不明なオプション・値の無いオプション
+```
+$ ./eeslism-go input.txt --eff Base
+unknown arguments --eff Base
+usage: EESLISIM Go [-h|--help] ...
+```
+不明なオプション(例: `--efl` の綴り誤り)、余分な引数、値の無い `--efl` では、エラーと使い方を標準エラーに出して、計算を始めずに終了コード 1 で終わります。`./eeslism-go -h` で使い方を確かめてください(`-h`・`--help`・`--version` は表示して終了コード 0 で終わります)。
+
 ## 8.3 入力ファイルの問題
 
 ### 8.3.0 エラーメッセージの読み方

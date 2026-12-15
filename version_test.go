@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"runtime/debug"
@@ -80,5 +81,60 @@ func TestCLI_Version(t *testing.T) {
 	s := strings.TrimSpace(string(out))
 	if !strings.HasPrefix(s, "eeslism-go ") || !strings.Contains(s, "(commit ") || strings.Contains(s, "\n") {
 		t.Errorf("stdout = %q", s)
+	}
+}
+
+// TestCLI_ParseError: 不明なオプションなどの解析エラーでは、エラーと使い方を標準エラーに出し、
+// 計算は始めずに終了コード 1(exitCodeUsage)で終わる。-h/--help は使い方を標準出力に出して 0。
+func TestCLI_ParseError(t *testing.T) {
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := func(args ...string) (stdout, stderr string, code int) {
+		t.Helper()
+		cmd := exec.Command(exe, args...)
+		cmd.Dir = t.TempDir() // Base も入力ファイルも無い場所(計算を始めれば 5 や 18 で終わる)
+		cmd.Env = append(os.Environ(), envRunMain+"=1")
+		var o, e strings.Builder
+		cmd.Stdout, cmd.Stderr = &o, &e
+		err := cmd.Run()
+		var exitErr *exec.ExitError
+		switch {
+		case err == nil:
+			code = 0
+		case errors.As(err, &exitErr):
+			code = exitErr.ExitCode()
+		default:
+			t.Fatalf("%v: %v", args, err)
+		}
+		return o.String(), e.String(), code
+	}
+
+	for _, tt := range []struct {
+		args    []string
+		wantMsg string
+	}{
+		{[]string{"--bogus", "input.txt"}, "unknown arguments"},
+		{[]string{"input.txt", "extra"}, "unknown arguments extra"},
+		{[]string{"input.txt", "--efl"}, "not enough arguments for --efl"},
+	} {
+		stdout, stderr, code := run(tt.args...)
+		if code != exitCodeUsage {
+			t.Errorf("%v: 終了コード %d、want %d。stdout=%q stderr=%q", tt.args, code, exitCodeUsage, stdout, stderr)
+		}
+		if !strings.Contains(stderr, tt.wantMsg) || !strings.Contains(stderr, "usage:") {
+			t.Errorf("%v: stderr にエラー %q と使い方が無い: %q", tt.args, tt.wantMsg, stderr)
+		}
+		if stdout != "" {
+			t.Errorf("%v: 計算を始めずに終わるはずが stdout=%q", tt.args, stdout)
+		}
+	}
+
+	for _, h := range []string{"-h", "--help"} {
+		stdout, stderr, code := run(h)
+		if code != 0 || !strings.Contains(stdout, "usage:") {
+			t.Errorf("%s: 終了コード %d、stdout=%q stderr=%q", h, code, stdout, stderr)
+		}
 	}
 }

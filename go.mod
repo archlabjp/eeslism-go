@@ -1,8 +1,8 @@
 module github.com/archlabjp/eeslism-go
 
-go 1.23.0
+go 1.27.0
 
-toolchain go1.23.10
+toolchain go1.27.4
 
 replace github.com/archlabjp/eeslism-go => ./eeslism
 
@@ -13,10 +13,4 @@ require (
 	gotest.tools v2.2.0+incompatible
 )
 
-require (
-	github.com/cweill/gotests v1.6.0 // indirect
-	github.com/pkg/errors v0.9.1 // indirect
-	golang.org/x/mod v0.26.0 // indirect
-	golang.org/x/sync v0.16.0 // indirect
-	golang.org/x/tools v0.35.0 // indirect
-)
+require github.com/pkg/errors v0.9.1 // indirect

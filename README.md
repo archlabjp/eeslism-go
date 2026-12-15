@@ -40,7 +40,7 @@ cd eeslism-go_<版>_windows_amd64
 
 ### ソースからビルドする
 
-最新の開発版を使うときや、Go ライブラリとして使うときは、ソースからビルドします。Go 1.23 以上（`go.mod` の `go 1.23.0`）と git が要ります。Go のインストール方法は https://go.dev/doc/install を参照してください。OS のパッケージで入る Go は古いことがあるので、`go version` で版を確かめてください。
+最新の開発版を使うときや、Go ライブラリとして使うときは、ソースからビルドします。Go 1.27 以上（`go.mod` の `go 1.27.0`。リリースのビルドと CI は `toolchain go1.27.4`）と git が要ります。Go のインストール方法は https://go.dev/doc/install を参照してください。OS のパッケージで入る Go は古いことがあるので、`go version` で版を確かめてください。
 
 ```bash
 git clone https://github.com/archlabjp/eeslism-go

@@ -631,7 +631,11 @@ func TestComparisonBytes(t *testing.T) {
 	countByCat := map[byteDiffCategory]int{}
 	for i, e := range allow.entries {
 		countByCat[e.Category]++
+		_, untrackedAbsent := untrackedBaselineAbsent(filepath.Join(comparisonTestdataRel, e.Key), e.Key)
 		switch {
+		case !known[e.Key] && untrackedAbsent:
+			// git 管理外の基準値(untrackedBaselines)が無い環境(新しい clone 等)。
+			// ケースは SKIP しているので、許可リストのこの項目も照合しない。
 		case !known[e.Key]:
 			t.Errorf("許可リストのキーに当たる基準値がありません [%s] %s(%s)。ケースを消したのなら許可リストからも消してください",
 				e.Key, e.File, e.Category)

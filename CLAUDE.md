@@ -83,7 +83,7 @@ Go の可視性ルール上は private だが、C 版との関数名対応を保
 - `eeslism/MODEL.go`: 窓・障害物・樹木などの構造体（`MADO`, `OBS`, `TREE` 等）
 - `eeslism/eqptyp.go`: 機器カタログ `EQCAT`・機器システム `EQSYS`
 
-データ構造の全体像は `eeslism_data_structure.png` を参照。
+データ構造の全体像は `doc/data_structure.md`（Mermaid 図）を参照。`eeslism_data_structure.png` は 2023 年時点の C 版構造体の図（古い）。
 
 ### Input/Output
 

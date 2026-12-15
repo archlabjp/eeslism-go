@@ -1,98 +1,259 @@
 # EESLISM Go
 
-This program is a port of "EESLISM", a general-purpose simulation program for building thermal-environmental 
-control systems consisting of both buildings and facilities, to the Go language.
+EESLISM は、建物と設備（空調機・ボイラー・ヒートポンプ・蓄熱槽・太陽熱集熱器・PV など）を一体として扱う、建物熱環境・エネルギーの汎用シミュレーションプログラムです。テキストの入力ファイルに建物の外皮・室・内部発熱・設備機器・システム経路・制御・スケジュールを書き、気象データを使って時刻ごとの室温・熱負荷・機器の熱量やエネルギー消費量を計算し、時刻別・日別・月別の結果をファイルに出力します。
 
-The original EESLISM is written in C and is available at https://github.com/satoh-er/open_eeslism.
-The Go version is checked against the C version on about 150 comparison cases (`tests/comparison/testdata/`): the `.es` output files are compared byte by byte (see "Accuracy of porting" below). It is not inferior to the C language version in terms of execution speed.
+このリポジトリは、C 言語で書かれた原典 [open_eeslism](https://github.com/satoh-er/open_eeslism) を Go 言語に移植したものです。入力ファイルの書式は C 版と同じで、正しい入力に対する出力は C 版と一致することを比較テストで確かめています（[開発者向け](#開発者向け)）。原典を開発・公開された EESLISM 研究会の皆様に感謝します。
 
-## Why porting to Go ?
+## 必要なもの
 
-The original EESLISM is littered with improper string memory handling. It was considered difficult to fix these completely. It seemed appropriate to port it to a C-compatible language with garbage collection, so we considered Carbon, Zig, and Go, and based on the popularity of the languages, we decided to try porting it to Go.
+- Go 1.23 以上（`go.mod` の `go 1.23.0`）。インストール方法は https://go.dev/doc/install を参照してください。OS のパッケージで入る Go は古いことがあるので、`go version` で版を確かめてください。
+- git（ソースの入手に使います）
 
-## Quick Start
+## 入手とビルド
 
-For Ubuntu/Debian user
-```
-sudo apt install golang # if you didnot install golang
+```bash
 git clone https://github.com/archlabjp/eeslism-go
 cd eeslism-go
 go build
+```
+
+`go build` で、リポジトリの直下に実行ファイル `eeslism-go` ができます（モジュール名 `github.com/archlabjp/eeslism-go` の末尾）。
+
+## 計算してみる
+
+リポジトリの直下で、チュートリアル用の1室モデルを計算します。
+
+```bash
+./eeslism-go doc/samples/simple_room.txt
+```
+
+- 入力ファイル名を1つ渡します。
+- 気象データ（入力の GDAT の `FILE w=` に書いたファイル）と、材料リスト `wbmlist.efl`・曜日 `dayweek.efl` などの基礎データは、`--efl` で指定したディレクトリから読みます。省略するとカレントディレクトリの `Base` です。リポジトリの外で実行するときは `--efl /path/to/eeslism-go/Base` のように指定してください。`Base/` に入っている気象データは東京（`tokyo_3column_SI.has`）だけです。
+- 出力ファイルは入力ファイルと同じディレクトリに、入力ファイル名から `.txt` を除いた名前で作られます（この例では `doc/samples/simple_room_rm.es` など）。計算結果の `*.es` のほか、中間ファイル `*.ewk` とログ `*.log` もできます。
+- 標準出力には、読み込んだデータセット名（`=== ROOM` など）と計算の進み具合が出ます。
+
+標準住宅（19室の戸建住宅、1/1〜12/31 の年間計算、30分間隔、助走計算なし）のサンプルもあります。
+
+```bash
 ./eeslism-go samples/standard-plan-no-hcap-PCM-CM-fsolm.txt
 ```
 
-`go build` creates the executable `eeslism-go`. Give it the input file. The weather data and catalog files are read from the `Base` directory under the current directory; use `--efl <dir>` to read them from another directory (for example `./eeslism-go doc/samples/simple_room.txt --efl Base`). Output files (`*.es`) are written next to the input file.
+計算時間は、2026-12 に Intel Core Ultra 7 258V（WSL2 上の Linux）で測って約6秒（`time` の real で 5.7〜6.1 秒）でした。
 
-## How to build
+`samples/` には、ほかに放射冷暖房（`radiant_floor_heating.txt`・`radiant_ceiling_cooling.txt`・`radiant_wall_heating.txt`）の例が、`doc/samples/` にはチュートリアルの例（冷暖房付き・PCM・PV）があります。
 
-We assume that the Go compiler is available.If not available, please refer to https://go.dev/doc/install to install Go.
+## オプション
 
-Run next command.
 ```
-go build
+./eeslism-go <入力ファイル> [--efl <ディレクトリ>]
 ```
 
-If you build as Windows Executable (64bit), run next command. You will get `eeslism.exe`.
+| オプション | 内容 | 既定値 |
+|---|---|---|
+| `<入力ファイル>` | 入力データファイル（必須） | なし |
+| `--efl <ディレクトリ>` | 気象データ・基礎データ（`wbmlist.efl`・`dayweek.efl`・`reflist.efl` など）を読むディレクトリ。カレントディレクトリからの相対パスか絶対パス | `Base` |
+| `-h`, `--help` | 使い方を表示する | |
+
+## 終了コードとエラー
+
+| 終了コード | 意味 |
+|---|---|
+| 0 | 計算が最後まで終わった |
+| 0 以外 | 入力の誤りなどで止まった。C 版と同じ値（例: 入力ファイルが開けない 18、気象データが開けない 3、`Base` の `dayweek.efl` が開けない 5、壁体の材料が見つからない 8、入力の誤り 1） |
+| 130 | Ctrl-C（SIGINT）または SIGTERM で中断した |
+
+エラーメッセージは標準出力に次の形で出ます。`<関数名>` はエラーを見つけた処理、その後ろが問題の箇所と内容です。
+
 ```
+xxx <Roomdata> xxx Room=SimpleRoom s=Vl=10*5*2.7 室の不明なキーです(部位のキーは部位の種類 -E などの後に書きます)
+Press Hit Return Key .......
+```
+
+`.es` は計算の最後にまとめて書くので、途中で止まったときは作られません。よくある問題と対処は [doc/8_troubleshooting.md](doc/8_troubleshooting.md) にあります。
+
+## 入力ファイルの書き方
+
+- [format/README.md](format/README.md): データセット（GDAT・WALL・ROOM・SYSCMP・SYSPTH・CONTL など）ごとの書式
+- [doc/7_tutorial.md](doc/7_tutorial.md): 1室モデルから設備を付けたモデルまで、順を追って作るチュートリアル
+- [doc/2_inputdata.md](doc/2_inputdata.md): 入力データの解説（マニュアル第2章）
+
+## 出力の読み方
+
+主な出力ファイルは次のとおりです。詳しくは [doc/3_outputdata.md](doc/3_outputdata.md) を参照してください。
+
+| ファイル | 内容 |
+|---|---|
+| `*_rm.es` | 室の時刻別の室内熱環境（室温・湿度など）・熱負荷・供給熱量 |
+| `*_sc.es` | 機器の時刻別の出入口温度・熱量・エネルギー消費量など |
+| `*_wd.es` | 時刻別の気象データ（外気温・方位別日射量など） |
+| `*_dr.es`・`*_dc.es`・`*_dwd.es` | 室・機器・気象の日集計（積算・平均・最高・最低） |
+| `*_mr.es`・`*_mc.es`・`*_mwd.es`・`*_mt.es` | 月集計（`_mt` は機器の月・時刻別のエネルギー消費量） |
+
+`.es` はテキストファイルで、先頭のヘッダーと項目リストのあとに時刻ごとの値が並びます（書式は [doc/3_3.md](doc/3_3.md)）。
+
+## C 版との違い
+
+入力ファイルの書式と、正しい入力に対する出力は C 版と同じです。違うのは主に次の点です。
+
+- **入力の誤りはエラーで止まる**: 不明なデータセット名やキー、置けない位置の指定など、C 版が黙って読み捨てたりクラッシュしたりする入力の誤りでも、Go 版はメッセージを出して止まります（終了コードは 0 以外）。誤った入力から黙って違う結果が出るのを防ぐためです。
+- **キー入力を待たない**: C 版は致命的エラーで `Press Hit Return Key` を表示してキー入力を待ちますが、Go 版は待たずに終了します。
+- **Ctrl-C で中断できる**: 計算中に Ctrl-C（SIGINT）または SIGTERM を受けると、計算の区切りで止めて開いたファイルを閉じ、次のように表示して終了コード 130 で終わります。2回目の Ctrl-C ではすぐに終了します。
+  ```
+  eeslism: シグナルを受けて計算を中断しました(中断箇所: (*simRun).dayLoop): interrupt signal received
+  ```
+- **Go のライブラリとして使える**: 下の [Go ライブラリとして使う](#go-ライブラリとして使う) を参照してください。
+
+ほかの Go 版独自の機能は [doc/6_go_features.md](doc/6_go_features.md) にあります。
+
+## 文書
+
+- [doc/index.md](doc/index.md): 入力データ作成および出力書式解説書（マニュアルの目次）
+  - [1. 概要および適用範囲](doc/1_abstract.md)
+  - [2. 入力データファイル](doc/2_inputdata.md)
+  - [3. 出力データファイル](doc/3_outputdata.md)
+  - [4. 基礎データファイル](doc/4_basicdata.md)（`wbmlist.efl`・`reflist.efl`・`dayweek.efl`・`supw.efl`）
+  - [5. 気象データファイル](doc/5_weatherdata.md)
+  - [6. Go 言語版特有の機能](doc/6_go_features.md)
+  - [7. チュートリアル](doc/7_tutorial.md)
+  - [8. トラブルシューティング](doc/8_troubleshooting.md)
+- [format/README.md](format/README.md): データセットごとの入力書式
+
+`doc/` には、ここに挙げたもののほかに開発中の調査メモも置いてあります。
+
+## Go ライブラリとして使う
+
+パッケージ `github.com/archlabjp/eeslism-go/eeslism` を Go のプログラムから呼び出して計算できます（C 版には無い機能）。
+
+| 関数・型 | 内容 |
+|---|---|
+| `Entry(InFile, efl_path string) error` | CLI と同じ計算 |
+| `EntryWithOptions(InFile, efl_path string, opts EntryOptions) error` | 入力・基礎データを読むファイルシステムや出力先を `EntryOptions` で指定して計算する |
+| `EntryContext(ctx, InFile, efl_path string, opts EntryOptions) error` | `ctx` の取り消し・期限で計算を途中で止められる（CLI はこれを呼ぶ） |
+| `ParseBuilding(r io.Reader, opts EntryOptions) (*Building, error)` | 入力テキストを読んで `Building`（入力データ全体）にする |
+| `NewBuilding() *Building` | 空の `Building` を作る。`Rooms`・`Walls`・`Windows` などに要素を `Add` して組み立てる |
+| `Run(ctx, b *Building, opts EntryOptions) error` | `Building` を計算する（`opts.Output` は必須） |
+| `(*Building).AddIdealHVAC` / `AddCatalogMaterials` / `Format` / `Clone` | 理想空調を付ける・`wbmlist.efl` から材料を取り込む・入力テキストに書き出す・複製する |
+| `ReadES(r io.Reader) (*ESTable, error)` | `.es` を表として読む |
+
+次の例は、チュートリアルの入力を読み込み、室容積を変えて2回計算し、時刻ごとのコールバック `OnStep` で室温を受け取ります。リポジトリの直下で実行する前提です。
+
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"os"
+
+	"github.com/archlabjp/eeslism-go/eeslism"
+)
+
+func main() {
+	catalog := os.DirFS("Base") // 気象データ・wbmlist.efl・dayweek.efl など
+
+	// 入力ファイルを読んで Building にする
+	f, err := os.Open("doc/samples/simple_room.txt")
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer f.Close()
+	b, err := eeslism.ParseBuilding(f, eeslism.EntryOptions{CatalogFS: catalog})
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	// 室容積を変えて計算する(元の b は変えない)
+	for _, vol := range []float64{135, 270} {
+		c := b.Clone()
+		c.Rooms.ByName("SimpleRoom").Volume = eeslism.Ptr(vol)
+
+		// 時間ステップごとに値を受け取る(名前は .es の欄と同じ)
+		onStep := func(s *eeslism.Step) error {
+			if !s.Warmup && s.Month == 1 && s.Day == 8 && s.Hour == 12 {
+				tr, _ := s.Value("SimpleRoom_Tr")
+				fmt.Printf("Vol=%g: 1/8 12時の室温 %.2f℃\n", vol, tr)
+			}
+			return nil
+		}
+		err := eeslism.Run(context.Background(), c, eeslism.EntryOptions{
+			CatalogFS: catalog,
+			Output:    eeslism.NewMemOutput(), // ディスクに書かない(書くなら eeslism.DirOutput("dir"))
+			Name:      "simple_room",
+			OnStep:    onStep,
+		})
+		if err != nil {
+			log.Fatal(err)
+		}
+	}
+}
+```
+
+実行結果:
+
+```
+Vol=135: 1/8 12時の室温 11.00℃
+Vol=270: 1/8 12時の室温 11.01℃
+```
+
+- 入力の誤りや C 版が `exit` していた致命的エラーは error として返り、呼び出し元のプロセスは終了しません（`*ExitError` の `Code` が CLI の終了コード）。`ctx` で止めたときは `*InterruptedError` が返ります。
+- 計算の状態は実行ごとに持つので、`Run` や `EntryWithOptions` を複数のゴルーチンから同時に呼べます（出力先は実行ごとに分けてください）。
+- ほかの例は `eeslism/*example*_test.go`（`ExampleRun`、`ExampleParseBuilding`、`ExampleBuilding_AddIdealHVAC`、`ExampleEntryWithOptions_memOutput` など）、説明は [doc/6_go_features.md](doc/6_go_features.md) の 6.6 と `go doc ./eeslism <名前>`、設計は [doc/library_api_design.md](doc/library_api_design.md) にあります。
+
+## 開発者向け
+
+### ほかの環境向けのビルド
+
+```bash
+# Windows 64bit
 GOOS=windows GOARCH=amd64 go build -o eeslism.exe
-```
 
-If you build as WebAssembly, run next command. You will get `eeslism.wasm`.
-```
+# WebAssembly
 GOOS=js GOARCH=wasm go build -o eeslism.wasm
 ```
 
-For other compilation targets, please refer to [here](https://go.dev/doc/install/source#environment
-).
+ほかのビルド対象は https://go.dev/doc/install/source#environment を参照してください。
 
-## Run samples
+### テスト
 
-```
-go run main.go samples/standard-plan-no-hcap-PCM-CM-fsolm.txt
-```
+```bash
+# すべてのテスト
+go test ./...
 
-## Creating your configuration file
+# C 版との比較テスト(年間計算の annual_test を除く)
+go test ./eeslism -run 'TestComparisonBytes|TestComparisonBaseline'
 
-See [this document](format/README.md)
+# 年間計算も含めた比較
+EESLISM_COMPARISON_ALL=1 go test ./eeslism -run TestComparisonBytes
 
-## Running Speed Performance
-
-The execution speed of the Go version is approximately 14 seconds for the standard model (a 19-room detached dwelling with a 1-month aid run and a 12-month main calculation at 30-minute intervals).
-It is almost as fast as the optimized build of open_eeslism.
-
-```
-$ time ./eeslism-go samples/standard-plan-no-hcap-PCM-CM-fsolm.txt
-real    0m13.970s
-user    0m13.328s
-sys     0m1.014s
+# C と同じ数学ライブラリ(libm)を使うビルドでの比較
+go test -tags cmath ./eeslism -run TestComparisonBytes
 ```
 
-Under the same conditions, open_eeslism (Release build + O3 optimized) yields the following results
-```
-real    0m13.933s
-user    0m12.433s
-sys     0m1.442s
-```
+### C 版との比較
 
+`TestComparisonBytes`（`eeslism/comparison_bytes_test.go`）は、今の Go 版で `tests/comparison/testdata/` の全比較ケースを計算し、`.es` を C 版の出力（各ケースの `c_output/`、153 組）とバイト単位で比べます。ケースは `L1_basic/`（単純な室）、`L2_equipment/`（機器単体）、`L3_system/`（システム複合）、`L4_annual/`（年間計算）に分けてあります。
 
-## Porting Policy
+- 通常のビルドで差が出てよいのは、理由付きの許可リストに載せたものだけです（同値ピークの時刻、`-0` の符号、数学ライブラリの違いによる最終桁の 1 違いなど）。
+- `-tags cmath` でビルドすると、0 バイトの基準値1件を除いてすべて C 版とバイト一致します。
+- 年間計算の基準値2件（各約240MB）は git で追跡していないので、新しい clone では理由を表示して SKIP します。
 
-In porting from C to Go language, we keep the changes to a minimum. We also try to keep the source code names as one-to-one as possible. For example, if the original source code name is name.c, the ported source code name is name.go. This is to facilitate verification in case of mistakes by maintaining the correspondence.
+EESLISM は機能の多いプログラムなので、比較ケースで確かめていない機能もあります。テストの方針・基準値の作り直し方は [CLAUDE.md](CLAUDE.md) の「Testing Strategy」を参照してください。
 
-All simulation code is stored in a single package, `eeslism` (`eeslism/` directory). In Go, a function whose name starts with a lowercase letter is private to its package. In order to keep the original C function names, all code is kept in this one package.
+### ポーティング方針
 
-### Accuracy of porting
+- C 版の名前と1対1に対応させる。ファイル名は `name.c` → `name.go`、関数名も C 版のまま（Go では小文字で始まる名前はパッケージ外から見えないので、シミュレーションのコードはすべて1つのパッケージ `eeslism/` に置く）。
+- C 版との出力の差は「計算上等価」で済ませず、出力を一致させる。
+- Go を選んだのは、C 版に多い文字列のメモリ処理の誤りを根本から無くすため、ガベージコレクションのある言語に移すのが適当と考えたからです（Carbon・Zig も検討し、普及度で Go にしました）。
 
-`TestComparisonBytes` (`eeslism/comparison_bytes_test.go`) runs the current Go version on every comparison case and compares each `.es` file with the C version's output byte by byte. In a normal build, the only differences are those registered in an allow list with a reason (e.g. the sign of `-0`, a 1 in the last digit caused by the math library); built with `-tags cmath`, which uses the same math library as C, all files are byte-identical (except one C baseline that is 0 bytes). See the "Testing Strategy" section of [CLAUDE.md](CLAUDE.md). EESLISM is a very versatile program with a long history, and features not covered by the comparison cases still need validation.
+### データ構造
 
-## Internal Structure
+主な構造体と参照関係は [doc/data_structure.md](doc/data_structure.md)（Mermaid 図）にあります。
 
-Please refer to [this picture](eeslism_data_structure.png) for data structure.
+## 作者
 
-## Author
+宇田 渉（Wataru Uda）
 
-Wataru Uda
+## ライセンス
 
-## License
-
-Distributed under the GPL-2.0 License. See [LICENSE](LICENSE) for more information.
+GPL-2.0 です。[LICENSE](LICENSE) を参照してください。

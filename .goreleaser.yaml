@@ -1,0 +1,102 @@
+# GoReleaser の設定(配布物の作成と GitHub Release への添付)。
+#
+# 手元で配布物だけ作って確かめる(GitHub には何も送らない):
+#   goreleaser release --snapshot --clean      # dist/ に全対象のアーカイブと checksums.txt
+# Release は .github/workflows/release.yml が v* タグの push で作る。
+#
+# 配布物の中身は「実行ファイル + Base(実行時に読む基礎データだけ) + samples(Base だけで動く入力)
+# + LICENSE + README.txt(scripts/dist/README.txt)」。
+# Base のうち sample.txt(RUN 11/31 でエラーになる入力)と windowcat.efl(C 版・Go 版とも読まない)は同梱しない。
+# samples/radiant_*.txt は Base に無い気象データ wd/TOKYOcd を使い、RESI の書式も今の版で
+# エラーになるので同梱しない。
+version: 2
+
+project_name: eeslism-go
+
+builds:
+  - id: eeslism-go
+    main: .
+    binary: eeslism-go
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    # 通常ビルド(-tags cmath は使わない)。版は main.version などに埋め込む(version.go)。
+    ldflags:
+      - -s -w -X main.version={{ if .IsSnapshot }}{{ .Version }}{{ else }}{{ .Tag }}{{ end }} -X main.commit={{ .FullCommit }} -X main.date={{ .Date }}
+    goos:
+      - windows
+      - linux
+      - darwin
+    goarch:
+      - amd64
+      - arm64
+    ignore:
+      - goos: windows
+        goarch: arm64
+      - goos: linux
+        goarch: arm64
+    # 同じコミットからは同じバイナリになるよう、ファイルの時刻をコミット時刻にそろえる。
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+archives:
+  - id: default
+    ids:
+      - eeslism-go
+    formats:
+      - tar.gz
+    format_overrides:
+      - goos: windows
+        formats:
+          - zip
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    wrap_in_directory: true
+    files:
+      - LICENSE
+      # scripts/dist/README.txt をアーカイブの最上位に README.txt として置く。
+      - src: scripts/dist/README.txt
+        strip_parent: true
+      # Base: 実行時に読むファイルだけ(wbmlist・dayweek・reflist・pumpfanlst・supw と気象データ)。
+      - src: Base/wbmlist.efl
+        dst: Base
+        strip_parent: true
+      - src: Base/dayweek.efl
+        dst: Base
+        strip_parent: true
+      - src: Base/reflist.efl
+        dst: Base
+        strip_parent: true
+      - src: Base/pumpfanlst.efl
+        dst: Base
+        strip_parent: true
+      - src: Base/supw.efl
+        dst: Base
+        strip_parent: true
+      - src: Base/tokyo_3column_SI.has
+        dst: Base
+        strip_parent: true
+      # samples: 同梱の Base だけで動く入力。
+      - src: doc/samples/simple_room*.txt
+        dst: samples
+        strip_parent: true
+      - src: samples/standard-plan-no-hcap-PCM-CM-fsolm.txt
+        dst: samples
+        strip_parent: true
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+snapshot:
+  # 手元の確かめ用。版はタグに関係なく固定の 0.0.0 にする(リポジトリには v* でないタグ 20230829 がある)。
+  version_template: "0.0.0-snapshot-{{ .ShortCommit }}"
+
+changelog:
+  sort: asc
+
+release:
+  github:
+    owner: archlabjp
+    name: eeslism-go
+  # v1.0.0-rc1 のような版はプレリリースにする。
+  prerelease: auto

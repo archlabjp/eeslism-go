@@ -1,0 +1,45 @@
+# v* タグの push で、テストを通してから配布物を作り、GitHub Release に添付する。
+# 配布物の作り方は .goreleaser.yaml。手元では `goreleaser release --snapshot --clean` で同じものを作れる。
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          # GoReleaser が前のタグからの変更履歴を作るのに全履歴が要る。
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+
+      - name: go vet
+        run: go vet ./...
+
+      - name: Test (CLI・C 版との比較)
+        # 年間計算2件の C 版基準値は git 管理外なので、ここでは理由を表示して SKIP になる。
+        run: |
+          go test .
+          go test ./eeslism -run 'TestComparisonBytes|TestComparisonBaseline'
+
+      - name: Build and release
+        uses: goreleaser/goreleaser-action@v6
+        with:
+          distribution: goreleaser
+          # 手元で確かめた版に固定する(.goreleaser.yaml は version: 2 の書式)。
+          version: v2.20.3
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

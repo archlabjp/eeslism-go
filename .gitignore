@@ -21,3 +21,6 @@
 !tests/comparison/testdata/**/c_output/*.es
 tests/comparison/testdata/L4_annual/standard_house/c_output/
 tests/comparison/testdata/L4_annual/standard_house/variants/annual_test/c_output/
+
+# 配布物(scripts/release.sh・GoReleaser の出力)
+/dist/

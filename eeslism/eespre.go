@@ -228,7 +228,7 @@ func eespre(Simc *SIMCONTL, bdata0 string, lineMap []int, Ipath string, key *int
 			// `%s` / `%sn` の行が `;` で終わらない(行頭 `*` や入力の終端で切れた)。
 			// C版は `fscanf(" %[^;];")` で次の `;` までセクション終端の `*` ごと読み込み、
 			// 後段がハング・セグメンテーション違反になる。Go 版は入力エラー(終了コード 1)。
-			inputErrorExit(Simc.msg(), "<eespre>", strings.Join(line, " "), 1)
+			inputErrorExit(Simc.msg(), "<eespre>", fmt.Sprintf("%s: %s の行が ; で終わっていません(行の最後に ; を書いてください)", strings.Join(line, " "), line[0]), 1)
 		}
 		if line[0] == "%s" {
 			for _, item := range line[1:] {

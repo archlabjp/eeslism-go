@@ -32,8 +32,8 @@ func posLineOf(t *testing.T, text, re string, nth int) int {
 	return 0
 }
 
-// TestBuildingPos_FuzzRegress: ファジングの回帰ケースのうち Building の段階で検出する35件
-// (Validate 28件、*LiftError 7件。TestBuilding_ValidateFuzzRegress の一部)で、エラーの Pos が
+// TestBuildingPos_FuzzRegress: ファジングの回帰ケースのうち Building の段階で検出する32件
+// (Validate 25件、*LiftError 7件。TestBuilding_ValidateFuzzRegress の一部)で、エラーの Pos が
 // 問題の要素を書いた行を指す。期待する行は入力テキストから正規表現で求める(re が空なら 0 =
 // テキストに対応する行が無い)。機器・系統の要素(SYSCMP の要素・SYSPTH の経路)の Validate の
 // エラー、値・式の欄の名前の Validate のエラー(RESI・外表面・部位・カーテン)と、機器の
@@ -47,7 +47,6 @@ func TestBuildingPos_FuzzRegress(t *testing.T) {
 	cases := map[string]want{
 		"Windowschdlr_no_switch_schedule":    {"rooms[TestRoom].surfaces[1].windowSwitch required", `-W SouthWindow SouthWindow`, 0},
 		"RMcf_collector_layer_at_end":        {"walls[SolarRoof].layers[0] invalid", `-R:SolarRoof`, 0},
-		"027_Radshfc":                        {"rooms[TestRoom].surfaces required", `^\s*TestRoom\s*$`, 0},
 		"030_Rmexct":                         {"walls[0].layers required", `^WALL\s+0;`, 0},
 		"033_Roomelm":                        {"walls[FloorPanel].layers[0] invalid", `-f:FloorPanel`, 0},
 		"055_Wallfdc":                        {"walls[Floor].layers required", `-F:Floor\s`, 0},
@@ -55,9 +54,7 @@ func TestBuildingPos_FuzzRegress(t *testing.T) {
 		"060_Windowschdlr":                   {"walls[0].layers required", `^WALL\s+0;`, 0},
 		"061_Windowschdlr":                   {"walls[2].layers required", `^WALL\s`, 0},
 		"062_Windowschdlr":                   {"walls[0].layers required", `^WALL\s+0;`, 0},
-		"050_Sysupv":                         {"walls[0].layers required", `^WALL\s`, 0},
 		"068_buildRoom":                      {"rooms[E].surfaces[0].kind required", `^ROOM\s+E\s`, 0},
-		"071_buildRoom":                      {"rooms[R].surfaces[0].nextRoom dangling-ref", `^ROOM\s+R\s`, 0},
 		"GDAT_missing":                       {"run required", "", 0},
 		"GDAT_no_RUN":                        {"run.run required", `^GDAT\s*$`, 0},
 		"GDAT_FILE_w_missing_without_VCFILE": {"run.files.weather required", `^GDAT\s*$`, 0},
@@ -66,9 +63,9 @@ func TestBuildingPos_FuzzRegress(t *testing.T) {
 		"SCHNM_value_schedule_not_found":     {"schedules[LDResi].entries[0].day dangling-ref", `^\s*%sn\s+-v\s+LDResi\s`, 0},
 		"SCHNM_switch_schedule_not_found":    {"switchSchedules[ACSSNLD].entries[0].day dangling-ref", `^\s*%sn\s+-s\s+ACSSNLD\s`, 0},
 		// 機器・系統(GDAT は無いが、要素の位置はある)
-		"016_Elmalloc":   {"components[-].catalog required", `^SYSCMP\s+-\s*$`, 0},
+		"016_Elmalloc":   {"components[-].catalog required", `^SYSCMP\s+-\s*;\s*$`, 0},
 		"064_buildPath":  {"systemPaths[A].branches[0].nodes[0].element dangling-ref", `^SYSPTH\s+A\s+>\s*$`, 0},
-		"150_pflowstrct": {"systemPaths[A].branches[0].nodes required", `^SYSPTH\s+A\s+>\s+>\s*$`, 0},
+		"150_pflowstrct": {"systemPaths[A].branches[0].nodes required", `^SYSPTH\s+A\s+>\s+>\s*;\s*$`, 0},
 		// 値・式の欄の名前(RESI の行、外表面の行、部位の行、カーテンを書いた部位の行)
 		"001_Qischdlr":                 {"rooms[CBE].occupants.human.occupancy.expr dangling-ref", `^\s*CBE\s+H=`, 0},
 		"020_Htrcf":                    {"exteriorSurfaces[sroof].alo.ref.expr dangling-ref", `^\s*sroof\s.*alo=abc`, 0},

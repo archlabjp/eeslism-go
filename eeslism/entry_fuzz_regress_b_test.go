@@ -83,7 +83,7 @@ var fuzzRegressCasesB = []fuzzRegressCase{
 		seed:     "annual_house.txt",
 		replace:  [][2]string{fuzzSeedTruncate("annual_house.txt", "\t\n\tPRINT\t1/1-1/1 *wd", "")},
 		wantCode: 1,
-		wantOut:  "xxx <Gdata> xxx *\n",
+		wantOut:  "xxx <Eeinput> xxx GDAT: データセット GDAT が * で閉じられないまま入力が終わっています。データセットの最後の文を ; で終え、次の行に * を書いてください\n",
 		cNote:    "C は終端を探して読み続けハングする(20秒で打ち切り)",
 	},
 	{
@@ -199,8 +199,8 @@ var fuzzRegressCasesB = []fuzzRegressCase{
 		seed:     "tree_polygon.txt",
 		replace:  [][2]string{fuzzSeedTruncate("tree_polygon.txt", "\t*\n*\n\nTREE", "")},
 		wantCode: 1,
-		wantOut:  "xxx <bdpdata> xxx *\n",
-		cNote:    "C は EOF を検査せず読み続け \"ERROR parameter----RMP: *\" で終了(終了コード 1)。Go 版は文言が異なる(未対応)",
+		wantOut:  "xxx <Eeinput> xxx COORDNT: データセット COORDNT が * で閉じられないまま入力が終わっています。データセットの最後の文を ; で終え、次の行に * を書いてください\n",
+		cNote:    "C は EOF を検査せず読み続け \"ERROR parameter----RMP: *\" で終了(終了コード 1)。Go 版はどのデータセットが閉じられていないかを示す",
 	},
 	{
 		name:     "TREE_missing_terminator",

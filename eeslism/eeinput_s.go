@@ -1110,6 +1110,10 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 				// データセット名の位置にある最後の語は、どのデータセットにも属さない余分な語なので、
 				// Go 版は書き換え前の語を示して入力エラーとする。
 				fmt.Fprintf(Simc.stdout(), "=== %s\n", s)
+				if orig == "TITLE" || sectionNeedsEnd[orig] {
+					// データセット名だけを書いて入力が終わった
+					sectionUnclosedError(Simc.msg(), orig)
+				}
 				extraTailError(Simc.msg(), orig)
 			}
 		}
@@ -1133,6 +1137,13 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 			break
 		}
 
+		// データセットの終端 `*` が無いまま入力が終わるか(最後の文の `;` も無いことがある)。
+		// C版は eespre が入力の最後の語の末尾2文字を ` *` に書き換えたものを読むので、
+		// 最後の語が切り詰められて読まれたり(CONTL の TVALV は落ちる)、そのまま計算したりする。
+		// Go 版は入力エラー。データセットの中身の誤りは読んだ順に先に出すので、検査はデータセットを
+		// 読んだ後(switch の後)に行う。
+		unclosed := sectionNeedsEnd[s] && !sectionHasEnd(tokens)
+
 		sec := InputSection{Name: s}
 		secLine := tokens.prevLine() // セクション名の元の行
 		srcStart := tokens.GetPos() // Raw セクションの原文(Building.Format 用)の開始位置
@@ -1143,6 +1154,10 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 			// トークン化した bdata では空白が失われるため、Eespre が
 			// コメント除去済み入力から C版と同じ文字列(cTitleText)を
 			// Simc.Title に設定済み。ここでは `;` までを読み飛ばすだけ。
+			if !hasTokenAhead(tokens, ";") {
+				// 題目の `;` が無いまま入力が終わった(C版は入力の最後までを題目として読む)
+				sectionUnclosedError(Simc.msg(), s)
+			}
 			tokens.GetLogicalLine()
 			fmt.Fprintf(Simc.stdout(), "%s\n", Simc.Title)
 			sec.Title = Simc.Title // 適用(Simc.Title)は applyBuilding
@@ -1188,6 +1203,11 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 		case "ROOM":
 			// ROOM は室が行頭 `*` で閉じる2階層構造なので、セクションを切り出さず
 			// 本体のトークン列から直接読む
+			if !roomSectionClosed(tokens) {
+				// 室は `*` で閉じたが、ROOM を閉じる `*` が無いまま入力が終わった
+				// (C版は空の室を読もうとする。Go 版の旧実装は「Room= 部位がありません」で止まっていた)
+				unclosed = true
+			}
 			sec.Room = parseRoom(tokens, debug, Simc.msg())
 			// C版 Roomdata は室の並びの終端 `*` まで読む
 			skipSectionTerminator(tokens)
@@ -1232,7 +1252,7 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 				if tokens.IsEnd() {
 					// COORDNT の終端 `*` が無いまま入力が終わった
 					// (C版は fscanf の EOF を検出せず読み続けて落ちる・ハングする)
-					inputErrorExit(Simc.msg(), "<bdpdata>", "*", 1)
+					sectionUnclosedError(Simc.msg(), s)
 				}
 				section := tokens.GetSection()
 				if section.PeekToken() == "*" {
@@ -1285,6 +1305,9 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 				}
 				inputErrorExit(Simc.msg(), "<Eeinput>", fmt.Sprintf("%s: %s の中に %s で始まらない語 %s があります。定義は各行の先頭に %s を付けて書いてください(%s を付けない旧書式は使えません。データセット名 %s と * は省略できます)", s, s, mark, first, mark, mark, s), 1)
 			}
+			if unclosed {
+				sectionUnclosedError(Simc.msg(), s)
+			}
 			continue
 
 		default:
@@ -1292,6 +1315,10 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 			// 読み進める(本体中の `*` で入力が終わったとみなし、以降のデータセットを黙って
 			// 捨てる)。Go 版は入力エラーとして打ち切る。
 			inputErrorExit(Simc.msg(), "<Eeinput>", fmt.Sprintf("%s: 不明なデータセット名です", s), 1)
+		}
+
+		if unclosed {
+			sectionUnclosedError(Simc.msg(), s)
 		}
 
 		if !buildingRepresents(s) {
@@ -1443,6 +1470,57 @@ func isEmptySection(section *EeTokens) bool {
 		}
 	}
 	return true
+}
+
+// sectionNeedsEnd は終端 `*` で閉じるデータセット(TITLE は `;` で閉じる。sectionHasEnd)。
+var sectionNeedsEnd = map[string]bool{
+	"GDAT": true, "EXSRF": true, "SUNBRK": true, "PCM": true, "WALL": true, "WINDOW": true,
+	"ROOM": true, "RAICH": true, "VENT": true, "RESI": true, "APPL": true, "VCFILE": true,
+	"EQPCAT": true, "SYSCMP": true, "SYSPTH": true, "CONTL": true, "DIVID": true, "COORDNT": true,
+	"OBS": true, "TREE": true, "POLYGON": true, "SHDSCHTB": true, "SCHTB": true, "SCHNM": true,
+}
+
+// sectionHasEnd は、データセット名を読んだ位置 tokens から後に、データセットを閉じる行頭の `*` が
+// あるか(GetSection が探すもの)。無ければデータセットが閉じられないまま入力が終わっている。
+func sectionHasEnd(tokens *EeTokens) bool {
+	for i := tokens.GetPos(); i < len(tokens.tokens); i++ {
+		if i > 0 && tokens.tokens[i-1] == "\n" && tokens.tokens[i] == "*" {
+			return true
+		}
+	}
+	return false
+}
+
+// roomSectionClosed は、ROOM の室の並び(各室は `*` で閉じる)の後に ROOM を閉じる `*` があるか
+// (Roomcount と同じ走査。tokens の位置は変えない)。
+func roomSectionClosed(tokens *EeTokens) bool {
+	pos := tokens.GetPos()
+	defer tokens.RestorePos(pos)
+	for !tokens.IsEnd() {
+		if tokens.GetSection().GetToken() == "*" {
+			return true
+		}
+	}
+	return false
+}
+
+// hasTokenAhead は tokens の読み取り位置から後に t があるか。
+func hasTokenAhead(tokens *EeTokens, t string) bool {
+	for _, x := range tokens.tokens[tokens.GetPos():] {
+		if x == t {
+			return true
+		}
+	}
+	return false
+}
+
+// sectionUnclosedError は、データセット name が閉じられないまま入力が終わったことを入力エラーにする。
+// TITLE は `;` で閉じる。
+func sectionUnclosedError(ferr msgOut, name string) {
+	if name == "TITLE" {
+		inputErrorExit(ferr, "<Eeinput>", "TITLE: データセット TITLE が ; で閉じられないまま入力が終わっています。題目の後に ; を書いてください", 1)
+	}
+	inputErrorExit(ferr, "<Eeinput>", fmt.Sprintf("%s: データセット %s が * で閉じられないまま入力が終わっています。データセットの最後の文を ; で終え、次の行に * を書いてください", name, name), 1)
 }
 
 // skipSectionTerminator は、改行を読み飛ばした次のトークンが `*` ならそれを消費する。
@@ -1669,7 +1747,8 @@ func (b *Building) buildSection(k string, env buildEnv, r *buildModelResult, dfw
 
 	case "SYSPTH": // 接続パスの設定をしている
 		buildPath(b, Simc, Wd, M.Compnt, Schdl, &M.Mpath, &M.Plist, &M.Pelm, Eqsys, &M.Elout, &M.Elin)
-		pathConnectCheck(M.Compnt, Simc.msg()) // 機器の出入口が経路につながっているか(Go 独自)
+		pathConnectCheck(M.Compnt, Simc.msg())  // 機器の出入口が経路につながっているか(Go 独自)
+		pathUnusedWarn(b, M.Compnt, Simc.msg()) // どの経路にも置いていない要素の警告(Go 独自)
 		Roomelm(Rmvls.Room, Rmvls.Rdpnl)
 
 		// 変数の割り当て

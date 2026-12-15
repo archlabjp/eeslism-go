@@ -95,7 +95,7 @@ sectionLoop:
 		line := section.GetLogicalLine()
 		if len(line) == 0 {
 			// セクション終端の '*' が無いまま入力が終わった(C版は読み続けて落ちる)
-			inputErrorExit(ferr, "<Gdata>", "*", 1)
+			sectionUnclosedError(ferr, "GDAT")
 		}
 
 		switch line[0] {

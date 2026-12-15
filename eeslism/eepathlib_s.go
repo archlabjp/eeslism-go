@@ -58,6 +58,11 @@ func pelmco(pflow FliudType, Pelm *PELM, errkey string, ferr msgOut) {
 			}
 			elmo_idx++
 		}
+	} else if cmp.Eqptype == FLIN_TYPE && Nout == 1 && !flinMatchesFluid(cmp, pflow) {
+		// 水の流入境界(_CW 等。`-V t=...` だけで出口が W の1つ)を空気の経路(-f A・a)に置いた。
+		// C版は出口が1つの要素を流体によらずつなぐので、黙って給水温度の空気として計算する。
+		// Go 版は入力エラー(下で pelmHint を添えて止める。_OA を水の経路に置いた場合と同じ案内)。
+		err = 1
 	} else if Nout == 1 {
 		Pelm.Out = elmo
 		Pelm.Co = elmo.Id
@@ -130,6 +135,15 @@ func pelmci(pflow FliudType, Pelm *PELM, errkey string, ferr msgOut) {
 	err := 0
 	cmp := Pelm.Cmp
 	Nin := cmp.Nin
+
+	if cmp.Eqptype == FLIN_TYPE {
+		// 流入境界 FLI を経路の先頭以外(途中・末尾)に置いた(先頭では Pathdata が入口を割り当てない)。
+		// 空気の FLI(_OA 等)は入口の識別記号が合わずに下のエラーになるが、水の FLI(_CW 等。
+		// 出入口が1つ)は入口が見つかってしまい、C版も Go 版の旧実装も黙って計算していた。
+		// 流体によらず入力エラーとする。
+		inputErrorExit(ferr, errkey+" <pelmci>", fmt.Sprintf("%s: 経路の流体に合う %s の入口がありません%s",
+			cmp.Name, cmp.Name, pelmHint(cmp, Pelm.Ci, pflow, true)), 1)
+	}
 
 	// 入口の数が0の場合は処理を行わない
 	if Nin <= 0 || len(cmp.Elins) == 0 {

@@ -1126,15 +1126,25 @@ Mecsinit の前に呼ぶ)。
 
   - THEX・STANK・STHEAT・DESICCANT: すべての出入口が経路につながっていること
     (使わない機器として SYSCMP に置いただけの場合も、C版は落ちるか spcheat の警告を出す)。
+
   - HCC・HEX: 片側だけつながっているのは誤り。どの経路にも置いていない機器は C版でも
     計算に入らない(運転されない)ので受け付ける。
+
   - EVPCOOLING: Dry 側 [D] だけをつなぎ Wet 側 [W] をつながないのは誤り(C版は Evaccfv の
     連立方程式が解けずに止まる)。Wet 側だけ、またはどちらもつながない形は C版で正しく動く。
 
+  - QMEAS: 流量 [G]・高温側 [H]・低温側 [C] のすべてを経路に置くこと(pathConnectQmeas。
+    どれかが欠けると C版は Qmeaselm で NULL を参照して落ちる)。
+
 これ以外の機器(BOI・PUMP・PIPE・HCLD 等)は出入口が1組か、片側だけでも C版で正しく動く。
+どの経路にも置いていない機器は pathUnusedWarn が警告する。
 */
 func pathConnectCheck(Compnt []*COMPNT, ferr msgOut) {
 	for _, c := range Compnt {
+		if c.Eqptype == QMEAS_TYPE {
+			pathConnectQmeas(c, ferr)
+			continue
+		}
 		sides, ok := pathConnectSides[c.Eqptype]
 		if c.Eqptype == STANK_TYPE {
 			ok = true
@@ -1192,5 +1202,77 @@ func pathConnectCheck(Compnt []*COMPNT, ferr msgOut) {
 		}
 		inputErrorExit(ferr, "<"+pathErrkey+">",
 			fmt.Sprintf("%s %s の%s出入口が SYSPTH のどの経路にもつながっていません%s", c.Eqptype, c.Name, where, hint), 1)
+	}
+}
+
+// pathConnectQmeas はカロリーメータ QMEAS の流量 [G]・高温側 [H]・低温側 [C] がすべて経路に
+// 置かれているかを確かめる(pathConnectCheck から呼ぶ Go 独自の補助関数)。
+// どれかが欠けると C版は Qmeaselm で NULL の経路を参照して落ちる(どの経路にも置かない場合を含む)。
+func pathConnectQmeas(c *COMPNT, ferr msgOut) {
+	q, ok := c.Eqp.(*QMEAS)
+	if !ok {
+		return
+	}
+	var missing []string
+	if q.PlistG == nil {
+		missing = append(missing, "流量 [G]")
+	}
+	if q.PlistTh == nil {
+		missing = append(missing, "高温側 [H]")
+	}
+	if q.PlistTc == nil {
+		missing = append(missing, "低温側 [C]")
+	}
+	if len(missing) == 0 {
+		return
+	}
+	inputErrorExit(ferr, "<"+pathErrkey+">",
+		fmt.Sprintf("%s %s の %s が SYSPTH のどの経路にも置かれていません(カロリーメータは %s[G]・%s[H]・%s[C] をそれぞれ経路に置いてください)",
+			c.Eqptype, c.Name, strings.Join(missing, "・"), c.Name, c.Name, c.Name), 1)
+}
+
+/*
+pathUnusedWarn は SYSCMP で定義したのに SYSPTH のどの経路にも置いていない要素を、1要素につき1行の
+警告(Eprint。標準出力とログ)で知らせる(Go 独自。buildModel の SYSPTH で pathConnectCheck の
+直後に1回だけ呼ぶ。計算は続ける)。
+
+C版はこのような要素を黙って計算から外す(出口が経路に属さないので連立方程式に入らない)。
+入力の書き忘れに気づけるように、Go 版は警告だけ出す(出力 .es は変わらない)。
+次の形は、ここに来る前に入力エラーになる(警告は出ない):
+  - 弁 V・VT をどの経路にも置かない(buildPath の Valvinit。C版は NULL を参照して落ちる)。
+  - 出入口の一部だけがつながっていない機器、どの経路にも置かない THEX・STANK・STHEAT・
+    DESICCANT・QMEAS(pathConnectCheck)。
+
+対象は SYSCMP に書いた要素(Building.Components。三方弁 `(<弁1> <弁2>)` は2つとも)で、
+次は対象にしない:
+  - 室 ROOM・放射パネル RPNL: 建物側(ROOM)から作られる要素で、経路に置かないのが普通
+    (SYSCMP の `<室名> -Nin n` の行は室の給気口の数を与えるだけで、要素を作らない)。
+  - 組み込みの流入境界 _OA(外気)・_CW(給水): SYSCMP に書かなくても必ず存在する。
+  - 空気の分岐・合流 BA・CA の湿度用の写し `<名前>.x`: Compodata が自動で作る要素。
+  - 太陽電池 PV: 熱媒の出入口を持たず、経路に置かずに計算する機器。
+*/
+func pathUnusedWarn(b *Building, Compnt []*COMPNT, ferr msgOut) {
+	refs := b.refs()
+	placed := make(map[string]bool)
+	for _, sp := range b.SystemPaths.items {
+		for _, br := range sp.Branches {
+			for _, nd := range br.Nodes {
+				placed[refs.elementName(nd.Element)] = true
+			}
+		}
+	}
+
+	for _, c := range b.Components.items {
+		for _, name := range []string{c.Name, c.PairName} {
+			if name == "" || placed[name] {
+				continue
+			}
+			_, cmp, err := FindComponent(name, Compnt)
+			if err != nil || cmp.Eqptype == ROOM_TYPE || cmp.Eqptype == RDPANEL_TYPE || cmp.Eqptype == PV_TYPE {
+				continue
+			}
+			Eprint(ferr, "<"+pathErrkey+">",
+				fmt.Sprintf("%s %s は SYSCMP で定義されていますが、SYSPTH のどの経路にも置かれていないので計算に使われません", cmp.Eqptype, name))
+		}
 	}
 }

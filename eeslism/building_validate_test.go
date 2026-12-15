@@ -43,7 +43,6 @@ func TestBuilding_ValidateFuzzRegress(t *testing.T) {
 	want := map[string][]string{
 		"Windowschdlr_no_switch_schedule":    {"rooms[TestRoom].surfaces[1].windowSwitch required"},
 		"RMcf_collector_layer_at_end":        {"walls[SolarRoof].layers[0] invalid"},
-		"027_Radshfc":                        {"rooms[TestRoom].surfaces required"},
 		"030_Rmexct":                         {"walls[0].layers required"},
 		"033_Roomelm":                        {"walls[FloorPanel].layers[0] invalid"},
 		"055_Wallfdc":                        {"walls[Floor].layers required"},
@@ -51,9 +50,7 @@ func TestBuilding_ValidateFuzzRegress(t *testing.T) {
 		"060_Windowschdlr":                   {"walls[0].layers required"},
 		"061_Windowschdlr":                   {"walls[2].layers required"},
 		"062_Windowschdlr":                   {"walls[0].layers required"},
-		"050_Sysupv":                         {"walls[0].layers required"},
 		"068_buildRoom":                      {"rooms[E].surfaces[0].kind required"},
-		"071_buildRoom":                      {"rooms[R].surfaces[0].nextRoom dangling-ref"},
 		"GDAT_missing":                       {"run required"},
 		"GDAT_no_RUN":                        {"run.run required"},
 		"GDAT_FILE_w_missing_without_VCFILE": {"run.files.weather required"},

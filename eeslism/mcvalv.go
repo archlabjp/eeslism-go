@@ -169,13 +169,31 @@ func parseValvControl(fi *EeTokens, ferr msgOut) *ContlValv {
 		case "-Tout":
 			in.Tout = fi.GetToken()
 			ad = fi.GetPos()
-		case "\n":
+		case "\n", "*":
+			// 前処理(eespre)は文を `;` まで1行にまとめるので、文の途中に改行や `*` は来ない。
+			// 来るのは `;` が無いまま CONTL の `*` に達したとき(C版は `;` を探して
+			// `*` の後まで読み進め、落ちる)と、`;` も CONTL の `*` も無いまま入力が終わったとき。
+			// 後者は CONTL を読んだ後に parseInputDocument が「閉じられていない」入力エラーにする。
+			if s == "\n" && restIsBlank(fi) {
+				return in
+			}
+			inputErrorExit(ferr, "<Contrldata>", fmt.Sprintf("TVALV %s: 文の終わりの ; がありません(CONTL の文は ; で終えてください)", in.Name), 1)
 		default:
 			inputErrorExit(ferr, "<Contrldata>", fmt.Sprintf("TVALV %s %s: 不明な指定です(書けるのは -init と -Tout だけです)", in.Name, s), 1)
 		}
 	}
 
 	return in
+}
+
+// restIsBlank は fi の残りが改行だけか(入力の終わりまで改行しか無いか)。
+func restIsBlank(fi *EeTokens) bool {
+	for _, t := range fi.tokens[fi.GetPos():] {
+		if t != "\n" {
+			return false
+		}
+	}
+	return true
 }
 
 // buildValvControl は温調弁 name の初期開度 initName・目標温度 toutName(名前。"" は指定なし)から

@@ -123,7 +123,7 @@ var fuzzRegressCasesCore = []fuzzRegressCase{
 		seed:     "tree_polygon.txt",
 		replace:  [][2]string{{"%s -s StopSchedule 0-(-)-0 ;\n*\n*\n", "%s -s "}},
 		wantCode: 1,
-		wantOut:  "xxx <eespre> xxx %s -s\n",
+		wantOut:  "xxx <eespre> xxx %s -s: %s の行が ; で終わっていません(行の最後に ; を書いてください)\n",
 		cNote:    "C は `;` を探して EOF まで読み、セグメンテーション違反(終了コード 139)",
 	},
 	{

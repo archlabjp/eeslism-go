@@ -39,32 +39,34 @@ envptr (Environment Pointer Setting)
 および省エネルギー対策の検討を行うための重要な役割を果たします。
 */
 func envptr(s string, Simc *SIMCONTL, Compnt []*COMPNT, Wd *WDAT, Exsf *EXSFS) *float64 {
-	var err error
-	var vptr VPTR
-	var dmy []*MPATH
-	var val *float64
-
-	if isStrDigit(s) {
-		// 固定値へのポインタを作成
-		num, err2 := readFloat(s)
-		if err2 != nil {
-			panic(err2)
-		}
-		val = CreateConstantValuePointer(num)
-	} else {
-		vptr, _, err = kynameptr(s, Simc, Compnt, dmy, Wd, Exsf)
-		if err == nil && vptr.Type == VAL_CTYPE {
-			val = vptr.V
-		} else {
-			fmt.Fprintln(Simc.stdout(), "<*envptr>", s)
-		}
-	}
-
+	val := envptrValue(s, Simc, Compnt, Wd, Exsf)
 	if val == nil {
+		// C版と同じ表示(数値の文字列は nil にならないので、ここに来るのは名前のとき)
+		fmt.Fprintln(Simc.stdout(), "<*envptr>", s)
 		fmt.Fprintf(Simc.stdout(), "xxxx  %s\n", s)
 	}
-
 	return val
+}
+
+// envptrValue は envptr の値の解決だけを行い、解決できなくても何も表示しない(Go 独自の補助関数)。
+// 解決できないときに自分で入力エラーのメッセージを出して止める呼び出し側
+// (SYSPTH の流量 resolvePathFlow)が、envptr の表示を先に重ねて出さないために使う。
+func envptrValue(s string, Simc *SIMCONTL, Compnt []*COMPNT, Wd *WDAT, Exsf *EXSFS) *float64 {
+	if isStrDigit(s) {
+		// 固定値へのポインタを作成
+		num, err := readFloat(s)
+		if err != nil {
+			panic(err)
+		}
+		return CreateConstantValuePointer(num)
+	}
+
+	var dmy []*MPATH
+	vptr, _, err := kynameptr(s, Simc, Compnt, dmy, Wd, Exsf)
+	if err == nil && vptr.Type == VAL_CTYPE {
+		return vptr.V
+	}
+	return nil
 }
 
 /*

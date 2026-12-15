@@ -148,14 +148,6 @@ func (o msgOut) stdout() io.Writer {
 	return o.Stdout
 }
 
-// stderr は標準エラー相当の出力先を返す。nil のときは io.Discard。
-func (o msgOut) stderr() io.Writer {
-	if o.Stderr == nil {
-		return io.Discard
-	}
-	return o.Stderr
-}
-
 /*
 入力データエラーの出力。C版 `Errprint` に対応する。
 

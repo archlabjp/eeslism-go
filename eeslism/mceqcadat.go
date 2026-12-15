@@ -437,22 +437,13 @@ func eqcatReadError(ferr msgOut, kind, name, tok string, code int) {
 	case catSolarPumpKey:
 		why = "Go・Wo は type=P(太陽電池駆動ポンプ)以外、a0・a1・a2・Ic は type=P のときだけ使えます(type= はこれらより前に書きます)"
 	default:
-		if strings.ContainsRune(tok, '=') {
-			why = fmt.Sprintf("機器種別 %s では使えないキー %s です", kind, cDataKey(tok))
+		if key, _, ok := strings.Cut(tok, "="); ok {
+			why = fmt.Sprintf("機器種別 %s では使えないキー %s です", kind, key)
 		} else {
 			why = fmt.Sprintf("機器種別 %s では使えない指定です", kind)
 		}
 	}
 	inputErrorExit(ferr, "<Eqcadata>", fmt.Sprintf("%s %s: %s %s", kind, name, tok, why), 1)
-}
-
-// cDataKey は `key=value` 形式のトークンの `=` より前の部分(キー)を返す。
-// `=` を含まないトークンはそのまま返す。
-func cDataKey(tok string) string {
-	if st := strings.IndexRune(tok, '='); st != -1 {
-		return tok[:st]
-	}
-	return tok
 }
 
 // catParamError は機器カタログの値が未入力・範囲外のときに入力エラー(終了コード 1)で止める

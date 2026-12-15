@@ -119,7 +119,7 @@ func pelmco(pflow FliudType, Pelm *PELM, errkey string, ferr msgOut) {
 	if err != 0 {
 		// 経路の流体・識別記号に合う出口が無い(C版は警告を出して出口の無いまま続行する)
 		inputErrorExit(ferr, errkey+" <pelmco>", fmt.Sprintf("%s: 経路の流体に合う %s の出口がありません%s",
-			cmp.Name, cmp.Name, pelmHint(cmp, Pelm.Co)), 1)
+			cmp.Name, cmp.Name, pelmHint(cmp, Pelm.Co, pflow, false)), 1)
 	}
 }
 
@@ -297,19 +297,68 @@ func pelmci(pflow FliudType, Pelm *PELM, errkey string, ferr msgOut) {
 		// 経路の流体・識別記号に合う入口が無い(C版は警告を出して入口の無いまま続行する)。
 		// 例: 流入境界 `_OA` を経路の途中・末尾に置いた(`> 室 _OA >`)、空気の機器を水の経路に置いた
 		inputErrorExit(ferr, errkey+" <pelmci>", fmt.Sprintf("%s: 経路の流体に合う %s の入口がありません%s",
-			cmp.Name, cmp.Name, pelmHint(cmp, Pelm.Ci)), 1)
+			cmp.Name, cmp.Name, pelmHint(cmp, Pelm.Ci, pflow, true)), 1)
 	}
 }
 
 // pelmHint は pelmci / pelmco のエラーに添える説明(Go 独自の補助関数)。
-func pelmHint(cmp *COMPNT, id ELIOType) string {
+//
+// pflow は経路の流体、in は pelmci(入口の割当)から呼ばれたとき true。
+// 流入境界 FLI は、経路の先頭では入口を割り当てない(Pathdata の idci)ので pelmci に来るのは
+// 先頭以外に置いたとき。pelmco に来るのは FLI の流体(-V の t・x か W か)と経路の流体が違うとき。
+func pelmHint(cmp *COMPNT, id ELIOType, pflow FliudType, in bool) string {
 	if cmp.Eqptype == FLIN_TYPE {
+		flinFluid := flinFluidName(cmp)
+		if !flinMatchesFluid(cmp, pflow) && flinFluid != "" {
+			s := fmt.Sprintf("(流入境界 %s は%sの流入境界なので、%sの経路には置けません", cmp.Name, flinFluid, pathFluidName(pflow))
+			if in {
+				s += "。また、流入境界は経路の先頭にしか置けません"
+			}
+			return s + ")"
+		}
 		return "(流入境界 FLI は経路の先頭にしか置けません)"
 	}
 	if id != 0 && id != ELIO_SPACE {
 		return fmt.Sprintf("(識別記号 [%c] を確かめてください)", rune(id))
 	}
 	return "(経路の流体 -f と機器の種類が合っているか確かめてください)"
+}
+
+// flinMatchesFluid は流入境界 FLI が流体 pflow の出口を持つか(Go 独自の補助関数)。
+func flinMatchesFluid(cmp *COMPNT, pflow FliudType) bool {
+	for _, eo := range cmp.Elouts {
+		if (pflow == AIRa_FLD && eo.Id == ELIO_t) ||
+			(pflow == AIRx_FLD && eo.Id == ELIO_x) ||
+			(pflow == WATER_FLD && eo.Id == ELIO_W) {
+			return true
+		}
+	}
+	return false
+}
+
+// flinFluidName は流入境界 FLI の出口の識別子から、どの流体の流入境界かを表す名前を返す
+// (Go 独自の補助関数)。t・x は空気、W は水。どちらでもなければ空文字列。
+func flinFluidName(cmp *COMPNT) string {
+	for _, eo := range cmp.Elouts {
+		switch eo.Id {
+		case ELIO_t, ELIO_x:
+			return "空気(-f A)"
+		case ELIO_W:
+			return "水(-f W)"
+		}
+	}
+	return ""
+}
+
+// pathFluidName は経路の流体の名前(Go 独自の補助関数)。
+func pathFluidName(pflow FliudType) string {
+	switch pflow {
+	case AIRa_FLD, AIRx_FLD:
+		return "空気(-f A)"
+	case WATER_FLD:
+		return "水(-f W)"
+	}
+	return fmt.Sprintf("流体 %c ", rune(pflow))
 }
 
 /* ----------------------------------------------- */

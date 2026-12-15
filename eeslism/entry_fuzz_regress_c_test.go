@@ -206,7 +206,7 @@ var fuzzRegressCasesC = []fuzzRegressCase{
 			{"\tAirPathA -sys A -f A\n\t\t> (0.05) _OA HeatingCoilA SupplyFanA MachineRoom > ;\n\tWaterPathA -sys W -f W\n\t\t> (0.01) CollectorA HeatingCoilA > ;\n\tAirPathB -sys A -f A\n\t\t> (0.03) _OA HeatingCoilB SupplyFanB MachineRoom > ;\n\tWaterPathB -sys W -f W\n\t\t> (0.02) CollectorB HeatingCoilB > ;\n", "\tAirPath -sys A -f A\n\t\t> (0.05) _OA HeatingCoil SupplyFan TestRoom > ;\n\n\tWaterPath -sys W -f W\n\t\t> (0.01) HeatPump HeatingCoil > ;\n"},
 		},
 		wantCode: 1,
-		wantOut:  "xxx <Contrldata> xxx  AirPathA = CollectSchedule: 設定式の名前が解決できません\n",
+		wantOut:  "xxx <Contrldata> xxx  AirPathA = CollectSchedule: 設定式の名前が解決できません(左辺 AirPathA)\n",
 		cNote:    "C はセグメンテーション違反で落ちる(139)",
 	},
 	{

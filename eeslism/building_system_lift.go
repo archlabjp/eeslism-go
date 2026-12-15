@@ -436,14 +436,13 @@ func liftBuiltinEntry(r *Room, d *CompntDef, line int) error {
 }
 
 // builtinFLIParams は組込み要素 `_CW` / `_OA` の `-V` の中身(C版 CITYWATER_PARM / OUTDRAIR_PARM)。
+// name は `_CW` か `_OA`(呼び出し側 liftBuiltinEntry は isBuiltinName が室を返さなかったとき、
+// すなわち名前がこの2つのときだけ呼ぶ)。
 func builtinFLIParams(name string) []string {
-	switch name {
-	case CITYWATER_NAME:
+	if name == CITYWATER_NAME {
 		return []string{"t=Twsup"}
-	case OUTDRAIR_NAME:
-		return []string{"t=Ta", "x=xa"}
 	}
-	return nil
+	return []string{"t=Ta", "x=xa"} // OUTDRAIR_NAME
 }
 
 func isZeroCompntDef(d *CompntDef) bool {

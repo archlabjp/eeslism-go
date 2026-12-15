@@ -47,13 +47,9 @@ func ctlvptr(s string, Simc *SIMCONTL, Compnt []*COMPNT, Mpath []*MPATH, Wd *WDA
 		vptr, vpath, err = kynameptr(s, Simc, Compnt, Mpath, Wd, Exsf)
 	}
 
-	// C版 escntllb_s.c の末尾は `Errprint(err, "<ctlvptr>", s)`。
-	// 移植時にコメントアウトされていたため、名前解決に失敗しても
-	// `<kynameptr>` の1行しか出ず、C版の stdout と食い違っていた
-	// (radiant_floor.txt で C=5行 vs Go=2行)。C版に合わせる。
-	if err != nil {
-		Errprint(Simc.msg(), 1, "<ctlvptr>", s)
-	}
+	// C版 escntllb_s.c の末尾は `Errprint(err, "<ctlvptr>", s)`。Go 版は名前が解決できないと
+	// 呼び出し側(buildContl・buildContlCond・ctlrgtptr)が必ず入力エラーで止めて、
+	// どの設定式・条件式のどの名前かを示すメッセージを出すので、ここでは出さない。
 
 	return vptr, vpath, err
 }
@@ -255,9 +251,9 @@ func kynameptr(s string, Simc *SIMCONTL, _Compnt []*COMPNT,
 		err = errors.New("Some error")
 	}
 
-	if err != nil {
-		Eprint(Simc.msg(), "<kynameptr>", s)
-	}
+	// C版はここで `Eprint("<kynameptr>", s)` を出す。Go 版は名前が解決できないと
+	// 呼び出し側(ctlvptr・envptr の呼び出し元)が必ず入力エラーで止めて、どの指定が
+	// 悪いかを示すメッセージを出すので、ここでは出さない(同じ名前の行が先に重ねて出ないように)。
 
 	return vptr, vpath, err
 }

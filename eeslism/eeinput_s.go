@@ -1077,9 +1077,10 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 	var secLines []int // doc.Sections のセクション名の行
 
 	// C版 eespre が bdata.ewk の末尾に施す書き換え(cEespreTail)を受けたかどうか。
-	// 受けた場合、入力の最後のトークンの後に C版と同じく `*` を1つ補う。
+	// 書き換えを受けるのは最後の語がデータセット名の位置にあるときで、その語はどのデータセットにも
+	// 属さない余分な語なので、Go 版はそこで入力エラーにする(extraTailError。C版はその後に
+	// eespre が補った `*` を読んで終わる)。
 	tailRewritten := false
-	endMarkSeen := false // 入力末尾の `*` に達したか
 
 	// データセットの外(データセット名を読む位置)にある、改行以外のトークンの数の集合。
 	// `wbmlist=` はここにしか書けない(checkWbmlistPos)。
@@ -1118,7 +1119,6 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 		// 出会うのは全セクションの後(入力末尾の `*`)であり、そこで読み取りを終える。
 		fmt.Fprintf(Simc.stdout(), "=== %s\n", s)
 		if s[0] == '*' {
-			endMarkSeen = true
 			// C版はここで読み取りを終え、後ろに書かれたデータセットを黙って捨てる(データセットの
 			// 間に余分な `*` があると、以降が全部読まれない)。Go 版は後ろに語があれば入力エラー。
 			for _, rest := range tokens.tokens[tokens.GetPos():] {
@@ -1311,11 +1311,6 @@ func parseInputDocument(efl_path string, bdata, week, schtba, schnma string, Sim
 		if !outside[at] {
 			inputErrorExit(Simc.msg(), "<Eeinput>", "wbmlist=: wbmlist= は WALL などのデータセットの中や文の途中には書けません。データセットの外(WALL の前など)に独立した文 wbmlist=<ファイル名> ; として書いてください", 1)
 		}
-	}
-
-	// 最後の語が書き換えられた場合、C版ではその後に eespre が補った `*` を読んで終わる
-	if tailRewritten && !endMarkSeen {
-		fmt.Fprintf(Simc.stdout(), "=== *\n")
 	}
 
 	return doc
@@ -1511,13 +1506,13 @@ func extraTailError(ferr msgOut, orig string) {
 }
 
 // isLastTokenText は tokens の改行以外の最後のトークンが s かどうか。
+// tokens は改行以外のトークンを1つ以上含むこと(呼び出し側は tokens の中の改行以外の語を s に渡す)。
 func isLastTokenText(tokens []string, s string) bool {
-	for i := len(tokens) - 1; i >= 0; i-- {
-		if tokens[i] != "\n" {
-			return tokens[i] == s
-		}
+	i := len(tokens) - 1
+	for tokens[i] == "\n" {
+		i--
 	}
-	return false
+	return tokens[i] == s
 }
 
 // buildModelResult は buildModel が Eeinput の後段(計算期間・出力ファイルの設定)に返す値。
@@ -1674,6 +1669,7 @@ func (b *Building) buildSection(k string, env buildEnv, r *buildModelResult, dfw
 
 	case "SYSPTH": // 接続パスの設定をしている
 		buildPath(b, Simc, Wd, M.Compnt, Schdl, &M.Mpath, &M.Plist, &M.Pelm, Eqsys, &M.Elout, &M.Elin)
+		pathConnectCheck(M.Compnt, Simc.msg()) // 機器の出入口が経路につながっているか(Go 独自)
 		Roomelm(Rmvls.Room, Rmvls.Rdpnl)
 
 		// 変数の割り当て

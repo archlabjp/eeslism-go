@@ -285,7 +285,10 @@ func buildContl(b *Building, Ct *[]*CONTL, Ci *[]*CTLIF,
 					"LOAD 指定時の負荷計算設定値 <機器名>_Tout 等 だけ)", lft), 1)
 			}
 
+			// 名前が解決できない側(メッセージ用)
+			badSide := "左辺 " + lft
 			if err == nil {
+				badSide = "右辺 " + rgt
 				cst.Type = vptr.Type
 				cst.Path = vpath
 				// ctlvptr が名前解決に失敗した場合は C版同様 nil を代入する
@@ -302,7 +305,7 @@ func buildContl(b *Building, Ct *[]*CONTL, Ci *[]*CTLIF,
 				// 左辺・右辺の名前が解決できない。C版は `<Contrldata>  左辺 = 右辺` を出して
 				// その設定式を未初期化のまま続行する(実行時に NULL 参照で落ちることがある)。
 				// Go 版は入力エラー(C版と同じく先頭に空白を入れる)。
-				inputErrorExit(Simc.msg(), "<Contrldata>", fmt.Sprintf(" %s = %s: 設定式の名前が解決できません", lft, rgt), 1)
+				inputErrorExit(Simc.msg(), "<Contrldata>", fmt.Sprintf(" %s = %s: 設定式の名前が解決できません(%s)", lft, rgt, badSide), 1)
 			}
 		}
 
@@ -554,7 +557,6 @@ func ctlrgtptr(s string, rgt *CTLTYP, Simc *SIMCONTL, Compnt []*COMPNT, Mpath []
 		// C版は atof で読める先頭部分だけを使う(`1.2.3` は 1.2、`` は 0)。Go 版は数として
 		// 正しくない書き方を入力エラーにする(呼び出し側がメッセージを出す)。
 		if _, perr := strconv.ParseFloat(s, 64); perr != nil {
-			Errprint(Simc.msg(), 1, "<ctlrgtptr>", s)
 			return perr
 		}
 		rgt.V = CreateConstantValuePointer(cAtof(s))
@@ -596,11 +598,9 @@ func ctlrgtptr(s string, rgt *CTLTYP, Simc *SIMCONTL, Compnt []*COMPNT, Mpath []
 		}
 	}
 
-	// C版 escntllb_s.c の末尾は `Errprint(err, "<ctlrgtptr>", s)`。
-	// ctlvptr と同じく移植時にコメントアウトされていたので C版に合わせる。
-	if err != nil {
-		Errprint(Simc.msg(), 1, "<ctlrgtptr>", s)
-	}
+	// C版 escntllb_s.c の末尾は `Errprint(err, "<ctlrgtptr>", s)`。Go 版は右辺が解決できないと
+	// 呼び出し側(buildContl・buildContlCond)が必ず入力エラーで止めて、どの設定式・条件式の
+	// 右辺かを示すメッセージを出すので、ここでは出さない。
 
 	return err
 }

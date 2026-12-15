@@ -816,9 +816,10 @@ func resolvePathFlow(f *FlowSpec, refs *lowerer, Simc *SIMCONTL, Compnt []*COMPN
 		// スケジュールが見つからず、警告のあと流量比率なしで続ける。Go 版は入力エラー。
 		inputErrorExit(Simc.msg(), "<"+pathErrkey+">", fmt.Sprintf("流量比率 [%s: 流量比率にはスケジュール名を書けません(C版は ] まで名前として読むので見つかりません)。数値で書いてください", name), 1)
 	}
-	v := envptr(name, Simc, Compnt, Wd, nil)
+	v := envptrValue(name, Simc, Compnt, Wd, nil)
 	if v == nil {
-		// 名前が解決できない(C版は envptr のメッセージのあと NULL のまま続行する)
+		// 名前が解決できない(C版は envptr のメッセージのあと NULL のまま続行する)。
+		// Go 版は envptr の表示を出さず、このメッセージだけで止める
 		inputErrorExit(Simc.msg(), "<"+pathErrkey+">", fmt.Sprintf("流量 (%s) / [%s]: 数値でも、設定値スケジュール・変数の名前でもありません", name, name), 1)
 	}
 	return v
@@ -1095,4 +1096,101 @@ func CreateConstantValuePointer(constValue float64) *float64 {
 	val := new(float64)
 	*val = constValue
 	return val
+}
+
+// pathConnectSide は機器の出入口(1組)の表示名と、その出入口に属する出口(ELOUT)の識別子。
+type pathConnectSide struct {
+	label string
+	ids   []ELIOType
+}
+
+// pathConnectSides は出入口のつながりを確かめる機器の種別ごとの出入口の組(Go 独自)。
+// STANK は出入口がカタログで決まるので、出口の識別子ごとに1組とする(pathConnectCheck)。
+var pathConnectSides = map[EqpType][]pathConnectSide{
+	HCCOIL_TYPE:    {{"空気側", []ELIOType{ELIO_t, ELIO_x}}, {"水側", []ELIOType{ELIO_W}}},
+	HEXCHANGR_TYPE: {{"低温側 [C]", []ELIOType{ELIO_C}}, {"高温側 [H]", []ELIOType{ELIO_H}}},
+	THEX_TYPE:      {{"排気側 [E]", []ELIOType{ELIO_E, ELIO_e}}, {"給気側 [O]", []ELIOType{ELIO_O, ELIO_o}}},
+	EVAC_TYPE:      {{"Dry 側 [D]", []ELIOType{ELIO_D, ELIO_d}}, {"Wet 側 [W]", []ELIOType{ELIO_V, ELIO_v}}},
+	STHEAT_TYPE:    {{"", []ELIOType{ELIO_t, ELIO_x}}},
+	DESI_TYPE:      {{"", []ELIOType{ELIO_t, ELIO_x}}},
+}
+
+/*
+pathConnectCheck は SYSPTH を読み終えた段階で、機器の出入口が経路につながっているかを確かめる
+(Go 独自。buildModel の SYSPTH で buildPath(C版 Pathdata)の直後、Thexelm 等の変数割当や
+Mecsinit の前に呼ぶ)。
+
+出入口がどの経路にもつながっていない機器は、C版では出口の流体が未設定(' ')のまま計算に入り、
+比熱 -9999 で計算を続けたり(spcheat の警告)、NULL を参照して落ちたりする。Go 版はここで止める。
+止めるのは C版で正しく計算できない形だけで、C版で正しく動く形は受け付ける:
+
+  - THEX・STANK・STHEAT・DESICCANT: すべての出入口が経路につながっていること
+    (使わない機器として SYSCMP に置いただけの場合も、C版は落ちるか spcheat の警告を出す)。
+  - HCC・HEX: 片側だけつながっているのは誤り。どの経路にも置いていない機器は C版でも
+    計算に入らない(運転されない)ので受け付ける。
+  - EVPCOOLING: Dry 側 [D] だけをつなぎ Wet 側 [W] をつながないのは誤り(C版は Evaccfv の
+    連立方程式が解けずに止まる)。Wet 側だけ、またはどちらもつながない形は C版で正しく動く。
+
+これ以外の機器(BOI・PUMP・PIPE・HCLD 等)は出入口が1組か、片側だけでも C版で正しく動く。
+*/
+func pathConnectCheck(Compnt []*COMPNT, ferr msgOut) {
+	for _, c := range Compnt {
+		sides, ok := pathConnectSides[c.Eqptype]
+		if c.Eqptype == STANK_TYPE {
+			ok = true
+			sides = nil
+			for _, eo := range c.Elouts {
+				sides = append(sides, pathConnectSide{fmt.Sprintf("[%c]", eo.Id), []ELIOType{eo.Id}})
+			}
+		}
+		if !ok {
+			continue
+		}
+
+		var missing []string
+		connected := 0
+		wetMissing := false
+		for _, side := range sides {
+			on := true
+			for _, eo := range c.Elouts {
+				for _, id := range side.ids {
+					if eo.Id == id && eo.Lpath == nil {
+						on = false
+					}
+				}
+			}
+			if on {
+				connected++
+			} else {
+				missing = append(missing, side.label)
+				if c.Eqptype == EVAC_TYPE && side.ids[0] == ELIO_V {
+					wetMissing = true
+				}
+			}
+		}
+		if len(missing) == 0 {
+			continue
+		}
+
+		hint := ""
+		switch c.Eqptype {
+		case HCCOIL_TYPE, HEXCHANGR_TYPE:
+			if connected == 0 {
+				continue
+			}
+			hint = "(片側だけでは計算できません。両側をそれぞれの経路に置いてください)"
+		case EVAC_TYPE:
+			if !wetMissing || connected == 0 {
+				continue
+			}
+			hint = "(Dry 側 [D] だけでは計算できません)"
+		}
+
+		where := strings.Join(missing, "・")
+		if where != "" {
+			where = " " + where + " の"
+		}
+		inputErrorExit(ferr, "<"+pathErrkey+">",
+			fmt.Sprintf("%s %s の%s出入口が SYSPTH のどの経路にもつながっていません%s", c.Eqptype, c.Name, where, hint), 1)
+	}
 }

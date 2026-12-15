@@ -57,7 +57,15 @@ func main() {
 		Default: "Base",
 		Help:    "EFLファイルのディレクトリ"})
 
+	showVersion := parser.Flag("", "version", &argparse.Options{
+		Help: "版・コミット・ビルド日時を表示して終了する"})
+
 	err := parser.Parse(os.Args)
+	if *showVersion {
+		// 入力ファイルが無くても表示する(-h と同じく、ほかの引数は見ない)。
+		fmt.Println(currentVersion())
+		os.Exit(0)
+	}
 	if err != nil {
 		fmt.Print(parser.Usage(err))
 	}

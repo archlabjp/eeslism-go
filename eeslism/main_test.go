@@ -2,8 +2,8 @@ package eeslism
 
 import (
 	"bufio"
-	"errors"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -14,25 +14,97 @@ func Test_StandardPlan(t *testing.T) {
 	_ = Entry("../samples/standard-plan-no-hcap-PCM-CM-fsolm.txt", "../Base")
 }
 
+// Test_Sample は samples/ の放射冷暖房の例(床暖房・天井放射冷房・壁面放射暖房)が
+// 最後まで計算でき、主対象の放射パネルの熱量(室の _rm.es の <室>:<パネル>_Qp)が
+// 0 でなく変動することを確かめる。
+// (以前の床暖房の例は共用壁の i= が無く A=-999 の面積チェックで止まっていた。その誤りは
+// entry_exit_test.go の radiant_floor_area_unresolved で i= を外して再現している)
 func Test_Sample(t *testing.T) {
-	// samples/radiant_floor_heating.txtを使った統合テスト
-	// （sample.txtはSYSCMPセクションがないため使用不可）
-	//
-	// 現状: このサンプルは寝室(Bedroom)の間仕切り壁 "(LivingRoom): -i ;" に
-	// 面積も i= 名も無く、対となる壁から面積を解決できないため A=-999 のまま残り、
-	// blrmdata.go の面積チェックで終了コード 1 の致命的エラーになる（C版と同一挙動）。
-	// 以前は os.Exit(1) でテストバイナリごと終了したためスキップしていたが、
-	// Entry が *ExitError を返すようになったので、その挙動を検証する。
-	// （入力ファイルの修正は別タスク。修正後は正常終了を期待するよう書き換えること。
-	// testdata の radiant_floor.txt と同一の欠陥）
-	tc := exitCase{input: "../samples/radiant_floor_heating.txt"}
-	p := prepareExitCaseInput(t, tc, t.TempDir()) // samples/ に出力を書かない
-	var entryErr error
-	entryErr = entryQuiet(p, absBasePath(t))
-	var ee *ExitError
-	if !errors.As(entryErr, &ee) || ee.Code != 1 {
-		t.Fatalf("Entry error = %v, want ExitError code 1 (A=-999 の面積チェック)", entryErr)
+	for _, tc := range []struct{ name, room, panel string }{
+		{"radiant_floor_heating", "LivingRoom", "LRFloorPanel"},
+		{"radiant_ceiling_cooling", "Office", "Office_CeilPanel"},
+		{"radiant_wall_heating", "Bedroom", "BR_WallPanel"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir() // samples/ に出力を書かない
+			p := prepareExitCaseInput(t, exitCase{input: "../samples/" + tc.name + ".txt"}, dir)
+			stdout, err := entryStdout(p, absBasePath(t))
+			assertStdoutClean(t, stdout)
+			if err != nil {
+				t.Fatalf("Entry failed: %v", err)
+			}
+			col := tc.room + ":" + tc.panel + "_Qp"
+			vals := readRmColumn(t, filepath.Join(dir, tc.name+"_rm.es"), tc.room, col)
+			distinct := map[float64]bool{}
+			nonzero := 0
+			for _, v := range vals {
+				distinct[v] = true
+				if v != 0 {
+					nonzero++
+				}
+			}
+			if nonzero == 0 || len(distinct) < 2 {
+				t.Errorf("%s: 全 %d 時刻のうち 0 でないのは %d 時刻、異なる値は %d 種類(0 でなく変動するはず)",
+					col, len(vals), nonzero, len(distinct))
+			}
+		})
 	}
+}
+
+// readRmColumn は室の時別出力 _rm.es から、室 room の行の列 col の値を時刻順に返す。
+// _rm.es は '#' の後に室ごとの列名の行が続き、その後は時刻の行と室ごとの値の行を繰り返し、-999 で終わる。
+func readRmColumn(t *testing.T, path, room, col string) []float64 {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(string(data), "\n")
+	i := 0
+	for i < len(lines) && strings.TrimSpace(lines[i]) != "#" {
+		i++
+	}
+	i++
+	// 列名の行(室ごとに1行。列は 名前 単位 種別 の3つ組)
+	row, idx := -1, -1
+	var nrows int
+	for ; i < len(lines); i++ {
+		f := strings.Fields(lines[i])
+		if len(f) == 0 {
+			break
+		}
+		if _, err := strconv.Atoi(f[0]); err == nil {
+			break // 最初の時刻の行(月 日 時)
+		}
+		for k := 0; k < len(f); k += 3 {
+			if f[k] == col && strings.HasPrefix(f[0], room+"_") {
+				row, idx = nrows, k/3
+			}
+		}
+		nrows++
+	}
+	if row < 0 {
+		t.Fatalf("%s に列 %s が無い", path, col)
+	}
+	var vals []float64
+	for ; i+nrows < len(lines); i += nrows + 1 {
+		if len(strings.Fields(lines[i])) != 3 {
+			break // 終わりの印 -999
+		}
+		f := strings.Fields(lines[i+1+row])
+		if idx >= len(f) {
+			t.Fatalf("%s: %q に %d 列目が無い", path, lines[i+1+row], idx)
+		}
+		v, err := strconv.ParseFloat(f[idx], 64)
+		if err != nil {
+			t.Fatalf("%s: %v", path, err)
+		}
+		vals = append(vals, v)
+	}
+	if len(vals) == 0 {
+		t.Fatalf("%s に値が無い", path)
+	}
+	return vals
 }
 
 // Test_PCMWall_Summer は夏季のPCM壁体シミュレーションをテストする

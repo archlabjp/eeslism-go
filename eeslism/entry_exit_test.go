@@ -1,6 +1,7 @@
 package eeslism
 
 import (
+	"bytes"
 	"errors"
 	"os"
 	"path/filepath"
@@ -36,8 +37,9 @@ func catchExitError(t *testing.T, f func()) (ee *ExitError) {
 // exitCase は致命的エラーで終了する入力と、期待する終了コード・標準出力の断片
 type exitCase struct {
 	name      string
-	input     string // 入力ファイル(t.TempDir にコピーして実行する)。空なら存在しないファイルを渡す
-	addLog    bool   // PRINT 行に *log を付ける
+	input     string      // 入力ファイル(t.TempDir にコピーして実行する)。空なら存在しないファイルを渡す
+	addLog    bool        // PRINT 行に *log を付ける
+	replace   [][2]string // コピーした入力で置き換える {元の文字列, 新しい文字列}(元の文字列が無ければ FAIL)
 	wantCode  int
 	wantInOut []string // 標準出力に含まれるべき行(C版と同じ文言)
 }
@@ -74,9 +76,14 @@ var entryExitCases = []exitCase{
 		},
 	},
 	{
-		// 間仕切り壁の面積が解決できず A=-999 のまま残る(main_test.go の Test_Sample)
-		name:     "radiant_floor_area_unresolved",
-		input:    "../samples/radiant_floor_heating.txt",
+		// 間仕切り壁の面積が解決できず A=-999 のまま残る(main_test.go の Test_Sample)。
+		// サンプルは共用壁を i= で対にして動くように直したので、i= を外して以前の誤りを再現する
+		name:  "radiant_floor_area_unresolved",
+		input: "../samples/radiant_floor_heating.txt",
+		replace: [][2]string{
+			{"(Bedroom): -i 20.0 i=LRBRWall ;", "(Bedroom): -i 20.0 ;"},
+			{"(LivingRoom): -i i=LRBRWall ;", "(LivingRoom): -i ;"},
+		},
 		wantCode: 1,
 		wantInOut: []string{
 			"Room=Bedroom  ble=i  A=-999.000000",
@@ -116,6 +123,12 @@ func prepareExitCaseInput(t *testing.T, tc exitCase, dir string) string {
 		}
 		s = s[:i+j] + " *log " + s[i+j:]
 		data = []byte(s)
+	}
+	for _, r := range tc.replace {
+		if !bytes.Contains(data, []byte(r[0])) {
+			t.Fatalf("%q not found in %s", r[0], tc.input)
+		}
+		data = bytes.Replace(data, []byte(r[0]), []byte(r[1]), 1)
 	}
 	p := filepath.Join(dir, filepath.Base(tc.input))
 	if err := os.WriteFile(p, data, 0644); err != nil {

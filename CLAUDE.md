@@ -115,10 +115,12 @@ Go の可視性ルール上は private だが、C 版との関数名対応を保
   この2件は `c_output/` が無ければ理由を表示して SKIP する。
 
 ```bash
-# C 版との比較(既定は年間計算 annual_test を除く。約3秒)
+# 所要時間は `go test -count=1` のコマンド全体の wall 時間(テストバイナリのビルドキャッシュがある状態。
+# 2026-12 に Intel Core Ultra 7 258V / WSL2 で実測)
+# C 版との比較(既定は年間計算 annual_test を除く。約2秒)
 go test ./eeslism -run 'TestComparisonBytes|TestComparisonBaseline'
 
-# 全ケース(約22秒)
+# 全ケース(約15〜20秒)
 EESLISM_COMPARISON_ALL=1 go test ./eeslism -run TestComparisonBytes
 
 # libm を C と同じにして比較(差はすべて消えるはず)

@@ -118,6 +118,14 @@ func TestBuildingSystem_ValidateCodes(t *testing.T) {
 			tk := b.Tanks.Add(Tank{Name: "tank", Layout: &TankLayout{Divisions: 3}})
 			b.Components.Add(Component{Name: "Tank", Catalog: tk, InitialTemp: &InitialTemp{Layers: []LayerTemp{{Temp: 20}}}})
 		}, "components[Tank].initialTemp.layers range"},
+		{"tank divisions", func(b *Building) {
+			tk := b.Tanks.Add(Tank{Name: "tank", Layout: &TankLayout{Divisions: 0}})
+			b.Components.Add(Component{Name: "Tank", Catalog: tk})
+		}, "tanks[tank].layout.divisions range"},
+		{"omvav without controlled panels", func(b *Building) {
+			om := b.OMVAVs.Add(OMVAVUnit{OMVavCatDef: OMVavCatDef{Name: "omcat", Gmax: f(0.3), Gmin: f(0.05)}})
+			b.Components.Add(Component{Name: "OM", Catalog: om})
+		}, "components[OM].controlledPanels required"},
 		{"controlled coil kind", func(b *Building) {
 			b.Components.Add(Component{Name: "VWV", Type: ComponentValve, ControlledCoil: ElementID(b.Components.At(0).ID)})
 		}, "components[VWV].controlledCoil kind-mismatch"},

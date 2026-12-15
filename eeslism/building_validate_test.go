@@ -67,6 +67,9 @@ func TestBuilding_ValidateFuzzRegress(t *testing.T) {
 		"150_pflowstrct": {"run required"},
 		"063_buildAppl":  {"lift"},
 		"076_buildVent":  {"lift"},
+		// reach_*(手前の検査に掛からない、誤りが1つだけの入力)
+		"reach_idscw_unknown_window_switch": {"rooms[TestRoom].surfaces[1].windowSwitch dangling-ref"},
+		"reach_buildResi_unknown_room":      {"lift"},
 	}
 	// 機器・系統・制御(building_system_*.go)で検出するもの
 	for k, v := range wantSystem {
@@ -171,6 +174,15 @@ var wantSystem = map[string][]string{
 	"160_rmacdat":             {"lift"},
 	"166_stofc":               {"tanks[testtank].layout.ports[0].inLayer range"},
 	"167_stofc":               {"tanks[testtank].layout.ports[0].outLayer range"},
+
+	// reach_*(手前の検査に掛からない、誤りが1つだけの入力)
+	"reach_Boicaint_Qo_unresolved":           {"boilers[testboi].rating.expr dangling-ref"},
+	"reach_Refaint_unknown_compressor":       {"heatPumps[testhp].compressor dangling-ref"},
+	"reach_Stheatcfv_room_unresolved":        {"components[StorageHeater].room dangling-ref"},
+	"reach_Stankmemloc_zero_divisions":       {"tanks[testtank].layout.divisions range"},
+	"reach_Pathdata_unknown_element":         {"systemPaths[HeatingPath].branches[0].nodes[1].element dangling-ref"},
+	"reach_Pathdata_empty_branch":            {"systemPaths[HeatingPath].branches[0].nodes required"},
+	"reach_Stank_hx_diameter_without_length": {"lift"},
 }
 
 // TestBuilding_ValidateCodes は Validate の各検査を、正しい建物に1か所ずつ壊す編集をして確かめる。
@@ -183,6 +195,17 @@ func TestBuilding_ValidateCodes(t *testing.T) {
 		{"duplicate room", func(b *Building) { b.Rooms.Add(Room{Name: "Room1", Surfaces: b.Rooms.At(0).Surfaces}) }, "rooms[1].name duplicate"},
 		{"dangling wall", func(b *Building) { b.Rooms.At(0).Surfaces[0].Wall = "wall999" }, "rooms[Room1].surfaces[0].wall dangling-ref"},
 		{"unresolved name", func(b *Building) { b.Rooms.At(0).Surfaces[0].Exterior = ExteriorID(UnresolvedRef("west")) }, "rooms[Room1].surfaces[0].exterior dangling-ref"},
+		{"duplicate wall", func(b *Building) {
+			b.Walls.Add(Wall{Kind: SurfaceExternalWall, Name: "ExtWall", Layers: b.Walls.At(0).Layers})
+		}, "walls[ExtWall].name duplicate"},
+		{"no wall at all", func(b *Building) {
+			// 壁体名の無い部位は部位の既定壁体(無ければ WALL の先頭。C版 dfwl の初期値 0)を使う。
+			// WALL が1つも無いと使える壁体が無い
+			for _, s := range b.Rooms.At(0).Surfaces {
+				s.Wall = ""
+			}
+			b.Walls.items = nil
+		}, "rooms[Room1].surfaces[0].wall required"},
 		{"wall kind", func(b *Building) { b.Rooms.At(0).Surfaces[0].Wall = b.Walls.At(1).ID }, "rooms[Room1].surfaces[0].wall kind-mismatch"},
 		{"no exterior", func(b *Building) { b.Rooms.At(0).Surfaces[2].Exterior = "" }, "rooms[Room1].surfaces[2].exterior required"},
 		{"window without windows", func(b *Building) { b.Rooms.At(0).Surfaces[1].Windows = nil }, "rooms[Room1].surfaces[1].windows required"},

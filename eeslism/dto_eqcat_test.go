@@ -729,6 +729,9 @@ func TestPumpdata_SolarCoeffRequiresTypeP(t *testing.T) {
 	if got := Pumpdata(PUMP_TYPE, "Go=0.2", &d); got != catSolarPumpKey {
 		t.Errorf("type=P のときの Go= は入力エラーのはず (got %d)", got)
 	}
+	if got := Pumpdata(PUMP_TYPE, "nosuch=1", &d); got != 1 {
+		t.Errorf("type=P のときの不明なキーは入力エラーのはず (got %d)", got)
+	}
 }
 
 // 数値の解釈は NaN を作らない(番兵値 FNAN は -999 の実数)。

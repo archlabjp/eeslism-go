@@ -581,6 +581,55 @@ func TestBuildRoom_SharedInnerWallIsPaired(t *testing.T) {
 	}
 }
 
+// 壁体名を書かない部位には、WALL で部位だけを書いた(壁体名の無い)既定の壁体が
+// 部位の種類ごとに割り当てられる(C版 Roomdata の dfwl)。
+func TestRoomdata_DefaultWallByKind(t *testing.T) {
+	f := newRoomFixture(t)
+	catalog := []WallMaterial{
+		{Code: "ali", Cond: 9.3, Cro: 0.0},
+		{Code: "alo", Cond: 23.0, Cro: 0.0},
+		{Code: "GPB", Cond: 0.221, Cro: 830.0},
+		{Code: "PWD", Cond: 0.16, Cro: 720.0},
+	}
+	var walls []*WALL
+	dfwl := new(DFWL)
+	buildWall(liftedWall(parseWall(dtoSection(t, "WALL", `WALL
+	-E:Exwall	GPB-12	PWD-12 ;
+	-E	GPB-12 ;
+	-R	PWD-12 ;
+	-i	GPB-12	GPB-12 ;
+	-c	PWD-12	GPB-12 ;
+	-f	PWD-24 ;
+*
+`), stderrMsg()), catalog), nil, &walls, dfwl, f.PCM, stderrMsg())
+	if *dfwl != (DFWL{E: 1, R: 2, i: 3, c: 4, f: 5}) {
+		t.Fatalf("dfwl = %+v", *dfwl)
+	}
+
+	Rmvls := &RMVLS{Wall: walls, Window: f.Win, Snbk: f.Snbk, PCM: f.PCM}
+	Roomdata(roomTokens(t, `ROOM
+	Living	Vol=50.0
+		SouthSf:	-E	10.0 ;
+		Hor:		-R	20.0 ;
+		(Bed):		-i	5.0 ;
+		(Bed):		-c	6.0 ;
+		(Bed):		-f	7.0 ;
+		SouthSf:	-E	Exwall	3.0 ;
+	*
+	Bed	Vol=30.0
+		(Living):	-i	5.0 ;
+	*
+*
+`), f.Exs, dfwl, Rmvls, f.Schdl, f.Simc)
+
+	liv := Rmvls.Room[0]
+	for i, want := range []int{1, 2, 3, 4, 5, 0} {
+		if got := liv.rsrf[i].wd; got != want {
+			t.Errorf("Living の部位 %d (%c) の壁体番号 = %d, want %d", i, liv.rsrf[i].ble, got, want)
+		}
+	}
+}
+
 // テキスト経路では現状到達できない `Fij`(形態係数の直接入力)も、
 // DTO からなら指定できる。
 //

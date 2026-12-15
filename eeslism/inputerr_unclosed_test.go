@@ -89,7 +89,7 @@ func TestEntry_FinalStarOptional(t *testing.T) {
 	}
 }
 
-// 水の流入境界 _CW を空気の経路の先頭に置く・水の経路の途中や末尾に置くのは入力エラー
+// 水の流入境界 _CW を空気の経路(-f A・a)の先頭に置く・水の経路の途中や末尾に置くのは入力エラー
 // (pelmco・pelmci。_OA の案内 pelmHint と揃える)。C版はどれも黙って計算して正常終了する。
 func TestEntry_CityWaterPlacement(t *testing.T) {
 	const midHint = "(流入境界 FLI は経路の先頭にしか置けません)"
@@ -100,8 +100,8 @@ func TestEntry_CityWaterPlacement(t *testing.T) {
 			"C は給水温度の空気として計算し、正常終了する"),
 		covEC("CW_at_head_of_air_temperature_path", covVWV,
 			[][2]string{{"AirPath -sys A -f A", "AirPath -sys A -f a"}, {"> (0.05) _OA HeatingCoil", "> (0.05) _CW HeatingCoil"}},
-			"xxx Pathdata <pelmco> xxx _CW: 経路の流体に合う _CW の出口がありません(流入境界 _CW は水(-f W)の流入境界なので、空気(-f A)の経路には置けません)",
-			"C は正常終了する"),
+			"xxx Pathdata <pelmco> xxx _CW: 経路の流体に合う _CW の出口がありません(流入境界 _CW は水(-f W)の流入境界なので、温度だけの空気(-f a)の経路には置けません)",
+			"C は給水温度の空気として計算し、正常終了する(利用者の `t=` だけの FLI は -f a に置ける)"),
 		covEC("CW_in_middle_of_water_path", covVWV,
 			covR1("> (0.01) Boiler VWVUnit HeatingCoil >", "> (0.01) Boiler _CW VWVUnit HeatingCoil >"),
 			"xxx Pathdata <pelmci> xxx _CW: 経路の流体に合う _CW の入口がありません"+midHint,
@@ -110,10 +110,11 @@ func TestEntry_CityWaterPlacement(t *testing.T) {
 			covR1("> (0.01) Boiler VWVUnit HeatingCoil >", "> (0.01) Boiler VWVUnit HeatingCoil _CW >"),
 			"xxx Pathdata <pelmci> xxx _CW: 経路の流体に合う _CW の入口がありません"+midHint,
 			"C は正常終了する"),
-		// 利用者の FLI も `t=` だけなら水の流入境界
+		// 利用者の `t=` だけの FLI は、温度と湿度を計算する -f A の経路には置けない
+		// (温度だけの -f a の経路には置ける。比較ケース L2_equipment/flin_air_temp)
 		covEC("water_FLI_at_head_of_air_path", covVWV,
 			[][2]string{{"\tVWVUnit -c vwvcat", "\tTin -type FLI -V t=Ta * ;\n\tVWVUnit -c vwvcat"}, {"> (0.05) _OA HeatingCoil", "> (0.05) Tin HeatingCoil"}},
-			"xxx Pathdata <pelmco> xxx Tin: 経路の流体に合う Tin の出口がありません(流入境界 Tin は水(-f W)の流入境界なので、空気(-f A)の経路には置けません)",
-			""),
+			"xxx Pathdata <pelmco> xxx Tin: 経路の流体に合う Tin の出口がありません(流入境界 Tin は水(-f W)か温度だけの空気(-f a)の流入境界なので、空気(-f A)の経路には置けません)",
+			"C は Tin の温度の空気として計算し、正常終了する(湿度の経路 .x には Tin が写されない)"),
 	})
 }

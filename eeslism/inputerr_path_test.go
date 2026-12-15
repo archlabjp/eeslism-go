@@ -128,36 +128,44 @@ func TestPelmHint(t *testing.T) {
 	}
 	oa := flin("_OA", ELIO_t, ELIO_x)
 	cw := flin("_CW", ELIO_W)
+	tin := flin("Tin", ELIO_W) // 利用者の `-V t=...` だけの FLI
 	cases := []struct {
 		name  string
 		cmp   *COMPNT
 		id    ELIOType
 		pflow FliudType
+		decl  FliudType
 		in    bool
 		want  string
 	}{
-		{"air FLI at head of water path", oa, 0, WATER_FLD, false,
+		{"air FLI at head of water path", oa, 0, WATER_FLD, WATER_FLD, false,
 			"(流入境界 _OA は空気(-f A)の流入境界なので、水(-f W)の経路には置けません)"},
-		{"air FLI at tail of water path", oa, 0, WATER_FLD, true,
+		{"air FLI at tail of water path", oa, 0, WATER_FLD, WATER_FLD, true,
 			"(流入境界 _OA は空気(-f A)の流入境界なので、水(-f W)の経路には置けません。また、流入境界は経路の先頭にしか置けません)"},
-		{"water FLI on air path", cw, 0, AIRa_FLD, false,
+		{"water FLI on air path", cw, 0, AIRa_FLD, AIR_FLD, false,
 			"(流入境界 _CW は水(-f W)の流入境界なので、空気(-f A)の経路には置けません)"},
-		{"water FLI on humidity path", cw, 0, AIRx_FLD, false,
+		{"water FLI on humidity path", cw, 0, AIRx_FLD, AIR_FLD, false,
 			"(流入境界 _CW は水(-f W)の流入境界なので、空気(-f A)の経路には置けません)"},
-		{"air FLI in the middle of air path", oa, 0, AIRa_FLD, true,
+		{"city water on air temperature path", cw, 0, AIRa_FLD, AIRa_FLD, false,
+			"(流入境界 _CW は水(-f W)の流入境界なので、温度だけの空気(-f a)の経路には置けません)"},
+		{"temperature-only FLI on air path", tin, 0, AIRa_FLD, AIR_FLD, false,
+			"(流入境界 Tin は水(-f W)か温度だけの空気(-f a)の流入境界なので、空気(-f A)の経路には置けません)"},
+		{"temperature-only FLI in the middle of air temperature path", tin, 0, AIRa_FLD, AIRa_FLD, true,
 			"(流入境界 FLI は経路の先頭にしか置けません)"},
-		{"FLI without outlets", flin("Bad"), 0, WATER_FLD, true,
+		{"air FLI in the middle of air path", oa, 0, AIRa_FLD, AIR_FLD, true,
 			"(流入境界 FLI は経路の先頭にしか置けません)"},
-		{"port id", &COMPNT{Name: "HX", Eqptype: HEXCHANGR_TYPE}, 'Z', WATER_FLD, false,
+		{"FLI without outlets", flin("Bad"), 0, WATER_FLD, WATER_FLD, true,
+			"(流入境界 FLI は経路の先頭にしか置けません)"},
+		{"port id", &COMPNT{Name: "HX", Eqptype: HEXCHANGR_TYPE}, 'Z', WATER_FLD, WATER_FLD, false,
 			"(識別記号 [Z] を確かめてください)"},
-		{"no port id", &COMPNT{Name: "Fan", Eqptype: PUMP_TYPE}, ELIO_SPACE, WATER_FLD, true,
+		{"no port id", &COMPNT{Name: "Fan", Eqptype: PUMP_TYPE}, ELIO_SPACE, WATER_FLD, WATER_FLD, true,
 			"(経路の流体 -f と機器の種類が合っているか確かめてください)"},
-		{"zero port id", &COMPNT{Name: "Fan", Eqptype: PUMP_TYPE}, 0, WATER_FLD, false,
+		{"zero port id", &COMPNT{Name: "Fan", Eqptype: PUMP_TYPE}, 0, WATER_FLD, WATER_FLD, false,
 			"(経路の流体 -f と機器の種類が合っているか確かめてください)"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if got := pelmHint(c.cmp, c.id, c.pflow, c.in); got != c.want {
+			if got := pelmHint(c.cmp, c.id, c.pflow, c.decl, c.in); got != c.want {
 				t.Errorf("pelmHint = %q, want %q", got, c.want)
 			}
 		})

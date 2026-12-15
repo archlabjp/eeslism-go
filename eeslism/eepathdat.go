@@ -575,6 +575,9 @@ func buildPath(
 
 		ncv = 0
 
+		// 利用者が書いた経路の流体 -f(流入境界 FLI の置き場所の検査と案内に使う。Go 独自)
+		decl := mpathDeclaredFluid(Mpath)
+
 		//
 		// --- pelmci or pelmco を呼び出す----
 		//
@@ -623,7 +626,7 @@ func buildPath(
 
 				if idci {
 					// システム要素入力端割当
-					pelmci(Mpath.Fluid, Pelm, errkey, Simc.msg())
+					pelmci(Mpath.Fluid, decl, Pelm, errkey, Simc.msg())
 					if Pelm.In != nil {
 						Pelm.In.Lpath = Plist
 					}
@@ -631,7 +634,7 @@ func buildPath(
 
 				if idco {
 					// システム要素出力端割当
-					pelmco(Mpath.Fluid, Pelm, errkey, Simc.msg())
+					pelmco(Mpath.Fluid, decl, Pelm, errkey, Simc.msg())
 
 					if Pelm.Out != nil {
 						Pelm.Out.Lpath = Plist

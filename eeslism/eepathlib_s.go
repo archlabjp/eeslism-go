@@ -11,7 +11,10 @@ import (
 /* ----------------------------------------------- */
 
 // システム要素出力端割当
-func pelmco(pflow FliudType, Pelm *PELM, errkey string, ferr msgOut) {
+//
+// decl は利用者が書いた経路の流体 -f(W・A・a。湿度経路 x は A)。流入境界 FLI の置き場所の
+// 検査と案内だけに使う(Go 独自の引数。mpathDeclaredFluid 参照)。
+func pelmco(pflow FliudType, decl FliudType, Pelm *PELM, errkey string, ferr msgOut) {
 	var Nout int
 	err := 0
 	var cmp *COMPNT
@@ -58,10 +61,12 @@ func pelmco(pflow FliudType, Pelm *PELM, errkey string, ferr msgOut) {
 			}
 			elmo_idx++
 		}
-	} else if cmp.Eqptype == FLIN_TYPE && Nout == 1 && !flinMatchesFluid(cmp, pflow) {
-		// 水の流入境界(_CW 等。`-V t=...` だけで出口が W の1つ)を空気の経路(-f A・a)に置いた。
-		// C版は出口が1つの要素を流体によらずつなぐので、黙って給水温度の空気として計算する。
+	} else if cmp.Eqptype == FLIN_TYPE && Nout == 1 && !flinAccepts(cmp, pflow, decl) {
+		// `-V t=...` だけの流入境界(出口が W の1つ)を、置けない空気の経路に置いた
+		// (利用者の FLI を -f A の経路に、給水温度 _CW を -f A・-f a の経路に)。
+		// C版は出口が1つの要素を流体によらずつなぐので、黙って t の温度の空気として計算する。
 		// Go 版は入力エラー(下で pelmHint を添えて止める。_OA を水の経路に置いた場合と同じ案内)。
+		// 利用者の FLI を -f a の経路に置くのは正しい入力で、C版と同じく次の Nout == 1 でつなぐ。
 		err = 1
 	} else if Nout == 1 {
 		Pelm.Out = elmo
@@ -124,14 +129,14 @@ func pelmco(pflow FliudType, Pelm *PELM, errkey string, ferr msgOut) {
 	if err != 0 {
 		// 経路の流体・識別記号に合う出口が無い(C版は警告を出して出口の無いまま続行する)
 		inputErrorExit(ferr, errkey+" <pelmco>", fmt.Sprintf("%s: 経路の流体に合う %s の出口がありません%s",
-			cmp.Name, cmp.Name, pelmHint(cmp, Pelm.Co, pflow, false)), 1)
+			cmp.Name, cmp.Name, pelmHint(cmp, Pelm.Co, pflow, decl, false)), 1)
 	}
 }
 
 /* ----------------------------------------------- */
 
-// システム要素入力端割当
-func pelmci(pflow FliudType, Pelm *PELM, errkey string, ferr msgOut) {
+// システム要素入力端割当(decl は pelmco と同じ)
+func pelmci(pflow FliudType, decl FliudType, Pelm *PELM, errkey string, ferr msgOut) {
 	err := 0
 	cmp := Pelm.Cmp
 	Nin := cmp.Nin
@@ -142,7 +147,7 @@ func pelmci(pflow FliudType, Pelm *PELM, errkey string, ferr msgOut) {
 		// 出入口が1つ)は入口が見つかってしまい、C版も Go 版の旧実装も黙って計算していた。
 		// 流体によらず入力エラーとする。
 		inputErrorExit(ferr, errkey+" <pelmci>", fmt.Sprintf("%s: 経路の流体に合う %s の入口がありません%s",
-			cmp.Name, cmp.Name, pelmHint(cmp, Pelm.Ci, pflow, true)), 1)
+			cmp.Name, cmp.Name, pelmHint(cmp, Pelm.Ci, pflow, decl, true)), 1)
 	}
 
 	// 入口の数が0の場合は処理を行わない
@@ -311,20 +316,19 @@ func pelmci(pflow FliudType, Pelm *PELM, errkey string, ferr msgOut) {
 		// 経路の流体・識別記号に合う入口が無い(C版は警告を出して入口の無いまま続行する)。
 		// 例: 流入境界 `_OA` を経路の途中・末尾に置いた(`> 室 _OA >`)、空気の機器を水の経路に置いた
 		inputErrorExit(ferr, errkey+" <pelmci>", fmt.Sprintf("%s: 経路の流体に合う %s の入口がありません%s",
-			cmp.Name, cmp.Name, pelmHint(cmp, Pelm.Ci, pflow, true)), 1)
+			cmp.Name, cmp.Name, pelmHint(cmp, Pelm.Ci, pflow, decl, true)), 1)
 	}
 }
 
 // pelmHint は pelmci / pelmco のエラーに添える説明(Go 独自の補助関数)。
-//
-// pflow は経路の流体、in は pelmci(入口の割当)から呼ばれたとき true。
+// pflow は経路の流体、decl は利用者が書いた経路の流体 -f、in は pelmci(入口の割当)から呼ばれたとき true。
 // 流入境界 FLI は、経路の先頭では入口を割り当てない(Pathdata の idci)ので pelmci に来るのは
-// 先頭以外に置いたとき。pelmco に来るのは FLI の流体(-V の t・x か W か)と経路の流体が違うとき。
-func pelmHint(cmp *COMPNT, id ELIOType, pflow FliudType, in bool) string {
+// 先頭以外に置いたとき。pelmco に来るのは FLI を置けない流体の経路に置いたとき(flinAccepts)。
+func pelmHint(cmp *COMPNT, id ELIOType, pflow FliudType, decl FliudType, in bool) string {
 	if cmp.Eqptype == FLIN_TYPE {
 		flinFluid := flinFluidName(cmp)
-		if !flinMatchesFluid(cmp, pflow) && flinFluid != "" {
-			s := fmt.Sprintf("(流入境界 %s は%sの流入境界なので、%sの経路には置けません", cmp.Name, flinFluid, pathFluidName(pflow))
+		if !flinAccepts(cmp, pflow, decl) && flinFluid != "" {
+			s := fmt.Sprintf("(流入境界 %s は%sの流入境界なので、%sの経路には置けません", cmp.Name, flinFluid, pathFluidName(decl))
 			if in {
 				s += "。また、流入境界は経路の先頭にしか置けません"
 			}
@@ -336,6 +340,21 @@ func pelmHint(cmp *COMPNT, id ELIOType, pflow FliudType, in bool) string {
 		return fmt.Sprintf("(識別記号 [%c] を確かめてください)", rune(id))
 	}
 	return "(経路の流体 -f と機器の種類が合っているか確かめてください)"
+}
+
+// mpathDeclaredFluid は利用者が書いた経路の流体 -f(W・A・a)を返す(Go 独自の補助関数)。
+// -f A の経路は plistcpy で温度の経路(流体 a)と湿度の経路(流体 x)に分かれるので、
+// 湿度の経路と対になった温度の経路(Plistx がある)と湿度の経路は A とする。
+func mpathDeclaredFluid(m *MPATH) FliudType {
+	switch m.Fluid {
+	case AIRx_FLD:
+		return AIR_FLD
+	case AIRa_FLD:
+		if len(m.Plist) > 0 && m.Plist[0].Plistx != nil {
+			return AIR_FLD
+		}
+	}
+	return m.Fluid
 }
 
 // flinMatchesFluid は流入境界 FLI が流体 pflow の出口を持つか(Go 独自の補助関数)。
@@ -350,29 +369,52 @@ func flinMatchesFluid(cmp *COMPNT, pflow FliudType) bool {
 	return false
 }
 
+// flinTempOnly は流入境界 FLI が `-V t=...` だけ(出口が W の1つ)か(Go 独自の補助関数)。
+func flinTempOnly(cmp *COMPNT) bool {
+	return len(cmp.Elouts) == 1 && cmp.Elouts[0].Id == ELIO_W
+}
+
+// flinAccepts は流入境界 FLI を流体 pflow(利用者が書いた -f は decl)の経路の先頭に置けるか
+// (Go 独自の補助関数)。出口の流体が合えば置ける。加えて、利用者の `-V t=...` だけの FLI は
+// 温度だけの空気の経路(-f a)にも置ける(C版と同じく t の温度の空気として計算する)。
+// 給水温度 _CW は水の流入境界なので、-f a の経路にも置けない(C版は給水温度の空気として計算する)。
+func flinAccepts(cmp *COMPNT, pflow FliudType, decl FliudType) bool {
+	if flinMatchesFluid(cmp, pflow) {
+		return true
+	}
+	return decl == AIRa_FLD && pflow == AIRa_FLD && flinTempOnly(cmp) && cmp.Name != CITYWATER_NAME
+}
+
 // flinFluidName は流入境界 FLI の出口の識別子から、どの流体の流入境界かを表す名前を返す
-// (Go 独自の補助関数)。t・x は空気、W は水。どちらでもなければ空文字列。
+// (Go 独自の補助関数)。t・x は空気、W は水(利用者の FLI は温度だけの空気にもなる)。
+// どちらでもなければ空文字列。
 func flinFluidName(cmp *COMPNT) string {
 	for _, eo := range cmp.Elouts {
 		switch eo.Id {
 		case ELIO_t, ELIO_x:
 			return "空気(-f A)"
 		case ELIO_W:
-			return "水(-f W)"
+			if cmp.Name == CITYWATER_NAME {
+				return "水(-f W)"
+			}
+			return "水(-f W)か温度だけの空気(-f a)"
 		}
 	}
 	return ""
 }
 
-// pathFluidName は経路の流体の名前(Go 独自の補助関数)。
-func pathFluidName(pflow FliudType) string {
-	switch pflow {
-	case AIRa_FLD, AIRx_FLD:
+// pathFluidName は利用者が書いた経路の流体 -f の名前(Go 独自の補助関数)。
+// -f A の湿度の経路(x)も空気(-f A)とする。
+func pathFluidName(decl FliudType) string {
+	switch decl {
+	case AIR_FLD, AIRx_FLD:
 		return "空気(-f A)"
+	case AIRa_FLD:
+		return "温度だけの空気(-f a)"
 	case WATER_FLD:
 		return "水(-f W)"
 	}
-	return fmt.Sprintf("流体 %c ", rune(pflow))
+	return fmt.Sprintf("流体 %c ", rune(decl))
 }
 
 /* ----------------------------------------------- */
